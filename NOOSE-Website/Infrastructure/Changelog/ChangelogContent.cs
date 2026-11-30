@@ -844,6 +844,8 @@ public static class ChangelogContent
             Besser("3.1.14-sue-ohne-vorgang", "Für eine Bewerbung entsteht nur noch das Dokument zur "
                 + "Sicherheitsüberprüfung, kein eigener Vorgang mehr. Es steht an der Bewerbung unter Quellen & Anhänge.",
                 "Bewerbungen"),
+            Fix("3.1.15-dienstzeugnis-gekuendigte", "Ein Dienstzeugnis lässt sich jetzt auch für gekündigte Agents "
+                + "ausstellen. Sie stehen in der Auswahl mit dem Zusatz „gekündigt“.", "Personal"),
         ]),
     ];
 }
