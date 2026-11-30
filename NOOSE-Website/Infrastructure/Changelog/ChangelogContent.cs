@@ -844,6 +844,9 @@ public static class ChangelogContent
             Besser("3.1.14-sue-ohne-vorgang", "Für eine Bewerbung entsteht nur noch das Dokument zur "
                 + "Sicherheitsüberprüfung, kein eigener Vorgang mehr. Es steht an der Bewerbung unter Quellen & Anhänge.",
                 "Bewerbungen"),
+            Neu("3.1.16-administration-kuendigung", "Die Administration Division kann in der Personalakte kündigen, eine "
+                + "Kündigung zurücknehmen und die Arbeit des Gekündigten übergeben. Führungskräfte, Admins und eigene "
+                + "Mitglieder kündigt weiter nur die Führung.", "Personal"),
         ]),
     ];
 }

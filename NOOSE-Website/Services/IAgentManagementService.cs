@@ -110,12 +110,13 @@ public interface IAgentManagementService
 
     /// <summary>Terminate an agent: status Terminated, admin rights dropped, no recruitment ban,
     /// sessions end at the next revalidation. Optionally files a personnel-file entry and posts a Discord embed.
-    /// Leadership only; blocked for self, applicants, the last admin, and bootstrap admins.</summary>
+    /// Leadership or the Administration Division (not against leadership, admins or its own members);
+    /// blocked for self, related agents, applicants, the last admin, and bootstrap admins.</summary>
     Task TerminateAsync(string agentId, string reason, bool createNote, bool postDiscord,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Revoke a termination: status Active, termination fields cleared. Recruitment bans,
-    /// the personnel-file entry and the audit trail are kept.</summary>
+    /// the personnel-file entry and the audit trail are kept. Same gate as <see cref="TerminateAsync"/>.</summary>
     Task TerminationRevokeAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Hard-delete an agent: purge personnel/junction rows and drop the user (severs the Discord

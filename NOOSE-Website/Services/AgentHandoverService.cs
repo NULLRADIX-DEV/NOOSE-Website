@@ -125,11 +125,7 @@ public sealed class AgentHandoverService(
     }
 
     // the same right as terminating; write check first, so the read-only supervision is refused as such
-    private static void RequireOperator(ClaimsPrincipal actor)
-    {
-        Permission.RequireWriteAccess(actor);
-        Permission.RequireLeadership(actor);
-    }
+    private static void RequireOperator(ClaimsPrincipal actor) => Permission.RequirePersonnelWrite(actor);
 
     private static async Task<string> LeavingAgentAsync(AppDbContext db, string agentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
