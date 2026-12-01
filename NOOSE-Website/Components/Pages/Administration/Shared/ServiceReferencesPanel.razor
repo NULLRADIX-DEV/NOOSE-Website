@@ -14,7 +14,7 @@
                 <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
                     @if (AgentId is null)
                     {
-                        <AdministrationAgentPicker Label="Agent" Value="_agent" ValueChanged="AgentPickedAsync" Class="noose-breite-frei" />
+                        <AdministrationAgentPicker Label="Agent" Value="_agent" ValueChanged="AgentPickedAsync" IncludeLeft="true" Class="noose-breite-frei" />
                     }
                     <MudSelect T="ServiceReferenceReason" @bind-Value="_reason" Label="Anlass" Variant="Variant.Outlined"
                                Margin="Margin.Dense" Class="noose-breite-frei" Style="min-width:160px;">

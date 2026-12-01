@@ -14,6 +14,9 @@ public interface IAgentManagementService
     /// <remarks>Team leads and partners are never selectable, no matter which flags they carry.</remarks>
     Task<List<Agent>> GetSelectableAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Selectable agents plus terminated in-house ones, sorted by codename; for paperwork about leavers.</summary>
+    Task<List<Agent>> GetSelectableOrLeftAsync(CancellationToken cancellationToken = default);
+
     Task<Agent?> FindAsync(string agentId, CancellationToken cancellationToken = default);
 
     /// <summary>Free badge numbers, including the target's already assigned legacy value.</summary>
