@@ -2255,6 +2255,83 @@ public class AgentManagementServiceTests
             () => f.Svc.TerminateAsync("t", "weg", false, false, OnlyReader()));
     }
 
+    private static ClaimsPrincipal Administration(string id = "ad")
+        => ClaimsPrincipalBuilder.Agent(id).AsHrb().WithRank(Rank.SpecialAgent).WithCodename("Ad").Build();
+
+    [Fact]
+    public async Task TerminateAsync_AdministrationTerminatesAnAgent()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active, Rank.SpecialAgent), NewAgent("ad", AgentStatus.Active));
+
+        await f.Svc.TerminateAsync("t", "weg", false, false, Administration());
+
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Terminated, a.Status);
+        Assert.Equal("ad", a.TerminatedById);
+    }
+
+    [Theory]
+    [InlineData("lead")]
+    [InlineData("admin")]
+    [InlineData("member")]
+    public async Task TerminateAsync_AdministrationSparesLeadershipAdminsAndOwnMembers(string target)
+    {
+        using var f = Make();
+        Persist(f.Ctx,
+            NewAgent("lead", AgentStatus.Active, Rank.SectionChief),
+            NewAgent("admin", AgentStatus.Active, Rank.SpecialAgent, a => a.IsAdmin = true),
+            NewAgent("member", AgentStatus.Active, Rank.SpecialAgent, a => a.IsHRB = true),
+            NewAgent("ad", AgentStatus.Active));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.TerminateAsync(target, "weg", false, false, Administration()));
+        Assert.NotEqual(AgentStatus.Terminated, Reload(f, target).Status);
+    }
+
+    [Fact]
+    public async Task TerminateAsync_LeadershipStillTerminatesAnAdministrationMember()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("member", AgentStatus.Active, Rank.SpecialAgent, a => a.IsHRB = true));
+
+        await f.Svc.TerminateAsync("member", "weg", false, false, Leader());
+
+        Assert.Equal(AgentStatus.Terminated, Reload(f, "member").Status);
+    }
+
+    [Fact]
+    public async Task TerminateAsync_RelatedActorDenied()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active), NewAgent("lead", AgentStatus.Active, Rank.SectionChief));
+        using (var seed = f.Ctx.NewContext())
+        {
+            var (a, b) = NOOSE_Website.Services.Administration.PersonalRelationRules.Pair("t", "lead");
+            seed.AgentRelationships.Add(new NOOSE_Website.Data.Entities.Administration.AgentRelationship
+            {
+                AgentAId = a,
+                AgentBId = b,
+                Kind = AgentRelationshipKind.Marriage,
+            });
+            seed.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.TerminateAsync("t", "weg", false, false, Leader()));
+    }
+
+    [Fact]
+    public async Task TerminationRevokeAsync_AdministrationRevokes()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Terminated, Rank.SpecialAgent), NewAgent("ad", AgentStatus.Active));
+
+        await f.Svc.TerminationRevokeAsync("t", Administration());
+
+        Assert.Equal(AgentStatus.Active, Reload(f, "t").Status);
+    }
+
     [Fact]
     public async Task TerminateAsync_WritesAuditLog()
     {

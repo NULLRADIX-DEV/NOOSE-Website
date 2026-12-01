@@ -926,8 +926,7 @@ public class AgentManagementService(
     public async Task TerminateAsync(string agentId, string reason, bool createNote, bool postDiscord,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireLeadership(actor);
-        Permission.RequireWriteAccess(actor);
+        Permission.RequirePersonnelWrite(actor);
 
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -939,6 +938,7 @@ public class AgentManagementService(
         }
 
         var agent = await GetOrThrow(agentId);
+        await RequireMayTerminateAsync(agent, actor, cancellationToken);
 
         if (agent.Status == AgentStatus.Terminated)
         {
@@ -1004,8 +1004,7 @@ public class AgentManagementService(
 
     public async Task TerminationRevokeAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireLeadership(actor);
-        Permission.RequireWriteAccess(actor);
+        Permission.RequirePersonnelWrite(actor);
 
         // the gate keeps a parallel badge pick from taking the number between check and save
         await BadgeNumberGate.WaitAsync(cancellationToken);
@@ -1022,6 +1021,7 @@ public class AgentManagementService(
     private async Task TerminationRevokeLockedAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var agent = await GetOrThrow(agentId);
+        await RequireMayTerminateAsync(agent, actor, cancellationToken);
         if (agent.Status != AgentStatus.Terminated)
         {
             throw new InvalidOperationException("Dieser Agent ist nicht gekündigt.");
@@ -1066,6 +1066,21 @@ public class AgentManagementService(
             .Distinct()
             .ToListAsync(cancellationToken);
         return ids.ToHashSet();
+    }
+
+    /// <summary>Termination guard: no related pair; the Administration Division without leadership rank spares leadership, admins and its own members.</summary>
+    private async Task RequireMayTerminateAsync(Agent agent, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id, cancellationToken);
+        if (actor.IsLeadership())
+        {
+            return;
+        }
+        if (agent.IsAdmin || agent.Rank is >= Rank.SectionChief || agent.IsHRB)
+        {
+            throw new UnauthorizedAccessException(
+                "Führung, Admins und Mitglieder der Administration Division kündigt nur die Führung.");
+        }
     }
 
     public async Task DeleteAccountAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

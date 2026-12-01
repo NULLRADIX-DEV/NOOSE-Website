@@ -846,6 +846,9 @@ public static class ChangelogContent
                 "Bewerbungen"),
             Fix("3.1.15-dienstzeugnis-gekuendigte", "Ein Dienstzeugnis lässt sich jetzt auch für gekündigte Agents "
                 + "ausstellen. Sie stehen in der Auswahl mit dem Zusatz „gekündigt“.", "Personal"),
+            Neu("3.1.16-administration-kuendigung", "Die Administration Division kann in der Personalakte kündigen, eine "
+                + "Kündigung zurücknehmen und die Arbeit des Gekündigten übergeben. Führungskräfte, Admins und eigene "
+                + "Mitglieder kündigt weiter nur die Führung.", "Personal"),
         ]),
     ];
 }

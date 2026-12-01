@@ -52,7 +52,7 @@ else
                         Arbeit übergeben
                     </MudButton>
                 }
-                @if (_agent.Status == AgentStatus.Terminated && _mayWrite)
+                @if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)
                 {
                     <MudButton StartIcon="@Icons.Material.Filled.RestoreFromTrash" Color="Color.Success"
                                Variant="Variant.Outlined" Size="Size.Small" OnClick="TerminationRevoke">
@@ -68,7 +68,7 @@ else
                 }
             }
         </div>
-        @if (MayServiceId || _isLeadership)
+        @if (MayServiceId || _mayPersonnelRead)
         {
             <HeaderMenu>
                 @if (MayServiceId)
@@ -85,12 +85,15 @@ else
                 {
                     <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" AsMenuItem="true" />
                     <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" AsMenuItem="true" />
-                    @if (_mayHandOver)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.MoveDown"
-                                     OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">Arbeit übergeben</MudMenuItem>
-                    }
-                    @if (_agent.Status == AgentStatus.Terminated && _mayWrite)
+                }
+                @if (_mayHandOver)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Filled.MoveDown"
+                                 OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">Arbeit übergeben</MudMenuItem>
+                }
+                @if (_mayPersonnelWrite)
+                {
+                    @if (_agent.Status == AgentStatus.Terminated)
                     {
                         <MudDivider Class="my-1" />
                         <MudMenuItem Icon="@Icons.Material.Filled.RestoreFromTrash" IconColor="Color.Success"
@@ -247,6 +250,7 @@ else
     private int _onboardingTotal;
     private RealNameScope _realNames;
     private bool _mayWrite;
+    private bool _mayPersonnelWrite;
     private Agent? _agent;
     private ClaimsPrincipal _user = default!;
     private Guid _reloadKey = Guid.NewGuid();
@@ -267,6 +271,7 @@ else
         _isHrbOrLeadership = _user.IsHrbOrLeadership();
         _realNames = RealNameScope.For(_user);
         _mayWrite = _user.MayWrite();
+        _mayPersonnelWrite = _user.MayPersonnelWrite();
         _maySupervise = _user.MayPersonnelRead();
         _mayPersonnelRead = _user.MayPersonnelRead();
         BuildTabs();
@@ -356,12 +361,12 @@ else
     }
 
     // Self, applicants, the already-terminated and the read-only supervision are excluded
-    private bool _mayTerminate => _mayWrite
+    private bool _mayTerminate => _mayPersonnelWrite
                                   && _agent is { Status: not (AgentStatus.Applicant or AgentStatus.Terminated) }
                                   && _agent.Id != _user.GetAgentId();
 
     // also after the termination and during an absence; applicants have nothing to hand over
-    private bool _mayHandOver => _mayWrite
+    private bool _mayHandOver => _mayPersonnelWrite
                                  && _agent is { Status: not AgentStatus.Applicant }
                                  && _agent.Id != _user.GetAgentId();
 
