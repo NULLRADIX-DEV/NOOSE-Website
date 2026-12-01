@@ -59,6 +59,14 @@ public class AgentManagementService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Agent>> GetSelectableOrLeftAsync(CancellationToken cancellationToken = default)
+    {
+        await using var readDb = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await readDb.Users.AsNoTracking().OnlySelectableOrLeft()
+            .OrderBy(a => a.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Agent?> FindAsync(string agentId, CancellationToken cancellationToken = default)
     {
         await using var readDb = await dbFactory.CreateDbContextAsync(cancellationToken);
