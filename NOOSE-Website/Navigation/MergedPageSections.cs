@@ -82,7 +82,7 @@ public static class MergedPageSections
     public static readonly string[] Handbook = ["glossar"];
 
     // sections from data
-    public static readonly string[] Regulation = ["aufgehoben", "papierkorb"];
+    public static readonly string[] Regulation = ["vorschriften", "aufgehoben", "papierkorb"];
 
     public static readonly string[] Abductions = ["uebersicht", "kompromittiert", "papierkorb"];
 

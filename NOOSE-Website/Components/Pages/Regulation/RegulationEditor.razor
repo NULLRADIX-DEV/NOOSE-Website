@@ -117,7 +117,7 @@ else
 
     private string BackHref => IsVersion
         ? $"/dienstverordnung/absatz/{Id}"
-        : SectionId is { Length: > 0 } s ? $"/dienstverordnung?tab={RegulationPage.SlugOf(s)}" : "/dienstverordnung";
+        : SectionId is { Length: > 0 } s ? RegulationPage.SectionHref(s) : "/dienstverordnung";
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 

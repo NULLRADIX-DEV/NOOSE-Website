@@ -196,7 +196,7 @@ else
 
     private string BackHref => _detail is { Row.IsRepealed: true }
         ? "/dienstverordnung?tab=aufgehoben"
-        : _detail is { } d ? $"/dienstverordnung?tab={RegulationPage.SlugOf(d.Row.SectionId)}" : "/dienstverordnung";
+        : _detail is { } d ? $"/dienstverordnung?tab=vorschriften&absatz={d.Row.Id}" : "/dienstverordnung";
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 

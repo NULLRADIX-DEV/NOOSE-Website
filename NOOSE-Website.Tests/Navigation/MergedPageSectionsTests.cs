@@ -12,7 +12,6 @@ public sealed class MergedPageSectionsTests
     {
         ["/papierkorb"] = new("one section per ITrashService kind, TrashServiceTests guards the list", ListsDataSlugs: true),
         ["/handbuch"] = new("one section per chapter, read from the database", ListsDataSlugs: false),
-        ["/dienstverordnung"] = new("one section per DVO section, read from the database", ListsDataSlugs: false),
     };
 
     private static readonly Regex PageRoute = new(@"^@page\s+""([^""]+)""", RegexOptions.Compiled | RegexOptions.Multiline);

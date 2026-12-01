@@ -852,6 +852,9 @@ public static class ChangelogContent
             Besser("3.1.17-referenzen-pflicht", "Mindestens eine Referenzperson mit Name und Telefonnummer ist in der "
                 + "Bewerbung jetzt Pflicht. Die Bearbeiter sehen den Abschnitt immer, auch wenn keine angegeben wurde.",
                 "Bewerbungen"),
+            Besser("3.1.18-dvo-ein-reiter", "Die Dienstverordnung zeigt alle Abschnitte untereinander in einem Reiter "
+                + "Vorschriften statt einem Reiter je Abschnitt. Ein Inhaltsverzeichnis oben springt zum Abschnitt.",
+                "Dienstverordnung"),
         ]),
     ];
 }
