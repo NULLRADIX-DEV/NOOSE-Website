@@ -540,7 +540,11 @@ internal static class PersonnelChapter
                 <p>Das Konto verliert damit jeden Zugriff, verschwindet aus allen Auswahllisten - bleibt aber
                 in den Protokollen und an seinen Akten sichtbar. Das muss so sein: sonst wäre die
                 Nachvollziehbarkeit von Monaten Arbeit weg.</p>
-                <p>Was noch an ihm hängt, übergibt die Führung mit <em>Arbeit übergeben</em> oben in seiner
+                <p>Kündigen und eine Kündigung zurücknehmen dürfen die Führung und die <strong>Administration
+                Division</strong>. Ohne Führungsrang kündigt die Administration keine Führungskräfte, keine Admins und
+                keine eigenen Mitglieder, das bleibt bei der Führung. Wer mit dem Betroffenen in einer gemeldeten
+                Personalbeziehung steht, kündigt ihn nicht.</p>
+                <p>Was noch an ihm hängt, übergibt die Führung oder die Administration mit <em>Arbeit übergeben</em> oben in seiner
                 Personalakte an Nachfolger. Nach einer Kündigung öffnet sich das Fenster von selbst. Es listet alles
                 Offene: seine Wiedervorlagen und Aufgaben, die Vorgänge, Operationen, Taskforces, Fraktionen,
                 Personengruppen und Parteien, denen er zugeteilt ist, und die V-Personen, die er führt. Der

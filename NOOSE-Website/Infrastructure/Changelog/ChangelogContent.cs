@@ -844,6 +844,11 @@ public static class ChangelogContent
             Besser("3.1.14-sue-ohne-vorgang", "Für eine Bewerbung entsteht nur noch das Dokument zur "
                 + "Sicherheitsüberprüfung, kein eigener Vorgang mehr. Es steht an der Bewerbung unter Quellen & Anhänge.",
                 "Bewerbungen"),
+            Fix("3.1.15-dienstzeugnis-gekuendigte", "Ein Dienstzeugnis lässt sich jetzt auch für gekündigte Agents "
+                + "ausstellen. Sie stehen in der Auswahl mit dem Zusatz „gekündigt“.", "Personal"),
+            Neu("3.1.16-administration-kuendigung", "Die Administration Division kann in der Personalakte kündigen, eine "
+                + "Kündigung zurücknehmen und die Arbeit des Gekündigten übergeben. Führungskräfte, Admins und eigene "
+                + "Mitglieder kündigt weiter nur die Führung.", "Personal"),
             Besser("3.1.17-referenzen-pflicht", "Mindestens eine Referenzperson mit Name und Telefonnummer ist in der "
                 + "Bewerbung jetzt Pflicht. Die Bearbeiter sehen den Abschnitt immer, auch wenn keine angegeben wurde.",
                 "Bewerbungen"),
