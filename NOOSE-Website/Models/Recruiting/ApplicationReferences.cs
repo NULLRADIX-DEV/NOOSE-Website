@@ -30,6 +30,24 @@ public static class ApplicationReferences
             })
             .ToList();
 
+    /// <summary>Null when valid: at least one reference, each with name and phone.</summary>
+    public static string? Validate(IEnumerable<ApplicationReference>? references)
+    {
+        var filled = (references ?? [])
+            .Where(r => r is not null && (!string.IsNullOrWhiteSpace(r.Name) || !string.IsNullOrWhiteSpace(r.Phone)
+                || r.BirthDate is not null))
+            .ToList();
+        if (filled.Count == 0)
+        {
+            return "Bitte gib mindestens eine Referenzperson an.";
+        }
+        if (filled.Any(r => string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.Phone)))
+        {
+            return "Bitte gib bei jeder Referenzperson Name und Telefonnummer an.";
+        }
+        return null;
+    }
+
     /// <summary>JSON for the column; null when there is nothing to store.</summary>
     public static string? Serialize(IEnumerable<ApplicationReference>? references)
     {

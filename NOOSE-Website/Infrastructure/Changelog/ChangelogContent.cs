@@ -849,6 +849,9 @@ public static class ChangelogContent
             Neu("3.1.16-administration-kuendigung", "Die Administration Division kann in der Personalakte kündigen, eine "
                 + "Kündigung zurücknehmen und die Arbeit des Gekündigten übergeben. Führungskräfte, Admins und eigene "
                 + "Mitglieder kündigt weiter nur die Führung.", "Personal"),
+            Besser("3.1.17-referenzen-pflicht", "Mindestens eine Referenzperson mit Name und Telefonnummer ist in der "
+                + "Bewerbung jetzt Pflicht. Die Bearbeiter sehen den Abschnitt immer, auch wenn keine angegeben wurde.",
+                "Bewerbungen"),
         ]),
     ];
 }

@@ -52,7 +52,7 @@ public sealed class BewerbungDiscordMembershipTests
         => ClaimsPrincipalBuilder.Agent(id).WithStatus(AgentStatus.Applicant).Build();
 
     private static BewerbungSubmitModel Model()
-        => new() { Reliability = ReliabilityAnswers.AllNo(), StreamConsent = true, Name = "Max Mustermann" };
+        => new() { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max Mustermann" };
 
     private static async Task<int> CountAsync(SqliteTestContext ctx)
     {
