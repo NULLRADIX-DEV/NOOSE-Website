@@ -132,7 +132,7 @@ public sealed class BewerbungServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "  Max Mustermann  ", CoverLetter = "Mein Anschreiben" };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "  Max Mustermann  ", CoverLetter = "Mein Anschreiben" };
 
         var created = await svc.SubmitAsync(model, null, null, null, Applicant("u1"));
 
@@ -162,8 +162,8 @@ public sealed class BewerbungServiceTests
             References =
             [
                 new ApplicationReference { Name = "  Lisa Meyer ", BirthDate = new DateTime(1995, 3, 4), Phone = " 555-1234 " },
-                new ApplicationReference { Name = "   ", Phone = "555-0000" },
-                new ApplicationReference { Name = "Tom Berg" },
+                new ApplicationReference { Name = "   ", Phone = " " },
+                new ApplicationReference { Name = "Tom Berg", Phone = "555-0000" },
             ],
         };
 
@@ -182,20 +182,23 @@ public sealed class BewerbungServiceTests
             {
                 Assert.Equal("Tom Berg", r.Name);
                 Assert.Null(r.BirthDate);
-                Assert.Null(r.Phone);
+                Assert.Equal("555-0000", r.Phone);
             });
     }
 
     [Fact]
-    public async Task SubmitAsync_WithoutReferences_StoresNull()
+    public async Task SubmitAsync_WithoutReferences_Throws()
     {
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        await svc.SubmitAsync(new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "Max" }, null, null, null, Applicant("u1"));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SubmitAsync(
+            new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent = true, Name = "Max" },
+            null, null, null, Applicant("u1")));
 
+        Assert.Contains("Referenzperson", ex.Message);
         using var db = ctx.NewContext();
-        Assert.Null(Assert.Single(db.Bewerbungen.ToList()).ReferencesJson);
+        Assert.Empty(db.Bewerbungen.ToList());
     }
 
     [Fact]
@@ -204,7 +207,7 @@ public sealed class BewerbungServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        await svc.SubmitAsync(new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =false, Name = "Max" }, null, null, null, Applicant("u1"));
+        await svc.SubmitAsync(new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = false, Name = "Max" }, null, null, null, Applicant("u1"));
 
         using var db = ctx.NewContext();
         Assert.False(Assert.Single(db.Bewerbungen.ToList()).StreamConsent);
@@ -235,7 +238,7 @@ public sealed class BewerbungServiceTests
         answers[2].Answer = null;
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SubmitAsync(
-            new BewerbungSubmitModel { Reliability = answers, StreamConsent = true, Name = "Max" }, null, null, null, Applicant("u1")));
+            new BewerbungSubmitModel { Reliability = answers, References = TestReferences.One(), StreamConsent = true, Name = "Max" }, null, null, null, Applicant("u1")));
 
         Assert.Contains("Zuverlässigkeit", ex.Message);
         using var db = ctx.NewContext();
@@ -252,7 +255,7 @@ public sealed class BewerbungServiceTests
         answers[0].Details = "   ";
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SubmitAsync(
-            new BewerbungSubmitModel { Reliability = answers, StreamConsent = true, Name = "Max" }, null, null, null, Applicant("u1")));
+            new BewerbungSubmitModel { Reliability = answers, References = TestReferences.One(), StreamConsent = true, Name = "Max" }, null, null, null, Applicant("u1")));
 
         using var db = ctx.NewContext();
         Assert.Empty(db.Bewerbungen.ToList());
@@ -267,7 +270,7 @@ public sealed class BewerbungServiceTests
         answers[2].Answer = true;
         answers[2].Details = "  Kredit bei der Maze Bank ";
 
-        await svc.SubmitAsync(new BewerbungSubmitModel { Reliability = answers, StreamConsent = true, Name = "Max" },
+        await svc.SubmitAsync(new BewerbungSubmitModel { Reliability = answers, References = TestReferences.One(), StreamConsent = true, Name = "Max" },
             null, null, null, Applicant("u1"));
 
         using var db = ctx.NewContext();
@@ -286,7 +289,7 @@ public sealed class BewerbungServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "Trevor Ward", CoverLetter = "Wechsel zum FIB" };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Trevor Ward", CoverLetter = "Wechsel zum FIB" };
 
         var created = await svc.SubmitAsync(model, null, null, null, Partner("partner-1"));
 
@@ -302,7 +305,7 @@ public sealed class BewerbungServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "Max" };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max" };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.SubmitAsync(model, null, null, null, Junior("me")));
@@ -317,7 +320,7 @@ public sealed class BewerbungServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _, _) = Build(ctx);
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "   " };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "   " };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.SubmitAsync(model, null, null, null, Applicant("u1")));
@@ -335,7 +338,7 @@ public sealed class BewerbungServiceTests
             db.SaveChanges();
         }
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "Max" };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max" };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.SubmitAsync(model, null, null, null, Applicant("u1")));
@@ -348,7 +351,7 @@ public sealed class BewerbungServiceTests
         var (svc, _, sperren, _, _, _) = Build(ctx);
         sperren.GetActiveAsync("u1", Arg.Any<CancellationToken>()).Returns(Ban("u1", blacklist: true));
 
-        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), StreamConsent =true, Name = "Max" };
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max" };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.SubmitAsync(model, null, null, null, Applicant("u1")));

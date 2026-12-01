@@ -6,7 +6,7 @@ namespace NOOSE_Website.Services;
 
 /// <summary>Central rule for which agents an option list may contain.</summary>
 /// <remarks>
-/// Four predicates on purpose: pickers need current staff, log filters need everyone who ever acted, the
+/// Five predicates on purpose: pickers need current staff, leaver paperwork also needs those who left, log filters need everyone who ever acted, the
 /// audit viewer additionally needs team leads and partners, and the personnel area needs everyone who has
 /// a file. Team leads are read-only supervision and RP-wide invisible, so outside the audit viewer they
 /// appear in no list at all — not even with the admin flag on top. Partners are external and stay selectable
@@ -20,6 +20,10 @@ public static class AgentSelection
         a => a.Status == AgentStatus.Active && !a.IsTeamLead && a.PartnerAgency == null;
 
     private static readonly Func<Agent, bool> SelectableInMemory = SelectableRule.Compile();
+
+    private static readonly Expression<Func<Agent, bool>> SelectableOrLeftRule =
+        a => (a.Status == AgentStatus.Active || (a.Status == AgentStatus.Terminated && a.Rank != null))
+             && !a.IsTeamLead && a.PartnerAgency == null;
 
     private static readonly Expression<Func<Agent, bool>> ListableRule =
         a => !string.IsNullOrEmpty(a.Codename) && !a.IsTeamLead && a.PartnerAgency == null;
@@ -49,6 +53,9 @@ public static class AgentSelection
     /// counter-intelligence tabs can filter their log rows. Audit-viewer use only — nowhere else.
     /// </remarks>
     public static IQueryable<Agent> OnlyAuditFilterable(this IQueryable<Agent> agents) => agents.Where(AuditFilterableRule);
+
+    /// <summary>Selectable agents plus terminated in-house agents: for paperwork about leavers, e.g. service references.</summary>
+    public static IQueryable<Agent> OnlySelectableOrLeft(this IQueryable<Agent> agents) => agents.Where(SelectableOrLeftRule);
 
     /// <summary>Agents that have a personnel file: the roster of <c>/personal</c> and the search over it.</summary>
     /// <remarks>

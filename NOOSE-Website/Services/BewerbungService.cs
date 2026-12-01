@@ -61,6 +61,10 @@ public class BewerbungService(
         {
             throw new InvalidOperationException(reliabilityProblem);
         }
+        if (ApplicationReferences.Validate(model.References) is { } referenceProblem)
+        {
+            throw new InvalidOperationException(referenceProblem);
+        }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 

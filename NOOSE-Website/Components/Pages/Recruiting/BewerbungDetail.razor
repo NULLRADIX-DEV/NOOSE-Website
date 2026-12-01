@@ -61,9 +61,13 @@ else
                     </tbody>
                 </MudSimpleTable>
                 @{ var references = ApplicationReferences.Parse(_b.ReferencesJson); }
-                @if (references.Count > 0)
+                <MudText Typo="Typo.subtitle2" Class="mt-3">Referenzpersonen</MudText>
+                @if (references.Count == 0)
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Referenzpersonen</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine angegeben.</MudText>
+                }
+                else
+                {
                     <MudSimpleTable Dense="true" Bordered="false" Striped="false" Style="background:transparent;">
                         <thead>
                             <tr><th>Name</th><th>Geburtsdatum</th><th>Telefon</th></tr>
