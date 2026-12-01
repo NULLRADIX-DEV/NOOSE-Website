@@ -844,6 +844,9 @@ public static class ChangelogContent
             Besser("3.1.14-sue-ohne-vorgang", "Für eine Bewerbung entsteht nur noch das Dokument zur "
                 + "Sicherheitsüberprüfung, kein eigener Vorgang mehr. Es steht an der Bewerbung unter Quellen & Anhänge.",
                 "Bewerbungen"),
+            Besser("3.1.18-dvo-ein-reiter", "Die Dienstverordnung zeigt alle Abschnitte untereinander in einem Reiter "
+                + "Vorschriften statt einem Reiter je Abschnitt. Ein Inhaltsverzeichnis oben springt zum Abschnitt.",
+                "Dienstverordnung"),
         ]),
     ];
 }

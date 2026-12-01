@@ -43,7 +43,7 @@ else
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
                 <span>
                     @(_doc.OpenCount == 1 ? "1 Absatz ist neu oder geändert und wartet" : $"{_doc.OpenCount} Absätze sind neu oder geändert und warten") auf deine Kenntnisnahme.
-                    Sie sind unten markiert, die Reiter zeigen, wo.
+                    Sie sind unten markiert.
                 </span>
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="ack">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.DoneAll"
@@ -65,13 +65,34 @@ else
         @SearchResults()
     }
     <RecordSectionRail @ref="_rail" Hidden="@(_terms.Count > 0)" Class="dvo-rail">
-        @foreach (var section in _doc.Sections)
-        {
-            <RecordSection Slug="@SlugOf(section.Id)" Label="@SectionRailLabel(section)" Icon="@(section.IsPreamble ? Icons.Material.Filled.MenuBook : Icons.Material.Filled.Article)"
-                           Group="Dienstverordnung" Badge="@(section.OpenCount > 0 ? section.OpenCount : null)">
-                @SectionBody(section)
-            </RecordSection>
-        }
+        @* all sections in one tab, one below the other; the contents list jumps to a section *@
+        <RecordSection Slug="vorschriften" Label="Vorschriften" Icon="@Icons.Material.Filled.Article"
+                       Group="Dienstverordnung" Badge="@(_doc.OpenCount > 0 ? _doc.OpenCount : null)">
+            <MudStack Spacing="6">
+                @if (_doc.Sections.Count > 1)
+                {
+                    <nav aria-label="Inhalt der Dienstverordnung">
+                        <MudText Typo="Typo.subtitle2" Class="mb-1">Inhalt</MudText>
+                        <MudStack Spacing="0">
+                            @foreach (var section in _doc.Sections)
+                            {
+                                @* a plain anchor: the click scrolls in place, the href keeps it a keyboard-reachable link *@
+                                <a href="@($"#{SlugOf(section.Id)}")" class="mud-typography mud-typography-body2 mud-link mud-primary-text"
+                                   @onclick="@(() => ScrollToSection(section.Id))" @onclick:preventDefault="true">
+                                    @SectionRailLabel(section)@(section.OpenCount > 0 ? $" · {section.OpenCount} neu" : string.Empty)
+                                </a>
+                            }
+                        </MudStack>
+                    </nav>
+                }
+                @foreach (var section in _doc.Sections)
+                {
+                    <section id="@SlugOf(section.Id)" tabindex="-1" @key="section.Id">
+                        @SectionBody(section)
+                    </section>
+                }
+            </MudStack>
+        </RecordSection>
         @if (_doc.Repealed.Count > 0)
         {
             <RecordSection Slug="aufgehoben" Label="Aufgehoben" Icon="@Icons.Material.Filled.Block" Group="Weiteres">
@@ -121,8 +142,16 @@ else
     /// <remarks>In the URL rather than a field: the jump navigates, and the page may be built anew on the way.</remarks>
     [SupplyParameterFromQuery(Name = "absatz")] public string? FocusParagraph { get; set; }
 
-    /// <summary>Rail slug of a section; the paragraph page and My Shift link back with it.</summary>
+    /// <summary>Section to scroll to on arrival (<c>?abschnitt=a-…</c>); older links carried it as <c>?tab=a-…</c>.</summary>
+    [SupplyParameterFromQuery(Name = "abschnitt")] public string? FocusSection { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    /// <summary>Anchor id of a section inside the Vorschriften tab.</summary>
     public static string SlugOf(string sectionId) => "a-" + sectionId[..Math.Min(8, sectionId.Length)];
+
+    /// <summary>Link to a section of the regulation; the editor links back with it.</summary>
+    public static string SectionHref(string sectionId) => $"/dienstverordnung?abschnitt={SlugOf(sectionId)}";
 
     private string Subtitle => _doc?.LastChangedAt is { } at
         ? $"Wie das FIB intern arbeitet · Stand {at.ToLocalTime():dd.MM.yyyy}"
@@ -145,6 +174,19 @@ else
             _focusHandled = FocusParagraph;
             _scrollTo = AnchorOf(FocusParagraph);
         }
+        else if (string.IsNullOrEmpty(FocusParagraph)
+                 && (FocusSection ?? (Tab is { } tab && tab.StartsWith("a-", StringComparison.Ordinal) ? tab : null)) is { } section
+                 && section != _focusHandled)
+        {
+            _focusHandled = section;
+            _scrollTo = section;
+        }
+    }
+
+    private void ScrollToSection(string sectionId)
+    {
+        _scrollTo = SlugOf(sectionId);
+        StateHasChanged();
     }
 
     private async Task LoadAsync()
@@ -304,7 +346,7 @@ else
                         <MudText Typo="Typo.h6" Class="dvo-suchbar">@group.Caption</MudText>
                         @foreach (var p in group.Paragraphs)
                         {
-                            @ParagraphBlock(p, null, 0, 0, group.SectionId is { } id ? SlugOf(id) : "aufgehoben")
+                            @ParagraphBlock(p, null, 0, 0, group.SectionId is not null ? "vorschriften" : "aufgehoben")
                         }
                     </MudStack>
                 }

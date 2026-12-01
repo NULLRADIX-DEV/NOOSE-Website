@@ -190,13 +190,14 @@ internal static class DutyChapter
                 steht ihr geltender Wortlaut. Dieses Handbuch gibt ihn nicht wieder, es erklärt nur, wie die
                 Seite funktioniert.</p>
                 <p>Die Dienstverordnung ist in <strong>Abschnitte</strong> gegliedert, jeder Abschnitt in
-                <strong>Absätze</strong>. Die Abschnitte stehen in der Leiste neben dem Text, ein Klick springt
-                hin. Gilt ein Absatz nur für eine Einheit, trägt er einen Chip: <em>Administration</em>,
+                <strong>Absätze</strong>. Alle Abschnitte stehen untereinander im Reiter <em>Vorschriften</em>,
+                das Inhaltsverzeichnis darüber springt mit einem Klick hin. Aufgehobene Absätze haben einen
+                eigenen Reiter. Gilt ein Absatz nur für eine Einheit, trägt er einen Chip: <em>Administration</em>,
                 <em>CID</em>, <em>CTD</em> oder <em>HRT</em>. Ohne Chip gilt er für das ganze FIB. Unter jedem
                 Absatz steht, welche Fassung gilt und ab wann, etwa <em>Fassung 3 ·
                 gültig ab …</em>.</p>
-                <p>Über der Leiste steht das <strong>Suchfeld</strong>. Ab zwei Zeichen zeigt die Seite statt der
-                Leiste alle Absätze, die passen, nach Abschnitten geordnet, und hebt die Fundstellen hervor.
+                <p>Über den Reitern steht das <strong>Suchfeld</strong>. Ab zwei Zeichen zeigt die Seite statt der
+                Reiter alle Absätze, die passen, nach Abschnitten geordnet, und hebt die Fundstellen hervor.
                 Gesucht wird in Überschriften, Abschnittstiteln und im Text. Jedes Wort muss vorkommen,
                 Groß- und Kleinschreibung und Umlaute spielen keine Rolle. <em>Im Abschnitt zeigen</em> springt
                 zum Absatz an seiner Stelle, der Link dahin lässt sich teilen.</p>
