@@ -51,4 +51,25 @@ public class ApplicationReferencesTests
         Assert.Equal("Lisa, geb. 02.01.1990, Tel. 555", ApplicationReferences.Describe(
             new ApplicationReference { Name = "Lisa", BirthDate = new DateTime(1990, 1, 2), Phone = "555" }));
     }
+
+    [Fact]
+    public void Validate_None_IsRefused()
+    {
+        Assert.NotNull(ApplicationReferences.Validate(null));
+        Assert.NotNull(ApplicationReferences.Validate([]));
+        Assert.NotNull(ApplicationReferences.Validate([new ApplicationReference()]));
+    }
+
+    [Theory]
+    [InlineData("Lisa", null)]
+    [InlineData("Lisa", " ")]
+    [InlineData(" ", "555")]
+    public void Validate_RowWithoutNameOrPhone_IsRefused(string name, string? phone)
+        => Assert.NotNull(ApplicationReferences.Validate(
+            [new ApplicationReference { Name = "Tom", Phone = "123" }, new ApplicationReference { Name = name, Phone = phone }]));
+
+    [Fact]
+    public void Validate_CompleteRows_Pass_AndBlankRowsAreIgnored()
+        => Assert.Null(ApplicationReferences.Validate(
+            [new ApplicationReference { Name = "Lisa", Phone = "555" }, new ApplicationReference { Name = " ", Phone = "" }]));
 }

@@ -88,20 +88,22 @@ else if (_ready)
                           Lines="15" Sizing="InputSizing.Auto" MaxLines="40" Placeholder="Deine Motivation und weitere Angaben …" />
 
             <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle2">Referenzpersonen (optional)</MudText>
+                <MudText Typo="Typo.subtitle2">Referenzpersonen</MudText>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Personen, mit denen du dich gut verstehst und die etwas über dich sagen können.
+                    Personen, mit denen du dich gut verstehst und die etwas über dich sagen können. Mindestens eine
+                    ist Pflicht, jeweils mit Name und Telefonnummer.
                 </MudText>
                 @foreach (var reference in _model.References)
                 {
                     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                        <MudTextField @bind-Value="reference.Name" Label="Name" Variant="Variant.Outlined"
+                        <MudTextField @bind-Value="reference.Name" Label="Name" Variant="Variant.Outlined" Required="true"
                                       MaxLength="ApplicationReferences.MaxNameLength" Style="min-width:200px;flex:2 1 200px;" />
                         <MudDatePicker @bind-Date="reference.BirthDate" Label="Geburtsdatum" Variant="Variant.Outlined"
                                        MaxDate="DateTime.Today" Style="min-width:160px;flex:1 1 160px;" />
-                        <MudTextField @bind-Value="reference.Phone" Label="Telefonnummer" Variant="Variant.Outlined"
+                        <MudTextField @bind-Value="reference.Phone" Label="Telefonnummer" Variant="Variant.Outlined" Required="true"
                                       MaxLength="ApplicationReferences.MaxPhoneLength" Style="min-width:160px;flex:1 1 160px;" />
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Referenzperson entfernen"
+                                       Disabled="@(_model.References.Count <= 1)"
                                        OnClick="@(() => _model.References.Remove(reference))" />
                     </MudStack>
                 }
@@ -194,7 +196,7 @@ else if (_ready)
     private string _inviteLink = DiscordDmSettings.DefaultInviteLink;
     private BewerbungssperreInfo? _ban;
     private BewerbungStatus? _lastStatus;
-    private readonly BewerbungSubmitModel _model = new();
+    private readonly BewerbungSubmitModel _model = new() { References = [new ApplicationReference()] };
     private IBrowserFile? _file;
     private IReadOnlyList<CareerRequirement> _requirements = Array.Empty<CareerRequirement>();
     private bool _requirementsConfirmed;
@@ -277,6 +279,11 @@ else if (_ready)
         if (string.IsNullOrWhiteSpace(_model.Name))
         {
             Snackbar.Add("Bitte gib deinen Namen an.", Severity.Warning);
+            return;
+        }
+        if (ApplicationReferences.Validate(_model.References) is { } referenceProblem)
+        {
+            Snackbar.Add(referenceProblem, Severity.Warning);
             return;
         }
         if (ReliabilityQuestions.Validate(_model.Reliability) is { } reliabilityProblem)

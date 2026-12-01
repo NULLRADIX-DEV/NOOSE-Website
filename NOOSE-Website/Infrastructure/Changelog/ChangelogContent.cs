@@ -844,6 +844,9 @@ public static class ChangelogContent
             Besser("3.1.14-sue-ohne-vorgang", "Für eine Bewerbung entsteht nur noch das Dokument zur "
                 + "Sicherheitsüberprüfung, kein eigener Vorgang mehr. Es steht an der Bewerbung unter Quellen & Anhänge.",
                 "Bewerbungen"),
+            Besser("3.1.17-referenzen-pflicht", "Mindestens eine Referenzperson mit Name und Telefonnummer ist in der "
+                + "Bewerbung jetzt Pflicht. Die Bearbeiter sehen den Abschnitt immer, auch wenn keine angegeben wurde.",
+                "Bewerbungen"),
         ]),
     ];
 }
