@@ -127,6 +127,7 @@ public static class AuditEntityDisplay
         "EmergencyAlarmSettings" => "Einsatzalarm-Dauer",
         "InactivityThresholds" => "Inaktivitäts-Schwellen",
         "CareerRequirements" => "Bewerbungs-Anforderungen",
+        "RatingCategories" => "Bewertungskategorien",
         "LlmQuotaConfig" => "KI-Kontingente",
         "NooseiPromptAddendum" => "FIBI-Prompt-Zusatz",
         "LlmProviderSettings" => "KI-Anbieter",
@@ -308,6 +309,7 @@ public static class AuditEntityDisplay
         "EmergencyAlarmSettings" => "/einstellungen?tab=einsatzalarm",
         "InactivityThresholds" => "/einstellungen?tab=inaktivitaet",
         "CareerRequirements" => "/bewerbungen?tab=anforderungen",
+        "RatingCategories" => "/bewerbungen?tab=bewertung",
         "LlmQuotaConfig" => "/einstellungen?tab=ki-regeln",
         // the prompt addendum is edited in the same panel as the token rules
         "NooseiPromptAddendum" => "/einstellungen?tab=ki-regeln",
@@ -398,6 +400,7 @@ public static class AuditEntityDisplay
             LlmQuotaConfigService.SettingKey or NooseiPrompts.AddendumKey => "/einstellungen?tab=ki-regeln",
             NooseiProviderService.SettingKey => "/einstellungen?tab=ki-anbieter",
             CareerRequirementsService.SettingKey => "/bewerbungen?tab=anforderungen",
+            RatingCategoryService.SettingKey => "/bewerbungen?tab=bewertung",
             RecruitingAutomationService.EnabledKey or RecruitingAutomationService.TemplateKey
                 => "/bewerbungen?tab=automatik",
             _ => null,
