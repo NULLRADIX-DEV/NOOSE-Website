@@ -222,7 +222,10 @@ public class BewerbungService(
         bewerbung.AssignedAgentName = actor.GetCodename();
         await db.SaveChangesAsync(cancellationToken);
 
-        await EnsureSecurityCheckAsync(id, actor, cancellationToken);
+        if (BewerbungFlow.CreatesCheckOnAssign(bewerbung.Kind))
+        {
+            await EnsureSecurityCheckAsync(id, actor, cancellationToken);
+        }
         broadcaster.Report(id);
     }
 
@@ -240,7 +243,7 @@ public class BewerbungService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
 
-        if (!IsTransitionAllowed(bewerbung.Status, target))
+        if (!BewerbungFlow.IsTransitionAllowed(bewerbung.Kind, bewerbung.Status, target, bewerbung.SecurityCheckPassed))
         {
             throw new InvalidOperationException(
                 BewerbungStatusDisplay.IsTerminal(bewerbung.Status)
@@ -305,13 +308,12 @@ public class BewerbungService(
     {
         // write access before the rank check: lifting the ban below is a second write
         Permission.RequireRecruitingDecision(actor);
-        if (BewerbungStatusDisplay.IsTerminal(target))
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var bewerbung = await GetOrThrow(db, id, cancellationToken);
+        if (!BewerbungFlow.ReopenTargets(bewerbung.Kind).Contains(target))
         {
             throw new InvalidOperationException("Eine Bewerbung lässt sich nur in einen offenen Schritt zurückstellen.");
         }
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var bewerbung = await GetOrThrow(db, id, cancellationToken);
         var previous = bewerbung.Status;
         if (previous is not (BewerbungStatus.Angenommen or BewerbungStatus.Abgelehnt))
         {
@@ -327,7 +329,7 @@ public class BewerbungService(
         }
 
         bewerbung.Status = target;
-        if (target is BewerbungStatus.Eingereicht or BewerbungStatus.InSicherheitspruefung)
+        if (BewerbungFlow.ResetsSecurity(bewerbung.Kind, target))
         {
             bewerbung.SecurityCheckPassed = null; // the check runs again
         }
@@ -406,11 +408,11 @@ public class BewerbungService(
 
         var previous = bewerbung.Status;
         bewerbung.SecurityCheckPassed = passed;
-        if (passed)
+        if (passed && bewerbung.Kind == BewerbungKind.Schriftlich)
         {
             bewerbung.Status = BewerbungStatus.ImTest; // security cleared → advance to the test stage
         }
-        else
+        else if (!passed)
         {
             bewerbung.Status = BewerbungStatus.Abgelehnt;
             bewerbung.DecidedByName = actor.GetCodename();
@@ -693,35 +695,6 @@ public class BewerbungService(
             .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= Rank.SectionChief)
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
-
-    private static bool IsTransitionAllowed(BewerbungStatus current, BewerbungStatus target)
-    {
-        // re-deciding between the two decision states stays open
-        if ((current, target) is (BewerbungStatus.Angenommen, BewerbungStatus.Abgelehnt)
-                              or (BewerbungStatus.Abgelehnt, BewerbungStatus.Angenommen))
-        {
-            return true;
-        }
-        // a closed application is final
-        if (BewerbungStatusDisplay.IsTerminal(current))
-        {
-            return false;
-        }
-        // closing or rejecting is allowed from any non-terminal state
-        if (target is BewerbungStatus.Abgelehnt or BewerbungStatus.Geschlossen)
-        {
-            return true;
-        }
-        return (current, target) switch
-        {
-            (BewerbungStatus.Eingereicht, BewerbungStatus.InSicherheitspruefung) => true,
-            (BewerbungStatus.InSicherheitspruefung, BewerbungStatus.ImTest) => true,
-            (BewerbungStatus.InSicherheitspruefung, BewerbungStatus.ImVorstellungsgespraech) => true,
-            (BewerbungStatus.ImTest, BewerbungStatus.ImVorstellungsgespraech) => true,
-            (BewerbungStatus.ImVorstellungsgespraech, BewerbungStatus.Angenommen) => true,
-            _ => false,
-        };
-    }
 
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

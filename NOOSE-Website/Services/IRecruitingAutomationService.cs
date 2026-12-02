@@ -14,4 +14,9 @@ public interface IRecruitingAutomationService
 
 /// <summary>Auto-case toggle, security check templates and the oral application switch.</summary>
 public sealed record RecruitingAutomationConfig(bool AutoCaseEnabled, string TemplateId, bool OralEnabled = false,
-    string? OralTemplateId = null);
+    string? OralTemplateId = null)
+{
+    /// <summary>Security check template for this kind; oral falls back to the written one.</summary>
+    public string TemplateFor(Models.Enums.BewerbungKind kind)
+        => kind == Models.Enums.BewerbungKind.Muendlich && !string.IsNullOrWhiteSpace(OralTemplateId) ? OralTemplateId : TemplateId;
+}

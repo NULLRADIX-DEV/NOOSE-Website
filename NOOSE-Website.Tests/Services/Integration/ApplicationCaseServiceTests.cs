@@ -58,7 +58,8 @@ public sealed class ApplicationCaseServiceTests
     private static ClaimsPrincipal Hrb()
         => ClaimsPrincipalBuilder.Agent("hrb").AsHrb().WithRank(Rank.Trainee).WithCodename("Falcon").Build();
 
-    private static void SeedBewerbung(SqliteTestContext ctx, string id = "b1", string name = "Max Mustermann", string? linkedCaseId = null)
+    private static void SeedBewerbung(SqliteTestContext ctx, string id = "b1", string name = "Max Mustermann", string? linkedCaseId = null,
+        BewerbungKind kind = BewerbungKind.Schriftlich)
     {
         using var db = ctx.NewContext();
         db.Bewerbungen.Add(new Bewerbung
@@ -68,6 +69,7 @@ public sealed class ApplicationCaseServiceTests
             ApplicantUserId = "u1",
             CaseNumber = "FIB-B-2026-0001",
             LinkedCaseId = linkedCaseId,
+            Kind = kind,
             SubmittedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         });
         db.SaveChanges();
@@ -85,6 +87,22 @@ public sealed class ApplicationCaseServiceTests
         c.Documents.CreateAsync(Arg.Any<DocumentInput>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(di => new Document { Id = "doc1", Title = ((DocumentInput)di[0]).Title });
         return c;
+    }
+
+    [Fact]
+    public async Task Oral_application_uses_the_oral_template_when_set()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedBewerbung(ctx, kind: BewerbungKind.Muendlich);
+        var c = EnabledCollaborators();
+        c.Automation.GetAsync(Arg.Any<CancellationToken>()).Returns(new RecruitingAutomationConfig(true, "tmpl-1", true, "tmpl-oral"));
+        c.Templates.GetAsync("tmpl-oral", Arg.Any<CancellationToken>())
+            .Returns(new DocumentTemplate { Id = "tmpl-oral", ContentHtml = "<p>klein</p>" });
+
+        await Build(ctx, c).EnsureSecurityCheckCaseAsync("b1", Hrb());
+
+        await c.Templates.Received(1).GetAsync("tmpl-oral", Arg.Any<CancellationToken>());
+        await c.Templates.DidNotReceive().GetAsync("tmpl-1", Arg.Any<CancellationToken>());
     }
 
     [Fact]
