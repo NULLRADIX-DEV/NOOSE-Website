@@ -72,7 +72,8 @@ public sealed class TicketServiceTests
         INotificationService Notifications,
         IDiscordWebhookService Discord,
         FakeAttachments Attachments,
-        TestDbContextFactory Factory);
+        TestDbContextFactory Factory,
+        ICitizenDmService CitizenDm);
 
     /// <summary>Attachment store in memory; the facts here are about the columns and the gates, not the disk.</summary>
     private sealed class FakeAttachments : ITicketAttachmentStorageService
@@ -128,9 +129,10 @@ public sealed class TicketServiceTests
         var notifications = Substitute.For<INotificationService>();
         var discord = Substitute.For<IDiscordWebhookService>();
         var attachments = new FakeAttachments();
+        var citizenDm = Substitute.For<ICitizenDmService>();
         var service = new TicketService(factory, modules, new BuergerService(factory), caseNumbers,
-            notifications, new PublicTemplateService(factory), discord, attachments, new TicketBroadcaster());
-        return new Host(service, modules, notifications, discord, attachments, factory);
+            notifications, new PublicTemplateService(factory), discord, attachments, new TicketBroadcaster(), citizenDm);
+        return new Host(service, modules, notifications, discord, attachments, factory, citizenDm);
     }
 
     /// <summary>Seeds the module switch and two complete citizen profiles.</summary>
@@ -1614,6 +1616,32 @@ public sealed class TicketServiceTests
         await host.Service.SetStatusAsync(id, TicketStatus.Geschlossen, Leader(), TicketAbschlussgrund.Erledigt);
         await host.Notifications.Received(1).NotifyOnceAsync(CitizenUserId,
             NotificationType.PublicTicketAnswered, Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_bot_writes_to_the_citizen_only_when_they_chose_it_on_sending(bool chosen)
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await host.Service.OpenAsync(new TicketInput
+        {
+            Subject = "Frage zu meinem Fahrzeug",
+            Text = "Mein Kennzeichen steht auf der Fahndung, obwohl das Fahrzeug verkauft wurde.",
+            NotifyByDiscord = chosen,
+        }, Citizen());
+        var id = await IdAsync(host, caseNumber);
+
+        await host.Service.SetStatusAsync(id, TicketStatus.Geschlossen, Leader(), TicketAbschlussgrund.Erledigt);
+
+        await using (var db = ctx.NewContext())
+        {
+            Assert.Equal(chosen, db.Tickets.Single(t => t.Id == id).NotifyByDiscord);
+        }
+        await host.CitizenDm.Received(chosen ? 1 : 0).SendAsync(CitizenUserId, CitizenDmKind.TicketAnswered,
+            caseNumber, $"/buerger/tickets/{caseNumber}", NotificationType.PublicTicketAnswered,
             Arg.Any<CancellationToken>());
     }
 

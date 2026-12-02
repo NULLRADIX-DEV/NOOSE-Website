@@ -955,7 +955,7 @@ public partial class DiscordWebhookService(
         NotificationType.TestDueReminder => "⏰ Ein Test wird bald fällig.",
         NotificationType.TaskforceChat => "💬 Neue Nachricht in einem Taskforce-Chat.",
         NotificationType.EmergencyAlarm => "🚨 Einsatzalarm",
-        _ => "🔔 Neue Benachrichtigung.",
+        _ => $"🔔 Neue Benachrichtigung: {NotificationTypeDisplay.Name(type)}.",
     };
 
     /// <summary>Absolute href as-is, a relative one joined onto the base; null without an href.</summary>

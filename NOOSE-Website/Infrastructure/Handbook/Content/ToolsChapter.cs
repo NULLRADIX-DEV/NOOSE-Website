@@ -222,17 +222,20 @@ internal static class ToolsChapter
                 <em>Rollenabgleich aktiv</em> ein. Ab dann läuft alle fünf Minuten ein Abgleich über alle Agenten, und
                 <em>Jetzt abgleichen</em> startet ihn von Hand. Die Zuordnung ändert nur ein Admin, die Führung sieht
                 Stand und Fehler.</p>
-                <p>Im Abschnitt <em>Discord-Direktnachrichten</em> stehen zwei Schalter, beide anfangs aus.
-                <em>Persönliche Pings privat zustellen</em> schickt Erwähnungen, Aufgaben, Wiedervorlagen und den
-                Tagesüberblick als Direktnachricht vom Bot statt als Ping im Kanal, im selben neutralen Wortlaut und
-                ohne den Titel einer Akte. <em>Bewerber per Direktnachricht informieren</em> lässt den Bot Bewerbern
-                kurz Bescheid sagen: Eingang, Test, Nachricht, neuer Stand, immer als fester Satz mit Link, nie mit
-                Namen oder Ergebnissen.</p>
-                <p>Beide Schalter wirken nur, wenn auf dem Server ein Bot-Token hinterlegt ist; der Abschnitt zeigt, ob
+                <p>Im Abschnitt <em>Discord-Direktnachrichten</em> stehen drei Schalter, alle anfangs aus.
+                <em>Agenten per Direktnachricht anpingen</em> lässt den Bot Agenten schreiben, im selben neutralen
+                Wortlaut und ohne den Titel einer Akte. Wofür, legt jeder Agent in seinem Profil selbst fest; ohne
+                den Schalter pingen nur die Meldungen mit eigenem Kanal. <em>Bewerber per Direktnachricht
+                informieren</em> lässt den Bot Bewerbern kurz Bescheid sagen: Eingang, Test, Nachricht, neuer Stand,
+                immer als fester Satz mit Link, nie mit Namen oder Ergebnissen. <em>Bürger per Direktnachricht
+                informieren</em> tut dasselbe für Bürger bei einer Antwort im Ticket, einer Rückfrage zum Hinweis,
+                einer ausgezahlten Belohnung und der Entscheidung über einen Einspruch: ein fester Satz mit Aktenzeichen
+                und Link. Ob er das will, entscheidet der Bürger bei jedem Absenden selbst.</p>
+                <p>Die Schalter wirken nur, wenn auf dem Server ein Bot-Token hinterlegt ist; der Abschnitt zeigt, ob
                 eines da ist. Der Bot kann nur Leuten schreiben, mit denen er einen Server teilt - er muss also auf
-                demselben Discord-Server sein wie Agenten und Bewerber. Wer Direktnachrichten gesperrt hat, bekommt
-                keine: Agenten erhalten den Ping dann weiter im Kanal, sofern dafür einer eingerichtet ist; Bewerber
-                behalten die Glocke im Portal. Die Schalter ändert nur ein Admin, die Führung sieht den Stand.</p>
+                demselben Discord-Server sein wie Agenten, Bewerber und Bürger. Wer Direktnachrichten gesperrt hat,
+                bekommt keine: Agenten erhalten Pings mit eigenem Kanal dann dort; Bewerber und Bürger behalten die
+                Glocke im Portal. Die Schalter ändert nur ein Admin, die Führung sieht den Stand.</p>
                 <p>Die Einstellungen sind der Führung vorbehalten.</p>
                 """,
                 NavKey: "einstellungen"),

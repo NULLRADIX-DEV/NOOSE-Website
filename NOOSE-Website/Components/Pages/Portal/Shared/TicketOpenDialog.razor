@@ -2,6 +2,8 @@
 @inject ITicketService Tickets
 @inject ITicketAttachmentStorageService AttachmentStore
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject ICitizenDmService CitizenDm
 
 <MudDialog>
     <DialogContent>
@@ -64,7 +66,13 @@
 
     private async Task SubmitAsync()
     {
+        // no second dialog
         _busy = true;
+        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Ticket") is not { } notify)
+        {
+            _busy = false;
+            return;
+        }
         try
         {
             var upload = _attachment is { } picked
@@ -72,7 +80,8 @@
                     picked.OriginalName, picked.Size)
                 : null;
             var caseNumber = await Tickets.OpenAsync(
-                new TicketInput { Subject = _subject, Text = _text, Category = _category }, User, upload);
+                new TicketInput { Subject = _subject, Text = _text, Category = _category, NotifyByDiscord = notify },
+                User, upload);
             Snackbar.Add($"Ticket {caseNumber} eröffnet.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(caseNumber));
         }

@@ -94,6 +94,12 @@ public sealed class NavPreferences
     /// <remarks>Only what <see cref="Services.DiscordPings.IsPersonal"/> allows has any effect.</remarks>
     public HashSet<string> MutedPings { get; set; } = [];
 
+    /// <summary>Opt-in Discord pings switched on, by name.</summary>
+    public HashSet<string> EnabledPings { get; set; } = [];
+
+    /// <summary>Pings with a channel go there instead of as a bot DM.</summary>
+    public bool ChannelPings { get; set; }
+
     /// <summary>Last look at "Meine Schicht"; looks less than half an hour apart are one visit.</summary>
     public DateTime? ShiftSeenUtc { get; set; }
 

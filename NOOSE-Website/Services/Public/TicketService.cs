@@ -25,7 +25,8 @@ public class TicketService(
     IPublicTemplateService templates,
     IDiscordWebhookService discord,
     ITicketAttachmentStorageService storage,
-    TicketBroadcaster broadcaster) : ITicketService
+    TicketBroadcaster broadcaster,
+    ICitizenDmService? citizenDm = null) : ITicketService
 {
     private const string CaseNumberPrefix = "T";
     private const int ListCap = 200;
@@ -94,6 +95,7 @@ public class TicketService(
             Kind = TicketArt.Fuehrungsebene,
             Category = input.Category,
             CitizenProfileId = profile.Id,
+            NotifyByDiscord = input.NotifyByDiscord,
             Subject = subject,
             Status = TicketStatus.Offen,
             LastActivityAt = DateTime.UtcNow,
@@ -1486,8 +1488,14 @@ public class TicketService(
                 .Where(p => p.Id == row.CitizenProfileId)
                 .Select(p => p.UserId)
                 .FirstOrDefaultAsync(ct);
+            var href = $"/buerger/tickets/{row.CaseNumber}";
+            if (row.NotifyByDiscord && citizenDm is not null)
+            {
+                await citizenDm.SendAsync(userId, CitizenDmKind.TicketAnswered, row.CaseNumber, href,
+                    NotificationType.PublicTicketAnswered, ct);
+            }
             await notifications.NotifyOnceAsync(userId, NotificationType.PublicTicketAnswered,
-                $"Neues zu deinem Ticket {row.CaseNumber}", $"/buerger/tickets/{row.CaseNumber}", ct);
+                $"Neues zu deinem Ticket {row.CaseNumber}", href, ct);
         }
         catch
         {

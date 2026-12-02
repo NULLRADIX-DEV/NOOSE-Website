@@ -363,12 +363,12 @@ public sealed class DiscordPingTests
 
         await prefs.SetDiscordPingAsync("a1", NotificationType.JobAssigned, DiscordPingMode.Off);
         await prefs.SetDiscordPingAsync("a1", NotificationType.JobAssigned, DiscordPingMode.Digest);
-        await prefs.SetDiscordPingAsync("a1", NotificationType.Announcement, DiscordPingMode.Off);
+        await prefs.SetDiscordPingAsync("a1", NotificationType.EmergencyAlarm, DiscordPingMode.Off);
 
         var stored = await prefs.GetAsync("a1");
         Assert.Equal(DiscordPingMode.Digest, DiscordPings.ModeFor(stored, NotificationType.JobAssigned));
         Assert.Empty(stored.MutedPings);
-        Assert.Equal(DiscordPingMode.Instant, DiscordPings.ModeFor(stored, NotificationType.Announcement));
+        Assert.Equal(DiscordPingMode.Instant, DiscordPings.ModeFor(stored, NotificationType.EmergencyAlarm));
 
         await prefs.SetDiscordPingAsync("a1", NotificationType.JobAssigned, DiscordPingMode.Instant);
         Assert.Empty((await prefs.GetAsync("a1")).DigestPings);
@@ -386,6 +386,240 @@ public sealed class DiscordPingTests
             .OrderBy(t => t);
 
         Assert.Equal(recipientPings, DiscordPings.Personal.OrderBy(t => t));
+    }
+
+    [Fact]
+    public void Every_bell_category_is_a_choice_except_the_fixed_and_the_citizen_ones()
+    {
+        var listed = DiscordPings.Groups.SelectMany(g => g.Types).ToList();
+
+        Assert.Equal(listed.Count, listed.Distinct().Count());
+        var bell = NotificationMutes.Locked.Concat(NotificationMutes.Groups.SelectMany(g => g.Types))
+            .Except([NotificationType.InactivityNudge, NotificationType.EmergencyAlarm])
+            .Except(DiscordPings.CitizenOnly);
+        Assert.Equal(bell.OrderBy(t => t), listed.OrderBy(t => t));
+        Assert.All(DiscordPings.Personal, t => Assert.True(DiscordPings.IsChoosable(t)));
+        Assert.All(NotificationMutes.ChannelOnly, t => Assert.False(DiscordPings.IsChoosable(t)));
+    }
+
+    [Fact]
+    public void A_new_category_is_off_until_switched_on_and_an_old_one_on_until_switched_off()
+    {
+        var prefs = new NavPreferences();
+        Assert.Equal(DiscordPingMode.Off, DiscordPings.ModeFor(prefs, NotificationType.RecordModified));
+        Assert.Equal(DiscordPingMode.Instant, DiscordPings.ModeFor(prefs, NotificationType.JobAssigned));
+
+        DiscordPings.Set(prefs, NotificationType.RecordModified, DiscordPingMode.Instant);
+        DiscordPings.Set(prefs, NotificationType.JobAssigned, DiscordPingMode.Off);
+        Assert.Equal(DiscordPingMode.Instant, DiscordPings.ModeFor(prefs, NotificationType.RecordModified));
+        Assert.Equal(DiscordPingMode.Off, DiscordPings.ModeFor(prefs, NotificationType.JobAssigned));
+
+        DiscordPings.Set(prefs, NotificationType.RecordModified, DiscordPingMode.Off);
+        Assert.Empty(prefs.EnabledPings);
+        Assert.Equal(DiscordPingMode.Off, DiscordPings.ModeFor(prefs, NotificationType.RecordModified));
+    }
+
+    [Fact]
+    public async Task A_single_notice_sends_nothing_until_the_agent_switches_its_category_on()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "aus", FirstSnowflake);
+        SeedAgent(ctx, "an", SecondSnowflake, p => p.EnabledPings.Add(nameof(NotificationType.RecordModified)));
+        var discord = Discord();
+        var queue = new RecordingQueue();
+        var service = NewService(ctx, discord, direct: true, queue);
+
+        await service.NotifyAsync("aus", NotificationType.RecordModified, "Geheimer Aktentitel", "/personen/p1");
+        await service.NotifyAsync("an", NotificationType.RecordModified, "Geheimer Aktentitel", "/personen/p1");
+
+        var job = Assert.Single(queue.Jobs);
+        Assert.Equal("an", job.AgentId);
+        Assert.Equal("🔔 Neue Benachrichtigung: Beobachtete Akte geändert.\nhttps://fibhq.com/personen/p1", job.Content);
+        Assert.Null(job.FallbackType);
+        await discord.DidNotReceiveWithAnyArgs().PushAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Without_direct_messages_a_category_without_a_channel_stays_silent()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "an", FirstSnowflake, p => p.EnabledPings.Add(nameof(NotificationType.RecordModified)));
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        await NewService(ctx, discord, direct: false, queue).NotifyAsync("an", NotificationType.RecordModified,
+            "Akte geändert", "/personen/p1");
+
+        Assert.Empty(queue.Jobs);
+        await discord.DidNotReceiveWithAnyArgs().PushAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task A_role_category_switched_on_adds_a_direct_message_to_the_role_post()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "an", FirstSnowflake, p => p.EnabledPings.Add(nameof(NotificationType.Announcement)));
+        SeedAgent(ctx, "aus", SecondSnowflake);
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        await NewService(ctx, discord, direct: true, queue).NotifyManyAsync(["an", "aus"], NotificationType.Announcement,
+            "Ankündigung", "/brett/1", triggerId: null);
+
+        await discord.Received(1).PushAsync(NotificationType.Announcement, "/brett/1",
+            Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        var job = Assert.Single(queue.Jobs);
+        Assert.Equal("an", job.AgentId);
+        Assert.Null(job.FallbackType);
+    }
+
+    [Fact]
+    public async Task Who_wants_the_channel_is_pinged_there_but_a_category_without_one_still_comes_privately()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "kanal", FirstSnowflake, p =>
+        {
+            p.ChannelPings = true;
+            p.EnabledPings.Add(nameof(NotificationType.MeetingReminder));
+        });
+        SeedAgent(ctx, "privat", SecondSnowflake);
+        var discord = Discord();
+        var queue = new RecordingQueue();
+        var service = NewService(ctx, discord, direct: true, queue);
+
+        await service.NotifyManyAsync(["kanal", "privat"], NotificationType.JobAssigned, "Aufgabe", "/aufgaben/1", null);
+
+        Assert.Equal(["privat"], queue.Jobs.Select(j => j.AgentId));
+        await discord.Received(1).PushAsync(NotificationType.JobAssigned, "/aufgaben/1",
+            Arg.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "kanal" })), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
+
+        queue.Jobs.Clear();
+        await service.NotifyManyInAppAsync(["kanal"], NotificationType.MeetingReminder, "Besprechung", "/besprechungen/1",
+            null);
+        Assert.Equal(["kanal"], queue.Jobs.Select(j => j.AgentId));
+    }
+
+    [Fact]
+    public async Task A_bell_only_notice_comes_privately_but_never_falls_back_to_the_channel()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a1", FirstSnowflake);
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        // taskforce bell only
+        await NewService(ctx, discord, direct: true, queue).NotifyManyInAppAsync(["a1"],
+            NotificationType.AcknowledgmentReminder, "Bitte quittieren", "/brett/1", triggerId: null);
+
+        var job = Assert.Single(queue.Jobs);
+        Assert.Null(job.FallbackType);
+        await discord.DidNotReceiveWithAnyArgs().PushAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task A_folded_single_notice_sends_one_message()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a1", FirstSnowflake, p => p.EnabledPings.Add(nameof(NotificationType.PublicTicketOpened)));
+        var queue = new RecordingQueue();
+        var service = NewService(ctx, Discord(), direct: true, queue);
+
+        await service.NotifyOnceAsync("a1", NotificationType.PublicTicketOpened, "Ticket", "/tickets/1");
+        await service.NotifyOnceAsync("a1", NotificationType.PublicTicketOpened, "Ticket", "/tickets/1");
+
+        Assert.Single(queue.Jobs);
+    }
+
+    [Fact]
+    public void The_channel_digest_names_only_categories_that_ping_there_anyway()
+    {
+        var entry = new PingDigestEntry("a", "111",
+        [
+            new PingDigestCount(NotificationType.JobAssigned, 2),
+            new PingDigestCount(NotificationType.DisciplinaryConcluded, 1),
+        ]);
+
+        var safe = PingDigestService.ForChannel(entry);
+
+        Assert.NotNull(safe);
+        Assert.Equal([NotificationType.JobAssigned], safe.Counts.Select(c => c.Type));
+        Assert.Null(PingDigestService.ForChannel(entry with { Counts = [entry.Counts[1]] }));
+    }
+
+    [Fact]
+    public async Task A_collected_private_category_is_in_the_direct_digest_and_never_in_the_channel()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a", FirstSnowflake, p => p.DigestPings.Add(nameof(NotificationType.RecordModified)));
+        SeedNotice(ctx, "a", NotificationType.RecordModified, Evening.AddHours(-1));
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        await NewDigest(ctx, discord, direct: true, queue).RunDueAsync(Evening);
+
+        var job = Assert.Single(queue.Jobs);
+        Assert.Contains("1× Beobachtete Akte geändert", job.Content);
+        Assert.Null(job.FallbackType);
+        Assert.Null(job.FallbackContent);
+        await discord.DidNotReceiveWithAnyArgs().PushDigestAsync(default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(AgentStatus.Applicant)]
+    [InlineData(AgentStatus.Civilian)]
+    [InlineData(AgentStatus.Blocked)]
+    [InlineData(AgentStatus.Terminated)]
+    public async Task Only_active_accounts_get_an_agent_ping(AgentStatus status)
+    {
+        using var ctx = new SqliteTestContext();
+        var prefs = new NavPreferences();
+        prefs.EnabledPings.Add(nameof(NotificationType.Recruiting));
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("konto", status: status, configure: a =>
+            {
+                a.DiscordId = FirstSnowflake;
+                a.NavPreferencesJson = JsonSerializer.Serialize(prefs);
+            }));
+            db.SaveChanges();
+        }
+        var discord = Discord();
+        var queue = new RecordingQueue();
+        var service = NewService(ctx, discord, direct: true, queue);
+
+        await service.NotifyAsync("konto", NotificationType.Recruiting, "Statusänderung", "/bewerbung");
+        await service.NotifyManyAsync(["konto"], NotificationType.JobAssigned, "Aufgabe", "/aufgaben/1", null);
+
+        Assert.Empty(queue.Jobs);
+        await discord.DidNotReceive().PushAsync(NotificationType.JobAssigned, Arg.Any<string?>(),
+            Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Who_takes_the_digest_in_the_channel_still_gets_the_private_counts_privately()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a", FirstSnowflake, p =>
+        {
+            p.ChannelPings = true;
+            p.DigestPings.Add(nameof(NotificationType.JobAssigned));
+            p.DigestPings.Add(nameof(NotificationType.RecordModified));
+        });
+        SeedNotice(ctx, "a", NotificationType.JobAssigned, Evening.AddHours(-1));
+        SeedNotice(ctx, "a", NotificationType.RecordModified, Evening.AddHours(-1));
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        await NewDigest(ctx, discord, direct: true, queue).RunDueAsync(Evening);
+
+        await discord.Received(1).PushDigestAsync(
+            Arg.Is<string>(c => c.Contains("1× Aufgabe") && !c.Contains("Beobachtete Akte")),
+            Arg.Any<IReadOnlyList<string>>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        var job = Assert.Single(queue.Jobs);
+        Assert.Contains("1× Beobachtete Akte geändert", job.Content);
+        Assert.DoesNotContain("Aufgabe", job.Content);
+        Assert.Null(job.FallbackType);
     }
 
     // ---- the daily digest --------------------------------------------------

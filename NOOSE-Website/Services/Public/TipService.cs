@@ -26,7 +26,8 @@ public class TipService(
     ITipPriorityService priority,
     IPublicTemplateService templates,
     IDiscordWebhookService discord,
-    TipsBroadcaster broadcaster) : ITipService
+    TipsBroadcaster broadcaster,
+    ICitizenDmService? citizenDm = null) : ITipService
 {
     private const string CaseNumberPrefix = "H";
     private const int ListCap = 200;
@@ -178,6 +179,7 @@ public class TipService(
         {
             CitizenProfileId = profile.Id,
             WantsAnonymity = wantsAnonymity,
+            NotifyByDiscord = input.NotifyByDiscord,
             WantedId = wantedId,
             Kind = input.Kind,
             Handover = isCapture ? input.Handover : null,
@@ -1323,8 +1325,14 @@ public class TipService(
                 .Where(p => p.Id == row.CitizenProfileId)
                 .Select(p => p.UserId)
                 .FirstOrDefaultAsync(ct);
+            var href = $"/buerger/hinweise/{row.CaseNumber}";
+            if (row.NotifyByDiscord && citizenDm is not null)
+            {
+                await citizenDm.SendAsync(userId, CitizenDmKind.TipQuestion, row.CaseNumber, href,
+                    NotificationType.PublicTipAnswered, ct);
+            }
             await notifications.NotifyAsync(userId, NotificationType.PublicTipAnswered,
-                $"Rückfrage zu deinem Hinweis {row.CaseNumber}", $"/buerger/hinweise/{row.CaseNumber}", ct);
+                $"Rückfrage zu deinem Hinweis {row.CaseNumber}", href, ct);
         }
         catch
         {
@@ -1341,6 +1349,15 @@ public class TipService(
                 .Where(p => p.Id == target.CitizenProfileId)
                 .Select(p => p.UserId)
                 .FirstOrDefaultAsync(ct);
+            var wantsDiscord = await db.Hinweise.AsNoTracking()
+                .Where(h => h.Id == target.TipId)
+                .Select(h => h.NotifyByDiscord)
+                .FirstOrDefaultAsync(ct);
+            if (wantsDiscord && citizenDm is not null)
+            {
+                await citizenDm.SendAsync(userId, CitizenDmKind.RewardPaid, target.CaseNumber,
+                    $"/buerger/hinweise/{target.CaseNumber}", NotificationType.PublicRewardPaid, ct);
+            }
             await notifications.NotifyAsync(userId, NotificationType.PublicRewardPaid,
                 $"Belohnung für deinen Hinweis {target.CaseNumber}",
                 $"/buerger/hinweise/{target.CaseNumber}", ct);

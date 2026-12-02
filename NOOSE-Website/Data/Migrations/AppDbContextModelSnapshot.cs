@@ -11575,6 +11575,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeaendertVonId");
 
+                    b.Property<bool>("NotifyByDiscord")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("DiscordNachricht");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
@@ -11809,6 +11813,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("ModifiedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeaendertVonId");
+
+                    b.Property<bool>("NotifyByDiscord")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("DiscordNachricht");
 
                     b.Property<int>("Priority")
                         .HasColumnType("int")
@@ -13073,6 +13081,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("ModifiedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeaendertVonId");
+
+                    b.Property<bool>("NotifyByDiscord")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("DiscordNachricht");
 
                     b.Property<DateTime?>("NudgedAt")
                         .HasColumnType("datetime(6)")

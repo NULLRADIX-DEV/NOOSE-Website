@@ -3,8 +3,9 @@ using NOOSE_Website.Infrastructure.Discord;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>The two switches, whether the bot has a token, and the invite link to the Discord server; the switches read as off until an admin turns them on.</summary>
-public sealed record DiscordDmSettings(bool Personal, bool Applicants, bool BotConfigured, string InviteLink)
+/// <summary>DM switches, default off; bot token present; the server invite link.</summary>
+public sealed record DiscordDmSettings(bool Personal, bool Applicants, bool BotConfigured, string InviteLink,
+    bool Citizens = false)
 {
     /// <summary>Applied while no admin has set a link of their own.</summary>
     public const string DefaultInviteLink = "https://discord.gg/9TeYjJyYxf";
@@ -20,7 +21,10 @@ public interface IDiscordDmService
     Task SaveSettingsAsync(bool personal, bool applicants, string? inviteLink, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Personal pings and the digest go as direct messages: switch on and bot token present.</summary>
+    /// <summary>Admin with write access; stores the citizen switch.</summary>
+    Task SaveCitizensAsync(bool citizens, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Agents may get pings as direct messages: switch on and bot token present.</summary>
     Task<bool> PersonalActiveAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Applicant notices go as direct messages: switch on and bot token present.</summary>

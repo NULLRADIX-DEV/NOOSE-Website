@@ -54,6 +54,16 @@ public sealed partial class DiscordDmService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task SaveCitizensAsync(bool citizens, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        Permission.RequireAdmin(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await SetAsync(db, SystemSettingKeys.DiscordDmCitizens, citizens ? "true" : "false", cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>An https invite to Discord and nothing else: the link ends up in an href and in a refusal text.</summary>
     public static bool IsValidInviteLink(string? link)
         => !string.IsNullOrWhiteSpace(link) && link.Length <= MaxInviteLinkChars
@@ -167,12 +177,13 @@ public sealed partial class DiscordDmService(
     private async Task<DiscordDmSettings> ReadSettingsAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         string[] keys = [SystemSettingKeys.DiscordDmPersonal, SystemSettingKeys.DiscordDmApplicants,
-            SystemSettingKeys.DiscordInviteLink];
+            SystemSettingKeys.DiscordInviteLink, SystemSettingKeys.DiscordDmCitizens];
         var values = await db.SystemSettings.AsNoTracking()
             .Where(s => keys.Contains(s.Key))
             .ToDictionaryAsync(s => s.Key, s => s.Value, cancellationToken);
         return new DiscordDmSettings(IsOn(values, SystemSettingKeys.DiscordDmPersonal),
-            IsOn(values, SystemSettingKeys.DiscordDmApplicants), bot.IsConfigured, ReadInviteLink(values));
+            IsOn(values, SystemSettingKeys.DiscordDmApplicants), bot.IsConfigured, ReadInviteLink(values),
+            IsOn(values, SystemSettingKeys.DiscordDmCitizens));
     }
 
     /// <summary>The stored link if it still passes the check, else the default; a value written around the service never reaches an href.</summary>

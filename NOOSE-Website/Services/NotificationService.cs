@@ -34,6 +34,8 @@ public class NotificationService(
         await db.SaveChangesAsync(cancellationToken);
 
         broadcaster.Report(recipientId);
+        // direct message only
+        await DirectOnlyAsync(db, type, href, [recipientId], cancellationToken);
     }
 
     public async Task NotifyOnceAsync(string? recipientId, NotificationType type, string title, string? href,
@@ -46,13 +48,19 @@ public class NotificationService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var silent = (await SilencedAsync(db, [recipientId], type, cancellationToken)).Contains(recipientId);
-        if (!await TryFoldAsync(db, recipientId, type, title, href, silent, cancellationToken))
+        var folded = await TryFoldAsync(db, recipientId, type, title, href, silent, cancellationToken);
+        if (!folded)
         {
             db.Notifications.Add(NewRow(recipientId, type, title, href, silent));
         }
         await db.SaveChangesAsync(cancellationToken);
 
         broadcaster.Report(recipientId);
+        // fold already announced
+        if (!folded)
+        {
+            await DirectOnlyAsync(db, type, href, [recipientId], cancellationToken);
+        }
     }
 
     /// <summary>Refreshes the recipient's still-unread notice for the same target; false when there is none to fold onto.</summary>
@@ -298,6 +306,10 @@ public class NotificationService(
         {
             await PushAsync(db, type, href, targets, title, cancellationToken);
         }
+        else
+        {
+            await DirectOnlyAsync(db, type, href, targets, cancellationToken);
+        }
     }
 
     public async Task NotifyManyOnceAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
@@ -341,80 +353,132 @@ public class NotificationService(
         }
     }
 
-    /// <summary>Posts to the category's channel; a personal category pings only who wants it now, by direct message when the admin allows it, and with nobody left there is no post.</summary>
+    /// <summary>Channel post plus pings for who wants them now, as DM or in the channel.</summary>
+    /// <remarks>Without <paramref name="toChannel"/> only DMs go out, never a channel.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
-        IReadOnlyCollection<string> recipientIds, string? headline, CancellationToken cancellationToken)
+        IReadOnlyCollection<string> recipientIds, string? headline, CancellationToken cancellationToken, bool toChannel = true)
     {
-        var pinged = await PingNowAsync(db, recipientIds, type, cancellationToken);
-        if (pinged.Count > 0 && DiscordPings.IsPersonal(type) && await directMessages.PersonalActiveAsync(cancellationToken))
+        var personalChannel = toChannel && DiscordPings.HasChannel(type);
+        // role, fixed categories
+        if (toChannel && !personalChannel)
         {
-            pinged = await QueueDirectAsync(db, type, href, pinged, cancellationToken);
+            await discord.PushAsync(type, href, recipientIds, headline, cancellationToken);
         }
-        if (pinged.Count > 0)
+        if (!DiscordPings.IsChoosable(type))
         {
-            await discord.PushAsync(type, href, pinged, headline, cancellationToken);
+            return;
+        }
+
+        var (instant, wantChannel) = await PingNowAsync(db, recipientIds, type, cancellationToken);
+        if (instant.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyCollection<string> queued = [];
+        if (await directMessages.PersonalActiveAsync(cancellationToken))
+        {
+            var direct = instant.Where(id => !(personalChannel && wantChannel.Contains(id))).ToList();
+            queued = await QueueDirectAsync(db, type, href, direct, personalChannel, cancellationToken);
+        }
+        if (personalChannel)
+        {
+            var left = instant.Where(id => !queued.Contains(id)).ToList();
+            if (left.Count > 0)
+            {
+                await discord.PushAsync(type, href, left, headline, cancellationToken);
+            }
         }
     }
 
-    /// <summary>Queues one direct message per recipient with a Discord id (the worker falls back to the channel); returns who is left for the channel post.</summary>
-    private async Task<IReadOnlyCollection<string>> QueueDirectAsync(AppDbContext db, NotificationType type, string? href,
+    /// <summary>DMs only and best effort; the caller's write must not fail on Discord.</summary>
+    private async Task DirectOnlyAsync(AppDbContext db, NotificationType type, string? href,
         IReadOnlyCollection<string> recipientIds, CancellationToken cancellationToken)
     {
+        try
+        {
+            await PushAsync(db, type, href, recipientIds, headline: null, cancellationToken, toChannel: false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            /* best effort */
+        }
+    }
+
+    /// <summary>Queues one DM per linked recipient; returns who was queued.</summary>
+    private async Task<IReadOnlyCollection<string>> QueueDirectAsync(AppDbContext db, NotificationType type, string? href,
+        IReadOnlyCollection<string> recipientIds, bool channelFallback, CancellationToken cancellationToken)
+    {
+        if (recipientIds.Count == 0)
+        {
+            return [];
+        }
         var ids = recipientIds.ToList();
         var linked = (await db.Users.AsNoTracking()
                 .Where(u => ids.Contains(u.Id))
                 .Select(u => new { u.Id, u.DiscordId })
                 .ToListAsync(cancellationToken))
-            // demo stays in channel
-            .Where(u => u.Id != DemoIdentity.AgentId && DiscordWebhookService.IsSnowflake(u.DiscordId))
-            .ToList();
+                // demo uses channel
+                .Where(u => u.Id != DemoIdentity.AgentId && DiscordWebhookService.IsSnowflake(u.DiscordId))
+                .ToList();
         if (linked.Count == 0)
         {
-            return recipientIds;
+            return [];
         }
 
         var baseUrl = (await discord.GetConfigAsync(cancellationToken)).SiteBaseUrl;
         var text = DiscordWebhookService.PersonalText(type, baseUrl, href);
         foreach (var user in linked)
         {
-            directQueue.Enqueue(new DiscordDmJob(user.Id, user.DiscordId, text, type, href));
+            // fallback needs channel
+            directQueue.Enqueue(new DiscordDmJob(user.Id, user.DiscordId, text, channelFallback ? type : null, href));
         }
-        var queued = linked.Select(u => u.Id).ToHashSet();
-        return recipientIds.Where(id => !queued.Contains(id)).ToList();
+        return linked.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>Recipients the post may ping right away; the others collect it for the digest or switched it off.</summary>
-    private static async Task<IReadOnlyCollection<string>> PingNowAsync(AppDbContext db,
+    /// <summary>Active recipients wanting the ping now, and who of them prefers the channel.</summary>
+    /// <remarks>Applicants, citizens and inactive accounts get nothing here.</remarks>
+    private static async Task<(List<string> Instant, HashSet<string> WantChannel)> PingNowAsync(AppDbContext db,
         IReadOnlyCollection<string> recipientIds, NotificationType type, CancellationToken cancellationToken)
     {
-        if (!DiscordPings.IsPersonal(type))
-        {
-            return recipientIds;
-        }
+        var ids = recipientIds.Distinct().ToList();
+        var rows = (await db.Users.AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .Select(u => new { u.Id, u.Status, u.NavPreferencesJson })
+            .ToListAsync(cancellationToken))
+            .ToDictionary(r => r.Id, StringComparer.Ordinal);
 
-        // the shared demo account keeps its choices in the visitor's session, never on the row
-        var ids = recipientIds.Where(id => id != DemoIdentity.AgentId).Distinct().ToList();
-        var rows = await db.Users.AsNoTracking()
-            .Where(u => ids.Contains(u.Id) && u.NavPreferencesJson != null)
-            .Select(u => new { u.Id, u.NavPreferencesJson })
-            .ToListAsync(cancellationToken);
-
-        var held = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in rows)
+        var instant = new List<string>();
+        var wantChannel = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
         {
+            var row = rows.GetValueOrDefault(id);
+            if (row is { Status: not AgentStatus.Active })
+            {
+                continue;
+            }
+            NavPreferences prefs;
             try
             {
-                if (DiscordPings.ModeFor(NavPreferences.FromJson(row.NavPreferencesJson), type) != DiscordPingMode.Instant)
-                {
-                    held.Add(row.Id);
-                }
+                // demo uses session
+                prefs = NavPreferences.FromJson(id == DemoIdentity.AgentId ? null : row?.NavPreferencesJson);
             }
             catch
             {
                 /* ignore */
+                prefs = new NavPreferences();
+            }
+            if (DiscordPings.ModeFor(prefs, type) != DiscordPingMode.Instant)
+            {
+                continue;
+            }
+            instant.Add(id);
+            if (prefs.ChannelPings)
+            {
+                wantChannel.Add(id);
             }
         }
-        return held.Count == 0 ? recipientIds : recipientIds.Where(id => !held.Contains(id)).ToList();
+        return (instant, wantChannel);
     }
 
     public async Task<List<Notification>> GetOwnAsync(ClaimsPrincipal actor, int max = 20, CancellationToken cancellationToken = default)

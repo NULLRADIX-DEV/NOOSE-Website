@@ -9,6 +9,8 @@
 @inject IPublicWantedService Wanted
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject ICitizenDmService CitizenDm
 
 @* interactive on purpose: this is a form. The wanted profile that links here stays static and only carries a link *@
 @* two routes, one component: /hinweis is the observation, /hinweis/gestellt the capture report. The mode comes from
@@ -340,7 +342,14 @@
 
     private async Task SubmitAsync()
     {
+        // no second dialog
         _busy = true;
+        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Hinweis") is not { } notify)
+        {
+            _busy = false;
+            return;
+        }
+        _input.NotifyByDiscord = notify;
         try
         {
             // an unresolvable reference must not cost the tip; it goes in without one

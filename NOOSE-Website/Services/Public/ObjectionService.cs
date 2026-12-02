@@ -23,7 +23,8 @@ public class ObjectionService(
     ICaseNumberService caseNumbers,
     INotificationService notifications,
     IPublicWantedService wanted,
-    ICaseService cases) : IObjectionService
+    ICaseService cases,
+    ICitizenDmService? citizenDm = null) : IObjectionService
 {
     private const string CaseNumberPrefix = "EIN";
     private const int ListCap = 200;
@@ -100,6 +101,7 @@ public class ObjectionService(
         {
             WantedId = wantedId,
             CitizenProfileId = profile.Id,
+            NotifyByDiscord = input.NotifyByDiscord,
             Text = text,
             Status = ObjectionStatus.Neu,
         };
@@ -487,6 +489,11 @@ public class ObjectionService(
                 .Where(p => p.Id == row.CitizenProfileId)
                 .Select(p => p.UserId)
                 .FirstOrDefaultAsync(cancellationToken);
+            if (row.NotifyByDiscord && citizenDm is not null)
+            {
+                await citizenDm.SendAsync(userId, CitizenDmKind.ObjectionDecided, row.CaseNumber, "/buerger/einspruch",
+                    NotificationType.PublicObjectionDecided, cancellationToken);
+            }
             await notifications.NotifyAsync(userId, NotificationType.PublicObjectionDecided,
                 $"Entscheidung zu deinem Einspruch {row.CaseNumber}", "/buerger/einspruch", cancellationToken);
         }

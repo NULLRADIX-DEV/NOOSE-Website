@@ -6,6 +6,8 @@
 @inject IPublicModuleService Modules
 @inject IBuergerService Buerger
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject ICitizenDmService CitizenDm
 @using System.Security.Claims
 @using NOOSE_Website.Models.Public
 @using NOOSE_Website.Services.Public
@@ -216,7 +218,14 @@ else
 
     private async Task SubmitAsync()
     {
+        // no second dialog
         _busy = true;
+        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Einspruch") is not { } notify)
+        {
+            _busy = false;
+            return;
+        }
+        _input.NotifyByDiscord = notify;
         try
         {
             var caseNumber = await Objections.SubmitAsync(_input, _user);

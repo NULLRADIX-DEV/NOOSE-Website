@@ -379,7 +379,7 @@ public static class AuditEntityDisplay
             SystemSettingKeys.DiscordRoleSyncEnabled or SystemSettingKeys.DiscordGuildId
                 or SystemSettingKeys.DiscordRoleMapping => "/einstellungen?tab=discord-rollen",
             SystemSettingKeys.DiscordDmPersonal or SystemSettingKeys.DiscordDmApplicants
-                or SystemSettingKeys.DiscordInviteLink => "/einstellungen?tab=discord-direktnachrichten",
+                or SystemSettingKeys.DiscordDmCitizens or SystemSettingKeys.DiscordInviteLink => "/einstellungen?tab=discord-direktnachrichten",
             SystemSettingKeys.BestAgentEnabled or SystemSettingKeys.BestAgentIntervalDays
                 or SystemSettingKeys.BestAgentCreateNote => "/einstellungen?tab=bester-agent",
             SystemSettingKeys.CertificateSignatoryId or SystemSettingKeys.CertificateSignatoryCid

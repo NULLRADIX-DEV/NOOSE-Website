@@ -1,0 +1,61 @@
+@* Asked on each citizen submission: may the bot DM on news. *@
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.body2">
+                Sollen wir dir auf Discord schreiben, wenn es zu @(What) etwas Neues gibt?
+            </MudText>
+            <MudSwitch T="bool" @bind-Value="_notify" Color="Color.Primary"
+                       Label="Nachricht vom FIB-Bot auf Discord" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Der Bot schickt dir nur einen kurzen Hinweis mit dem Aktenzeichen und einem Link hierher, nie den
+                Inhalt. Discord erfährt damit, dass du dich an das FIB gewandt hast. Ohne Nachricht siehst du alles
+                wie bisher an der Glocke im Bürgerbereich.
+            </MudText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Zurück</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Send"
+                   OnClick="Send">Absenden</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>What is sent, with its article, e.g. "deinem Hinweis".</summary>
+    [Parameter, EditorRequired] public string What { get; set; } = string.Empty;
+
+    private bool _notify = true;
+
+    private void Send() => MudDialog.Close(DialogResult.Ok(_notify));
+
+    private void Cancel() => MudDialog.Cancel();
+
+    /// <summary>Citizen's choice; false unasked while DMs are off; null when they went back.</summary>
+    public static async Task<bool?> AskAsync(IDialogService dialog, ICitizenDmService citizenDm, string what)
+    {
+        bool active;
+        try
+        {
+            active = await citizenDm.ActiveAsync();
+        }
+        catch
+        {
+            /* best effort */
+            active = false;
+        }
+        if (!active)
+        {
+            return false;
+        }
+
+        var parameters = new DialogParameters<DiscordNoticeDialog> { { x => x.What, what } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var reference = await dialog.ShowAsync<DiscordNoticeDialog>("Absenden", parameters, options);
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: bool notify } ? notify : null;
+    }
+}

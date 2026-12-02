@@ -1,4 +1,4 @@
-@* Discord direct messages: two switches that move personal pings and applicant notices into private messages, plus the invite link applicants get. Admins edit, leadership and supervision read. *@
+@* Discord DM switches and the applicant invite link; admins edit, leadership reads. *@
 @inject IDiscordDmService DirectMessages
 @inject ISnackbar Snackbar
 
@@ -37,16 +37,25 @@ else
 
         <MudPaper Class="pa-4" Elevation="2">
             <MudSwitch T="bool" @bind-Value="_personal" Disabled="@(!_mayEdit)" Color="Color.Primary"
-                       Label="Persönliche Pings privat zustellen" />
+                       Label="Agenten per Direktnachricht anpingen" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Erwähnungen, Aufgaben, Wiedervorlagen usw. kommen als Direktnachricht vom Bot statt als Ping im Kanal.
-                Wer Direktnachrichten gesperrt hat, bekommt sie weiter im Kanal, sofern dafür einer eingerichtet ist.
+                Jeder Agent legt im Profil fest, für welche Meldungen der Bot ihm schreibt, und ob Meldungen mit eigenem
+                Kanal lieber dort kommen. Ohne diesen Schalter pingen nur die Meldungen mit eigenem Kanal. Wer
+                Direktnachrichten gesperrt hat, bekommt diese weiter im Kanal, alle anderen gar nicht.
             </MudText>
 
             <MudSwitch T="bool" @bind-Value="_applicants" Disabled="@(!_mayEdit)" Color="Color.Primary"
                        Label="Bewerber per Direktnachricht informieren" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
                 Eingang, Test, Nachricht, neuer Stand: Bewerber bekommen kurze, feste Texte ohne Namen und Ergebnisse.
+            </MudText>
+
+            <MudSwitch T="bool" @bind-Value="_citizens" Disabled="@(!_mayEdit)" Color="Color.Primary" Class="mt-4"
+                       Label="Bürger per Direktnachricht informieren" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                Antwort im Ticket, Rückfrage zum Hinweis, ausgezahlte Belohnung, Entscheidung zum Einspruch: ein fester
+                Satz mit Aktenzeichen und Link, nie der Inhalt. Der Bürger entscheidet beim Absenden selbst, ob er das
+                möchte.
             </MudText>
         </MudPaper>
 
@@ -84,6 +93,7 @@ else
     private string? _loadError;
     private bool _personal;
     private bool _applicants;
+    private bool _citizens;
     private bool _botConfigured;
     private string? _inviteLink;
 
@@ -103,6 +113,7 @@ else
             var settings = await DirectMessages.GetSettingsAsync();
             _personal = settings.Personal;
             _applicants = settings.Applicants;
+            _citizens = settings.Citizens;
             _botConfigured = settings.BotConfigured;
             _inviteLink = settings.InviteLink;
         }
@@ -128,6 +139,7 @@ else
         try
         {
             await DirectMessages.SaveSettingsAsync(_personal, _applicants, _inviteLink, _user);
+            await DirectMessages.SaveCitizensAsync(_citizens, _user);
             Snackbar.Add("Gespeichert.", Severity.Success);
             // read back: the switches and the link show what is stored
             await LoadAsync();

@@ -118,6 +118,9 @@ public class TicketInput
 
     /// <summary>What the concern is about; an internal ticket leaves it on the default.</summary>
     public TicketKategorie Category { get; set; } = TicketKategorie.Sonstiges;
+
+    /// <summary>Bot DM on news; set in the dialog before sending.</summary>
+    public bool NotifyByDiscord { get; set; }
 }
 
 /// <summary>One internal ticket in the list of the agent attached to it.</summary>
