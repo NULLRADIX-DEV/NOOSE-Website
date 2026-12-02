@@ -84,6 +84,7 @@ public static class FeedbackPageTabs
         new("vorlagen", "Anschreiben-Vorlagen"),
         new("tests", "Eignungstests"),
         new("anforderungen", "Anforderungen"),
+        new("bewertung", "Bewertungskategorien"),
         new("automatik", "Automatik"),
     ];
 

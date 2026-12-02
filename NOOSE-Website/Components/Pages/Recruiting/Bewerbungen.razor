@@ -5,7 +5,7 @@
 
 <PageHeader Icon="@Icons.Material.Filled.HowToReg"
             Title="Bewerbungen"
-            Subtitle="Eingang, Sperren, Anschreiben-Vorlagen, Eignungstests und die öffentlichen Anforderungen." />
+            Subtitle="Eingang, Sperren, Anschreiben-Vorlagen, Eignungstests, Anforderungen und Bewertungskategorien." />
 
 <RecordSectionRail>
     <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
@@ -23,6 +23,9 @@
     </RecordSection>
     <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen" Icon="@Icons.Material.Filled.Checklist">
         <AnforderungenPanel />
+    </RecordSection>
+    <RecordSection Group="Material" Slug="bewertung" Label="Bewertungskategorien" Icon="@Icons.Material.Filled.Leaderboard">
+        <BewertungskategorienPanel />
     </RecordSection>
 
     <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik" Icon="@Icons.Material.Filled.AutoMode">

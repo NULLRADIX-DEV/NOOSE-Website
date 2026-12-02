@@ -1,0 +1,184 @@
+@using NOOSE_Website.Models.Recruiting
+@inject IApplicationRatingService RatingService
+@inject BewerbungBroadcaster Broadcaster
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<SectionHeader Title="Bewertung" Icon="@Icons.Material.Filled.Leaderboard" />
+
+@if (_view is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudStack Spacing="3">
+        @if (!_view.Revealed)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                @RaterText(_view.RaterCount) Schnitt und Bögen der anderen siehst du, sobald du selbst bewertet hast.
+            </MudAlert>
+        }
+        else if (_view.Summary is { } summary)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Baseline" Spacing="2">
+                <MudText Typo="Typo.h5">@(summary.Total?.ToString("0.0") ?? "—")</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">von 10 · @RaterText(_view.RaterCount)</MudText>
+            </MudStack>
+            @foreach (var category in summary.Categories)
+            {
+                <div>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.body2">
+                            @category.Name
+                            @if (category.Archived)
+                            {
+                                <span class="mud-text-secondary"> (archiviert, zählt nicht)</span>
+                            }
+                        </MudText>
+                        <MudText Typo="Typo.body2"><b>@category.Average.ToString("0.0")</b></MudText>
+                    </MudStack>
+                    <MudProgressLinear Value="@(category.Average * 10)" Color="@(category.Archived ? Color.Default : Color.Primary)" Rounded="true" Size="Size.Small" />
+                </div>
+            }
+            @if (_view.Sheets is { Count: > 0 } sheets)
+            {
+                <MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto;">
+                    <thead>
+                        <tr>
+                            <th>Bewertet von</th>
+                            @foreach (var category in summary.Categories)
+                            {
+                                <th>@category.Name</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sheet in sheets)
+                        {
+                            <tr>
+                                <td><AgentLabel Name="@sheet.RaterName" AgentId="@sheet.RaterId" /></td>
+                                @foreach (var category in summary.Categories)
+                                {
+                                    <td>@(sheet.Scores.TryGetValue(category.CategoryId, out var v) ? v.ToString() : "—")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        }
+
+        @if (_view.MayRate)
+        {
+            <MudText Typo="Typo.subtitle2">@(_view.MySheet is null ? "Deine Bewertung" : "Deine Bewertung ändern")</MudText>
+            @foreach (var category in _view.Categories.Where(c => !c.Archived))
+            {
+                <MudSelect T="int?" Label="@category.Name" Value="@Score(category.Id)" ValueChanged="@(v => SetScore(category.Id, v))"
+                           Dense="true" Variant="Variant.Outlined">
+                    @for (var i = RatingRules.Min; i <= RatingRules.Max; i++)
+                    {
+                        var value = i;
+                        <MudSelectItem T="int?" Value="@value">@value</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SaveAsync" Disabled="@(_saving || !Complete)">Bewertung speichern</MudButton>
+            </div>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter, EditorRequired] public string BewerbungId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private ApplicationRatingView? _view;
+    private Dictionary<string, int> _draft = new();
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Broadcaster.Modified += OnModified;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _view = await RatingService.GetAsync(BewerbungId, User);
+            _draft = _view.MySheet?.Scores.ToDictionary(kv => kv.Key, kv => kv.Value) ?? new Dictionary<string, int>();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private void OnModified(string id)
+    {
+        if (id != BewerbungId || _saving)
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            var draft = _draft;
+            await LoadAsync();
+            // keep unsaved picks
+            if (_view?.MySheet is null)
+            {
+                _draft = draft;
+            }
+            StateHasChanged();
+        });
+    }
+
+    private int? Score(string categoryId) => _draft.TryGetValue(categoryId, out var v) ? v : null;
+
+    private void SetScore(string categoryId, int? value)
+    {
+        if (value is { } v)
+        {
+            _draft[categoryId] = v;
+        }
+        else
+        {
+            _draft.Remove(categoryId);
+        }
+    }
+
+    private bool Complete => _view is not null
+        && _view.Categories.Where(c => !c.Archived).All(c => _draft.ContainsKey(c.Id));
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await RatingService.SaveAsync(BewerbungId, _draft, User);
+            Snackbar.Add("Bewertung gespeichert.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+        await LoadAsync();
+    }
+
+    private static string RaterText(int count) => count switch
+    {
+        0 => "Noch keine Bewertung.",
+        1 => "1 Bewertung abgegeben.",
+        _ => $"{count} Bewertungen abgegeben.",
+    };
+
+    public void Dispose() => Broadcaster.Modified -= OnModified;
+}

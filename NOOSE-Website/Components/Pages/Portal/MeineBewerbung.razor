@@ -4,6 +4,7 @@
 @using NOOSE_Website.Models.Recruiting
 @inject IBewerbungService BewerbungService
 @inject ICareerRequirementsService Requirements
+@inject IRecruitingAutomationService Automation
 @inject IBewerbungssperreService SperreService
 @inject IDiscordMembershipCheck MembershipCheck
 @inject IDiscordDmService DiscordSettings
@@ -22,11 +23,22 @@ else if (_ready)
 {
     <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
         <MudStack Spacing="4">
-            <MudText Typo="Typo.h4">Deine Bewerbung</MudText>
+            <MudText Typo="Typo.h4">@(_oral ? "Deine mündliche Bewerbung" : "Deine Bewerbung")</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @if (_oral)
+                {
+                    <text>Du bewirbst dich mündlich: ohne Anschreiben und ohne Eignungstest. Nach dem Absenden laden wir
+                    dich zu einem persönlichen Gespräch ein.</text>
+                }
                 Bitte fülle die folgenden Angaben sorgfältig aus. Nach dem Absenden kannst du den Status hier im
                 Portal verfolgen und mit der Administration Division kommunizieren.
             </MudText>
+            @if (_oralClosed)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                    Mündliche Bewerbungen sind derzeit nicht möglich. Du kannst dich hier schriftlich bewerben.
+                </MudAlert>
+            }
 
             @if (NotMember)
             {
@@ -84,8 +96,11 @@ else if (_ready)
             <MudTextField @bind-Value="_model.Employer" Label="Arbeitgeber" Variant="Variant.Outlined" />
             <MudTextField @bind-Value="_model.PriorExperience" Label="Vorerfahrung" Variant="Variant.Outlined"
                           Lines="3" Placeholder="z. B. 05.10.2024 – 14.06.2026 LSPD" />
-            <MudTextField @bind-Value="_model.CoverLetter" Label="Anschreiben" Variant="Variant.Outlined"
-                          Lines="15" Sizing="InputSizing.Auto" MaxLines="40" Placeholder="Deine Motivation und weitere Angaben …" />
+            @if (!_oral)
+            {
+                <MudTextField @bind-Value="_model.CoverLetter" Label="Anschreiben" Variant="Variant.Outlined"
+                              Lines="15" Sizing="InputSizing.Auto" MaxLines="40" Placeholder="Deine Motivation und weitere Angaben …" />
+            }
 
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle2">Referenzpersonen</MudText>
@@ -153,17 +168,20 @@ else if (_ready)
                 </MudRadioGroup>
             </MudStack>
 
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag">
-                <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Default"
-                           StartIcon="@Icons.Material.Filled.AttachFile" for="anhang">
-                    Anhang wählen (optional)
-                </MudButton>
-                <InputFile id="anhang" OnChange="OnFile" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif" style="display:none;" />
-                @if (_file is not null)
-                {
-                    <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@_file.Name</MudText>
-                }
-            </MudStack>
+            @if (!_oral)
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag">
+                    <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Default"
+                               StartIcon="@Icons.Material.Filled.AttachFile" for="anhang">
+                        Anhang wählen (optional)
+                    </MudButton>
+                    <InputFile id="anhang" OnChange="OnFile" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif" style="display:none;" />
+                    @if (_file is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@_file.Name</MudText>
+                    }
+                </MudStack>
+            }
 
             @if (_requirements.Count > 0)
             {
@@ -200,6 +218,11 @@ else if (_ready)
     private IBrowserFile? _file;
     private IReadOnlyList<CareerRequirement> _requirements = Array.Empty<CareerRequirement>();
     private bool _requirementsConfirmed;
+    private bool _oral;
+    private bool _oralClosed;
+
+    [SupplyParameterFromQuery(Name = "art")]
+    public string? Art { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -225,6 +248,12 @@ else if (_ready)
             return;
         }
         _requirements = (await Requirements.GetAsync()).Items;
+        if (string.Equals(Art, "muendlich", StringComparison.OrdinalIgnoreCase))
+        {
+            _oral = (await Automation.GetAsync()).OralEnabled;
+            _oralClosed = !_oral;
+        }
+        _model.Kind = _oral ? BewerbungKind.Muendlich : BewerbungKind.Schriftlich;
         _ready = true;
     }
 
@@ -304,7 +333,7 @@ else if (_ready)
         _busy = true;
         try
         {
-            if (_file is not null)
+            if (_file is not null && !_oral)
             {
                 await using var stream = _file.OpenReadStream(MaxBytes);
                 await BewerbungService.SubmitAsync(_model, stream, _file.Name, _file.ContentType, _user, _file.Size);

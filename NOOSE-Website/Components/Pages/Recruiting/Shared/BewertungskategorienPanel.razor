@@ -1,0 +1,114 @@
+@using NOOSE_Website.Models.Recruiting
+@inject IRatingCategoryService Categories
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    <MudText Typo="Typo.h6">Bewertungskategorien</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        Nach diesen Kategorien bewertet ihr Bewerber im Gespräch, jeweils von 1 bis 10. Der Score ist der Schnitt
+        über alle aktiven Kategorien. Eine Kategorie lässt sich archivieren, aber nicht löschen: bisherige Bewertungen
+        behalten ihren Wert, zählen dann aber nicht mehr in den Score.
+    </MudText>
+
+    @if (_load)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        @for (var index = 0; index < _rows.Count; index++)
+        {
+            var row = _rows[index];
+            var position = index;
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                <MudTextField @bind-Value="row.Name" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              MaxLength="RatingCategoryService.MaxNameLength" ReadOnly="@(!_mayEdit)" Style="min-width:200px;" />
+                <MudSwitch T="bool" @bind-Value="row.Archived" Color="Color.Warning" Label="Archiviert" ReadOnly="@(!_mayEdit)" />
+                @if (_mayEdit)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(position == 0)"
+                                   OnClick="@(() => Move(position, -1))" aria-label="Nach oben" />
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(position == _rows.Count - 1)"
+                                   OnClick="@(() => Move(position, 1))" aria-label="Nach unten" />
+                    @if (row.IsNew)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                       OnClick="@(() => _rows.RemoveAt(position))" aria-label="Entfernen" />
+                    }
+                }
+            </MudStack>
+        }
+
+        @if (_mayEdit)
+        {
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="Add">Kategorie hinzufügen</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
+            </MudStack>
+        }
+    }
+</MudStack>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private sealed class Row
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public bool Archived { get; set; }
+        public bool IsNew { get; set; }
+    }
+
+    private ClaimsPrincipal _user = default!;
+    private bool _load = true;
+    private bool _saving;
+    private bool _mayEdit;
+    private List<Row> _rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        // mirrors the service guard
+        _mayEdit = _user.MayWrite() && _user.IsHrbOrLeadership();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _load = true;
+        _rows = (await Categories.GetAsync())
+            .Select(c => new Row { Id = c.Id, Name = c.Name, Archived = c.Archived })
+            .ToList();
+        _load = false;
+    }
+
+    private void Add() => _rows.Add(new Row { IsNew = true });
+
+    private void Move(int index, int step)
+    {
+        var target = index + step;
+        (_rows[index], _rows[target]) = (_rows[target], _rows[index]);
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await Categories.SaveAsync(_rows.Select((r, i) => new RatingCategory(r.Id, r.Name, i, r.Archived)).ToList(), _user);
+            Snackbar.Add("Bewertungskategorien gespeichert.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

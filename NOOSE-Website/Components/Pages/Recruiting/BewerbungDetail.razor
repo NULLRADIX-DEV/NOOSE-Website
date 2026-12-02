@@ -26,7 +26,13 @@ else
             <MudText Typo="Typo.h4">@_b.Name</MudText>
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Aktenzeichen @_b.CaseNumber · eingereicht @_b.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
         </MudStack>
-        <MudChip T="string" Color="BewerbungStatusDisplay.ChipColor(_b.Status)" Variant="Variant.Filled">@BewerbungStatusDisplay.Name(_b.Status)</MudChip>
+        <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+            @if (_b.Kind == BewerbungKind.Muendlich)
+            {
+                <MudChip T="string" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.RecordVoiceOver">Mündlich</MudChip>
+            }
+            <MudChip T="string" Color="BewerbungStatusDisplay.ChipColor(_b.Status)" Variant="Variant.Filled">@BewerbungStatusDisplay.Name(_b.Status)</MudChip>
+        </MudStack>
     </MudStack>
 
     <MudGrid>
@@ -180,29 +186,57 @@ else
                     {
                         <MudStack Spacing="2">
                             <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                @if (_b.Status == BewerbungStatus.Eingereicht)
+                                @if (_b.Kind == BewerbungKind.Muendlich)
                                 {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
+                                    @if (_b.Status == BewerbungStatus.Eingereicht)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed != true)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                                                   OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
+                                                   OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed == true)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
+                                    }
                                 }
-                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung)
+                                else
                                 {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                               OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
-                                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                                               OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImTest)
-                                {
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
+                                    @if (_b.Status == BewerbungStatus.Eingereicht)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                                                   OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
+                                                   OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.ImTest)
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                    }
+                                    @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                                                   OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
+                                    }
                                 }
                             </MudStack>
                             <MentionInput @bind-Text="_note" Label="Notiz (für Annahme/Ablehnung/Schließen)"
@@ -239,7 +273,7 @@ else
                             }
                             <MudMenu Label="Wieder öffnen" StartIcon="@Icons.Material.Filled.Undo" Variant="Variant.Outlined"
                                      Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                                @foreach (var stage in ReopenStages)
+                                @foreach (var stage in BewerbungFlow.ReopenTargets(_b.Kind))
                                 {
                                     <MudMenuItem OnClick="@(() => Reopen(stage))">@BewerbungStatusDisplay.Name(stage)</MudMenuItem>
                                 }
@@ -247,6 +281,10 @@ else
                         </MudStack>
                     }
                 }
+            </MudPaper>
+
+            <MudPaper Elevation="2" Class="pa-4 mb-4">
+                <ApplicationRatingPanel BewerbungId="@_b.Id" User="_user" />
             </MudPaper>
 
             <div class="mb-4">
@@ -258,9 +296,12 @@ else
                 <BewerbungPersonPanel BewerbungId="@_b.Id" User="_user" LinkedPersonId="@_b.LinkedPersonId" />
             </div>
 
-            <div class="mb-4">
-                <BewerbungTestPanel BewerbungId="@_b.Id" User="_user" />
-            </div>
+            @if (_b.Kind == BewerbungKind.Schriftlich)
+            {
+                <div class="mb-4">
+                    <BewerbungTestPanel BewerbungId="@_b.Id" User="_user" />
+                </div>
+            }
 
             <BewerbungPromotePanel ApplicantUserId="@_b.ApplicantUserId" User="_user" ApplicantName="@_b.Name"
                                    OnPromoted="OnPromoted" />
@@ -352,13 +393,6 @@ else
         catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
     }
 
-    private static readonly BewerbungStatus[] ReopenStages =
-    [
-        BewerbungStatus.Eingereicht,
-        BewerbungStatus.InSicherheitspruefung,
-        BewerbungStatus.ImTest,
-        BewerbungStatus.ImVorstellungsgespraech,
-    ];
 
     private async Task Reopen(BewerbungStatus target)
     {

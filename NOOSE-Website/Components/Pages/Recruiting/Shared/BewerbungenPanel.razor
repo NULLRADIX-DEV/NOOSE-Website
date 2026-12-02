@@ -1,6 +1,7 @@
 @using NOOSE_Website.Models.Navigation
 @inject IBewerbungService BewerbungService
 @inject IBewerbungTestService TestService
+@inject IApplicationRatingService RatingService
 @inject BewerbungBroadcaster Broadcaster
 @inject NavigationManager Nav
 @implements IDisposable
@@ -77,6 +78,7 @@ else
             <MudTh Class="@Col("name")">Name</MudTh>
             <MudTh Class="@Col("status")">Status</MudTh>
             <MudTh Class="@Col("test")">Test</MudTh>
+            <MudTh Class="@Col("score")">Score</MudTh>
             <MudTh Class="@Col("bearbeiter")">Bearbeiter</MudTh>
             <MudTh Class="@Col("eingereicht")">Eingereicht</MudTh>
         </HeaderContent>
@@ -96,10 +98,18 @@ else
                 <MudChip T="string" Size="Size.Small" Color="BewerbungStatusDisplay.ChipColor(context.Status)">
                     @BewerbungStatusDisplay.Name(context.Status)
                 </MudChip>
+                @if (context.Kind == BewerbungKind.Muendlich)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">Mündlich</MudChip>
+                }
             </MudTd>
             <MudTd DataLabel="Test" Class="@Col("test")">
                 @{ var attempts = _tests.GetValueOrDefault(context.Id); }
-                @if (attempts is not { Count: > 0 })
+                @if (context.Kind == BewerbungKind.Muendlich)
+                {
+                    <span class="mud-text-secondary">—</span>
+                }
+                else if (attempts is not { Count: > 0 })
                 {
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
                         @ApplicationOverview.TestLabel(null, _now)
@@ -118,6 +128,25 @@ else
                     }
                 }
             </MudTd>
+            <MudTd DataLabel="Score" Class="@Col("score")">
+                @if (_scores.GetValueOrDefault(context.Id) is { } score)
+                {
+                    <MudTooltip Text="@(score.Total is null ? "Ergebnis nach deiner eigenen Bewertung" : $"{score.RaterCount} Bewertung(en)")">
+                        @if (score.Total is { } total)
+                        {
+                            <b>@total.ToString("0.0")</b>
+                        }
+                        else
+                        {
+                            <span class="mud-text-secondary">? (@score.RaterCount)</span>
+                        }
+                    </MudTooltip>
+                }
+                else
+                {
+                    <span class="mud-text-secondary">—</span>
+                }
+            </MudTd>
             <MudTd DataLabel="Bearbeiter" Class="@Col("bearbeiter")">@(string.IsNullOrWhiteSpace(context.AssignedAgentName) ? "—" : context.AssignedAgentName)</MudTd>
             <MudTd DataLabel="Eingereicht" Class="@Col("eingereicht")">@context.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
         </RowTemplate>
@@ -133,6 +162,8 @@ else
     private int _tab;
     private List<Bewerbung> _all = new();
     private Dictionary<string, List<BewerbungTestAssignment>> _tests = new();
+    private IReadOnlyDictionary<string, NOOSE_Website.Models.Recruiting.ApplicationScoreCell> _scores =
+        new Dictionary<string, NOOSE_Website.Models.Recruiting.ApplicationScoreCell>();
     private DateTime _now = DateTime.UtcNow;
 
     private string? _search;
@@ -140,7 +171,7 @@ else
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("status", "Status"), ("test", "Test"),
-        ("bearbeiter", "Bearbeiter"), ("eingereicht", "Eingereicht"),
+        ("score", "Score"), ("bearbeiter", "Bearbeiter"), ("eingereicht", "Eingereicht"),
     ];
 
     // the tab already names the step, so a phone shows the test first
@@ -178,6 +209,7 @@ else
         _load = true;
         _all = await BewerbungService.ListAsync(_user);
         _tests = await TestService.GetAssignmentsByApplicationAsync(_user);
+        _scores = await RatingService.ScoresAsync(_user);
         _now = DateTime.UtcNow;
         _load = false;
     }
