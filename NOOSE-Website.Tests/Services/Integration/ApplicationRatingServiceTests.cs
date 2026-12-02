@@ -179,6 +179,21 @@ public sealed class ApplicationRatingServiceTests
     }
 
     [Fact]
+    public async Task Sheet_is_visible_only_to_the_recruiting_audience()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx);
+        var (svc, _) = Build(ctx);
+        await svc.SaveAsync("b1", All(5), Hrb());
+        var sheetId = ctx.NewContext().Bewertungsboegen.Single().Id;
+        var plain = ClaimsPrincipalBuilder.Agent("a").WithRank(Rank.SpecialAgent).Build();
+
+        await using var db = ctx.NewContext();
+        Assert.False(await Visibility.IsRecordVisibleAsync(db, nameof(Bewertungsbogen), sheetId, ViewerScope.From(plain)));
+        Assert.True(await Visibility.IsRecordVisibleAsync(db, nameof(Bewertungsbogen), sheetId, ViewerScope.From(Hrb())));
+    }
+
+    [Fact]
     public void Sheet_values_stay_out_of_the_protocol()
     {
         Assert.True(AuditRedaction.Hides(nameof(Bewertungsbogen), nameof(Bewertungsbogen.ScoresJson)));
