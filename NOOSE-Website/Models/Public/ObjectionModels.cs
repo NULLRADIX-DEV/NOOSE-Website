@@ -67,4 +67,7 @@ public class ObjectionInput
     public string WantedCaseNumber { get; set; } = string.Empty;
 
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Bot DM on news; set in the dialog before sending.</summary>
+    public bool NotifyByDiscord { get; set; }
 }

@@ -855,6 +855,12 @@ public static class ChangelogContent
             Besser("3.1.18-dvo-ein-reiter", "Die Dienstverordnung zeigt alle Abschnitte untereinander in einem Reiter "
                 + "Vorschriften statt einem Reiter je Abschnitt. Ein Inhaltsverzeichnis oben springt zum Abschnitt.",
                 "Dienstverordnung"),
+            Neu("3.1.19-discord-pings-alle", "Im Profil legst du für jede Art von Meldung fest, ob Discord dich "
+                + "anpingt: sofort, gesammelt oder nie. Auf Wunsch kommt alles als Direktnachricht vom Bot.",
+                "Discord"),
+            Neu("3.1.20-discord-buerger", "Bürger können sich beim Absenden eines Tickets, Hinweises oder Einspruchs "
+                + "auf Discord benachrichtigen lassen, sobald es eine Antwort oder Entscheidung gibt.",
+                "Bürger"),
         ]),
     ];
 }

@@ -443,6 +443,7 @@ builder.Services.AddScoped<IDiscordRoleSyncService, DiscordRoleSyncService>();
 builder.Services.AddSingleton<IDiscordRoleSyncQueue, DiscordRoleSyncQueue>();
 builder.Services.AddHostedService<DiscordRoleSyncWorker>();
 builder.Services.AddScoped<IDiscordDmService, DiscordDmService>();
+builder.Services.AddScoped<ICitizenDmService, CitizenDmService>();
 builder.Services.AddScoped<IDiscordMembershipCheck, DiscordMembershipCheck>();
 builder.Services.AddScoped<IApplicantDmNotifier, ApplicantDmNotifier>();
 builder.Services.AddSingleton<IDiscordDmQueue, DiscordDmQueue>();

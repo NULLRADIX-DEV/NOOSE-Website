@@ -74,6 +74,9 @@ public static class SystemSettingKeys
     /// <summary>Switch for the applicant notices as direct messages; default off.</summary>
     public const string DiscordDmApplicants = "DiscordDmBewerber";
 
+    /// <summary>Switch for citizen DMs on tickets, tips and objections; default off.</summary>
+    public const string DiscordDmCitizens = "DiscordDmBuerger";
+
     /// <summary>Invite link to the Discord server shown to applicants who are not on it; unset means the built-in default.</summary>
     public const string DiscordInviteLink = "DiscordEinladungslink";
 

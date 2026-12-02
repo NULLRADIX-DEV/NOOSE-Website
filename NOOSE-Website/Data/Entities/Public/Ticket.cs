@@ -33,6 +33,10 @@ public class Ticket : IAuditable, ISoftDelete
     public string? CitizenProfileId { get; set; }
     public BuergerProfil? CitizenProfile { get; set; }
 
+    /// <summary>Citizen asked on submitting for a bot DM on news here.</summary>
+    [Column("DiscordNachricht")]
+    public bool NotifyByDiscord { get; set; }
+
     /// <summary>Set for an internal ticket: who opened it. A citizen ticket leaves it null.</summary>
     [Column("EroeffnetVonAgentId")]
     public string? OpenedByAgentId { get; set; }

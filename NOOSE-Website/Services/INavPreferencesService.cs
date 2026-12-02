@@ -64,8 +64,11 @@ public interface INavPreferencesService
     /// <summary>Keeps the bell quiet while a filed absence covers today.</summary>
     Task SetQuietDuringAbsenceAsync(string agentId, bool quiet, CancellationToken cancellationToken = default);
 
-    /// <summary>Sets when a personal category pings on Discord; other categories are ignored.</summary>
+    /// <summary>Sets if and when a category pings on Discord; fixed ones are ignored.</summary>
     Task SetDiscordPingAsync(string agentId, NotificationType type, DiscordPingMode mode, CancellationToken cancellationToken = default);
+
+    /// <summary>Pings with a channel go there instead of as a DM.</summary>
+    Task SetChannelPingsAsync(string agentId, bool inChannel, CancellationToken cancellationToken = default);
 
     /// <summary>Records that an agent reached one onboarding step. Idempotent, and cheap enough to call blind.</summary>
     Task MarkOnboardingStepAsync(string agentId, string stepKey, CancellationToken cancellationToken = default);

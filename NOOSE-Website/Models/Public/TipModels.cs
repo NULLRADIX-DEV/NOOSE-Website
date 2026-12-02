@@ -173,6 +173,9 @@ public class TipInput
 
     /// <summary>Required on a capture report, ignored otherwise.</summary>
     public string? HandoverLocation { get; set; }
+
+    /// <summary>Bot DM on news; set in the dialog before sending.</summary>
+    public bool NotifyByDiscord { get; set; }
 }
 
 /// <summary>One tip in the link picker: what it is about, never who filed it.</summary>

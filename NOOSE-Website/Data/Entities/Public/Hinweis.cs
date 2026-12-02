@@ -40,6 +40,10 @@ public class Hinweis : IAuditable, ISoftDelete
     [Column("AnonymGewuenscht")]
     public bool WantsAnonymity { get; set; }
 
+    /// <summary>Citizen asked on submitting for a bot DM on news here.</summary>
+    [Column("DiscordNachricht")]
+    public bool NotifyByDiscord { get; set; }
+
     /// <summary>Notice the tip refers to; resolved from a published case number, never taken as an id from outside.</summary>
     [Column("FahndungId")]
     public string? WantedId { get; set; }

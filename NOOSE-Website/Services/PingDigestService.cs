@@ -46,7 +46,8 @@ public sealed class PingDigestService(
         var listed = 0;
         var config = await discord.GetConfigAsync(cancellationToken);
         var direct = await directMessages.PersonalActiveAsync(cancellationToken);
-        if (direct || ChannelLive(config))
+        var channel = ChannelLive(config);
+        if (direct || channel)
         {
             // a day at most, so an outage never sends a stale pile; never what the last digest already counted
             var since = nowUtc.AddDays(-1);
@@ -56,13 +57,15 @@ public sealed class PingDigestService(
             }
 
             var entries = await CollectAsync(db, since, nowUtc, cancellationToken);
+            // channel when wanted
+            var inChannel = entries.Where(e => !direct || (channel && e.WantsChannel)).ToList();
             if (direct)
             {
-                QueueDirect(entries, config.SiteBaseUrl);
+                QueueDirect(entries.Except(inChannel).ToList(), config.SiteBaseUrl);
             }
-            else
+            if (inChannel.Count > 0)
             {
-                await PostAsync(entries, cancellationToken);
+                await PostAsync(inChannel.Select(ForChannel).OfType<PingDigestEntry>().ToList(), cancellationToken);
             }
             listed = entries.Count;
         }
@@ -112,6 +115,13 @@ public sealed class PingDigestService(
         return messages;
     }
 
+    /// <summary>Only the counts a shared channel may show; null when none is left.</summary>
+    public static PingDigestEntry? ForChannel(PingDigestEntry entry)
+    {
+        var counts = entry.Counts.Where(c => DiscordPings.HasChannel(c.Type)).ToList();
+        return counts.Count == 0 ? null : entry with { Counts = counts };
+    }
+
     /// <summary>One mention plus a count per category; category names only, never a title.</summary>
     public static string Line(PingDigestEntry entry) => $"<@{entry.DiscordId}> " + Counts(entry);
 
@@ -143,10 +153,16 @@ public sealed class PingDigestService(
     {
         foreach (var entry in entries)
         {
+            // nothing channel-safe
+            var fallback = ForChannel(entry) is { } safe ? Compose([safe])[0].Content : null;
             directQueue.Enqueue(new DiscordDmJob(entry.AgentId, entry.DiscordId, DirectText(entry, baseUrl),
-                NotificationType.PingDigest, InboxRoute, Compose([entry])[0].Content));
+                fallback is null ? null : NotificationType.PingDigest, InboxRoute, fallback));
         }
     }
+
+    // count display order
+    private static readonly IReadOnlyList<NotificationType> Collectable =
+        DiscordPings.Groups.SelectMany(g => g.Types).ToList();
 
     /// <summary>Unread notices per agent in the categories that agent collects, created inside the window.</summary>
     private static async Task<List<PingDigestEntry>> CollectAsync(AppDbContext db, DateTime sinceUtc, DateTime nowUtc,
@@ -157,7 +173,7 @@ public sealed class PingDigestService(
             .Select(u => new { u.Id, u.Codename, u.DiscordId, u.NavPreferencesJson })
             .ToListAsync(cancellationToken);
 
-        var collecting = new Dictionary<string, (string DiscordId, string Codename, HashSet<NotificationType> Types)>();
+        var collecting = new Dictionary<string, (string DiscordId, string Codename, HashSet<NotificationType> Types, bool Channel)>();
         foreach (var agent in agents)
         {
             // the shared demo account keeps its choices in the visitor's session; an unlinked account cannot be pinged
@@ -175,12 +191,12 @@ public sealed class PingDigestService(
                 /* ignore */
                 continue;
             }
-            var types = DiscordPings.Personal
+            var types = Collectable
                 .Where(t => DiscordPings.ModeFor(prefs, t) == DiscordPingMode.Digest)
                 .ToHashSet();
             if (types.Count > 0)
             {
-                collecting[agent.Id] = (agent.DiscordId, agent.Codename, types);
+                collecting[agent.Id] = (agent.DiscordId, agent.Codename, types, prefs.ChannelPings);
             }
         }
         if (collecting.Count == 0)
@@ -189,9 +205,9 @@ public sealed class PingDigestService(
         }
 
         var ids = collecting.Keys.ToList();
-        var personal = DiscordPings.Personal.ToList();
+        var collectable = collecting.Values.SelectMany(c => c.Types).Distinct().ToList();
         var counts = await db.Notifications.AsNoTracking()
-            .Where(n => ids.Contains(n.RecipientId) && n.ReadAt == null && personal.Contains(n.Type)
+            .Where(n => ids.Contains(n.RecipientId) && n.ReadAt == null && collectable.Contains(n.Type)
                 && n.CreatedAt > sinceUtc && n.CreatedAt <= nowUtc)
             .GroupBy(n => new { n.RecipientId, n.Type })
             .Select(g => new { g.Key.RecipientId, g.Key.Type, Count = g.Count() })
@@ -200,7 +216,7 @@ public sealed class PingDigestService(
         var entries = new List<PingDigestEntry>();
         foreach (var (id, agent) in collecting.OrderBy(c => c.Value.Codename, StringComparer.CurrentCulture))
         {
-            var mine = DiscordPings.Personal
+            var mine = Collectable
                 .Where(agent.Types.Contains)
                 .Select(t => new PingDigestCount(t,
                     counts.Where(c => c.RecipientId == id && c.Type == t).Sum(c => c.Count)))
@@ -208,7 +224,7 @@ public sealed class PingDigestService(
                 .ToList();
             if (mine.Count > 0)
             {
-                entries.Add(new PingDigestEntry(id, agent.DiscordId, mine));
+                entries.Add(new PingDigestEntry(id, agent.DiscordId, mine, agent.Channel));
             }
         }
         return entries;

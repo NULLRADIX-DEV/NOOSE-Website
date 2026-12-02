@@ -449,6 +449,9 @@ public class PublicSurfaceGuardTests
         "ISearchService",
     ];
 
+    // MudBlazor, not ours
+    private static readonly string[] FrameworkServices = ["IDialogService"];
+
     [Fact]
     public void NoServiceInjectedByAPublicPage_PullsInAnInternalStack()
     {
@@ -462,6 +465,7 @@ public class PublicSurfaceGuardTests
             .SelectMany(f => Regex.Matches(WithoutComments(File.ReadAllText(f)), @"@inject\s+(I[A-Za-z]+Service)\b")
                 .Select(m => m.Groups[1].Value))
             .Distinct(StringComparer.Ordinal)
+            .Except(FrameworkServices)
             .Order()
             .ToArray();
         Assert.NotEmpty(injected);

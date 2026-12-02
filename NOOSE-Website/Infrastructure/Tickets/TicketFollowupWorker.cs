@@ -71,16 +71,17 @@ public sealed class TicketFollowupWorker(IServiceScopeFactory scopeFactory, ILog
         using var scope = scopeFactory.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
         var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+        var citizenDm = scope.ServiceProvider.GetService<ICitizenDmService>();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await SweepAsync(db, notifications, DateTime.UtcNow, cancellationToken);
+        await SweepAsync(db, notifications, DateTime.UtcNow, cancellationToken, citizenDm);
     }
 
     /// <summary>One pass over the tickets waiting on a citizen.</summary>
     /// <remarks>Public and static with the clock as a parameter, because a BackgroundService cannot otherwise
     /// be exercised: the timing is the whole behaviour here, and the test project sees no internals.</remarks>
     public static async Task SweepAsync(AppDbContext db, INotificationService notifications, DateTime now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, ICitizenDmService? citizenDm = null)
     {
         var nudgeBefore = now - TicketRules.NudgeAfter;
         var closeBefore = now - TicketRules.AutoCloseAfter;
@@ -107,7 +108,7 @@ public sealed class TicketFollowupWorker(IServiceScopeFactory scopeFactory, ILog
                 .ToListAsync(cancellationToken))
                 .ToDictionary(p => p.Id, p => p.UserId, StringComparer.Ordinal);
 
-        var rung = new List<(string UserId, string CaseNumber, bool Closed)>();
+        var rung = new List<(string UserId, string CaseNumber, bool Closed, bool Discord)>();
         foreach (var row in waiting)
         {
             var userId = row.CitizenProfileId is { } profileId
@@ -129,7 +130,7 @@ public sealed class TicketFollowupWorker(IServiceScopeFactory scopeFactory, ILog
                 row.LastActivityAt = now;
                 if (userId is not null)
                 {
-                    rung.Add((userId, row.CaseNumber, true));
+                    rung.Add((userId, row.CaseNumber, true, row.NotifyByDiscord));
                 }
                 continue;
             }
@@ -141,16 +142,22 @@ public sealed class TicketFollowupWorker(IServiceScopeFactory scopeFactory, ILog
             row.NudgedAt = now;
             if (userId is not null)
             {
-                rung.Add((userId, row.CaseNumber, false));
+                rung.Add((userId, row.CaseNumber, false, row.NotifyByDiscord));
             }
         }
 
         await db.SaveChangesAsync(cancellationToken);
 
-        foreach (var (userId, caseNumber, closed) in rung)
+        foreach (var (userId, caseNumber, closed, discord) in rung)
         {
             try
             {
+                if (discord && citizenDm is not null)
+                {
+                    await citizenDm.SendAsync(userId, closed ? CitizenDmKind.TicketClosed : CitizenDmKind.TicketWaiting,
+                        caseNumber, $"/buerger/tickets/{caseNumber}", NotificationType.PublicTicketAnswered,
+                        cancellationToken);
+                }
                 // the same folding notifier and the same category the desk rings on; no new one
                 await notifications.NotifyOnceAsync(userId, NotificationType.PublicTicketAnswered,
                     closed

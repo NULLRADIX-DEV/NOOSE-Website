@@ -31,6 +31,10 @@ public class FahndungEinspruch : IAuditable, ISoftDelete
     public string CitizenProfileId { get; set; } = string.Empty;
     public BuergerProfil? CitizenProfile { get; set; }
 
+    /// <summary>Citizen asked on submitting for a bot DM on news here.</summary>
+    [Column("DiscordNachricht")]
+    public bool NotifyByDiscord { get; set; }
+
     /// <summary>Plain text, like every other citizen submission: nothing to sanitize, nothing to forget.</summary>
     [Column("Text")]
     public string Text { get; set; } = string.Empty;

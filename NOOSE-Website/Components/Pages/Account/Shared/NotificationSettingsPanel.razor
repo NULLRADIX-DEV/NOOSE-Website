@@ -66,32 +66,39 @@
 
         <MudDivider Class="my-5" />
         <MudText Typo="Typo.subtitle1" Class="mb-1">Pings auf Discord</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+            Lege für jede Art von Meldung fest, ob Discord dich anpingt. Bei <b>Gesammelt</b> kommt statt vieler
+            Einzelpings einmal am Tag um @DiscordPings.DigestHour Uhr ein Tagesüberblick mit der Zahl deiner noch
+            ungelesenen Meldungen. Bei <b>Nie</b> pingt Discord dich dafür gar nicht. In der Glocke kommt alles weiter
+            an. Die Nachricht nennt nur die Art der Meldung und einen Link, nie den Inhalt.
+        </MudText>
+
         @if (_direct)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-                Lege fest, wann Discord dich persönlich anpingt. Die Pings kommen als <b>Direktnachricht vom Bot</b>,
-                nicht als Erwähnung im Kanal. Bei <b>Gesammelt</b> kommt statt vieler Einzelnachrichten einmal am Tag
-                um @DiscordPings.DigestHour Uhr ein Tagesüberblick mit der Zahl deiner noch ungelesenen Meldungen.
-                Bei <b>Nie</b> schreibt der Bot dir dafür gar nicht. In der Glocke kommt alles weiter an.
+            <MudSwitch T="bool" Value="@(!_prefs.ChannelPings)" ValueChanged="OnDirectChangedAsync"
+                       Color="Color.Primary" Disabled="@(_isDemo || _busy)" Class="mb-1"
+                       Label="Alles als Direktnachricht vom Bot" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3 ml-1">
+                Ausgeschaltet kommen Erwähnungen, Aufgaben, Wiedervorlagen und die anderen Meldungen mit eigenem
+                Kanal dort als Erwähnung. Alles andere kommt immer als Direktnachricht, weil ein Kanal sonst zeigen
+                würde, wer welche Meldung bekommt.
             </MudText>
 
             @if (DirectMessagesBlockedAt is not null)
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                    Discord lässt keine Direktnachrichten von Server-Mitgliedern zu, deine Pings kommen deshalb im Kanal,
-                    sofern dafür einer eingerichtet ist.
-                    Erlaube in Discord in den Privatsphäre-Einstellungen des Servers Direktnachrichten.
+                    Discord lässt keine Direktnachrichten von Server-Mitgliedern zu. Meldungen mit eigenem Kanal kommen
+                    deshalb dort, alle anderen gar nicht. Erlaube in Discord in den Privatsphäre-Einstellungen des
+                    Servers Direktnachrichten.
                 </MudAlert>
             }
         }
         else
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-                Lege fest, wann Discord dich persönlich anpingt. Bei <b>Gesammelt</b> kommt statt vieler Einzelpings einmal
-                am Tag um @DiscordPings.DigestHour Uhr ein Tagesüberblick mit der Zahl deiner noch ungelesenen Meldungen.
-                Bei <b>Nie</b> pingt Discord dich dafür gar nicht. In der Glocke kommt alles weiter an.
-            </MudText>
-
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                Direktnachrichten vom Bot sind gerade ausgeschaltet. Bis dahin pingen nur die Meldungen mit eigenem
+                Kanal. Deine Wahl für die anderen gilt, sobald die Leitung Direktnachrichten einschaltet.
+            </MudAlert>
             @if (!_discordLive)
             {
                 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
@@ -107,25 +114,50 @@
             }
         }
 
-        @foreach (var type in DiscordPings.Personal)
-        {
-            var mode = DiscordPings.ModeFor(_prefs, type);
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap"
-                      Spacing="2" Class="py-1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                    <MudIcon Icon="@NotificationTypeDisplay.Icon(type)" Size="Size.Small" Class="mud-text-secondary" />
-                    <MudText Typo="Typo.body2">@NotificationTypeDisplay.Name(type)</MudText>
-                </MudStack>
-                <MudRadioGroup T="DiscordPingMode" Value="mode" ValueChanged="@(m => OnPingChangedAsync(type, m))"
-                               Disabled="@(_isDemo || _busy)">
-                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Instant" Color="Color.Primary" Dense="true">Sofort</MudRadio>
-                    @* a stored choice stays selectable, so it can be seen and changed back *@
-                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Digest" Color="Color.Primary" Dense="true"
-                              Disabled="@(!_digestLive && !_direct && mode != DiscordPingMode.Digest)">Gesammelt</MudRadio>
-                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Off" Color="Color.Primary" Dense="true">Nie</MudRadio>
-                </MudRadioGroup>
-            </MudStack>
-        }
+        <MudExpansionPanels MultiExpansion="true" Elevation="0" Outlined="true">
+            @foreach (var group in DiscordPings.Groups)
+            {
+                <MudExpansionPanel>
+                    <TitleContent>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                            <MudIcon Icon="@group.Icon" Size="Size.Small" Color="Color.Primary" />
+                            <MudText Typo="Typo.subtitle2">@group.Label</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @ActiveLabel(group)</MudText>
+                        </MudStack>
+                    </TitleContent>
+                    <ChildContent>
+                        @foreach (var type in group.Types)
+                        {
+                            var mode = DiscordPings.ModeFor(_prefs, type);
+                            var reachable = _direct || DiscordPings.HasChannel(type);
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap"
+                                      Spacing="2" Class="py-1">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MudIcon Icon="@NotificationTypeDisplay.Icon(type)" Size="Size.Small" Class="mud-text-secondary" />
+                                    <MudText Typo="Typo.body2">@NotificationTypeDisplay.Name(type)</MudText>
+                                    @if (!DiscordPings.HasChannel(type))
+                                    {
+                                        <MudTooltip Text="Kommt nur als Direktnachricht vom Bot">
+                                            <MudIcon Icon="@Icons.Material.Outlined.MarkEmailUnread" Size="Size.Small"
+                                                     Class="mud-text-secondary" />
+                                        </MudTooltip>
+                                    }
+                                </MudStack>
+                                @* stored choice stays selectable *@
+                                <MudRadioGroup T="DiscordPingMode" Value="mode" ValueChanged="@(m => OnPingChangedAsync(type, m))"
+                                               Disabled="@(_isDemo || _busy)">
+                                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Instant" Color="Color.Primary" Dense="true"
+                                              Disabled="@(!reachable && mode != DiscordPingMode.Instant)">Sofort</MudRadio>
+                                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Digest" Color="Color.Primary" Dense="true"
+                                              Disabled="@(!DigestReachable(type) && mode != DiscordPingMode.Digest)">Gesammelt</MudRadio>
+                                    <MudRadio T="DiscordPingMode" Value="DiscordPingMode.Off" Color="Color.Primary" Dense="true">Nie</MudRadio>
+                                </MudRadioGroup>
+                            </MudStack>
+                        }
+                    </ChildContent>
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
 
         <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="1" Class="mt-3">
             <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Class="mud-text-secondary" />
@@ -179,6 +211,18 @@
 
     private Task OnPingChangedAsync(NotificationType type, DiscordPingMode mode)
         => SaveAsync(() => NavPrefs.SetDiscordPingAsync(_agentId, type, mode));
+
+    private Task OnDirectChangedAsync(bool direct)
+        => SaveAsync(() => NavPrefs.SetChannelPingsAsync(_agentId, inChannel: !direct));
+
+    private bool DigestReachable(NotificationType type)
+        => _direct || (_digestLive && DiscordPings.HasChannel(type));
+
+    private string ActiveLabel(NotificationMutes.Group group)
+    {
+        var on = group.Types.Count(t => DiscordPings.ModeFor(_prefs, t) != DiscordPingMode.Off);
+        return on == 0 ? "keine Pings" : $"{on} von {group.Types.Count} an";
+    }
 
     private async Task LoadDiscordStateAsync()
     {
