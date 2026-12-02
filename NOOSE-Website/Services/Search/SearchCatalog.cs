@@ -1,4 +1,4 @@
-﻿using MudBlazor;
+using MudBlazor;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Absences;
@@ -571,6 +571,7 @@ public static class SearchCatalog
             ["BewerbungTestOption"] = "Lösungsschlüssel.",
             ["BewerbungTestAssignment"] = "Zuteilung ohne Text.",
             ["BewerbungTestAnswer"] = "Bewertetes Material.",
+            ["Bewertungsbogen"] = "Bewertungsbogen; Zahlen je Kategorie, gelesen an der Bewerbung.",
             ["AgentTestAssignment"] = "Zuteilung ohne Text.",
             ["AgentTestAnswer"] = "Bewertetes Material.",
             ["PresentationSlide"] = "Teil einer Präsentation; der Folientitel findet die Präsentation, Folientext "

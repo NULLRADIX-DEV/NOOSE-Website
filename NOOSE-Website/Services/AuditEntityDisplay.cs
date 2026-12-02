@@ -1,4 +1,4 @@
-﻿using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
@@ -140,6 +140,7 @@ public static class AuditEntityDisplay
         "AnnouncementAcknowledgment" => "Ankündigung: Kenntnisnahme",
         "AppointmentAssignment" => "Termin: Teilnehmer",
         "BewerbungMessage" => "Bewerbung: Nachricht",
+        "Bewertungsbogen" => "Bewerbung: Bewertungsbogen",
         "BewerbungTestAnswer" => "Bewerbungstest: Antwort",
         "BewerbungTestOption" => "Bewerbungstest: Antwortoption",
         "BewerbungTestQuestion" => "Bewerbungstest: Frage",

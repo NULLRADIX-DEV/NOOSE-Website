@@ -1,4 +1,4 @@
-﻿namespace NOOSE_Website.Services.Public;
+namespace NOOSE_Website.Services.Public;
 
 /// <summary>The single truth about what may leave the house — the public counterpart to <see cref="Visibility"/>.</summary>
 /// <remarks>
@@ -320,6 +320,7 @@ public static class PublicVisibility
             // --- recruiting ---
             ["Bewerbung"] = Recruiting,
             ["BewerbungMessage"] = Recruiting,
+            ["Bewertungsbogen"] = Recruiting,
             ["BewerbungTest"] = Recruiting,
             ["BewerbungTestQuestion"] = "Testfragen; öffentlich wären sie eine Lösungshilfe.",
             ["BewerbungTestOption"] = "Antwortoptionen; öffentlich wären sie eine Lösungshilfe.",

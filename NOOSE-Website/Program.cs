@@ -497,6 +497,7 @@ builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Shares.PartnerSha
 // ---- recruiting (applications, invites, tests) ----
 builder.Services.AddScoped<IAgentInviteService, AgentInviteService>();
 builder.Services.AddScoped<IBewerbungService, BewerbungService>();
+builder.Services.AddScoped<IApplicationRatingService, ApplicationRatingService>();
 builder.Services.AddScoped<IApplicationCaseService, ApplicationCaseService>();
 builder.Services.AddScoped<IRecruitingAutomationService, RecruitingAutomationService>();
 builder.Services.AddScoped<ICareerRequirementsService, CareerRequirementsService>();
