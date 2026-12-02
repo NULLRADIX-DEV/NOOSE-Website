@@ -34,6 +34,22 @@ else
             </MudAlert>
         }
 
+        <MudDivider />
+        <MudText Typo="Typo.subtitle2">Mündliche Bewerbung</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Eingeschaltet erscheint auf der Karriereseite der Knopf „Mündliche Bewerbung“: dasselbe Formular ohne
+            Anschreiben, danach Gespräch, kleine Sicherheitsüberprüfung und Annahme, ohne Test. Ausschalten nimmt den
+            Knopf weg, laufende mündliche Bewerbungen gehen normal weiter.
+        </MudText>
+        <MudSwitch T="bool" @bind-Value="_oralEnabled" Color="Color.Primary" Label="Mündliche Bewerbungen annehmen" />
+        <MudSelect T="string" @bind-Value="_oralTemplateId" Label="Vorlage für die kleine Sicherheitsüberprüfung"
+                   HelperText="Leer: dieselbe Vorlage wie oben" Clearable="true" Dense="true" Variant="Variant.Outlined">
+            @foreach (var t in _templates)
+            {
+                <MudSelectItem T="string" Value="@t.Id">@t.Name</MudSelectItem>
+            }
+        </MudSelect>
+
         <div>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                        OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
@@ -50,6 +66,8 @@ else
     private bool _saving;
     private bool _enabled;
     private string? _templateId;
+    private bool _oralEnabled;
+    private string? _oralTemplateId;
     private List<DocumentTemplate> _templates = new();
 
     protected override async Task OnInitializedAsync()
@@ -68,6 +86,8 @@ else
         var config = await AutomationService.GetAsync();
         _enabled = config.AutoCaseEnabled;
         _templateId = config.TemplateId;
+        _oralEnabled = config.OralEnabled;
+        _oralTemplateId = config.OralTemplateId;
         _load = false;
     }
 
@@ -76,7 +96,8 @@ else
         _saving = true;
         try
         {
-            await AutomationService.SaveAsync(new RecruitingAutomationConfig(_enabled, _templateId ?? string.Empty), _user);
+            await AutomationService.SaveAsync(new RecruitingAutomationConfig(_enabled, _templateId ?? string.Empty,
+                _oralEnabled, _oralTemplateId), _user);
             Snackbar.Add("Automatik-Einstellungen gespeichert.", Severity.Success);
         }
         catch (Exception ex)

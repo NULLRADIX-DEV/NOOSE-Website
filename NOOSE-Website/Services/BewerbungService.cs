@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NOOSE_Website.Authorization;
@@ -25,6 +25,7 @@ public class BewerbungService(
     IDiscordMembershipCheck discordMembership,
     IDiscordDmService discordSettings,
     IApplicationCaseService applicationCases,
+    IRecruitingAutomationService automation,
     ILogger<BewerbungService> logger) : IBewerbungService
 {
     public async Task<Bewerbung?> GetOwnAsync(ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
@@ -49,6 +50,19 @@ public class BewerbungService(
         var userId = applicant.GetAgentId()
             ?? throw new InvalidOperationException("Kein Benutzerkontext.");
 
+        var oral = model.Kind == BewerbungKind.Muendlich;
+        if (oral && !(await automation.GetAsync(cancellationToken)).OralEnabled)
+        {
+            throw new InvalidOperationException("Mündliche Bewerbungen sind derzeit nicht möglich.");
+        }
+        if (oral)
+        {
+            // letter-free form
+            model.CoverLetter = null;
+            attachment = null;
+            originalName = null;
+            contentType = null;
+        }
         if (string.IsNullOrWhiteSpace(model.Name))
         {
             throw new InvalidOperationException("Bitte gib deinen Namen an.");
@@ -135,6 +149,7 @@ public class BewerbungService(
             AttachmentOriginalName = Trim(originalName),
             AttachmentContentType = Trim(contentType),
             Status = BewerbungStatus.Eingereicht,
+            Kind = model.Kind,
             SubmittedAt = DateTime.UtcNow,
         };
 

@@ -14,6 +14,8 @@ public class RecruitingAutomationService(
 {
     public const string EnabledKey = "Recruiting:AutoCase:Enabled";
     public const string TemplateKey = "Recruiting:AutoCase:TemplateId";
+    public const string OralEnabledKey = "Recruiting:Oral:Enabled";
+    public const string OralTemplateKey = "Recruiting:Oral:TemplateId";
     private const string CacheKey = "RecruitingAutomationConfig";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
 
@@ -28,14 +30,18 @@ public class RecruitingAutomationService(
         {
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
             var values = await db.SystemSettings
-                .Where(e => e.Key == EnabledKey || e.Key == TemplateKey)
+                .Where(e => e.Key == EnabledKey || e.Key == TemplateKey || e.Key == OralEnabledKey || e.Key == OralTemplateKey)
                 .ToDictionaryAsync(e => e.Key, e => e.Value, cancellationToken);
 
             // missing/anything-but-"false" stays enabled, so it works out of the box
             var enabled = !string.Equals(values.GetValueOrDefault(EnabledKey), "false", StringComparison.OrdinalIgnoreCase);
             var stored = values.GetValueOrDefault(TemplateKey);
             var templateId = string.IsNullOrWhiteSpace(stored) ? ApplicationTemplates.SecurityCheckId : stored;
-            config = new RecruitingAutomationConfig(enabled, templateId);
+            // off by default
+            var oral = string.Equals(values.GetValueOrDefault(OralEnabledKey), "true", StringComparison.OrdinalIgnoreCase);
+            var oralTemplate = values.GetValueOrDefault(OralTemplateKey);
+            config = new RecruitingAutomationConfig(enabled, templateId, oral,
+                string.IsNullOrWhiteSpace(oralTemplate) ? null : oralTemplate);
         }
         catch (Exception)
         {
@@ -53,6 +59,8 @@ public class RecruitingAutomationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await SetAsync(db, EnabledKey, input.AutoCaseEnabled ? "true" : "false", cancellationToken);
         await SetAsync(db, TemplateKey, string.IsNullOrWhiteSpace(input.TemplateId) ? null : input.TemplateId.Trim(), cancellationToken);
+        await SetAsync(db, OralEnabledKey, input.OralEnabled ? "true" : "false", cancellationToken);
+        await SetAsync(db, OralTemplateKey, string.IsNullOrWhiteSpace(input.OralTemplateId) ? null : input.OralTemplateId.Trim(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         cache.Remove(CacheKey);

@@ -12,5 +12,6 @@ public interface IRecruitingAutomationService
     Task SaveAsync(RecruitingAutomationConfig input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Auto-case toggle + the document template used for the "Sicherheitsüberprüfung" document.</summary>
-public sealed record RecruitingAutomationConfig(bool AutoCaseEnabled, string TemplateId);
+/// <summary>Auto-case toggle, security check templates and the oral application switch.</summary>
+public sealed record RecruitingAutomationConfig(bool AutoCaseEnabled, string TemplateId, bool OralEnabled = false,
+    string? OralTemplateId = null);

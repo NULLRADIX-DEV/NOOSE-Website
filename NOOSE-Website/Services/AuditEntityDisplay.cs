@@ -402,6 +402,7 @@ public static class AuditEntityDisplay
             CareerRequirementsService.SettingKey => "/bewerbungen?tab=anforderungen",
             RatingCategoryService.SettingKey => "/bewerbungen?tab=bewertung",
             RecruitingAutomationService.EnabledKey or RecruitingAutomationService.TemplateKey
+                or RecruitingAutomationService.OralEnabledKey or RecruitingAutomationService.OralTemplateKey
                 => "/bewerbungen?tab=automatik",
             _ => null,
         };
