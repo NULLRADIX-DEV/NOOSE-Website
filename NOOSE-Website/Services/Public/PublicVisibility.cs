@@ -1,4 +1,4 @@
-namespace NOOSE_Website.Services.Public;
+﻿namespace NOOSE_Website.Services.Public;
 
 /// <summary>The single truth about what may leave the house — the public counterpart to <see cref="Visibility"/>.</summary>
 /// <remarks>
