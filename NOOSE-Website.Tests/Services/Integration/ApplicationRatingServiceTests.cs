@@ -179,6 +179,26 @@ public sealed class ApplicationRatingServiceTests
     }
 
     [Fact]
+    public async Task Closed_application_reveals_results_to_everyone()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx, "b1");
+        var (svc, _) = Build(ctx);
+        await svc.SaveAsync("b1", All(8), Leader());
+        await using (var db = ctx.NewContext())
+        {
+            await db.Bewerbungen.Where(b => b.Id == "b1")
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.Status, BewerbungStatus.Angenommen));
+        }
+
+        var view = await svc.GetAsync("b1", Hrb());
+
+        Assert.True(view.Revealed);
+        Assert.Equal(8.0, view.Summary!.Total);
+        Assert.Equal(8.0, (await svc.ScoresAsync(Hrb()))["b1"].Total);
+    }
+
+    [Fact]
     public async Task Sheet_is_visible_only_to_the_recruiting_audience()
     {
         using var ctx = new SqliteTestContext();

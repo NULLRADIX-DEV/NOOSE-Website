@@ -36,8 +36,10 @@ public class ApplicationRatingService(
 
         var me = actor.GetAgentId();
         var mine = sheets.FirstOrDefault(s => s.RaterId == me);
-        var revealed = mine is not null || actor.IsOnlyReader();
-        var mayRate = actor.MayWrite() && actor.IsHrbOrLeadership() && !BewerbungStatusDisplay.IsTerminal(status);
+        var closed = BewerbungStatusDisplay.IsTerminal(status);
+        // decided: nothing to copy
+        var revealed = mine is not null || actor.IsOnlyReader() || closed;
+        var mayRate = actor.MayWrite() && actor.IsHrbOrLeadership() && !closed;
         return new ApplicationRatingView(list, sheets.Count, revealed, mayRate, mine,
             revealed ? RatingRules.Summarize(sheets.Select(s => s.Scores).ToList(), list) : null,
             revealed ? sheets : null);
@@ -80,7 +82,7 @@ public class ApplicationRatingService(
         Permission.RequireHrbOrLeadership(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Bewertungsboegen.AsNoTracking()
-            .Select(s => new { s.BewerbungId, s.RaterId, s.ScoresJson })
+            .Select(s => new { s.BewerbungId, s.RaterId, s.ScoresJson, Status = s.Bewerbung!.Status })
             .ToListAsync(cancellationToken);
         var list = await categories.GetAsync(cancellationToken);
         var me = actor.GetAgentId();
@@ -88,7 +90,7 @@ public class ApplicationRatingService(
 
         return rows.GroupBy(r => r.BewerbungId).ToDictionary(g => g.Key, g =>
         {
-            var revealed = reader || g.Any(r => r.RaterId == me);
+            var revealed = reader || g.Any(r => r.RaterId == me) || BewerbungStatusDisplay.IsTerminal(g.First().Status);
             var total = revealed ? RatingRules.Summarize(g.Select(r => Parse(r.ScoresJson)).ToList(), list).Total : null;
             return new ApplicationScoreCell(g.Count(), total);
         });
