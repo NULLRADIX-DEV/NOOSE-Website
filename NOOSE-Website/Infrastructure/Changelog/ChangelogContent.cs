@@ -861,6 +861,12 @@ public static class ChangelogContent
             Neu("3.1.20-discord-buerger", "Bürger können sich beim Absenden eines Tickets, Hinweises oder Einspruchs "
                 + "auf Discord benachrichtigen lassen, sobald es eine Antwort oder Entscheidung gibt.",
                 "Bürger"),
+            Neu("3.1.21-muendliche-bewerbung", "Neben der schriftlichen gibt es die mündliche Bewerbung: ohne Anschreiben "
+                + "und ohne Test, erst das Gespräch, dann eine kleine Sicherheitsüberprüfung. Sie lässt sich an- und ausschalten.",
+                "Bewerbungen"),
+            Neu("3.1.22-bewertungsbogen", "Bewerber im Gespräch gemeinsam bewerten: jeder vergibt je Kategorie 1 bis 10, "
+                + "die Übersicht zeigt den Score.",
+                "Bewerbungen"),
         ]),
     ];
 }
