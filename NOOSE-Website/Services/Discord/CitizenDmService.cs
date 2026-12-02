@@ -22,7 +22,7 @@ public static class CitizenDmTexts
 {
     public static string Sentence(CitizenDmKind kind, string caseNumber) => kind switch
     {
-        CitizenDmKind.TicketAnswered => $"📨 Es gibt eine Antwort zu deinem Ticket {caseNumber}.",
+        CitizenDmKind.TicketAnswered => $"📨 Es gibt Neues zu deinem Ticket {caseNumber}.",
         CitizenDmKind.TicketWaiting => $"⏳ Dein Ticket {caseNumber} wartet auf deine Antwort.",
         CitizenDmKind.TicketClosed => $"📁 Dein Ticket {caseNumber} wurde ohne Rückmeldung abgeschlossen.",
         CitizenDmKind.TipQuestion => $"💡 Es gibt eine Rückfrage zu deinem Hinweis {caseNumber}.",

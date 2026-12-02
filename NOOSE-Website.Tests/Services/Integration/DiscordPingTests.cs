@@ -565,6 +565,63 @@ public sealed class DiscordPingTests
         await discord.DidNotReceiveWithAnyArgs().PushDigestAsync(default!, default!, default, default);
     }
 
+    [Theory]
+    [InlineData(AgentStatus.Applicant)]
+    [InlineData(AgentStatus.Civilian)]
+    [InlineData(AgentStatus.Blocked)]
+    [InlineData(AgentStatus.Terminated)]
+    public async Task Only_active_accounts_get_an_agent_ping(AgentStatus status)
+    {
+        using var ctx = new SqliteTestContext();
+        var prefs = new NavPreferences();
+        prefs.EnabledPings.Add(nameof(NotificationType.Recruiting));
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("konto", status: status, configure: a =>
+            {
+                a.DiscordId = FirstSnowflake;
+                a.NavPreferencesJson = JsonSerializer.Serialize(prefs);
+            }));
+            db.SaveChanges();
+        }
+        var discord = Discord();
+        var queue = new RecordingQueue();
+        var service = NewService(ctx, discord, direct: true, queue);
+
+        await service.NotifyAsync("konto", NotificationType.Recruiting, "Statusänderung", "/bewerbung");
+        await service.NotifyManyAsync(["konto"], NotificationType.JobAssigned, "Aufgabe", "/aufgaben/1", null);
+
+        Assert.Empty(queue.Jobs);
+        await discord.DidNotReceive().PushAsync(NotificationType.JobAssigned, Arg.Any<string?>(),
+            Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Who_takes_the_digest_in_the_channel_still_gets_the_private_counts_privately()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a", FirstSnowflake, p =>
+        {
+            p.ChannelPings = true;
+            p.DigestPings.Add(nameof(NotificationType.JobAssigned));
+            p.DigestPings.Add(nameof(NotificationType.RecordModified));
+        });
+        SeedNotice(ctx, "a", NotificationType.JobAssigned, Evening.AddHours(-1));
+        SeedNotice(ctx, "a", NotificationType.RecordModified, Evening.AddHours(-1));
+        var discord = Discord();
+        var queue = new RecordingQueue();
+
+        await NewDigest(ctx, discord, direct: true, queue).RunDueAsync(Evening);
+
+        await discord.Received(1).PushDigestAsync(
+            Arg.Is<string>(c => c.Contains("1× Aufgabe") && !c.Contains("Beobachtete Akte")),
+            Arg.Any<IReadOnlyList<string>>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        var job = Assert.Single(queue.Jobs);
+        Assert.Contains("1× Beobachtete Akte geändert", job.Content);
+        Assert.DoesNotContain("Aufgabe", job.Content);
+        Assert.Null(job.FallbackType);
+    }
+
     // ---- the daily digest --------------------------------------------------
 
     [Fact]

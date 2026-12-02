@@ -81,7 +81,7 @@ public sealed class CitizenDmServiceTests
 
         var job = Assert.Single(queue.Jobs);
         Assert.Equal(new DiscordDmJob(CitizenId, Snowflake,
-            "📨 Es gibt eine Antwort zu deinem Ticket FIB-T-2026-0001.\nhttps://fibhq.com" + Href, null, null), job);
+            "📨 Es gibt Neues zu deinem Ticket FIB-T-2026-0001.\nhttps://fibhq.com" + Href, null, null), job);
     }
 
     [Theory]

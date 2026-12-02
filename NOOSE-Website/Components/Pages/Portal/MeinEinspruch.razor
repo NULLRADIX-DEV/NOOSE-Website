@@ -218,12 +218,14 @@ else
 
     private async Task SubmitAsync()
     {
+        // no second dialog
+        _busy = true;
         if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Einspruch") is not { } notify)
         {
+            _busy = false;
             return;
         }
         _input.NotifyByDiscord = notify;
-        _busy = true;
         try
         {
             var caseNumber = await Objections.SubmitAsync(_input, _user);

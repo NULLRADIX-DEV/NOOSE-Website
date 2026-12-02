@@ -61,7 +61,9 @@ public sealed class PingDigestService(
             var inChannel = entries.Where(e => !direct || (channel && e.WantsChannel)).ToList();
             if (direct)
             {
-                QueueDirect(entries.Except(inChannel).ToList(), config.SiteBaseUrl);
+                // DM-only stays private
+                var privately = entries.Except(inChannel).Concat(inChannel.Select(ForDirectOnly).OfType<PingDigestEntry>());
+                QueueDirect(privately.ToList(), config.SiteBaseUrl);
             }
             if (inChannel.Count > 0)
             {
@@ -119,6 +121,13 @@ public sealed class PingDigestService(
     public static PingDigestEntry? ForChannel(PingDigestEntry entry)
     {
         var counts = entry.Counts.Where(c => DiscordPings.HasChannel(c.Type)).ToList();
+        return counts.Count == 0 ? null : entry with { Counts = counts };
+    }
+
+    /// <summary>Only the counts no channel may show; null when none is left.</summary>
+    public static PingDigestEntry? ForDirectOnly(PingDigestEntry entry)
+    {
+        var counts = entry.Counts.Where(c => !DiscordPings.HasChannel(c.Type)).ToList();
         return counts.Count == 0 ? null : entry with { Counts = counts };
     }
 

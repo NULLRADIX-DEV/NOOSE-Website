@@ -342,12 +342,14 @@
 
     private async Task SubmitAsync()
     {
+        // no second dialog
+        _busy = true;
         if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Hinweis") is not { } notify)
         {
+            _busy = false;
             return;
         }
         _input.NotifyByDiscord = notify;
-        _busy = true;
         try
         {
             // an unresolvable reference must not cost the tip; it goes in without one

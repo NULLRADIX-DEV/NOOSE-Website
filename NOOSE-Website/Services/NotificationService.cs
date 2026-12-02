@@ -436,26 +436,32 @@ public class NotificationService(
         return linked.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>Recipients wanting the ping now, and those of them preferring the channel.</summary>
+    /// <summary>Active recipients wanting the ping now, and who of them prefers the channel.</summary>
+    /// <remarks>Applicants, citizens and inactive accounts get nothing here.</remarks>
     private static async Task<(List<string> Instant, HashSet<string> WantChannel)> PingNowAsync(AppDbContext db,
         IReadOnlyCollection<string> recipientIds, NotificationType type, CancellationToken cancellationToken)
     {
-        // the shared demo account keeps its choices in the visitor's session, never on the row
-        var ids = recipientIds.Where(id => id != DemoIdentity.AgentId).Distinct().ToList();
+        var ids = recipientIds.Distinct().ToList();
         var rows = (await db.Users.AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.NavPreferencesJson })
+            .Select(u => new { u.Id, u.Status, u.NavPreferencesJson })
             .ToListAsync(cancellationToken))
-            .ToDictionary(r => r.Id, r => r.NavPreferencesJson, StringComparer.Ordinal);
+            .ToDictionary(r => r.Id, StringComparer.Ordinal);
 
         var instant = new List<string>();
         var wantChannel = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in recipientIds.Distinct())
+        foreach (var id in ids)
         {
+            var row = rows.GetValueOrDefault(id);
+            if (row is { Status: not AgentStatus.Active })
+            {
+                continue;
+            }
             NavPreferences prefs;
             try
             {
-                prefs = NavPreferences.FromJson(rows.GetValueOrDefault(id));
+                // demo uses session
+                prefs = NavPreferences.FromJson(id == DemoIdentity.AgentId ? null : row?.NavPreferencesJson);
             }
             catch
             {

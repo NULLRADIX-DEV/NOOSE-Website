@@ -66,11 +66,13 @@
 
     private async Task SubmitAsync()
     {
+        // no second dialog
+        _busy = true;
         if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Ticket") is not { } notify)
         {
+            _busy = false;
             return;
         }
-        _busy = true;
         try
         {
             var upload = _attachment is { } picked
