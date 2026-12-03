@@ -63,7 +63,43 @@
         </MudText>
     </MudPaper>
 
-    @foreach (var (qe, qi) in _model.Questions.Select((q, i) => (q, i + 1)))
+    @if (_model.Test.Usage == TestUsage.Intern)
+    {
+        <TestPoolRulesPanel TestId="@_model.Test.Id" Rules="@_model.DrawRules" Questions="@_model.Questions" User="@_user" OnSaved="LoadModelAsync" />
+    }
+    <TestPoolImportPanel TestId="@_model.Test.Id" Categories="@Categories" User="@_user" OnImported="LoadModelAsync" />
+
+    @if (_model.Questions.Count > PageSize || Categories.Count > 0)
+    {
+        <MudPaper Elevation="0" Outlined="true" Class="pa-3 mb-3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                <MudSelect T="string" @bind-Value="_filterCategory" @bind-Value:after="ResetPage" Label="Kategorie" Clearable="true"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:220px;">
+                    @foreach (var c in Categories)
+                    {
+                        <MudSelectItem T="string" Value="@c">@c</MudSelectItem>
+                    }
+                    <MudSelectItem T="string" Value="@NoCategory">ohne Kategorie</MudSelectItem>
+                </MudSelect>
+                @if (Sections.Count > 0)
+                {
+                    <MudSelect T="string" @bind-Value="_filterSection" @bind-Value:after="ResetPage" Label="Bereich" Clearable="true"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:240px;">
+                        @foreach (var s in Sections)
+                        {
+                            <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                <MudTextField T="string" @bind-Value="_search" @bind-Value:after="ResetPage" Immediate="true" DebounceInterval="300"
+                              Label="Suche in Fragen und Antworten" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Class="noose-breite-frei" Style="max-width:280px;" />
+                <MudText Typo="Typo.body2">@Filtered.Count von @_model.Questions.Count Fragen</MudText>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @foreach (var (qe, qi) in PageItems)
     {
         <MudPaper Elevation="1" Outlined="true" Class="pa-4 mb-3">
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
@@ -82,6 +118,10 @@
                         <MudSelectItem T="bool?" Value="@((bool?)false)">Nein</MudSelectItem>
                     </MudSelect>
                 }
+                <MudTextField T="string" @bind-Value="qe.Question.Category" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Immediate="true"
+                              Label="Kategorie" MaxLength="100" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:200px;" />
+                <MudTextField T="string" @bind-Value="qe.Question.Section" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Immediate="true"
+                              Label="Bereich" MaxLength="100" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:220px;" />
             </MudStack>
 
             @if (qe.Question.Type == TestQuestionType.FreeText)
@@ -101,9 +141,15 @@
                              Label="Mehrfachauswahl erlauben"
                              Dense="true" />
                 <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-                    Der Bewerber darf dann mehrere Optionen ankreuzen. Die automatische Wertung ist
+                    Der Bewerber darf dann mehrere Optionen ankreuzen. Ohne Teilpunkte ist die automatische Wertung
                     alles-oder-nichts: die angekreuzte Menge muss der markierten Menge exakt entsprechen.
-                    Teilpunkte vergibt die Korrektur von Hand.
+                </MudText>
+                <MudCheckBox T="bool" @bind-Value="qe.Question.PartialCredit" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))"
+                             Label="Teilpunkte"
+                             Dense="true" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
+                    Jede richtig angekreuzte Antwort bringt ihren Anteil der Punkte, jede falsch angekreuzte zieht einen
+                    Anteil ab, nie unter null. Am besten so viele Punkte wie richtige Antworten vergeben.
                 </MudText>
                 <MudCheckBox T="bool" @bind-Value="qe.Question.KeepOptionOrder" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))"
                              Label="Reihenfolge festhalten"
@@ -141,6 +187,11 @@
                 }
             </MudStack>
         </MudPaper>
+    }
+
+    @if (PageCount > 1)
+    {
+        <MudPagination Count="@PageCount" Selected="@_page" SelectedChanged="@((int p) => _page = p)" Class="mb-3" />
     }
 
     <MudPaper Elevation="2" Class="pa-4">
@@ -189,6 +240,40 @@
 
     private IReadOnlyCollection<string> _blockedPages = [];
 
+    private const int PageSize = 25;
+    private const string NoCategory = "__ohne__";
+    private string? _filterCategory;
+    private string? _filterSection;
+    private string? _search;
+    private int _page = 1;
+
+    private IReadOnlyList<string> Categories => DistinctOf(q => q.Category);
+    private IReadOnlyList<string> Sections => DistinctOf(q => q.Section);
+
+    private IReadOnlyList<string> DistinctOf(Func<BewerbungTestQuestion, string?> pick) => (_model?.Questions ?? [])
+        .Select(q => pick(q.Question)?.Trim()).OfType<string>().Where(v => v.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private List<(TestQuestionEdit Question, int Number)> Filtered => (_model?.Questions ?? [])
+        .Select((q, i) => (q, i + 1))
+        .Where(x => _filterCategory is null
+            || (_filterCategory == NoCategory
+                ? string.IsNullOrWhiteSpace(x.q.Question.Category)
+                : string.Equals(x.q.Question.Category?.Trim(), _filterCategory, StringComparison.OrdinalIgnoreCase)))
+        .Where(x => _filterSection is null
+            || string.Equals(x.q.Question.Section?.Trim(), _filterSection, StringComparison.OrdinalIgnoreCase))
+        .Where(x => string.IsNullOrWhiteSpace(_search)
+            || x.q.Question.Prompt.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+            || x.q.Options.Any(o => o.Label.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)))
+        .ToList();
+
+    private int PageCount => Math.Max(1, (Filtered.Count + PageSize - 1) / PageSize);
+
+    private IEnumerable<(TestQuestionEdit, int)> PageItems
+        => Filtered.Skip((Math.Clamp(_page, 1, PageCount) - 1) * PageSize).Take(PageSize);
+
+    private void ResetPage() => _page = 1;
+
     private async Task LoadModelAsync()
     {
         _model = await TestService.GetEditModelAsync(Id!, _user);
@@ -219,6 +304,7 @@
         {
             var q = qe.Question;
             await TestService.UpdateQuestionAsync(q.Id, q.Prompt, q.Required, q.Points, q.CorrectYesNo, q.Keywords, q.MinKeywordHits, q.KeepOptionOrder, q.AllowMultiple, _user);
+            await TestService.UpdateQuestionPoolAsync(q.Id, q.Category, q.Section, q.PartialCredit, _user);
             foreach (var o in qe.Options)
             {
                 await TestService.UpdateOptionAsync(o.Id, o.Label, o.IsCorrect, _user);

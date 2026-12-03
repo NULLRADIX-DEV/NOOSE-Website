@@ -17,6 +17,12 @@ public interface IBewerbungTestService
     Task UpdateUsageAsync(string id, TestUsage usage, string? trainingModuleId, IReadOnlyCollection<string>? blockedPages, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task DeleteTestAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task<TestEditModel?> GetEditModelAsync(string testId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Replaces the draw rules; any rule turns an internal-only test into a pool.</summary>
+    Task SaveDrawRulesAsync(string testId, IReadOnlyList<DrawRuleInput> rules, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Category, section and partial credit of one question.</summary>
+    Task UpdateQuestionPoolAsync(string questionId, string? category, string? section, bool partialCredit, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Adds every complete question of pasted catalog text; returns how many.</summary>
+    Task<int> ImportQuestionsAsync(string testId, string category, string? section, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<BewerbungTestQuestion> AddQuestionAsync(string testId, TestQuestionType type, string prompt, bool required, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task UpdateQuestionAsync(string questionId, string prompt, bool required, int points, bool? correctYesNo, string? keywords, int? minKeywordHits, bool keepOptionOrder, bool allowMultiple, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

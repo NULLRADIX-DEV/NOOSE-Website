@@ -9,11 +9,7 @@ public static class TestGrading
     public static bool? GradeMultipleChoice(BewerbungTestOption? chosen) => chosen?.IsCorrect;
 
     /// <summary>Multiple-choice with several allowed ticks: all-or-nothing, null if nothing was ticked.</summary>
-    /// <remarks>
-    /// The ticked set must equal the flagged set exactly — a partial hit is a wrong answer here, and the grader
-    /// awards partial points by hand where that is unfair. Storing a rule for partial credit would put a second,
-    /// silent scoring model next to the one HRB can see.
-    /// </remarks>
+    /// <remarks>Partial credit is a per-question switch: <see cref="PartialPoints"/>.</remarks>
     public static bool? GradeMultipleChoice(
         IReadOnlyCollection<string> chosenIds, IReadOnlyCollection<BewerbungTestOption> questionOptions)
     {
@@ -24,6 +20,22 @@ public static class TestGrading
         var chosen = chosenIds.ToHashSet(StringComparer.Ordinal);
         var expected = questionOptions.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
         return expected.Count > 0 && chosen.SetEquals(expected);
+    }
+
+    /// <summary>Right ticks earn a share, wrong ticks take one back, never below 0.</summary>
+    public static int PartialPoints(
+        IReadOnlyCollection<string> chosenIds, IReadOnlyCollection<BewerbungTestOption> questionOptions, int points)
+    {
+        var expected = questionOptions.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        if (expected.Count == 0 || points <= 0)
+        {
+            return 0;
+        }
+        var own = questionOptions.Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        var chosen = chosenIds.Where(own.Contains).ToHashSet(StringComparer.Ordinal);
+        var hits = chosen.Count(expected.Contains);
+        var net = Math.Clamp(hits - (chosen.Count - hits), 0, expected.Count);
+        return points * net / expected.Count;
     }
 
     /// <summary>Splits the stored option-id list; tolerates the scalar column of a pre-multi-select row.</summary>

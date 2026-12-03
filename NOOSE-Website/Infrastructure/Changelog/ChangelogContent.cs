@@ -861,6 +861,9 @@ public static class ChangelogContent
             Neu("3.1.20-discord-buerger", "Bürger können sich beim Absenden eines Tickets, Hinweises oder Einspruchs "
                 + "auf Discord benachrichtigen lassen, sobald es eine Antwort oder Entscheidung gibt.",
                 "Bürger"),
+            Neu("3.1.21-fragenpool", "Interne Tests können ein Fragenpool sein: Jeder Versuch zieht je Kategorie "
+                + "eine feste Zahl zufälliger Fragen, schon gestellte Fragen kommen seltener. Fragen lassen sich als "
+                + "Text einfügen, und Fragen mit mehreren richtigen Antworten geben Teilpunkte.", "Personal"),
         ]),
     ];
 }

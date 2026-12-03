@@ -63,8 +63,13 @@ public static class TestAttemptClose
         var answered = await db.AgentTestAnswers.AsNoTracking()
             .Where(a => a.AssignmentId == assignment.Id)
             .Select(a => a.QuestionId).ToListAsync(cancellationToken);
+        var drawn = await db.AgentTestDrawnQuestions.AsNoTracking()
+            .Where(d => d.AssignmentId == assignment.Id && d.Attempt == assignment.AttemptCount)
+            .Select(d => d.QuestionId).ToListAsync(cancellationToken);
+        var pool = drawn.Count > 0
+            || await db.BewerbungTestDrawRules.AnyAsync(r => r.TestId == assignment.TestId, cancellationToken);
         var missing = await db.BewerbungTestQuestions.AsNoTracking()
-            .Where(q => q.TestId == assignment.TestId && !answered.Contains(q.Id))
+            .Where(q => q.TestId == assignment.TestId && !answered.Contains(q.Id) && (!pool || drawn.Contains(q.Id)))
             .Select(q => q.Id).ToListAsync(cancellationToken);
         foreach (var questionId in missing)
         {

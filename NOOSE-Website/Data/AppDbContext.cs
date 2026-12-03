@@ -224,6 +224,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<AgentProbation> AgentProbations => Set<AgentProbation>();
     public DbSet<AgentTestAssignment> AgentTestAssignments => Set<AgentTestAssignment>();
     public DbSet<AgentTestAnswer> AgentTestAnswers => Set<AgentTestAnswer>();
+    public DbSet<AgentTestDrawnQuestion> AgentTestDrawnQuestions => Set<AgentTestDrawnQuestion>();
     public DbSet<Presentation> Presentations => Set<Presentation>();
     public DbSet<PresentationSlide> PresentationSlides => Set<PresentationSlide>();
     public DbSet<PresentationInvite> PresentationInvites => Set<PresentationInvite>();
@@ -319,6 +320,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<BewerbungTest> BewerbungTests => Set<BewerbungTest>();
     public DbSet<BewerbungTestQuestion> BewerbungTestQuestions => Set<BewerbungTestQuestion>();
     public DbSet<BewerbungTestOption> BewerbungTestOptions => Set<BewerbungTestOption>();
+    public DbSet<BewerbungTestDrawRule> BewerbungTestDrawRules => Set<BewerbungTestDrawRule>();
     public DbSet<BewerbungTestAssignment> BewerbungTestAssignments => Set<BewerbungTestAssignment>();
     public DbSet<BewerbungTestAnswer> BewerbungTestAnswers => Set<BewerbungTestAnswer>();
     public DbSet<Bewerbungssperre> Bewerbungssperren => Set<Bewerbungssperre>();
@@ -2436,7 +2438,10 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(q => q.Prompt).HasColumnType("longtext");
             b.Property(q => q.Points).HasDefaultValue(1);
             b.Property(q => q.Keywords).HasColumnType("longtext");
+            b.Property(q => q.Category).HasMaxLength(100);
+            b.Property(q => q.Section).HasMaxLength(100);
             b.HasIndex(q => new { q.TestId, q.Sorting });
+            b.HasIndex(q => new { q.TestId, q.Category });
             b.HasOne(q => q.Test).WithMany()
                 .HasForeignKey(q => q.TestId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -2447,6 +2452,14 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(o => new { o.QuestionId, o.Sorting });
             b.HasOne(o => o.Question).WithMany()
                 .HasForeignKey(o => o.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BewerbungTestDrawRule>(b =>
+        {
+            b.Property(r => r.Category).HasMaxLength(100).IsRequired();
+            b.HasIndex(r => new { r.TestId, r.Sorting });
+            b.HasOne(r => r.Test).WithMany()
+                .HasForeignKey(r => r.TestId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<BewerbungTestAssignment>(b =>
@@ -2493,6 +2506,17 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(a => a.AgentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(a => a.Test).WithMany()
                 .HasForeignKey(a => a.TestId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AgentTestDrawnQuestion>(b =>
+        {
+            // no double rows
+            b.HasIndex(d => new { d.AssignmentId, d.Attempt, d.QuestionId }).IsUnique();
+            b.HasIndex(d => d.QuestionId);
+            b.HasOne(d => d.Assignment).WithMany()
+                .HasForeignKey(d => d.AssignmentId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(d => d.Question).WithMany()
+                .HasForeignKey(d => d.QuestionId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Presentation>(b =>

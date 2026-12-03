@@ -16,6 +16,10 @@ public class BewerbungTestService(
     INotificationService notifications,
     IApplicantDmNotifier applicantMessages) : IBewerbungTestService
 {
+    private const int MaxCategoryLength = 100;
+    private const int MaxDrawRules = 20;
+    private const int MaxImportLength = 500_000;
+
     public async Task<List<BewerbungTest>> GetTestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireHrbOrLeadership(actor);
@@ -70,6 +74,12 @@ public class BewerbungTestService(
         if (module is not null && !await db.TrainingModules.AnyAsync(m => m.Id == module, cancellationToken))
         {
             throw new InvalidOperationException("Das gewählte Ausbildungsmodul wurde nicht gefunden.");
+        }
+        if (usage != TestUsage.Intern
+            && await db.BewerbungTestDrawRules.AnyAsync(r => r.TestId == id, cancellationToken))
+        {
+            throw new InvalidOperationException("Ein Fragenpool geht nur bei Tests, die ausschließlich intern verwendet werden. "
+                + "Entferne zuerst die Ziehungsregeln.");
         }
         test.Usage = usage;
         // only an internal test can tick a module; an applicant has no personnel file
@@ -128,7 +138,134 @@ public class BewerbungTestService(
         var edits = questions
             .Select(q => new TestQuestionEdit(q, options.Where(o => o.QuestionId == q.Id).ToList()))
             .ToList();
-        return new TestEditModel(test, edits);
+        var rules = await db.BewerbungTestDrawRules.AsNoTracking()
+            .Where(r => r.TestId == testId).OrderBy(r => r.Sorting).ToListAsync(cancellationToken);
+        return new TestEditModel(test, edits, rules);
+    }
+
+    public async Task SaveDrawRulesAsync(string testId, IReadOnlyList<DrawRuleInput> rules, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+        var clean = rules
+            .Select(r => new DrawRuleInput((r.Category ?? string.Empty).Trim(), r.Count))
+            .Where(r => r.Category.Length > 0)
+            .ToList();
+        if (clean.Any(r => r.Category.Length > MaxCategoryLength))
+        {
+            throw new InvalidOperationException($"Eine Kategorie hat höchstens {MaxCategoryLength} Zeichen.");
+        }
+        if (clean.Any(r => r.Count is < 1 or > TestQuestionDraw.MaxPerRule))
+        {
+            throw new InvalidOperationException($"Je Kategorie werden 1 bis {TestQuestionDraw.MaxPerRule} Fragen gezogen.");
+        }
+        if (clean.Select(r => TestQuestionDraw.Normalize(r.Category)).Distinct(StringComparer.Ordinal).Count() != clean.Count)
+        {
+            throw new InvalidOperationException("Jede Kategorie darf nur eine Regel haben.");
+        }
+        if (clean.Count > MaxDrawRules)
+        {
+            throw new InvalidOperationException($"Höchstens {MaxDrawRules} Regeln je Test.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var test = await db.BewerbungTests.AsNoTracking().FirstOrDefaultAsync(t => t.Id == testId, cancellationToken)
+            ?? throw new InvalidOperationException("Test nicht gefunden.");
+        // applicants get everything
+        if (clean.Count > 0 && test.Usage != TestUsage.Intern)
+        {
+            throw new InvalidOperationException("Ein Fragenpool geht nur bei Tests, die ausschließlich intern verwendet werden.");
+        }
+        await RequireNoLiveAttemptAsync(db, testId, cancellationToken);
+
+        var existing = await db.BewerbungTestDrawRules.Where(r => r.TestId == testId).ToListAsync(cancellationToken);
+        db.BewerbungTestDrawRules.RemoveRange(existing);
+        for (var i = 0; i < clean.Count; i++)
+        {
+            db.BewerbungTestDrawRules.Add(new BewerbungTestDrawRule
+            {
+                TestId = testId,
+                Category = clean[i].Category,
+                DrawCount = clean[i].Count,
+                Sorting = i + 1,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateQuestionPoolAsync(string questionId, string? category, string? section, bool partialCredit,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+        if (Trim(category) is { Length: > MaxCategoryLength } || Trim(section) is { Length: > MaxCategoryLength })
+        {
+            throw new InvalidOperationException($"Kategorie und Bereich haben höchstens {MaxCategoryLength} Zeichen.");
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var question = await db.BewerbungTestQuestions.FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken)
+            ?? throw new InvalidOperationException("Frage nicht gefunden.");
+        await RequireNoLiveAttemptAsync(db, question.TestId, cancellationToken);
+        question.Category = Trim(category);
+        question.Section = Trim(section);
+        question.PartialCredit = question.Type == TestQuestionType.MultipleChoice && partialCredit;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int> ImportQuestionsAsync(string testId, string category, string? section, string text,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+        var cat = Trim(category) ?? throw new InvalidOperationException("Bitte eine Kategorie angeben.");
+        if (cat.Length > MaxCategoryLength || Trim(section) is { Length: > MaxCategoryLength })
+        {
+            throw new InvalidOperationException($"Kategorie und Bereich haben höchstens {MaxCategoryLength} Zeichen.");
+        }
+        if ((text ?? string.Empty).Length > MaxImportLength)
+        {
+            throw new InvalidOperationException("Der Text ist zu lang. Bitte in mehreren Teilen einfügen.");
+        }
+        var parsed = TestCatalogParser.Parse(text).Importable;
+        if (parsed.Count == 0)
+        {
+            throw new InvalidOperationException("Im Text wurde keine vollständige Frage mit markierter Antwort gefunden.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await db.BewerbungTests.AnyAsync(t => t.Id == testId, cancellationToken))
+        {
+            throw new InvalidOperationException("Test nicht gefunden.");
+        }
+        await RequireNoLiveAttemptAsync(db, testId, cancellationToken);
+        var sorting = await db.BewerbungTestQuestions.Where(q => q.TestId == testId)
+            .MaxAsync(q => (int?)q.Sorting, cancellationToken) ?? 0;
+        foreach (var item in parsed)
+        {
+            var question = new BewerbungTestQuestion
+            {
+                TestId = testId,
+                Type = TestQuestionType.MultipleChoice,
+                Prompt = item.Prompt,
+                Points = item.Points,
+                AllowMultiple = item.AllowMultiple,
+                PartialCredit = item.AllowMultiple,
+                Category = cat,
+                Section = Trim(section),
+                Sorting = ++sorting,
+            };
+            db.BewerbungTestQuestions.Add(question);
+            for (var i = 0; i < item.Options.Count; i++)
+            {
+                db.BewerbungTestOptions.Add(new BewerbungTestOption
+                {
+                    QuestionId = question.Id,
+                    Label = item.Options[i].Label,
+                    IsCorrect = item.Options[i].IsCorrect,
+                    Sorting = i + 1,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return parsed.Count;
     }
 
     public async Task<BewerbungTestQuestion> AddQuestionAsync(string testId, TestQuestionType type, string prompt, bool required, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

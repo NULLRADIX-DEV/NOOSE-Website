@@ -288,6 +288,11 @@ internal static class PersonnelChapter
                 sie. Vom Start bis zur Abgabe zeigt jede gesperrte Seite nur einen Hinweis, auch in einem zweiten
                 Tab. Die Suche findet dort nichts, der Discord-Bot antwortet nicht dazu, und FIBI ist in dieser Zeit
                 ganz gesperrt. Welche Seiten betroffen sind, steht vor dem Start auf der Testseite.</p>
+                <p>Manche Tests sind ein <strong>Fragenpool</strong>, etwa die interne Aufstiegsprüfung. Dann
+                bekommst du nicht alle Fragen, sondern je Kategorie eine feste Zahl zufällig gezogener. Fragen, die
+                du in einem früheren Versuch schon hattest, kommen deutlich seltener wieder. Bei Fragen mit Kästchen
+                sind mehrere Antworten richtig: Jede richtig angekreuzte bringt Punkte, jede falsch angekreuzte
+                zieht welche ab, nie unter null.</p>
                 <p>Nach der Korrektur siehst du deine <strong>Punkte</strong>, den Prozentwert und ob du
                 bestanden hast - nicht, welche Frage falsch war. Das Ergebnis steht als Vermerk in deiner
                 Personalakte. Ist mit dem Test ein <strong>Ausbildungsmodul</strong> verknüpft, wird es beim
@@ -297,6 +302,10 @@ internal static class PersonnelChapter
                 bestandenen Test kannst du ihn <em>erneut zuweisen</em>; der alte Versuch bleibt sichtbar.
                 Den Katalog teilen sich interne Tests und Eignungstests - die <em>Verwendung</em> am Test legt
                 fest, wohin er vergeben werden darf.</p>
+                <p>Im Test-Editor fügt die Administration Division ganze Fragenkataloge als Text ein: „1.“ vor
+                jeder Frage, „a.“ vor jeder Antwort und „- Richtig“ hinter den richtigen. Unter
+                <em>Fragenpool</em> legt sie fest, wie viele Fragen je Kategorie ein Versuch zieht. Das geht nur bei
+                Tests, die ausschließlich intern verwendet werden.</p>
                 """,
                 NavKey: "tests"),
 

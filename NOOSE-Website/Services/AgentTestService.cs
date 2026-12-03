@@ -557,6 +557,8 @@ public class AgentTestService(
         {
             var minutes = TestDeadline.Clamp(test.TimeLimitMinutes);
             var deadline = minutes is null ? null : TestDeadline.For(now, minutes + assignment.ExtraMinutes);
+            // draw with clock
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             // claim first, and only the version just read: prerender, the interactive pass, a second tab and F5
             // all race here, and the clock must be stamped exactly once
             var claimed = await db.AgentTestAssignments
@@ -567,10 +569,15 @@ public class AgentTestService(
                     .SetProperty(a => a.DeadlineAt, deadline), cancellationToken);
             if (claimed == 1)
             {
+                await DrawAsync(db, assignment, now, cancellationToken);
                 // ExecuteUpdate bypasses the interceptors; RequireTestTaker already carried the write check
                 db.AuditLogs.Add(ManualAudit.Row(nameof(AgentTestAssignment), assignment.Id,
                     AuditAction.Modified, actor, ManualAudit.Change("Bearbeitungszeit gestartet", null, minutes)));
                 await db.SaveChangesAsync(cancellationToken);
+            }
+            await tx.CommitAsync(cancellationToken);
+            if (claimed == 1)
+            {
                 broadcaster.Report(assignment.Id, assignment.AgentId);
             }
             assignment = await db.AgentTestAssignments.AsNoTracking().FirstAsync(a => a.Id == assignment.Id, cancellationToken);
@@ -714,7 +721,8 @@ public class AgentTestService(
     private static async Task<TestEvaluation> BuildEvaluationAsync(AppDbContext db, AgentTestAssignment assignment,
         CancellationToken cancellationToken)
     {
-        var template = await TestEngine.LoadTemplateAsync(db, assignment.TestId, cancellationToken);
+        var template = await TestEngine.LoadTemplateAsync(db, assignment.TestId, cancellationToken,
+            await DrawnIdsAsync(db, assignment, cancellationToken));
         var answers = await db.AgentTestAnswers.AsNoTracking()
             .Where(a => a.AssignmentId == assignment.Id).ToListAsync(cancellationToken);
         return TestEngine.Evaluate(template, answers, assignment);
@@ -724,7 +732,8 @@ public class AgentTestService(
     private static async Task<IReadOnlyList<TestQuestionView>> BuildQuestionViewsAsync(AppDbContext db,
         AgentTestAssignment assignment, CancellationToken cancellationToken)
     {
-        var template = await TestEngine.LoadTemplateAsync(db, assignment.TestId, cancellationToken);
+        var template = await TestEngine.LoadTemplateAsync(db, assignment.TestId, cancellationToken,
+            await DrawnIdsAsync(db, assignment, cancellationToken));
         var draft = await db.AgentTestAnswers.AsNoTracking()
             .Where(a => a.AssignmentId == assignment.Id)
             // only the agent's input crosses; the grading columns stay in the house
@@ -745,7 +754,8 @@ public class AgentTestService(
     private static async Task UpsertAnswersAsync(AppDbContext db, AgentTestAssignment assignment,
         IReadOnlyList<TestAnswerInput> answers, bool requireMandatory, CancellationToken cancellationToken)
     {
-        var (questions, optionIds) = await TestEngine.LoadShapeAsync(db, assignment.TestId, cancellationToken);
+        var (questions, optionIds) = await TestEngine.LoadShapeAsync(db, assignment.TestId, cancellationToken,
+            await DrawnIdsAsync(db, assignment, cancellationToken));
         var existing = await db.AgentTestAnswers
             .Where(a => a.AssignmentId == assignment.Id).ToListAsync(cancellationToken);
         TestEngine.ApplyAnswers(questions, optionIds, existing, answers, requireMandatory, questionId =>
@@ -754,6 +764,74 @@ public class AgentTestService(
             db.AgentTestAnswers.Add(fresh);
             return fresh;
         });
+    }
+
+    /// <summary>The current attempt's drawn questions; null for a test without draw rules.</summary>
+    private static async Task<IReadOnlyList<string>?> DrawnIdsAsync(AppDbContext db, AgentTestAssignment assignment,
+        CancellationToken cancellationToken)
+    {
+        var drawn = await db.AgentTestDrawnQuestions.AsNoTracking()
+            .Where(d => d.AssignmentId == assignment.Id && d.Attempt == assignment.AttemptCount)
+            .OrderBy(d => d.Sorting)
+            .Select(d => d.QuestionId)
+            .ToListAsync(cancellationToken);
+        if (drawn.Count > 0)
+        {
+            return drawn;
+        }
+        // not opened yet
+        var isPool = await db.BewerbungTestDrawRules.AnyAsync(r => r.TestId == assignment.TestId, cancellationToken);
+        return isPool ? Array.Empty<string>() : null;
+    }
+
+    /// <summary>Draws the attempt's questions, weighted against what this agent already had.</summary>
+    private static async Task DrawAsync(AppDbContext db, AgentTestAssignment assignment, DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var rules = await db.BewerbungTestDrawRules.AsNoTracking()
+            .Where(r => r.TestId == assignment.TestId)
+            .OrderBy(r => r.Sorting)
+            .Select(r => new DrawRuleSpec(r.Category, r.DrawCount))
+            .ToListAsync(cancellationToken);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+        var questions = await db.BewerbungTestQuestions.AsNoTracking()
+            .Where(q => q.TestId == assignment.TestId)
+            .Select(q => new { q.Id, q.Category, q.Type, q.CorrectYesNo })
+            .ToListAsync(cancellationToken);
+        var questionIds = questions.Select(q => q.Id).ToList();
+        var keyed = (await db.BewerbungTestOptions.AsNoTracking()
+                .Where(o => o.IsCorrect && questionIds.Contains(o.QuestionId))
+                .Select(o => o.QuestionId)
+                .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        // withdrawn included
+        var seen = await db.AgentTestDrawnQuestions.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.Assignment!.AgentId == assignment.AgentId && questionIds.Contains(d.QuestionId))
+            .GroupBy(d => d.QuestionId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, StringComparer.Ordinal, cancellationToken);
+
+        var candidates = questions.Select(q => new DrawCandidate(q.Id, q.Category, q.Type switch
+        {
+            TestQuestionType.MultipleChoice => keyed.Contains(q.Id),
+            TestQuestionType.YesNo => q.CorrectYesNo is not null,
+            _ => true,
+        }));
+        var drawn = TestQuestionDraw.Draw(candidates, rules, seen, Random.Shared);
+        for (var i = 0; i < drawn.Count; i++)
+        {
+            db.AgentTestDrawnQuestions.Add(new AgentTestDrawnQuestion
+            {
+                AssignmentId = assignment.Id,
+                QuestionId = drawn[i],
+                Attempt = assignment.AttemptCount,
+                Sorting = i,
+                DrawnAt = now,
+            });
+        }
     }
 
     /// <summary>Loads a tracked own attempt; someone else's id reads as a refusal, not as a missing row.</summary>
