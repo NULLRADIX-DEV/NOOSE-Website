@@ -1,14 +1,16 @@
 namespace NOOSE_Website.Models.Enums;
 
-/// <summary>FIB service ranks; persisted as int, so a value never moves.</summary>
+/// <summary>Rank ladder persisted as int, renumbered only by migration.</summary>
 public enum Rank
 {
     Trainee = 1,
     SpecialAgent = 2,
     SeniorSpecialAgent = 3,
-    SpecialAgentInCharge = 4,
-    SectionChief = 5, // leadership starts here
-    AssistantDirector = 6, // Board starts here
-    DeputyDirector = 7,
-    Director = 8,
+    AssistantSpecialAgentInCharge = 4,
+    SpecialAgentInCharge = 5,
+    DeputySectionChief = 6, // leadership starts here
+    SectionChief = 7,
+    AssistantDirector = 8, // Board starts here
+    DeputyDirector = 9,
+    Director = 10,
 }

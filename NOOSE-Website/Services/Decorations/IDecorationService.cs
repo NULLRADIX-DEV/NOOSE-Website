@@ -20,7 +20,7 @@ public interface IDecorationService
     Task<CertificateSettings> GetCertificateSettingsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Who may be picked as signatory of a division (null = the global one), plus the stored one even if no longer eligible.</summary>
-    /// <remarks>The Board and admins may sign for any division, a Section Chief only for the own; see <c>DecorationRules.MaySign</c>.</remarks>
+    /// <remarks>Board and admins sign for any division, division leads for their own.</remarks>
     Task<IReadOnlyList<SignatoryOption>> GetSignatoryOptionsAsync(ClaimsPrincipal actor, Division? division = null, CancellationToken cancellationToken = default);
 
     /// <summary>Stores signatories and place; leadership with write access.</summary>

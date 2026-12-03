@@ -7,8 +7,8 @@ public enum TaskforceRole
     Member = 0,
     /// <summary>Lead investigator.</summary>
     LeadInvestigator = 1,
-    /// <summary>CID operational lead.</summary>
-    CidLead = 2,
+    /// <summary>ID operational lead.</summary>
+    IdLead = 2,
     /// <summary>HRT tactical lead (stored as the legacy TRU lead).</summary>
     TruLead = 3,
 }
@@ -20,7 +20,7 @@ public static class TaskforceRoleDisplay
     {
         TaskforceRole.Member => "Mitglied",
         TaskforceRole.LeadInvestigator => "Chefermittler",
-        TaskforceRole.CidLead => "CID-Lead",
+        TaskforceRole.IdLead => "ID-Lead",
         TaskforceRole.TruLead => "HRT-Lead",
         _ => "—",
     };
@@ -32,7 +32,7 @@ public static class TaskforceRoleDisplay
     {
         TaskforceRole.Member,
         TaskforceRole.LeadInvestigator,
-        TaskforceRole.CidLead,
+        TaskforceRole.IdLead,
         TaskforceRole.TruLead,
     };
 }

@@ -870,6 +870,32 @@ public static class ChangelogContent
             Neu("3.1.23-fragenpool", "Interne Tests können ein Fragenpool sein: Jeder Versuch zieht je Kategorie "
                 + "eine feste Zahl zufälliger Fragen, schon gestellte Fragen kommen seltener. Fragen lassen sich als "
                 + "Text einfügen, und Fragen mit mehreren richtigen Antworten geben Teilpunkte.", "Personal"),
+            Besser("3.1.24-division-id", "CID und CTD sind zur Investigation Division (ID) zusammengelegt. Es gibt jetzt "
+                + "zwei Divisions, die ID und das HRT, und jeder Agent gehört zu genau einer.", "Personal"),
+            Neu("3.1.25-departments", "Ab Special Agent gehört jeder Agent zusätzlich zu einem Department: DOA, GIU oder "
+                + "CIU. Die früheren CTD-Mitglieder sind in der CIU, wer aus der CID kommt, steht auf Department offen.",
+                "Personal"),
+            Neu("3.1.26-department-zuteilen", "Ein fehlendes Department teilen die Führung, das Board und die "
+                + "Administration Division zu, in der Agenten-Verwaltung und unter Zugeteilte Agents. Bei der Beförderung "
+                + "vom Trainee zum Special Agent wird es gleich mitgewählt.", "Personal"),
+            Neu("3.1.27-neue-dienstgrade", "Zwei neue Dienstgrade: Assistant Special Agent in Charge und Deputy Section "
+                + "Chief, im HRT Assistant Leading Operator und Deputy Commanding Operator. Sie haben die Rechte des "
+                + "Dienstgrads darüber.", "Personal"),
+            Besser("3.1.28-fuehrung-ab-deputy", "Die Führung beginnt jetzt beim Deputy Section Chief. Section Chief und "
+                + "Deputy Section Chief leiten eine Division, Special Agent in Charge und Assistant Special Agent in "
+                + "Charge ein Department.", "Personal"),
+            Besser("3.1.29-schusswaffe-meldung", "Eine Meldung zum Schusswaffengebrauch geht an das Board, die Führung "
+                + "der Division und die Special Agents in Charge und Assistant Special Agents in Charge des Departments.",
+                "Schusswaffengebrauch"),
+            Besser("3.1.30-klarnamen-alle", "Ab Special Agent siehst du die Klarnamen aller Kollegen. Die Ausnahme für das "
+                + "HRT und die frühere CTD ist weggefallen.", "Personal"),
+            Besser("3.1.31-dvo-ctd-id", "Absätze der Dienstverordnung, die an die CTD gerichtet waren, richten sich jetzt an "
+                + "die ID.", "Dienstverordnung"),
+            Besser("3.1.32-discord-finanzierung", "Im Discord gibt es je Department eine Rolle, und /alarm abteilung bietet "
+                + "die ID und das HRT an. Eine Finanzierung hat einen Mindestdienstgrad für die ID und einen für das HRT.",
+                "Discord"),
+            Neu("3.1.33-neu-anmelden", "Nach der Umstellung musst du dich einmal neu anmelden, damit Division, Department "
+                + "und Dienstgrad stimmen.", "Personal"),
         ]),
     ];
 }

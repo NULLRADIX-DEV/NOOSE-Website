@@ -65,11 +65,11 @@ public sealed class DecorationRulesTests
         Assert.True(DecorationRules.MayChooseRealName(recipient, held));
         Assert.False(DecorationRules.MayChooseRealName(colleague, held));
 
-        // HRT and CTD stay codename-only below leadership
+        // HRT not codename-only
         var special = ClaimsPrincipalBuilder.Agent("sa").WithRank(Rank.SpecialAgent).Build();
         var hrt = Seed.Agent("hrt", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt);
         Assert.True(DecorationRules.MayChooseRealName(special, held));
-        Assert.False(DecorationRules.MayChooseRealName(special, hrt));
+        Assert.True(DecorationRules.MayChooseRealName(special, hrt));
         Assert.True(DecorationRules.MayChooseRealName(leader, hrt));
     }
 
@@ -103,42 +103,45 @@ public sealed class DecorationRulesTests
     }
 
     [Theory]
-    [InlineData(Division.Cid, Division.Cid, true)]
-    [InlineData(Division.Ctd, Division.Ctd, true)]
+    [InlineData(Division.Id, Division.Id, true)]
     [InlineData(Division.Hrt, Division.Hrt, true)]
-    [InlineData(Division.Cid, Division.Ctd, false)]
-    [InlineData(Division.Hrt, Division.Cid, false)]
-    [InlineData(Division.Ctd, Division.Hrt, false)]
+    [InlineData(Division.Id, Division.Hrt, false)]
+    [InlineData(Division.Hrt, Division.Id, false)]
     public void A_section_chief_signs_only_for_the_own_division(Division home, Division recipient, bool expected)
     {
         var sectionChief = Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = home);
+        var deputy = Seed.Agent("dsc", Rank.DeputySectionChief, configure: a => a.Division = home);
 
         Assert.Equal(expected, DecorationRules.MaySign(sectionChief, recipient));
+        Assert.Equal(expected, DecorationRules.MaySign(deputy, recipient));
         // without a division in question there is no division to sign for: the office head is Board or admin
         Assert.False(DecorationRules.MaySign(sectionChief));
+        Assert.False(DecorationRules.MaySign(deputy));
     }
 
     [Fact]
     public void A_section_chief_without_a_stored_home_signs_for_the_cid_and_the_legacy_tru_flag_for_the_hrt()
     {
-        Assert.True(DecorationRules.MaySign(Seed.Agent("sc", Rank.SectionChief), Division.Cid));
+        Assert.True(DecorationRules.MaySign(Seed.Agent("sc", Rank.SectionChief), Division.Id));
         Assert.False(DecorationRules.MaySign(Seed.Agent("sc", Rank.SectionChief), Division.Hrt));
         var tru = Seed.Agent("sc", Rank.SectionChief, configure: a => a.IsTRU = true);
         Assert.True(DecorationRules.MaySign(tru, Division.Hrt));
-        Assert.False(DecorationRules.MaySign(tru, Division.Cid));
+        Assert.False(DecorationRules.MaySign(tru, Division.Id));
     }
 
     [Fact]
-    public void Below_section_chief_nobody_signs_and_a_section_chief_who_is_not_selectable_neither()
+    public void Below_deputy_section_chief_nobody_signs_and_a_section_chief_who_is_not_selectable_neither()
     {
         Assert.False(DecorationRules.MaySign(
-            Seed.Agent("sac", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Cid), Division.Cid));
+            Seed.Agent("sac", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Id), Division.Id));
         Assert.False(DecorationRules.MaySign(
-            Seed.Agent("gone", Rank.SectionChief, AgentStatus.Terminated, a => a.Division = Division.Cid), Division.Cid));
+            Seed.Agent("asac", Rank.AssistantSpecialAgentInCharge, configure: a => a.Division = Division.Id), Division.Id));
         Assert.False(DecorationRules.MaySign(
-            Seed.Agent("tl", Rank.SectionChief, configure: a => { a.Division = Division.Cid; a.IsTeamLead = true; }), Division.Cid));
+            Seed.Agent("gone", Rank.SectionChief, AgentStatus.Terminated, a => a.Division = Division.Id), Division.Id));
         Assert.False(DecorationRules.MaySign(
-            Seed.Agent("p", Rank.SectionChief, configure: a => a.PartnerAgency = PartnerAgency.LSPD), Division.Cid));
+            Seed.Agent("tl", Rank.SectionChief, configure: a => { a.Division = Division.Id; a.IsTeamLead = true; }), Division.Id));
+        Assert.False(DecorationRules.MaySign(
+            Seed.Agent("p", Rank.SectionChief, configure: a => a.PartnerAgency = PartnerAgency.LSPD), Division.Id));
     }
 
     [Fact]
@@ -148,6 +151,9 @@ public sealed class DecorationRulesTests
 
         Assert.Equal(DivisionDisplay.All.Count, keys.Distinct().Count());
         Assert.DoesNotContain(NOOSE_Website.Models.Common.SystemSettingKeys.CertificateSignatoryId, keys);
+        // stored CID key
+        Assert.Equal(NOOSE_Website.Models.Common.SystemSettingKeys.CertificateSignatoryCid, DecorationRules.SignatoryKey(Division.Id));
+        Assert.Null(DecorationRules.SignatoryKey(Division.Ctd));
     }
 
     [Fact]
@@ -157,11 +163,11 @@ public sealed class DecorationRulesTests
             new Dictionary<Division, string> { [Division.Hrt] = "hrt-chief" });
 
         Assert.Equal("hrt-chief", settings.SignatoryIdFor(Division.Hrt));
-        Assert.Equal("office", settings.SignatoryIdFor(Division.Cid));
+        Assert.Equal("office", settings.SignatoryIdFor(Division.Id));
         Assert.Equal("office", settings.SignatoryIdFor(null));
         Assert.Equal("hrt-chief", settings.DivisionSignatoryId(Division.Hrt));
-        Assert.Null(settings.DivisionSignatoryId(Division.Ctd));
-        Assert.Equal("office", new CertificateSettings("office", "Los Santos").SignatoryIdFor(Division.Ctd));
+        Assert.Null(settings.DivisionSignatoryId(Division.Id));
+        Assert.Equal("office", new CertificateSettings("office", "Los Santos").SignatoryIdFor(Division.Id));
     }
 
     // ---- ceremony day and text ----

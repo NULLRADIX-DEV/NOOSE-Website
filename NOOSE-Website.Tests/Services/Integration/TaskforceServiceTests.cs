@@ -809,11 +809,11 @@ public sealed class TaskforceServiceTests
         }
         var svc = NewService(ctx);
 
-        await svc.RoleSetAsync("alloc1", TaskforceRole.CidLead, Leader());
+        await svc.RoleSetAsync("alloc1", TaskforceRole.IdLead, Leader());
 
         using var check = ctx.NewContext();
         var stored = await check.TaskforceAgents.SingleAsync(a => a.Id == "alloc1");
-        Assert.Equal(TaskforceRole.CidLead, stored.Role);
+        Assert.Equal(TaskforceRole.IdLead, stored.Role);
     }
 
     [Fact]
@@ -823,7 +823,7 @@ public sealed class TaskforceServiceTests
         var svc = NewService(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.RoleSetAsync("any", TaskforceRole.CidLead, Member("m1")));
+            () => svc.RoleSetAsync("any", TaskforceRole.IdLead, Member("m1")));
     }
 
     [Fact]
@@ -833,7 +833,7 @@ public sealed class TaskforceServiceTests
         var svc = NewService(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => svc.RoleSetAsync("missing", TaskforceRole.CidLead, Leader()));
+            () => svc.RoleSetAsync("missing", TaskforceRole.IdLead, Leader()));
     }
 
     // ---- GetHistoryAsync ----

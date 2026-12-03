@@ -35,17 +35,21 @@ public sealed class RegulationRulesTests
         Assert.Equal("Administration Division", RegulationAudienceDisplay.Label(RegulationAudience.Administration));
         Assert.Equal(DivisionDisplay.Name(Division.Hrt), RegulationAudienceDisplay.Label(RegulationAudience.Hrt));
         Assert.Equal("FIB", RegulationAudienceDisplay.Short(RegulationAudience.Bureau));
-        Assert.Equal(DivisionDisplay.Short(Division.Ctd), RegulationAudienceDisplay.Short(RegulationAudience.Ctd));
+        Assert.Equal(DivisionDisplay.Short(Division.Id), RegulationAudienceDisplay.Short(RegulationAudience.Id));
+        // legacy CTD audience
+        Assert.Equal(DivisionDisplay.Short(Division.Id), RegulationAudienceDisplay.Short(RegulationAudience.Ctd));
         Assert.Equal("—", RegulationAudienceDisplay.Label((RegulationAudience)99));
 
         Assert.Null(RegulationAudienceDisplay.DivisionOf(RegulationAudience.Bureau));
         Assert.Null(RegulationAudienceDisplay.DivisionOf(RegulationAudience.Administration));
-        foreach (var division in Enum.GetValues<Division>())
+        foreach (var division in DivisionDisplay.All)
         {
             Assert.Equal(division, RegulationAudienceDisplay.DivisionOf(RegulationAudienceDisplay.Of(division)));
         }
-        // every value is offered once, and the stored numbers never move
-        Assert.Equal(Enum.GetValues<RegulationAudience>().Order(), RegulationAudienceDisplay.All.Order());
+        Assert.Equal(Division.Id, RegulationAudienceDisplay.DivisionOf(RegulationAudience.Ctd));
+        Assert.Equal(RegulationAudience.Id, RegulationAudienceDisplay.Of(Division.Ctd));
+        // CTD not offered
+        Assert.Equal(Enum.GetValues<RegulationAudience>().Where(a => a != RegulationAudience.Ctd).Order(), RegulationAudienceDisplay.All.Order());
         Assert.Equal([0, 1, 2, 3, 4], Enum.GetValues<RegulationAudience>().Select(a => (int)a));
     }
 
@@ -83,10 +87,12 @@ public sealed class RegulationRulesTests
     [Fact]
     public void MayManage_is_leadership_with_write_access_never_a_team_lead()
     {
+        Assert.True(RegulationRules.MayManage(Agent(Rank.DeputySectionChief)));
         Assert.True(RegulationRules.MayManage(Agent(Rank.SectionChief)));
         Assert.True(RegulationRules.MayManage(Agent(Rank.Director)));
         Assert.True(RegulationRules.MayManage(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin().Build()));
 
+        Assert.False(RegulationRules.MayManage(Agent(Rank.AssistantSpecialAgentInCharge)));
         Assert.False(RegulationRules.MayManage(Agent(Rank.SpecialAgentInCharge)));
         Assert.False(RegulationRules.MayManage(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsTeamLead().Build()));
         // team lead plus admin
@@ -148,19 +154,24 @@ public sealed class RegulationRulesTests
 
     public static TheoryData<string, RegulationStanding, RegulationAudience[]> EditMatrix() => new()
     {
-        { "admin trainee", Standing(Rank.Trainee, Division.Cid, admin: true), RegulationAudienceDisplay.All.ToArray() },
+        { "admin trainee", Standing(Rank.Trainee, Division.Id, admin: true), RegulationAudienceDisplay.All.ToArray() },
         { "admin without rank", Standing(null, admin: true), RegulationAudienceDisplay.All.ToArray() },
-        { "assistant director", Standing(Rank.AssistantDirector, Division.Cid), RegulationAudienceDisplay.All.ToArray() },
+        { "assistant director", Standing(Rank.AssistantDirector, Division.Id), RegulationAudienceDisplay.All.ToArray() },
         { "director", Standing(Rank.Director, Division.Hrt), RegulationAudienceDisplay.All.ToArray() },
-        { "section chief cid", Standing(Rank.SectionChief, Division.Cid), [RegulationAudience.Cid] },
-        { "section chief ctd", Standing(Rank.SectionChief, Division.Ctd), [RegulationAudience.Ctd] },
+        { "section chief id", Standing(Rank.SectionChief, Division.Id), [RegulationAudience.Id] },
         { "section chief hrt", Standing(Rank.SectionChief, Division.Hrt), [RegulationAudience.Hrt] },
-        { "section chief ctd hrb", Standing(Rank.SectionChief, Division.Ctd, hrb: true),
-            [RegulationAudience.Administration, RegulationAudience.Ctd] },
+        { "section chief id hrb", Standing(Rank.SectionChief, Division.Id, hrb: true),
+            [RegulationAudience.Administration, RegulationAudience.Id] },
         { "section chief without home", Standing(Rank.SectionChief), [] },
         { "section chief hrb without home", Standing(Rank.SectionChief, hrb: true), [RegulationAudience.Administration] },
-        { "sac hrb", Standing(Rank.SpecialAgentInCharge, Division.Cid, hrb: true), [] },
-        { "trainee", Standing(Rank.Trainee, Division.Cid), [] },
+        { "deputy section chief id", Standing(Rank.DeputySectionChief, Division.Id), [RegulationAudience.Id] },
+        { "deputy section chief hrt", Standing(Rank.DeputySectionChief, Division.Hrt), [RegulationAudience.Hrt] },
+        { "deputy section chief hrt hrb", Standing(Rank.DeputySectionChief, Division.Hrt, hrb: true),
+            [RegulationAudience.Administration, RegulationAudience.Hrt] },
+        { "deputy section chief without home", Standing(Rank.DeputySectionChief), [] },
+        { "asac hrb", Standing(Rank.AssistantSpecialAgentInCharge, Division.Id, hrb: true), [] },
+        { "sac hrb", Standing(Rank.SpecialAgentInCharge, Division.Id, hrb: true), [] },
+        { "trainee", Standing(Rank.Trainee, Division.Id), [] },
         { "no rank", Standing(null), [] },
     };
 
@@ -182,7 +193,7 @@ public sealed class RegulationRulesTests
     public void A_refusal_names_who_may_edit_instead()
     {
         Assert.Contains("Board", RegulationRules.EditRefusal(RegulationAudience.Bureau), StringComparison.Ordinal);
-        Assert.Contains(DivisionDisplay.Name(Division.Ctd), RegulationRules.EditRefusal(RegulationAudience.Ctd), StringComparison.Ordinal);
+        Assert.Contains(DivisionDisplay.Name(Division.Hrt), RegulationRules.EditRefusal(RegulationAudience.Hrt), StringComparison.Ordinal);
         Assert.Contains("Section Chief", RegulationRules.EditRefusal(RegulationAudience.Administration), StringComparison.Ordinal);
     }
 
@@ -191,14 +202,17 @@ public sealed class RegulationRulesTests
     [Fact]
     public void Standing_from_the_claims_derives_the_home_like_the_division_rules()
     {
-        var ctd = RegulationStanding.Of(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsDivision(Division.Ctd).AsHrb().Build());
-        Assert.Equal(new RegulationStanding(false, Rank.SectionChief, Division.Ctd, true), ctd);
-        Assert.False(ctd.IsBoard);
-        Assert.False(ctd.SeesAll);
+        var chief = RegulationStanding.Of(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsDivision(Division.Id).AsHrb().Build());
+        Assert.Equal(new RegulationStanding(false, Rank.SectionChief, Division.Id, true), chief);
+        Assert.False(chief.IsBoard);
+        Assert.False(chief.SeesAll);
 
-        // no division claim: the legacy TRU flag means HRT, otherwise CID
+        // legacy CTD claim
+        Assert.Equal(Division.Id, RegulationStanding.Of(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsDivision(Division.Ctd).Build()).Home);
+
+        // legacy TRU flag
         Assert.Equal(Division.Hrt, RegulationStanding.Of(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsTru().Build()).Home);
-        Assert.Equal(Division.Cid, RegulationStanding.Of(Agent(Rank.SectionChief)).Home);
+        Assert.Equal(Division.Id, RegulationStanding.Of(Agent(Rank.SectionChief)).Home);
 
         var board = RegulationStanding.Of(Agent(Rank.AssistantDirector));
         Assert.True(board.IsBoard);
@@ -212,13 +226,13 @@ public sealed class RegulationRulesTests
     [Fact]
     public void Standing_from_the_row_ignores_the_claims_rank_and_division()
     {
-        // the session still says Section Chief of the CID
-        var claims = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).AsDivision(Division.Cid).Build();
+        // stale session
+        var claims = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).AsDivision(Division.Id).Build();
 
-        var moved = RegulationStanding.Of(claims, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Ctd));
-        Assert.Equal(Division.Ctd, moved.Home);
-        Assert.False(RegulationRules.MayEditParagraph(moved, RegulationAudience.Cid));
-        Assert.True(RegulationRules.MayEditParagraph(moved, RegulationAudience.Ctd));
+        var moved = RegulationStanding.Of(claims, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Hrt));
+        Assert.Equal(Division.Hrt, moved.Home);
+        Assert.False(RegulationRules.MayEditParagraph(moved, RegulationAudience.Id));
+        Assert.True(RegulationRules.MayEditParagraph(moved, RegulationAudience.Hrt));
 
         var demoted = RegulationStanding.Of(claims, Seed.Agent("sc", Rank.SpecialAgentInCharge));
         Assert.Equal(Rank.SpecialAgentInCharge, demoted.ActorRank);
@@ -256,10 +270,10 @@ public sealed class RegulationRulesTests
             // the Board is its own seat
             return false;
         }
-        var home = stored ?? (isTru ? Division.Hrt : Division.Cid);
+        var home = stored ?? (isTru ? Division.Hrt : Division.Id);
         if (home == Division.Hrt && rank < Rank.SpecialAgent)
         {
-            home = Division.Cid;
+            home = Division.Id;
         }
         return RegulationAudienceDisplay.Of(home) == audience;
     }
@@ -298,22 +312,23 @@ public sealed class RegulationRulesTests
                 count++;
             }
         }
-        // 9 ranks x 4 divisions x 2 x 2 x 5 audiences
-        Assert.Equal(9 * 4 * 2 * 2 * 5, count);
+        // full cross product
+        Assert.Equal((Enum.GetValues<Rank>().Length + 1) * (Enum.GetValues<Division>().Length + 1) * 2 * 2
+            * RegulationAudienceDisplay.All.Count, count);
     }
 
     [Fact]
     public void The_board_owes_no_division_paragraph_but_the_bureau_and_administration_ones()
     {
-        var board = DivisionRules.Of(Rank.AssistantDirector, Division.Ctd, false);
+        var board = DivisionRules.Of(Rank.AssistantDirector, Division.Id, false);
 
         Assert.False(RegulationRules.InAudience(RegulationAudience.Ctd, board, isHrb: true));
-        Assert.False(RegulationRules.InAudience(RegulationAudience.Cid, board, isHrb: true));
+        Assert.False(RegulationRules.InAudience(RegulationAudience.Id, board, isHrb: true));
         Assert.True(RegulationRules.InAudience(RegulationAudience.Bureau, board, isHrb: false));
         Assert.True(RegulationRules.InAudience(RegulationAudience.Administration, board, isHrb: true));
-        // HRT below Special Agent sits in the CID
+        // below HRT floor
         var trainee = DivisionRules.Of(Rank.Trainee, Division.Hrt, true);
-        Assert.True(RegulationRules.InAudience(RegulationAudience.Cid, trainee, false));
+        Assert.True(RegulationRules.InAudience(RegulationAudience.Id, trainee, false));
         Assert.False(RegulationRules.InAudience(RegulationAudience.Hrt, trainee, false));
     }
 }

@@ -84,6 +84,8 @@ public class AgentPrincipalExtensionsTests
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
     public void GetRank_definedRankClaim_returnsRank(int rankValue)
     {
         ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().Raw(AgentClaimTypes.Rank, rankValue.ToString()).Build();
@@ -99,7 +101,7 @@ public class AgentPrincipalExtensionsTests
 
     [Theory]
     [InlineData("0")]      // below first defined member (Trainee = 1)
-    [InlineData("9")]      // one above Director (8)
+    [InlineData("11")]     // above Director
     [InlineData("99")]     // far out of range
     [InlineData("-1")]     // negative
     [InlineData("abc")]    // non-numeric
@@ -439,13 +441,15 @@ public class AgentPrincipalExtensionsTests
         Assert.False(user.MayContribute());
     }
 
-    // ---------- IsLeadership (admin || rank >= SectionChief(5)) ----------
+    // ---------- IsLeadership ----------
 
     [Theory]
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
@@ -614,7 +618,9 @@ public class AgentPrincipalExtensionsTests
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, true)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, true)]
     [InlineData(Rank.SpecialAgentInCharge, true)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
@@ -645,7 +651,9 @@ public class AgentPrincipalExtensionsTests
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, true)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, true)]
     [InlineData(Rank.SpecialAgentInCharge, true)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
@@ -695,7 +703,9 @@ public class AgentPrincipalExtensionsTests
     [InlineData(Rank.Trainee, true, false, false)]
     [InlineData(Rank.SpecialAgent, true, false, false)]
     [InlineData(Rank.SeniorSpecialAgent, true, true, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, true, true, false)]
     [InlineData(Rank.SpecialAgentInCharge, true, true, false)]
+    [InlineData(Rank.DeputySectionChief, true, true, true)]
     [InlineData(Rank.SectionChief, true, true, true)]
     [InlineData(Rank.Director, true, true, true)]
     public void MayKassenBook_byRankAndKind(Rank rank, bool deposit, bool withdraw, bool correct)
@@ -736,13 +746,15 @@ public class AgentPrincipalExtensionsTests
         Assert.False(user.MayMeetingRead());
     }
 
-    // ---------- MayPromotionDecide (admin || rank >= SectionChief(5)); the coarse gate, PromotionRules is the fine one ----------
+    // ---------- MayPromotionDecide ----------
 
     [Theory]
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]

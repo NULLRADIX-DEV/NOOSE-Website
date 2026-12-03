@@ -287,10 +287,7 @@ public class PressReleaseService(
     public async Task CreateCaptureDraftAsync(PublicWantedCard notice, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        // the guard that authorised the capture, not RequirePressWrite: RequirePublicWantedWrite has no rank floor, so
-        // any write-capable agent may close a notice, and demanding leadership here would silently drop the automatism
-        // for every capture below rank 4 — the hook is swallowed by design, so nobody would be told. The draft stays
-        // internal and only leadership can publish it, which is exactly the intent.
+        // no rank floor
         Permission.RequirePublicWantedWrite(actor);
 
         // the stored choice alone, not RequireEnabledAsync: the kill switch is a temporary outage of the public pages

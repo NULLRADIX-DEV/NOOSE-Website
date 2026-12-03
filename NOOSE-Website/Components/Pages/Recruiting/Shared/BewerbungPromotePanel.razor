@@ -29,8 +29,12 @@
                     </MudSelect>
                 </MudTooltip>
             </AuthorizeView>
-            <MudTooltip Text="@DepartmentRules.Hint" Disabled="DepartmentsOpen">
-                <MudCheckBox T="bool" @bind-Value="_hrb" Label="@DepartmentRules.ColumnLabel" Disabled="@(!DepartmentsOpen)" />
+            @if (DepartmentOpen)
+            {
+                <DepartmentSelect @bind-Value="_department" Required="true" Dense="true" Style="min-width:200px;" />
+            }
+            <MudTooltip Text="@AdministrationMembershipRules.Hint" Disabled="AdministrationOpen">
+                <MudCheckBox T="bool" @bind-Value="_hrb" Label="@AdministrationMembershipRules.ColumnLabel" Disabled="@(!AdministrationOpen)" />
             </MudTooltip>
             <MudSelect T="string" @bind-Value="_mentorId" Label="Pate (optional)" Variant="Variant.Outlined"
                        Margin="Margin.Dense" Clearable="true" Class="noose-breite-frei" Style="min-width:200px;">
@@ -40,7 +44,7 @@
                 }
             </MudSelect>
             <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.MilitaryTech"
-                       OnClick="PromoteAsync" Disabled="_busy">Hochstufen</MudButton>
+                       OnClick="PromoteAsync" Disabled="@(_busy || (DepartmentOpen && _department is null))">Hochstufen</MudButton>
         </MudStack>
     </MudPaper>
 }
@@ -54,8 +58,9 @@
     private PromotionStanding _standing;
     private bool _mayPickDivision;
     private Rank _rank = Rank.Trainee;
-    private Division _division = Division.Cid;
+    private Division _division = Division.Id;
     private bool _hrb;
+    private Department? _department;
     private bool _busy;
     private string? _mentorId;
     private List<Agent> _mentors = new();
@@ -64,8 +69,8 @@
     {
         _standing = PromotionStanding.Of(User);
         _mayPickDivision = User.MayWrite() && User.MayDivisionSet();
-        // no picker: own division or CID
-        _division = _mayPickDivision ? Division.Cid : PromotionRules.ReleaseDivision(_standing);
+        // no picker
+        _division = _mayPickDivision ? Division.Id : PromotionRules.ReleaseDivision(_standing);
         _rank = RankOptions.FirstOrDefault(Rank.Trainee);
         if (User.IsLeadership())
         {
@@ -78,19 +83,26 @@
         => PromotionRules.AssignableRanks(_standing, _division, null)
             .Where(r => _mayPickDivision || DivisionRules.MayHold(_division, r));
 
-    /// <summary>Mirrors DepartmentRules.MayHold; ticking a box the service refuses fails only on save.</summary>
-    private bool DepartmentsOpen => DepartmentRules.MayHold(_rank);
+    /// <summary>Mirrors AdministrationMembershipRules.MayHold for the flag checkbox.</summary>
+    private bool AdministrationOpen => AdministrationMembershipRules.MayHold(_rank);
+
+    /// <summary>Mirrors DepartmentRules.MayHold for the department select.</summary>
+    private bool DepartmentOpen => DepartmentRules.MayHold(_rank);
 
     private void RankChanged(Rank rank)
     {
         _rank = rank;
-        if (!DepartmentsOpen)
+        if (!AdministrationOpen)
         {
             _hrb = false;
         }
+        if (!DepartmentOpen)
+        {
+            _department = null;
+        }
         if (!DivisionRules.MayHold(_division, _rank))
         {
-            _division = Division.Cid;
+            _division = Division.Id;
         }
     }
 
@@ -107,7 +119,7 @@
         try
         {
             if (await DivisionLimitConfirm.RunAsync(DialogService, confirm =>
-                    AgentService.PromoteApplicantToAgentAsync(ApplicantUserId, _rank, _division, _hrb, confirm, User, _mentorId)))
+                    AgentService.PromoteApplicantToAgentAsync(ApplicantUserId, _rank, _division, _hrb, confirm, User, _mentorId, _department)))
             {
                 Snackbar.Add("Bewerber wurde zum Agent hochgestuft.", Severity.Success);
                 await OnPromoted.InvokeAsync();

@@ -1,4 +1,4 @@
-@* Picks several agents for one ticket at once, singly or by direction (CID, CTD, HRT, Administration Division). *@
+@* Bulk agent picker *@
 @inject IAgentManagementService AgentService
 
 <MudDialog>
@@ -30,7 +30,7 @@
             </MudAutocomplete>
 
             <MudStack Spacing="1">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Ganze Direktion übernehmen</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Ganze Direktion oder ein ganzes Department übernehmen</MudText>
                 <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
                     @foreach (var division in DivisionDisplay.All)
                     {
@@ -40,10 +40,16 @@
                     }
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
                                StartIcon="@Icons.Material.Filled.Groups" Disabled="@(AdministrationOpen.Count == 0)"
-                               OnClick="@(() => PickMany(AdministrationOpen))">@DepartmentRules.ColumnLabel (@AdministrationOpen.Count)</MudButton>
+                               OnClick="@(() => PickMany(AdministrationOpen))">@AdministrationMembershipRules.ColumnLabel (@AdministrationOpen.Count)</MudButton>
+                    @foreach (var department in DepartmentDisplay.All)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
+                                   StartIcon="@DepartmentDisplay.Icon(department)" Disabled="@(DepartmentOpen(department).Count == 0)"
+                                   OnClick="@(() => PickMany(DepartmentOpen(department)))">@DepartmentDisplay.Short(department) (@DepartmentOpen(department).Count)</MudButton>
+                    }
                 </MudStack>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Die Zahl ist der Stand von jetzt: beteiligt werden die Agents, die gerade in der Direktion sind.
+                    Die Zahl ist der Stand von jetzt: beteiligt werden die Agents, die gerade in der Direktion oder im Department sind.
                 </MudText>
             </MudStack>
 
@@ -92,6 +98,9 @@
 
     private List<Agent> AdministrationOpen => Open(a => a.IsHRB);
 
+    /// <summary>Unpicked agents of the department.</summary>
+    private List<Agent> DepartmentOpen(Department department) => Open(a => a.Department == department);
+
     protected override async Task OnInitializedAsync()
     {
         // AgentSelection decides who may be offered; the service checks the same predicate on the write
@@ -102,7 +111,7 @@
     private List<Agent> Open(Func<Agent, bool> unit)
         => _all.Where(unit).Where(a => _picked.All(p => p.Id != a.Id)).ToList();
 
-    /// <summary>Division (or Board) and the Administration flag, as the buttons above group them.</summary>
+    /// <summary>Group name of an agent for the buttons above.</summary>
     private static string? Direction(Agent a)
     {
         var unit = DivisionRules.Of(a);
@@ -113,7 +122,11 @@
         }
         if (a.IsHRB)
         {
-            parts.Add(DepartmentRules.ColumnLabel);
+            parts.Add(AdministrationMembershipRules.ColumnLabel);
+        }
+        if (a.Department is { } department)
+        {
+            parts.Add(DepartmentDisplay.Short(department));
         }
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }

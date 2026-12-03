@@ -135,10 +135,10 @@ public static class SystemSettingKeys
     /// <summary>Agent id of the office head who signs certificates; empty prints the plain office line.</summary>
     public const string CertificateSignatoryId = "UrkundeUnterzeichnerId";
 
-    /// <summary>Agent id who signs the certificates of the CID; empty falls back to <see cref="CertificateSignatoryId"/>.</summary>
+    /// <summary>Signatory of the ID, falling back to <see cref="CertificateSignatoryId"/>.</summary>
     public const string CertificateSignatoryCid = "UrkundeUnterzeichnerCid";
 
-    /// <summary>Agent id who signs the certificates of the CTD; empty falls back to <see cref="CertificateSignatoryId"/>.</summary>
+    /// <summary>Legacy CTD signatory key, no longer read.</summary>
     public const string CertificateSignatoryCtd = "UrkundeUnterzeichnerCtd";
 
     /// <summary>Agent id who signs the certificates of the HRT; empty falls back to <see cref="CertificateSignatoryId"/>.</summary>

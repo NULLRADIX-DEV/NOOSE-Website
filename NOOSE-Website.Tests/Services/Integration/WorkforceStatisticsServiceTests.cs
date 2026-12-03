@@ -35,11 +35,11 @@ public sealed class WorkforceStatisticsServiceTests
         var grid = await Build(ctx).GetRankPyramidAsync(Leader(), Scope());
 
         Assert.Equal(RankDisplay.All.Reverse().Select(r => RankDisplay.Name(r)).ToList(), grid.Labels);
-        Assert.Equal(8, grid.Labels.Count);
+        Assert.Equal(10, grid.Labels.Count);
         Assert.Equal("Director", grid.Labels[0]);
         Assert.Equal("Trainee", grid.Labels[^1]);
-        // Director, Deputy Director, Assistant Director, Section Chief, Special Agent in Charge, ..., Trainee
-        Assert.Equal([1d, 0d, 1d, 2d, 0d, 0d, 0d, 1d], Assert.Single(grid.Series).Values);
+        // top to bottom
+        Assert.Equal([1d, 0d, 1d, 2d, 0d, 0d, 0d, 0d, 0d, 1d], Assert.Single(grid.Series).Values);
     }
 
     [Fact]

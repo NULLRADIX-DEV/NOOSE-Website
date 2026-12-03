@@ -247,14 +247,14 @@ public sealed class DecorationServiceTests : IDisposable
             new CertificateSettings("dd", "", Picks((Division.Hrt, "sc-hrt"))), Leader());
 
         var hrt = await _service.AwardAsync(Input("hrt-agent"), Leader());
-        var cid = await _service.AwardAsync(Input("junior"), Leader());
+        var forId = await _service.AwardAsync(Input("junior"), Leader());
         Terminate("sc-hrt");
 
         Assert.Equal("Codename-sc-hrt", Award(hrt).SignatoryName);
         Assert.Equal(Rank.SectionChief, Award(hrt).SignatoryRank);
-        // the CID names nobody of its own, so the global signatory signs
-        Assert.Equal("Codename-dd", Award(cid).SignatoryName);
-        Assert.Equal(Rank.DeputyDirector, Award(cid).SignatoryRank);
+        // global signatory signs
+        Assert.Equal("Codename-dd", Award(forId).SignatoryName);
+        Assert.Equal(Rank.DeputyDirector, Award(forId).SignatoryRank);
         // the snapshot outlives the Section Chief
         Assert.Equal("Codename-sc-hrt", (await _service.GetCertificateAsync(hrt, Leader()))!.SignatoryName);
     }
@@ -289,7 +289,7 @@ public sealed class DecorationServiceTests : IDisposable
         Assert.Equal("Codename-dd", Award(left).SignatoryName);
 
         Unterminate("sc-hrt");
-        MoveTo("sc-hrt", Division.Cid);
+        MoveTo("sc-hrt", Division.Id);
         var moved = await _service.AwardAsync(Input("hrt-agent"), Leader());
 
         Assert.Equal("Codename-dd", Award(moved).SignatoryName);
@@ -310,15 +310,15 @@ public sealed class DecorationServiceTests : IDisposable
         await _service.SaveCertificateSettingsAsync(
             new CertificateSettings("dd", "", Picks((Division.Hrt, "sc-hrt"))), Leader());
         SeedHistory("h-hrt", Rank.Trainee, Rank.SpecialAgent, "hrt-agent");
-        SeedHistory("h-cid", Rank.Trainee, Rank.SpecialAgent);
+        SeedHistory("h-id", Rank.Trainee, Rank.SpecialAgent);
 
         var hrt = await _service.GetRankCertificateAsync("h-hrt", Leader());
-        var cid = await _service.GetRankCertificateAsync("h-cid", Leader());
+        var forId = await _service.GetRankCertificateAsync("h-id", Leader());
 
         Assert.Equal("Codename-sc-hrt", hrt!.SignatoryName);
         Assert.Equal(Rank.SectionChief, hrt.SignatoryRank);
-        Assert.Equal("Codename-dd", cid!.SignatoryName);
-        Assert.Equal(Rank.DeputyDirector, cid.SignatoryRank);
+        Assert.Equal("Codename-dd", forId!.SignatoryName);
+        Assert.Equal(Rank.DeputyDirector, forId.SignatoryRank);
     }
 
     [Fact]
@@ -326,23 +326,24 @@ public sealed class DecorationServiceTests : IDisposable
     {
         // the global one is the office head: Board or admin
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.SaveCertificateSettingsAsync(new CertificateSettings("sc-cid", ""), Leader()));
+            () => _service.SaveCertificateSettingsAsync(new CertificateSettings("sc-id", ""), Leader()));
         // the Section Chief of another division, a Special Agent in Charge and a stranger sign for no division
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SaveCertificateSettingsAsync(
-            new CertificateSettings(null, "", Picks((Division.Hrt, "sc-cid"))), Leader()));
+            new CertificateSettings(null, "", Picks((Division.Hrt, "sc-id"))), Leader()));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SaveCertificateSettingsAsync(
-            new CertificateSettings(null, "", Picks((Division.Cid, "lead2"))), Leader()));
+            new CertificateSettings(null, "", Picks((Division.Id, "lead2"))), Leader()));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SaveCertificateSettingsAsync(
-            new CertificateSettings(null, "", Picks((Division.Cid, "nobody"))), Leader()));
+            new CertificateSettings(null, "", Picks((Division.Id, "nobody"))), Leader()));
         Assert.Null((await _service.GetCertificateSettingsAsync()).DivisionSignatoryId(Division.Hrt));
 
         await _service.SaveCertificateSettingsAsync(new CertificateSettings(null, "",
-            Picks((Division.Cid, "sc-cid"), (Division.Hrt, "sc-hrt"), (Division.Ctd, "dd"))), Leader());
+            Picks((Division.Id, "sc-id"), (Division.Hrt, "sc-hrt"), (Division.Ctd, "dd"))), Leader());
 
         var settings = await _service.GetCertificateSettingsAsync();
-        Assert.Equal("sc-cid", settings.DivisionSignatoryId(Division.Cid));
+        Assert.Equal("sc-id", settings.DivisionSignatoryId(Division.Id));
         Assert.Equal("sc-hrt", settings.DivisionSignatoryId(Division.Hrt));
-        Assert.Equal("dd", settings.DivisionSignatoryId(Division.Ctd));
+        // CTD not pickable
+        Assert.Null(settings.DivisionSignatoryId(Division.Ctd));
         Assert.Null(settings.SignatoryId);
     }
 
@@ -351,7 +352,7 @@ public sealed class DecorationServiceTests : IDisposable
     {
         await _service.SaveCertificateSettingsAsync(
             new CertificateSettings("dd", "", Picks((Division.Hrt, "sc-hrt"))), Leader());
-        MoveTo("sc-hrt", Division.Cid);
+        MoveTo("sc-hrt", Division.Id);
 
         // unchanged, although the Section Chief no longer qualifies: the form must not lock
         await _service.SaveCertificateSettingsAsync(
@@ -373,11 +374,11 @@ public sealed class DecorationServiceTests : IDisposable
         Assert.Contains("lead", hrt);
         Assert.Contains("dd", hrt);
         Assert.Contains("sc-hrt", hrt);
-        Assert.DoesNotContain("sc-cid", hrt);
+        Assert.DoesNotContain("sc-id", hrt);
         Assert.DoesNotContain("lead2", hrt);
         Assert.Contains("lead", global);
         Assert.DoesNotContain("sc-hrt", global);
-        Assert.DoesNotContain("sc-cid", global);
+        Assert.DoesNotContain("sc-id", global);
         Assert.Empty(await _service.GetSignatoryOptionsAsync(Partner(), Division.Hrt));
     }
 
@@ -641,7 +642,7 @@ public sealed class DecorationServiceTests : IDisposable
             Seed.Agent("lead", Rank.Director, configure: a => a.Codename = "Adler"),
             Seed.Agent("lead2", Rank.SpecialAgentInCharge),
             Seed.Agent("dd", Rank.DeputyDirector),
-            Seed.Agent("sc-cid", Rank.SectionChief, configure: a => a.Division = Division.Cid),
+            Seed.Agent("sc-id", Rank.SectionChief, configure: a => a.Division = Division.Id),
             Seed.Agent("sc-hrt", Rank.SectionChief, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }),
             Seed.Agent("hrt-agent", Rank.SpecialAgent, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }),
             Seed.Agent("junior", Rank.Trainee, configure: a =>

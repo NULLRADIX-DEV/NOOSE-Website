@@ -106,16 +106,17 @@ public class AgentManagementService(
     }
 
     public async Task ReleaseAsync(string agentId, Rank rank, Division division, bool isHRB, bool confirmOverLimit, ClaimsPrincipal actor,
-        string? mentorId = null)
+        string? mentorId = null, Department? department = null)
     {
         // The page was the only gate. Releasing an account hands out a rank - up to Director - and the socket
         // takes whatever it is sent, so the check has to sit here, where every path through it passes.
         Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
-        RequireDepartmentsFitRank(rank, division, isHRB);
+        RequireUnitsFitRank(rank, division, isHRB);
 
         var agent = await GetOrThrow(agentId);
         await RequireMayAssignAsync(actor, DivisionRules.Normalize(rank, division), agent.Rank, rank);
+        var departmentAfter = DepartmentAfter(agent, rank, department);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead && agent.PartnerAgency is null, confirmOverLimit);
         var mentor = await ProbationRules.RequireMentorAsync(db, agent.Id, mentorId);
@@ -124,6 +125,7 @@ public class AgentManagementService(
         agent.Status = AgentStatus.Active;
         agent.Rank = rank;
         DivisionRules.Apply(agent, division);
+        agent.Department = departmentAfter;
         agent.IsHRB = isHRB;
         agent.ReleasedAt = DateTime.UtcNow;
         agent.ReleasedById = actor.GetAgentId();
@@ -132,7 +134,7 @@ public class AgentManagementService(
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Erstmalige Freigabe");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
-            $"Freigegeben als {rank} ({DivisionRules.Label(after)}){(isHRB ? " (Administration Division)" : "")}");
+            $"Freigegeben als {rank} ({DivisionRules.Label(after)}{DepartmentNote(departmentAfter)}){(isHRB ? " (Administration Division)" : "")}");
         await Save(agent, newStamp: true);
 
         // notify agent
@@ -181,11 +183,11 @@ public class AgentManagementService(
     }
 
     public async Task PromoteApplicantToAgentAsync(string applicantUserId, Rank rank, Division division, bool isHRB, bool confirmOverLimit, ClaimsPrincipal actor,
-        string? mentorId = null)
+        string? mentorId = null, Department? department = null)
     {
         Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
-        RequireDepartmentsFitRank(rank, division, isHRB);
+        RequireUnitsFitRank(rank, division, isHRB);
 
         var agent = await GetOrThrow(applicantUserId);
         await RequireMayAssignAsync(actor, DivisionRules.Normalize(rank, division), agent.Rank, rank);
@@ -199,6 +201,7 @@ public class AgentManagementService(
         {
             throw new InvalidOperationException("Nur Bewerber können hochgestuft werden.");
         }
+        var departmentAfter = DepartmentAfter(agent, rank, department);
         var mentor = await ProbationRules.RequireMentorAsync(db, agent.Id, mentorId);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead, confirmOverLimit);
@@ -211,6 +214,7 @@ public class AgentManagementService(
         agent.IsPartnerUnitLead = false;
         agent.Rank = rank;
         DivisionRules.Apply(agent, division);
+        agent.Department = departmentAfter;
         agent.IsHRB = isHRB;
         agent.ReleasedAt = DateTime.UtcNow;
         agent.ReleasedById = actor.GetAgentId();
@@ -219,7 +223,7 @@ public class AgentManagementService(
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Aus Bewerbung hochgestuft");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
-            $"Bewerber hochgestuft als {rank} ({DivisionRules.Label(after)}){(isHRB ? " (Administration Division)" : "")}");
+            $"Bewerber hochgestuft als {rank} ({DivisionRules.Label(after)}{DepartmentNote(departmentAfter)}){(isHRB ? " (Administration Division)" : "")}");
         await Save(agent, newStamp: true);
 
         try { await notifications.NotifyAsync(agent.Id, NotificationType.Account, "Dein FIB-Zugang wurde freigeschaltet.", "/"); }
@@ -515,7 +519,7 @@ public class AgentManagementService(
             .FirstOrDefaultAsync(a => a.AvatarFileName == fileName || a.PendingAvatarFileName == fileName, cancellationToken);
     }
 
-    public async Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor)
+    public async Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null)
     {
         Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
@@ -528,17 +532,21 @@ public class AgentManagementService(
         await RequireMayAssignAsync(actor, home, alt, rank);
         await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id);
         await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, alt, rank);
+        var departmentBefore = agent.Department;
+        var departmentAfter = DepartmentAfter(agent, rank, department);
         await RequireRankSeatAsync(agent, before, rank, confirmOverLimit);
         agent.Rank = rank;
         DivisionRules.Apply(agent, home);
-        var lost = DepartmentsFollowRank(agent, home);
+        agent.Department = departmentAfter;
+        var lost = UnitsFollowRank(agent, home, departmentBefore);
         TransferEntryAdd(agent.Id, home, agent.Division, actor, null);
 
         if (alt != rank)
         {
             HistoryEntryAdd(agent.Id, alt, rank, actor, "Rangänderung");
         }
-        Audit(agent, AuditAction.Modified, actor, $"Dienstgrad {alt?.ToString() ?? "—"} → {rank}{lost}");
+        Audit(agent, AuditAction.Modified, actor,
+            $"Dienstgrad {alt?.ToString() ?? "—"} → {rank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
         await Save(agent, newStamp: true);
     }
 
@@ -624,14 +632,14 @@ public class AgentManagementService(
         catch { /* best effort */ }
     }
 
-    public async Task ConvertToInternalAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor)
+    public async Task ConvertToInternalAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null)
     {
         Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
 
         var agent = await GetOrThrow(agentId);
         var standing = await PromotionStanding.ReadAsync(db.Users, actor);
-        // a former partner starts where the actor releases: the own division for a Section Chief, else the CID
+        // first release
         var division = PromotionRules.ReleaseDivision(standing);
         DivisionRules.RequireMayHold(division, rank);
         PromotionRules.RequireMayAssign(standing, DivisionRules.Normalize(rank, division), agent.Rank, rank);
@@ -645,6 +653,7 @@ public class AgentManagementService(
         {
             throw new InvalidOperationException("Dieser Account ist bereits ein interner FIB-Agent.");
         }
+        var departmentAfter = DepartmentAfter(agent, rank, department);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead, confirmOverLimit);
 
@@ -655,18 +664,21 @@ public class AgentManagementService(
         agent.Rank = rank;
         // moving on from the start division is a division change
         DivisionRules.Apply(agent, division);
+        agent.Department = departmentAfter;
         // the inactivity radar starts counting from here
         agent.ActiveSinceAt = DateTime.UtcNow;
 
         HistoryEntryAdd(agent.Id, null, rank, actor, "Von Partner zu intern");
-        Audit(agent, AuditAction.Modified, actor, $"Zugehörigkeit → intern FIB ({rank}, {DivisionRules.Label(DivisionRules.Of(agent))})");
+        Audit(agent, AuditAction.Modified, actor,
+            $"Zugehörigkeit → intern FIB ({rank}, {DivisionRules.Label(DivisionRules.Of(agent))}{DepartmentNote(departmentAfter)})");
         await Save(agent, newStamp: true);
 
         try { await notifications.NotifyAsync(agent.Id, NotificationType.Account, "Deine Zugehörigkeit wurde auf einen internen FIB-Zugang umgestellt.", "/"); }
         catch { /* best effort */ }
     }
 
-    public async Task PromotionDecideAsync(string requestId, bool approved, string? note, bool confirmOverLimit, ClaimsPrincipal actor)
+    public async Task PromotionDecideAsync(string requestId, bool approved, string? note, bool confirmOverLimit, ClaimsPrincipal actor,
+        Department? department = null)
     {
         Permission.RequirePromotionDecide(actor);
         var reason = note.TrimToNull();
@@ -687,9 +699,12 @@ public class AgentManagementService(
         // fine gate, before any mutation
         await RequireMayAssignAsync(actor, before.Home, agent.Rank, request.TargetRank);
         await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id);
+        var departmentBefore = agent.Department;
+        Department? departmentAfter = null;
         if (approved)
         {
             await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, agent.Rank, request.TargetRank);
+            departmentAfter = DepartmentAfter(agent, request.TargetRank, department);
             await RequireRankSeatAsync(agent, before, request.TargetRank, confirmOverLimit);
         }
 
@@ -703,15 +718,16 @@ public class AgentManagementService(
             var home = DivisionRules.Of(agent).Home;
             agent.Rank = request.TargetRank;
             DivisionRules.Apply(agent, home);
+            agent.Department = departmentAfter;
             if (alt != request.TargetRank)
             {
                 HistoryEntryAdd(agent.Id, alt, request.TargetRank, actor, "Beförderung");
             }
-            // a request may also lower the rank; the departments cannot survive below their own threshold
-            var lost = DepartmentsFollowRank(agent, home);
+            // units follow rank
+            var lost = UnitsFollowRank(agent, home, departmentBefore);
             TransferEntryAdd(agent.Id, home, agent.Division, actor, null);
             Audit(agent, AuditAction.Modified, actor,
-                $"Beförderung genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{lost}");
+                $"Beförderung genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
             await Save(agent, newStamp: true);
 
             // a request may also lower the rank, and that is no news for a channel
@@ -748,34 +764,52 @@ public class AgentManagementService(
     private async Task RequireMayAssignAsync(ClaimsPrincipal actor, Division? targetDivision, Rank? fromRank, Rank toRank)
         => PromotionRules.RequireMayAssign(await PromotionStanding.ReadAsync(db.Users, actor), targetDivision, fromRank, toRank);
 
-    /// <summary>Seat check of a rank write: the Board by rank, else the home division, which the HRT loses to the CID below Special Agent.</summary>
+    /// <summary>Seat check of a rank write.</summary>
     private Task RequireRankSeatAsync(Agent agent, OrgUnit before, Rank rank, bool confirmOverLimit)
         => RequireSeatAsync(agent, new OrgUnit(DivisionRules.Normalize(rank, before.Home), DivisionRules.IsBoard(rank)),
             AgentSelection.IsSelectable(agent), confirmOverLimit, before);
 
     /// <summary>Reject a release that would hand out a division or flag the rank may not carry.</summary>
-    private static void RequireDepartmentsFitRank(Rank rank, Division division, bool isHRB)
+    private static void RequireUnitsFitRank(Rank rank, Division division, bool isHRB)
     {
         DivisionRules.RequireMayHold(division, rank);
         if (isHRB)
         {
-            DepartmentRules.RequireMayHold(rank, "Die Administration Division");
+            AdministrationMembershipRules.RequireMayHold(rank, "Die Administration Division");
         }
     }
 
-    /// <summary>Move the HRT back to the CID and strip the Administration Division once a rank change puts the agent below the threshold; returns an audit suffix.</summary>
-    /// <remarks>
-    /// Without this a demotion leaves a Trainee carrying the flag - a state the guards refuse to create but would
-    /// happily keep, and the flag still opens every gate of the Administration Division.
-    /// </remarks>
-    private static string DepartmentsFollowRank(Agent agent, Division? homeBefore)
+    /// <summary>Department a rank write stores, required from Special Agent up.</summary>
+    private static Department? DepartmentAfter(Agent agent, Rank rank, Department? requested)
     {
-        var lost = new List<string>(2);
+        if (DepartmentRules.IsEntry(agent.Rank, rank))
+        {
+            DepartmentRules.RequireForRank(rank, agent.Department, requested);
+        }
+        return DepartmentRules.Normalize(rank, requested ?? agent.Department);
+    }
+
+    /// <summary>Audit fragment for the stored department.</summary>
+    private static string DepartmentNote(Department? department)
+        => department is { } d ? $", {DepartmentDisplay.Short(d)}" : string.Empty;
+
+    /// <summary>Audit fragment for a newly assigned department.</summary>
+    private static string DepartmentAssigned(Department? before, Department? after)
+        => after is { } d && after != before ? $"; Department → {DepartmentDisplay.Short(d)}" : string.Empty;
+
+    /// <summary>Resets division, flag and department once a rank falls below their floor.</summary>
+    private static string UnitsFollowRank(Agent agent, Division? homeBefore, Department? departmentBefore = null)
+    {
+        var lost = new List<string>(3);
         if (homeBefore == Division.Hrt && agent.Division != Division.Hrt)
         {
-            lost.Add($"Abteilung HRT → CID (Dienstgrad unter {RankDisplay.DefaultName(DivisionRules.HrtMinimumRank)})");
+            lost.Add($"Abteilung HRT → ID (Dienstgrad unter {RankDisplay.DefaultName(DivisionRules.HrtMinimumRank)})");
         }
-        if (agent.IsHRB && !DepartmentRules.MayHold(agent.Rank))
+        if (departmentBefore is not null && agent.Department is null)
+        {
+            lost.Add("Department entfernt");
+        }
+        if (agent.IsHRB && !AdministrationMembershipRules.MayHold(agent.Rank))
         {
             agent.IsHRB = false;
             lost.Add("Administration Division entfernt");
@@ -820,6 +854,35 @@ public class AgentManagementService(
         await Save(agent, newStamp: true);
     }
 
+    public async Task DepartmentSetAsync(string agentId, Department department, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+
+        var agent = await GetOrThrow(agentId, cancellationToken);
+        if (agent.PartnerAgency is not null)
+        {
+            throw new InvalidOperationException("Partner-Konten gehören keinem Department an.");
+        }
+        if (agent.Status != AgentStatus.Active)
+        {
+            throw new InvalidOperationException("Ein Department kann nur für aktive Agenten gesetzt werden.");
+        }
+        if (!DepartmentRules.MayHold(agent.Rank))
+        {
+            throw new InvalidOperationException(
+                $"Ein Department gibt es erst ab dem Dienstgrad {RankDisplay.DefaultName(DepartmentRules.MinimumRank)}.");
+        }
+
+        var before = agent.Department;
+        agent.Department = department;
+
+        Audit(agent, AuditAction.Modified, actor,
+            $"Department {DepartmentRules.Label(before)} → {DepartmentRules.Label(department)}");
+        // department in claim
+        await Save(agent, newStamp: true);
+    }
+
     public async Task HrbSetAsync(string agentId, bool isHRB, ClaimsPrincipal actor)
     {
         Permission.RequireLeadership(actor);
@@ -828,7 +891,7 @@ public class AgentManagementService(
         var agent = await GetOrThrow(agentId);
         if (isHRB)
         {
-            DepartmentRules.RequireMayHold(agent.Rank, "Die Administration Division");
+            AdministrationMembershipRules.RequireMayHold(agent.Rank, "Die Administration Division");
         }
         agent.IsHRB = isHRB;
 
@@ -1076,7 +1139,7 @@ public class AgentManagementService(
         {
             return;
         }
-        if (agent.IsAdmin || agent.Rank is >= Rank.SectionChief || agent.IsHRB)
+        if (agent.IsAdmin || agent.Rank is >= RankRules.LeadershipFloor || agent.IsHRB)
         {
             throw new UnauthorizedAccessException(
                 "Führung, Admins und Mitglieder der Administration Division kündigt nur die Führung.");

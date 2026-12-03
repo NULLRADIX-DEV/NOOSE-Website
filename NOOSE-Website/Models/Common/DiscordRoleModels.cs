@@ -7,6 +7,7 @@ namespace NOOSE_Website.Models.Common;
 /// <param name="ByRank">Per rank in every unit.</param>
 /// <param name="ByDivision">Per unit, every rank in it.</param>
 /// <param name="ByDivisionRank">Per rank inside one unit, below the Board; missing in mappings saved before it existed.</param>
+/// <param name="ByDepartment">Ranks per department, absent in old mappings.</param>
 public sealed record DiscordRoleMapping(
     IReadOnlyList<string> Base,
     IReadOnlyDictionary<Rank, IReadOnlyList<string>> ByRank,
@@ -16,7 +17,8 @@ public sealed record DiscordRoleMapping(
     IReadOnlyList<string> Admin,
     IReadOnlyList<string> TeamLead,
     IReadOnlyList<string> Resident,
-    IReadOnlyDictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>>? ByDivisionRank = null)
+    IReadOnlyDictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>>? ByDivisionRank = null,
+    IReadOnlyDictionary<Department, IReadOnlyList<string>>? ByDepartment = null)
 {
     /// <summary>Nothing mapped, so the bot assigns and removes nothing.</summary>
     public static DiscordRoleMapping Empty { get; } = new(
@@ -24,7 +26,8 @@ public sealed record DiscordRoleMapping(
         new Dictionary<Rank, IReadOnlyList<string>>(),
         new Dictionary<Division, IReadOnlyList<string>>(),
         [], [], [], [], [],
-        new Dictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>>());
+        new Dictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>>(),
+        new Dictionary<Department, IReadOnlyList<string>>());
 
     /// <summary>Every mapped role id; the bot touches nothing else.</summary>
     [JsonIgnore]
@@ -62,6 +65,10 @@ public sealed record DiscordRoleMapping(
             {
                 yield return list;
             }
+        }
+        foreach (var list in ByDepartment?.Values ?? [])
+        {
+            yield return list;
         }
         yield return Board;
         yield return Administration;

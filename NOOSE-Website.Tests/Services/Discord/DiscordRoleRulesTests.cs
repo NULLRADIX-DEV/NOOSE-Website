@@ -33,19 +33,25 @@ public class DiscordRoleRulesTests
 
         public Dictionary<Division, IReadOnlyList<string>> ByDivision = new()
         {
-            [Division.Cid] = ["cid"],
-            [Division.Ctd] = ["ctd"],
+            [Division.Id] = ["id"],
             [Division.Hrt] = ["hrt"],
         };
 
         public Dictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>> ByDivisionRank = new()
         {
-            [Division.Cid] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.SpecialAgentInCharge] = ["saic"] },
+            [Division.Id] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.SpecialAgentInCharge] = ["saic"] },
             [Division.Hrt] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.SpecialAgentInCharge] = ["leading-op"] },
         };
 
+        public Dictionary<Department, IReadOnlyList<string>> ByDepartment = new()
+        {
+            [Department.Doa] = ["doa"],
+            [Department.Giu] = ["giu"],
+            [Department.Ciu] = ["ciu"],
+        };
+
         public DiscordRoleMapping Build()
-            => new(Base, ByRank, ByDivision, Board, Administration, Admin, TeamLead, Resident, ByDivisionRank);
+            => new(Base, ByRank, ByDivision, Board, Administration, Admin, TeamLead, Resident, ByDivisionRank, ByDepartment);
     }
 
     private static void AssertSet(IReadOnlySet<string> actual, params string[] expected)
@@ -57,14 +63,14 @@ public class DiscordRoleRulesTests
         var map = Map();
         var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
         {
-            a.Division = Division.Cid;
+            a.Division = Division.Id;
             a.IsHRB = true;
         });
 
         var target = DiscordRoleRules.Target(agent, map);
 
         Assert.NotNull(target);
-        AssertSet(target.Desired, "base", "r2", "cid", "hrb");
+        AssertSet(target.Desired, "base", "r2", "id", "hrb");
         Assert.True(target.Managed.SetEquals(map.AllManaged));
     }
 
@@ -73,14 +79,14 @@ public class DiscordRoleRulesTests
     {
         var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
         {
-            a.Division = Division.Ctd;
+            a.Division = Division.Hrt;
             a.IsAdmin = true;
         });
 
         var target = DiscordRoleRules.Target(agent, Map());
 
         Assert.NotNull(target);
-        AssertSet(target.Desired, "base", "r2", "ctd", "admin");
+        AssertSet(target.Desired, "base", "r2", "hrt", "admin");
     }
 
     [Fact]
@@ -100,7 +106,7 @@ public class DiscordRoleRulesTests
     public void Active_agent_loses_resident()
     {
         var map = Map();
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
         var target = DiscordRoleRules.Target(agent, map)!;
 
         var diff = DiscordRoleRules.Diff(target, ["bewohner", "fremd"]);
@@ -113,7 +119,7 @@ public class DiscordRoleRulesTests
     public void Terminated_former_agent_gets_only_resident()
     {
         var map = Map();
-        var agent = Seed.Agent("a", Rank.SpecialAgent, AgentStatus.Terminated, a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, AgentStatus.Terminated, a => a.Division = Division.Id);
 
         var target = DiscordRoleRules.Target(agent, map);
 
@@ -126,7 +132,7 @@ public class DiscordRoleRulesTests
     public void Blocked_former_agent_gets_only_resident()
     {
         var map = Map();
-        var agent = Seed.Agent("a", Rank.SpecialAgent, AgentStatus.Blocked, a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, AgentStatus.Blocked, a => a.Division = Division.Id);
 
         var target = DiscordRoleRules.Target(agent, map);
 
@@ -140,7 +146,7 @@ public class DiscordRoleRulesTests
     {
         var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
         {
-            a.Division = Division.Cid;
+            a.Division = Division.Id;
             a.IsTeamLead = true;
             a.IsAdmin = true;
         });
@@ -160,7 +166,7 @@ public class DiscordRoleRulesTests
     {
         var agent = Seed.Agent("a", Rank.SpecialAgent, status, a =>
         {
-            a.Division = Division.Cid;
+            a.Division = Division.Id;
             a.IsTeamLead = true;
         });
 
@@ -244,9 +250,9 @@ public class DiscordRoleRulesTests
         var map = Map(b =>
         {
             b.ByRank = new() { [Rank.SpecialAgent] = ["shared"] };
-            b.ByDivision = new() { [Division.Cid] = ["shared"] };
+            b.ByDivision = new() { [Division.Id] = ["shared"] };
         });
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
 
         var target = DiscordRoleRules.Target(agent, map)!;
         var diff = DiscordRoleRules.Diff(target, []);
@@ -258,7 +264,7 @@ public class DiscordRoleRulesTests
     [Fact]
     public void Unmapped_roles_are_never_removed()
     {
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
         var target = DiscordRoleRules.Target(agent, Map())!;
 
         var diff = DiscordRoleRules.Diff(target, ["x"]);
@@ -269,12 +275,12 @@ public class DiscordRoleRulesTests
     [Fact]
     public void Diff_adds_missing_and_removes_managed_leftovers_only()
     {
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
         var target = DiscordRoleRules.Target(agent, Map())!;
 
         var diff = DiscordRoleRules.Diff(target, ["base", "hrt", "fremd"]);
 
-        Assert.Equal(["cid", "r2"], diff.Add);
+        Assert.Equal(["id", "r2"], diff.Add);
         Assert.Equal(["hrt"], diff.Remove);
         Assert.False(diff.IsEmpty);
     }
@@ -282,10 +288,10 @@ public class DiscordRoleRulesTests
     [Fact]
     public void Diff_is_empty_when_member_already_matches()
     {
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
         var target = DiscordRoleRules.Target(agent, Map())!;
 
-        var diff = DiscordRoleRules.Diff(target, ["base", "r2", "cid", "fremd"]);
+        var diff = DiscordRoleRules.Diff(target, ["base", "r2", "id", "fremd"]);
 
         Assert.True(diff.IsEmpty);
     }
@@ -297,9 +303,9 @@ public class DiscordRoleRulesTests
         {
             b.Base = [" ", ""];
             b.ByRank = new();
-            b.ByDivision = new() { [Division.Cid] = [] };
+            b.ByDivision = new() { [Division.Id] = [] };
         });
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
 
         var target = DiscordRoleRules.Target(agent, map);
 
@@ -312,7 +318,7 @@ public class DiscordRoleRulesTests
     [Fact]
     public void Empty_mapping_does_nothing()
     {
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
 
         var target = DiscordRoleRules.Target(agent, DiscordRoleMapping.Empty);
 
@@ -385,12 +391,10 @@ public class DiscordRoleRulesTests
     {
         var map = Map();
         var leadingOperator = Seed.Agent("a", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Hrt);
-        var cidAgent = Seed.Agent("b", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Cid);
-        var ctdAgent = Seed.Agent("c", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Ctd);
+        var idAgent = Seed.Agent("b", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Id);
 
         AssertSet(DiscordRoleRules.Target(leadingOperator, map)!.Desired, "base", "hrt", "leading-op");
-        AssertSet(DiscordRoleRules.Target(cidAgent, map)!.Desired, "base", "cid", "saic");
-        AssertSet(DiscordRoleRules.Target(ctdAgent, map)!.Desired, "base", "ctd");
+        AssertSet(DiscordRoleRules.Target(idAgent, map)!.Desired, "base", "id", "saic");
     }
 
     [Fact]
@@ -408,10 +412,10 @@ public class DiscordRoleRulesTests
         var map = Map();
         Assert.Contains("leading-op", map.AllManaged);
 
-        var movedToCid = Seed.Agent("a", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Cid);
-        var diff = DiscordRoleRules.Diff(DiscordRoleRules.Target(movedToCid, map)!, ["base", "hrt", "leading-op"]);
+        var movedToId = Seed.Agent("a", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Id);
+        var diff = DiscordRoleRules.Diff(DiscordRoleRules.Target(movedToId, map)!, ["base", "hrt", "leading-op"]);
 
-        Assert.Equal(["cid", "saic"], diff.Add);
+        Assert.Equal(["id", "saic"], diff.Add);
         Assert.Equal(["hrt", "leading-op"], diff.Remove);
     }
 
@@ -420,20 +424,20 @@ public class DiscordRoleRulesTests
     {
         var map = Map(b => b.ByDivisionRank = new()
         {
-            [Division.Cid] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.AssistantDirector] = ["cid-ad"] },
+            [Division.Id] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.AssistantDirector] = ["id-ad"] },
         });
-        var agent = Seed.Agent("a", Rank.AssistantDirector, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.AssistantDirector, configure: a => a.Division = Division.Id);
 
-        Assert.DoesNotContain("cid-ad", DiscordRoleRules.Target(agent, map)!.Desired);
+        Assert.DoesNotContain("id-ad", DiscordRoleRules.Target(agent, map)!.Desired);
     }
 
     [Fact]
     public void Mapping_without_unit_ranks_still_works()
     {
         var map = Map(b => b.ByDivisionRank = null!);
-        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
 
-        AssertSet(DiscordRoleRules.Target(agent, map)!.Desired, "base", "r2", "cid");
+        AssertSet(DiscordRoleRules.Target(agent, map)!.Desired, "base", "r2", "id");
         Assert.Null(DiscordRoleRules.Validate(map));
     }
 
@@ -441,10 +445,9 @@ public class DiscordRoleRulesTests
     [InlineData(Division.Hrt, Rank.Trainee, false)]
     [InlineData(Division.Hrt, Rank.SpecialAgent, true)]
     [InlineData(Division.Hrt, Rank.SectionChief, true)]
-    [InlineData(Division.Cid, Rank.Trainee, true)]
-    [InlineData(Division.Ctd, Rank.SectionChief, true)]
-    [InlineData(Division.Cid, Rank.AssistantDirector, false)]
-    [InlineData(Division.Ctd, Rank.Director, false)]
+    [InlineData(Division.Id, Rank.Trainee, true)]
+    [InlineData(Division.Id, Rank.AssistantDirector, false)]
+    [InlineData(Division.Ctd, Rank.SectionChief, false)]
     public void Unit_rank_entries_exist_only_where_the_rank_can_be_held(Division division, Rank rank, bool expected)
         => Assert.Equal(expected, DiscordRoleRules.HasUnitRankEntry(division, rank));
 
@@ -462,4 +465,121 @@ public class DiscordRoleRulesTests
     [Fact]
     public void Validate_accepts_a_clean_mapping()
         => Assert.Null(DiscordRoleRules.Validate(Map()));
+
+    // ---- departments ----
+
+    [Fact]
+    public void Active_agent_gets_the_role_of_its_department()
+    {
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Id;
+            a.Department = Department.Giu;
+        });
+
+        var target = DiscordRoleRules.Target(agent, Map());
+
+        Assert.NotNull(target);
+        AssertSet(target.Desired, "base", "r2", "id", "giu");
+    }
+
+    [Fact]
+    public void Department_role_does_not_depend_on_the_division()
+    {
+        var inId = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Id;
+            a.Department = Department.Doa;
+        });
+        var inHrt = Seed.Agent("b", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Hrt;
+            a.Department = Department.Doa;
+        });
+
+        Assert.Contains("doa", DiscordRoleRules.Target(inId, Map())!.Desired);
+        Assert.Contains("doa", DiscordRoleRules.Target(inHrt, Map())!.Desired);
+    }
+
+    [Fact]
+    public void Agent_without_department_gets_no_department_role()
+    {
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id);
+
+        var target = DiscordRoleRules.Target(agent, Map());
+
+        Assert.NotNull(target);
+        AssertSet(target.Desired, "base", "r2", "id");
+    }
+
+    [Fact]
+    public void Board_member_keeps_the_role_of_its_stored_department()
+    {
+        var agent = Seed.Agent("a", Rank.AssistantDirector, configure: a => a.Department = Department.Ciu);
+
+        var target = DiscordRoleRules.Target(agent, Map());
+
+        Assert.NotNull(target);
+        AssertSet(target.Desired, "base", "board", "r6", "ciu");
+    }
+
+    [Fact]
+    public void Former_agent_gets_no_department_role()
+    {
+        var agent = Seed.Agent("a", Rank.SpecialAgent, AgentStatus.Terminated, a =>
+        {
+            a.Division = Division.Id;
+            a.Department = Department.Giu;
+        });
+
+        var target = DiscordRoleRules.Target(agent, Map());
+
+        Assert.NotNull(target);
+        AssertSet(target.Desired, "bewohner");
+    }
+
+    [Fact]
+    public void Department_roles_are_managed_and_swapped_after_a_change()
+    {
+        var map = Map();
+        Assert.Contains("doa", map.AllManaged);
+        Assert.Contains("giu", map.AllManaged);
+        Assert.Contains("ciu", map.AllManaged);
+
+        var nowGiu = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Id;
+            a.Department = Department.Giu;
+        });
+        var diff = DiscordRoleRules.Diff(DiscordRoleRules.Target(nowGiu, map)!, ["base", "r2", "id", "doa"]);
+
+        Assert.Equal(["giu"], diff.Add);
+        Assert.Equal(["doa"], diff.Remove);
+    }
+
+    [Fact]
+    public void Validate_rejects_resident_in_a_department_entry()
+    {
+        var map = Map(b => b.ByDepartment = new() { [Department.Giu] = ["bewohner"] });
+
+        Assert.Contains("GIU", DiscordRoleRules.Validate(map));
+    }
+
+    [Fact]
+    public void Mapping_without_department_entries_still_works()
+    {
+        var map = Map(b => b.ByDepartment = null!);
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Id;
+            a.Department = Department.Giu;
+        });
+
+        AssertSet(DiscordRoleRules.Target(agent, map)!.Desired, "base", "r2", "id");
+        Assert.Null(DiscordRoleRules.Validate(map));
+    }
+
+    [Fact]
+    public void Empty_mapping_has_no_department_entries()
+        => Assert.Empty(DiscordRoleMapping.Empty.ByDepartment!);
 }

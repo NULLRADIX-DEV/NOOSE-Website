@@ -137,10 +137,10 @@ public sealed class DashboardServiceTests
     [Theory]
     [InlineData("board", 2)]
     [InlineData("adm", 2)]
-    [InlineData("sc-cid", 1)]
+    [InlineData("sc-id", 1)]
     [InlineData("sc-hrt", 1)]
     [InlineData("sac", 0)]
-    [InlineData("cid", 0)]
+    [InlineData("id", 0)]
     [InlineData("ghost", 0)]
     public async Task GetMetricsAsync_CountsPromotionsOnlyForWhoMayDecideThem(string viewer, int expected)
     {
@@ -149,15 +149,15 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.AddRange(
-                Seed.Agent("cid", Rank.SpecialAgent, configure: a => a.Division = Division.Cid),
+                Seed.Agent("id", Rank.SpecialAgent, configure: a => a.Division = Division.Id),
                 Seed.Agent("hrt", Rank.SpecialAgent, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }),
                 Seed.Agent("board", Rank.AssistantDirector),
-                Seed.Agent("sc-cid", Rank.SectionChief, configure: a => a.Division = Division.Cid),
+                Seed.Agent("sc-id", Rank.SectionChief, configure: a => a.Division = Division.Id),
                 Seed.Agent("sc-hrt", Rank.SectionChief, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }),
                 Seed.Agent("sac", Rank.SpecialAgentInCharge),
                 Seed.Agent("adm", Rank.Trainee, configure: a => a.IsAdmin = true));
             db.AgentPromotionRequests.AddRange(
-                new AgentPromotionRequest { AgentId = "cid", Status = PromotionStatus.Requested },
+                new AgentPromotionRequest { AgentId = "id", Status = PromotionStatus.Requested },
                 new AgentPromotionRequest { AgentId = "hrt", Status = PromotionStatus.Requested },
                 new AgentPromotionRequest { AgentId = "hrt", Status = PromotionStatus.Approved });
             db.SaveChanges();

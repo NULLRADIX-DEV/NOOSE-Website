@@ -7,6 +7,9 @@ namespace NOOSE_Website.Models.Administration;
 /// <summary>One person on the workspace roster.</summary>
 public sealed record AdministrationMemberRow(string Id, string Codename, Rank? Rank, Division? Division, bool IsHrb, bool IsBoard);
 
+/// <summary>An active agent from Special Agent up without a department.</summary>
+public sealed record DepartmentPendingRow(string Id, string Codename, Rank? Rank, Division? Division);
+
 /// <summary>An application in or past the security check.</summary>
 public sealed record SecurityCheckRow(string Id, string CaseNumber, string Name, BewerbungStatus Status, bool? Passed,
     DateTime SubmittedAt, DateTime? DecidedAt, string? AssignedAgentName);
@@ -80,7 +83,7 @@ public class DisciplinaryCloseInput
 public class TransferInput
 {
     public string AgentId { get; set; } = string.Empty;
-    public Division ToDivision { get; set; } = Division.Cid;
+    public Division ToDivision { get; set; } = Division.Id;
     public string Reason { get; set; } = string.Empty;
 }
 

@@ -251,7 +251,8 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
             RegisteredAt = DateTime.UtcNow,
             Status = isBootstrapAdmin ? AgentStatus.Active : intendedStatus,
             Rank = isBootstrapAdmin ? Rank.Director : null,
-            Division = isBootstrapAdmin ? Division.Cid : null,
+            Division = isBootstrapAdmin ? Division.Id : null,
+            Department = isBootstrapAdmin ? Department.Ciu : null,
             IsAdmin = isBootstrapAdmin,
             ReleasedAt = isBootstrapAdmin ? DateTime.UtcNow : null,
         };
@@ -309,6 +310,7 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
         agent.ReleasedAt ??= DateTime.UtcNow;
         agent.Rank ??= Rank.Director;
         DivisionRules.Apply(agent, DivisionRules.Of(agent).Home);
+        agent.Department ??= DepartmentRules.Normalize(agent.Rank, Department.Ciu);
 
         var update = await userManager.UpdateAsync(agent);
         if (update.Succeeded)

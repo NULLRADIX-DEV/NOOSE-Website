@@ -1,19 +1,19 @@
-@* Rank ladder against the unit and flags: independent axes, which is the whole point of the picture. *@
+@* Independent axes *@
 
 <svg viewBox="0 0 640 380" role="img" aria-labelledby="rightsDiagramTitle rightsDiagramDesc"
      style="width:100%;height:auto;max-width:640px;">
-    <title id="rightsDiagramTitle">Dienstgrad, Abteilung und Kennzeichen</title>
+    <title id="rightsDiagramTitle">Dienstgrad, Division, Department und Kennzeichen</title>
     <desc id="rightsDiagramDesc">
-        Senkrecht die acht Dienstgrade von Trainee bis Director, mit der Führungsschwelle ab
-        Section Chief und dem Board of Directors ab Assistant Director. Waagerecht Admin, HRT und
-        Administration, die neben dem Dienstgrad stehen; das HRT gibt es erst ab Special Agent, die
-        Administration Division schon ab Trainee.
+        Senkrecht die zehn Dienstgrade von Trainee bis Director, mit der Führungsschwelle ab
+        Deputy Section Chief und dem Board of Directors ab Assistant Director. Waagerecht Admin, Division,
+        Department und Administration, die neben dem Dienstgrad stehen; das HRT und ein Department gibt es
+        erst ab Special Agent, die Administration Division schon ab Trainee.
     </desc>
 
     @{
         // top-down from the ladder
         var ranks = RankDisplay.All.Reverse().Select(r => (RankDisplay.Name(r), (int)r)).ToArray();
-        var leadershipFloor = (int)Rank.SectionChief;
+        var leadershipFloor = (int)RankRules.LeadershipFloor;
         var boardFloor = (int)DivisionRules.BoardFloor;
         var leadershipRows = ranks.Count(r => r.Item2 >= leadershipFloor);
     }
@@ -23,31 +23,31 @@
     @for (var i = 0; i < ranks.Length; i++)
     {
         var (name, value) = ranks[i];
-        var y = 40 + (i * 32);
+        var y = 40 + (i * 26);
         var leadership = value >= leadershipFloor;
         @* wrapped in a group: Razor claims a bare <text> inside a code block for its own use *@
         <g>
-            <rect x="16" y="@y" width="300" height="26" rx="5"
+            <rect x="16" y="@y" width="300" height="22" rx="5"
                   fill="@(leadership ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")"
                   opacity="@(leadership ? "0.22" : "1")"
                   stroke="var(--mud-palette-lines-default)" />
-            <text x="30" y="@(y + 18)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
+            <text x="30" y="@(y + 15)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
             @if (value >= boardFloor)
             {
                 @* another group: a bare <text> opening a code block is Razor's own tag, not SVG's *@
                 <g>
-                    <text x="270" y="@(y + 18)" font-size="10" text-anchor="end"
+                    <text x="270" y="@(y + 15)" font-size="10" text-anchor="end"
                           fill="var(--mud-palette-text-secondary)">Board</text>
                 </g>
             }
-            <text x="298" y="@(y + 18)" font-size="11" text-anchor="end"
+            <text x="298" y="@(y + 15)" font-size="11" text-anchor="end"
                   fill="var(--mud-palette-text-secondary)">@value</text>
         </g>
     }
 
     @* the leadership threshold sits right below the last leadership row *@
     @{
-        var thresholdY = 40 + (leadershipRows * 32) - 3;
+        var thresholdY = 40 + (leadershipRows * 26) - 2;
     }
     <line x1="10" y1="@thresholdY" x2="326" y2="@thresholdY"
           stroke="var(--mud-palette-primary)" stroke-width="2" stroke-dasharray="6 4" />
@@ -55,36 +55,41 @@
         ab hier Führung
     </text>
     <text x="332" y="@(thresholdY + 12)" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Verschlusssachen, Klarnamen
+        Verschlusssachen,
+    </text>
+    <text x="332" y="@(thresholdY + 24)" font-size="10" fill="var(--mud-palette-text-secondary)">
+        Entscheidungen
     </text>
 
-    <text x="380" y="24" font-size="12" fill="var(--mud-palette-text-secondary)">Abteilung und Kennzeichen</text>
+    <text x="428" y="24" font-size="12" fill="var(--mud-palette-text-secondary)">Zuordnung und Kennzeichen</text>
 
     @{
         var flags = new[]
         {
             ("Admin", "Alles, überall"),
-            ("HRT", "Hostage Rescue Team"),
+            ("Division", "ID oder HRT"),
+            ("Department", "DOA, GIU oder CIU"),
             ("Administration", "Administration Division"),
         };
     }
     @for (var i = 0; i < flags.Length; i++)
     {
         var (name, hint) = flags[i];
-        var y = 40 + (i * 54);
+        var y = 40 + (i * 48);
         <g>
-            <rect x="380" y="@y" width="244" height="44" rx="5"
+            <rect x="428" y="@y" width="196" height="44" rx="5"
                   fill="var(--mud-palette-surface)" stroke="var(--mud-palette-lines-default)" />
-            <text x="396" y="@(y + 19)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
-            <text x="396" y="@(y + 34)" font-size="10" fill="var(--mud-palette-text-secondary)">@hint</text>
+            <text x="444" y="@(y + 19)" font-size="12" fill="var(--mud-palette-text-primary)">@name</text>
+            <text x="444" y="@(y + 34)" font-size="10" fill="var(--mud-palette-text-secondary)">@hint</text>
         </g>
     }
 
-    <rect x="380" y="226" width="244" height="62" rx="5"
+    <rect x="428" y="234" width="196" height="66" rx="5"
           fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" stroke-dasharray="4 3" />
-    <text x="396" y="248" font-size="11" fill="var(--mud-palette-text-primary)">Kein Dienstgrad - aber nicht frei</text>
-    <text x="396" y="265" font-size="10" fill="var(--mud-palette-text-secondary)">HRT erst ab Special Agent, Administration ab Trainee</text>
-    <text x="396" y="280" font-size="10" fill="var(--mud-palette-text-secondary)">Einen Trainee lehnt die Seite fürs HRT ab.</text>
+    <text x="444" y="252" font-size="11" fill="var(--mud-palette-text-primary)">Nicht frei wählbar</text>
+    <text x="444" y="267" font-size="10" fill="var(--mud-palette-text-secondary)">Ab Special Agent: HRT, Department</text>
+    <text x="444" y="280" font-size="10" fill="var(--mud-palette-text-secondary)">Ab Trainee: Administration</text>
+    <text x="444" y="293" font-size="10" fill="var(--mud-palette-text-secondary)">Ein Trainee ist immer in der ID.</text>
 
     <rect x="16" y="306" width="608" height="58" rx="5"
           fill="var(--mud-palette-background)" stroke="var(--mud-palette-lines-default)" />

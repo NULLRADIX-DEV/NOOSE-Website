@@ -275,7 +275,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: false, Admin());
+        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Active, a.Status);
@@ -293,7 +293,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending), NewAgent("m", AgentStatus.Active, Rank.SeniorSpecialAgent));
 
-        await f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Cid, isHRB: false, confirmOverLimit: false, Admin(), mentorId: "m");
+        await f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Id, isHRB: false, confirmOverLimit: false, Admin(), mentorId: "m");
 
         using var db = f.Ctx.NewContext();
         var plan = db.AgentProbations.Single(p => p.AgentId == "t");
@@ -310,7 +310,7 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending), NewAgent("gone", AgentStatus.Terminated, Rank.SpecialAgent));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Cid, false, false, Admin(), mentorId: "gone"));
+            () => f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Id, false, false, Admin(), mentorId: "gone"));
 
         Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
         using var db = f.Ctx.NewContext();
@@ -323,7 +323,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.Trainee, Division.Cid, false, false, Admin());
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.Trainee, Division.Id, false, false, Admin());
 
         using var db = f.Ctx.NewContext();
         Assert.True(db.AgentProbations.Any(p => p.AgentId == "t" && p.MentorAgentId == null));
@@ -374,7 +374,7 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Cid, false, false, Admin()));
+            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(), department: Department.Ciu));
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Cid, true, false, Admin());
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, true, false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Active, a.Status);
@@ -415,7 +415,7 @@ public class AgentManagementServiceTests
         PersistPartner(f.Ctx);
         PersistApplication(f.Ctx, "t");
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Cid, false, false, Admin());
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Active, a.Status);
@@ -432,7 +432,7 @@ public class AgentManagementServiceTests
         PersistPartner(f.Ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Cid, false, false, Admin()));
+            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(), department: Department.Ciu));
 
         var a = Reload(f, "t");
         Assert.Equal(PartnerAgency.DoJ, a.PartnerAgency);
@@ -658,7 +658,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.Trainee));
 
-        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin());
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin(), department: Department.Ciu);
 
         Assert.Equal(Rank.SeniorSpecialAgent, Reload(f, "t").Rank);
     }
@@ -731,7 +731,7 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin()));
+            () => f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Ciu));
     }
 
     [Fact]
@@ -741,7 +741,7 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active,
             cfg: a => { a.PartnerAgency = PartnerAgency.LSPD; a.PartnerRank = PartnerRank.Member; }));
 
-        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin());
+        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Null(a.PartnerAgency);
@@ -764,7 +764,7 @@ public class AgentManagementServiceTests
             db.SaveChanges();
         }
 
-        await f.Svc.PromotionDecideAsync("req1", approved: true, note: "ok", false, Admin());
+        await f.Svc.PromotionDecideAsync("req1", approved: true, note: "ok", false, Admin(), department: Department.Ciu);
 
         Assert.Equal(Rank.SpecialAgent, Reload(f, "t").Rank);
     }
@@ -849,7 +849,7 @@ public class AgentManagementServiceTests
         Assert.True(a.IsHRB);
     }
 
-    // ---- departments follow the rank (service regulation 2.4.1) ----
+    // ---- units ----
 
     [Theory]
     [InlineData(null)]
@@ -916,7 +916,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Cid, isHRB: true, confirmOverLimit: false, Admin());
+        await f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Id, isHRB: true, confirmOverLimit: false, Admin());
 
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Active, a.Status);
@@ -937,12 +937,12 @@ public class AgentManagementServiceTests
     }
 
     [Fact]
-    public async Task ReleaseAsync_SpecialAgentWithDepartment_Succeeds()
+    public async Task ReleaseAsync_SpecialAgentIntoTheHrtWithAdministration_Succeeds()
     {
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: true, confirmOverLimit: false, Admin());
+        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: true, confirmOverLimit: false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(Division.Hrt, a.Division);
@@ -962,13 +962,13 @@ public class AgentManagementServiceTests
 
         var a = Reload(f, "t");
         Assert.Equal(Rank.Trainee, a.Rank);
-        Assert.Equal(Division.Cid, a.Division);
+        Assert.Equal(Division.Id, a.Division);
         Assert.False(a.IsTRU);
         Assert.True(a.IsHRB);
     }
 
     [Fact]
-    public async Task RankChangeAsync_StayingAboveThreshold_KeepsDepartments()
+    public async Task RankChangeAsync_StayingAboveThreshold_KeepsTheUnits()
     {
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SeniorSpecialAgent,
@@ -997,14 +997,14 @@ public class AgentManagementServiceTests
     }
 
     [Fact]
-    public async Task RankChangeAsync_DemotionBelowThreshold_KeepsTheCtd()
+    public async Task RankChangeAsync_RowOfTheDissolvedCtd_MovesIntoTheId()
     {
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SeniorSpecialAgent, cfg: a => a.Division = Division.Ctd));
 
         await f.Svc.RankChangeAsync("t", Rank.Trainee, false, Admin());
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Id, Reload(f, "t").Division);
     }
 
     /// <summary>The Board keeps the home division but never counts as TRU; the way back restores the flag.</summary>
@@ -1057,9 +1057,9 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.Trainee));
 
-        await f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, AdminWithoutBoardRank());
+        await f.Svc.DivisionSetAsync("t", Division.Id, confirmOverLimit: false, AdminWithoutBoardRank());
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Id, Reload(f, "t").Division);
     }
 
     [Fact]
@@ -1069,10 +1069,10 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SpecialAgent,
             cfg: a => { a.Division = Division.Hrt; a.IsTRU = true; }));
 
-        await f.Svc.DivisionSetAsync("t", Division.Cid, confirmOverLimit: false, Admin());
+        await f.Svc.DivisionSetAsync("t", Division.Id, confirmOverLimit: false, Admin());
 
         var a = Reload(f, "t");
-        Assert.Equal(Division.Cid, a.Division);
+        Assert.Equal(Division.Id, a.Division);
         Assert.False(a.IsTRU);
     }
 
@@ -1096,7 +1096,7 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SpecialAgent));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, Leader()));
+            () => f.Svc.DivisionSetAsync("t", Division.Id, confirmOverLimit: false, Leader()));
         Assert.Null(Reload(f, "t").Division);
     }
 
@@ -1124,13 +1124,35 @@ public class AgentManagementServiceTests
     }
 
     [Fact]
+    public async Task DivisionSetAsync_TheDissolvedCtdIsRefused()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SpecialAgent));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, Admin()));
+        Assert.Null(Reload(f, "t").Division);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_TheDissolvedCtdIsRefused()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Ctd, isHRB: false, confirmOverLimit: false, Admin(), department: Department.Ciu));
+        Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
+    }
+
+    [Fact]
     public async Task DivisionSetAsync_PartnerAccountThrows()
     {
         using var f = Make();
         PersistPartner(f.Ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.DivisionSetAsync("t", Division.Cid, confirmOverLimit: false, Admin()));
+            () => f.Svc.DivisionSetAsync("t", Division.Id, confirmOverLimit: false, Admin()));
     }
 
     private static Agent[] Seats(Division division, int count, string prefix, Action<Agent>? cfg = null)
@@ -1147,13 +1169,13 @@ public class AgentManagementServiceTests
     public async Task DivisionSetAsync_FullDivisionWithoutConfirmation_IsRefused()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd), "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt), "hrt"));
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SpecialAgent));
 
         var ex = await Assert.ThrowsAsync<DivisionLimitExceededException>(
-            () => f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, Admin()));
+            () => f.Svc.DivisionSetAsync("t", Division.Hrt, confirmOverLimit: false, Admin()));
 
-        Assert.Contains("6 von 6", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("9 von 9", ex.Message, StringComparison.Ordinal);
         Assert.Null(Reload(f, "t").Division);
     }
 
@@ -1161,12 +1183,12 @@ public class AgentManagementServiceTests
     public async Task DivisionSetAsync_FullDivisionWithConfirmation_Succeeds()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd), "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt), "hrt"));
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: Rank.SpecialAgent));
 
-        await f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: true, Admin());
+        await f.Svc.DivisionSetAsync("t", Division.Hrt, confirmOverLimit: true, Admin());
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Hrt, Reload(f, "t").Division);
     }
 
     /// <summary>Counted over the selectable roster: a blocked account, a team lead and a partner hold no seat.</summary>
@@ -1174,16 +1196,16 @@ public class AgentManagementServiceTests
     public async Task DivisionSetAsync_LimitCountsOnlySelectableAgents()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd) - 1, "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt) - 1, "hrt"));
         Persist(f.Ctx,
-            NewAgent("blocked", AgentStatus.Blocked, Rank.SpecialAgent, a => a.Division = Division.Ctd),
-            NewAgent("tl", AgentStatus.Active, Rank.SpecialAgent, a => { a.Division = Division.Ctd; a.IsTeamLead = true; }),
-            NewAgent("ex", AgentStatus.Terminated, Rank.SpecialAgent, a => a.Division = Division.Ctd),
+            NewAgent("blocked", AgentStatus.Blocked, Rank.SpecialAgent, a => a.Division = Division.Hrt),
+            NewAgent("tl", AgentStatus.Active, Rank.SpecialAgent, a => { a.Division = Division.Hrt; a.IsTeamLead = true; }),
+            NewAgent("ex", AgentStatus.Terminated, Rank.SpecialAgent, a => a.Division = Division.Hrt),
             NewAgent("t", AgentStatus.Active, Rank.SpecialAgent));
 
-        await f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, Admin());
+        await f.Svc.DivisionSetAsync("t", Division.Hrt, confirmOverLimit: false, Admin());
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Hrt, Reload(f, "t").Division);
     }
 
     /// <summary>An agent already seated in a full division takes no new seat by being set to it again.</summary>
@@ -1191,11 +1213,11 @@ public class AgentManagementServiceTests
     public async Task DivisionSetAsync_SameDivisionNeedsNoSeat()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd) + 1, "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt) + 1, "hrt"));
 
-        await f.Svc.DivisionSetAsync("ctd0", Division.Ctd, confirmOverLimit: false, Admin());
+        await f.Svc.DivisionSetAsync("hrt0", Division.Hrt, confirmOverLimit: false, Admin());
 
-        Assert.Equal(Division.Ctd, Reload(f, "ctd0").Division);
+        Assert.Equal(Division.Hrt, Reload(f, "hrt0").Division);
     }
 
     /// <summary>The Board is no division seat: a Board member counts against the Board, not against the home division.</summary>
@@ -1203,29 +1225,29 @@ public class AgentManagementServiceTests
     public async Task DivisionSetAsync_BoardMemberDoesNotCountAgainstTheDivision()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd) - 1, "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt) - 1, "hrt"));
         Persist(f.Ctx,
-            NewAgent("director", AgentStatus.Active, Rank.Director, a => a.Division = Division.Ctd),
+            NewAgent("director", AgentStatus.Active, Rank.Director, a => a.Division = Division.Hrt),
             NewAgent("t", AgentStatus.Active, Rank.SpecialAgent));
 
-        await f.Svc.DivisionSetAsync("t", Division.Ctd, confirmOverLimit: false, Admin());
+        await f.Svc.DivisionSetAsync("t", Division.Hrt, confirmOverLimit: false, Admin());
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Hrt, Reload(f, "t").Division);
     }
 
     [Fact]
     public async Task ReleaseAsync_FullDivisionNeedsConfirmation()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd), "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt), "hrt"));
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
-            () => f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Ctd, isHRB: false, confirmOverLimit: false, Admin()));
+            () => f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: false, Admin(), department: Department.Ciu));
         Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
 
-        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Ctd, isHRB: false, confirmOverLimit: true, Admin());
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: true, Admin(), department: Department.Ciu);
+        Assert.Equal(Division.Hrt, Reload(f, "t").Division);
     }
 
     [Fact]
@@ -1236,10 +1258,10 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
-            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Hrt, false, confirmOverLimit: false, Admin()));
+            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Hrt, false, confirmOverLimit: false, Admin(), department: Department.Ciu));
         Assert.Equal(AgentStatus.Applicant, Reload(f, "t").Status);
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Hrt, false, confirmOverLimit: true, Admin());
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Hrt, false, confirmOverLimit: true, Admin(), department: Department.Ciu);
         var a = Reload(f, "t");
         Assert.Equal(Division.Hrt, a.Division);
         Assert.True(a.IsTRU);
@@ -1284,13 +1306,13 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, NewAgent("t1", AgentStatus.Pending), NewAgent("t2", AgentStatus.Pending),
             NewAgent("t3", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t1", Rank.SpecialAgent, Division.Hrt, false, false, Holder("board", Rank.AssistantDirector));
-        await f.Svc.ReleaseAsync("t2", Rank.SectionChief, Division.Ctd, false, false, Holder("board", Rank.AssistantDirector));
-        await f.Svc.ReleaseAsync("t3", Rank.Director, Division.Cid, false, false, Holder("board", Rank.AssistantDirector));
+        await f.Svc.ReleaseAsync("t1", Rank.SpecialAgent, Division.Hrt, false, false, Holder("board", Rank.AssistantDirector), department: Department.Ciu);
+        await f.Svc.ReleaseAsync("t2", Rank.SectionChief, Division.Id, false, false, Holder("board", Rank.AssistantDirector), department: Department.Ciu);
+        await f.Svc.ReleaseAsync("t3", Rank.Director, Division.Hrt, false, false, Holder("board", Rank.AssistantDirector), department: Department.Ciu);
 
         Assert.Equal((Rank.SpecialAgent, Division.Hrt), (Reload(f, "t1").Rank!.Value, Reload(f, "t1").Division!.Value));
-        Assert.Equal((Rank.SectionChief, Division.Ctd), (Reload(f, "t2").Rank!.Value, Reload(f, "t2").Division!.Value));
-        Assert.Equal((Rank.Director, Division.Cid), (Reload(f, "t3").Rank!.Value, Reload(f, "t3").Division!.Value));
+        Assert.Equal((Rank.SectionChief, Division.Id), (Reload(f, "t2").Rank!.Value, Reload(f, "t2").Division!.Value));
+        Assert.Equal((Rank.Director, Division.Hrt), (Reload(f, "t3").Rank!.Value, Reload(f, "t3").Division!.Value));
     }
 
     [Theory]
@@ -1300,15 +1322,15 @@ public class AgentManagementServiceTests
     public async Task ReleaseAsync_SectionChiefReleasesBelowSectionChiefIntoTheOwnDivision(Rank rank)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", rank, Division.Cid, false, false, Holder("sc", Rank.SectionChief));
+        await f.Svc.ReleaseAsync("t", rank, Division.Id, false, false, Holder("sc", Rank.SectionChief), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Active, a.Status);
         Assert.Equal(rank, a.Rank);
-        Assert.Equal(Division.Cid, a.Division);
+        Assert.Equal(Division.Id, a.Division);
     }
 
     [Fact]
@@ -1318,7 +1340,7 @@ public class AgentManagementServiceTests
         PersistHolder(f, "sc", Rank.SectionChief, Division.Hrt);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, false, false, Holder("sc", Rank.SectionChief));
+        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Hrt, false, false, Holder("sc", Rank.SectionChief), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(Division.Hrt, a.Division);
@@ -1326,15 +1348,15 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Rank.SpecialAgent, Division.Ctd)]          // a foreign division
     [InlineData(Rank.SpecialAgent, Division.Hrt)]
-    [InlineData(Rank.SectionChief, Division.Cid)]          // not up to Section Chief or the Board
-    [InlineData(Rank.AssistantDirector, Division.Cid)]
-    [InlineData(Rank.Director, Division.Cid)]
-    public async Task ReleaseAsync_SectionChiefIsRefusedOutsideTheOwnDivisionAndFromSectionChiefUp(Rank rank, Division division)
+    [InlineData(Rank.DeputySectionChief, Division.Id)]    // too high
+    [InlineData(Rank.SectionChief, Division.Id)]
+    [InlineData(Rank.AssistantDirector, Division.Id)]
+    [InlineData(Rank.Director, Division.Id)]
+    public async Task ReleaseAsync_SectionChiefIsRefusedOutsideTheOwnDivisionAndFromDeputySectionChiefUp(Rank rank, Division division)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -1346,11 +1368,11 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Rank.Trainee, Division.Cid)]
-    [InlineData(Rank.SpecialAgent, Division.Cid)]
-    [InlineData(Rank.SpecialAgentInCharge, Division.Cid)]
-    [InlineData(Rank.Director, Division.Cid)]
-    [InlineData(Rank.Trainee, Division.Ctd)]
+    [InlineData(Rank.Trainee, Division.Id)]
+    [InlineData(Rank.SpecialAgent, Division.Id)]
+    [InlineData(Rank.SpecialAgentInCharge, Division.Id)]
+    [InlineData(Rank.Director, Division.Id)]
+    [InlineData(Rank.SpecialAgent, Division.Hrt)]
     public async Task ReleaseAsync_SpecialAgentInChargeReleasesNobody(Rank rank, Division division)
     {
         using var f = Make();
@@ -1359,6 +1381,58 @@ public class AgentManagementServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => f.Svc.ReleaseAsync("t", rank, division, false, false, Holder("sac", Rank.SpecialAgentInCharge)));
+
+        Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
+    }
+
+    [Theory]
+    [InlineData(Rank.Trainee, Division.Id)]
+    [InlineData(Rank.SpecialAgentInCharge, Division.Id)]
+    [InlineData(Rank.Director, Division.Id)]
+    [InlineData(Rank.SpecialAgent, Division.Hrt)]
+    public async Task ReleaseAsync_AssistantSpecialAgentInChargeReleasesNobody(Rank rank, Division division)
+    {
+        using var f = Make();
+        PersistHolder(f, "asac", Rank.AssistantSpecialAgentInCharge);
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.ReleaseAsync("t", rank, division, false, false, Holder("asac", Rank.AssistantSpecialAgentInCharge)));
+
+        Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
+    }
+
+    [Theory]
+    [InlineData(Rank.Trainee)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public async Task ReleaseAsync_DeputySectionChiefReleasesBelowTheirOwnRankIntoTheOwnDivision(Rank rank)
+    {
+        using var f = Make();
+        PersistHolder(f, "dsc", Rank.DeputySectionChief, Division.Id);
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await f.Svc.ReleaseAsync("t", rank, Division.Id, false, false, Holder("dsc", Rank.DeputySectionChief), department: Department.Ciu);
+
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Active, a.Status);
+        Assert.Equal(rank, a.Rank);
+        Assert.Equal(Division.Id, a.Division);
+    }
+
+    [Theory]
+    [InlineData(Rank.SpecialAgent, Division.Hrt)]          // a foreign division
+    [InlineData(Rank.DeputySectionChief, Division.Id)]    // too high
+    [InlineData(Rank.SectionChief, Division.Id)]
+    [InlineData(Rank.AssistantDirector, Division.Id)]
+    public async Task ReleaseAsync_DeputySectionChiefIsRefusedLikeASectionChief(Rank rank, Division division)
+    {
+        using var f = Make();
+        PersistHolder(f, "dsc", Rank.DeputySectionChief, Division.Id);
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.ReleaseAsync("t", rank, division, false, false, Holder("dsc", Rank.DeputySectionChief)));
 
         Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
     }
@@ -1376,7 +1450,7 @@ public class AgentManagementServiceTests
         foreach (var id in new[] { "demoted", "left", "ghost" })
         {
             await Assert.ThrowsAsync<UnauthorizedAccessException>(
-                () => f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Cid, false, false, Holder(id, Rank.Director)));
+                () => f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Id, false, false, Holder(id, Rank.Director)));
         }
         Assert.Equal(AgentStatus.Pending, Reload(f, "t").Status);
     }
@@ -1390,7 +1464,7 @@ public class AgentManagementServiceTests
         PersistHolder(f, "board", Rank.DeputyDirector);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SectionChief, Division.Hrt, false, false, Holder("board", Rank.DeputyDirector));
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SectionChief, Division.Hrt, false, false, Holder("board", Rank.DeputyDirector), department: Department.Ciu);
 
         var a = Reload(f, "t");
         Assert.Equal(Rank.SectionChief, a.Rank);
@@ -1398,17 +1472,17 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Rank.SpecialAgent, Division.Cid, true)]
-    [InlineData(Rank.SpecialAgent, Division.Ctd, false)]
-    [InlineData(Rank.SectionChief, Division.Cid, false)]
+    [InlineData(Rank.SpecialAgent, Division.Id, true)]
+    [InlineData(Rank.SpecialAgent, Division.Hrt, false)]
+    [InlineData(Rank.SectionChief, Division.Id, false)]
     public async Task PromoteApplicantToAgentAsync_SectionChiefOnlyIntoTheOwnDivisionBelowSectionChief(
         Rank rank, Division division, bool allowed)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        var call = () => f.Svc.PromoteApplicantToAgentAsync("t", rank, division, false, false, Holder("sc", Rank.SectionChief));
+        var call = () => f.Svc.PromoteApplicantToAgentAsync("t", rank, division, false, false, Holder("sc", Rank.SectionChief), department: Department.Ciu);
 
         if (allowed)
         {
@@ -1431,7 +1505,7 @@ public class AgentManagementServiceTests
         PersistHolder(f, "sac", Rank.SpecialAgentInCharge);
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        var call = () => f.Svc.PromoteApplicantToAgentAsync("t", rank, Division.Cid, false, false, Holder("sac", Rank.SpecialAgentInCharge));
+        var call = () => f.Svc.PromoteApplicantToAgentAsync("t", rank, Division.Id, false, false, Holder("sac", Rank.SpecialAgentInCharge));
 
         if (allowed)
         {
@@ -1454,16 +1528,16 @@ public class AgentManagementServiceTests
         PersistHolder(f, "board", Rank.Director);
         PersistPartner(f.Ctx);
 
-        await f.Svc.ConvertToInternalAsync("t", Rank.SectionChief, false, Holder("board", Rank.Director));
+        await f.Svc.ConvertToInternalAsync("t", Rank.SectionChief, false, Holder("board", Rank.Director), department: Department.Ciu);
 
         Assert.Equal(Rank.SectionChief, Reload(f, "t").Rank);
     }
 
     [Theory]
-    [InlineData(Division.Cid, Rank.SpecialAgent, true)]
-    [InlineData(Division.Cid, Rank.SectionChief, false)]
+    [InlineData(Division.Id, Rank.SpecialAgent, true)]
+    [InlineData(Division.Id, Rank.SectionChief, false)]
     // the former partner joins the Section Chief's own division
-    [InlineData(Division.Ctd, Rank.SpecialAgent, true)]
+    [InlineData(Division.Hrt, Rank.SpecialAgent, true)]
     public async Task ConvertToInternalAsync_SectionChiefOnlyIntoTheirOwnDivisionBelowSectionChief(
         Division home, Rank rank, bool allowed)
     {
@@ -1471,7 +1545,7 @@ public class AgentManagementServiceTests
         PersistHolder(f, "sc", Rank.SectionChief, home);
         PersistPartner(f.Ctx);
 
-        var call = () => f.Svc.ConvertToInternalAsync("t", rank, false, Holder("sc", Rank.SectionChief));
+        var call = () => f.Svc.ConvertToInternalAsync("t", rank, false, Holder("sc", Rank.SectionChief), department: Department.Ciu);
 
         if (allowed)
         {
@@ -1546,8 +1620,8 @@ public class AgentManagementServiceTests
     public async Task RankChangeAsync_SectionChiefSetsRanksBelowSectionChiefInTheOwnDivision(Rank target)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Cid));
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
 
         await f.Svc.RankChangeAsync("t", target, false, Holder("sc", Rank.SectionChief));
 
@@ -1556,21 +1630,38 @@ public class AgentManagementServiceTests
 
     [Theory]
     // an agent of a foreign division, a rank at Section Chief or above, a peer, a Board member
-    [InlineData(Rank.SpecialAgent, Division.Ctd, Rank.SeniorSpecialAgent)]
-    [InlineData(Rank.SpecialAgent, Division.Cid, Rank.SectionChief)]
-    [InlineData(Rank.SpecialAgent, Division.Cid, Rank.Director)]
-    [InlineData(Rank.SectionChief, Division.Cid, Rank.SpecialAgentInCharge)]
-    [InlineData(Rank.AssistantDirector, Division.Cid, Rank.Trainee)]
+    [InlineData(Rank.SpecialAgent, Division.Hrt, Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.SpecialAgent, Division.Id, Rank.DeputySectionChief)]
+    [InlineData(Rank.SpecialAgent, Division.Id, Rank.SectionChief)]
+    [InlineData(Rank.SpecialAgent, Division.Id, Rank.Director)]
+    [InlineData(Rank.DeputySectionChief, Division.Id, Rank.SpecialAgentInCharge)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.SpecialAgentInCharge)]
+    [InlineData(Rank.AssistantDirector, Division.Id, Rank.Trainee)]
     public async Task RankChangeAsync_SectionChiefIsRefusedForeignDivisionsPeersAndTheBoard(Rank current, Division home, Rank target)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, Member("t", current, home));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => f.Svc.RankChangeAsync("t", target, false, Holder("sc", Rank.SectionChief)));
 
         Assert.Equal(current, Reload(f, "t").Rank);
+    }
+
+    [Theory]
+    [InlineData(Rank.Trainee)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public async Task RankChangeAsync_DeputySectionChiefSetsRanksBelowTheirOwnRankInTheOwnDivision(Rank target)
+    {
+        using var f = Make();
+        PersistHolder(f, "dsc", Rank.DeputySectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
+
+        await f.Svc.RankChangeAsync("t", target, false, Holder("dsc", Rank.DeputySectionChief));
+
+        Assert.Equal(target, Reload(f, "t").Rank);
     }
 
     /// <summary>A Special Agent in Charge is leadership but has lost the direct rank change.</summary>
@@ -1581,7 +1672,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         PersistHolder(f, "sac", Rank.SpecialAgentInCharge);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => f.Svc.RankChangeAsync("t", target, false, Holder("sac", Rank.SpecialAgentInCharge)));
@@ -1593,8 +1684,8 @@ public class AgentManagementServiceTests
     public async Task RankChangeAsync_ReadsTheSectionChiefsDivisionFromTheRow()
     {
         using var f = Make();
-        // the cookie says Section Chief of the HRT, the row says the CID since a Board member moved them
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        // stale claim
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Hrt));
         var stale = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).AsDivision(Division.Hrt).AsTru().Build();
 
@@ -1609,8 +1700,8 @@ public class AgentManagementServiceTests
     public async Task PromotionDecideAsync_SectionChiefDecidesARequestOfTheOwnDivision()
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Cid));
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
 
         await f.Svc.PromotionDecideAsync("req", approved: true, note: null, false, Holder("sc", Rank.SectionChief));
@@ -1623,8 +1714,8 @@ public class AgentManagementServiceTests
     public async Task PromotionDecideAsync_SectionChiefMayAlsoRejectARequestOfTheOwnDivision()
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Cid));
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
 
         await f.Svc.PromotionDecideAsync("req", approved: false, note: "noch nicht", false, Holder("sc", Rank.SectionChief));
@@ -1633,14 +1724,57 @@ public class AgentManagementServiceTests
         Assert.Equal(PromotionStatus.Rejected, RequestStatus(f));
     }
 
+    [Fact]
+    public async Task PromotionDecideAsync_DeputySectionChiefDecidesARequestOfTheOwnDivision()
+    {
+        using var f = Make();
+        PersistHolder(f, "dsc", Rank.DeputySectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
+        PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
+
+        await f.Svc.PromotionDecideAsync("req", approved: true, note: null, false, Holder("dsc", Rank.DeputySectionChief));
+
+        Assert.Equal(Rank.SeniorSpecialAgent, Reload(f, "t").Rank);
+        Assert.Equal(PromotionStatus.Approved, RequestStatus(f));
+    }
+
+    [Fact]
+    public async Task PromotionDecideAsync_DeputySectionChiefIsRefusedARequestForDeputySectionChief()
+    {
+        using var f = Make();
+        PersistHolder(f, "dsc", Rank.DeputySectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgentInCharge, Division.Id));
+        PersistRequest(f.Ctx, "t", Rank.DeputySectionChief);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.PromotionDecideAsync("req", true, null, false, Holder("dsc", Rank.DeputySectionChief)));
+
+        Assert.Equal(Rank.SpecialAgentInCharge, Reload(f, "t").Rank);
+        Assert.Equal(PromotionStatus.Requested, RequestStatus(f));
+    }
+
+    [Fact]
+    public async Task PromotionDecideAsync_AssistantSpecialAgentInChargeStopsAtTheCoarseGate()
+    {
+        using var f = Make();
+        PersistHolder(f, "asac", Rank.AssistantSpecialAgentInCharge);
+        Persist(f.Ctx, Member("t", Rank.Trainee, Division.Id));
+        PersistRequest(f.Ctx, "t", Rank.Trainee);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.PromotionDecideAsync("req", true, null, false, Holder("asac", Rank.AssistantSpecialAgentInCharge)));
+
+        Assert.Equal(PromotionStatus.Requested, RequestStatus(f));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task PromotionDecideAsync_SectionChiefIsRefusedARequestOfAForeignDivision(bool approved)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Ctd));
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Hrt));
         PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -1656,8 +1790,8 @@ public class AgentManagementServiceTests
     public async Task PromotionDecideAsync_SectionChiefIsRefusedARequestForSectionChiefOrAbove(Rank target)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgentInCharge, Division.Cid));
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        Persist(f.Ctx, Member("t", Rank.SpecialAgentInCharge, Division.Id));
         PersistRequest(f.Ctx, "t", target);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -1672,7 +1806,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         PersistHolder(f, "board", Rank.AssistantDirector);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgentInCharge, Division.Ctd));
+        Persist(f.Ctx, Member("t", Rank.SpecialAgentInCharge, Division.Hrt));
         PersistRequest(f.Ctx, "t", Rank.SectionChief);
 
         await f.Svc.PromotionDecideAsync("req", true, null, false, Holder("board", Rank.AssistantDirector));
@@ -1685,7 +1819,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         PersistHolder(f, "sac", Rank.SpecialAgentInCharge);
-        Persist(f.Ctx, Member("t", Rank.Trainee, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.Trainee, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.Trainee);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -1700,7 +1834,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         // the cookie says Board, the row says a Special Agent in Charge
         PersistHolder(f, "demoted", Rank.SpecialAgentInCharge);
-        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.SpecialAgent, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -1721,16 +1855,15 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Rank.Trainee, Division.Cid)]
+    [InlineData(Rank.Trainee, Division.Id)]
     [InlineData(Rank.SpecialAgent, Division.Hrt)]
-    [InlineData(Rank.SpecialAgent, Division.Ctd)]
     [InlineData(Rank.Director, Division.Hrt)]
     public async Task ReleaseAsync_LeavesDivisionAndTruConsistent(Rank rank, Division division)
     {
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
 
-        await f.Svc.ReleaseAsync("t", rank, division, isHRB: false, confirmOverLimit: false, Admin());
+        await f.Svc.ReleaseAsync("t", rank, division, isHRB: false, confirmOverLimit: false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         AssertConsistent(a);
@@ -1738,7 +1871,7 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Rank.Trainee, Division.Cid)]
+    [InlineData(Rank.Trainee, Division.Id)]
     [InlineData(Rank.SpecialAgent, Division.Hrt)]
     [InlineData(Rank.Director, Division.Hrt)]
     public async Task PromoteApplicantToAgentAsync_LeavesDivisionAndTruConsistent(Rank rank, Division division)
@@ -1746,22 +1879,22 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
 
-        await f.Svc.PromoteApplicantToAgentAsync("t", rank, division, false, confirmOverLimit: false, Admin());
+        await f.Svc.PromoteApplicantToAgentAsync("t", rank, division, false, confirmOverLimit: false, Admin(), department: Department.Ciu);
 
         AssertConsistent(Reload(f, "t"));
     }
 
     [Fact]
-    public async Task ConvertToInternalAsync_StartsInTheCid()
+    public async Task ConvertToInternalAsync_StartsInTheId()
     {
         using var f = Make();
         PersistPartner(f.Ctx);
 
-        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin());
+        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Ciu);
 
         var a = Reload(f, "t");
         AssertConsistent(a);
-        Assert.Equal(Division.Cid, a.Division);
+        Assert.Equal(Division.Id, a.Division);
     }
 
     [Fact]
@@ -1811,7 +1944,7 @@ public class AgentManagementServiceTests
 
         var a = Reload(f, "t");
         AssertConsistent(a);
-        Assert.Equal(target == Rank.Trainee ? Division.Cid : Division.Hrt, a.Division);
+        Assert.Equal(target == Rank.Trainee ? Division.Id : Division.Hrt, a.Division);
     }
 
     [Fact]
@@ -1957,7 +2090,7 @@ public class AgentManagementServiceTests
 
         await f.Svc.UnblockAsync("blocked", Admin());
         await f.Svc.TerminationRevokeAsync("gone", Admin());
-        await f.Svc.ConvertToInternalAsync("partner", Rank.SpecialAgent, false, Admin());
+        await f.Svc.ConvertToInternalAsync("partner", Rank.SpecialAgent, false, Admin(), department: Department.Ciu);
         await f.Svc.TeamLeadSetAsync("tl", false, Admin());
         // becoming oversight is no return to the roster, and clearing a flag that was never set is none either
         await f.Svc.TeamLeadSetAsync("plain", false, Admin());
@@ -2712,7 +2845,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         PersistHolder(f, "board", Rank.AssistantDirector);
-        Persist(f.Ctx, Member("t", target, Division.Ctd));
+        Persist(f.Ctx, Member("t", target, Division.Hrt));
 
         await f.Svc.ConvertToPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSPD, PartnerRank.Member), false, Holder("board", Rank.AssistantDirector));
 
@@ -2723,7 +2856,7 @@ public class AgentManagementServiceTests
     public async Task ConvertToPartnerAsync_AdminMayConvertABoardMember()
     {
         using var f = Make();
-        Persist(f.Ctx, Member("t", Rank.Director, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.Director, Division.Id));
 
         await f.Svc.ConvertToPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSPD, PartnerRank.Member), false, Admin());
 
@@ -2731,14 +2864,14 @@ public class AgentManagementServiceTests
     }
 
     [Theory]
-    [InlineData(Division.Cid, Rank.SpecialAgent, true)]
-    [InlineData(Division.Ctd, Rank.SpecialAgent, false)]
-    [InlineData(Division.Cid, Rank.SectionChief, false)]
-    [InlineData(Division.Cid, Rank.Director, false)]
+    [InlineData(Division.Id, Rank.SpecialAgent, true)]
+    [InlineData(Division.Hrt, Rank.SpecialAgent, false)]
+    [InlineData(Division.Id, Rank.SectionChief, false)]
+    [InlineData(Division.Id, Rank.Director, false)]
     public async Task ConvertToPartnerAsync_SectionChiefOnlyInTheOwnDivisionBelowSectionChief(Division home, Rank current, bool allowed)
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Cid);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
         Persist(f.Ctx, Member("t", current, home));
 
         var call = () => f.Svc.ConvertToPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSPD, PartnerRank.Member), false, Holder("sc", Rank.SectionChief));
@@ -2760,7 +2893,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         PersistHolder(f, "sac", Rank.SpecialAgentInCharge);
-        Persist(f.Ctx, Member("t", Rank.Director, Division.Cid), Member("u", Rank.Trainee, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.Director, Division.Id), Member("u", Rank.Trainee, Division.Id));
 
         foreach (var id in new[] { "t", "u" })
         {
@@ -2774,7 +2907,7 @@ public class AgentManagementServiceTests
 
     private static Agent[] BoardSeats(int count)
         => Enumerable.Range(0, count)
-            .Select(i => NewAgent($"b{i}", AgentStatus.Active, Rank.AssistantDirector, a => a.Division = Division.Cid))
+            .Select(i => NewAgent($"b{i}", AgentStatus.Active, Rank.AssistantDirector, a => a.Division = Division.Id))
             .ToArray();
 
     [Fact]
@@ -2782,7 +2915,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx, BoardSeats(DivisionDisplay.BoardLimit));
-        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Id));
 
         var ex = await Assert.ThrowsAsync<DivisionLimitExceededException>(
             () => f.Svc.RankChangeAsync("t", Rank.AssistantDirector, false, Admin()));
@@ -2797,8 +2930,8 @@ public class AgentManagementServiceTests
     public async Task RankChangeAsync_DemotionOutOfTheBoardIntoAFullHomeDivisionNeedsConfirmation()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd), "ctd"));
-        Persist(f.Ctx, Member("t", Rank.AssistantDirector, Division.Ctd));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt), "hrt"));
+        Persist(f.Ctx, Member("t", Rank.AssistantDirector, Division.Hrt));
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
             () => f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Admin()));
@@ -2812,11 +2945,11 @@ public class AgentManagementServiceTests
     public async Task RankChangeAsync_StayingInTheSameUnitNeedsNoSeat()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Ctd, DivisionDisplay.Limit(Division.Ctd) + 1, "ctd"));
+        Persist(f.Ctx, Seats(Division.Hrt, DivisionDisplay.Limit(Division.Hrt) + 1, "hrt"));
 
-        await f.Svc.RankChangeAsync("ctd0", Rank.SeniorSpecialAgent, false, Admin());
+        await f.Svc.RankChangeAsync("hrt0", Rank.SeniorSpecialAgent, false, Admin());
 
-        Assert.Equal(Rank.SeniorSpecialAgent, Reload(f, "ctd0").Rank);
+        Assert.Equal(Rank.SeniorSpecialAgent, Reload(f, "hrt0").Rank);
     }
 
     [Fact]
@@ -2824,7 +2957,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx, BoardSeats(DivisionDisplay.BoardLimit));
-        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.AssistantDirector);
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
@@ -2841,7 +2974,7 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx, BoardSeats(DivisionDisplay.BoardLimit));
-        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Cid));
+        Persist(f.Ctx, Member("t", Rank.SectionChief, Division.Id));
         PersistRequest(f.Ctx, "t", Rank.AssistantDirector);
 
         await f.Svc.PromotionDecideAsync("req", true, null, true, Admin());
@@ -2854,27 +2987,27 @@ public class AgentManagementServiceTests
     public async Task ConvertToInternalAsync_FullDivisionNeedsConfirmation()
     {
         using var f = Make();
-        Persist(f.Ctx, Seats(Division.Cid, DivisionDisplay.Limit(Division.Cid), "cid"));
+        Persist(f.Ctx, Seats(Division.Id, DivisionDisplay.Limit(Division.Id), "id"));
         PersistPartner(f.Ctx);
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
-            () => f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin()));
+            () => f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Ciu));
         Assert.NotNull(Reload(f, "t").PartnerAgency);
 
-        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, true, Admin());
-        Assert.Equal(Division.Cid, Reload(f, "t").Division);
+        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, true, Admin(), department: Department.Ciu);
+        Assert.Equal(Division.Id, Reload(f, "t").Division);
     }
 
     [Fact]
     public async Task ConvertToInternalAsync_SectionChiefStartsTheFormerPartnerInTheirDivision()
     {
         using var f = Make();
-        PersistHolder(f, "sc", Rank.SectionChief, Division.Ctd);
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Hrt);
         PersistPartner(f.Ctx);
 
-        await f.Svc.ConvertToInternalAsync("t", Rank.Trainee, false, Holder("sc", Rank.SectionChief));
+        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Holder("sc", Rank.SectionChief), department: Department.Ciu);
 
-        Assert.Equal(Division.Ctd, Reload(f, "t").Division);
+        Assert.Equal(Division.Hrt, Reload(f, "t").Division);
     }
 
     // ---- Discord role sync ----
@@ -2887,7 +3020,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("t", AgentStatus.Active, Rank.Trainee));
 
-        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin());
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin(), department: Department.Ciu);
 
         Assert.Equal(RoleJob("t"), Assert.Single(f.RoleSync.Jobs));
     }
@@ -2909,7 +3042,7 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx, NewAgent("new", AgentStatus.Pending), NewAgent("bl", AgentStatus.Blocked, Rank.Trainee));
 
-        await f.Svc.ReleaseAsync("new", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: false, Admin());
+        await f.Svc.ReleaseAsync("new", Rank.SpecialAgent, Division.Hrt, isHRB: false, confirmOverLimit: false, Admin(), department: Department.Ciu);
         await f.Svc.UnblockAsync("bl", Admin());
 
         Assert.Equal([RoleJob("new"), RoleJob("bl")], f.RoleSync.Jobs);
@@ -3031,5 +3164,484 @@ public class AgentManagementServiceTests
 
         using var db = f.Ctx.NewContext();
         Assert.False(db.Users.Any(u => u.Id == "t"));
+    }
+
+    // ---- departments ----
+
+    private static ClaimsPrincipal HrbMember(string id = "hrb")
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).AsHrb().WithCodename("Hrb").Build();
+
+    private static Agent ActiveAgent(string id, Rank rank, Department? department = null, Action<Agent>? cfg = null)
+        => NewAgent(id, AgentStatus.Active, rank, a =>
+        {
+            a.Department = department;
+            cfg?.Invoke(a);
+        });
+
+    /// <summary>The hint text of every audit row of one agent.</summary>
+    private static List<string> AuditHints(Fixture f, string agentId)
+    {
+        using var db = f.Ctx.NewContext();
+        return db.AuditLogs.Where(l => l.EntityId == agentId).AsEnumerable()
+            .Select(l => System.Text.Json.JsonDocument.Parse(l.ChangesJson!).RootElement)
+            .Where(e => e.TryGetProperty("hint", out _))
+            .Select(e => e.GetProperty("hint").GetString()!)
+            .ToList();
+    }
+
+    // -- DepartmentSetAsync --
+
+    [Fact]
+    public async Task DepartmentSetAsync_StoresTheDepartmentRotatesTheStampAndAudits()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+        var stamp = Reload(f, "t").SecurityStamp;
+
+        await f.Svc.DepartmentSetAsync("t", Department.Giu, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(Department.Giu, a.Department);
+        Assert.NotEqual(stamp, a.SecurityStamp);
+        Assert.Contains("Department — → GIU", AuditHints(f, "t"));
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_ChangesAnExistingDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SeniorSpecialAgent, Department.Giu));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Doa, Admin());
+
+        Assert.Equal(Department.Doa, Reload(f, "t").Department);
+        Assert.Contains("Department GIU → DOA", AuditHints(f, "t"));
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_QueuesTheRoleSync()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Ciu, Admin());
+
+        Assert.Equal(RoleJob("t"), Assert.Single(f.RoleSync.Jobs));
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_TheBoardKeepsAStoredDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.AssistantDirector));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Ciu, Admin());
+
+        Assert.Equal(Department.Ciu, Reload(f, "t").Department);
+    }
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    [InlineData(Rank.AssistantDirector)]
+    public async Task DepartmentSetAsync_AllowedForTheLeadership(Rank actorRank)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Doa, Holder("lead", actorRank));
+
+        Assert.Equal(Department.Doa, Reload(f, "t").Department);
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_AllowedForAMemberOfTheAdministrationDivision()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Giu, HrbMember());
+
+        Assert.Equal(Department.Giu, Reload(f, "t").Department);
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_AllowedForAnAdminWithoutALeadingRank()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await f.Svc.DepartmentSetAsync("t", Department.Ciu, AdminWithoutBoardRank());
+
+        Assert.Equal(Department.Ciu, Reload(f, "t").Department);
+    }
+
+    [Theory]
+    [InlineData(Rank.Trainee)]
+    [InlineData(Rank.SpecialAgent)]
+    [InlineData(Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public async Task DepartmentSetAsync_RefusedBelowTheLeadershipWithoutTheAdministrationDivision(Rank actorRank)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, Holder("sac", actorRank)));
+
+        Assert.Null(Reload(f, "t").Department);
+        Assert.Empty(f.RoleSync.Jobs);
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_RefusedForReadOnlySupervisionAndDemo()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, OnlyReader()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, NOOSE_Website.Infrastructure.DemoIdentity.BuildPrincipal()));
+
+        Assert.Null(Reload(f, "t").Department);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Rank.Trainee)]
+    public async Task DepartmentSetAsync_ATraineeOrAnAccountWithoutRankHasNone(Rank? rank)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", rank ?? Rank.Trainee, cfg: a => a.Rank = rank));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, Admin()));
+
+        Assert.Null(Reload(f, "t").Department);
+        Assert.Empty(f.RoleSync.Jobs);
+    }
+
+    [Theory]
+    [InlineData(AgentStatus.Pending)]
+    [InlineData(AgentStatus.Blocked)]
+    [InlineData(AgentStatus.Terminated)]
+    [InlineData(AgentStatus.Applicant)]
+    public async Task DepartmentSetAsync_OnlyForActiveAgents(AgentStatus status)
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", status, Rank.SpecialAgent));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, Admin()));
+
+        Assert.Null(Reload(f, "t").Department);
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_APartnerHasNone()
+    {
+        using var f = Make();
+        PersistPartner(f.Ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DepartmentSetAsync("t", Department.Giu, Admin()));
+
+        Assert.Null(Reload(f, "t").Department);
+    }
+
+    [Fact]
+    public async Task DepartmentSetAsync_UnknownAgentThrows()
+    {
+        using var f = Make();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DepartmentSetAsync("nope", Department.Giu, Admin()));
+    }
+
+    // -- ranks --
+
+    [Theory]
+    [InlineData(Rank.SpecialAgent)]
+    [InlineData(Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.SectionChief)]
+    [InlineData(Rank.Director)]
+    public async Task ReleaseAsync_FromSpecialAgentUpWithoutADepartment_Throws(Rank rank)
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.ReleaseAsync("t", rank, Division.Id, isHRB: false, confirmOverLimit: false, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Pending, a.Status);
+        Assert.Null(a.Rank);
+        Assert.Null(a.Department);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_WithADepartment_StoresItAndNamesItInTheAudit()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Id, isHRB: false, confirmOverLimit: false, Admin(),
+            department: Department.Giu);
+
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Active, a.Status);
+        Assert.Equal(Department.Giu, a.Department);
+        Assert.Contains(AuditHints(f, "t"), h => h.Contains("GIU", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_ATraineeNeedsNoDepartmentAndKeepsNone()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending), NewAgent("u", AgentStatus.Pending));
+
+        await f.Svc.ReleaseAsync("t", Rank.Trainee, Division.Id, isHRB: false, confirmOverLimit: false, Admin());
+        // dropped for Trainee
+        await f.Svc.ReleaseAsync("u", Rank.Trainee, Division.Id, isHRB: false, confirmOverLimit: false, Admin(),
+            department: Department.Giu);
+
+        Assert.Null(Reload(f, "t").Department);
+        Assert.Null(Reload(f, "u").Department);
+    }
+
+    [Fact]
+    public async Task PromoteApplicantToAgentAsync_WithoutADepartment_Throws()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        Assert.Equal(AgentStatus.Applicant, Reload(f, "t").Status);
+    }
+
+    [Fact]
+    public async Task PromoteApplicantToAgentAsync_WithADepartment_StoresIt()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Applicant));
+
+        await f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(),
+            department: Department.Doa);
+
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Active, a.Status);
+        Assert.Equal(Department.Doa, a.Department);
+    }
+
+    [Fact]
+    public async Task ConvertToInternalAsync_WithoutADepartment_Throws()
+    {
+        using var f = Make();
+        PersistPartner(f.Ctx);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        Assert.Equal(PartnerAgency.DoJ, Reload(f, "t").PartnerAgency);
+    }
+
+    [Fact]
+    public async Task ConvertToInternalAsync_WithADepartment_StoresIt()
+    {
+        using var f = Make();
+        PersistPartner(f.Ctx);
+
+        await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Giu);
+
+        var a = Reload(f, "t");
+        Assert.Null(a.PartnerAgency);
+        Assert.Equal(Department.Giu, a.Department);
+        Assert.Contains(AuditHints(f, "t"), h => h.Contains("GIU", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Rank.Trainee)]
+    public async Task RankChangeAsync_IntoSpecialAgentWithoutADepartment_Throws(Rank? from)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", from ?? Rank.Trainee, cfg: a => a.Rank = from));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        var a = Reload(f, "t");
+        Assert.Equal(from, a.Rank);
+        Assert.Null(a.Department);
+    }
+
+    [Fact]
+    public async Task RankChangeAsync_IntoSpecialAgentWithADepartment_StoresItAndNamesItInTheAudit()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.Trainee));
+
+        await f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Admin(), department: Department.Giu);
+
+        var a = Reload(f, "t");
+        Assert.Equal(Rank.SpecialAgent, a.Rank);
+        Assert.Equal(Department.Giu, a.Department);
+        Assert.Contains(AuditHints(f, "t"), h => h.Contains("Department → GIU", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RankChangeAsync_BetweenDepartmentRanksKeepsTheDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent, Department.Ciu));
+
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(Rank.SeniorSpecialAgent, a.Rank);
+        Assert.Equal(Department.Ciu, a.Department);
+    }
+
+    [Fact]
+    public async Task RankChangeAsync_DemotionToTraineeClearsTheDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent, Department.Giu));
+
+        await f.Svc.RankChangeAsync("t", Rank.Trainee, false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(Rank.Trainee, a.Rank);
+        Assert.Null(a.Department);
+        Assert.Contains(AuditHints(f, "t"), h => h.Contains("Department entfernt", StringComparison.Ordinal));
+    }
+
+    /// <summary>A legacy agent keeps working on an unrelated rank change.</summary>
+    [Theory]
+    [InlineData(Rank.SpecialAgent, Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.SeniorSpecialAgent, Rank.SpecialAgent)]
+    public async Task RankChangeAsync_ALegacyAgentWithoutDepartmentIsNotBlockedAndStaysPending(Rank from, Rank to)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", from));
+
+        await f.Svc.RankChangeAsync("t", to, false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(to, a.Rank);
+        Assert.Null(a.Department);
+        Assert.True(DepartmentRules.IsPending(a));
+    }
+
+    [Fact]
+    public async Task RankChangeAsync_ALegacyAgentMayGetItsDepartmentWithTheNextRankChange()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin(), department: Department.Doa);
+
+        var a = Reload(f, "t");
+        Assert.Equal(Department.Doa, a.Department);
+        Assert.False(DepartmentRules.IsPending(a));
+    }
+
+    [Fact]
+    public async Task PromotionDecideAsync_IntoSpecialAgentWithoutADepartment_ThrowsAndLeavesTheRequestOpen()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.Trainee));
+        PromotionRequest(f, "t", Rank.SpecialAgent);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.PromotionDecideAsync("req1", approved: true, note: null, false, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        Assert.Equal(PromotionStatus.Requested, RequestStatus(f, "req1"));
+        Assert.Equal(Rank.Trainee, Reload(f, "t").Rank);
+    }
+
+    [Fact]
+    public async Task PromotionDecideAsync_IntoSpecialAgentWithADepartment_StoresIt()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.Trainee));
+        PromotionRequest(f, "t", Rank.SpecialAgent);
+
+        await f.Svc.PromotionDecideAsync("req1", approved: true, note: null, false, Admin(), department: Department.Giu);
+
+        var a = Reload(f, "t");
+        Assert.Equal(Rank.SpecialAgent, a.Rank);
+        Assert.Equal(Department.Giu, a.Department);
+        Assert.Contains(AuditHints(f, "t"), h => h.Contains("Department → GIU", StringComparison.Ordinal));
+    }
+
+    /// <summary>Refusing a request needs no department.</summary>
+    [Fact]
+    public async Task PromotionDecideAsync_RejectingNeedsNoDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.Trainee));
+        PromotionRequest(f, "t", Rank.SpecialAgent);
+
+        await f.Svc.PromotionDecideAsync("req1", approved: false, note: "noch nicht", false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(PromotionStatus.Rejected, RequestStatus(f, "req1"));
+        Assert.Equal(Rank.Trainee, a.Rank);
+        Assert.Null(a.Department);
+    }
+
+    [Fact]
+    public async Task PromotionDecideAsync_ALegacyAgentWithoutDepartmentIsNotBlockedAndStaysPending()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent));
+        PromotionRequest(f, "t", Rank.SeniorSpecialAgent);
+
+        await f.Svc.PromotionDecideAsync("req1", approved: true, note: null, false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(Rank.SeniorSpecialAgent, a.Rank);
+        Assert.True(DepartmentRules.IsPending(a));
+    }
+
+    // -- partners --
+
+    [Fact]
+    public async Task ConvertToPartnerAsync_ClearsTheDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx,
+            ActiveAgent("t", Rank.SpecialAgent, Department.Giu),
+            NewAgent("keepadmin", AgentStatus.Active, cfg: a => a.IsAdmin = true));
+
+        await f.Svc.ConvertToPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSMD, PartnerRank.Member), false, Admin("keepadmin"));
+
+        var a = Reload(f, "t");
+        Assert.Equal(PartnerAgency.LSMD, a.PartnerAgency);
+        Assert.Null(a.Rank);
+        Assert.Null(a.Department);
+    }
+
+    [Fact]
+    public async Task ReleaseAsPartnerAsync_ClearsTheDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending, rank: Rank.SpecialAgent, cfg: a => a.Department = Department.Doa));
+
+        await f.Svc.ReleaseAsPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSPD, PartnerRank.Member), false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(PartnerAgency.LSPD, a.PartnerAgency);
+        Assert.Null(a.Department);
     }
 }

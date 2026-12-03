@@ -92,6 +92,11 @@ public class FinancingConfigService(IDbContextFactory<AppDbContext> dbFactory, I
         ValidateTable(config.Ranks, null);
         foreach (var (key, table) in config.Divisions)
         {
+            // ignore CTD table
+            if (key == FinancingBudgetConfig.DivisionKey(Division.Ctd))
+            {
+                continue;
+            }
             var division = DivisionDisplay.All.FirstOrDefault(d => FinancingBudgetConfig.DivisionKey(d) == key);
             if (division == default)
             {

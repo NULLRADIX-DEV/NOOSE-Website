@@ -44,7 +44,7 @@ public sealed class DemoDataSeedTests
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, DemoIdentity.AgentId));
         identity.AddClaim(new Claim(AgentClaimTypes.Status, AgentStatus.Active.ToString()));
         identity.AddClaim(new Claim(AgentClaimTypes.Rank, ((int)Rank.Director).ToString()));
-        identity.AddClaim(new Claim(AgentClaimTypes.Division, ((int)Division.Cid).ToString()));
+        identity.AddClaim(new Claim(AgentClaimTypes.Division, ((int)Division.Id).ToString()));
         identity.AddClaim(new Claim(AgentClaimTypes.IsTRU, "false"));
         return new ClaimsPrincipal(identity);
     }
@@ -80,6 +80,12 @@ public sealed class DemoDataSeedTests
 
         await using var db = factory.CreateDbContext();
         Assert.True(await db.Users.CountAsync(u => u.Rank != null && u.Status == AgentStatus.Active) >= 14);
+        // nobody pending
+        var activeInternal = await db.Users.Where(u => u.Rank != null && u.Status == AgentStatus.Active).ToListAsync();
+        Assert.All(activeInternal.Where(u => DepartmentRules.MayHold(u.Rank)), u => Assert.NotNull(u.Department));
+        Assert.All(activeInternal.Where(u => !DepartmentRules.MayHold(u.Rank)), u => Assert.Null(u.Department));
+        Assert.DoesNotContain(activeInternal, u => DepartmentRules.IsPending(u));
+        Assert.Equal(3, activeInternal.Select(u => u.Department).Where(d => d is not null).Distinct().Count());
         Assert.Equal(9, await db.Cases.CountAsync());
         Assert.Equal(7, await db.Operations.CountAsync());
         Assert.Equal(4, await db.Taskforces.CountAsync());

@@ -11,7 +11,7 @@
 @* no help button: the hand-built header this replaces had none, and the desktop stays as it was *@
 <PageHeader Icon="@Icons.Material.Filled.ManageAccounts" Title="Agenten-Verwaltung" ShowHelp="false">
     <SubtitleContent>
-        Dienstgrade und Abteilungen vergeben, die Administration Division und Teamleitung-Rechte verwalten sowie Accounts sperren. Eine Sperre beendet
+        Dienstgrade, Abteilungen und Departments vergeben, die Administration Division und Teamleitung-Rechte verwalten sowie Accounts sperren. Eine Sperre beendet
         alle laufenden Sitzungen des Agents sofort (Kill-Switch). Teamleitungen (FiveM-Aufsicht) sind im RP-Betrieb
         überall ausgeblendet und nur hier sichtbar – Vollzugriff erst durch den Admin-Haken. Das Setzen des
         Admin-Hakens selbst ist ausschließlich Admins vorbehalten; die Führung kann ihn nur einsehen.
@@ -68,6 +68,14 @@ else
         </MudStack>
     }
 
+    @if (_tab == 0)
+    {
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2" Wrap="Wrap.Wrap">
+            <MudSwitch T="bool" @bind-Value="_pendingOnly" Color="Color.Warning" Disabled="@(CountPending == 0 && !_pendingOnly)"
+                       Label="@($"Nur Department offen ({CountPending})")" />
+        </MudStack>
+    }
+
     <MobileColumnPicker ListKey="admin-agenten" Columns="PhoneColumns" Defaults="PhoneDefaults"
                         VisibleChanged="@(v => _phoneColumns = v)" />
     @* rows stay rows on phones, with the columns the agent chose (MudBlazor stacked them below 600px before) *@
@@ -77,7 +85,8 @@ else
             <MudTh Style="min-width:220px;" Class="@($"noose-min-breite-frei {Col("dienstgrad")}")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)">Dienstgrad</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => DivisionRules.Of(x).Home)">Abteilung</MudTableSortLabel></MudTh>
-            <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@DepartmentRules.ColumnLabel</MudTableSortLabel></MudTh>
+            <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
+            <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("teamleitung")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsTeamLead)">Teamleitung</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("admin")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsAdmin)">Admin</MudTableSortLabel></MudTh>
             <MudTh Style="text-align:right;" Class="@Col("aktion")">Aktion</MudTh>
@@ -179,10 +188,37 @@ else
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Board</MudText>
                 }
             </MudTd>
-            <MudTd DataLabel="@DepartmentRules.ColumnLabel" Class="@Col("hrb")">
-                <MudTooltip Text="@DepartmentRules.Hint" Disabled="@(context.PartnerAgency != null || DepartmentOpen(context))">
+            <MudTd DataLabel="Department" Class="@Col("department")">
+                @if (DepartmentEditable(context))
+                {
+                    <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="dept">
+                        <Authorized>
+                            <MudSelect T="Department?" Value="context.Department" ValueChanged="@(d => DepartmentSet(context, d))"
+                                       Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Style="min-width:110px;">
+                                @foreach (var d in DepartmentDisplay.All)
+                                {
+                                    <MudSelectItem T="Department?" Value="@((Department?)d)">@DepartmentDisplay.Short(d)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </Authorized>
+                        <NotAuthorized>
+                            <MudText Typo="Typo.body2">@DepartmentRules.Label(context.Department)</MudText>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">@DepartmentRules.Label(context.Department)</MudText>
+                }
+                @if (DepartmentPending(context))
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="mt-1">@DepartmentRules.PendingLabel</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel" Class="@Col("hrb")">
+                <MudTooltip Text="@AdministrationMembershipRules.Hint" Disabled="@(context.PartnerAgency != null || AdministrationOpen(context))">
                     <MudSwitch T="bool" Value="context.IsHRB" ValueChanged="@(v => HrbSet(context, v))" Color="Color.Info"
-                               Disabled="@(context.PartnerAgency != null || (!DepartmentOpen(context) && !context.IsHRB))" />
+                               Disabled="@(context.PartnerAgency != null || (!AdministrationOpen(context) && !context.IsHRB))" />
                 </MudTooltip>
             </MudTd>
             <MudTd DataLabel="Teamleitung" Class="@Col("teamleitung")">
@@ -284,7 +320,7 @@ else
                     1 => "Keine gesperrten Agenten.",
                     2 => "Keine Teamleitungen.",
                     3 => "Keine Partner-Konten.",
-                    _ => "Keine aktiven Agenten.",
+                    _ => _pendingOnly ? "Kein Agent ohne Department." : "Keine aktiven Agenten.",
                 })
             </MudText>
         </NoRecordsContent>
@@ -305,6 +341,9 @@ else
     // Tabs: 0 active internal, 1 blocked, 2 team-lead, 3 partner. Partners show only in the partner tab.
     private int _tab;
 
+    // active tab only
+    private bool _pendingOnly;
+
     // partner-tab filters
     private string _search = string.Empty;
     private PartnerAgency? _agencyFilter;
@@ -320,7 +359,7 @@ else
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("agent", "Agent"), ("dienstgrad", "Dienstgrad"), ("status", "Status"), ("abteilung", "Abteilung"),
-        ("hrb", DepartmentRules.ColumnLabel), ("teamleitung", "Teamleitung"), ("admin", "Admin"), ("aktion", "Aktion"),
+        ("department", "Department"), ("hrb", AdministrationMembershipRules.ColumnLabel), ("teamleitung", "Teamleitung"), ("admin", "Admin"), ("aktion", "Aktion"),
     ];
 
     /// <summary>What a phone shows until the agent chooses: who, their rank, and the row's actions.</summary>
@@ -338,7 +377,7 @@ else
         2 => _agents.Where(a => a.Status == AgentStatus.Active && a.IsTeamLead),
         3 => PartnerAgents,
         4 => _agents.Where(a => a.Status == AgentStatus.Terminated).OrderByDescending(a => a.TerminatedAt),
-        _ => _agents.Where(AgentSelection.IsSelectable),
+        _ => _agents.Where(AgentSelection.IsSelectable).Where(a => !_pendingOnly || DepartmentPending(a)),
     };
 
     private IEnumerable<Agent> PartnerAgents
@@ -365,6 +404,7 @@ else
     }
 
     private int CountActive => _agents.Count(AgentSelection.IsSelectable);
+    private int CountPending => _agents.Count(DepartmentPending);
     private int CountBlocked => _agents.Count(a => a.Status == AgentStatus.Blocked);
     private int CountTeamLead => _agents.Count(a => a.Status == AgentStatus.Active && a.IsTeamLead);
     private int CountPartner => _agents.Count(a => a.Status == AgentStatus.Active && a.PartnerAgency != null);
@@ -428,7 +468,7 @@ else
             else
             {
                 if (await DivisionLimitConfirm.RunAsync(DialogService,
-                        confirm => AgentService.ConvertToInternalAsync(agent.Id, result.Rank, confirm, user)))
+                        confirm => AgentService.ConvertToInternalAsync(agent.Id, result.Rank, confirm, user, result.Department)))
                 {
                     Snackbar.Add($"{DisplayName(agent)}: Zugehörigkeit auf interner FIB-Agent ({RankDisplay.Name(result.Rank)}) gesetzt.", Severity.Success);
                 }
@@ -447,11 +487,18 @@ else
         {
             return;
         }
+        // needs department
+        var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, degree);
+        if (!proceed)
+        {
+            await LoadAsync();
+            return;
+        }
         var user = (await AuthStateTask).User;
         try
         {
             if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.RankChangeAsync(agent.Id, degree, confirm, user)))
+                    confirm => AgentService.RankChangeAsync(agent.Id, degree, confirm, user, department)))
             {
                 Snackbar.Add($"{DisplayName(agent)}: Dienstgrad auf {RankDisplay.Name(degree)} gesetzt.", Severity.Success);
             }
@@ -500,13 +547,39 @@ else
     private bool MayChangeAffiliation(Agent agent)
         => agent.Rank is not { } rank || PromotionRules.MayConvertToPartner(_standing, HomeOf(agent), rank);
 
-    /// <summary>Mirrors DepartmentRules.MayHold; a switch the service then refuses is a dialog that fails on save.</summary>
-    private static bool DepartmentOpen(Agent agent) => DepartmentRules.MayHold(agent.Rank);
+    /// <summary>Mirrors AdministrationMembershipRules.MayHold for the flag switch.</summary>
+    private static bool AdministrationOpen(Agent agent) => AdministrationMembershipRules.MayHold(agent.Rank);
+
+    /// <summary>Mirrors the service: department from Special Agent up.</summary>
+    private static bool DepartmentEditable(Agent agent)
+        => agent.Status == AgentStatus.Active && agent.PartnerAgency is null && DepartmentRules.MayHold(agent.Rank);
+
+    /// <summary>Selectable staff from Special Agent up without a department.</summary>
+    private static bool DepartmentPending(Agent agent) => AgentSelection.IsSelectable(agent) && DepartmentRules.IsPending(agent);
+
+    private async Task DepartmentSet(Agent agent, Department? department)
+    {
+        if (department is not { } value || agent.Department == value)
+        {
+            return;
+        }
+        var user = (await AuthStateTask).User;
+        try
+        {
+            await AgentService.DepartmentSetAsync(agent.Id, value, user);
+            Snackbar.Add($"{DisplayName(agent)}: Department {DepartmentDisplay.Short(value)} gesetzt.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await LoadAsync();
+    }
 
     /// <summary>Only an active internal agent with a rank has a division to pick.</summary>
     private static bool HasDivision(Agent agent) => agent.Status == AgentStatus.Active && !DivisionRules.Of(agent).IsNone;
 
-    private static Division HomeOf(Agent agent) => DivisionRules.Of(agent).Home ?? Division.Cid;
+    private static Division HomeOf(Agent agent) => DivisionRules.Of(agent).Home ?? Division.Id;
 
     private async Task DivisionSet(Agent agent, Division division)
     {

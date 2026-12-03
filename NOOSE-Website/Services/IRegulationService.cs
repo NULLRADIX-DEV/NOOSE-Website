@@ -44,7 +44,7 @@ public interface IRegulationService
     /// <summary>Moves an empty section to the trash; a section with paragraphs is refused.</summary>
     Task DeleteSectionAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    // ---- paragraphs (leadership, a Section Chief only for the own unit) ----
+    // ---- paragraphs ----
 
     /// <summary>Adds a paragraph at the end of a section as version 1; returns its id.</summary>
     Task<string> CreateParagraphAsync(string sectionId, RegulationParagraphInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

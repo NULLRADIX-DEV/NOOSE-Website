@@ -92,7 +92,7 @@ public sealed class AgentHandoverServiceTests
         {
             Id = "t-res", CaseNumber = "FIB-T-2026-0002", Name = "TF Alt", Status = TaskforceStatus.Resolved,
         });
-        db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "t-ok", AgentId = Gone, Role = TaskforceRole.CidLead });
+        db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "t-ok", AgentId = Gone, Role = TaskforceRole.IdLead });
         db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "t-res", AgentId = Gone });
 
         db.Informants.Add(new Informant
@@ -209,7 +209,7 @@ public sealed class AgentHandoverServiceTests
         Assert.Equal("Hafenschmuggel", @case.Title);
         Assert.Equal("/vorgaenge/c-open", @case.Href);
         Assert.Equal("Fallführer", @case.Role);
-        Assert.Equal("CID-Lead", rows.Single(r => r.Kind == HandoverKind.Taskforce).Role);
+        Assert.Equal("ID-Lead", rows.Single(r => r.Kind == HandoverKind.Taskforce).Role);
         Assert.Equal("Ermittlungsleiter", rows.Single(r => r.Kind == HandoverKind.PersonGroup).Role);
         Assert.Null(rows.Single(r => r.Kind == HandoverKind.Party).Role);
         var followup = rows.Single(r => r.Kind == HandoverKind.Followup);
@@ -233,7 +233,7 @@ public sealed class AgentHandoverServiceTests
         var opAgent = await db.OperationAgents.SingleAsync(a => a.OperationId == "o-run");
         Assert.Equal(("succ", true), (opAgent.AgentId, opAgent.IsInvestigationLead));
         var tfAgent = await db.TaskforceAgents.SingleAsync(a => a.TaskforceId == "t-ok");
-        Assert.Equal(("succ", TaskforceRole.CidLead), (tfAgent.AgentId, tfAgent.Role));
+        Assert.Equal(("succ", TaskforceRole.IdLead), (tfAgent.AgentId, tfAgent.Role));
         Assert.Equal("succ", (await db.Informants.SingleAsync(i => i.Id == "i-act")).HandlerId);
         Assert.Equal("succ", (await db.FactionAgents.SingleAsync(a => a.FactionId == "fa")).AgentId);
         var groupAgent = await db.PersonGroupAgents.SingleAsync(a => a.PersonGroupId == "g");
@@ -277,7 +277,7 @@ public sealed class AgentHandoverServiceTests
         var caseAgent = await check.CaseAgents.SingleAsync(a => a.CaseId == "c-open");
         Assert.Equal(("own", true), (caseAgent.Id, caseAgent.IsCaseLead));
         var tfAgent = await check.TaskforceAgents.SingleAsync(a => a.TaskforceId == "t-ok");
-        Assert.Equal(("own-tf", TaskforceRole.CidLead), (tfAgent.Id, tfAgent.Role));
+        Assert.Equal(("own-tf", TaskforceRole.IdLead), (tfAgent.Id, tfAgent.Role));
         Assert.Equal("own-job", (await check.JobAssignments.SingleAsync(a => a.JobId == "j-open")).Id);
     }
 

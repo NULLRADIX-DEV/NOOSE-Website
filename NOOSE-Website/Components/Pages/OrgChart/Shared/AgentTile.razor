@@ -28,9 +28,13 @@
                 {
                     <MudChip T="string" Size="Size.Small" Color="@DivisionRules.Colour(Unit)" Variant="Variant.Outlined">@DivisionRules.Label(Unit)</MudChip>
                 }
+                @if (Agent.Department is { } department)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@DepartmentDisplay.Colour(department)" Variant="Variant.Outlined">@DepartmentDisplay.Short(department)</MudChip>
+                }
                 @if (Agent.IsHRB)
                 {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@DepartmentRules.ColumnLabel</MudChip>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@AdministrationMembershipRules.ColumnLabel</MudChip>
                 }
                 @if (!string.IsNullOrWhiteSpace(RoleText))
                 {

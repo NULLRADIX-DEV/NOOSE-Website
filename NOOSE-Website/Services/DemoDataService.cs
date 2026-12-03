@@ -130,10 +130,11 @@ public partial class DemoDataService(
     {
         if (await userManager.FindByIdAsync(DemoIdentity.AgentId) is { } existing)
         {
-            // a row from before the divisions: Board by rank, home CID, never TRU
-            if (existing.Division is null || existing.IsTRU)
+            // legacy row
+            if (existing.Division is null || existing.IsTRU || existing.Department is null)
             {
-                DivisionRules.Apply(existing, Division.Cid);
+                DivisionRules.Apply(existing, Division.Id);
+                existing.Department ??= Department.Ciu;
                 await userManager.UpdateAsync(existing);
             }
             return 0;
@@ -146,7 +147,8 @@ public partial class DemoDataService(
             DiscordId = "demo",
             Status = AgentStatus.Active,
             Rank = Rank.Director,
-            Division = Division.Cid,
+            Division = Division.Id,
+            Department = Department.Ciu,
             IsTRU = false,
             IsHRB = true,
             RegisteredAt = DateTime.UtcNow,

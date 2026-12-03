@@ -389,7 +389,8 @@
         var unit = DivisionRules.Of(rank, user.GetDivision(), user.IsTRU());
         parts.Add(RankDisplay.Name(rank, unit.Home));
         if (!unit.IsNone) parts.Add(DivisionRules.Label(unit));
-        if (user.IsHRB()) parts.Add(DepartmentRules.ColumnLabel);
+        if (user.GetDepartment() is { } department) parts.Add(DepartmentDisplay.Short(department));
+        if (user.IsHRB()) parts.Add(AdministrationMembershipRules.ColumnLabel);
         if (user.IsAdmin()) parts.Add("Admin");
         return string.Join(" · ", parts);
     }

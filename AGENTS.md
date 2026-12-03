@@ -86,8 +86,10 @@ can never hit production. Stop the dev server before adding a migration.
 - **The rename NOOSE → FIB is text only.** Namespace `NOOSE_Website`, classes `Noose*`/`Noosei*`, claim types
   `noose:*`, CSS classes `noose-*`, seed keys and the database name keep their names because they are stored or
   referenced elsewhere. User-visible text says FIB and FIBI.
-- **`Rank` is persisted as int** (`Trainee=1` … `SpecialAgentInCharge=4`, `SectionChief=5`, `AssistantDirector=6`,
-  `DeputyDirector=7`, `Director=8`); never reorder or insert. The home division is stored (`Agent.Division`), the
+- **`Rank` is persisted as int** (`Trainee=1` … `SeniorSpecialAgent=3`, `AssistantSpecialAgentInCharge=4`,
+  `SpecialAgentInCharge=5`, `DeputySectionChief=6`, `SectionChief=7`, `AssistantDirector=8`, `DeputyDirector=9`,
+  `Director=10`); never reorder, and a new rank needs a data migration over `RankCutover.RankColumns`. Thresholds
+  come from `RankRules` (`LeadershipFloor`, `DepartmentLeadFloor`), never from a literal rank. The home division is stored (`Agent.Division`), the
   Board is derived from the rank (`DivisionRules.Of`) and has no enum value. Every write of a rank goes through
   `DivisionRules.Apply` and `PromotionRules.RequireMayAssign`.
 - **Case numbers** take their prefix from `CaseNumberService.AgencyPrefix`. Any lookup that accepts a typed or

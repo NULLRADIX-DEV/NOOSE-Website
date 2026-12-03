@@ -113,7 +113,7 @@ internal static class DutyChapter
                 internen Agenten, <strong>geschlossen</strong> für eine Gruppe (HRT, Administration Division, eine Taskforce oder ab einem
                 Dienstgrad) oder <strong>privat</strong> nur für die Eingeladenen. Schließen kannst du sie nur für eine
                 Gruppe, zu der du selbst gehörst. Du und die Führung sehen deine Präsentationen immer. Ist sie ab
-                Section Chief oder höher geschlossen, sieht sie auch die Administration Division, und deren Mitglieder
+                Deputy Section Chief oder höher geschlossen, sieht sie auch die Administration Division, und deren Mitglieder
                 dürfen eine solche Präsentation für die Führung selbst anlegen.</p>
                 <p>Mit <em>Vorführen</em> startest du den Vortrag. Wer die Präsentation sehen darf und gerade online
                 ist, bekommt oben auf der Seite einen Hinweis und eine Benachrichtigung in der Glocke und kann mit
@@ -193,7 +193,7 @@ internal static class DutyChapter
                 <strong>Absätze</strong>. Alle Abschnitte stehen untereinander im Reiter <em>Vorschriften</em>,
                 das Inhaltsverzeichnis darüber springt mit einem Klick hin. Aufgehobene Absätze haben einen
                 eigenen Reiter. Gilt ein Absatz nur für eine Einheit, trägt er einen Chip: <em>Administration</em>,
-                <em>CID</em>, <em>CTD</em> oder <em>HRT</em>. Ohne Chip gilt er für das ganze FIB. Unter jedem
+                <em>ID</em> oder <em>HRT</em>. Ohne Chip gilt er für das ganze FIB. Unter jedem
                 Absatz steht, welche Fassung gilt und ab wann, etwa <em>Fassung 3 ·
                 gültig ab …</em>.</p>
                 <p>Über den Reitern steht das <strong>Suchfeld</strong>. Ab zwei Zeichen zeigt die Seite statt der
@@ -202,7 +202,8 @@ internal static class DutyChapter
                 Groß- und Kleinschreibung und Umlaute spielen keine Rolle. <em>Im Abschnitt zeigen</em> springt
                 zum Absatz an seiner Stelle, der Link dahin lässt sich teilen.</p>
                 <p>Jeder Absatz hat eine <strong>Zielgruppe</strong>: das ganze FIB, die Administration
-                Division, die CID, die CTD oder das HRT. Wer dazugehört, muss den Absatz zur Kenntnis nehmen.
+                Division, die ID oder das HRT. Absätze, die früher an die CTD gingen, richten sich jetzt an die
+                ID. Wer dazugehört, muss den Absatz zur Kenntnis nehmen.
                 Was du noch offen hast, ist auf der Seite markiert und steht als Zahl am Menüeintrag und in
                 <em>Meine Schicht</em>. <em>Alle gelesen</em> nimmt genau die Absätze zur Kenntnis, die dir
                 gerade als offen angezeigt werden, und keinen weiteren. Bekommt ein Absatz eine neue Fassung,
@@ -214,8 +215,9 @@ internal static class DutyChapter
                 schon zur Kenntnis genommen haben. Die ganze Dienstverordnung druckst du über die Druckansicht.</p>
                 <p>Absätze pflegt die <strong>Führung</strong>: eine neue Fassung mit Änderungsnotiz, die
                 Zielgruppe, die Reihenfolge im Abschnitt (nach oben, nach unten), das Aufheben und das Löschen in
-                den <em>Papierkorb</em>. Ein Section Chief bearbeitet nur Absätze, deren Zielgruppe seine
-                eigene Abteilung ist. Abschnitte anlegen, ändern und ordnen dürfen nur das Board und Admins.</p>
+                den <em>Papierkorb</em>. Ein Section Chief oder Deputy Section Chief bearbeitet nur Absätze,
+                deren Zielgruppe seine eigene Division ist. Abschnitte anlegen, ändern und ordnen dürfen nur das
+                Board und Admins.</p>
                 """,
                 NavKey: "dienstverordnung",
                 Steps:
@@ -248,12 +250,13 @@ internal static class DutyChapter
                 <p>Wer die Meldungen sieht, ist bewusst eng gefasst:</p>
                 <ul>
                 <li>Die Übersicht <em>Schusswaffengebrauch</em> im Bereich <em>Leitung</em> zeigt alle
-                Meldungen der Führung und der Aufsicht, filterbar nach Agent, Abteilung und Zeitraum. Die
+                Meldungen der Führung und der Aufsicht, filterbar nach Agent, Division und Zeitraum. Die
                 Administration Division findet dieselbe Übersicht in ihrem eigenen Bereich.</li>
                 <li>Deine eigenen Meldungen stehen in einem eigenen Abschnitt deiner Personalakte. Bei anderen
                 Agenten zeigt die Akte den Abschnitt nur der Führung und der Administration Division.</li>
-                <li>Bei einer neuen Meldung bekommen die Führung deiner Abteilung (ab Section Chief)
-                und das Board eine Nachricht in der Glocke, ohne den Text deiner Begründung.</li>
+                <li>Bei einer neuen Meldung bekommen das Board, die Führung deiner Division (ab Deputy Section
+                Chief) und die Special Agents in Charge und Assistant Special Agents in Charge deines Departments
+                eine Nachricht in der Glocke, ohne den Text deiner Begründung.</li>
                 <li>Nach außen geht nichts. Partnerbehörden sehen keine Meldung, und sie erscheint auf keiner
                 öffentlichen Seite.</li>
                 </ul>

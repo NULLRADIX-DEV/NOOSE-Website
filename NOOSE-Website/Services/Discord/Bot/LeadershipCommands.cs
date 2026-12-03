@@ -94,6 +94,7 @@ public sealed class LeadershipCommands(
             DiscordCards.Fields(
                 ("Dienstgrad", DivisionRules.RankName(agent)),
                 ("Abteilung", unit.IsBoard ? "Board" + (unit.Home is { } h ? $" (Heimat {DivisionDisplay.Name(h)})" : "") : unit.Home is { } home ? DivisionDisplay.Name(home) : "—"),
+                ("Department", agent.Department is { } department ? DepartmentDisplay.Name(department) : null),
                 ("Dienstnummer", DiscordCards.Inline(agent.BadgeNumber, 20)),
                 ("Klarname", RealNameScope.For(call.User).Of(agent) is { } realName ? DiscordCards.Inline(realName, 60) : null),
                 ("Discord", DiscordWebhookService.IsSnowflake(agent.DiscordId) ? $"<@{agent.DiscordId}>" : null)),

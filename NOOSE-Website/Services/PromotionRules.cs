@@ -61,14 +61,14 @@ public readonly record struct PromotionStanding(bool IsAdmin, Rank? ActorRank, D
 }
 
 /// <summary>Who may hand out which rank to whom; the guards and the buttons mirroring them share it.</summary>
-/// <remarks>Board and admin assign anything; a Section Chief inside the own division below Section Chief.</remarks>
+/// <remarks>Division leads act inside their own division only.</remarks>
 public static class PromotionRules
 {
     /// <summary>Lowest rank that passes the coarse gate.</summary>
-    public const Rank DeciderFloor = Rank.SectionChief;
+    public const Rank DeciderFloor = RankRules.LeadershipFloor;
 
-    /// <summary>A Section Chief assigns only ranks below this, to agents below it.</summary>
-    public const Rank SectionChiefCeiling = Rank.SectionChief;
+    /// <summary>A division lead assigns only ranks below this, to agents below it.</summary>
+    public const Rank SectionChiefCeiling = Rank.DeputySectionChief;
 
     /// <summary>Cap of the decider's final reason, the column width.</summary>
     public const int MaxDecisionNoteLength = 2000;
@@ -81,12 +81,8 @@ public static class PromotionRules
         {
             return true;
         }
-        return actor.ActorRank switch
-        {
-            Rank.SectionChief => actor.Home is { } home && targetDivision == home
-                && toRank < SectionChiefCeiling && (fromRank is null || fromRank < SectionChiefCeiling),
-            _ => false,
-        };
+        return RankRules.IsDivisionLead(actor.ActorRank) && actor.Home is { } home && targetDivision == home
+            && toRank < SectionChiefCeiling && (fromRank is null || fromRank < SectionChiefCeiling);
     }
 
     /// <summary>Why <see cref="MayAssign"/> says no; null when it says yes.</summary>
@@ -97,15 +93,13 @@ public static class PromotionRules
             return null;
         }
         var ceiling = RankDisplay.DefaultName(SectionChiefCeiling);
-        switch (actor.ActorRank)
+        if (!RankRules.IsDivisionLead(actor.ActorRank))
         {
-            case Rank.SectionChief when toRank >= SectionChiefCeiling || fromRank >= SectionChiefCeiling:
-                return $"Dienstgrade ab {ceiling} vergeben nur das Board oder ein Admin.";
-            case Rank.SectionChief:
-                return $"Als {ceiling} vergibst du Dienstgrade nur in deiner eigenen Abteilung.";
-            default:
-                return $"Dienstgrade vergeben das Board, Admins und in der eigenen Abteilung ein {ceiling}.";
+            return "Dienstgrade vergeben das Board, Admins und in der eigenen Abteilung ein Section Chief oder Deputy Section Chief.";
         }
+        return toRank >= SectionChiefCeiling || fromRank >= SectionChiefCeiling
+            ? $"Dienstgrade ab {ceiling} vergeben nur das Board oder ein Admin."
+            : "Als Section Chief oder Deputy Section Chief vergibst du Dienstgrade nur in deiner eigenen Abteilung.";
     }
 
     /// <summary>The guard every rank write passes after its write guard.</summary>
@@ -117,9 +111,9 @@ public static class PromotionRules
         }
     }
 
-    /// <summary>The division an actor without a division picker releases into: the own one for a Section Chief, else the CID.</summary>
+    /// <summary>Release division for an actor without a division picker.</summary>
     public static Division ReleaseDivision(PromotionStanding actor)
-        => actor.ActorRank == Rank.SectionChief && actor.Home is { } home ? home : Division.Cid;
+        => RankRules.IsDivisionLead(actor.ActorRank) && actor.Home is { } home ? home : Division.Id;
 
     /// <summary>The ranks a picker may offer for this target; empty when the actor assigns none.</summary>
     public static IReadOnlyList<Rank> AssignableRanks(PromotionStanding actor, Division? targetDivision, Rank? fromRank)
@@ -130,10 +124,10 @@ public static class PromotionRules
         => actor.MayDecideAny && target is not null && MayAssign(actor, DivisionRules.Of(target).Home, target.Rank, toRank);
 
     /// <summary>May the actor turn this rank-holding agent into a partner? That takes the rank away, so it passes the same fine gate.</summary>
-    /// <remarks>Board and admin always; a Section Chief only inside the own division and below Section Chief; nobody else.</remarks>
+    /// <remarks>Board and admin always, division leads inside their division.</remarks>
     public static bool MayConvertToPartner(PromotionStanding actor, Division? targetDivision, Rank fromRank)
         => actor.SeesAll
-           || (actor.ActorRank == Rank.SectionChief && actor.Home is { } home && targetDivision == home
+           || (RankRules.IsDivisionLead(actor.ActorRank) && actor.Home is { } home && targetDivision == home
                && fromRank < SectionChiefCeiling);
 
     /// <summary>The guard of the partner switch, after the write guard.</summary>
@@ -144,9 +138,9 @@ public static class PromotionRules
             return;
         }
         var ceiling = RankDisplay.DefaultName(SectionChiefCeiling);
-        throw new UnauthorizedAccessException(actor.ActorRank == Rank.SectionChief && fromRank < SectionChiefCeiling
-            ? $"Als {ceiling} änderst du die Zugehörigkeit nur in deiner eigenen Abteilung."
-            : $"Die Zugehörigkeit von Agenten ab {ceiling} ändern nur das Board oder ein Admin, darunter in der eigenen Abteilung ein {ceiling}.");
+        throw new UnauthorizedAccessException(RankRules.IsDivisionLead(actor.ActorRank) && fromRank < SectionChiefCeiling
+            ? "Als Section Chief oder Deputy Section Chief änderst du die Zugehörigkeit nur in deiner eigenen Abteilung."
+            : $"Die Zugehörigkeit von Agenten ab {ceiling} ändern nur das Board oder ein Admin, darunter in der eigenen Abteilung ein Section Chief oder Deputy Section Chief.");
     }
 
     /// <summary>Open requests the actor may decide, oldest first; the one source of list, badge and dashboard.</summary>

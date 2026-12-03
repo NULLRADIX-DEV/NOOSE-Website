@@ -106,7 +106,7 @@ else
             <MudSelect T="string" Value="DivisionSignatory(picked)" ValueChanged="@(v => _divisionSignatoryIds[picked] = v)"
                        Label="@($"Unterschrift {DivisionDisplay.Short(picked)}")" Variant="Variant.Outlined"
                        Clearable="true" Disabled="@(!_mayWrite)" Placeholder="Wie die Behördenleitung"
-                       HelperText="Ab Assistant Director, Admins und der Section Chief dieser Abteilung.">
+                       HelperText="Ab Assistant Director, Admins und Section Chief oder Deputy Section Chief dieser Abteilung.">
                 @foreach (var s in _divisionSignatories.GetValueOrDefault(picked) ?? [])
                 {
                     <MudSelectItem T="string" Value="@s.Id">

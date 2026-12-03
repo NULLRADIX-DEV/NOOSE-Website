@@ -23,7 +23,7 @@ public class DiscordRoleSyncServiceTests
     private static readonly string ResidentRole = Role(2);
     private static readonly string SpecialAgentRole = Role(3);
     private static readonly string AssistantDirectorRole = Role(4);
-    private static readonly string CidRole = Role(5);
+    private static readonly string IdRole = Role(5);
     private static readonly string TeamLeadRole = Role(9);
     private static readonly string Foreign = Role(50);
 
@@ -36,7 +36,7 @@ public class DiscordRoleSyncServiceTests
             [Rank.SpecialAgent] = [SpecialAgentRole],
             [Rank.AssistantDirector] = [AssistantDirectorRole],
         },
-        new Dictionary<Division, IReadOnlyList<string>> { [Division.Cid] = [CidRole] },
+        new Dictionary<Division, IReadOnlyList<string>> { [Division.Id] = [IdRole] },
         [Role(6)], [Role(7)], [Role(8)], [TeamLeadRole], [ResidentRole]);
 
     private static ClaimsPrincipal Admin()
@@ -156,7 +156,7 @@ public class DiscordRoleSyncServiceTests
             {
                 a.DiscordId = discordId;
                 a.Rank = rank;
-                a.Division = Division.Cid;
+                a.Division = Division.Id;
                 configure?.Invoke(a);
             });
             await using var db = Ctx.NewContext();
@@ -204,8 +204,8 @@ public class DiscordRoleSyncServiceTests
 
         await f.Service.SyncAgentAsync("a", "Beförderung");
 
-        AssertRoles(f.Bot.Members[UserA], BaseRole, SpecialAgentRole, CidRole, Foreign);
-        AssertRoles(f.Bot.Writes, $"add:{UserA}:{BaseRole}", $"add:{UserA}:{SpecialAgentRole}", $"add:{UserA}:{CidRole}",
+        AssertRoles(f.Bot.Members[UserA], BaseRole, SpecialAgentRole, IdRole, Foreign);
+        AssertRoles(f.Bot.Writes, $"add:{UserA}:{BaseRole}", $"add:{UserA}:{SpecialAgentRole}", $"add:{UserA}:{IdRole}",
             $"remove:{UserA}:{ResidentRole}");
     }
 
@@ -259,7 +259,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
 
         await f.Service.SyncAgentAsync("a", "Regelabgleich");
 
@@ -377,7 +377,7 @@ public class DiscordRoleSyncServiceTests
         var second = await f.ReadAsync("b");
         Assert.Null(second.DiscordRolesSyncError);
         Assert.NotNull(second.DiscordRolesSyncAt);
-        AssertRoles(f.Bot.Members[UserB], BaseRole, SpecialAgentRole, CidRole);
+        AssertRoles(f.Bot.Members[UserB], BaseRole, SpecialAgentRole, IdRole);
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA, status: AgentStatus.Terminated);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
         // the first removal in sort order is the one the bot may not touch
         f.Bot.RoleFault = (op, _, role) => op == "remove" && role == BaseRole
             ? new DiscordBotException(403, "Discord 403: Missing Permissions") : null;
@@ -470,7 +470,7 @@ public class DiscordRoleSyncServiceTests
         await f.Service.SyncAgentAsync("a", "Kündigung");
 
         AssertRoles(f.Bot.Writes, $"remove:{UserA}:{BaseRole}", $"remove:{UserA}:{SpecialAgentRole}",
-            $"remove:{UserA}:{CidRole}", $"add:{UserA}:{ResidentRole}");
+            $"remove:{UserA}:{IdRole}", $"add:{UserA}:{ResidentRole}");
         AssertRoles(f.Bot.Members[UserA], BaseRole, ResidentRole);
         var agent = await f.ReadAsync("a");
         Assert.Contains("403", agent.DiscordRolesSyncError);
@@ -488,7 +488,7 @@ public class DiscordRoleSyncServiceTests
 
         await f.Service.SyncAgentAsync("a", "Beförderung");
 
-        AssertRoles(f.Bot.Members[UserA], SpecialAgentRole, CidRole);
+        AssertRoles(f.Bot.Members[UserA], SpecialAgentRole, IdRole);
         Assert.Contains("403", (await f.ReadAsync("a")).DiscordRolesSyncError);
     }
 
@@ -521,7 +521,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA, status: AgentStatus.Terminated);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
         f.Bot.RoleFault = (_, _, _) => kind switch
         {
             "timeout" => new TaskCanceledException("timeout"),
@@ -542,7 +542,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA, status: AgentStatus.Terminated);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
         f.Bot.RoleFault = (op, _, role) => (op, role) switch
         {
             ("remove", var r) when r == BaseRole => new DiscordBotException(403, "Discord 403: Missing Permissions"),
@@ -624,12 +624,12 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
 
         // same person signed up again and was released before the job ran
         await f.Service.SyncDeletedAsync(UserA, isTeamLead: false);
 
-        AssertRoles(f.Bot.Members[UserA], BaseRole, SpecialAgentRole, CidRole);
+        AssertRoles(f.Bot.Members[UserA], BaseRole, SpecialAgentRole, IdRole);
     }
 
     [Fact]
@@ -637,7 +637,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("again", UserA, rank: null, status: AgentStatus.Pending);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole, Foreign];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole, Foreign];
 
         await f.Service.SyncDeletedAsync(UserA, isTeamLead: false);
 
@@ -795,7 +795,7 @@ public class DiscordRoleSyncServiceTests
         [
             new DiscordGuildRole(BaseRole, "FIB", 2, false),
             new DiscordGuildRole(SpecialAgentRole, "Special Agent", 3, false),
-            new DiscordGuildRole(CidRole, "CID", 4, false),
+            new DiscordGuildRole(IdRole, "ID", 4, false),
             new DiscordGuildRole(ResidentRole, "Bewohner", 1, false),
         ], 10);
 
@@ -804,7 +804,7 @@ public class DiscordRoleSyncServiceTests
         var row = Assert.Single(rows);
         Assert.Equal("a", row.AgentId);
         Assert.Equal("Codename-a", row.Codename);
-        AssertRoles(row.Add, "FIB", "Special Agent", "CID");
+        AssertRoles(row.Add, "FIB", "Special Agent", "ID");
         AssertRoles(row.Remove, "Bewohner");
         Assert.Null(row.Note);
         Assert.Empty(f.Bot.Writes);
@@ -819,7 +819,7 @@ public class DiscordRoleSyncServiceTests
     {
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA);
-        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, CidRole];
+        f.Bot.Members[UserA] = [BaseRole, SpecialAgentRole, IdRole];
         f.Bot.GuildRoles = new DiscordGuildRoles([], 10);
 
         Assert.Empty(await f.Service.PreviewAsync(Admin()));
@@ -835,7 +835,7 @@ public class DiscordRoleSyncServiceTests
 
         var row = Assert.Single(await f.Service.PreviewAsync(Admin()));
 
-        AssertRoles(row.Add, CidRole);
+        AssertRoles(row.Add, IdRole);
         AssertRoles(row.Remove, ResidentRole);
         Assert.Null(row.Note);
     }
@@ -846,7 +846,7 @@ public class DiscordRoleSyncServiceTests
         using var f = await Fixture.CreateAsync();
         await f.AddAgentAsync("a", UserA);
         f.Bot.Members[UserA] = [];
-        // the base role sits above the bot, CID is gone from the server
+        // base above bot
         f.Bot.GuildRoles = new DiscordGuildRoles(
         [
             new DiscordGuildRole(BaseRole, "FIB", 9, false),
@@ -856,7 +856,7 @@ public class DiscordRoleSyncServiceTests
         var row = Assert.Single(await f.Service.PreviewAsync(Admin()));
 
         Assert.Contains("FIB", row.Note);
-        Assert.Contains(CidRole, row.Note);
+        Assert.Contains(IdRole, row.Note);
         Assert.DoesNotContain("Special Agent", row.Note);
     }
 
@@ -970,7 +970,7 @@ public class DiscordRoleSyncServiceTests
         Assert.Equal(Guild, settings.GuildId);
         Assert.True(settings.Mapping.AllManaged.SetEquals(Map().AllManaged));
         AssertRoles(settings.Mapping.ByRank[Rank.SpecialAgent], SpecialAgentRole);
-        AssertRoles(settings.Mapping.ByDivision[Division.Cid], CidRole);
+        AssertRoles(settings.Mapping.ByDivision[Division.Id], IdRole);
         AssertRoles(settings.Mapping.Resident, ResidentRole);
         AssertRoles(settings.Mapping.Base, BaseRole);
     }
@@ -985,7 +985,7 @@ public class DiscordRoleSyncServiceTests
             .Select(s => s.Value).SingleAsync();
 
         Assert.Contains("\"SpecialAgent\"", stored);
-        Assert.Contains("\"Cid\"", stored);
+        Assert.Contains("\"Id\"", stored);
         Assert.DoesNotContain("AllManaged", stored);
     }
 
@@ -1024,7 +1024,7 @@ public class DiscordRoleSyncServiceTests
                     [Rank.SpecialAgentInCharge] = [hrtLeading, hrtLeading],
                     [Rank.Trainee] = [Role(11)],
                 },
-                [Division.Cid] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.Director] = [Role(12)] },
+                [Division.Id] = new Dictionary<Rank, IReadOnlyList<string>> { [Rank.Director] = [Role(12)] },
             },
         };
 

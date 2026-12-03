@@ -94,7 +94,9 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     /// Wanted additions that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
     /// Empty this once master carries them.
     /// </summary>
-    private const string HiddenSinceMaster = "";
+    private const string HiddenSinceMaster =
+        ".d-sm-flex.mr-3 > .mud-typography-caption, .mud-typography-h4 + .mud-typography-body1.mud-text-secondary"
+        + " { display: none !important; }";
 
     private async Task<Shot> ShootAsync(string baseUrl, Target target, DateTime now)
     {

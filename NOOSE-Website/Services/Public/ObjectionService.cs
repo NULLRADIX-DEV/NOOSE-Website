@@ -468,7 +468,7 @@ public class ObjectionService(
         try
         {
             var recipients = await db.Users.OnlySelectable()
-                .Where(u => u.IsAdmin || u.Rank >= Rank.SectionChief)
+                .Where(u => u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
                 .Select(u => u.Id)
                 .ToListAsync(cancellationToken);
             await notifications.NotifyManyAsync(recipients, NotificationType.PublicObjectionReceived,

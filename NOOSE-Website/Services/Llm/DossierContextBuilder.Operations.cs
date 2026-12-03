@@ -247,7 +247,7 @@ public static partial class DossierContextBuilder
         var sb = new StringBuilder();
         sb.AppendLine("Personalakte");
         Line(sb, "Codename", a.Codename);
-        // RealNameScope keeps trainees, partners, supervision and HRT/CTD below leadership out
+        // scoped real name
         if (realName is not null)
         {
             Line(sb, "Klarname", realName);

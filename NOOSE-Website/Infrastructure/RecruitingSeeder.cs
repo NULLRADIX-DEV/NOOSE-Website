@@ -148,7 +148,7 @@ public static class RecruitingSeeder
 
     private static string Head(string subtitle)
         => "<p><strong>Federal Investigation Bureau</strong><br>" +
-           $"{subtitle}<br>Abteilung: Criminal Investigation Division<br>Sicherheitsfreigabe: 6</p>";
+           $"{subtitle}<br>Abteilung: Investigation Division<br>Sicherheitsfreigabe: 6</p>";
 
     private static string SecurityClause()
         => "<p>Mit diesem Schreiben sind Sie temporär autorisiert, das ausgewiesene militärische Sperrgebiet zum Zweck " +

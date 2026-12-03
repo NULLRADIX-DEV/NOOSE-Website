@@ -45,6 +45,10 @@ public class Agent : IdentityUser
     [Column("Abteilung")]
     public Division? Division { get; set; }
 
+    /// <summary>Department from Special Agent up, independent of the division.</summary>
+    [Column("Department")]
+    public Department? Department { get; set; }
+
     /// <summary>Written from the division (HRT below the Board) so the flag and its claim stay readable.</summary>
     [Column("IstTRU")]
     public bool IsTRU { get; set; }

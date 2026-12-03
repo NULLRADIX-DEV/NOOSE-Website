@@ -4,7 +4,7 @@
      style="width:100%;height:auto;max-width:640px;">
     <title id="vsLevelsTitle">Die vier Stufen einer Verschlusssache</title>
     <desc id="vsLevelsDesc">
-        Offen für alle internen Agenten, Führung ab Section Chief, HRT nur für die Abteilung HRT,
+        Offen für alle internen Agenten, Führung ab Deputy Section Chief, HRT nur für die Division HRT,
         Administration nur mit dem Kennzeichen Administration Division. Partnerkonten sehen keine Stufe.
     </desc>
 
@@ -12,8 +12,8 @@
         var levels = new[]
         {
             ("Offen", "Jeder interne Agent", "100 %"),
-            ("Führung", "Ab Section Chief, dazu Admins", "ab Rang 5"),
-            ("HRT", "Nur Konten der Abteilung HRT", "Abteilung"),
+            ("Führung", $"Ab {RankDisplay.DefaultName(RankRules.LeadershipFloor)}, dazu Admins", $"ab Rang {(int)RankRules.LeadershipFloor}"),
+            ("HRT", "Nur Konten der Division HRT", "Division"),
             ("Administration", "Nur Konten der Administration Division", "Kennzeichen"),
         };
     }

@@ -152,7 +152,7 @@ public partial class DemoDataService
             [
                 (SlideLayout.Title, "Personalplanung", "<p>Führungsrunde</p>", null),
                 (SlideLayout.TitleText, "Bedarf",
-                    "<table><tbody><tr><td><p><strong>CID</strong></p></td><td><p>+3</p></td></tr><tr><td><p><strong>CTD</strong></p></td><td><p>+2</p></td></tr>"
+                    "<table><tbody><tr><td><p><strong>ID</strong></p></td><td><p>+5</p></td></tr>"
                     + "<tr><td><p><strong>HRT</strong></p></td><td><p>+1</p></td></tr></tbody></table>", null),
             ]),
         ];
@@ -238,9 +238,9 @@ public partial class DemoDataService
         {
             (string Agent, Division From, Division To, TransferRequestStatus Status, int DaysAgo, string Reason, string? Decision)[] transfers =
             [
-                (Eule, Division.Ctd, Division.Cid, TransferRequestStatus.Open, 3,
-                    "Ich möchte meine Erfahrung aus den Finanzermittlungen in der CID einbringen.", null),
-                (Dachs, Division.Hrt, Division.Cid, TransferRequestStatus.Refused, 30,
+                (Eule, Division.Id, Division.Hrt, TransferRequestStatus.Open, 3,
+                    "Ich möchte meine Einsatzerfahrung im HRT einbringen.", null),
+                (Dachs, Division.Hrt, Division.Id, TransferRequestStatus.Refused, 30,
                     "Wunsch nach mehr Ermittlungsarbeit.", "Abgelehnt, das HRT ist mit drei Agenten unterbesetzt. In drei Monaten erneut prüfen."),
             ];
             foreach (var (agent, from, to, status, daysAgo, reason, decision) in transfers)
@@ -270,12 +270,12 @@ public partial class DemoDataService
                 AgentId = Moewe,
                 Reason = ServiceReferenceReason.Leaving,
                 Grade = EvaluationGrade.Good,
-                TextHtml = "<p>Herr Fielding war sieben Monate als Special Agent in der CID tätig. Er arbeitete zuverlässig und gründlich, "
+                TextHtml = "<p>Herr Fielding war sieben Monate als Special Agent in der ID tätig. Er arbeitete zuverlässig und gründlich, "
                     + "seine Berichte waren stets vollständig.</p><p>Er verlässt das FIB auf eigenen Wunsch. Wir wünschen ihm für seinen weiteren Weg alles Gute.</p>",
                 IssuedOn = DateTime.UtcNow.Date.AddDays(-37),
                 IssuedByName = "Falke",
                 RankSnapshot = Rank.SpecialAgent,
-                DivisionSnapshot = Division.Cid,
+                DivisionSnapshot = Division.Id,
                 ServiceStart = DateTime.UtcNow.Date.AddDays(-230),
             };
             db.ServiceReferences.Add(reference);

@@ -123,7 +123,7 @@ public partial class DemoDataService
                 "Schulungsraum, FIB HQ", "Akten, Funk, Verschlusssachen. Bitte das Handbuch vorher lesen.",
                 AppointmentVisibilityLevel.Public, "Fuchs", [Fuchs, Specht, Reiher]),
             ("Personalgespräch Marder", AppointmentCategory.Meeting, AppointmentStatus.Postponed, 2, 16, 1, false,
-                "Büro Section Chief CID", "Nur für die Beteiligten.",
+                "Büro Section Chief ID", "Nur für die Beteiligten.",
                 AppointmentVisibilityLevel.Private, "Kranich", [Kranich, DemoIdentity.AgentId]),
             ("Vernehmung Zeuge Hafenarbeiter", AppointmentCategory.Meeting, AppointmentStatus.Planned, 3, 14, 2, false,
                 "Vernehmungsraum 2, FIB HQ", "Fuchs führt, Specht protokolliert.",
@@ -195,7 +195,7 @@ public partial class DemoDataService
                 "Bitte meldet bis Freitag, wie viele Agenten eure Abteilung zusätzlich braucht und für welche Aufgaben.",
                 false, AnnouncementAudience.FromRank, Rank.SectionChief, 4, null, "Greif", []),
             ("Willkommen an Specht und Reiher",
-                "Wir begrüßen zwei neue Trainees in der CID. Fuchs übernimmt die Einarbeitung, Fragen gern direkt an sie.",
+                "Wir begrüßen zwei neue Trainees in der ID. Fuchs übernimmt die Einarbeitung, Fragen gern direkt an sie.",
                 false, AnnouncementAudience.AllActive, null, 11, null, "Kranich", []),
             ("Neue Funkgeräte ab Montag",
                 "Ab Montag gibt die Asservatenkammer die neuen Funkgeräte aus. Bitte die alten Geräte bis Freitag zurückgeben, sonst wird ein Ersatz berechnet.",
@@ -410,7 +410,7 @@ public partial class DemoDataService
                 "<ul data-checked=\"false\"><li>Durchsuchungsbeschluss liegt vor</li><li>Absperrung mit dem LSPD abgestimmt</li>"
                 + "<li>Rettungsdienst in Bereitschaft</li><li>Funkkanal und Rufnamen vergeben</li></ul>"),
             ("Funkrufnamen und Kanäle", "Organisation", false, false, null, 60, "Kranich",
-                "<p>CID ruft mit <strong>Adler</strong>, CTD mit <strong>Falke</strong>, HRT mit <strong>Wolf</strong> plus Nummer.</p>"
+                "<p>ID ruft mit <strong>Adler</strong>, HRT mit <strong>Wolf</strong> plus Nummer.</p>"
                 + "<p>Einsätze laufen auf dem Einsatzkanal, Lagemeldungen auf dem Leitkanal.</p>"),
             ("Lagebild Kartelle (vertraulich)", "Lagebilder", false, true, null, 14, "Kranich",
                 "<p>Das Cartel Madrazo und die Sinaloa Connection teilen sich seit dem Sommer die Route über Paleto Bay.</p>"
@@ -477,7 +477,7 @@ public partial class DemoDataService
             (NotificationType.Followup, "Wiedervorlage fällig: Vinnie Moretti",
                 people.GetValueOrDefault("Vinnie Moretti") is { } vm ? $"/personen/{vm.Id}" : null, 10, false),
             (NotificationType.ParliamentInquiryReceived, "Neue Parlamentsanfrage: Personalstärke des FIB", "/administration", 26, true),
-            (NotificationType.TransferRequested, "Versetzungsantrag: Eule möchte in die CID", "/administration", 70, true),
+            (NotificationType.TransferRequested, "Versetzungsantrag: Eule möchte in die HRT", "/administration", 70, true),
             (NotificationType.Announcement, "Neue Funkgeräte ab Montag", "/brett", 140, true),
         ];
         var known = (await db.Notifications.Where(n => n.RecipientId == DemoIdentity.AgentId).Select(n => n.Title).ToListAsync(ct))

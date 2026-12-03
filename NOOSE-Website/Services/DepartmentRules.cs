@@ -1,43 +1,47 @@
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Who may carry the Administration Division flag. Sole source for the guard and for the switches that mirror it.</summary>
-/// <remarks>
-/// Any ranked agent may join the Administration Division, Trainee included (owner's call, 16.11.2026). The
-/// rule is about the target agent's rank, not about the acting one, so it
-/// does not belong in <see cref="Permission"/> - and it lives here rather than inline in the service because the
-/// admin switches have to disable on exactly the same predicate. A switch that stays enabled while the service
-/// refuses hands the operator a dialog that fails on save.
-/// </remarks>
+/// <summary>Department membership from Special Agent up, shared by guards and pickers.</summary>
+/// <remarks>Legacy agents stay pending until someone sets a department.</remarks>
 public static class DepartmentRules
 {
-    /// <summary>Lowest rank that may hold the flag.</summary>
-    public const Rank MinimumRank = Rank.Trainee;
+    /// <summary>Lowest rank with a department.</summary>
+    public const Rank MinimumRank = Rank.SpecialAgent;
 
-    /// <summary>Flag name with article, as guard and hints write it.</summary>
-    public const string Name = "Die Administration Division";
+    /// <summary>Chip text for an agent still missing a department.</summary>
+    public const string PendingLabel = "Department offen";
 
-    /// <summary>Column header and switch label.</summary>
-    public const string ColumnLabel = "Administration";
+    /// <summary>Message of <see cref="RequireForRank"/>.</summary>
+    public const string RequiredMessage = "Ab Special Agent muss ein Department gewählt werden.";
 
-    /// <summary>True when that rank may carry the department flag. A rankless account never may.</summary>
+    /// <summary>True when the rank belongs to a department.</summary>
     public static bool MayHold(Rank? rank) => rank is { } r && r >= MinimumRank;
 
-    /// <summary>Why a rank cannot carry the flag; the guard throws it, the switches show it.</summary>
-    public static string HoldHint(string department)
-        => $"{department} gibt es nur für freigegebene Agenten mit Dienstgrad.";
+    /// <summary>Department the rank may hold, null below Special Agent.</summary>
+    public static Department? Normalize(Rank? rank, Department? requested)
+        => MayHold(rank) ? requested : null;
 
-    /// <summary>Tooltip of a switch that <see cref="MayHold"/> keeps off.</summary>
-    public static string Hint => HoldHint(Name);
+    /// <summary>True for an active internal agent still missing a department.</summary>
+    public static bool IsPending(Agent agent)
+        => agent.PartnerAgency is null && agent.Status == AgentStatus.Active
+           && MayHold(agent.Rank) && agent.Department is null;
 
-    /// <summary>Guard for a write that switches the department flag on.</summary>
-    /// <remarks>Clearing is always allowed - a demoted account must not stay stuck with a flag it may not hold.</remarks>
-    public static void RequireMayHold(Rank? rank, string department)
+    /// <summary>True when a rank write lifts an agent to a department rank.</summary>
+    public static bool IsEntry(Rank? before, Rank? after) => !MayHold(before) && MayHold(after);
+
+    /// <summary>Guard for a department rank without any department.</summary>
+    /// <remarks>Callers gate it with <see cref="IsEntry"/>.</remarks>
+    public static void RequireForRank(Rank? newRank, Department? stored, Department? requested)
     {
-        if (!MayHold(rank))
+        if (MayHold(newRank) && stored is null && requested is null)
         {
-            throw new InvalidOperationException(HoldHint(department));
+            throw new InvalidOperationException(RequiredMessage);
         }
     }
+
+    /// <summary>Short label for audit lines and chips.</summary>
+    public static string Label(Department? department)
+        => department is { } d ? DepartmentDisplay.Short(d) : "—";
 }

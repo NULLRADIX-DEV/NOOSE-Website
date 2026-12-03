@@ -26,7 +26,7 @@ public interface IPersonnelFileService
     Task EvaluationDeleteAsync(string evaluationId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<List<AgentPromotionRequest>> GetPromotionRequestsAsync(string agentId, CancellationToken cancellationToken = default);
-    /// <summary>Open promotion requests the actor may decide (for the inbox): a Section Chief sees the own division, the Board and admins all, everyone else none.</summary>
+    /// <summary>Open promotion requests the actor may decide, for the inbox.</summary>
     Task<List<AgentPromotionRequest>> GetOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     /// <summary>Count of <see cref="GetOpenPromotionRequestsAsync"/>; the badge and the dashboard read this, so they never disagree with the list.</summary>
     Task<int> CountOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);

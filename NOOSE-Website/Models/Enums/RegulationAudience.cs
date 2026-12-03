@@ -7,9 +7,9 @@ public enum RegulationAudience
     Bureau = 0,
     /// <summary>Carriers of the Administration Division flag, across the divisions and the Board.</summary>
     Administration = 1,
-    /// <summary>Seated in the CID; the Board is its own seat.</summary>
-    Cid = 2,
-    /// <summary>Seated in the CTD.</summary>
+    /// <summary>Seated in the ID.</summary>
+    Id = 2,
+    /// <summary>Legacy CTD audience, read as the ID.</summary>
     Ctd = 3,
     /// <summary>Seated in the HRT.</summary>
     Hrt = 4,
@@ -22,14 +22,13 @@ public static class RegulationAudienceDisplay
     public static readonly IReadOnlyList<RegulationAudience> All =
     [
         RegulationAudience.Bureau, RegulationAudience.Administration,
-        RegulationAudience.Cid, RegulationAudience.Ctd, RegulationAudience.Hrt,
+        RegulationAudience.Id, RegulationAudience.Hrt,
     ];
 
     /// <summary>The division behind a division audience; null for the bureau and the Administration Division.</summary>
     public static Division? DivisionOf(RegulationAudience audience) => audience switch
     {
-        RegulationAudience.Cid => Division.Cid,
-        RegulationAudience.Ctd => Division.Ctd,
+        RegulationAudience.Id or RegulationAudience.Ctd => Division.Id,
         RegulationAudience.Hrt => Division.Hrt,
         _ => null,
     };
@@ -37,8 +36,7 @@ public static class RegulationAudienceDisplay
     /// <summary>The division audience of a home division.</summary>
     public static RegulationAudience Of(Division division) => division switch
     {
-        Division.Cid => RegulationAudience.Cid,
-        Division.Ctd => RegulationAudience.Ctd,
+        Division.Id or Division.Ctd => RegulationAudience.Id,
         Division.Hrt => RegulationAudience.Hrt,
         _ => throw new ArgumentOutOfRangeException(nameof(division)),
     };

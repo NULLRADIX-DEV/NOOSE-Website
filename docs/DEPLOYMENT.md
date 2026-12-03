@@ -34,7 +34,7 @@ Der Server prüft vor dem Umschalten alles und lässt bei einem Startfehler das 
 
 Während des Umschaltens sehen eingeloggte Nutzer kurz das Reconnect-Modal, und `/_blazor/negotiate` antwortet mit 502. Das ist erwartet und dauert etwa 10 bis 25 Sekunden, bei Releases mit großen Migrationen länger.
 
-Für einen Rollback startest du denselben Workflow mit dem Häkchen „rollback“. Er macht EF-Migrationen nicht rückgängig. Dafür gibt es die Sicherung vor jedem Wechsel, die der Admin auf dem Server zurückspielen kann. Auf `fib` rollst du nie einen Commit aus der Zeit vor der Umstellung aus: Er kennt die Dienstgrade 7 und 8 nicht und liest die umgeschriebenen Daten nur teilweise.
+Für einen Rollback startest du denselben Workflow mit dem Häkchen „rollback“. Er macht EF-Migrationen nicht rückgängig. Dafür gibt es die Sicherung vor jedem Wechsel, die der Admin auf dem Server zurückspielen kann. Auf `fib` rollst du nie einen Commit aus der Zeit vor der Umstellung aus: Er kennt die Dienstgrade 7 und 8 nicht und liest die umgeschriebenen Daten nur teilweise. Dasselbe gilt für einen Commit aus der Zeit vor den Dienstgraden Assistant Special Agent in Charge und Deputy Section Chief: Er kennt die Werte 9 und 10 nicht.
 
 ## Konfiguration
 

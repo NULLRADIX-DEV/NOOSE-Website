@@ -11,7 +11,7 @@ public static class FirearmUseRules
     public const int MaxReasonLength = 1000;
 
     /// <summary>Lowest rank the bell reaches.</summary>
-    public const Rank NotifyFloor = Rank.SectionChief;
+    public const Rank NotifyFloor = RankRules.DepartmentLeadFloor;
 
     /// <summary>The report is trimmed; an empty or oversized one is refused with a message for the dialog.</summary>
     public static string CleanReason(string? reason)
@@ -38,7 +38,12 @@ public static class FirearmUseRules
         => actor.IsInternalAgent() && actor.MayWrite() && actor.IsLeadership()
            && !string.Equals(actor.GetAgentId(), ownerId, StringComparison.Ordinal);
 
-    /// <summary>Whether a recipient's unit hears about a report from an agent of <paramref name="reporterHome"/>: the Board always, a division only for its own members.</summary>
-    public static bool Notifies(OrgUnit recipient, Division? reporterHome)
-        => recipient.IsBoard || (reporterHome is not null && recipient.Home == reporterHome);
+    /// <summary>Whether a recipient hears about a report.</summary>
+    /// <remarks>Decides by unit, rank and department.</remarks>
+    public static bool Notifies(Rank? recipientRank, OrgUnit recipient, Department? recipientDepartment,
+        Division? reporterHome, Department? reporterDepartment)
+        => recipient.IsBoard
+           || (reporterHome is not null && recipient.Home == reporterHome && recipientRank >= RankRules.LeadershipFloor)
+           || (reporterDepartment is not null && recipientDepartment == reporterDepartment
+               && RankRules.IsDepartmentLead(recipientRank));
 }

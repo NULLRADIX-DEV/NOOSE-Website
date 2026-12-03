@@ -101,6 +101,11 @@ public static class DiscordRoleRules
                 desired.UnionWith(Lookup(ranks, unitRank));
             }
         }
+        // outside unit branch
+        if (agent.Department is { } department)
+        {
+            desired.UnionWith(Lookup(map.ByDepartment, department));
+        }
         if (agent.IsHRB)
         {
             desired.UnionWith(DiscordRoleMapping.Ids(map.Administration));
@@ -151,6 +156,10 @@ public static class DiscordRoleRules
                 var title = division == Division.Hrt && RankDisplay.HrtTitle(rank) is { } hrt ? hrt : RankDisplay.DefaultName(rank);
                 yield return ($"{DivisionDisplay.Short(division)} · {title}", ids);
             }
+        }
+        foreach (var (department, ids) in map.ByDepartment ?? new Dictionary<Department, IReadOnlyList<string>>())
+        {
+            yield return (DepartmentDisplay.Short(department), ids);
         }
         yield return ("Board", map.Board);
         yield return ("Administration", map.Administration);

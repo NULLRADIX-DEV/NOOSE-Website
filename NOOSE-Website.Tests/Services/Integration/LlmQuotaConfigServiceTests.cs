@@ -64,7 +64,9 @@ public sealed class LlmQuotaConfigServiceTests
 
         var config = await Build(ctx).GetAsync();
 
+        Assert.Equal(80_000L, config.For(Rank.AssistantSpecialAgentInCharge).BaseWeekly);
         Assert.Equal(80_000L, config.For(Rank.SpecialAgentInCharge).BaseWeekly);
+        Assert.Equal(95_000L, config.For(Rank.DeputySectionChief).BaseWeekly);
         Assert.Equal(95_000L, config.For(Rank.SectionChief).BaseWeekly);
         Assert.Equal(105_000L, config.For(Rank.AssistantDirector).BaseWeekly);
         Assert.Equal(120_000L, config.For(Rank.DeputyDirector).BaseWeekly);

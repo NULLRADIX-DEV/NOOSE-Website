@@ -31,7 +31,7 @@ public class AdministrationTests
         db.Users.Add(Seed.Agent(id, rank, configure: a =>
         {
             a.IsHRB = hrb;
-            a.Division = Division.Cid;
+            a.Division = Division.Id;
         }));
         db.SaveChanges();
     }
@@ -218,16 +218,16 @@ public class AdministrationTests
         var svc = new TransferService(ctx.Factory, agents, Substitute.For<INotificationService>(),
             NullLogger<TransferService>.Instance);
 
-        var id = await svc.RequestAsync(new TransferInput { AgentId = "agent", ToDivision = Division.Ctd, Reason = "Wechsel" },
+        var id = await svc.RequestAsync(new TransferInput { AgentId = "agent", ToDivision = Division.Hrt, Reason = "Wechsel" },
             Plain("agent"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.DecideAsync(id, true, null, false, Board()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.HearAsync(id, "angehört", Plain("agent")));
 
-        await svc.HearAsync(id, "Agent möchte in die CTD.", Hrb());
+        await svc.HearAsync(id, "Agent möchte in die HRT.", Hrb());
         await svc.DecideAsync(id, true, null, false, Board());
 
-        await agents.Received(1).DivisionSetAsync("agent", Division.Ctd, false, Arg.Any<ClaimsPrincipal>(), id);
+        await agents.Received(1).DivisionSetAsync("agent", Division.Hrt, false, Arg.Any<ClaimsPrincipal>(), id);
         var row = Assert.Single(await svc.GetRequestsAsync(Hrb()));
         Assert.Equal(TransferRequestStatus.Granted, row.Status);
     }
@@ -240,7 +240,7 @@ public class AdministrationTests
         var svc = new TransferService(ctx.Factory, Substitute.For<IAgentManagementService>(),
             Substitute.For<INotificationService>(), NullLogger<TransferService>.Instance);
 
-        var id = await svc.RequestAsync(new TransferInput { AgentId = "hrb", ToDivision = Division.Ctd, Reason = "Wechsel" }, Hrb());
+        var id = await svc.RequestAsync(new TransferInput { AgentId = "hrb", ToDivision = Division.Hrt, Reason = "Wechsel" }, Hrb());
 
         var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.HearAsync(id, "angehört", Hrb()));
         Assert.Contains("eigene", ex.Message);
@@ -269,7 +269,7 @@ public class AdministrationTests
             Substitute.For<INotificationService>(), NullLogger<TransferService>.Instance);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            svc.RequestAsync(new TransferInput { AgentId = "agent", ToDivision = Division.Ctd, Reason = "x" }, Plain("other")));
+            svc.RequestAsync(new TransferInput { AgentId = "agent", ToDivision = Division.Hrt, Reason = "x" }, Plain("other")));
     }
 
     // ---- parliament ----
@@ -332,6 +332,29 @@ public class AdministrationTests
         Assert.Equal(AdministrationChatState.None, await svc.GetReadStateAsync(Plain("outsider")));
         Assert.Empty(await svc.GetMessagesAsync(Plain("outsider")));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SendAsync("x", Plain("outsider")));
+    }
+
+    // ---- departments ----
+
+    [Fact]
+    public async Task Pending_departments_list_active_staff_from_special_agent_up_without_one()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(
+                Seed.Agent("pending", Rank.SpecialAgent),
+                Seed.Agent("placed", Rank.SpecialAgent, configure: a => a.Department = Department.Ciu),
+                Seed.Agent("trainee", Rank.Trainee),
+                Seed.Agent("blocked", Rank.SpecialAgent, AgentStatus.Blocked),
+                Seed.Agent("partner", Rank.SpecialAgent, configure: a => a.PartnerAgency = PartnerAgency.Parlament));
+            db.SaveChanges();
+        }
+
+        var rows = await Workspace(ctx).GetDepartmentPendingAsync(Hrb());
+
+        Assert.Equal(["pending"], rows.Select(r => r.Id));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Workspace(ctx).GetDepartmentPendingAsync(Plain("sa")));
     }
 
     // ---- decoration proposals ----
@@ -400,6 +423,8 @@ public class AdministrationTests
         Assert.False(await PresentationVisibility.IsVisibleAsync(db, "ssa", ViewerScope.From(Hrb())));
         Assert.False(await PresentationVisibility.IsVisibleAsync(db, "fe", ViewerScope.From(Plain("agent"))));
         Assert.True(await PresentationVisibility.MayTargetAsync(db, Hrb(), AnnouncementAudience.FromRank, null, Rank.SectionChief));
+        Assert.True(await PresentationVisibility.MayTargetAsync(db, Hrb(), AnnouncementAudience.FromRank, null, Rank.DeputySectionChief));
+        Assert.False(await PresentationVisibility.MayTargetAsync(db, Hrb(), AnnouncementAudience.FromRank, null, Rank.AssistantSpecialAgentInCharge));
         Assert.False(await PresentationVisibility.MayTargetAsync(db, Hrb(), AnnouncementAudience.FromRank, null, Rank.SeniorSpecialAgent));
         Assert.False(await PresentationVisibility.MayTargetAsync(db, Plain("agent"), AnnouncementAudience.FromRank, null, Rank.SectionChief));
     }
@@ -409,13 +434,13 @@ public class AdministrationTests
     {
         var rows = new[]
         {
-            new SearchRow("abc123", "Falcon", "CID"),
+            new SearchRow("abc123", "Falcon", "ID"),
             new SearchRow("falcon-id", "Raven", "HRT"),
         };
 
         Assert.Equal(["Falcon"], AdministrationListFilter.Apply(rows, "falc").Select(r => r.Name));
         Assert.Equal(["Raven"], AdministrationListFilter.Apply(rows, "raven hrt").Select(r => r.Name));
-        Assert.Empty(AdministrationListFilter.Apply(rows, "raven cid"));
+        Assert.Empty(AdministrationListFilter.Apply(rows, "raven id"));
         Assert.Equal(2, AdministrationListFilter.Apply(rows, "  ").Count());
     }
 

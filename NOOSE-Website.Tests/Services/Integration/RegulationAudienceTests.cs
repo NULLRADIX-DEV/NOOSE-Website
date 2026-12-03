@@ -79,14 +79,14 @@ public sealed class RegulationAudienceTests
             seed.RegulationParagraphs.AddRange(
                 ParagraphRow("bureau", "s1"),
                 ParagraphRow("admin", "s1", audience: RegulationAudience.Administration),
-                ParagraphRow("cid", "s1", audience: RegulationAudience.Cid));
+                ParagraphRow("unit", "s1", audience: RegulationAudience.Id));
             await seed.SaveChangesAsync();
         }
 
         await using var db = ctx.NewContext();
         Assert.Equal(["plain"], await AgentIdsAsync(RegulationDebt.Audience(db), "bureau"));
         Assert.Empty(await AgentIdsAsync(RegulationDebt.Audience(db), "admin"));
-        Assert.Equal(["plain"], await AgentIdsAsync(RegulationDebt.Audience(db), "cid"));
+        Assert.Equal(["plain"], await AgentIdsAsync(RegulationDebt.Audience(db), "unit"));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class RegulationAudienceTests
             Plain("trainee"),
             ClaimsPrincipalBuilder.Agent("tru").WithRank(Rank.SpecialAgent).AsTru().AsDivision(Division.Hrt).Build(),
             ClaimsPrincipalBuilder.Agent("hrb").WithRank(Rank.SpecialAgent).AsHrb().Build(),
-            Chief("chief", Division.Ctd),
+            Chief("chief", Division.Id),
             Supervision(),
         ];
 
@@ -161,7 +161,7 @@ public sealed class RegulationAudienceTests
         {
             var scope = ViewerScope.From(reader);
             // no classification: the audience decides only who owes, never who reads
-            Assert.Equal(6, await db.RegulationParagraphs.OnlyVisible(db, scope).CountAsync());
+            Assert.Equal(RegulationAudienceDisplay.All.Count + 1, await db.RegulationParagraphs.OnlyVisible(db, scope).CountAsync());
             Assert.True(await RegulationVisibility.IsVisibleAsync(db, "p-Hrt", scope));
             Assert.True(await Visibility.IsRecordVisibleAsync(db, nameof(RegulationParagraph), "p-Administration", scope));
         }

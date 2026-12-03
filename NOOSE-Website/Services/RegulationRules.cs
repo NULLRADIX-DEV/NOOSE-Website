@@ -86,14 +86,14 @@ public static class RegulationRules
         // team leads stay invisible
         => actor.MayWrite() && actor.IsInternalAgent() && !actor.IsTeamLead() && actor.IsLeadership();
 
-    /// <summary>Fine gate of a paragraph: Board and admin every one, a Section Chief only the audience of the own unit.</summary>
+    /// <summary>Fine gate of a paragraph by audience.</summary>
     public static bool MayEditParagraph(RegulationStanding actor, RegulationAudience audience)
     {
         if (actor.SeesAll)
         {
             return true;
         }
-        if (actor.ActorRank != Rank.SectionChief)
+        if (!RankRules.IsDivisionLead(actor.ActorRank))
         {
             return false;
         }
@@ -116,7 +116,7 @@ public static class RegulationRules
     public static string EditRefusal(RegulationAudience audience)
         => audience == RegulationAudience.Bureau
             ? "Absätze für das ganze FIB ändern nur das Board und Admins."
-            : $"Absätze für {RegulationAudienceDisplay.Label(audience)} ändern das Board, Admins und der Section Chief dieser Einheit.";
+            : $"Absätze für {RegulationAudienceDisplay.Label(audience)} ändern das Board, Admins und der Section Chief oder Deputy Section Chief dieser Einheit.";
 
     /// <summary>May see the quota and the list of who is missing: leadership and supervision, never a partner.</summary>
     public static bool MaySeeQuota(ClaimsPrincipal actor)

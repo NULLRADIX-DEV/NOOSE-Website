@@ -25,7 +25,7 @@ public static class DivisionRules
     /// <summary>First rank on the Board.</summary>
     public const Rank BoardFloor = Rank.AssistantDirector;
 
-    /// <summary>Lowest rank in the HRT; CID and CTD take every rank.</summary>
+    /// <summary>Lowest rank in the HRT.</summary>
     public const Rank HrtMinimumRank = Rank.SpecialAgent;
 
     public static bool IsBoard(Rank? rank) => rank is { } r && r >= BoardFloor;
@@ -40,18 +40,18 @@ public static class DivisionRules
         {
             return default;
         }
-        return new OrgUnit(Normalize(rank, stored ?? (isTru ? Division.Hrt : Division.Cid)), IsBoard(rank));
+        return new OrgUnit(Normalize(rank, stored ?? (isTru ? Division.Hrt : Division.Id)), IsBoard(rank));
     }
 
-    /// <summary>Home division a rank may hold; none without a rank, CID by default or when the HRT is out of reach.</summary>
+    /// <summary>Home division a rank may hold, falling back to the ID.</summary>
     public static Division? Normalize(Rank? rank, Division? requested)
     {
         if (rank is null)
         {
             return null;
         }
-        var division = requested ?? Division.Cid;
-        return division == Division.Hrt && rank < HrtMinimumRank ? Division.Cid : division;
+        var division = requested ?? Division.Id;
+        return division == Division.Ctd || (division == Division.Hrt && rank < HrtMinimumRank) ? Division.Id : division;
     }
 
     /// <summary>Rank title as the house sees it, HRT title included; internal display only.</summary>
@@ -69,15 +69,16 @@ public static class DivisionRules
         agent.IsTRU = IsTru(agent.Rank, agent.Division);
     }
 
-    /// <summary>Leave the divisions (partner).</summary>
+    /// <summary>Leave the divisions and the departments as a partner.</summary>
     public static void Clear(Agent agent)
     {
         agent.Division = null;
         agent.IsTRU = false;
+        agent.Department = null;
     }
 
     public static bool MayHold(Division division, Rank? rank)
-        => rank is { } r && (division != Division.Hrt || r >= HrtMinimumRank);
+        => rank is { } r && division != Division.Ctd && (division != Division.Hrt || r >= HrtMinimumRank);
 
     public static void RequireMayHold(Division division, Rank? rank)
     {
@@ -91,7 +92,9 @@ public static class DivisionRules
     public static string HoldHint(Division division, Rank? rank)
         => rank is null
             ? "Nur interne Konten mit Dienstgrad gehören einer Abteilung an."
-            : $"{Capital(DivisionDisplay.WithArticle(division))} ist erst ab dem Dienstgrad {RankDisplay.DefaultName(HrtMinimumRank)} möglich.";
+            : division == Division.Ctd
+                ? "Die Counterterrorism Division ist aufgelöst."
+                : $"{Capital(DivisionDisplay.WithArticle(division))} ist erst ab dem Dienstgrad {RankDisplay.DefaultName(HrtMinimumRank)} möglich.";
 
     /// <summary>Picker tooltip: why a division is out of reach for the rank; null when all are open.</summary>
     public static string? PickerHint(Rank? rank)

@@ -30,23 +30,15 @@
                                      CoerceValue="true" Clearable="true" MaxLength="300"
                                      HelperText="Freie Eingabe legt eine neue Kategorie an" />
                     <MudGrid>
-                        <MudItem xs="12" md="4">
-                            <MudSelect T="Rank" @bind-Value="_editing.MinimumRank" Label="Ab Dienstgrad – CID" Variant="Variant.Outlined">
+                        <MudItem xs="12" md="6">
+                            <MudSelect T="Rank" @bind-Value="_editing.MinimumRank" Label="Ab Dienstgrad – ID" Variant="Variant.Outlined">
                                 @foreach (var rank in RankDisplay.All)
                                 {
                                     <MudSelectItem T="Rank" Value="@rank">@RankDisplay.Name(rank)</MudSelectItem>
                                 }
                             </MudSelect>
                         </MudItem>
-                        <MudItem xs="12" md="4">
-                            <MudSelect T="Rank" @bind-Value="CtdRank" Label="Ab Dienstgrad – CTD" Variant="Variant.Outlined">
-                                @foreach (var rank in RankDisplay.All)
-                                {
-                                    <MudSelectItem T="Rank" Value="@rank">@RankDisplay.Name(rank, Division.Ctd)</MudSelectItem>
-                                }
-                            </MudSelect>
-                        </MudItem>
-                        <MudItem xs="12" md="4">
+                        <MudItem xs="12" md="6">
                             <MudSelect T="Rank" @bind-Value="HrtRank" Label="Ab Dienstgrad – HRT" Variant="Variant.Outlined">
                                 @foreach (var rank in RankDisplay.All.Where(r => DivisionRules.MayHold(Division.Hrt, r)))
                                 {
@@ -177,13 +169,6 @@
     private ElementReference _editorAnchor;
     private bool _scrollToEditor;
 
-    // empty shows the CID value
-    private Rank CtdRank
-    {
-        get => _editing?.MinimumRankCtd ?? _editing?.MinimumRank ?? Rank.Trainee;
-        set { if (_editing is not null) { _editing.MinimumRankCtd = value; } }
-    }
-
     private Rank HrtRank
     {
         get
@@ -268,7 +253,6 @@
                 UnitPrice = item.UnitPrice,
                 SubsidyPercent = item.SubsidyPercent,
                 MinimumRank = item.MinimumRank,
-                MinimumRankCtd = FinancingItemRanks.For(item, Division.Ctd),
                 MinimumRankHrt = FinancingItemRanks.For(item, Division.Hrt),
                 MaxQuantity = item.MaxQuantity,
                 IsActive = item.IsActive,

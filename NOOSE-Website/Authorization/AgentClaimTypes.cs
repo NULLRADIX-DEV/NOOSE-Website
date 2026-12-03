@@ -7,6 +7,7 @@ public static class AgentClaimTypes
     public const string Status = "noose:status";
     public const string IsTRU = "noose:tru";
     public const string Division = "noose:abteilung";
+    public const string Department = "noose:department";
     public const string IsHRB = "noose:hrb";
     public const string IsAdmin = "noose:admin";
     public const string IsBootstrap = "noose:bootstrap";

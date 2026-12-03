@@ -77,6 +77,23 @@ public sealed class CaptureCommandsAlarmTests
         Assert.Contains("1 Minute ", CardText(reply));
     }
 
+    /// <summary>Cached commands may still send the dissolved choices.</summary>
+    [Theory]
+    [InlineData("Id", Division.Id)]
+    [InlineData("Cid", Division.Id)]
+    [InlineData("Ctd", Division.Id)]
+    [InlineData("Hrt", Division.Hrt)]
+    public async Task Abteilung_ChoiceReachesTheAlarmAsADivision(string choice, Division expected)
+    {
+        var (commands, alarms, ctx) = Build(30);
+        using var _ = ctx;
+
+        await commands.AlarmAsync(Call(("lage", "Geiselnahme"), ("abteilung", choice)));
+
+        await alarms.Received(1).TriggerAsync(Arg.Is<EmergencyAlarmInput>(i => i.Target == expected),
+            Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+    }
+
     private static string CardText(BotReply reply)
         => string.Concat(reply.Components.OfType<NetCord.Rest.ComponentContainerProperties>()
             .SelectMany(c => c.Components).OfType<NetCord.Rest.TextDisplayProperties>().Select(t => t.Content));

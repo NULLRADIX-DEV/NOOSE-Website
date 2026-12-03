@@ -90,6 +90,8 @@ public class EmergencyAlarmRulesTests
     public void NeedsReason_OnlyBelowLeadership()
     {
         Assert.False(EmergencyAlarmRules.NeedsReason(Agent("sc", Rank.SectionChief)));
+        Assert.False(EmergencyAlarmRules.NeedsReason(Agent("dsc", Rank.DeputySectionChief)));
+        Assert.True(EmergencyAlarmRules.NeedsReason(Agent("asac", Rank.AssistantSpecialAgentInCharge)));
         Assert.False(EmergencyAlarmRules.NeedsReason(ClaimsPrincipalBuilder.Agent("adm").WithRank(Rank.SpecialAgent).AsAdmin().Build()));
         Assert.True(EmergencyAlarmRules.NeedsReason(Agent("sac", Rank.SpecialAgentInCharge)));
         Assert.True(EmergencyAlarmRules.NeedsReason(Junior()));

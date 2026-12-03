@@ -118,10 +118,10 @@ public sealed class FinancingCatalogServiceTests
         await svc.CreateAsync(Input("Für alle", min: Rank.Trainee), Leader());
         await svc.CreateAsync(Input("Nur Führung", min: Rank.SpecialAgentInCharge), Leader());
 
-        var forSpecial = await svc.GetActiveForAsync(Rank.SpecialAgent, Division.Cid);
+        var forSpecial = await svc.GetActiveForAsync(Rank.SpecialAgent, Division.Id);
         Assert.Equal(new[] { "Für alle" }, forSpecial.Select(i => i.Name).ToArray());
 
-        var forDirector = await svc.GetActiveForAsync(Rank.Director, Division.Cid);
+        var forDirector = await svc.GetActiveForAsync(Rank.Director, Division.Id);
         Assert.Equal(2, forDirector.Count);
     }
 
@@ -135,8 +135,8 @@ public sealed class FinancingCatalogServiceTests
         await svc.CreateAsync(input, Leader());
 
         Assert.Single(await svc.GetActiveForAsync(Rank.SpecialAgent, Division.Hrt));
-        Assert.Empty(await svc.GetActiveForAsync(Rank.SpecialAgent, Division.Cid));
-        // empty CTD follows CID
+        Assert.Empty(await svc.GetActiveForAsync(Rank.SpecialAgent, Division.Id));
+        // CTD reads base
         Assert.Empty(await svc.GetActiveForAsync(Rank.SectionChief, Division.Ctd));
         Assert.Single(await svc.GetActiveForAsync(Rank.AssistantDirector, Division.Ctd));
         // no division: base value
@@ -148,14 +148,16 @@ public sealed class FinancingCatalogServiceTests
     {
         using var ctx = new SqliteTestContext();
         var svc = Build(ctx);
-        var input = Input("Messer", min: Rank.SpecialAgent);
-        input.MinimumRankCtd = Rank.SpecialAgent;
-        input.MinimumRankHrt = Rank.SeniorSpecialAgent;
+        var same = Input("Messer", min: Rank.SpecialAgent);
+        same.MinimumRankHrt = Rank.SpecialAgent;
+        var other = Input("Dolch", min: Rank.SpecialAgent);
+        other.MinimumRankHrt = Rank.SeniorSpecialAgent;
 
-        var created = await svc.CreateAsync(input, Leader());
+        var created = await svc.CreateAsync(same, Leader());
+        var different = await svc.CreateAsync(other, Leader());
 
-        Assert.Null(created.MinimumRankCtd);
-        Assert.Equal(Rank.SeniorSpecialAgent, created.MinimumRankHrt);
+        Assert.Null(created.MinimumRankHrt);
+        Assert.Equal(Rank.SeniorSpecialAgent, different.MinimumRankHrt);
     }
 
     [Fact]
@@ -165,7 +167,7 @@ public sealed class FinancingCatalogServiceTests
         var svc = Build(ctx);
         await svc.CreateAsync(Input("Für alle"), Leader());
 
-        Assert.Empty(await svc.GetActiveForAsync(null, Division.Cid));
+        Assert.Empty(await svc.GetActiveForAsync(null, Division.Id));
     }
 
     [Fact]

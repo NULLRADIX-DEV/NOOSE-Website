@@ -101,7 +101,6 @@ public class FinancingCatalogService(
         item.SubsidyPercent = input.SubsidyPercent;
         item.MinimumRank = input.MinimumRank;
         // same as base: stored empty
-        item.MinimumRankCtd = input.MinimumRankCtd == input.MinimumRank ? null : input.MinimumRankCtd;
         item.MinimumRankHrt = input.MinimumRankHrt == input.MinimumRank ? null : input.MinimumRankHrt;
         item.MaxQuantity = input.MaxQuantity;
         item.IsActive = input.IsActive;

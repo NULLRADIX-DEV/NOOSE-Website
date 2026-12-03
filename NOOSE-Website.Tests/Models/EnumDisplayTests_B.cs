@@ -385,7 +385,7 @@ public class EnumDisplayTests_B
     [Theory]
     [InlineData(TaskforceRole.Member, "Mitglied")]
     [InlineData(TaskforceRole.LeadInvestigator, "Chefermittler")]
-    [InlineData(TaskforceRole.CidLead, "CID-Lead")]
+    [InlineData(TaskforceRole.IdLead, "ID-Lead")]
     [InlineData(TaskforceRole.TruLead, "HRT-Lead")]
     public void TaskforceRoleName_definedValue_mapsToLabel(TaskforceRole role, string expected)
         => Assert.Equal(expected, TaskforceRoleDisplay.Name(role));
@@ -397,7 +397,7 @@ public class EnumDisplayTests_B
     [Theory]
     [InlineData(TaskforceRole.Member, false)]
     [InlineData(TaskforceRole.LeadInvestigator, true)]
-    [InlineData(TaskforceRole.CidLead, true)]
+    [InlineData(TaskforceRole.IdLead, true)]
     [InlineData(TaskforceRole.TruLead, true)]
     public void TaskforceRoleIsLead_nonMemberRolesAreLeads(TaskforceRole role, bool expected)
         => Assert.Equal(expected, TaskforceRoleDisplay.IsLead(role));
@@ -405,7 +405,7 @@ public class EnumDisplayTests_B
     [Fact]
     public void TaskforceRoleAll_containsAllInDeclarationOrder()
         => Assert.Equal(
-            new[] { TaskforceRole.Member, TaskforceRole.LeadInvestigator, TaskforceRole.CidLead, TaskforceRole.TruLead },
+            new[] { TaskforceRole.Member, TaskforceRole.LeadInvestigator, TaskforceRole.IdLead, TaskforceRole.TruLead },
             TaskforceRoleDisplay.All);
 
     // ---------------------------------------------------------------------
@@ -548,7 +548,9 @@ public class EnumDisplayTests_B
     [InlineData(Rank.Trainee, "Trainee")]
     [InlineData(Rank.SpecialAgent, "Special Agent")]
     [InlineData(Rank.SeniorSpecialAgent, "Senior Special Agent")]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, "Assistant Special Agent in Charge")]
     [InlineData(Rank.SpecialAgentInCharge, "Special Agent in Charge")]
+    [InlineData(Rank.DeputySectionChief, "Deputy Section Chief")]
     [InlineData(Rank.SectionChief, "Section Chief")]
     [InlineData(Rank.AssistantDirector, "Assistant Director")]
     [InlineData(Rank.DeputyDirector, "Deputy Director")]
@@ -570,7 +572,8 @@ public class EnumDisplayTests_B
             new[]
             {
                 Rank.Trainee, Rank.SpecialAgent, Rank.SeniorSpecialAgent,
-                Rank.SpecialAgentInCharge, Rank.SectionChief, Rank.AssistantDirector,
+                Rank.AssistantSpecialAgentInCharge, Rank.SpecialAgentInCharge,
+                Rank.DeputySectionChief, Rank.SectionChief, Rank.AssistantDirector,
                 Rank.DeputyDirector, Rank.Director,
             },
             RankDisplay.All);
@@ -579,7 +582,7 @@ public class EnumDisplayTests_B
     public void RankAll_isEveryDefinedMember_andTheIntsNeverMove()
     {
         Assert.Equal(Enum.GetValues<Rank>().OrderBy(r => (int)r), RankDisplay.All);
-        Assert.Equal(Enumerable.Range(1, 8), RankDisplay.All.Select(r => (int)r));
+        Assert.Equal(Enumerable.Range(1, 10), RankDisplay.All.Select(r => (int)r));
     }
 
     // ---------------------------------------------------------------------

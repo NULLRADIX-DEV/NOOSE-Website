@@ -91,26 +91,91 @@ public class FirearmUseRulesTests
 
     // ---- the bell ----
 
-    [Fact]
-    public void Notifies_TheBoardWhateverTheReportersDivision()
-    {
-        var board = new OrgUnit(Division.Cid, IsBoard: true);
+    /// <summary>The recipient's unit is derived from rank and home.</summary>
+    private static bool Hears(Rank rank, Division? home, Department? department, Division? reporterHome, Department? reporterDepartment)
+        => FirearmUseRules.Notifies(rank, DivisionRules.Of(rank, home, isTru: false), department, reporterHome, reporterDepartment);
 
-        Assert.True(FirearmUseRules.Notifies(board, Division.Hrt));
-        Assert.True(FirearmUseRules.Notifies(board, null));
+    [Theory]
+    [InlineData(Rank.AssistantDirector)]
+    [InlineData(Rank.DeputyDirector)]
+    [InlineData(Rank.Director)]
+    public void Notifies_TheBoardWhateverTheReportersDivisionAndDepartment(Rank rank)
+    {
+        Assert.True(Hears(rank, Division.Id, null, Division.Hrt, Department.Giu));
+        Assert.True(Hears(rank, Division.Id, Department.Doa, Division.Hrt, Department.Giu));
+        Assert.True(Hears(rank, Division.Id, null, null, null));
+    }
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void Notifies_TheLeadershipOfTheReportersDivision(Rank rank)
+    {
+        Assert.True(Hears(rank, Division.Id, null, Division.Id, null));
+        Assert.True(Hears(rank, Division.Hrt, Department.Doa, Division.Hrt, Department.Giu));
+    }
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void Notifies_NotTheLeadershipOfAnotherDivision(Rank rank)
+    {
+        Assert.False(Hears(rank, Division.Id, null, Division.Hrt, null));
+        Assert.False(Hears(rank, Division.Hrt, null, Division.Id, null));
+    }
+
+    /// <summary>A department lead is not division leadership.</summary>
+    [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public void Notifies_ADepartmentLeadOfTheSameDivisionButAnotherDepartmentHearsNothing(Rank rank)
+    {
+        Assert.False(Hears(rank, Division.Id, Department.Doa, Division.Id, Department.Giu));
+        Assert.False(Hears(rank, Division.Id, null, Division.Id, Department.Giu));
+        Assert.False(Hears(rank, Division.Id, null, Division.Id, null));
+    }
+
+    [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public void Notifies_TheDepartmentLeadsOfTheReportersDepartmentAcrossDivisions(Rank rank)
+    {
+        Assert.True(Hears(rank, Division.Id, Department.Giu, Division.Hrt, Department.Giu));
+        Assert.True(Hears(rank, Division.Hrt, Department.Ciu, Division.Id, Department.Ciu));
+        Assert.True(Hears(rank, Division.Id, Department.Giu, Division.Id, Department.Giu));
+    }
+
+    [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public void Notifies_NotTheDepartmentLeadsOfAnotherDepartment(Rank rank)
+    {
+        Assert.False(Hears(rank, Division.Hrt, Department.Doa, Division.Hrt, Department.Giu));
+        Assert.False(Hears(rank, Division.Id, Department.Ciu, Division.Hrt, Department.Giu));
     }
 
     [Fact]
-    public void Notifies_ADivisionOnlyForItsOwnMembers()
+    public void Notifies_NotALeadWithoutADepartment()
+        => Assert.False(Hears(Rank.SpecialAgentInCharge, Division.Id, null, Division.Id, Department.Giu));
+
+    /// <summary>The department reaches its leads only.</summary>
+    [Theory]
+    [InlineData(Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void Notifies_TheDepartmentAloneDoesNotReachAnyoneButItsLeads(Rank rank)
+        => Assert.False(Hears(rank, Division.Hrt, Department.Giu, Division.Id, Department.Giu));
+
+    [Fact]
+    public void Notifies_NobodyBelowTheBoardWhenTheReporterHasNoHomeAndNoDepartment()
     {
-        Assert.True(FirearmUseRules.Notifies(new OrgUnit(Division.Ctd, IsBoard: false), Division.Ctd));
-        Assert.False(FirearmUseRules.Notifies(new OrgUnit(Division.Cid, IsBoard: false), Division.Ctd));
-        Assert.False(FirearmUseRules.Notifies(new OrgUnit(Division.Hrt, IsBoard: false), Division.Cid));
+        Assert.False(Hears(Rank.SectionChief, Division.Id, Department.Giu, null, null));
+        Assert.False(Hears(Rank.SpecialAgentInCharge, Division.Id, Department.Giu, null, null));
     }
 
     [Fact]
-    public void Notifies_NobodyBelowTheBoardWhenTheReporterHasNoHome()
-        => Assert.False(FirearmUseRules.Notifies(new OrgUnit(Division.Cid, IsBoard: false), null));
+    public void NotifyFloor_StaysTheAssistantSpecialAgentInCharge()
+        => Assert.Equal(Rank.AssistantSpecialAgentInCharge, FirearmUseRules.NotifyFloor);
 
     // ---- the page: leadership section, never a partner ----
 

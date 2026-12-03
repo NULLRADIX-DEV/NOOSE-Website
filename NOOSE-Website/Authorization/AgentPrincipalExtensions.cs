@@ -62,6 +62,15 @@ public static class AgentPrincipalExtensions
             : null;
     }
 
+    /// <summary>Department from the claim, null while none is assigned.</summary>
+    public static Department? GetDepartment(this ClaimsPrincipal user)
+    {
+        var raw = user.FindFirstValue(AgentClaimTypes.Department);
+        return int.TryParse(raw, out var value) && Enum.IsDefined(typeof(Department), value)
+            ? (Department)value
+            : null;
+    }
+
     /// <summary>Board of Directors = by rank alone; the admin flag does not make a Board member.</summary>
     public static bool IsBoard(this ClaimsPrincipal user) => DivisionRules.IsBoard(user.GetRank());
 
@@ -109,9 +118,9 @@ public static class AgentPrincipalExtensions
     /// <summary>May set up the share channels = internal leadership with write access.</summary>
     public static bool MayManageShareChannels(this ClaimsPrincipal user) => user.MayShareToChannel() && user.IsLeadership();
 
-    /// <summary>Leadership = rank ≥ Section Chief or admin.</summary>
+    /// <summary>Leadership = rank ≥ Deputy Section Chief or admin.</summary>
     public static bool IsLeadership(this ClaimsPrincipal user)
-        => user.IsAdmin() || user.GetRank() is >= Rank.SectionChief;
+        => user.IsAdmin() || user.GetRank() is >= RankRules.LeadershipFloor;
 
     /// <summary>May READ classified content = leadership or read-only supervision. Read gates only, never write/real-name.</summary>
     public static bool MayClassifiedRead(this ClaimsPrincipal user)
@@ -155,7 +164,7 @@ public static class AgentPrincipalExtensions
     public static bool MayMeetingRead(this ClaimsPrincipal user)
         => user.MayHighestClassification() || user.IsOnlyReader();
 
-    /// <summary>Coarse gate for deciding promotions and handing out ranks = rank ≥ Section Chief or admin.</summary>
+    /// <summary>Coarse promotion gate: Deputy Section Chief or higher, or admin.</summary>
     /// <remarks>Which agent and which rank is the fine gate, <see cref="PromotionRules"/>.</remarks>
     public static bool MayPromotionDecide(this ClaimsPrincipal user)
         => user.IsAdmin() || user.GetRank() is >= PromotionRules.DeciderFloor;

@@ -47,7 +47,9 @@ public sealed class ServiceIdService(
             agent.Id,
             AgentNameDisplay.Pick(agent.Codename, RealNameScope.For(viewer).Of(agent), true),
             RankDisplay.Name(agent.Rank),
-            DivisionRules.Of(agent) is { IsNone: false } unit ? DivisionRules.LongLabel(unit) : null,
+            DivisionRules.Of(agent) is { IsNone: false } unit
+                ? DivisionRules.LongLabel(unit) + (agent.Department is { } department ? $" · {DepartmentDisplay.Name(department)}" : string.Empty)
+                : null,
             number,
             AgentAvatar.Url(agent.AvatarFileName),
             AgentAvatar.Initials(agent.Codename),

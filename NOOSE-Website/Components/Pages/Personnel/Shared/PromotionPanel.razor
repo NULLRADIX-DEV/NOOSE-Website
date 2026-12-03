@@ -123,6 +123,17 @@
 
     private async Task DecideAsync(AgentPromotionRequest a, bool approved)
     {
+        // needs department
+        Department? department = null;
+        if (approved)
+        {
+            var (proceed, picked) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, Agent, a.TargetRank);
+            if (!proceed)
+            {
+                return;
+            }
+            department = picked;
+        }
         var reason = await PromotionReason.AskAsync(DialogService, Agent.Codename, a.TargetRank, approved);
         if (reason is null)
         {
@@ -131,7 +142,7 @@
         try
         {
             if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.PromotionDecideAsync(a.Id, approved, reason, confirm, _user)))
+                    confirm => AgentService.PromotionDecideAsync(a.Id, approved, reason, confirm, _user, department)))
             {
                 Snackbar.Add(approved ? "Beförderung genehmigt." : "Antrag abgelehnt.", Severity.Success);
                 await LoadAsync();

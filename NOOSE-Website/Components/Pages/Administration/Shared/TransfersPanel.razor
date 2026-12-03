@@ -19,7 +19,7 @@
                     }
                     <MudSelect T="Division" @bind-Value="_to" Label="Nach" Variant="Variant.Outlined" Margin="Margin.Dense"
                                Class="noose-breite-frei" Style="min-width:160px;">
-                        @foreach (var d in Enum.GetValues<Division>())
+                        @foreach (var d in DivisionDisplay.All)
                         {
                             <MudSelectItem Value="@d">@DivisionDisplay.Name(d)</MudSelectItem>
                         }
@@ -150,7 +150,7 @@
     private bool _mayRequest;
     private bool _saves;
     private Agent? _agent;
-    private Division _to = Division.Cid;
+    private Division _to = Division.Id;
     private string? _reason;
     private TextDraft? _reasonDraft;
 

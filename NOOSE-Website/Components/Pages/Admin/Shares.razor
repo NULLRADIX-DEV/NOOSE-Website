@@ -190,7 +190,8 @@ else
                 <MudTh><MudTableSortLabel T="Agent" SortBy="@(x => x.RegisteredAt)">Registriert</MudTableSortLabel></MudTh>
                 <MudTh Style="min-width:220px;"><MudTableSortLabel T="Agent" SortBy="@(x => (int)Selection(x.Id).Degree)">Dienstgrad</MudTableSortLabel></MudTh>
                 <MudTh><MudTableSortLabel T="Agent" SortBy="@(x => (int)Selection(x.Id).Home)">Abteilung</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="Agent" SortBy="@(x => Selection(x.Id).Hrb)">@DepartmentRules.ColumnLabel</MudTableSortLabel></MudTh>
+                <MudTh Style="min-width:130px;">Department</MudTh>
+                <MudTh><MudTableSortLabel T="Agent" SortBy="@(x => Selection(x.Id).Hrb)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
                 <MudTh Style="min-width:170px;">Partner</MudTh>
                 <MudTh Style="min-width:170px;">Pate</MudTh>
                 <MudTh Style="text-align:right;">Aktion</MudTh>
@@ -234,10 +235,20 @@ else
                         </NotAuthorized>
                     </AuthorizeView>
                 </MudTd>
-                <MudTd DataLabel="@DepartmentRules.ColumnLabel">
-                    <MudTooltip Text="@DepartmentRules.Hint" Disabled="Selection(context.Id).DepartmentsOpen">
+                <MudTd DataLabel="Department">
+                    @if (Selection(context.Id).Partner is null)
+                    {
+                        <MudTooltip Text="Ab Special Agent gehört jeder Agent zu einem Department." Disabled="Selection(context.Id).DepartmentOpen">
+                            <DepartmentSelect @bind-Value="Selection(context.Id).Department" Dense="true" UseShortName="true"
+                                              Required="@(Selection(context.Id).DepartmentOpen)"
+                                              Disabled="@(!Selection(context.Id).DepartmentOpen)" Style="min-width:110px;" />
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel">
+                    <MudTooltip Text="@AdministrationMembershipRules.Hint" Disabled="Selection(context.Id).AdministrationOpen">
                         <MudCheckBox T="bool" @bind-Value="Selection(context.Id).Hrb" Color="Color.Info"
-                                     Disabled="@(!Selection(context.Id).DepartmentsOpen)" />
+                                     Disabled="@(!Selection(context.Id).AdministrationOpen)" />
                     </MudTooltip>
                 </MudTd>
                 <MudTd DataLabel="Partner">
@@ -276,6 +287,7 @@ else
                 <MudTd DataLabel="Aktion" Style="text-align:right;">
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
                                StartIcon="@Icons.Material.Filled.Check" Class="mr-2"
+                               Disabled="@Selection(context.Id).MissesDepartment"
                                OnClick="() => Release(context)">Freigeben</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
                                StartIcon="@Icons.Material.Filled.Close"
@@ -289,7 +301,7 @@ else
 
     <MudText Typo="Typo.h6" Class="mb-2">Namensänderungen</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-        Selbst beantragte Stammdatenänderungen von Agenten unterhalb Section Chief. Beim Genehmigen werden die
+        Selbst beantragte Stammdatenänderungen von Agenten unterhalb Deputy Section Chief. Beim Genehmigen werden die
         Werte übernommen; der Agent sieht den neuen Namen beim nächsten Login.
     </MudText>
     @if (_nameChanges.Count == 0)
@@ -338,7 +350,7 @@ else
 
     <MudText Typo="Typo.h6" Class="mb-2">Profilbilder</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-        Selbst eingereichte Profilbilder von Agenten unterhalb Section Chief. Beim Genehmigen wird das Bild
+        Selbst eingereichte Profilbilder von Agenten unterhalb Deputy Section Chief. Beim Genehmigen wird das Bild
         sofort überall sichtbar; beim Ablehnen wird es verworfen.
     </MudText>
     @if (_avatars.Count == 0)
@@ -432,8 +444,8 @@ else
 
     <MudText Typo="Typo.h6" Class="mb-2">Beförderungsanträge</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-        Beantragte Beförderungen. Entscheiden dürfen ab Assistant Director alle Anträge, ein Section Chief die Anträge
-        der eigenen Abteilung bis unter Section Chief (und Admins); bei Genehmigung wird der Rang gesetzt und der
+        Beantragte Beförderungen. Entscheiden dürfen ab Assistant Director alle Anträge, ein Section Chief oder Deputy Section Chief
+        die Anträge der eigenen Abteilung bis unter Deputy Section Chief (und Admins); bei Genehmigung wird der Rang gesetzt und der
         betroffene Agent muss sich neu anmelden.
     </MudText>
     @if (_openPromotions.Count == 0)
@@ -477,7 +489,7 @@ else
                             }
                         </Authorized>
                         <NotAuthorized>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Entscheidung: ab Section Chief / Admin</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Entscheidung: ab Deputy Section Chief / Admin</MudText>
                         </NotAuthorized>
                     </AuthorizeView>
                 </MudTd>
@@ -488,7 +500,7 @@ else
 
     <MudText Typo="Typo.h6" Class="mb-2">Partner-Freigabe-Anträge</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-        Agenten unterhalb Section Chief können beantragen, dass eine Akte für eine Partnerbehörde oder einen einzelnen
+        Agenten unterhalb Deputy Section Chief können beantragen, dass eine Akte für eine Partnerbehörde oder einen einzelnen
         Partner freigegeben wird. Bei Genehmigung wird die Freigabe automatisch gesetzt.
     </MudText>
     @if (_openPartnerRequests.Count == 0)
@@ -633,21 +645,32 @@ else
             set
             {
                 _degree = value;
-                if (!DepartmentRules.MayHold(_degree))
+                if (!AdministrationMembershipRules.MayHold(_degree))
                 {
                     Hrb = false;
                 }
+                if (!DepartmentRules.MayHold(_degree))
+                {
+                    Department = null;
+                }
                 if (!DivisionRules.MayHold(Home, _degree))
                 {
-                    Home = Division.Cid;
+                    Home = Division.Id;
                 }
             }
         }
 
-        /// <summary>Mirrors DepartmentRules.MayHold for the flag checkbox.</summary>
-        public bool DepartmentsOpen => DepartmentRules.MayHold(_degree);
+        /// <summary>Mirrors AdministrationMembershipRules.MayHold for the flag checkbox.</summary>
+        public bool AdministrationOpen => AdministrationMembershipRules.MayHold(_degree);
+
+        /// <summary>Mirrors DepartmentRules.MayHold for the department select.</summary>
+        public bool DepartmentOpen => DepartmentRules.MayHold(_degree);
+
+        /// <summary>An internal release at Special Agent or above needs a department.</summary>
+        public bool MissesDepartment => Partner is null && DepartmentOpen && Department is null;
 
         public Division Home { get; set; }
+        public Department? Department { get; set; }
         public bool Hrb { get; set; }
         // non-null = release as partner
         public PartnerAgency? Partner { get; set; }
@@ -662,8 +685,8 @@ else
     {
         if (!_selection.TryGetValue(agentId, out var state))
         {
-            // no picker: own division or CID
-            var home = _mayPickDivision ? Division.Cid : PromotionRules.ReleaseDivision(_standing);
+            // no picker
+            var home = _mayPickDivision ? Division.Id : PromotionRules.ReleaseDivision(_standing);
             var first = PromotionRules.AssignableRanks(_standing, home, null)
                 .Cast<Rank?>().FirstOrDefault(r => DivisionRules.MayHold(home, r)) ?? Rank.Trainee;
             state = new SelectionState(home, first);
@@ -842,7 +865,8 @@ else
             else
             {
                 if (!await DivisionLimitConfirm.RunAsync(DialogService, confirm =>
-                        AgentService.ReleaseAsync(agent.Id, selection.Degree, selection.Home, selection.Hrb, confirm, _user, selection.MentorId)))
+                        AgentService.ReleaseAsync(agent.Id, selection.Degree, selection.Home, selection.Hrb, confirm, _user, selection.MentorId,
+                            selection.Department)))
                 {
                     return;
                 }
@@ -990,6 +1014,18 @@ else
 
     private async Task PromotionDecide(AgentPromotionRequest request, bool approved)
     {
+        // needs department
+        Department? department = null;
+        if (approved)
+        {
+            var (proceed, picked) = await DepartmentPickDialog.AskIfNeededAsync(DialogService,
+                _agents.GetValueOrDefault(request.AgentId), request.TargetRank);
+            if (!proceed)
+            {
+                return;
+            }
+            department = picked;
+        }
         var reason = await PromotionReason.AskAsync(DialogService, AgentName(request.AgentId), request.TargetRank, approved);
         if (reason is null)
         {
@@ -998,7 +1034,7 @@ else
         try
         {
             if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.PromotionDecideAsync(request.Id, approved, reason, confirm, _user)))
+                    confirm => AgentService.PromotionDecideAsync(request.Id, approved, reason, confirm, _user, department)))
             {
                 Snackbar.Add(approved
                     ? $"Beförderung von {AgentName(request.AgentId)} genehmigt."

@@ -392,7 +392,7 @@ public partial class DemoDataService
     [
         new(TaskforceHarbour, "Waffenschmuggel über den Containerhafen aufklären und die Lieferkette zerschlagen.",
             TaskforceStatus.Approved, false, 40,
-            [(Habicht, TaskforceRole.LeadInvestigator), (Fuchs, TaskforceRole.CidLead), (Wolf, TaskforceRole.TruLead),
+            [(Habicht, TaskforceRole.LeadInvestigator), (Fuchs, TaskforceRole.IdLead), (Wolf, TaskforceRole.TruLead),
                 (Dachs, TaskforceRole.Member), (Specht, TaskforceRole.Member), (DemoIdentity.AgentId, TaskforceRole.Member)],
             [
                 (70, "Habicht", "Lagebesprechung morgen um 19 Uhr im Lagezentrum. Bitte alle mit aktuellem Stand."),
@@ -403,7 +403,7 @@ public partial class DemoDataService
             ]),
         new(TaskforceCartels, "Strukturen und Geldflüsse der Kartelle Madrazo und Sinaloa erfassen.",
             TaskforceStatus.Approved, true, 75,
-            [(Kranich, TaskforceRole.LeadInvestigator), (Luchs, TaskforceRole.CidLead), (Eule, TaskforceRole.Member),
+            [(Kranich, TaskforceRole.LeadInvestigator), (Luchs, TaskforceRole.IdLead), (Eule, TaskforceRole.Member),
                 (DemoIdentity.AgentId, TaskforceRole.Member)],
             [
                 (96, "Kranich", "Die Kontoauszüge aus der Sicherstellung sind da. Eule übernimmt die Auswertung."),
@@ -412,7 +412,7 @@ public partial class DemoDataService
             ]),
         new("Taskforce Biker", "Gewalt und Waffenhandel von The Lost MC im Blaine County beenden.",
             TaskforceStatus.Resolved, false, 140,
-            [(Wolf, TaskforceRole.LeadInvestigator), (Baer, TaskforceRole.TruLead), (Habicht, TaskforceRole.CidLead), (Dachs, TaskforceRole.Member)],
+            [(Wolf, TaskforceRole.LeadInvestigator), (Baer, TaskforceRole.TruLead), (Habicht, TaskforceRole.IdLead), (Dachs, TaskforceRole.Member)],
             [
                 (2100, "Wolf", "Die Führungsebene des Clubs sitzt in Haft. Wir lösen die Taskforce zum Monatsende auf."),
                 (2050, "Habicht", "Abschlussbericht ist im Dokument der Taskforce, bitte bis Freitag gegenlesen."),

@@ -193,6 +193,7 @@ public static class AuditEntityDisplay
         "TrainingModule" => "Ausbildungsmodul",
         // no route: the blind grading page must not open from a row that names the applicant
         "BewerbungTestAssignment" => "Bewerbungstest-Zuweisung",
+        "BewerbungTestDrawRule" => "Ziehungsregel",
         // rows no link can open: personal, private or without a page of their own
         "Comment" => "Kommentar",
         "Followup" => "Wiedervorlage",

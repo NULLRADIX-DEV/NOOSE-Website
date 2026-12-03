@@ -1370,7 +1370,7 @@ public class TipService(
 
     private static Task<List<string>> DeskRecipientsAsync(AppDbContext db, CancellationToken ct)
         => db.Users.OnlySelectable()
-            .Where(u => u.IsAdmin || u.Rank >= Rank.SectionChief)
+            .Where(u => u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
             .Select(u => u.Id)
             .ToListAsync(ct);
 }

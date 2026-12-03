@@ -16,6 +16,8 @@ public sealed class RegulationDebtTests
         {
             data.Add(audience);
         }
+        // legacy audience
+        data.Add(RegulationAudience.Ctd);
         return data;
     }
 
@@ -27,18 +29,19 @@ public sealed class RegulationDebtTests
     /// <summary>Every kind of account the debt could wrongly catch or miss.</summary>
     private static List<Member> Cast() =>
     [
-        M(Seed.Agent("cid", Rank.Trainee, configure: a => a.Division = Division.Cid)),
-        M(Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd)),
+        M(Seed.Agent("id", Rank.Trainee, configure: a => a.Division = Division.Id)),
+        // unmigrated CTD row
+        M(Seed.Agent("old-ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd)),
         M(Seed.Agent("hrt", Rank.SpecialAgent, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; })),
         // legacy rows without a division column
         M(Seed.Agent("legacy-tru", Rank.SeniorSpecialAgent, configure: a => a.IsTRU = true)),
         M(Seed.Agent("legacy", Rank.SpecialAgentInCharge)),
-        // HRT below Special Agent sits in the CID
+        // below HRT floor
         M(Seed.Agent("young-hrt", Rank.Trainee, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; })),
-        M(Seed.Agent("hrb", Rank.SpecialAgent, configure: a => { a.Division = Division.Ctd; a.IsHRB = true; })),
+        M(Seed.Agent("hrb", Rank.SpecialAgent, configure: a => { a.Division = Division.Id; a.IsHRB = true; })),
         M(Seed.Agent("chief", Rank.SectionChief, configure: a => a.Division = Division.Hrt)),
         // the Board owes no division paragraph
-        M(Seed.Agent("ad", Rank.AssistantDirector, configure: a => { a.Division = Division.Cid; a.IsHRB = true; })),
+        M(Seed.Agent("ad", Rank.AssistantDirector, configure: a => { a.Division = Division.Id; a.IsHRB = true; })),
         M(Seed.Agent("sup", Rank.Director, configure: a => a.IsTeamLead = true)),
         M(Seed.Agent("partner", Rank.Director, configure: a => a.PartnerAgency = PartnerAgency.LSPD)),
         M(Seed.Agent("gone", Rank.Trainee, AgentStatus.Terminated)),
@@ -48,10 +51,9 @@ public sealed class RegulationDebtTests
     private static string[] AudienceOf(RegulationAudience audience) => audience switch
     {
         RegulationAudience.Administration => ["ad", "hrb"],
-        RegulationAudience.Cid => ["cid", "legacy", "young-hrt"],
-        RegulationAudience.Ctd => ["ctd", "hrb"],
+        RegulationAudience.Id or RegulationAudience.Ctd => ["hrb", "id", "legacy", "old-ctd", "young-hrt"],
         RegulationAudience.Hrt => ["chief", "hrt", "legacy-tru"],
-        _ => ["ad", "boss", "chief", "cid", "ctd", "hrb", "hrt", "legacy", "legacy-tru", "young-hrt"],
+        _ => ["ad", "boss", "chief", "hrb", "hrt", "id", "legacy", "legacy-tru", "old-ctd", "young-hrt"],
     };
 
     /// <summary>The audience minus the publisher, who acknowledged his own version.</summary>
@@ -128,8 +130,7 @@ public sealed class RegulationDebtTests
         var section = await SeedSectionAsync(ctx);
         var (svc, _, _) = Build(ctx);
         var bureau = await svc.CreateParagraphAsync(section, Input("Für alle"), Boss());
-        var cid = await svc.CreateParagraphAsync(section, Input("Nur CID", RegulationAudience.Cid), Boss());
-        var ctd = await svc.CreateParagraphAsync(section, Input("Nur CTD", RegulationAudience.Ctd), Boss());
+        var unit = await svc.CreateParagraphAsync(section, Input("Nur ID", RegulationAudience.Id), Boss());
         var hrt = await svc.CreateParagraphAsync(section, Input("Nur HRT", RegulationAudience.Hrt), Boss());
         var admin = await svc.CreateParagraphAsync(section, Input("Nur Administration", RegulationAudience.Administration), Boss());
         var me = Plain("newbie");
@@ -138,20 +139,20 @@ public sealed class RegulationDebtTests
         async Task<bool> MissingAsync(string paragraphId)
             => (await svc.GetQuotaAsync(paragraphId, Boss()))!.Missing.Any(m => m.AgentId == "newbie");
 
-        // a newcomer owes what already stands, without any snapshot; no division column means CID
+        // no snapshot
         await SeedAgentsAsync(ctx, Seed.Agent("newbie", Rank.Trainee));
-        Assert.Equal(new[] { bureau, cid }.Order(), await OpenAsync());
+        Assert.Equal(new[] { bureau, unit }.Order(), await OpenAsync());
         Assert.Equal(2, await svc.GetOpenCountAsync(me));
 
-        // the move to the CTD takes the CID debt along
+        // unmigrated CTD row
         await SetAgentAsync(ctx, "newbie", a => a.Division = Division.Ctd);
-        Assert.Equal(new[] { bureau, ctd }.Order(), await OpenAsync());
-        Assert.True(await MissingAsync(ctd));
-        Assert.False(await MissingAsync(cid));
+        Assert.Equal(new[] { bureau, unit }.Order(), await OpenAsync());
+        Assert.True(await MissingAsync(unit));
+        Assert.False(await MissingAsync(hrt));
 
-        // the HRT needs a Special Agent: a trainee there still sits in the CID
+        // below HRT floor
         await SetAgentAsync(ctx, "newbie", a => { a.Division = Division.Hrt; a.IsTRU = true; });
-        Assert.Equal(new[] { bureau, cid }.Order(), await OpenAsync());
+        Assert.Equal(new[] { bureau, unit }.Order(), await OpenAsync());
         await SetAgentAsync(ctx, "newbie", a => a.Rank = Rank.SpecialAgent);
         Assert.Equal(new[] { bureau, hrt }.Order(), await OpenAsync());
 

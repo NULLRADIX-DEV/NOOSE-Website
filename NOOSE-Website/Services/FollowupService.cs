@@ -445,7 +445,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         // no team leads, partners, demo
         var leadership = await db.Users.AsNoTracking()
             .OnlySelectable()
-            .Where(u => u.IsAdmin || u.Rank >= Rank.SectionChief)
+            .Where(u => u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
             .Where(u => u.Id != DemoIdentity.AgentId)
             .Select(u => u.Id)
             .ToListAsync(CancellationToken.None);
@@ -459,7 +459,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
     public static ViewerScope ReminderScope(string agentId, bool isAdmin, Rank? rank, PartnerAgency? partnerAgency,
         bool isHrb = false, bool isTeamLead = false)
     {
-        var leadership = isAdmin || rank is >= Rank.SectionChief;
+        var leadership = isAdmin || rank is >= RankRules.LeadershipFloor;
         var internalAgent = partnerAgency is null;
         // the Administration workspace asks for its own flags; without them its follow-ups never reach anyone
         var member = internalAgent && (isHrb || DivisionRules.IsBoard(rank) || isAdmin);

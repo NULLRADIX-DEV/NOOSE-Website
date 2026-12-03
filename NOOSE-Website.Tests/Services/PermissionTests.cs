@@ -22,12 +22,14 @@ public sealed class PermissionTests
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
     [InlineData(Rank.Director, true)]
-    public void RequireLeadership_byRank_gatesAtSectionChief(Rank rank, bool allowed)
+    public void RequireLeadership_byRank_gatesAtDeputySectionChief(Rank rank, bool allowed)
     {
         ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(rank);
         if (allowed)
@@ -263,12 +265,14 @@ public sealed class PermissionTests
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
     [InlineData(Rank.Director, true)]
-    public void RequirePromotionDecide_byRank_gatesAtSectionChief(Rank rank, bool allowed)
+    public void RequirePromotionDecide_byRank_gatesAtDeputySectionChief(Rank rank, bool allowed)
     {
         ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(rank);
         if (allowed)
@@ -282,11 +286,11 @@ public sealed class PermissionTests
     }
 
     [Fact]
-    public void RequirePromotionDecide_names_the_section_chief_floor_and_stops_at_the_write_guard()
+    public void RequirePromotionDecide_names_the_deputy_section_chief_floor_and_stops_at_the_write_guard()
     {
         var below = Assert.Throws<UnauthorizedAccessException>(
             () => Permission.RequirePromotionDecide(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgentInCharge)));
-        Assert.Contains("ab Section Chief", below.Message);
+        Assert.Contains("ab Deputy Section Chief", below.Message);
 
         // the read-only supervision and the demo visitor carry a Board rank and still stop at the write guard
         AssertDenied(() => Permission.RequirePromotionDecide(
@@ -587,7 +591,9 @@ public sealed class PermissionTests
 
     [Theory]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.Director, true)]
     public void RequireKassenBookingWrite_korrektur_byRank_staysWithLeadership(Rank rank, bool allowed)

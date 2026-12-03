@@ -6,10 +6,9 @@ namespace NOOSE_Website.Models.Financing;
 /// <summary>Minimum rank of a catalog position per division; sole source for the request gate and the pickers.</summary>
 public static class FinancingItemRanks
 {
-    /// <summary>Threshold for the home division; no division (or CID) reads the base value.</summary>
+    /// <summary>Threshold for the home division, base value for none or ID.</summary>
     public static Rank For(FinancingItem item, Division? division) => division switch
     {
-        Division.Ctd => item.MinimumRankCtd ?? item.MinimumRank,
         Division.Hrt => item.MinimumRankHrt ?? item.MinimumRank,
         _ => item.MinimumRank,
     };
