@@ -25,7 +25,7 @@ internal static class DutyRegulationChapter
                 Urkunden -, trägt den Dienstgrad ohne HRT-Titel.</p>
                 <p>An einige Dienstgrade knüpft die Seite selbst Rechte:</p>
                 <ul>
-                <li><strong>Special Agent</strong> (Operator): ab hier gehört jeder Agent zu einem Department,
+                <li><strong>Special Agent</strong> (Operator): ab hier gehört jeder Agent unterhalb des Boards zu einem Department,
                 das HRT lässt sich setzen, und die Klarnamen aller Kollegen werden sichtbar.</li>
                 <li><strong>Senior Special Agent</strong> (Senior Operator): die höchste Einstufung vergeben,
                 selbst veröffentlichen und aus der Kasse auszahlen.</li>
@@ -61,7 +61,8 @@ internal static class DutyRegulationChapter
                 <p>Quer zu den Divisions gibt es drei <strong>Departments</strong>: die <strong>Drug Observation
                 Administration (DOA)</strong>, die <strong>Gang Investigation Unit (GIU)</strong> und die
                 <strong>Criminal Investigation Unit (CIU)</strong>. Ab Special Agent gehört jeder Agent zu genau
-                einem Department, gleich ob er in der ID oder im HRT dient. Ein Trainee hat keines. Die Special
+                einem Department, gleich ob er in der ID oder im HRT dient. Ein Trainee hat keines, und das Board
+                braucht keines: ein Mitglied des Boards darf sein Department behalten oder ohne sein. Die Special
                 Agents in Charge und die Assistant Special Agents in Charge leiten ihr Department. Aufgaben, die zu
                 keinem Department gehören, sind <strong>innerbehördliche Aufgaben</strong> und stehen allen
                 offen.</p>

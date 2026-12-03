@@ -45,7 +45,7 @@
     {
         var parameters = new DialogParameters<DepartmentPickDialog>
         {
-            { x => x.Text, $"{codename} wird {RankDisplay.Name(target)}. Ab {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} gehört jeder Agent zu einem Department, bitte eines wählen." },
+            { x => x.Text, $"{codename} wird {RankDisplay.Name(target)}. Unterhalb des Boards gehört ab {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} jeder Agent zu einem Department, bitte eines wählen." },
         };
         var reference = await dialog.ShowAsync<DepartmentPickDialog>("Department wählen", parameters);
         var result = await reference.Result;

@@ -896,6 +896,8 @@ public static class ChangelogContent
                 "Discord"),
             Neu("3.1.33-neu-anmelden", "Nach der Umstellung musst du dich einmal neu anmelden, damit Division, Department "
                 + "und Dienstgrad stimmen.", "Personal"),
+            Besser("3.1.34-board-ohne-department", "Das Board braucht kein Department. Ein Mitglied des Boards darf seines "
+                + "behalten oder es in der Agenten-Verwaltung entfernen.", "Personal"),
         ]),
     ];
 }

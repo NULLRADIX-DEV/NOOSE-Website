@@ -45,8 +45,8 @@
                     </MudSelect>
                     @if (DepartmentRules.MayHold(_rank))
                     {
-                        <DepartmentSelect @bind-Value="_department" Required="true" Dense="true"
-                                          HelperText="Ab Special Agent gehört jeder Agent zu einem Department." />
+                        <DepartmentSelect @bind-Value="_department" Required="@DepartmentRules.IsRequired(_rank)" Dense="true"
+                                          Clearable="@(!DepartmentRules.IsRequired(_rank))" HelperText="@DepartmentRules.Hint" />
                     }
                 }
             }
@@ -55,7 +55,7 @@
     <DialogActions>
         <MudButton OnClick="Cancel">Abbrechen</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm"
-                   Disabled="@((!_isPartner && (_ranks.Count == 0 || (DepartmentRules.MayHold(_rank) && _department is null))) || (_isPartner && _unitId is null))">Übernehmen</MudButton>
+                   Disabled="@((!_isPartner && (_ranks.Count == 0 || (DepartmentRules.IsRequired(_rank) && _department is null))) || (_isPartner && _unitId is null))">Übernehmen</MudButton>
     </DialogActions>
 </MudDialog>
 

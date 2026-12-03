@@ -55,7 +55,7 @@ internal static class GlossaryContent
             "Counterterrorism Division - die frühere Division des FIB, heute in der Investigation Division aufgegangen. Ihre ehemaligen Mitglieder gehören zum Department CIU.",
             Synonyms: "Counterterrorism Division, Counter-Terrorism Division", ArticleKey: "art-dvo-abteilungen"),
         new("beg-department", "Department",
-            "Die Zuordnung nach Fachgebiet: DOA, GIU oder CIU. Ab Special Agent hat jeder Agent genau eines, in der ID wie im HRT; ein Trainee hat keines.",
+            "Die Zuordnung nach Fachgebiet: DOA, GIU oder CIU. Ab Special Agent hat jeder Agent genau eines, in der ID wie im HRT; ein Trainee hat keines, das Board braucht keines.",
             Synonyms: "Departments", ArticleKey: "art-dvo-abteilungen"),
         new("beg-doa", "DOA",
             "Drug Observation Administration - eines der drei Departments des FIB.",

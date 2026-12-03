@@ -238,9 +238,9 @@ else
                 <MudTd DataLabel="Department">
                     @if (Selection(context.Id).Partner is null)
                     {
-                        <MudTooltip Text="Ab Special Agent gehört jeder Agent zu einem Department." Disabled="Selection(context.Id).DepartmentOpen">
+                        <MudTooltip Text="@DepartmentRules.Hint" Disabled="Selection(context.Id).DepartmentOpen">
                             <DepartmentSelect @bind-Value="Selection(context.Id).Department" Dense="true" UseShortName="true"
-                                              Required="@(Selection(context.Id).DepartmentOpen)"
+                                              Required="@(Selection(context.Id).DepartmentRequired)" Clearable="@(!Selection(context.Id).DepartmentRequired)"
                                               Disabled="@(!Selection(context.Id).DepartmentOpen)" Style="min-width:110px;" />
                         </MudTooltip>
                     }
@@ -666,8 +666,11 @@ else
         /// <summary>Mirrors DepartmentRules.MayHold for the department select.</summary>
         public bool DepartmentOpen => DepartmentRules.MayHold(_degree);
 
-        /// <summary>An internal release at Special Agent or above needs a department.</summary>
-        public bool MissesDepartment => Partner is null && DepartmentOpen && Department is null;
+        /// <summary>Mirrors DepartmentRules.IsRequired, the Board may stay without one.</summary>
+        public bool DepartmentRequired => DepartmentRules.IsRequired(_degree);
+
+        /// <summary>An internal release below the Board from Special Agent up needs a department.</summary>
+        public bool MissesDepartment => Partner is null && DepartmentRequired && Department is null;
 
         public Division Home { get; set; }
         public Department? Department { get; set; }

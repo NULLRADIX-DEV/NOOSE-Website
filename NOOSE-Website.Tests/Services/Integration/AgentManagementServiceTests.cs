@@ -3230,6 +3230,33 @@ public class AgentManagementServiceTests
     }
 
     [Fact]
+    public async Task DepartmentSetAsync_TheBoardMayClearItsDepartment()
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", Rank.DeputyDirector, Department.Giu));
+
+        await f.Svc.DepartmentSetAsync("t", null, Admin());
+
+        Assert.Null(Reload(f, "t").Department);
+        Assert.Contains("Department GIU → —", AuditHints(f, "t"));
+    }
+
+    [Theory]
+    [InlineData(Rank.SpecialAgent)]
+    [InlineData(Rank.SectionChief)]
+    public async Task DepartmentSetAsync_BelowTheBoardMayNotClear(Rank rank)
+    {
+        using var f = Make();
+        Persist(f.Ctx, ActiveAgent("t", rank, Department.Giu));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.DepartmentSetAsync("t", null, Admin()));
+
+        Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
+        Assert.Equal(Department.Giu, Reload(f, "t").Department);
+    }
+
+    [Fact]
     public async Task DepartmentSetAsync_TheBoardKeepsAStoredDepartment()
     {
         using var f = Make();
@@ -3366,7 +3393,6 @@ public class AgentManagementServiceTests
     [InlineData(Rank.SpecialAgent)]
     [InlineData(Rank.SeniorSpecialAgent)]
     [InlineData(Rank.SectionChief)]
-    [InlineData(Rank.Director)]
     public async Task ReleaseAsync_FromSpecialAgentUpWithoutADepartment_Throws(Rank rank)
     {
         using var f = Make();
@@ -3379,6 +3405,20 @@ public class AgentManagementServiceTests
         var a = Reload(f, "t");
         Assert.Equal(AgentStatus.Pending, a.Status);
         Assert.Null(a.Rank);
+        Assert.Null(a.Department);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_IntoTheBoardWithoutADepartment_Passes()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Pending));
+
+        await f.Svc.ReleaseAsync("t", Rank.AssistantDirector, Division.Id, isHRB: false, confirmOverLimit: false, Admin());
+
+        var a = Reload(f, "t");
+        Assert.Equal(AgentStatus.Active, a.Status);
+        Assert.Equal(Rank.AssistantDirector, a.Rank);
         Assert.Null(a.Department);
     }
 
