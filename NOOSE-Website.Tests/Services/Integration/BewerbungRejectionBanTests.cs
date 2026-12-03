@@ -38,7 +38,7 @@ public sealed class BewerbungRejectionBanTests
             FakeDiscordMembership.Always(DiscordMembership.Unknown),
             Substitute.For<IDiscordDmService>(),
             Substitute.For<IApplicationCaseService>(),
-            Substitute.For<ILogger<BewerbungService>>());
+            FakeRecruitingAutomation.With(), Substitute.For<ILogger<BewerbungService>>());
     }
 
     private static ClaimsPrincipal Hrb()

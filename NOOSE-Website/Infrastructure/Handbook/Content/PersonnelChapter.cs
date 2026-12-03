@@ -333,6 +333,20 @@ internal static class PersonnelChapter
                 <p>Wer zum FIB will, bewirbt sich über den öffentlichen Bereich. Die Bewerbung durchläuft
                 feste Stufen: <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Test</em> →
                 <em>Vorstellungsgespräch</em> → <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
+                <p>Daneben gibt es die <strong>mündliche Bewerbung</strong>: dasselbe Formular ohne Anschreiben und ohne
+                Anhang. Sie läuft <em>Eingereicht</em> → <em>Vorstellungsgespräch</em> → <em>Sicherheitsüberprüfung</em> →
+                <em>Angenommen</em>, ganz ohne Test. Das Dokument zur Sicherheitsüberprüfung entsteht erst, wenn du sie
+                startest; für mündliche Bewerbungen kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage
+                wählen. Angenommen werden kann sie erst, wenn die Sicherheitsüberprüfung bestanden ist. Ob die Karriereseite
+                den Knopf <em>Mündliche Bewerbung</em> zeigt, schaltest du ebenfalls unter <em>Automatik</em>; ausgeschaltet
+                laufen begonnene mündliche Bewerbungen normal weiter. In der Übersicht trägt sie den Hinweis
+                <em>Mündlich</em>.</p>
+                <p>Im Gespräch bewertet jeder, der dabei war, den Bewerber im Abschnitt <strong>Bewertung</strong> der
+                Bewerbung: je Kategorie eine Zahl von 1 bis 10. Daraus entsteht der Score, der Schnitt über alle aktiven
+                Kategorien. Schnitt und die Bögen der anderen siehst du erst, wenn du selbst bewertet hast, damit sich
+                niemand an fremden Noten orientiert; nach der Entscheidung sehen ihn alle. Deinen Bogen änderst du, bis die
+                Bewerbung abgeschlossen ist. Die Kategorien pflegst du unter <em>Bewertungskategorien</em>. Der Bewerber
+                sieht von alldem nichts.</p>
                 <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
                 im Formular den Einladungslink, den Admins unter <em>Einstellungen → Discord-Direktnachrichten</em>
                 pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>

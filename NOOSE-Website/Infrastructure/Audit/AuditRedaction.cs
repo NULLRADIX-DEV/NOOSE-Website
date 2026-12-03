@@ -71,6 +71,8 @@ public static class AuditRedaction
         $"{nameof(NooseiConversation)}.{nameof(NooseiConversation.ScopeStamp)}",
         // why a promotion was turned down
         $"{nameof(AgentPromotionRequest)}.{nameof(AgentPromotionRequest.DecisionNote)}",
+        // ratings stay blind
+        $"{nameof(Bewertungsbogen)}.{nameof(Bewertungsbogen.ScoresJson)}",
     };
 
     /// <summary>Whether this field's before/after pair stays out of the audit row.</summary>

@@ -44,7 +44,7 @@ public sealed class BewerbungDiscordMembershipTests
                 .Returns("FIB-B-2026-0001");
             Service = new BewerbungService(ctx.Factory, caseNo, Storage, new BewerbungBroadcaster(), Sperren,
                 Notifications, Applicant, Membership, Direct, Substitute.For<IApplicationCaseService>(),
-                Substitute.For<ILogger<BewerbungService>>());
+                FakeRecruitingAutomation.With(), Substitute.For<ILogger<BewerbungService>>());
         }
     }
 

@@ -571,6 +571,7 @@ public static class SearchCatalog
             ["BewerbungTestOption"] = "Lösungsschlüssel.",
             ["BewerbungTestAssignment"] = "Zuteilung ohne Text.",
             ["BewerbungTestAnswer"] = "Bewertetes Material.",
+            ["Bewertungsbogen"] = "Bewertungsbogen; Zahlen je Kategorie, gelesen an der Bewerbung.",
             ["AgentTestAssignment"] = "Zuteilung ohne Text.",
             ["AgentTestAnswer"] = "Bewertetes Material.",
             ["PresentationSlide"] = "Teil einer Präsentation; der Folientitel findet die Präsentation, Folientext "

@@ -191,6 +191,9 @@ public static class Visibility
             case nameof(BewerbungTest):
                 return scope.MayRecruiting
                     && await db.BewerbungTests.AnyAsync(t => t.Id == entityId, cancellationToken);
+            case nameof(Bewertungsbogen):
+                return scope.MayRecruiting
+                    && await db.Bewertungsboegen.AnyAsync(b => b.Id == entityId, cancellationToken);
             // Administration workspace: the workspace itself and its registers, never the tail's "visible"
             case nameof(AdministrationWorkspace):
                 return scope.MayAdministration && !scope.IsPartner

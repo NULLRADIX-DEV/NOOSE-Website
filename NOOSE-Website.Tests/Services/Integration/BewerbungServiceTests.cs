@@ -33,7 +33,7 @@ public sealed class BewerbungServiceTests
         var applicationCases = Substitute.For<IApplicationCaseService>();
         var logger = Substitute.For<ILogger<BewerbungService>>();
         var svc = new BewerbungService(ctx.Factory, caseNo, storage, broadcaster, sperren, notifications, Substitute.For<IApplicantDmNotifier>(),
-            FakeDiscordMembership.Always(DiscordMembership.Unknown), Substitute.For<IDiscordDmService>(), applicationCases, logger);
+            FakeDiscordMembership.Always(DiscordMembership.Unknown), Substitute.For<IDiscordDmService>(), applicationCases, FakeRecruitingAutomation.With(), logger);
         return (svc, storage, sperren, notifications, broadcaster, reported);
     }
 
@@ -506,7 +506,7 @@ public sealed class BewerbungServiceTests
             new BewerbungBroadcaster(), Substitute.For<IBewerbungssperreService>(),
             Substitute.For<INotificationService>(), Substitute.For<IApplicantDmNotifier>(),
             FakeDiscordMembership.Always(DiscordMembership.Unknown), Substitute.For<IDiscordDmService>(), applicationCases,
-            Substitute.For<ILogger<BewerbungService>>());
+            FakeRecruitingAutomation.With(), Substitute.For<ILogger<BewerbungService>>());
         return (svc, applicationCases);
     }
 

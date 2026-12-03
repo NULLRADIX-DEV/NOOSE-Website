@@ -4,6 +4,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Recruiting
 @inject ICareerRequirementsService Requirements
+@inject IRecruitingAutomationService Automation
 
 <PageTitle>Karriere · FIB</PageTitle>
 
@@ -18,6 +19,10 @@
             Das FIB rekrutiert ausgewählte Bewerber für den Dienst in der Criminal Investigation Division.
             Das Auswahlverfahren umfasst eine Sicherheitsüberprüfung, ggf. einen Eignungstest und ein
             persönliches Vorstellungsgespräch. Der gesamte Ablauf wird vertraulich über dieses Portal abgewickelt.
+            @if (_oral)
+            {
+                <text>Wer lieber im Gespräch überzeugt, bewirbt sich mündlich: ohne Anschreiben und ohne Eignungstest.</text>
+            }
         </MudText>
 
         @if (_items.Count > 0)
@@ -59,7 +64,7 @@
                 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                     Melde dich mit Discord an, um eine Bewerbung einzureichen und ihren Status zu verfolgen.
                 </MudAlert>
-                <div>
+                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
                     <form method="post" action="/Account/PerformExternalLogin">
                         <AntiforgeryToken />
                         <input type="hidden" name="returnUrl" value="/portal" />
@@ -69,7 +74,19 @@
                             Mit Discord bewerben
                         </MudButton>
                     </form>
-                </div>
+                    @if (_oral)
+                    {
+                        <form method="post" action="/Account/PerformExternalLogin">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="returnUrl" value="/portal?art=muendlich" />
+                            <input type="hidden" name="source" value="bewerbung" />
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
+                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
+                                Mündliche Bewerbung
+                            </MudButton>
+                        </form>
+                    }
+                </MudStack>
             </NotAuthorized>
             <Authorized Context="authCtx">
                 @if (authCtx.User.IsApplicant())
@@ -77,12 +94,19 @@
                     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                         Du bist angemeldet. Verwalte deine Bewerbung und die Kommunikation mit der Administration Division im Bewerber-Portal.
                     </MudAlert>
-                    <div>
+                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
                         <MudButton Href="/portal" Variant="Variant.Filled" Color="Color.Primary"
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Badge">
                             Zum Bewerber-Portal
                         </MudButton>
-                    </div>
+                        @if (_oral)
+                        {
+                            <MudButton Href="/portal?art=muendlich" Variant="Variant.Outlined" Color="Color.Primary"
+                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
+                                Mündliche Bewerbung
+                            </MudButton>
+                        }
+                    </MudStack>
                 }
                 else if (authCtx.User.IsCitizen())
                 {
@@ -102,6 +126,18 @@
                                 Jetzt bewerben
                             </MudButton>
                         </form>
+                        @if (_oral)
+                        {
+                            <form method="post" action="/Account/PerformExternalLogin">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="returnUrl" value="/portal?art=muendlich" />
+                                <input type="hidden" name="source" value="bewerbung" />
+                                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
+                                           Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
+                                    Mündliche Bewerbung
+                                </MudButton>
+                            </form>
+                        }
                         <MudButton Href="/buerger" Variant="Variant.Outlined" Color="Color.Default"
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Person">
                             Zum Bürgerbereich
@@ -121,6 +157,13 @@
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Badge">
                             Jetzt bewerben
                         </MudButton>
+                        @if (_oral)
+                        {
+                            <MudButton Href="/portal?art=muendlich" Variant="Variant.Outlined" Color="Color.Primary"
+                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
+                                Mündliche Bewerbung
+                            </MudButton>
+                        }
                         <MudButton Href="/dashboard" Variant="Variant.Outlined" Color="Color.Default"
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Shield">
                             Zum Agent-Portal
@@ -152,7 +195,11 @@
 
 @code {
     private IReadOnlyList<CareerRequirement> _items = Array.Empty<CareerRequirement>();
+    private bool _oral;
 
     protected override async Task OnInitializedAsync()
-        => _items = (await Requirements.GetAsync()).Items;
+    {
+        _items = (await Requirements.GetAsync()).Items;
+        _oral = (await Automation.GetAsync()).OralEnabled;
+    }
 }
