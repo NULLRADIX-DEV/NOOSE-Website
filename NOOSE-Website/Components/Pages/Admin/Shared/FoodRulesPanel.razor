@@ -123,8 +123,8 @@
         {
             var config = new FoodLimitConfig
             {
-                // CID doubles as fallback
-                Ranks = _rows[Division.Cid].ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit),
+                // ID as fallback
+                Ranks = _rows[Division.Id].ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit),
                 Divisions = _rows.ToDictionary(
                     entry => FoodLimitConfig.DivisionKey(entry.Key),
                     entry => entry.Value.ToDictionary(row => FoodLimitConfig.RankKey(row.Rank), row => row.Limit)),

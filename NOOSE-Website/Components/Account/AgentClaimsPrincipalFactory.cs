@@ -36,6 +36,11 @@ public class AgentClaimsPrincipalFactory(
             identity.AddClaim(new Claim(AgentClaimTypes.Division, ((int)home).ToString()));
         }
 
+        if (user.Department is { } department)
+        {
+            identity.AddClaim(new Claim(AgentClaimTypes.Department, ((int)department).ToString()));
+        }
+
         if (user.Rank is not null)
         {
             identity.AddClaim(new Claim(AgentClaimTypes.Rank, ((int)user.Rank.Value).ToString()));

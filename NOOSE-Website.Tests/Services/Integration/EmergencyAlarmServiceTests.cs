@@ -99,7 +99,7 @@ public sealed class EmergencyAlarmServiceTests
         db.SaveChanges();
     }
 
-    private static Data.Entities.Agent Agent(string id, Rank rank = Rank.SpecialAgent, Division division = Division.Cid,
+    private static Data.Entities.Agent Agent(string id, Rank rank = Rank.SpecialAgent, Division division = Division.Id,
         Action<Data.Entities.Agent>? configure = null)
         => Seed.Agent(id, rank, configure: a =>
         {
@@ -176,7 +176,7 @@ public sealed class EmergencyAlarmServiceTests
             Agent("ad", Rank.AssistantDirector));
         var (svc, notifications, _) = Build(ctx);
 
-        var id = await svc.TriggerAsync(Input(Division.Cid), Leader());
+        var id = await svc.TriggerAsync(Input(Division.Id), Leader());
 
         Assert.True(Same(Rows(ctx, id).Select(r => r.AgentId).ToList(), "lead", "cid1"));
         await notifications.Received(1).NotifyManyAsync(
@@ -497,7 +497,7 @@ public sealed class EmergencyAlarmServiceTests
         using var ctx = new SqliteTestContext();
         Agents(ctx, Agent("lead", Rank.SectionChief), Agent("cid1"), Agent("hrt1", division: Division.Hrt));
         var (svc, _, _) = Build(ctx);
-        var id = await svc.TriggerAsync(Input(Division.Cid), Leader());
+        var id = await svc.TriggerAsync(Input(Division.Id), Leader());
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.RespondAsync(id, EmergencyAlarmAnswer.Coming, Junior("hrt1")));
@@ -629,7 +629,7 @@ public sealed class EmergencyAlarmServiceTests
         Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"), Agent("a2"));
         var (svc, _, _) = Build(ctx);
         var older = await svc.TriggerAsync(Input(situation: "Alt"), Leader());
-        var newer = await svc.TriggerAsync(Input(Division.Cid, situation: "Neu"), Leader());
+        var newer = await svc.TriggerAsync(Input(Division.Id, situation: "Neu"), Leader());
         await svc.RespondAsync(newer, EmergencyAlarmAnswer.NotComing, Junior("a1"));
 
         Assert.Empty(await svc.GetListAsync(Partner()));
@@ -640,7 +640,7 @@ public sealed class EmergencyAlarmServiceTests
         Assert.Equal(new[] { newer, older }, list.Select(s => s.Id).ToArray());
         var top = list[0];
         Assert.Equal("Neu", top.Situation);
-        Assert.Equal(Division.Cid, top.Target);
+        Assert.Equal(Division.Id, top.Target);
         Assert.Equal("Codename-lead", top.TriggeredByName);
         Assert.True(top.IsOpen);
         Assert.Equal((1, 1, 1), (top.Coming, top.NotComing, top.Open));

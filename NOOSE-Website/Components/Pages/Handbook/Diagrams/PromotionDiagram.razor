@@ -1,7 +1,7 @@
 @* Promotion: who proposes, who decides, and why the account is logged out afterwards. *@
 
 <FlowDiagram Caption="Ablauf einer Beförderung"
-             Description="Antrag aus der Führung, Entscheidung durch das Board oder den Section Chief der Abteilung, neuer Dienstgrad und erzwungene Neuanmeldung."
+             Description="Antrag aus der Führung, Entscheidung durch das Board oder die Section Chiefs und Deputy Section Chiefs der Division, neuer Dienstgrad und erzwungene Neuanmeldung."
              Steps="_steps"
              Footnote="Die Rechte stecken in der Anmeldung - deshalb gelten sie erst nach dem nächsten Anmelden." />
 
@@ -9,9 +9,9 @@
     private static readonly IReadOnlyList<FlowDiagram.FlowStep> _steps =
     [
         new("Antrag", "Jemand aus der Führung schlägt den nächsten Dienstgrad vor und begründet es.",
-            "ab Rang 4"),
-        new("Entscheidung", "Das Board oder der Section Chief der eigenen Abteilung entscheidet.",
-            "ab Section Chief"),
+            $"ab Rang {(int)RankRules.LeadershipFloor}"),
+        new("Entscheidung", "Das Board oder ein Section Chief oder Deputy Section Chief der eigenen Division entscheidet.",
+            $"ab {RankDisplay.DefaultName(PromotionRules.DeciderFloor)}"),
         new("Dienstgrad gesetzt", "Der neue Rang steht im Verlauf der Personalakte.", null, Accent: true),
         new("Neuanmeldung", "Der Betroffene wird einmal abgemeldet und meldet sich neu an."),
     ];

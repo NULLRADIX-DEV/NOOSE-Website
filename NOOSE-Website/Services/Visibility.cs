@@ -361,7 +361,7 @@ public static class Visibility
     /// <summary>True if record is visible to caller; leadership-scoped shim around the full scope check.</summary>
     public static Task<bool> IsRecordVisibleAsync(
         AppDbContext db, string entityType, string entityId, bool isLeadership, CancellationToken cancellationToken = default, string? meId = null)
-        // leadership (rank 4) implies the agenda rank (3), so the shim may carry it
+        // leadership implies agenda
         => IsRecordVisibleAsync(db, entityType, entityId,
                new ViewerScope(isLeadership, isLeadership, meId, null, MayAgenda: isLeadership), cancellationToken);
 }

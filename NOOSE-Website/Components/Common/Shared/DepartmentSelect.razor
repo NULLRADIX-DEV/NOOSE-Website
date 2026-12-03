@@ -1,0 +1,25 @@
+<MudSelect T="Department?" Value="Value" ValueChanged="ValueChanged" Label="@Label" Variant="Variant.Outlined"
+           Dense="@Dense" Margin="@(Dense ? Margin.Dense : Margin.None)" Required="@Required"
+           RequiredError="Bitte ein Department wählen." Disabled="@Disabled" HelperText="@HelperText"
+           Clearable="@Clearable" Style="@Style">
+    @foreach (var department in DepartmentDisplay.All)
+    {
+        <MudSelectItem T="Department?" Value="@((Department?)department)">@(UseShortName ? DepartmentDisplay.Short(department) : DepartmentDisplay.Name(department))</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public Department? Value { get; set; }
+    [Parameter] public EventCallback<Department?> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "Department";
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Dense { get; set; }
+    [Parameter] public bool Clearable { get; set; }
+
+    /// <summary>Short item labels for table cells.</summary>
+    [Parameter] public bool UseShortName { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public string? Style { get; set; }
+}

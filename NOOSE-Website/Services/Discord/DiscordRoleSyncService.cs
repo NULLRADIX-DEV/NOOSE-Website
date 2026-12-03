@@ -483,7 +483,8 @@ public sealed class DiscordRoleSyncService(
         Clean(map.Admin),
         Clean(map.TeamLead),
         Clean(map.Resident),
-        CleanUnitRanks(map.ByDivisionRank));
+        CleanUnitRanks(map.ByDivisionRank),
+        CleanEntries(map.ByDepartment));
 
     // drops combinations no agent can hold, so they never count as managed
     private static Dictionary<Division, IReadOnlyDictionary<Rank, IReadOnlyList<string>>> CleanUnitRanks(

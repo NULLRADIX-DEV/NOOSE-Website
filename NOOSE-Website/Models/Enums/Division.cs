@@ -5,9 +5,9 @@ namespace NOOSE_Website.Models.Enums;
 /// <summary>Home division of an internal agent; persisted as int. The Board is derived from the rank and has no value here.</summary>
 public enum Division
 {
-    /// <summary>Criminal Investigation Division.</summary>
-    Cid = 1,
-    /// <summary>Counterterrorism Division.</summary>
+    /// <summary>Investigation Division.</summary>
+    Id = 1,
+    /// <summary>Dissolved, only in history rows.</summary>
     Ctd = 2,
     /// <summary>Hostage Rescue Team.</summary>
     Hrt = 3,
@@ -21,16 +21,16 @@ public static class DivisionDisplay
 
     public static string Name(Division division) => division switch
     {
-        Division.Cid => "Criminal Investigation Division (CID)",
-        Division.Ctd => "Counterterrorism Division (CTD)",
+        Division.Id => "Investigation Division (ID)",
+        Division.Ctd => "Counterterrorism Division (CTD, aufgelöst)",
         Division.Hrt => "Hostage Rescue Team (HRT)",
         _ => "—",
     };
 
     public static string Short(Division division) => division switch
     {
-        Division.Cid => "CID",
-        Division.Ctd => "CTD",
+        Division.Id => "ID",
+        Division.Ctd => "CTD (aufgelöst)",
         Division.Hrt => "HRT",
         _ => "—",
     };
@@ -38,7 +38,7 @@ public static class DivisionDisplay
     /// <summary>Name with its German article, lower case: "das Hostage Rescue Team (HRT)".</summary>
     public static string WithArticle(Division division) => division switch
     {
-        Division.Cid => "die " + Name(division),
+        Division.Id => "die " + Name(division),
         Division.Ctd => "die " + Name(division),
         Division.Hrt => "das " + Name(division),
         _ => "—",
@@ -47,15 +47,15 @@ public static class DivisionDisplay
     /// <summary>Seat limit; soft, exceeding it needs an explicit confirmation.</summary>
     public static int Limit(Division division) => division switch
     {
-        Division.Cid => 21,
-        Division.Ctd => 6,
+        Division.Id => 27,
+        Division.Ctd => 0,
         Division.Hrt => 9,
         _ => 0,
     };
 
     public static string Icon(Division division) => division switch
     {
-        Division.Cid => Icons.Material.Filled.ManageSearch,
+        Division.Id => Icons.Material.Filled.ManageSearch,
         Division.Ctd => Icons.Material.Filled.Shield,
         Division.Hrt => Icons.Material.Filled.LocalPolice,
         _ => Icons.Material.Filled.HelpOutline,
@@ -63,7 +63,7 @@ public static class DivisionDisplay
 
     public static Color Colour(Division division) => division switch
     {
-        Division.Cid => Color.Primary,
+        Division.Id => Color.Primary,
         Division.Ctd => Color.Tertiary,
         Division.Hrt => Color.Warning,
         _ => Color.Default,
@@ -75,11 +75,10 @@ public static class DivisionDisplay
     public const string BoardIcon = Icons.Material.Filled.AccountBalance;
     public const Color BoardColour = Color.Secondary;
 
-    /// <summary>All divisions in display order.</summary>
+    /// <summary>All active divisions in display order.</summary>
     public static readonly IReadOnlyList<Division> All = new[]
     {
-        Division.Cid,
-        Division.Ctd,
+        Division.Id,
         Division.Hrt,
     };
 }

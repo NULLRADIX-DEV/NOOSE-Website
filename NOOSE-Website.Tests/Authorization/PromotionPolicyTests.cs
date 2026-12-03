@@ -8,7 +8,7 @@ using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Authorization;
 
-/// <summary>The coarse promotion gate: policy, write twin and guard open at Section Chief and agree with each other.</summary>
+/// <summary>Policy, write twin and guard agree on the coarse promotion gate.</summary>
 public class PromotionPolicyTests
 {
     private static async Task<bool> AllowsAsync(string policy, ClaimsPrincipal user)
@@ -25,12 +25,14 @@ public class PromotionPolicyTests
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
     [InlineData(Rank.Director, true)]
-    public async Task PromotionDecide_OpensAtSectionChief_ForPolicyWriteTwinAndGuardAlike(Rank rank, bool expected)
+    public async Task PromotionDecide_OpensAtDeputySectionChief_ForPolicyWriteTwinAndGuardAlike(Rank rank, bool expected)
     {
         ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(rank).Build();
 

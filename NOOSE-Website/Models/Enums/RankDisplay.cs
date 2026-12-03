@@ -9,7 +9,7 @@ public static class RankDisplay
     public static string Name(Rank? rank) =>
         rank is { } r && EnumLabelText.Get(nameof(Rank), r.ToString()) is { } label ? label : DefaultName(rank);
 
-    /// <summary>Title as the house sees it: the HRT has its own for levels 2 to 5. Internal display only, outward text uses <see cref="Name(Rank?)"/>.</summary>
+    /// <summary>Internal title, with the HRT's own for levels 2 to 7.</summary>
     public static string Name(Rank? rank, Division? division)
         => division == Division.Hrt && HrtTitle(rank) is { } title ? title : Name(rank);
 
@@ -18,7 +18,9 @@ public static class RankDisplay
     {
         Rank.SpecialAgent => "Operator",
         Rank.SeniorSpecialAgent => "Senior Operator",
+        Rank.AssistantSpecialAgentInCharge => "Assistant Leading Operator",
         Rank.SpecialAgentInCharge => "Leading Operator",
+        Rank.DeputySectionChief => "Deputy Commanding Operator",
         Rank.SectionChief => "Commanding Operator",
         _ => null,
     };
@@ -29,7 +31,9 @@ public static class RankDisplay
         Rank.Trainee => "Trainee",
         Rank.SpecialAgent => "Special Agent",
         Rank.SeniorSpecialAgent => "Senior Special Agent",
+        Rank.AssistantSpecialAgentInCharge => "Assistant Special Agent in Charge",
         Rank.SpecialAgentInCharge => "Special Agent in Charge",
+        Rank.DeputySectionChief => "Deputy Section Chief",
         Rank.SectionChief => "Section Chief",
         Rank.AssistantDirector => "Assistant Director",
         Rank.DeputyDirector => "Deputy Director",
@@ -43,7 +47,9 @@ public static class RankDisplay
         Rank.Trainee,
         Rank.SpecialAgent,
         Rank.SeniorSpecialAgent,
+        Rank.AssistantSpecialAgentInCharge,
         Rank.SpecialAgentInCharge,
+        Rank.DeputySectionChief,
         Rank.SectionChief,
         Rank.AssistantDirector,
         Rank.DeputyDirector,

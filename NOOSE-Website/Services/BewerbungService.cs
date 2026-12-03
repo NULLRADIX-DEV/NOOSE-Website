@@ -706,7 +706,7 @@ public class BewerbungService(
 
     private static Task<List<string>> HrbRecipientIdsAsync(AppDbContext db, CancellationToken cancellationToken)
         => db.Users.OnlySelectable()
-            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= Rank.SectionChief)
+            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 

@@ -33,7 +33,7 @@ public sealed class FoodLimitServiceTests
         },
         Divisions = new Dictionary<string, Dictionary<string, FoodRankLimit>>
         {
-            [FoodLimitConfig.DivisionKey(Division.Ctd)] = new()
+            [FoodLimitConfig.DivisionKey(Division.Hrt)] = new()
             {
                 [FoodLimitConfig.RankKey(Rank.SpecialAgent)] = new() { FoodPerWeek = 3, DrinkPerWeek = 4 },
             },
@@ -64,7 +64,7 @@ public sealed class FoodLimitServiceTests
     public async Task BaseTable_AppliesWithoutOverrideOrDivisionTable()
     {
         using var ctx = new SqliteTestContext();
-        await SeedAgentsAsync(ctx, Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Cid));
+        await SeedAgentsAsync(ctx, Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Id));
         var svc = Build(ctx, Config());
 
         var status = await svc.GetStatusAsync("a");
@@ -79,7 +79,7 @@ public sealed class FoodLimitServiceTests
     public async Task DivisionTable_BeatsTheBaseTable()
     {
         using var ctx = new SqliteTestContext();
-        await SeedAgentsAsync(ctx, Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd));
+        await SeedAgentsAsync(ctx, Seed.Agent("a", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt));
         var svc = Build(ctx, Config());
 
         var status = await svc.GetStatusAsync("a");
@@ -93,7 +93,7 @@ public sealed class FoodLimitServiceTests
         using var ctx = new SqliteTestContext();
         await SeedAgentsAsync(ctx, Seed.Agent("a", Rank.SpecialAgent, configure: a =>
         {
-            a.Division = Division.Ctd;
+            a.Division = Division.Hrt;
             a.FoodLimitOverride = 20;
         }));
         var svc = Build(ctx, Config());

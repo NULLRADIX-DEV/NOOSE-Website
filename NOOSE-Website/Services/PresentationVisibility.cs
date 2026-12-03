@@ -16,7 +16,7 @@ namespace NOOSE_Website.Services;
 public static class PresentationVisibility
 {
     /// <summary>A presentation closed to this rank or higher is a leadership briefing, which the Administration Division reads too.</summary>
-    public const Rank LeadershipBriefingFloor = Rank.SectionChief;
+    public const Rank LeadershipBriefingFloor = RankRules.LeadershipFloor;
 
     /// <summary>Whether a closed rank audience counts as a leadership briefing.</summary>
     public static bool IsLeadershipBriefing(Rank? minRank) => minRank is { } r && r >= LeadershipBriefingFloor;

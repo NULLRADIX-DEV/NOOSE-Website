@@ -30,15 +30,6 @@ public sealed class MigrationModelTests : IDisposable
     [Fact]
     public void TheRankRemapCoversEveryColumnThatStoresARank()
     {
-        // created after the cutover, born with the new rank numbers
-        HashSet<(string Table, string Column)> bornNew =
-        [
-            ("Anordnungen", "EntscheiderDienstgrad"),
-            ("Finanzierungspositionen", "MindestDienstgradCtd"),
-            ("Finanzierungspositionen", "MindestDienstgradHrt"),
-            ("Disziplinarverfahren", "DienstgradBeiAbschluss"),
-            ("Dienstzeugnisse", "Dienstgrad"),
-        ];
         var stored = new HashSet<(string Table, string Column)>();
         foreach (var entityType in _db.Model.GetEntityTypes())
         {
@@ -55,11 +46,20 @@ public sealed class MigrationModelTests : IDisposable
             }
         }
 
-        var listed = FibCutover.RankColumns.SelectMany(t => t.Columns.Select(c => (t.Table, Column: c))).ToHashSet();
+        var listed = RankCutover.RankColumns.SelectMany(t => t.Columns.Select(c => (t.Table, Column: c))).ToHashSet();
 
-        Assert.Equal(11, listed.Count);
-        stored.ExceptWith(bornNew);
+        Assert.Equal(16, listed.Count);
         Assert.Equal(listed, stored);
+    }
+
+    [Fact]
+    public void TheEarlierCutoverColumnsAreStillAmongTheOnesTheRemapMoves()
+    {
+        var earlier = FibCutover.RankColumns.SelectMany(t => t.Columns.Select(c => (t.Table, Column: c))).ToHashSet();
+        var listed = RankCutover.RankColumns.SelectMany(t => t.Columns.Select(c => (t.Table, Column: c))).ToHashSet();
+
+        Assert.Equal(11, earlier.Count);
+        Assert.Subset(listed, earlier);
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class MigrationModelTests : IDisposable
     {
         var defaults = FinancingBudgetConfig.Default();
 
-        Assert.Equal([5, 6], FibCutover.FinancingStarters.Select(s => s.Rank).ToArray());
-        foreach (var (rank, baseMonthly, carryOver) in FibCutover.FinancingStarters)
+        Assert.Equal([4, 6], RankCutover.FinancingStarters.Select(s => s.Rank).ToArray());
+        foreach (var (rank, baseMonthly, carryOver) in RankCutover.FinancingStarters)
         {
             var budget = defaults.For((Rank)rank);
             Assert.Equal(baseMonthly, budget.BaseMonthly);
@@ -81,8 +81,8 @@ public sealed class MigrationModelTests : IDisposable
     {
         var defaults = LlmQuotaConfig.Default();
 
-        Assert.Equal([5, 6], FibCutover.QuotaStarters.Select(s => s.Rank).ToArray());
-        foreach (var (rank, baseWeekly, carryOver, daily) in FibCutover.QuotaStarters)
+        Assert.Equal([4, 6], RankCutover.QuotaStarters.Select(s => s.Rank).ToArray());
+        foreach (var (rank, baseWeekly, carryOver, daily) in RankCutover.QuotaStarters)
         {
             var quota = defaults.For((Rank)rank);
             Assert.Equal(baseWeekly, quota.BaseWeekly);
@@ -94,10 +94,45 @@ public sealed class MigrationModelTests : IDisposable
     [Fact]
     public void TheNewRanksSitWhereTheRemapPutsThem()
     {
-        // 5 and 6 become Section Chief and Assistant Director, the old Deputy Director and Director land on 7 and 8
-        Assert.Equal(5, (int)Rank.SectionChief);
-        Assert.Equal(6, (int)Rank.AssistantDirector);
-        Assert.Equal(7, (int)Rank.DeputyDirector);
-        Assert.Equal(8, (int)Rank.Director);
+        Assert.Equal(1, (int)Rank.Trainee);
+        Assert.Equal(2, (int)Rank.SpecialAgent);
+        Assert.Equal(3, (int)Rank.SeniorSpecialAgent);
+        Assert.Equal(4, (int)Rank.AssistantSpecialAgentInCharge);
+        Assert.Equal(5, (int)Rank.SpecialAgentInCharge);
+        Assert.Equal(6, (int)Rank.DeputySectionChief);
+        Assert.Equal(7, (int)Rank.SectionChief);
+        Assert.Equal(8, (int)Rank.AssistantDirector);
+        Assert.Equal(9, (int)Rank.DeputyDirector);
+        Assert.Equal(10, (int)Rank.Director);
+    }
+
+    [Fact]
+    public void TheMapSendsEveryOldRankToItsNewNumber()
+    {
+        // old numbers
+        (int Old, Rank Rank)[] before =
+        [
+            (4, Rank.SpecialAgentInCharge),
+            (5, Rank.SectionChief),
+            (6, Rank.AssistantDirector),
+            (7, Rank.DeputyDirector),
+            (8, Rank.Director),
+        ];
+
+        Assert.Equal(before.Select(b => b.Old).ToArray(), RankCutover.Map.Select(m => m.Old).ToArray());
+        Assert.Equal(before.Select(b => (int)b.Rank).ToArray(), RankCutover.Map.Select(m => m.New).ToArray());
+    }
+
+    [Fact]
+    public void TheMapAndTheStartersLeaveNoNumberUnclaimed()
+    {
+        // all numbers claimed
+        var claimed = new[] { 1, 2, 3 }
+            .Concat(RankCutover.Map.Select(m => m.New))
+            .Concat(RankCutover.FinancingStarters.Select(s => s.Rank))
+            .Order();
+
+        Assert.Equal(Enumerable.Range(1, 10), claimed);
+        Assert.Equal(RankCutover.FinancingStarters.Select(s => s.Rank), RankCutover.QuotaStarters.Select(s => s.Rank));
     }
 }

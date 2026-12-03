@@ -1154,7 +1154,7 @@ public partial class InvestigationService(
     {
         var a = await db.Users.AsNoTracking().Where(u => u.Id == agentId)
             .Select(u => new { u.PartnerAgency, u.Rank, u.IsAdmin }).FirstOrDefaultAsync(cancellationToken);
-        var leadership = a is not null && a.PartnerAgency is null && (a.IsAdmin || a.Rank >= Rank.SectionChief);
+        var leadership = a is not null && a.PartnerAgency is null && (a.IsAdmin || a.Rank >= RankRules.LeadershipFloor);
         return new ViewerScope(leadership, leadership, agentId, a?.PartnerAgency);
     }
 

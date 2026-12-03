@@ -15,7 +15,9 @@ public class EvaluationRulesTests
     [Fact]
     public void MayRead_AnotherFileOnlyForThePersonnelSide()
     {
+        Assert.False(EvaluationRules.MayRead(Agent("a2", Rank.AssistantSpecialAgentInCharge).Build(), "a1"));
         Assert.False(EvaluationRules.MayRead(Agent("a2", Rank.SpecialAgentInCharge).Build(), "a1"));
+        Assert.True(EvaluationRules.MayRead(Agent("a2", Rank.DeputySectionChief).Build(), "a1"));
         Assert.True(EvaluationRules.MayRead(Agent("a2", Rank.SectionChief).Build(), "a1"));
         Assert.True(EvaluationRules.MayRead(Agent("a2", Rank.SpecialAgent).AsHrb().Build(), "a1"));
         Assert.True(EvaluationRules.MayRead(Agent("a2", Rank.Trainee).AsAdmin().Build(), "a1"));
@@ -32,6 +34,8 @@ public class EvaluationRulesTests
     {
         Assert.True(EvaluationRules.MayWrite(Agent("a", Rank.SectionChief).Build()));
         Assert.True(EvaluationRules.MayWrite(Agent("a", Rank.SpecialAgent).AsHrb().Build()));
+        Assert.True(EvaluationRules.MayWrite(Agent("a", Rank.DeputySectionChief).Build()));
+        Assert.False(EvaluationRules.MayWrite(Agent("a", Rank.AssistantSpecialAgentInCharge).Build()));
         Assert.False(EvaluationRules.MayWrite(Agent("a", Rank.SpecialAgentInCharge).Build()));
         Assert.False(EvaluationRules.MayWrite(ClaimsPrincipalBuilder.Agent("tl").AsTeamLead().WithRank(Rank.Director).Build()));
         Assert.False(EvaluationRules.MayWrite(Agent("d", Rank.Director).AsHrb().AsDemo().Build()));

@@ -272,7 +272,7 @@ public static class AdministrationTypes
     public static ViewerScope ScopeOf(string agentId, Rank? rank, bool isAdmin, bool isHrb, bool isTeamLead)
     {
         var reader = isTeamLead && !isAdmin;
-        var leadership = isAdmin || rank is >= Rank.SectionChief;
+        var leadership = isAdmin || rank is >= RankRules.LeadershipFloor;
         var member = isHrb || DivisionRules.IsBoard(rank) || isAdmin;
         return new ViewerScope(leadership || reader, leadership || reader, agentId, null,
             IsHrb: isHrb, IsLeadership: leadership, IsAdmin: isAdmin, Rank: rank, IsInternalAgent: true,

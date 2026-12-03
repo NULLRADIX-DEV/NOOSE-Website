@@ -13,8 +13,7 @@ namespace NOOSE_Website.Tests.Authorization;
 public class DivisionPrincipalTests
 {
     [Theory]
-    [InlineData(Division.Cid)]
-    [InlineData(Division.Ctd)]
+    [InlineData(Division.Id)]
     [InlineData(Division.Hrt)]
     public void GetDivision_ReadsTheClaim(Division division)
     {
@@ -44,7 +43,9 @@ public class DivisionPrincipalTests
     }
 
     [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, false)]
     [InlineData(Rank.SectionChief, false)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
@@ -81,6 +82,7 @@ public class DivisionPrincipalTests
     [Fact]
     public void MayDivisionSet_StartsAtAssistantDirectorNotAtSectionChief()
     {
+        Assert.False(ClaimsPrincipalBuilder.Agent().WithRank(Rank.DeputySectionChief).Build().MayDivisionSet());
         Assert.False(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).Build().MayDivisionSet());
         Assert.True(ClaimsPrincipalBuilder.Agent().WithRank(Rank.AssistantDirector).Build().MayDivisionSet());
     }
@@ -153,7 +155,7 @@ public class DivisionPrincipalTests
         var demo = DemoIdentity.BuildPrincipal();
 
         Assert.True(demo.IsBoard());
-        Assert.Equal(Division.Cid, demo.GetDivision());
+        Assert.Equal(Division.Id, demo.GetDivision());
         Assert.False(demo.IsTRU());
     }
 }

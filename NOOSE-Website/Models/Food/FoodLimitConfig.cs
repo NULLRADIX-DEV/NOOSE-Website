@@ -24,7 +24,7 @@ public sealed class FoodLimitConfig
 
     /// <summary>Limit of a rank in its home division, else the base table.</summary>
     public FoodRankLimit For(Rank? rank, Division? division)
-        => rank is { } r && division is { } d
+        => rank is { } r && division is { } d && d != Division.Ctd
             && Divisions.TryGetValue(DivisionKey(d), out var table)
             && table.TryGetValue(RankKey(r), out var limit)
                 ? limit

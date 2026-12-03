@@ -99,7 +99,7 @@ internal static class InvestigationChapter
                 """
                 <p>Ein <strong>Einsatzalarm</strong> ruft Agenten kurzfristig zusammen. Du gibst die
                 <em>Lage</em> in einem Satz an, auf Wunsch einen <em>Ort</em>, und wählst, wen er trifft:
-                <em>alle Agenten</em> oder eine Abteilung, also CID, CTD oder HRT. Das Board wird nur bei
+                <em>alle Agenten</em> oder eine Division, also die ID oder das HRT. Das Board wird nur bei
                 <em>alle Agenten</em> gerufen. Wer heute abgemeldet ist, bekommt keinen Alarm.</p>
                 <p>Auslösen darf die Führung. Jeder andere Agent mit Schreibrecht darf es nur bei
                 <strong>Gefahr im Verzug</strong>: dann ist eine Begründung Pflicht, und die Führung wird sofort

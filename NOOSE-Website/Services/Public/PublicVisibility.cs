@@ -32,9 +32,9 @@ public static class PublicVisibility
             ["Agent"] = "Die Mitarbeiterliste auf /fuehrung, solange das Modul läuft: der Klarname jedes "
                 + "auswählbaren Agenten (aktiv, keine Teamleitung, kein Partner) mit hinterlegtem Klarnamen, der "
                 + "sich selbst eingeschaltet hat (`HiddenFromPublicRoster` ist standardmäßig gesetzt; die Seite "
-                + "verrät nicht, dass jemand fehlt), und nur für die Führung ab Section Chief zusätzlich die "
+                + "verrät nicht, dass jemand fehlt), und nur für die Führung ab Deputy Section Chief zusätzlich die "
                 + "Dienstgradbezeichnung. "
-                + "Ein noch nicht bestätigter Klarname geht nicht mit. Codename, Dienstnummer, Abteilung (CID, CTD, HRT), Administration Division, "
+                + "Ein noch nicht bestätigter Klarname geht nicht mit. Codename, Dienstnummer, Abteilung (ID, HRT), Department (DOA, GIU, CIU), Administration Division, "
                 + "Profilbild, Discord-Daten, Kennungen und Flags verlassen das Haus nie, und ohne laufendes "
                 + "Modul bleibt jeder Agent anonym.",
             ["Warrant"] = "Die Echtheitsprüfung auf /anordnung/{Id}, solange das Modul läuft, und nur für eine "

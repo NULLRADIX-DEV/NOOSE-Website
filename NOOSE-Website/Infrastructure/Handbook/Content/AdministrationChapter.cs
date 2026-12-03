@@ -18,11 +18,14 @@ internal static class AdministrationChapter
                 <em>Leitung</em> der Eintrag <em>Administration</em>. Ihn sehen die Mitglieder der Administration, das
                 Board und die Admins. Alle anderen sehen den Eintrag gar nicht.</p>
                 <p>Die Leiste auf der Seite ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Unter
-                <em>Allgemeines</em> findest du den <strong>internen Chat</strong> der Abteilung, die <em>Informationen</em>
+                <em>Allgemeines</em> findest du den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
                 (Zuständigkeiten, Abläufe, Ansprechpartner, frei bearbeitbar, darunter Verweise auf Dokumente und
                 Links), die <em>Zugeteilten Agents</em> und die <em>Personalbeziehungen</em>. Jede Liste hat oben ein
                 Suchfeld. Neue Nachrichten im Chat zeigt
                 der Eintrag <em>Administration</em> im Menü als Zahl, und die Glocke meldet sich einmal, bis du den Chat wieder gelesen hast.</p>
+                <p>Unter <em>Zugeteilte Agents</em> steht außerdem der Abschnitt <em>Department-Zuordnung
+                ausstehend</em>: die Agenten ab Special Agent, die noch kein Department haben, vor allem die
+                früheren Mitglieder der CID. Die Administration wählt dort je Zeile das Department aus.</p>
                 <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Wiedervorlagen</em> und
                 <em>Kommentare</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
                 Ehrungsvorschläge und parlamentarische Anfragen. Disziplinarverfahren haben ihren eigenen.</p>
@@ -57,12 +60,12 @@ internal static class AdministrationChapter
                 <p><em>Beurteilungen</em> zeigt je Agent die letzte Note. Markiert ist, wer seit mehr als zwei Wochen
                 keine Beurteilung hat oder zuletzt mangelhaft oder ungenügend beurteilt wurde.</p>
                 <p><em>Beförderungen</em> listet alle offenen Anträge. Stellen kann die Administration einen Antrag in
-                der Personalakte, entscheiden bleibt beim Section Chief und beim Board. Läuft gegen den Agenten ein
+                der Personalakte, entscheiden bleibt bei Section Chief, Deputy Section Chief und Board. Läuft gegen den Agenten ein
                 Disziplinarverfahren, ist die Zeile markiert.</p>
                 <p>Eine <strong>Versetzung</strong> beantragt der Agent selbst in seiner Personalakte (Reiter
                 <em>Administration</em>), die Führung oder die Administration. Die Administration hält die
                 <strong>Anhörung</strong> fest, danach genehmigt oder lehnt das Board ab. Mit der Genehmigung wechselt
-                die Abteilung. Jeder Abteilungswechsel steht im Versetzungsverlauf.</p>
+                die Division. Jeder Divisionswechsel steht im Versetzungsverlauf.</p>
                 <p><em>Auszeichnungen</em> sammelt die <strong>Vorschläge</strong>. Jeder Agent kann einen Kollegen
                 für ein Ehrenzeichen vorschlagen. Die Administration verleiht oder lehnt ab.</p>
                 <p>Unter <em>Schusswaffengebrauch</em> stehen alle Meldungen der Agents. In den Personalakten sieht die
@@ -77,11 +80,11 @@ internal static class AdministrationChapter
                 Steps:
                 [
                     new Step("SwapHoriz", "Versetzung beantragen",
-                        "Zielabteilung wählen und begründen."),
+                        "Zieldivision wählen und begründen."),
                     new Step("RecordVoiceOver", "Anhörung festhalten",
                         "Die Administration notiert, was der Agent dazu sagt."),
                     new Step("TaskAlt", "Entscheiden",
-                        "Das Board genehmigt oder lehnt ab. Mit der Genehmigung wechselt die Abteilung."),
+                        "Das Board genehmigt oder lehnt ab. Mit der Genehmigung wechselt die Division."),
                 ]),
 
             new Article("art-administration-disziplinar", "disziplinarwesen", "Disziplinarwesen",

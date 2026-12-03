@@ -242,8 +242,7 @@ public static class DiscordCards
 
     public static string DivisionEmoji(Division? division) => division switch
     {
-        Division.Cid => "🕵️",
-        Division.Ctd => "🛰️",
+        Division.Id => "🕵️",
         Division.Hrt => "🎯",
         _ => "🛡️",
     };

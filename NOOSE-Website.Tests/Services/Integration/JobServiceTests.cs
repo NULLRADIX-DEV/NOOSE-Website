@@ -618,22 +618,22 @@ public sealed class JobServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Seed.Agent("cid1", Rank.SpecialAgent, configure: a => a.Division = Division.Cid));
-            // empty home derives to CID
+            db.Users.Add(Seed.Agent("cid1", Rank.SpecialAgent, configure: a => a.Division = Division.Id));
+            // derives to ID
             db.Users.Add(Seed.Agent("cid2", Rank.Trainee));
-            db.Users.Add(Seed.Agent("cidAssigned", Rank.SpecialAgent, configure: a => a.Division = Division.Cid));
-            db.Users.Add(Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd));
+            db.Users.Add(Seed.Agent("cidAssigned", Rank.SpecialAgent, configure: a => a.Division = Division.Id));
+            db.Users.Add(Seed.Agent("hrtOther", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt));
             // board holds its own seat, not its home's
-            db.Users.Add(Seed.Agent("board", Rank.Director, configure: a => a.Division = Division.Cid));
-            db.Users.Add(Seed.Agent("tl", Rank.SpecialAgent, configure: a => { a.Division = Division.Cid; a.IsTeamLead = true; }));
-            db.Users.Add(Seed.Agent("gone", Rank.SpecialAgent, AgentStatus.Terminated, a => a.Division = Division.Cid));
+            db.Users.Add(Seed.Agent("board", Rank.Director, configure: a => a.Division = Division.Id));
+            db.Users.Add(Seed.Agent("tl", Rank.SpecialAgent, configure: a => { a.Division = Division.Id; a.IsTeamLead = true; }));
+            db.Users.Add(Seed.Agent("gone", Rank.SpecialAgent, AgentStatus.Terminated, a => a.Division = Division.Id));
             db.Jobs.Add(NewJob("j1", "Task", "creator"));
             db.JobAssignments.Add(new JobAssignment { JobId = "j1", AgentId = "cidAssigned" });
             db.SaveChanges();
         }
         var (svc, notifications) = Build(ctx);
 
-        var added = await svc.UnitAssignAsync("j1", new OrgUnit(Division.Cid, false), Leader("lead"));
+        var added = await svc.UnitAssignAsync("j1", new OrgUnit(Division.Id, false), Leader("lead"));
 
         Assert.Equal(2, added);
         using (var check = ctx.NewContext())
@@ -671,14 +671,14 @@ public sealed class JobServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd));
+            db.Users.Add(Seed.Agent("hrt", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt));
             db.Jobs.Add(NewJob("j1", "Task", "creator"));
-            db.JobAssignments.Add(new JobAssignment { JobId = "j1", AgentId = "ctd" });
+            db.JobAssignments.Add(new JobAssignment { JobId = "j1", AgentId = "hrt" });
             db.SaveChanges();
         }
         var (svc, notifications) = Build(ctx);
 
-        Assert.Equal(0, await svc.UnitAssignAsync("j1", new OrgUnit(Division.Ctd, false), Leader()));
+        Assert.Equal(0, await svc.UnitAssignAsync("j1", new OrgUnit(Division.Hrt, false), Leader()));
         await notifications.DidNotReceiveWithAnyArgs().NotifyManyAsync(default!, default, default!, default, default, default);
     }
 
@@ -694,13 +694,13 @@ public sealed class JobServiceTests
         var (svc, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.UnitAssignAsync("j1", new OrgUnit(Division.Cid, false), Member("stranger")));
+            () => svc.UnitAssignAsync("j1", new OrgUnit(Division.Id, false), Member("stranger")));
     }
 
     [Fact]
     public void Seats_ListsTheDivisionsThenTheBoard()
     {
-        Assert.Equal(new[] { "CID", "CTD", "HRT", "Board" }, DivisionRules.Seats.Select(DivisionRules.Label).ToArray());
+        Assert.Equal(new[] { "ID", "HRT", "Board" }, DivisionRules.Seats.Select(DivisionRules.Label).ToArray());
     }
 
     // ---------- AgentRemoveAsync ----------

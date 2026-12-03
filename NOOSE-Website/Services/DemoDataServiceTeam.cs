@@ -19,24 +19,25 @@ public partial class DemoDataService
 
     private sealed record ColleagueSpec(
         string Id, string Codename, string RealName, string? Badge, Rank? Rank, Division? Division, bool IsHrb,
-        AgentStatus Status, int RegisteredDaysAgo, int? LastSeenDaysAgo, string? PublicPhone, string? DiscordName = null);
+        AgentStatus Status, int RegisteredDaysAgo, int? LastSeenDaysAgo, string? PublicPhone, string? DiscordName = null,
+        Department? Department = null);
 
     private static readonly ColleagueSpec[] Colleagues =
     [
-        new("demo-agent-falke", "Falke", "Eleanor Whitfield", "II", Rank.DeputyDirector, Division.Cid, false, AgentStatus.Active, 410, 0, "555-0101"),
-        new("demo-agent-greif", "Greif", "Raymond Ashford", "III", Rank.AssistantDirector, Division.Ctd, false, AgentStatus.Active, 380, 1, "555-0102"),
-        new("demo-agent-kranich", "Kranich", "Nadia Brennan", "IV", Rank.SectionChief, Division.Cid, true, AgentStatus.Active, 300, 0, "555-0103"),
-        new("demo-agent-wolf", "Wolf", "Elias Moreno", "V", Rank.SectionChief, Division.Hrt, false, AgentStatus.Active, 290, 2, "555-0104"),
-        new("demo-agent-luchs", "Luchs", "Sasha Kim", "VI", Rank.SectionChief, Division.Ctd, false, AgentStatus.Active, 260, 1, "555-0105"),
-        new("demo-agent-habicht", "Habicht", "Owen Gallagher", "VII", Rank.SpecialAgentInCharge, Division.Cid, false, AgentStatus.Active, 220, 0, null),
-        new("demo-agent-fuchs", "Fuchs", "Clara Lindqvist", "VIII", Rank.SeniorSpecialAgent, Division.Cid, true, AgentStatus.Active, 200, 0, null),
-        new("demo-agent-baer", "Bär", "Jonah Petrakis", "IX", Rank.SeniorSpecialAgent, Division.Hrt, false, AgentStatus.Active, 180, 3, null),
-        new("demo-agent-eule", "Eule", "Mira Okafor", "X", Rank.SpecialAgent, Division.Ctd, false, AgentStatus.Active, 140, 1, null),
-        new("demo-agent-dachs", "Dachs", "Theo Vance", "XI", Rank.SpecialAgent, Division.Hrt, false, AgentStatus.Active, 120, 0, null),
-        new("demo-agent-marder", "Marder", "Ines Novak", "XII", Rank.SpecialAgent, Division.Cid, false, AgentStatus.Active, 95, 19, null),
-        new("demo-agent-specht", "Specht", "Leon Hartley", "XIII", Rank.Trainee, Division.Cid, false, AgentStatus.Active, 24, 0, null),
-        new("demo-agent-reiher", "Reiher", "Ava Castellano", "XIV", Rank.Trainee, Division.Cid, false, AgentStatus.Active, 12, 1, null),
-        new("demo-agent-moewe", "Möwe", "Grant Fielding", null, Rank.SpecialAgent, Division.Cid, false, AgentStatus.Terminated, 230, 40, null),
+        new("demo-agent-falke", "Falke", "Eleanor Whitfield", "II", Rank.DeputyDirector, Division.Id, false, AgentStatus.Active, 410, 0, "555-0101", Department: Department.Ciu),
+        new("demo-agent-greif", "Greif", "Raymond Ashford", "III", Rank.AssistantDirector, Division.Id, false, AgentStatus.Active, 380, 1, "555-0102", Department: Department.Giu),
+        new("demo-agent-kranich", "Kranich", "Nadia Brennan", "IV", Rank.SectionChief, Division.Id, true, AgentStatus.Active, 300, 0, "555-0103", Department: Department.Ciu),
+        new("demo-agent-wolf", "Wolf", "Elias Moreno", "V", Rank.SectionChief, Division.Hrt, false, AgentStatus.Active, 290, 2, "555-0104", Department: Department.Ciu),
+        new("demo-agent-luchs", "Luchs", "Sasha Kim", "VI", Rank.SectionChief, Division.Id, false, AgentStatus.Active, 260, 1, "555-0105", Department: Department.Doa),
+        new("demo-agent-habicht", "Habicht", "Owen Gallagher", "VII", Rank.SpecialAgentInCharge, Division.Id, false, AgentStatus.Active, 220, 0, null, Department: Department.Giu),
+        new("demo-agent-fuchs", "Fuchs", "Clara Lindqvist", "VIII", Rank.SeniorSpecialAgent, Division.Id, true, AgentStatus.Active, 200, 0, null, Department: Department.Ciu),
+        new("demo-agent-baer", "Bär", "Jonah Petrakis", "IX", Rank.SeniorSpecialAgent, Division.Hrt, false, AgentStatus.Active, 180, 3, null, Department: Department.Giu),
+        new("demo-agent-eule", "Eule", "Mira Okafor", "X", Rank.SpecialAgent, Division.Id, false, AgentStatus.Active, 140, 1, null, Department: Department.Doa),
+        new("demo-agent-dachs", "Dachs", "Theo Vance", "XI", Rank.SpecialAgent, Division.Hrt, false, AgentStatus.Active, 120, 0, null, Department: Department.Ciu),
+        new("demo-agent-marder", "Marder", "Ines Novak", "XII", Rank.SpecialAgent, Division.Id, false, AgentStatus.Active, 95, 19, null, Department: Department.Giu),
+        new("demo-agent-specht", "Specht", "Leon Hartley", "XIII", Rank.Trainee, Division.Id, false, AgentStatus.Active, 24, 0, null),
+        new("demo-agent-reiher", "Reiher", "Ava Castellano", "XIV", Rank.Trainee, Division.Id, false, AgentStatus.Active, 12, 1, null),
+        new("demo-agent-moewe", "Möwe", "Grant Fielding", null, Rank.SpecialAgent, Division.Id, false, AgentStatus.Terminated, 230, 40, null, Department: Department.Doa),
         new("demo-agent-otter", string.Empty, string.Empty, null, null, null, false, AgentStatus.Pending, 2, null, null, "otter.ls"),
     ];
 
@@ -96,6 +97,7 @@ public partial class DemoDataService
             {
                 DivisionRules.Apply(agent, division);
             }
+            agent.Department = DepartmentRules.Normalize(agent.Rank, spec.Department);
             if (spec.Status == AgentStatus.Terminated)
             {
                 agent.TerminatedAt = DateTime.UtcNow.AddDays(-38);

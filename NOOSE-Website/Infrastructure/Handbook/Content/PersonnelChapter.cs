@@ -50,7 +50,8 @@ internal static class PersonnelChapter
                 oben in der <em>Personalakte</em> und drucken ihn für jeden Agenten. Teamleitungen, Partner und
                 Konten ohne Dienstnummer haben keinen.</p>
                 <p>Auf dem Ausweis stehen dein Lichtbild (das freigegebene Profilbild, sonst deine Initialen), dein
-                Name, dein Dienstgrad, deine Abteilung, die Dienstnummer und ein <strong>QR-Code</strong>. Der Name
+                Name, dein Dienstgrad, deine Division (die Zeile heißt noch <em>Abteilung</em>), die Dienstnummer
+                und ein <strong>QR-Code</strong>. Der Name
                 ist dein Codename. Der Klarname steht nie darauf, auch nicht auf dem Ausweis, den die Führung für
                 dich druckt. Der Ausweis gilt, solange du im Dienst bist; ein Ablaufdatum gibt es nicht.</p>
                 <p>Scannt jemand den Code oder tippt die Adresse darunter ab, landet er auf der Prüfseite
@@ -160,31 +161,35 @@ internal static class PersonnelChapter
             new Article("art-befoerderung", "befoerderung", "Beförderung",
                 "Vom Antrag bis zum neuen Dienstgrad.",
                 """
-                <p>Eine <strong>Beförderung</strong> beginnt als Antrag: jemand aus der Führung (ab Section
+                <p>Eine <strong>Beförderung</strong> beginnt als Antrag: jemand aus der Führung (ab Deputy Section
                 Chief) oder aus der Administration Division schlägt einen Agenten für den nächsten Dienstgrad vor
                 und begründet es. Der Antrag steht dann zur Entscheidung. Solange gegen den Agenten ein
                 Disziplinarverfahren läuft, lässt sich die Beförderung nicht genehmigen.</p>
-                <p>Entscheiden darf erst ab <strong>Section Chief</strong>, und nur so weit, wie der Dienstgrad
-                reicht: Das <strong>Board</strong> entscheidet für alle Abteilungen. Ein <strong>Section
-                Chief</strong> entscheidet nur in seiner eigenen Abteilung, und nur über Dienstgrade bis zum
-                Special Agent in Charge; wer Section Chief oder Assistant Director werden soll, den befördert
-                nur das Board. Die Schwelle fällt mit der „Führung“ zusammen, bleibt aber an die eigene Abteilung
-                gebunden - wer befördert, verändert dauerhaft die Rechte eines Kontos.</p>
+                <p>Entscheiden darf erst ab <strong>Deputy Section Chief</strong>, und nur so weit, wie der
+                Dienstgrad reicht: Das <strong>Board</strong> entscheidet für alle Divisions. Ein <strong>Section
+                Chief</strong> oder <strong>Deputy Section Chief</strong> entscheidet nur in seiner eigenen
+                Division, und nur über Dienstgrade bis zum Special Agent in Charge; wer Deputy Section Chief,
+                Section Chief oder Assistant Director werden soll, den befördert nur das Board. Die Schwelle
+                fällt mit der „Führung“ zusammen, bleibt aber an die eigene Division gebunden - wer befördert,
+                verändert dauerhaft die Rechte eines Kontos.</p>
                 <p>Dieselbe Grenze gilt für jeden anderen Weg, einen Dienstgrad zu vergeben: ein neues Konto
                 freigeben, einen Bewerber annehmen oder den Dienstgrad in der Agenten-Verwaltung ändern. Die
                 Liste der offenen Anträge, der Zähler im Menü und die Knöpfe zeigen dir nur, was du auch
-                entscheiden darfst: dem Section Chief die Anträge seiner Abteilung, dem Board alle.</p>
+                entscheiden darfst: einem Section Chief oder Deputy Section Chief die Anträge seiner Division,
+                dem Board alle.</p>
                 <p>Wer genehmigt, schreibt einen <strong>Beförderungsgrund</strong> dazu; wer ablehnt, kann einen
                 Grund angeben. Der Grund steht danach am Antrag in der Personalakte. Mit der Entscheidung wird der
-                Dienstgrad gesetzt und im Verlauf festgehalten. Der Betroffene wird einmal abgemeldet und muss sich
-                neu anmelden, damit die neuen Rechte greifen.</p>
+                Dienstgrad gesetzt und im Verlauf festgehalten. Wird jemand vom Trainee zum Special Agent
+                befördert, wählt der Entscheider dabei auch das <strong>Department</strong>; ohne Auswahl lässt
+                sich die Beförderung nicht bestätigen. Der Betroffene wird einmal abgemeldet und muss sich neu
+                anmelden, damit die neuen Rechte greifen.</p>
                 <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
                 pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
                 Antrag und eine Ablehnung erscheinen dort nicht.</p>
                 <p>Die Seite prüft <strong>nicht</strong>, ob der Zielgrad der nächsthöhere ist - sie lässt auch
                 einen Sprung oder eine Herabstufung zu. Das ist Absicht, denn die Behördenleitung darf einen
-                Agenten auch außer der Reihe einstufen. Ein Section Chief darf das nur innerhalb der Grenze von
-                oben.</p>
+                Agenten auch außer der Reihe einstufen. Ein Section Chief oder Deputy Section Chief darf das nur
+                innerhalb der Grenze von oben.</p>
                 <p>Welche Voraussetzungen für einen Dienstgrad gelten, regelt die <em>Dienstverordnung</em> (Menü
                 <em>Wissen</em>). Diese Voraussetzungen prüft ein Mensch, nicht die Seite; die Begründung des
                 Antrags ist der Ort, an dem sie belegt werden.</p>
@@ -217,9 +222,10 @@ internal static class PersonnelChapter
                 und Beförderung im Dienstgrad-Verlauf. Drucken dürfen die Führung und der Geehrte selbst. Vor dem
                 Druck wählst du, ob der Codename oder der Klarname darauf steht. Unterschrieben ist sie von dem
                 Unterzeichner, den die Führung unter <em>Einstellungen → Ehrenzeichen</em> einträgt: einen für die
-                ganze Behörde und auf Wunsch je einen für CID, CTD und HRT. Die Urkunde eines Agenten trägt die
-                Unterschrift seiner Abteilung, und wo dort keiner steht, die der Behörde. Unterzeichner kann das
-                Board sein oder in der eigenen Abteilung ein Section Chief. Eine Ehrungs-Urkunde behält die
+                ganze Behörde und auf Wunsch je einen für ID und HRT. Die Urkunde eines Agenten trägt die
+                Unterschrift seiner Division, und wo dort keiner steht, die der Behörde. Unterzeichner kann das
+                Board sein oder in der eigenen Division ein Section Chief oder Deputy Section Chief. Eine
+                Ehrungs-Urkunde behält die
                 Unterschrift vom Tag der Verleihung.</p>
                 """,
                 RoleplayHtml: """
@@ -262,8 +268,9 @@ internal static class PersonnelChapter
                 grün, solange die erledigten Pflichtmodule mit der verstrichenen Zeit Schritt halten, gelb, wenn
                 der Agent hinterherhängt, rot, wenn die Probezeit vorbei ist und noch Module offen sind.
                 Pate und Frist ändern die Führung und die Administration Division.</p>
-                <p>Drei Tage vor dem Ende und noch einmal am Ende erinnert die Glocke den Paten, den Section Chief
-                der Abteilung und das Board. Abschließen darf nur die Führung: <em>Bestanden</em> oder
+                <p>Drei Tage vor dem Ende und noch einmal am Ende erinnert die Glocke den Paten, die Section
+                Chiefs und Deputy Section Chiefs der Division und das Board. Abschließen darf nur die Führung:
+                <em>Bestanden</em> oder
                 <em>Nicht bestanden</em>, auf Wunsch mit einem Satz dazu. Das Ergebnis steht danach als Vermerk
                 in der Personalakte.</p>
                 <p>Agenten, die vor dieser Funktion freigegeben wurden, haben keine Einarbeitung. Für sie startest
@@ -314,22 +321,27 @@ internal static class PersonnelChapter
                 """
                 <p>Unter <em>Agenten-Verwaltung</em> werden neue Konten freigegeben. Ein frisch angemeldetes
                 Konto steht auf <strong>ausstehend</strong> und sieht nichts, bis jemand es freigibt und dabei
-                Dienstgrad und Abteilung setzt.</p>
+                Dienstgrad und Division setzt. Ab Special Agent fragt die Seite dabei auch nach dem Department.</p>
                 <p>Wer freigeben darf, hängt vom Dienstgrad ab: das Board und Admins geben jeden Dienstgrad in
-                jede Abteilung frei, ein Section Chief nur in die eigene Abteilung und nur unterhalb von Section
-                Chief.</p>
-                <p>Hier werden auch die <strong>Abteilung</strong> und die <strong>Kennzeichen</strong> vergeben.
-                Die Abteilung - CID, CTD oder HRT - ändern bei einem bestehenden Agenten nur das Board und
-                Admins; das Board selbst ergibt sich aus dem Dienstgrad. Kennzeichen sind Admin, die
+                jede Division frei, ein Section Chief oder Deputy Section Chief nur in die eigene Division und
+                nur unterhalb von Deputy Section Chief.</p>
+                <p>Hier werden auch die <strong>Division</strong>, das <strong>Department</strong> und die
+                <strong>Kennzeichen</strong> vergeben; in der Liste heißt die Spalte der Division noch
+                <em>Abteilung</em>. Die Division - ID oder HRT - ändern bei einem bestehenden Agenten nur das
+                Board und Admins; das Board selbst ergibt sich aus dem Dienstgrad. Das Department - DOA, GIU oder
+                CIU - setzen auch die Führung und die Administration Division, in der Spalte <em>Department</em>.
+                Der Filter <em>Nur Department offen</em> zeigt, wer noch keines hat. Kennzeichen sind Admin, die
                 Administration Division und die Nur-Lese-Aufsicht. Sie sind keine Dienstgrade - ein Deputy
                 Director muss nicht in der Administration Division sein, und ein Special Agent kann es sein.</p>
-                <p>Für das <strong>HRT</strong> gilt dabei eine Schwelle: es lässt sich erst ab dem Dienstgrad
-                <strong>Special Agent</strong> setzen. Bei einem Trainee ist die Auswahl deshalb gesperrt. Wird
-                jemand unter diese Schwelle herabgestuft, wechselt er aus dem HRT in die CID; das kommt ins
-                Protokoll. Die <strong>Administration Division</strong> steht dagegen jedem Dienstgrad offen,
-                auch dem Trainee, und bleibt bei einer Herabstufung erhalten.</p>
-                <p>Die Abteilungen haben <strong>Platzgrenzen</strong>: Board 4, HRT 9, CID 21, CTD 6. Ist eine
-                Einheit voll, fragt die Seite ausdrücklich nach, bevor jemand darüber hinaus eingeteilt wird.</p>
+                <p>Für das <strong>HRT</strong> und ein <strong>Department</strong> gilt dabei eine Schwelle: beides
+                lässt sich erst ab dem Dienstgrad <strong>Special Agent</strong> setzen. Bei einem Trainee ist die
+                Auswahl deshalb gesperrt. Wird jemand unter diese Schwelle herabgestuft, wechselt er aus dem HRT in
+                die ID und verliert sein Department; das kommt ins Protokoll. Die
+                <strong>Administration Division</strong> steht dagegen jedem Dienstgrad offen, auch dem Trainee, und
+                bleibt bei einer Herabstufung erhalten.</p>
+                <p>Die Divisions haben <strong>Platzgrenzen</strong>: Board 4, ID 27, HRT 9. Die Departments haben
+                keine. Ist eine Einheit voll, fragt die Seite ausdrücklich nach, bevor jemand darüber hinaus
+                eingeteilt wird.</p>
                 <p>Jede Änderung an Dienstgrad, Kennzeichen oder Status meldet den Betroffenen einmal ab. Das
                 ist kein Fehler: die Rechte stecken in seiner Anmeldung, und sie werden erst beim nächsten
                 Anmelden neu ausgestellt.</p>
@@ -476,15 +488,15 @@ internal static class PersonnelChapter
                 """
                 <p>Das <strong>Organigramm</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
                 <em>Dienststelle</em>. Es zeigt den Aufbau der Behörde: oben das <strong>Board of
-                Directors</strong> mit seinen Plätzen („besetzt / 4“), darunter CID, CTD und HRT als Spalten,
-                jede mit „besetzt / Limit“. Die Administration Division läuft quer durch die Abteilungen, die
+                Directors</strong> mit seinen Plätzen („besetzt / 4“), darunter die ID und das HRT als Spalten,
+                jede mit „besetzt / Limit“. Die Administration Division läuft quer durch die Divisions, die
                 genehmigten Taskforces stehen darunter. Intern zeigt es alle aktiven Agenten mit ihrem
                 Codenamen; im HRT stehen die HRT-Titel wie Operator oder Commanding Operator.</p>
                 <p>Nach außen gibt es stattdessen die öffentliche Seite <strong>Mitarbeiter</strong>. Dort steht
                 jeder aktive Agent mit hinterlegtem Klarnamen, der sich dafür eingeschaltet hat. Die Führung ab
-                Section Chief steht obenan als Organigramm, eine Ebene je Dienstgrad, jede Karte mit
+                Deputy Section Chief steht obenan als Organigramm, eine Ebene je Dienstgrad, jede Karte mit
                 Foto und Telefonnummer. Alle anderen stehen darunter nur mit Klarnamen, ohne Codename, Dienstgrad,
-                Einheit, Dienstnummer und Foto. Teamleitungen und Partnerbehörden erscheinen nie.</p>
+                Division, Department, Dienstnummer und Foto. Teamleitungen und Partnerbehörden erscheinen nie.</p>
                 <p>Telefonnummer und Foto trägt die Führung in den <em>Einstellungen</em> unter
                 <em>Mitarbeiterliste</em> ein; ohne Nummer bleibt die Zeile „Tel.:“ leer, ohne Foto zeigt die Karte
                 die Initialen. Das Foto ist eine eigene Kopie, dein Profilbild geht nie nach außen. Wer befördert,
@@ -521,11 +533,12 @@ internal static class PersonnelChapter
                 Fahrzeuge, einen Einsatz. Du stellst ihn selbst; die Führung entscheidet.</p>
                 <p>Jeder Agent hat ein <strong>Monatsbudget</strong>. Ein genehmigter Antrag reserviert davon,
                 die Auszahlung bucht es ab. Deinen Stand siehst du auf derselben Seite. Wie hoch das Budget ist
-                und welche Positionen du beantragen kannst, hängt an deiner Abteilung und deinem Dienstgrad; das
-                Board richtet sich nach seiner Heimatabteilung.</p>
+                und welche Positionen du beantragen kannst, hängt an deiner Division und deinem Dienstgrad; das
+                Board richtet sich nach seiner Heimatdivision.</p>
                 <p>Was du beantragen kannst, steht im <em>Katalog</em> auf dieser Seite. Er wird nicht
                 mitgeliefert, sondern von der Führung gepflegt, mit Preis, Zuschussanteil und Mindestdienstgrad
-                je Position. Was die Fraktionskasse übernimmt und in welcher Menge, regelt die
+                je Position, getrennt für die ID und das HRT. Was die Fraktionskasse übernimmt und in welcher
+                Menge, regelt die
                 <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
                 <p>Mit dem <strong>Gehalt</strong> hat das Monatsbudget nichts zu tun: Es ist ein Rahmen für
                 Anträge, kein Lohn. Gehalt zahlt die Seite nicht aus.</p>
@@ -543,7 +556,7 @@ internal static class PersonnelChapter
                 <p>Jeder Agent hat ein <strong>Wochenlimit</strong>, getrennt für Essen und für Trinken. Die Woche
                 beginnt am Montag. Eine angenommene Anforderung zählt gegen das Limit der Woche, in der sie
                 angenommen wurde; deinen Stand siehst du auf derselben Seite. Wie hoch die Limits sind, hängt an
-                deiner Abteilung und deinem Dienstgrad, die Führung kann für einzelne Agenten eigene Werte setzen.
+                deiner Division und deinem Dienstgrad, die Führung kann für einzelne Agenten eigene Werte setzen.
                 Über das Limit hinaus geht eine Anforderung nur mit einer Begründung der Führung.</p>
                 <p>Ausgegeben wird ab Senior Special Agent. Die Ausgabe bucht die genehmigten Mengen als
                 <strong>Herausnahme aus dem FIB-Bestand</strong> der Asservatenkammer, mit dem Aktenzeichen der

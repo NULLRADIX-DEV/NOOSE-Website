@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components.Account;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Tests.Infrastructure;
 
@@ -55,14 +56,22 @@ public class DivisionClaimsTests
         Assert.Equal(Rank.SpecialAgent, user.GetRank());
     }
 
-    [Theory]
-    [InlineData(Division.Cid)]
-    [InlineData(Division.Ctd)]
-    public async Task OtherDivisions_RoundTripWithoutTru(Division division)
+    [Fact]
+    public async Task Id_RoundTripsWithoutTru()
     {
-        var user = await BuildAsync(Row(Rank.SpecialAgent, division, isTru: false));
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false));
 
-        Assert.Equal(division, user.GetDivision());
+        Assert.Equal(Division.Id, user.GetDivision());
+        Assert.False(user.IsTRU());
+    }
+
+    /// <summary>An unmigrated CTD row reads as the ID.</summary>
+    [Fact]
+    public async Task DissolvedCtd_ReadsAsId()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Ctd, isTru: false));
+
+        Assert.Equal(Division.Id, user.GetDivision());
         Assert.False(user.IsTRU());
     }
 
@@ -86,16 +95,16 @@ public class DivisionClaimsTests
 
         Assert.Equal(Division.Hrt, tru.GetDivision());
         Assert.True(tru.IsTRU());
-        Assert.Equal(Division.Cid, plain.GetDivision());
+        Assert.Equal(Division.Id, plain.GetDivision());
         Assert.False(plain.IsTRU());
     }
 
     [Fact]
-    public async Task HrtBelowSpecialAgent_ReadsAsCid()
+    public async Task HrtBelowSpecialAgent_ReadsAsId()
     {
         var user = await BuildAsync(Row(Rank.Trainee, Division.Hrt, isTru: true));
 
-        Assert.Equal(Division.Cid, user.GetDivision());
+        Assert.Equal(Division.Id, user.GetDivision());
         Assert.False(user.IsTRU());
     }
 
@@ -121,4 +130,83 @@ public class DivisionClaimsTests
         Assert.Null(user.FindFirst(AgentClaimTypes.Division));
         Assert.False(user.IsBoard());
     }
+
+    // ---- departments ----
+
+    [Theory]
+    [InlineData(Department.Doa, "1")]
+    [InlineData(Department.Giu, "2")]
+    [InlineData(Department.Ciu, "3")]
+    public async Task Department_RoundTripsThroughTheClaim(Department department, string raw)
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false, a => a.Department = department));
+
+        Assert.Equal(raw, user.FindFirst(AgentClaimTypes.Department)?.Value);
+        Assert.Equal("noose:department", AgentClaimTypes.Department);
+        Assert.Equal(department, user.GetDepartment());
+    }
+
+    /// <summary>The department never follows the division.</summary>
+    [Fact]
+    public async Task Department_IsIndependentOfTheDivision()
+    {
+        var hrt = await BuildAsync(Row(Rank.SpecialAgent, Division.Hrt, isTru: true, a => a.Department = Department.Giu));
+        var id = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false, a => a.Department = Department.Giu));
+
+        Assert.Equal(Department.Giu, hrt.GetDepartment());
+        Assert.Equal(Department.Giu, id.GetDepartment());
+        Assert.Equal(Division.Hrt, hrt.GetDivision());
+        Assert.Equal(Division.Id, id.GetDivision());
+    }
+
+    /// <summary>The Board keeps its stored department.</summary>
+    [Fact]
+    public async Task BoardMember_KeepsTheStoredDepartment()
+    {
+        var user = await BuildAsync(Row(Rank.Director, Division.Hrt, isTru: false, a => a.Department = Department.Ciu));
+
+        Assert.True(user.IsBoard());
+        Assert.Equal(Department.Ciu, user.GetDepartment());
+    }
+
+    /// <summary>A legacy agent without a department carries no claim.</summary>
+    [Fact]
+    public async Task NoDepartment_CarriesNoClaimAndReadsAsNull()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Department));
+        Assert.Null(user.GetDepartment());
+    }
+
+    [Fact]
+    public async Task Trainee_CarriesNoDepartment()
+    {
+        var user = await BuildAsync(Row(Rank.Trainee, null, isTru: false));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Department));
+        Assert.Null(user.GetDepartment());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("4")]
+    [InlineData("-1")]
+    public void GetDepartment_MalformedOrUnknownValueReadsAsNull(string raw)
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AgentClaimTypes.Department, raw)], "test"));
+
+        Assert.Null(principal.GetDepartment());
+    }
+
+    [Fact]
+    public void GetDepartment_NoClaimReadsAsNull()
+        => Assert.Null(new ClaimsPrincipal(new ClaimsIdentity("test")).GetDepartment());
+
+    /// <summary>The demo visitor is a Director with a department.</summary>
+    [Fact]
+    public void DemoPrincipal_CarriesTheCriminalInvestigationUnit()
+        => Assert.Equal(Department.Ciu, DemoIdentity.BuildPrincipal().GetDepartment());
 }

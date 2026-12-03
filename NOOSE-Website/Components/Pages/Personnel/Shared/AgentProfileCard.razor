@@ -51,9 +51,17 @@
             {
                 <MudChip T="string" Size="Size.Small" Color="@DivisionRules.Colour(Unit)" Variant="Variant.Outlined">@DivisionRules.Label(Unit)</MudChip>
             }
+            @if (Agent.Department is { } department)
+            {
+                <MudChip T="string" Size="Size.Small" Color="@DepartmentDisplay.Colour(department)" Variant="Variant.Outlined" Icon="@DepartmentDisplay.Icon(department)">@DepartmentDisplay.Short(department)</MudChip>
+            }
+            else if (DepartmentRules.IsPending(Agent))
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
+            }
             @if (Agent.IsHRB)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@DepartmentRules.ColumnLabel</MudChip>
+                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@AdministrationMembershipRules.ColumnLabel</MudChip>
             }
             @if (Agent.IsAdmin)
             {

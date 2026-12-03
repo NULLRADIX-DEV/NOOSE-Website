@@ -192,7 +192,7 @@ public sealed class FinancingServiceTests
                 a.Codename = "Owner";
                 a.Division = Division.Hrt;
             }));
-            db.Users.Add(Seed.Agent(OtherId, Rank.SpecialAgent, configure: a => a.Division = Division.Cid));
+            db.Users.Add(Seed.Agent(OtherId, Rank.SpecialAgent, configure: a => a.Division = Division.Id));
             db.FinancingItems.Add(new FinancingItem
             {
                 Id = "a",

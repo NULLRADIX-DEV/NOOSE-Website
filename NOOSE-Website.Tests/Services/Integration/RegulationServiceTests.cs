@@ -29,7 +29,7 @@ public sealed class RegulationServiceTests
         var section = await SeedBasicsAsync(ctx);
         var (svc, _, _) = Build(ctx);
 
-        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), Boss());
+        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), Boss());
 
         await using var db = ctx.NewContext();
         var head = await db.RegulationParagraphs.SingleAsync();
@@ -38,11 +38,11 @@ public sealed class RegulationServiceTests
         Assert.Equal(1, head.CurrentVersion);
         Assert.Equal(1, head.AcknowledgeFromVersion);
         Assert.Equal("Funkdisziplin", head.Heading);
-        Assert.Equal(RegulationAudience.Ctd, head.Audience);
+        Assert.Equal(RegulationAudience.Hrt, head.Audience);
         var version = await db.RegulationVersions.SingleAsync();
         Assert.Equal((id, 1), (version.ParagraphId, version.Version));
         Assert.True(version.RequiresAcknowledgment);
-        Assert.Equal(RegulationAudience.Ctd, version.Audience);
+        Assert.Equal(RegulationAudience.Hrt, version.Audience);
         Assert.Equal("Funkdisziplin", version.Heading);
         Assert.Equal(("boss", "Falke"), (version.PublishedById, version.PublishedByName));
         Assert.Equal(Today.AddDays(-1), version.ValidFrom);
@@ -148,33 +148,33 @@ public sealed class RegulationServiceTests
     public async Task A_section_chief_writes_only_paragraphs_of_his_own_division()
     {
         using var ctx = new SqliteTestContext();
-        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Cid));
+        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Id));
         var (svc, _, _) = Build(ctx);
-        var chief = Chief("sc", Division.Cid);
+        var chief = Chief("sc", Division.Id);
 
-        var own = await svc.CreateParagraphAsync(section, Input("CID-Regel", RegulationAudience.Cid), chief);
-        foreach (var audience in new[] { RegulationAudience.Bureau, RegulationAudience.Administration, RegulationAudience.Ctd, RegulationAudience.Hrt })
+        var own = await svc.CreateParagraphAsync(section, Input("ID-Regel", RegulationAudience.Id), chief);
+        foreach (var audience in new[] { RegulationAudience.Bureau, RegulationAudience.Administration, RegulationAudience.Hrt })
         {
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateParagraphAsync(section, Input(audience: audience), chief));
         }
 
         // a paragraph of another unit stays out of reach in every write
-        var other = await svc.CreateParagraphAsync(section, Input("CTD-Regel", RegulationAudience.Ctd), Boss());
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PublishVersionAsync(other, Next(1, RegulationAudience.Ctd), chief));
+        var other = await svc.CreateParagraphAsync(section, Input("HRT-Regel", RegulationAudience.Hrt), Boss());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PublishVersionAsync(other, Next(1, RegulationAudience.Hrt), chief));
         // old audience foreign, new audience his own: still refused
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PublishVersionAsync(other, Next(1, RegulationAudience.Cid), chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PublishVersionAsync(other, Next(1, RegulationAudience.Id), chief));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.MoveParagraphAsync(other, -1, chief));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RepealParagraphAsync(other, "überholt", chief));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteParagraphAsync(other, chief));
 
         // his own paragraph may not leave his unit either
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PublishVersionAsync(own, Next(1, RegulationAudience.Bureau), chief));
-        await svc.PublishVersionAsync(own, Next(1, RegulationAudience.Cid), chief);
+        await svc.PublishVersionAsync(own, Next(1, RegulationAudience.Id), chief);
 
         await using var db = ctx.NewContext();
         Assert.Equal(2, (await db.RegulationParagraphs.SingleAsync(p => p.Id == own)).CurrentVersion);
         var untouched = await db.RegulationParagraphs.SingleAsync(p => p.Id == other);
-        Assert.Equal((1, RegulationAudience.Ctd), (untouched.CurrentVersion, untouched.Audience));
+        Assert.Equal((1, RegulationAudience.Hrt), (untouched.CurrentVersion, untouched.Audience));
         Assert.Null(untouched.RepealedAt);
         // nor do sections
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateSectionAsync("Neu", false, chief));
@@ -185,43 +185,43 @@ public sealed class RegulationServiceTests
     {
         using var ctx = new SqliteTestContext();
         var section = await SeedBasicsAsync(ctx,
-            Seed.Agent("hrb", Rank.SectionChief, configure: a => { a.Division = Division.Ctd; a.IsHRB = true; }),
-            Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Ctd));
+            Seed.Agent("hrb", Rank.SectionChief, configure: a => { a.Division = Division.Id; a.IsHRB = true; }),
+            Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Id));
         var (svc, _, _) = Build(ctx);
 
-        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Administration), Chief("hrb", Division.Ctd, hrb: true));
+        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Administration), Chief("hrb", Division.Id, hrb: true));
         // from Administration to his own division is fine, both are his
-        await svc.PublishVersionAsync(id, Next(1, RegulationAudience.Ctd), Chief("hrb", Division.Ctd, hrb: true));
+        await svc.PublishVersionAsync(id, Next(1, RegulationAudience.Id), Chief("hrb", Division.Id, hrb: true));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Administration), Chief("sc", Division.Ctd)));
+            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Administration), Chief("sc", Division.Id)));
     }
 
     [Fact]
     public async Task The_section_chief_guard_reads_the_standing_fresh_from_the_database()
     {
         using var ctx = new SqliteTestContext();
-        // moved to the CTD a moment ago; the session still says CID
-        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Ctd));
+        // stale session
+        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Hrt));
         var (svc, _, _) = Build(ctx);
-        var stale = Chief("sc", Division.Cid);
+        var stale = Chief("sc", Division.Id);
 
         var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Cid), stale));
-        Assert.Equal(RegulationRules.EditRefusal(RegulationAudience.Cid), ex.Message);
-        await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), stale);
+            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Id), stale));
+        Assert.Equal(RegulationRules.EditRefusal(RegulationAudience.Id), ex.Message);
+        await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), stale);
 
         // demoted meanwhile: nothing at all, although the claims still pass the coarse gate
         await SetAgentAsync(ctx, "sc", a => a.Rank = Rank.SpecialAgentInCharge);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), stale));
+            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), stale));
         // and a terminated account has no standing either
         await SetAgentAsync(ctx, "sc", a => { a.Rank = Rank.SectionChief; a.Status = AgentStatus.Terminated; });
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), stale));
+            svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), stale));
 
         await using var db = ctx.NewContext();
-        Assert.Equal(RegulationAudience.Ctd, (await db.RegulationParagraphs.SingleAsync()).Audience);
+        Assert.Equal(RegulationAudience.Hrt, (await db.RegulationParagraphs.SingleAsync()).Audience);
     }
 
     [Fact]
@@ -277,15 +277,15 @@ public sealed class RegulationServiceTests
     {
         using var ctx = new SqliteTestContext();
         var section = await SeedBasicsAsync(ctx,
-            Seed.Agent("cid", Rank.Trainee),
-            Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd),
-            Seed.Agent("ad", Rank.AssistantDirector, configure: a => a.Division = Division.Ctd));
+            Seed.Agent("id", Rank.Trainee),
+            Seed.Agent("hrt", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt),
+            Seed.Agent("ad", Rank.AssistantDirector, configure: a => a.Division = Division.Hrt));
         var (svc, notifications, _) = Build(ctx);
 
-        await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), Boss());
+        await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), Boss());
 
         await notifications.Received(1).NotifyManyInAppAsync(
-            Arg.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { "ctd" })),
+            Arg.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { "hrt" })),
             NotificationType.RegulationChanged, Arg.Any<string>(), Arg.Any<string?>(), "boss", Arg.Any<CancellationToken>());
     }
 
@@ -384,27 +384,26 @@ public sealed class RegulationServiceTests
     {
         using var ctx = new SqliteTestContext();
         var section = await SeedBasicsAsync(ctx,
-            Seed.Agent("cid-done", Rank.Trainee),
-            Seed.Agent("cid-open", Rank.Trainee),
-            Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd),
+            Seed.Agent("id-done", Rank.Trainee),
+            Seed.Agent("id-open", Rank.Trainee),
             Seed.Agent("hrt", Rank.SpecialAgent, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }));
         var (svc, notifications, reported) = Build(ctx);
-        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Cid), Boss());
-        await svc.AcknowledgeAsync(id, 1, Plain("cid-done"));
-        Assert.Equal(["cid-open"], await OwingAsync(ctx, id));
+        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Id), Boss());
+        await svc.AcknowledgeAsync(id, 1, Plain("id-done"));
+        Assert.Equal(["id-open"], await OwingAsync(ctx, id));
         notifications.ClearReceivedCalls();
         reported.Clear();
 
         await svc.PublishVersionAsync(id, Next(1, RegulationAudience.Bureau, requires: false), Boss());
 
-        // the CID agent still owing was rung before; the publisher never
+        // publisher never rung
         await notifications.Received(1).NotifyManyInAppAsync(
-            Arg.Is<IReadOnlyCollection<string>>(r => r.Order().SequenceEqual(new[] { "ctd", "hrt" })),
+            Arg.Is<IReadOnlyCollection<string>>(r => r.Order().SequenceEqual(new[] { "hrt" })),
             NotificationType.RegulationChanged, "Dienstverordnung geändert: DVO Abschnitt 1 · Funkdisziplin",
             $"/dienstverordnung/absatz/{id}", "boss", Arg.Any<CancellationToken>());
         // the old and the new debtors recount
-        Assert.Equal(["cid-open", "ctd", "hrt"], reported.Order().ToList());
-        Assert.Equal(["cid-open", "ctd", "hrt"], await OwingAsync(ctx, id));
+        Assert.Equal(["hrt", "id-open"], reported.Order().ToList());
+        Assert.Equal(["hrt", "id-open"], await OwingAsync(ctx, id));
 
         // narrowing again rings nobody and ends the debt of the ones left out
         notifications.ClearReceivedCalls();
@@ -412,9 +411,9 @@ public sealed class RegulationServiceTests
         await svc.PublishVersionAsync(id, Next(2, RegulationAudience.Hrt, requires: false), Boss());
         await RingsNobodyAsync(notifications);
         Assert.Equal(["hrt"], await OwingAsync(ctx, id));
-        Assert.Equal(["cid-open", "ctd", "hrt"], reported.Order().ToList());
+        Assert.Equal(["hrt", "id-open"], reported.Order().ToList());
         await using var db = ctx.NewContext();
-        Assert.Equal([RegulationAudience.Cid, RegulationAudience.Bureau, RegulationAudience.Hrt],
+        Assert.Equal([RegulationAudience.Id, RegulationAudience.Bureau, RegulationAudience.Hrt],
             await db.RegulationVersions.OrderBy(v => v.Version).Select(v => v.Audience).ToListAsync());
     }
 
@@ -901,9 +900,9 @@ public sealed class RegulationServiceTests
     public async Task Sections_are_the_boards_and_the_admins_alone()
     {
         using var ctx = new SqliteTestContext();
-        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Cid));
+        var section = await SeedBasicsAsync(ctx, Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Id));
         var (svc, _, _) = Build(ctx);
-        var chief = Chief("sc", Division.Cid);
+        var chief = Chief("sc", Division.Id);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateSectionAsync("Neu", false, chief));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RenameSectionAsync(section, "Neu", chief));
@@ -970,13 +969,13 @@ public sealed class RegulationServiceTests
         using var ctx = new SqliteTestContext();
         var section = await SeedBasicsAsync(ctx,
             Seed.Agent("a", Rank.Trainee),
-            Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Ctd));
+            Seed.Agent("sc", Rank.SectionChief, configure: a => a.Division = Division.Hrt));
         var (svc, _, _) = Build(ctx);
         await svc.CreateParagraphAsync(section, Input("Für alle"), Boss());
-        await svc.CreateParagraphAsync(section, Input("CTD", RegulationAudience.Ctd), Boss());
+        await svc.CreateParagraphAsync(section, Input("HRT", RegulationAudience.Hrt), Boss());
 
         var asBoss = await svc.GetDocumentAsync(Boss());
-        var asChief = await svc.GetDocumentAsync(Chief("sc", Division.Ctd));
+        var asChief = await svc.GetDocumentAsync(Chief("sc", Division.Hrt));
         var asAgent = await svc.GetDocumentAsync(Plain("a"));
         var asSupervision = await svc.GetDocumentAsync(Supervision());
 
@@ -994,8 +993,8 @@ public sealed class RegulationServiceTests
         Assert.False(asAgent.MayManageSections);
         Assert.False(asAgent.MayAddParagraphs);
         Assert.All(asAgent.Sections[0].Paragraphs, p => Assert.False(p.MayEdit));
-        // every internal agent reads every paragraph; the CTD one is not his to acknowledge
-        Assert.Equal(["Für alle", "CTD"], asAgent.Sections[0].Paragraphs.Select(p => p.Heading));
+        // HRT not acknowledged
+        Assert.Equal(["Für alle", "HRT"], asAgent.Sections[0].Paragraphs.Select(p => p.Heading));
         Assert.Equal([true, false], asAgent.Sections[0].Paragraphs.Select(p => p.MustAcknowledge));
         Assert.Equal("Abschnitt 1", asAgent.Sections[0].Label);
 
@@ -1079,16 +1078,16 @@ public sealed class RegulationServiceTests
     {
         using var ctx = new SqliteTestContext();
         var section = await SeedBasicsAsync(ctx,
-            Seed.Agent("ctd", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd),
-            Seed.Agent("cid", Rank.Trainee));
+            Seed.Agent("hrt", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt),
+            Seed.Agent("id", Rank.Trainee));
         var (svc, _, _) = Build(ctx);
-        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Ctd), Boss());
+        var id = await svc.CreateParagraphAsync(section, Input(audience: RegulationAudience.Hrt), Boss());
 
         var quota = await svc.GetQuotaAsync(id, Supervision());
 
         Assert.NotNull(quota);
-        Assert.Equal(["ctd"], quota.Missing.Select(m => m.AgentId));
-        // the Board publisher is no CTD member, so his own acknowledgment does not count here
+        Assert.Equal(["hrt"], quota.Missing.Select(m => m.AgentId));
+        // Board publisher excluded
         Assert.Equal(1, quota.Total);
         Assert.Empty(quota.Done);
     }

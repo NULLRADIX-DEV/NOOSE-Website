@@ -103,7 +103,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             try
             {
                 var leadership = await db.Users.AsNoTracking().OnlySelectable()
-                    .Where(u => u.IsAdmin || u.Rank >= Rank.SectionChief)
+                    .Where(u => u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
                     .Where(u => u.Id != meId)
                     .Select(u => u.Id)
                     .ToListAsync(cancellationToken);

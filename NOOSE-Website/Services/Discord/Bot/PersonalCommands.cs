@@ -79,7 +79,8 @@ public sealed class PersonalCommands(
     }
 
     private static string DivisionDisplayName(Data.Entities.Agent agent)
-        => DivisionRules.Of(agent).Home is { } home ? DivisionDisplay.Name(home) : "ohne Abteilung";
+        => (DivisionRules.Of(agent).Home is { } home ? DivisionDisplay.Name(home) : "ohne Abteilung")
+           + (agent.Department is { } department ? $" · {DepartmentDisplay.Short(department)}" : string.Empty);
 
     // ---------------------------------------------------------------- jobs
 

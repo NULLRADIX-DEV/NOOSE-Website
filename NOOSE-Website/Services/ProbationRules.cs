@@ -110,7 +110,7 @@ public static class ProbationRules
             : nowUtc >= endsAtUtc.AddDays(-ReminderLeadDays) ? ProbationReminderStage.Soon
             : ProbationReminderStage.None;
 
-    /// <summary>Mentor plus the leadership over the new agent: Section Chiefs of the home division and the Board.</summary>
+    /// <summary>Mentor plus division leads and the Board.</summary>
     public static async Task<List<string>> RecipientsAsync(AppDbContext db, string agentId, string? mentorId,
         CancellationToken cancellationToken = default)
     {
@@ -122,7 +122,7 @@ public static class ProbationRules
             : DivisionRules.Of(subject.Rank, subject.Division, subject.IsTRU, subject.PartnerAgency is null).Home;
 
         var leaders = await db.Users.AsNoTracking().OnlySelectable()
-            .Where(u => u.Rank >= Rank.SectionChief && u.Id != agentId)
+            .Where(u => u.Rank >= RankRules.LeadershipFloor && u.Id != agentId)
             .Select(u => new { u.Id, u.Rank, u.Division, u.IsTRU })
             .ToListAsync(cancellationToken);
         var recipients = leaders

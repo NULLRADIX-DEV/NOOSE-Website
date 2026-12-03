@@ -203,17 +203,20 @@ internal static class ToolsChapter
                 <strong>Schwellen des Bedrohungs-Scores</strong>, die jede Zahl im ganzen Bestand
                 verschieben.</p>
                 <p>Im Abschnitt <em>Discord-Rollen</em> legt ein Admin fest, welche Discord-Rollen zu welchem
-                Dienstgrad, zu welcher Abteilung und zu welchem Kennzeichen gehören. Danach landen die Rollen eines
+                Dienstgrad, zu welcher Division, zu welchem Department und zu welchem Kennzeichen gehören. Danach
+                landen die Rollen eines
                 Agenten von selbst im Discord: bei der Freigabe, bei jeder Beförderung und Versetzung, und nach einer
                 Kündigung nimmt der <strong>Bot</strong> - das Konto, mit dem die Seite im Discord Rollen vergibt - sie
                 wieder weg. Maßgeblich ist immer die Seite. Der Bot überträgt nur von hier nach Discord, nie zurück,
                 und fasst nur Rollen an, die hier zugeordnet sind. Alles andere im Discord bleibt, wie es ist.
                 Markier eine Teamleitung schon vor der Freigabe, sonst tauchen ihre Dienstgrad-Rollen kurz im Discord auf.</p>
                 <p>Ein Agent bekommt alle Einträge, die auf ihn passen: die Grundrollen, die Rollen seines Dienstgrads
-                in allen Einheiten, die seiner Abteilung und die seines Dienstgrads in genau dieser Abteilung. Soll eine
-                Rolle nur ein Dienstgrad einer Abteilung tragen, etwa der Leading Operator im HRT, trag sie im Block
-                dieser Abteilung ein und nicht bei den Dienstgraden aller Einheiten. Sonst bekommt sie jeder mit diesem
-                Dienstgrad, auch in CID und CTD.</p>
+                in allen Einheiten, die seiner Division, die seines Departments und die seines Dienstgrads in genau
+                dieser Division. Jedes Department (DOA, GIU, CIU) hat einen eigenen Eintrag, jede Division ebenfalls;
+                in der Liste heißt der Block der Divisions noch <em>Abteilungen</em>. Soll eine Rolle nur ein
+                Dienstgrad einer Division tragen, etwa der Leading Operator im HRT, trag sie im Block dieser Division
+                ein und nicht bei den Dienstgraden aller Einheiten. Sonst bekommt sie jeder mit diesem Dienstgrad,
+                auch in der ID.</p>
                 <p>Damit das klappt, braucht der Bot auf dem Discord-Server das Recht <strong>Rollen verwalten</strong>,
                 und seine eigene Rolle muss in der Rollenliste <strong>über</strong> allen zugeordneten Rollen stehen.
                 Sonst lehnt Discord ab, und der Agent steht mit einem Fehler in der Liste. Schalte den Abgleich nie

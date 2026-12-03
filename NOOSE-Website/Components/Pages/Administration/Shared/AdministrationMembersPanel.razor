@@ -1,7 +1,9 @@
-@* Who works in the workspace: the division first, then the Board, which handles proceedings against the division. *@
+@* Workspace members *@
 @using NOOSE_Website.Models.Administration
 @using NOOSE_Website.Services.Administration
 @inject IAdministrationService AdministrationService
+@inject IAgentManagementService AgentService
+@inject ISnackbar Snackbar
 
 <MudStack Spacing="3">
     @if (_rows is null)
@@ -16,6 +18,36 @@
 
         <SectionHeader Title="@($"Board ({_rows.Count(r => !r.IsHrb)})")" Icon="@Icons.Material.Filled.AccountBalance" Class="mt-4" />
         @Table(AdministrationListFilter.Apply(_rows.Where(r => !r.IsHrb), _search).ToList(), "Kein weiteres Board-Mitglied.")
+
+        @if (_pending is { Count: > 0 })
+        {
+            <SectionHeader Title="@($"Department-Zuordnung ausstehend ({_pending.Count})")" Icon="@Icons.Material.Filled.PendingActions" Class="mt-4" />
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Ab Special Agent gehört jeder Agent zu einem Department. Wer vor der Einführung befördert wurde, hat noch keines.
+            </MudText>
+            <MudTable Items="_pending" Dense="true" Hover="true" Elevation="1" Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Codename</MudTh>
+                    <MudTh>Dienstgrad</MudTh>
+                    <MudTh>Department</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="r">
+                    <MudTd><MudLink Href="@($"/personal/{r.Id}")">@r.Codename</MudLink></MudTd>
+                    <MudTd>@RankDisplay.Name(r.Rank, r.Division)</MudTd>
+                    <MudTd>
+                        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="write">
+                            <Authorized>
+                                <DepartmentSelect Value="null" ValueChanged="@(d => DepartmentSet(r, d))" Dense="true"
+                                                  UseShortName="true" Label="Wählen" Style="min-width:110px;" />
+                            </Authorized>
+                            <NotAuthorized>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
     }
 </MudStack>
 
@@ -24,8 +56,31 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private IReadOnlyList<AdministrationMemberRow>? _rows;
+    private IReadOnlyList<DepartmentPendingRow>? _pending;
 
-    protected override async Task OnInitializedAsync() => _rows = await AdministrationService.GetMembersAsync(User);
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await AdministrationService.GetMembersAsync(User);
+        _pending = await AdministrationService.GetDepartmentPendingAsync(User);
+    }
+
+    private async Task DepartmentSet(DepartmentPendingRow row, Department? department)
+    {
+        if (department is not { } value)
+        {
+            return;
+        }
+        try
+        {
+            await AgentService.DepartmentSetAsync(row.Id, value, User);
+            Snackbar.Add($"{row.Codename}: Department {DepartmentDisplay.Short(value)} gesetzt.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _pending = await AdministrationService.GetDepartmentPendingAsync(User);
+    }
 
     private RenderFragment Table(IReadOnlyList<AdministrationMemberRow> rows, string empty) => @<MudTable Items="rows" Dense="true" Hover="true" Elevation="1" Breakpoint="Breakpoint.None">
         <HeaderContent>

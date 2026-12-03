@@ -106,17 +106,19 @@ Rechte ergeben sich aus drei Achsen, die unabhängig voneinander sind: dem Diens
 | 1 | Trainee | |
 | 2 | Special Agent | ab hier möglich: HRT und Administration Division |
 | 3 | Senior Special Agent | darf die höchste Einstufung setzen |
-| 4 | Special Agent in Charge | ab hier Führung |
-| 5 | Section Chief | entscheidet über Beförderungen, in der eigenen Abteilung |
-| 6 | Assistant Director | ab hier das Board |
-| 7 | Deputy Director | |
-| 8 | Director | |
+| 4 | Assistant Special Agent in Charge | gleiche Rechte wie der Special Agent in Charge |
+| 5 | Special Agent in Charge | |
+| 6 | Deputy Section Chief | ab hier Führung, gleiche Rechte wie der Section Chief |
+| 7 | Section Chief | entscheidet über Beförderungen, in der eigenen Abteilung |
+| 8 | Assistant Director | ab hier das Board |
+| 9 | Deputy Director | |
+| 10 | Director | |
 
-Die Zahl steht in der Datenbank. Section Chief und Assistant Director kamen bei der Umstellung in die Mitte der Leiter, deshalb hat die Migration `Phase110_FibRaenge` die gespeicherten Werte 5 und 6 auf 7 und 8 gesetzt. Seitdem sind alle acht Werte fest.
+Die Zahl steht in der Datenbank. Section Chief und Assistant Director kamen bei der Umstellung in die Mitte der Leiter (Migration `Phase110_FibRaenge`), später folgten Assistant Special Agent in Charge und Deputy Section Chief. Die Zuordnung der alten Werte steht in `RankCutover.Map`. Seitdem sind alle zehn Werte fest.
 
-Zur Führung gehört, wer mindestens Special Agent in Charge ist oder `IsAdmin` trägt. Im Code fragt das `IsLeadership()` aus `Authorization/AgentPrincipalExtensions.cs` ab.
+Zur Führung gehört, wer mindestens Deputy Section Chief ist oder `IsAdmin` trägt. Im Code fragt das `IsLeadership()` aus `Authorization/AgentPrincipalExtensions.cs` ab, die Schwelle ist `RankRules.LeadershipFloor`.
 
-Wer einen Dienstgrad vergeben darf, prüft ein Tor in zwei Stufen. Das grobe (`MayPromotionDecide`, `Policies.PromotionDecide`) lässt ab Section Chief und Admin durch. Das feine (`PromotionRules.RequireMayAssign`) entscheidet danach, wer welchen Dienstgrad an wen geben darf. Board und Admins vergeben jeden Dienstgrad. Ein Section Chief vergibt Dienstgrade unterhalb von Section Chief an Agents der eigenen Abteilung und sieht nur deren Beförderungsanträge. Ein Special Agent in Charge gibt neue Konten nur als Trainee in die CID frei. Jeder Weg, der einen Dienstgrad schreibt, ruft dasselbe Prädikat, und die Oberfläche bietet Knöpfe und Auswahllisten nach demselben Prädikat an.
+Wer einen Dienstgrad vergeben darf, prüft ein Tor in zwei Stufen. Das grobe (`MayPromotionDecide`, `Policies.PromotionDecide`) lässt ab Deputy Section Chief und Admin durch. Das feine (`PromotionRules.RequireMayAssign`) entscheidet danach, wer welchen Dienstgrad an wen geben darf. Board und Admins vergeben jeden Dienstgrad. Ein Section Chief oder Deputy Section Chief vergibt Dienstgrade unterhalb von Deputy Section Chief an Agents der eigenen Abteilung und sieht nur deren Beförderungsanträge. Wer darunter liegt, vergibt keinen Dienstgrad. Jeder Weg, der einen Dienstgrad schreibt, ruft dasselbe Prädikat, und die Oberfläche bietet Knöpfe und Auswahllisten nach demselben Prädikat an.
 
 ### Abteilungen und Board
 
@@ -129,7 +131,7 @@ Jeder interne Agent mit Dienstgrad gehört einer Abteilung an: der Criminal Inve
 | CTD | Trainee | 6 |
 | HRT | Special Agent | 9 |
 
-Die Plätze sind eine weiche Grenze. Wer mehr belegen will, bestätigt das ausdrücklich, und der Dienst prüft diese Bestätigung selbst, nicht die Oberfläche. Im HRT heißen die Dienstgrade Special Agent bis Section Chief Operator, Senior Operator, Leading Operator und Commanding Operator. Diese Titel sieht nur das Personal. Was das Haus verlässt oder gespeichert wird, nutzt die abteilungsneutralen Titel (`RankDisplay.Name(rank)` statt `Name(rank, division)`), und eine Abteilung erscheint nie auf einer öffentlichen Seite.
+Die Plätze sind eine weiche Grenze. Wer mehr belegen will, bestätigt das ausdrücklich, und der Dienst prüft diese Bestätigung selbst, nicht die Oberfläche. Im HRT heißen die Dienstgrade Special Agent bis Section Chief Operator, Senior Operator, Assistant Leading Operator, Leading Operator, Deputy Commanding Operator und Commanding Operator. Diese Titel sieht nur das Personal. Was das Haus verlässt oder gespeichert wird, nutzt die abteilungsneutralen Titel (`RankDisplay.Name(rank)` statt `Name(rank, division)`), und eine Abteilung erscheint nie auf einer öffentlichen Seite.
 
 Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusatzkennzeichen quer zu allen. Sie ging aus dem früheren Human Resource Branch hervor.
 
@@ -140,7 +142,7 @@ Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusa
 | `IsHRB` | Administration Division, ab Special Agent. Zugriff auf VS-Dokumente der Administration und auf die Verwaltung des Recruitings |
 | `IsTeamLead` | ein Marker ohne eigene Rechte |
 
-Urkunden unterschreibt je Abteilung ein eigener Unterzeichner, sonst der globale. Board und Admins dürfen für jede Abteilung unterschreiben, ein Section Chief nur für die eigene (`DecorationRules.MaySign`).
+Urkunden unterschreibt je Abteilung ein eigener Unterzeichner, sonst der globale. Board und Admins dürfen für jede Abteilung unterschreiben, ein Section Chief oder Deputy Section Chief nur für die eigene (`DecorationRules.MaySign`).
 
 Jeder interne Agent mit Schreibrecht kann einen Schusswaffengebrauch mit einer kurzen Begründung melden. Die Meldung liegt in `FirearmUse`, Tabelle `Schusswaffengebraeuche`. Lesen dürfen sie der Agent selbst, die Führung und die Aufsicht. Die Führung der eigenen Abteilung und das Board bekommen eine Meldung in der Glocke, ohne den Begründungstext.
 

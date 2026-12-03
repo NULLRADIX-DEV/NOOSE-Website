@@ -117,7 +117,8 @@ else
                     <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)" InitialDirection="SortDirection.Descending">Dienstgrad</MudTableSortLabel></MudTh>
                     <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
                     <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => UnitLabel(x))">Abteilung</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@DepartmentRules.ColumnLabel</MudTableSortLabel></MudTh>
+                    <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
+                    <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
                 }
             </HeaderContent>
             <RowTemplate>
@@ -153,7 +154,17 @@ else
                     <MudTd DataLabel="Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
                     <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
                     <MudTd DataLabel="Abteilung" Class="@Col("abteilung")">@UnitLabel(context)</MudTd>
-                    <MudTd DataLabel="@DepartmentRules.ColumnLabel" Class="@Col("hrb")">@(context.IsHRB ? "Ja" : "")</MudTd>
+                    <MudTd DataLabel="Department" Class="@Col("department")">
+                        @if (context.Department is { } department)
+                        {
+                            @DepartmentDisplay.Short(department)
+                        }
+                        else if (DepartmentRules.IsPending(context))
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel" Class="@Col("hrb")">@(context.IsHRB ? "Ja" : "")</MudTd>
                 }
             </RowTemplate>
             <NoRecordsContent>
@@ -204,7 +215,7 @@ else
         ("codename", "Codename"), ("dienstnummer", "Dienstnummer"), ("klarname", "Klarname"),
         ("dienstgrad", "Dienstgrad"), ("gekuendigtam", "Gekündigt am"), ("gekuendigtvon", "Gekündigt von"),
         ("grund", "Grund"), ("behoerde", "Behörde"), ("partnerrang", "Einheit"), ("status", "Status"),
-        ("abteilung", "Abteilung"), ("hrb", DepartmentRules.ColumnLabel),
+        ("abteilung", "Abteilung"), ("department", "Department"), ("hrb", AdministrationMembershipRules.ColumnLabel),
     ];
 
     /// <summary>Codename plus the rank: the FIB rank, the last rank of a terminated agent or the partner rank.</summary>

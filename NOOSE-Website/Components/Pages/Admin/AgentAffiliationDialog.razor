@@ -6,7 +6,7 @@
     <DialogContent>
         <MudStack Spacing="3">
             <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                Beim Wechsel zu einer Partnerbehörde verliert das Konto Dienstgrad, Abteilung, Administration Division,
+                Beim Wechsel zu einer Partnerbehörde verliert das Konto Dienstgrad, Abteilung, Department, Administration Division,
                 Teamleitung und Admin-Rechte und erhält nur noch Lesezugriff auf freigegebene Akten. Beim Wechsel zu
                 einem internen FIB-Agenten wird die Partner-Zugehörigkeit entfernt und ein Dienstgrad
                 vergeben. In beiden Fällen muss sich der Agent neu anmelden.
@@ -43,6 +43,11 @@
                             <MudSelectItem Value="dg">@RankDisplay.Name(dg)</MudSelectItem>
                         }
                     </MudSelect>
+                    @if (DepartmentRules.MayHold(_rank))
+                    {
+                        <DepartmentSelect @bind-Value="_department" Required="true" Dense="true"
+                                          HelperText="Ab Special Agent gehört jeder Agent zu einem Department." />
+                    }
                 }
             }
         </MudStack>
@@ -50,7 +55,7 @@
     <DialogActions>
         <MudButton OnClick="Cancel">Abbrechen</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm"
-                   Disabled="@((!_isPartner && _ranks.Count == 0) || (_isPartner && _unitId is null))">Übernehmen</MudButton>
+                   Disabled="@((!_isPartner && (_ranks.Count == 0 || (DepartmentRules.MayHold(_rank) && _department is null))) || (_isPartner && _unitId is null))">Übernehmen</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -68,11 +73,12 @@
     private string? _unitId;
     private bool _isUnitLead;
     private Rank _rank = Rank.Trainee;
+    private Department? _department;
     private IReadOnlyList<Rank> _ranks = [];
 
     protected override async Task OnInitializedAsync()
     {
-        // a switch to internal is a first release: the CID, or the own division for a Section Chief
+        // first release
         var viewer = PromotionStanding.Of((await AuthStateTask).User);
         var division = PromotionRules.ReleaseDivision(viewer);
         _ranks = PromotionRules.AssignableRanks(viewer, division, null).Where(r => DivisionRules.MayHold(division, r)).ToList();
@@ -84,7 +90,8 @@
     }
 
     private void Confirm()
-        => MudDialog.Close(DialogResult.Ok(new AgentAffiliation(_isPartner ? _unitId : null, _isUnitLead, _rank)));
+        => MudDialog.Close(DialogResult.Ok(new AgentAffiliation(_isPartner ? _unitId : null, _isUnitLead, _rank,
+            _isPartner ? null : DepartmentRules.Normalize(_rank, _department))));
 
     private void Cancel() => MudDialog.Cancel();
 
@@ -103,6 +110,6 @@
         return result is { Canceled: false, Data: AgentAffiliation a } ? a : null;
     }
 
-    /// <summary>Result of the affiliation dialog. Unit null = internal agent (Rank applies).</summary>
-    public record AgentAffiliation(string? PartnerUnitId, bool IsUnitLead, Rank Rank);
+    /// <summary>Result of the affiliation dialog.</summary>
+    public record AgentAffiliation(string? PartnerUnitId, bool IsUnitLead, Rank Rank, Department? Department = null);
 }

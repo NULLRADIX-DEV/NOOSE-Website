@@ -26,7 +26,7 @@ public static class Permission
         if (!actor.IsLeadership())
         {
             throw new UnauthorizedAccessException(
-                "Diese Aktion ist der Führung (ab Section Chief) oder Admins vorbehalten.");
+                "Diese Aktion ist der Führung (ab Deputy Section Chief) oder Admins vorbehalten.");
         }
     }
 
@@ -163,7 +163,7 @@ public static class Permission
         }
     }
 
-    /// <summary>Require the coarse promotion gate (Section Chief or admin), write guard first: the decision changes a rank and writes an audit row.</summary>
+    /// <summary>Require the coarse promotion gate, write guard first.</summary>
     /// <remarks>
     /// MayWrite() as well, because the rank alone lets the read-only supervision and the demo visitor - who carry
     /// Director - through to the save, where the write barrier refuses. By then the rank is already set in memory
@@ -175,7 +175,7 @@ public static class Permission
         if (!actor.MayPromotionDecide())
         {
             throw new UnauthorizedAccessException(
-                "Über Beförderungen entscheidet nur, wer ab Section Chief dient (der Section Chief in der eigenen Abteilung, ab Assistant Director für alle), oder ein Admin.");
+                "Über Beförderungen entscheidet nur, wer ab Deputy Section Chief dient (Section Chief und Deputy Section Chief in der eigenen Abteilung, ab Assistant Director für alle), oder ein Admin.");
         }
     }
 
@@ -208,7 +208,7 @@ public static class Permission
         if (!actor.MayWarrantSign())
         {
             throw new UnauthorizedAccessException(
-                "Anordnungen unterzeichnet nur die Führung (ab Section Chief) oder ein Admin.");
+                "Anordnungen unterzeichnet nur die Führung (ab Deputy Section Chief) oder ein Admin.");
         }
     }
 
@@ -220,7 +220,7 @@ public static class Permission
         if (!RegulationRules.MayManage(actor))
         {
             throw new UnauthorizedAccessException(
-                "Die Dienstverordnung ändert nur die Führung (ab Section Chief) oder ein Admin.");
+                "Die Dienstverordnung ändert nur die Führung (ab Deputy Section Chief) oder ein Admin.");
         }
     }
 
@@ -571,11 +571,7 @@ public static class Permission
     }
 
     /// <summary>Require the right to see the list of all public wanted notices across records.</summary>
-    /// <remarks>
-    /// Deliberately wider than <see cref="RequireClassifiedRead"/> (rank ≥ 4): a Senior Special Agent publishes
-    /// directly and must be able to work the list. The read-only supervision is admitted as everywhere else.
-    /// Which rows they then see is decided per record — see <see cref="RequirePublicWantedRecordRead"/>.
-    /// </remarks>
+    /// <remarks>Wider than classified read: Senior Special Agents publish directly.</remarks>
     public static void RequirePublicWantedRead(ClaimsPrincipal actor)
     {
         if (!actor.MayHighestClassification() && !actor.IsOnlyReader())

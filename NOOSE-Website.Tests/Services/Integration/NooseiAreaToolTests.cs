@@ -79,7 +79,7 @@ public sealed class NooseiAreaToolTests
             db.Users.Add(Seed.Agent(id: "a2", Rank.Director, configure: a =>
             {
                 a.Codename = "Adler";
-                a.Division = Division.Ctd;
+                a.Division = Division.Id;
             }));
             db.SaveChanges();
         }
@@ -92,7 +92,7 @@ public sealed class NooseiAreaToolTests
         Assert.Contains("Operator", falke);
         Assert.Contains("Abteilung: HRT", falke);
         Assert.Contains("Administration Division", falke);
-        Assert.Contains("Abteilung: Board (CTD)", result.Text.Split('\n').Single(l => l.Contains("Adler")));
+        Assert.Contains("Abteilung: Board (ID)", result.Text.Split('\n').Single(l => l.Contains("Adler")));
         Assert.DoesNotContain("TRU", result.Text);
         Assert.DoesNotContain("HRB", result.Text);
     }

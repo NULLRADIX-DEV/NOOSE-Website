@@ -85,7 +85,7 @@ public class FirearmUseServiceTests
     public async Task ReportAsync_StampsActorAndNow_AndKeepsTheTrimmedReason()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "a1", Rank.Trainee, Division.Cid);
+        SeedAgent(ctx, "a1", Rank.Trainee, Division.Id);
         var (svc, _) = Build(ctx);
         var before = DateTime.UtcNow;
 
@@ -171,41 +171,85 @@ public class FirearmUseServiceTests
     // ---------- the bell ----------
 
     [Fact]
-    public async Task ReportAsync_NotifiesTheDivisionsLeadershipAndTheBoard_NotTheReporterNorForeignDivisions()
+    public async Task ReportAsync_NotifiesTheDivisionsLeadershipAndTheBoard_NotTheReporterNorForeignDivisionsNorDepartmentLeads()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "rep", Rank.Trainee, Division.Ctd, a => a.Codename = "Falke");
-        SeedAgent(ctx, "sac-ctd", Rank.SpecialAgentInCharge, Division.Ctd);
-        SeedAgent(ctx, "chief-ctd", Rank.SectionChief, Division.Ctd);
-        SeedAgent(ctx, "sac-cid", Rank.SpecialAgentInCharge, Division.Cid);
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id, a => a.Codename = "Falke");
+        SeedAgent(ctx, "asac-id", Rank.AssistantSpecialAgentInCharge, Division.Id);
+        SeedAgent(ctx, "sac-id", Rank.SpecialAgentInCharge, Division.Id);
+        SeedAgent(ctx, "chief-id", Rank.SectionChief, Division.Id);
+        SeedAgent(ctx, "sac-hrt", Rank.SpecialAgentInCharge, Division.Hrt);
         SeedAgent(ctx, "chief-hrt", Rank.SectionChief, Division.Hrt);
         // Board members take the report whatever their home
-        SeedAgent(ctx, "ad", Rank.AssistantDirector, Division.Cid);
+        SeedAgent(ctx, "ad", Rank.AssistantDirector, Division.Id);
         SeedAgent(ctx, "director", Rank.Director, Division.Hrt);
-        // below the leadership floor, a Special Agent in Charge included
-        SeedAgent(ctx, "senior-ctd", Rank.SeniorSpecialAgent, Division.Ctd);
-        SeedAgent(ctx, "trainee-ctd", Rank.Trainee, Division.Ctd);
+        // below lead floor
+        SeedAgent(ctx, "senior-id", Rank.SeniorSpecialAgent, Division.Id);
+        SeedAgent(ctx, "trainee-id", Rank.Trainee, Division.Id);
         // never selectable: read-only supervision, partner, closed account
-        SeedAgent(ctx, "tl", Rank.SectionChief, Division.Ctd, a => a.IsTeamLead = true);
-        SeedAgent(ctx, "partner", Rank.SectionChief, Division.Ctd, a => a.PartnerAgency = PartnerAgency.LSPD);
-        SeedAgent(ctx, "blocked", Rank.SectionChief, Division.Ctd, a => a.Status = AgentStatus.Blocked);
+        SeedAgent(ctx, "tl", Rank.SectionChief, Division.Id, a => a.IsTeamLead = true);
+        SeedAgent(ctx, "partner", Rank.SectionChief, Division.Id, a => a.PartnerAgency = PartnerAgency.LSPD);
+        SeedAgent(ctx, "blocked", Rank.SectionChief, Division.Id, a => a.Status = AgentStatus.Blocked);
         var (svc, sent) = Build(ctx);
 
         await svc.ReportAsync(Secret, Trainee("rep").Build());
 
         var notice = Assert.Single(sent);
         Assert.Equal(NotificationType.FirearmUseReported, notice.Type);
-        Assert.Equal(["ad", "chief-ctd", "director"], notice.Recipients.Order(StringComparer.Ordinal));
+        // leadership only
+        Assert.Equal(["ad", "chief-id", "director"], notice.Recipients.Order(StringComparer.Ordinal));
         Assert.Equal("/schusswaffengebrauch", notice.Href);
         Assert.Equal("rep", notice.TriggerId);
+    }
+
+    [Fact]
+    public async Task ReportAsync_NotifiesTheLeadsOfTheReportersDepartmentAcrossDivisions()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.SpecialAgent, Division.Id, a => { a.Codename = "Falke"; a.Department = Department.Giu; });
+        // department leads
+        SeedAgent(ctx, "sac-giu-id", Rank.SpecialAgentInCharge, Division.Id, a => a.Department = Department.Giu);
+        SeedAgent(ctx, "asac-giu-hrt", Rank.AssistantSpecialAgentInCharge, Division.Hrt, a => a.Department = Department.Giu);
+        // other department
+        SeedAgent(ctx, "sac-doa-id", Rank.SpecialAgentInCharge, Division.Id, a => a.Department = Department.Doa);
+        SeedAgent(ctx, "asac-ciu-hrt", Rank.AssistantSpecialAgentInCharge, Division.Hrt, a => a.Department = Department.Ciu);
+        SeedAgent(ctx, "sac-none-id", Rank.SpecialAgentInCharge, Division.Id);
+        // below lead floor
+        SeedAgent(ctx, "senior-giu", Rank.SeniorSpecialAgent, Division.Id, a => a.Department = Department.Giu);
+        // division leadership
+        SeedAgent(ctx, "dsc-id", Rank.DeputySectionChief, Division.Id, a => a.Department = Department.Doa);
+        SeedAgent(ctx, "chief-id", Rank.SectionChief, Division.Id);
+        // other division, Board
+        SeedAgent(ctx, "chief-hrt", Rank.SectionChief, Division.Hrt, a => a.Department = Department.Giu);
+        SeedAgent(ctx, "director", Rank.Director, Division.Hrt);
+        var (svc, sent) = Build(ctx);
+
+        await svc.ReportAsync(Secret, ClaimsPrincipalBuilder.Agent("rep").WithRank(Rank.SpecialAgent).Build());
+
+        var notice = Assert.Single(sent);
+        Assert.Equal(["asac-giu-hrt", "chief-id", "director", "dsc-id", "sac-giu-id"],
+            notice.Recipients.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReportAsync_ADepartmentLeadReporterDoesNotNotifyThemself()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "sac1", Rank.SpecialAgentInCharge, Division.Id, a => a.Department = Department.Ciu);
+        SeedAgent(ctx, "sac2", Rank.SpecialAgentInCharge, Division.Hrt, a => a.Department = Department.Ciu);
+        var (svc, sent) = Build(ctx);
+
+        await svc.ReportAsync(Secret, ClaimsPrincipalBuilder.Agent("sac1").WithRank(Rank.SpecialAgentInCharge).Build());
+
+        Assert.Equal(["sac2"], Assert.Single(sent).Recipients);
     }
 
     [Fact]
     public async Task ReportAsync_TheTitleNamesAgentAndTimeButNeverTheReason()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "rep", Rank.Trainee, Division.Cid, a => a.Codename = "Falke");
-        SeedAgent(ctx, "chief", Rank.SectionChief, Division.Cid);
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id, a => a.Codename = "Falke");
+        SeedAgent(ctx, "chief", Rank.SectionChief, Division.Id);
         var (svc, sent) = Build(ctx);
 
         await svc.ReportAsync(Secret, Trainee("rep").Build());
@@ -221,8 +265,8 @@ public class FirearmUseServiceTests
     public async Task ReportAsync_ALeadershipReporterDoesNotNotifyThemself()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "chief1", Rank.SectionChief, Division.Cid);
-        SeedAgent(ctx, "chief2", Rank.SectionChief, Division.Cid);
+        SeedAgent(ctx, "chief1", Rank.SectionChief, Division.Id);
+        SeedAgent(ctx, "chief2", Rank.SectionChief, Division.Id);
         var (svc, sent) = Build(ctx);
 
         await svc.ReportAsync(Secret, Leader("chief1").Build());
@@ -237,7 +281,7 @@ public class FirearmUseServiceTests
         using var ctx = new SqliteTestContext();
         SeedAgent(ctx, "rep", Rank.SpecialAgent, null, a => a.IsTRU = true);
         SeedAgent(ctx, "chief-hrt", Rank.SectionChief, null, a => a.IsTRU = true);
-        SeedAgent(ctx, "chief-cid", Rank.SectionChief, Division.Cid);
+        SeedAgent(ctx, "chief-id", Rank.SectionChief, Division.Id);
         var (svc, sent) = Build(ctx);
 
         await svc.ReportAsync(Secret, ClaimsPrincipalBuilder.Agent("rep").WithRank(Rank.SpecialAgent).Build());
@@ -249,8 +293,8 @@ public class FirearmUseServiceTests
     public async Task ReportAsync_StaysSavedWhenTheBellFails()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "rep", Rank.Trainee, Division.Cid);
-        SeedAgent(ctx, "chief", Rank.SectionChief, Division.Cid);
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "chief", Rank.SectionChief, Division.Id);
         var notifications = Substitute.For<INotificationService>();
         notifications.NotifyManyInAppAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<NotificationType>(),
                 Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -313,27 +357,25 @@ public class FirearmUseServiceTests
     public async Task GetListAsync_FiltersByHomeDivision_DerivedHomesAndTheBoardIncluded()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "cid", Rank.Trainee, Division.Cid);
+        SeedAgent(ctx, "member", Rank.Trainee, Division.Id);
         SeedAgent(ctx, "hrt", Rank.SpecialAgent, Division.Hrt);
         SeedAgent(ctx, "hrt-old", Rank.SpecialAgent, null, a => a.IsTRU = true);
-        SeedAgent(ctx, "board", Rank.AssistantDirector, Division.Ctd);
-        foreach (var id in new[] { "cid", "hrt", "hrt-old", "board" })
+        SeedAgent(ctx, "board", Rank.AssistantDirector, Division.Hrt);
+        foreach (var id in new[] { "member", "hrt", "hrt-old", "board" })
         {
             SeedUse(ctx, id);
         }
         var (svc, _) = Build(ctx);
 
-        var hrt = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Hrt), Leader().Build());
-        var ctd = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Ctd), Leader().Build());
-        var cid = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Cid), Leader().Build());
+        var inHrt = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Hrt), Leader().Build());
+        var inId = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Id), Leader().Build());
 
-        Assert.Equal(["hrt", "hrt-old"], hrt.Select(r => r.AgentId).Order(StringComparer.Ordinal));
+        Assert.Equal(["board", "hrt", "hrt-old"], inHrt.Select(r => r.AgentId).Order(StringComparer.Ordinal));
         // a Board member keeps the home division they return to
-        var board = Assert.Single(ctd);
-        Assert.Equal("board", board.AgentId);
+        var board = Assert.Single(inHrt, r => r.AgentId == "board");
         Assert.True(board.IsBoard);
-        Assert.Equal(Division.Ctd, board.Home);
-        Assert.Equal("cid", Assert.Single(cid).AgentId);
+        Assert.Equal(Division.Hrt, board.Home);
+        Assert.Equal("member", Assert.Single(inId).AgentId);
     }
 
 
@@ -341,18 +383,18 @@ public class FirearmUseServiceTests
     public async Task GetListAsync_DivisionFilterLeavesOutHiddenTeamLeadsAndPartners()
     {
         using var ctx = new SqliteTestContext();
-        SeedAgent(ctx, "cid", Rank.Trainee, Division.Cid);
-        SeedAgent(ctx, "tl", Rank.SpecialAgent, Division.Cid, a => { a.IsTeamLead = true; a.IsAdmin = true; });
-        SeedAgent(ctx, "partner", Rank.SpecialAgent, Division.Cid, a => a.PartnerAgency = PartnerAgency.LSPD);
-        foreach (var id in new[] { "cid", "tl", "partner" })
+        SeedAgent(ctx, "member", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "tl", Rank.SpecialAgent, Division.Id, a => { a.IsTeamLead = true; a.IsAdmin = true; });
+        SeedAgent(ctx, "partner", Rank.SpecialAgent, Division.Id, a => a.PartnerAgency = PartnerAgency.LSPD);
+        foreach (var id in new[] { "member", "tl", "partner" })
         {
             SeedUse(ctx, id);
         }
         var (svc, _) = Build(ctx);
 
-        var cid = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Cid), Leader().Build());
+        var listed = await svc.GetListAsync(new FirearmUseFilter(Division: Division.Id), Leader().Build());
 
-        Assert.Equal("cid", Assert.Single(cid).AgentId);
+        Assert.Equal("member", Assert.Single(listed).AgentId);
     }
     [Fact]
     public async Task GetForAgentAsync_OwnFileForTheAgent_AnyFileForTheLeadershipRead_NobodyElse()

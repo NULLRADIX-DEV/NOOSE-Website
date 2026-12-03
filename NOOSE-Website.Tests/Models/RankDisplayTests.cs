@@ -11,14 +11,16 @@ public sealed class RankDisplayTests : IDisposable
 
     public void Dispose() => EnumLabelText.ReplaceAll([]);
 
-    private static readonly Division?[] Elsewhere = [null, Division.Cid, Division.Ctd];
+    private static readonly Division?[] Elsewhere = [null, Division.Id];
 
     // ---- the HRT ladder ----
 
     [Theory]
     [InlineData(Rank.SpecialAgent, "Operator")]
     [InlineData(Rank.SeniorSpecialAgent, "Senior Operator")]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, "Assistant Leading Operator")]
     [InlineData(Rank.SpecialAgentInCharge, "Leading Operator")]
+    [InlineData(Rank.DeputySectionChief, "Deputy Commanding Operator")]
     [InlineData(Rank.SectionChief, "Commanding Operator")]
     public void The_hrt_has_its_own_title_from_special_agent_to_section_chief(Rank rank, string title)
     {
@@ -32,7 +34,7 @@ public sealed class RankDisplayTests : IDisposable
     [InlineData(Rank.AssistantDirector)]
     [InlineData(Rank.DeputyDirector)]
     [InlineData(Rank.Director)]
-    public void Outside_the_four_hrt_levels_the_hrt_has_no_title_of_its_own(Rank? rank)
+    public void Outside_the_six_hrt_levels_the_hrt_has_no_title_of_its_own(Rank? rank)
     {
         Assert.Null(RankDisplay.HrtTitle(rank));
         Assert.Equal(RankDisplay.Name(rank), RankDisplay.Name(rank, Division.Hrt));
@@ -58,7 +60,7 @@ public sealed class RankDisplayTests : IDisposable
     {
         var hrtTitles = RankDisplay.All.Select(r => RankDisplay.HrtTitle(r)).OfType<string>().ToList();
 
-        Assert.Equal(4, hrtTitles.Count);
+        Assert.Equal(6, hrtTitles.Count);
         foreach (var rank in RankDisplay.All)
         {
             Assert.DoesNotContain(RankDisplay.Name(rank), hrtTitles);
@@ -82,13 +84,13 @@ public sealed class RankDisplayTests : IDisposable
         EnumLabelText.ReplaceAll([("Rank", "SectionChief", "Abteilungsleiter")]);
 
         Assert.Equal("Abteilungsleiter", RankDisplay.Name(Rank.SectionChief));
-        Assert.Equal("Abteilungsleiter", RankDisplay.Name(Rank.SectionChief, Division.Cid));
+        Assert.Equal("Abteilungsleiter", RankDisplay.Name(Rank.SectionChief, Division.Id));
         Assert.Equal("Commanding Operator", RankDisplay.Name(Rank.SectionChief, Division.Hrt));
         Assert.Equal("Section Chief", RankDisplay.DefaultName(Rank.SectionChief));
     }
 
     [Fact]
-    public void The_override_key_is_the_member_name_of_the_eight_ranks()
+    public void The_override_key_is_the_member_name_of_the_ten_ranks()
     {
         foreach (var rank in RankDisplay.All)
         {
@@ -106,8 +108,9 @@ public sealed class RankDisplayTests : IDisposable
     [InlineData(Division.Hrt, Rank.SectionChief, "Commanding Operator")]
     [InlineData(Division.Hrt, Rank.Director, "Director")]
     [InlineData(Division.Hrt, Rank.Trainee, "Trainee")]
-    [InlineData(Division.Cid, Rank.SpecialAgent, "Special Agent")]
-    [InlineData(Division.Ctd, Rank.SpecialAgentInCharge, "Special Agent in Charge")]
+    [InlineData(Division.Id, Rank.SpecialAgent, "Special Agent")]
+    [InlineData(Division.Hrt, Rank.AssistantSpecialAgentInCharge, "Assistant Leading Operator")]
+    [InlineData(Division.Id, Rank.DeputySectionChief, "Deputy Section Chief")]
     public void An_agent_row_shows_the_title_of_its_division(Division home, Rank rank, string expected)
     {
         var agent = Seed.Agent("a", rank, configure: a => a.Division = home);

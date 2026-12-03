@@ -92,6 +92,11 @@ public class FoodLimitConfigService(IDbContextFactory<AppDbContext> dbFactory, I
         ValidateTable(config.Ranks, null);
         foreach (var (key, table) in config.Divisions)
         {
+            // ignore CTD table
+            if (key == FoodLimitConfig.DivisionKey(Division.Ctd))
+            {
+                continue;
+            }
             var division = DivisionDisplay.All.FirstOrDefault(d => FoodLimitConfig.DivisionKey(d) == key);
             if (division == default)
             {

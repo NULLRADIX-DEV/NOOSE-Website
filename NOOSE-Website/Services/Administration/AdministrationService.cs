@@ -22,6 +22,9 @@ public interface IAdministrationService
 
     Task<IReadOnlyList<AdministrationMemberRow>> GetMembersAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Selectable agents from Special Agent up without a department.</summary>
+    Task<IReadOnlyList<DepartmentPendingRow>> GetDepartmentPendingAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<SecurityCheckRow>> GetSecurityChecksAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<EvaluationOverviewRow>> GetEvaluationOverviewAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -109,6 +112,23 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
                 DivisionRules.IsBoard(u.Rank)))
             .OrderByDescending(r => r.IsHrb)
             .ThenByDescending(r => r.Rank)
+            .ThenBy(r => r.Codename, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<DepartmentPendingRow>> GetDepartmentPendingAsync(ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireAdministrationRead(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await db.Users.AsNoTracking().OnlySelectable()
+            .Where(u => u.Rank >= DepartmentRules.MinimumRank && u.Department == null)
+            .ToListAsync(cancellationToken);
+        // see DepartmentRules
+        return rows
+            .Where(DepartmentRules.IsPending)
+            .Select(u => new DepartmentPendingRow(u.Id, u.Codename, u.Rank, DivisionRules.Of(u).Home))
+            .OrderByDescending(r => r.Rank)
             .ThenBy(r => r.Codename, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

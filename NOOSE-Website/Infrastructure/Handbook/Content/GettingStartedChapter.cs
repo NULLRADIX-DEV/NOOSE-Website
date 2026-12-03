@@ -156,8 +156,8 @@ internal static class GettingStartedChapter
                 Codename ist der Name, unter dem dich alle anderen in der Behörde sehen - in Kommentaren, im
                 Protokoll, in Auswahllisten.</p>
                 <p>Dein <strong>Klarname</strong> ist etwas anderes. Ihn sehen intern alle ab Special Agent,
-                hinter deinem Codenamen. Ein Trainee, die Aufsicht und die Partnerbehörden sehen ihn nicht. Bist du
-                im HRT oder in der CTD, sieht ihn wie bisher nur die Führung. Nach außen geht er nur, wenn du dich
+                hinter deinem Codenamen, in jeder Division und jedem Department. Ein Trainee, die Aufsicht und die
+                Partnerbehörden sehen ihn nicht. Nach außen geht er nur, wenn du dich
                 auf die öffentliche Mitarbeiterliste setzt.</p>
                 <p>Daneben steht deine <strong>Dienstnummer</strong> - eine römische Zahl von I bis XL. Sie ist
                 die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben. Ändern lässt sie die
@@ -179,17 +179,19 @@ internal static class GettingStartedChapter
                 NavKey: "profil"),
 
             new Article("art-rechte", "wer-darf-was", "Wer darf was",
-                "Dienstgrad, Abteilung, Kennzeichen und warum alles zusammen zählt.",
+                "Dienstgrad, Division, Department, Kennzeichen und warum alles zusammen zählt.",
                 """
                 <p>Deine Rechte ergeben sich aus <strong>drei Dingen</strong>. Erstens dein
                 <strong>Dienstgrad</strong> - von Trainee bis Director. Zweitens deine
-                <strong>Abteilung</strong>: CID, CTD oder HRT, und ab Assistant Director das Board of Directors.
+                <strong>Division</strong>: ID oder HRT, und ab Assistant Director das Board of Directors.
                 Drittens deine <strong>Kennzeichen</strong>: Admin und Administration Division.</p>
+                <p>Dazu kommt dein <strong>Department</strong> (DOA, GIU oder CIU), das jeder Agent ab Special Agent
+                hat. Es sagt, wo du arbeitest, und schaltet selbst keine Rechte frei.</p>
                 <p>Ein Kennzeichen ist <strong>technisch</strong> nichts anderes als ein eigenes Feld am Konto;
                 es entsteht nicht aus deinem Dienstgrad. Die Administration Division steht jedem Dienstgrad offen,
-                auch dem Trainee. Nur das <strong>HRT lässt sich erst ab Special Agent setzen</strong>, darunter
-                lehnt die Seite es ab.</p>
-                <p>Ab <strong>Section Chief</strong> (im HRT <strong>Commanding Operator</strong>) zählst du zur <strong>Führung</strong>. Das
+                auch dem Trainee. Nur das <strong>HRT und ein Department gibt es erst ab Special Agent</strong>,
+                darunter lehnt die Seite beides ab.</p>
+                <p>Ab <strong>Deputy Section Chief</strong> (im HRT <strong>Deputy Commanding Operator</strong>) zählst du zur <strong>Führung</strong>. Das
                 ist die Schwelle, ab der Verschlusssachen und die meisten Entscheidungen sichtbar
                 werden. Das Kennzeichen <strong>Admin</strong> überspringt jede Rangprüfung - ein Admin gilt
                 überall als Führung, unabhängig von seinem Dienstgrad.</p>

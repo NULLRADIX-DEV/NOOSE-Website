@@ -264,20 +264,18 @@ public sealed class PersonnelFileServiceTests
     {
         using var db = ctx.NewContext();
         db.Users.AddRange(
-            Seed.Agent("cid-1", Rank.SpecialAgent, configure: a => a.Division = Division.Cid),
-            Seed.Agent("ctd-1", Rank.SeniorSpecialAgent, configure: a => a.Division = Division.Ctd),
+            Seed.Agent("id-1", Rank.SpecialAgent, configure: a => a.Division = Division.Id),
             Seed.Agent("hrt-1", Rank.SpecialAgent, configure: a => { a.Division = Division.Hrt; a.IsTRU = true; }),
-            // an account of an older stand: no stored home, so it is derived (CID)
+            // no stored home
             Seed.Agent("legacy-1", Rank.Trainee),
             // the Board: whatever its stored home, no Section Chief sees or decides it
-            Seed.Agent("board-1", Rank.AssistantDirector, configure: a => a.Division = Division.Cid));
+            Seed.Agent("board-1", Rank.AssistantDirector, configure: a => a.Division = Division.Id));
         db.AgentPromotionRequests.AddRange(
-            Open("cid-1", Rank.SeniorSpecialAgent, 1),
-            Open("ctd-1", Rank.SpecialAgentInCharge, 2),
+            Open("id-1", Rank.SeniorSpecialAgent, 1),
             Open("hrt-1", Rank.SeniorSpecialAgent, 3),
             Open("legacy-1", Rank.SpecialAgent, 4),
             Open("board-1", Rank.DeputyDirector, 5),
-            new AgentPromotionRequest { AgentId = "cid-1", TargetRank = Rank.SpecialAgent, Status = PromotionStatus.Approved, CreatedAt = Utc(6) });
+            new AgentPromotionRequest { AgentId = "id-1", TargetRank = Rank.SpecialAgent, Status = PromotionStatus.Approved, CreatedAt = Utc(6) });
         db.SaveChanges();
     }
 
@@ -310,7 +308,7 @@ public sealed class PersonnelFileServiceTests
         SeedActor(ctx, "ad-1", Rank.AssistantDirector);
         SeedActor(ctx, "dir-1", Rank.Director);
 
-        var all = new[] { "cid-1", "ctd-1", "hrt-1", "legacy-1", "board-1" };
+        var all = new[] { "id-1", "hrt-1", "legacy-1", "board-1" };
         Assert.Equal(all, await OpenAgentsAsync(ctx, Claims("ad-1", Rank.AssistantDirector)));
         Assert.Equal(all, await OpenAgentsAsync(ctx, Claims("dir-1", Rank.Director)));
         Assert.Equal(all, await OpenAgentsAsync(ctx, Admin()));
@@ -321,16 +319,27 @@ public sealed class PersonnelFileServiceTests
     {
         using var ctx = new SqliteTestContext();
         SeedOpenRequests(ctx);
-        SeedActor(ctx, "sc-cid", Rank.SectionChief, Division.Cid);
+        SeedActor(ctx, "sc-id", Rank.SectionChief, Division.Id);
         SeedActor(ctx, "sc-hrt", Rank.SectionChief, Division.Hrt);
-        SeedActor(ctx, "sc-ctd", Rank.SectionChief, Division.Ctd);
         SeedActor(ctx, "sc-legacy", Rank.SectionChief);
 
-        Assert.Equal(["cid-1", "legacy-1"], await OpenAgentsAsync(ctx, Claims("sc-cid", Rank.SectionChief)));
+        Assert.Equal(["id-1", "legacy-1"], await OpenAgentsAsync(ctx, Claims("sc-id", Rank.SectionChief)));
         Assert.Equal(["hrt-1"], await OpenAgentsAsync(ctx, Claims("sc-hrt", Rank.SectionChief)));
-        Assert.Equal(["ctd-1"], await OpenAgentsAsync(ctx, Claims("sc-ctd", Rank.SectionChief)));
-        // no stored home on the Section Chief's own row: derived as the CID, like everywhere else
-        Assert.Equal(["cid-1", "legacy-1"], await OpenAgentsAsync(ctx, Claims("sc-legacy", Rank.SectionChief)));
+        // no stored home
+        Assert.Equal(["id-1", "legacy-1"], await OpenAgentsAsync(ctx, Claims("sc-legacy", Rank.SectionChief)));
+    }
+
+    [Fact]
+    public async Task The_open_list_gives_a_deputy_section_chief_exactly_what_a_section_chief_gets()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOpenRequests(ctx);
+        SeedActor(ctx, "dsc-id", Rank.DeputySectionChief, Division.Id);
+        SeedActor(ctx, "dsc-hrt", Rank.DeputySectionChief, Division.Hrt);
+
+        Assert.Equal(["id-1", "legacy-1"], await OpenAgentsAsync(ctx, Claims("dsc-id", Rank.DeputySectionChief)));
+        Assert.Equal(["hrt-1"], await OpenAgentsAsync(ctx, Claims("dsc-hrt", Rank.DeputySectionChief)));
+        Assert.Equal(2, await NewService(ctx).CountOpenPromotionRequestsAsync(Claims("dsc-id", Rank.DeputySectionChief)));
     }
 
     [Fact]
@@ -338,27 +347,28 @@ public sealed class PersonnelFileServiceTests
     {
         using var ctx = new SqliteTestContext();
         SeedOpenRequests(ctx);
-        SeedActor(ctx, "sc-cid", Rank.SectionChief, Division.Cid);
+        SeedActor(ctx, "sc-id", Rank.SectionChief, Division.Id);
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Seed.Agent("peer-1", Rank.SectionChief, configure: a => a.Division = Division.Cid));
-            db.Users.Add(Seed.Agent("up-1", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Cid));
+            db.Users.Add(Seed.Agent("peer-1", Rank.SectionChief, configure: a => a.Division = Division.Id));
+            db.Users.Add(Seed.Agent("up-1", Rank.SpecialAgentInCharge, configure: a => a.Division = Division.Id));
             db.AgentPromotionRequests.AddRange(Open("peer-1", Rank.AssistantDirector, 7), Open("up-1", Rank.SectionChief, 8));
             db.SaveChanges();
         }
-        var actor = Claims("sc-cid", Rank.SectionChief);
+        var actor = Claims("sc-id", Rank.SectionChief);
 
-        Assert.Equal(["cid-1", "legacy-1"], await OpenAgentsAsync(ctx, actor));
+        Assert.Equal(["id-1", "legacy-1"], await OpenAgentsAsync(ctx, actor));
         Assert.Equal(2, await NewService(ctx).CountOpenPromotionRequestsAsync(actor));
-        Assert.Equal(7, await NewService(ctx).CountOpenPromotionRequestsAsync(Admin()));
+        Assert.Equal(6, await NewService(ctx).CountOpenPromotionRequestsAsync(Admin()));
     }
 
     [Theory]
     [InlineData(Rank.Trainee)]
     [InlineData(Rank.SpecialAgent)]
     [InlineData(Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
     [InlineData(Rank.SpecialAgentInCharge)]
-    public async Task The_open_list_is_empty_below_section_chief(Rank rank)
+    public async Task The_open_list_is_empty_below_deputy_section_chief(Rank rank)
     {
         using var ctx = new SqliteTestContext();
         SeedOpenRequests(ctx);
@@ -375,11 +385,11 @@ public sealed class PersonnelFileServiceTests
         SeedOpenRequests(ctx);
         // the claim says Board, the row says an agent who was demoted since the cookie was issued
         SeedActor(ctx, "demoted", Rank.SeniorSpecialAgent);
-        // the claim says Section Chief of the HRT, the row says CID since a Board member moved them
-        SeedActor(ctx, "moved", Rank.SectionChief, Division.Cid);
+        // stale claim
+        SeedActor(ctx, "moved", Rank.SectionChief, Division.Id);
 
         Assert.Empty(await OpenAgentsAsync(ctx, Claims("demoted", Rank.Director)));
-        Assert.Equal(["cid-1", "legacy-1"],
+        Assert.Equal(["id-1", "legacy-1"],
             await OpenAgentsAsync(ctx, ClaimsPrincipalBuilder.Agent("moved").WithRank(Rank.SectionChief)
                 .AsDivision(Division.Hrt).AsTru().Build()));
         // a row that is gone, terminated or external stands for no rank at all
@@ -399,14 +409,14 @@ public sealed class PersonnelFileServiceTests
         using var ctx = new SqliteTestContext();
         SeedOpenRequests(ctx);
         SeedActor(ctx, "ad-1", Rank.AssistantDirector);
-        SeedActor(ctx, "sc-cid", Rank.SectionChief, Division.Cid);
+        SeedActor(ctx, "sc-id", Rank.SectionChief, Division.Id);
         SeedActor(ctx, "sc-hrt", Rank.SectionChief, Division.Hrt);
         SeedActor(ctx, "sac-1", Rank.SpecialAgentInCharge);
         var service = NewService(ctx);
 
         foreach (var actor in new[]
         {
-            Claims("ad-1", Rank.AssistantDirector), Claims("sc-cid", Rank.SectionChief),
+            Claims("ad-1", Rank.AssistantDirector), Claims("sc-id", Rank.SectionChief),
             Claims("sc-hrt", Rank.SectionChief), Claims("sac-1", Rank.SpecialAgentInCharge),
             Admin(), Claims("ghost", Rank.Director),
         })
@@ -414,8 +424,8 @@ public sealed class PersonnelFileServiceTests
             Assert.Equal((await service.GetOpenPromotionRequestsAsync(actor)).Count,
                 await service.CountOpenPromotionRequestsAsync(actor));
         }
-        Assert.Equal(5, await service.CountOpenPromotionRequestsAsync(Claims("ad-1", Rank.AssistantDirector)));
-        Assert.Equal(2, await service.CountOpenPromotionRequestsAsync(Claims("sc-cid", Rank.SectionChief)));
+        Assert.Equal(4, await service.CountOpenPromotionRequestsAsync(Claims("ad-1", Rank.AssistantDirector)));
+        Assert.Equal(2, await service.CountOpenPromotionRequestsAsync(Claims("sc-id", Rank.SectionChief)));
         Assert.Equal(1, await service.CountOpenPromotionRequestsAsync(Claims("sc-hrt", Rank.SectionChief)));
     }
 

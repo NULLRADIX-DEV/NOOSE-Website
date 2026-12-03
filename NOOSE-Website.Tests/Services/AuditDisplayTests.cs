@@ -471,11 +471,11 @@ public class AuditDisplayTests
     public void A_paragraph_audience_reads_as_its_unit()
     {
         // unqualified, a bare number
-        var change = Assert.Single(AuditDisplay.Parse("""{"Audience":[0,3]}""", entityType: nameof(RegulationParagraph)));
+        var change = Assert.Single(AuditDisplay.Parse("""{"Audience":[0,4]}""", entityType: nameof(RegulationParagraph)));
 
         Assert.Equal("Zielgruppe", change.Field);
         Assert.Equal("Ganzes FIB", change.Alt);
-        Assert.Equal(RegulationAudienceDisplay.Label(RegulationAudience.Ctd), change.New);
+        Assert.Equal(RegulationAudienceDisplay.Label(RegulationAudience.Hrt), change.New);
     }
 
     [Fact]

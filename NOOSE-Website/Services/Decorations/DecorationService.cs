@@ -161,7 +161,7 @@ public class DecorationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // few rows, home resolved in memory
         var candidates = await db.Users.AsNoTracking().OnlySelectable()
-            .Where(u => u.IsAdmin || (u.Rank != null && u.Rank >= Rank.SectionChief))
+            .Where(u => u.IsAdmin || (u.Rank != null && u.Rank >= RankRules.LeadershipFloor))
             .ToListAsync(cancellationToken);
         var options = candidates
             .Where(u => DecorationRules.MaySign(u, division))
@@ -215,14 +215,17 @@ public class DecorationService(
                 if (agent is null || !DecorationRules.MaySign(agent, division))
                 {
                     throw new InvalidOperationException(
-                        $"Für {DivisionDisplay.WithArticle(division)} unterschreibt nur ein aktiver Agent ab Assistant Director, ein Admin oder ein Section Chief dieser Abteilung.");
+                        $"Für {DivisionDisplay.WithArticle(division)} unterschreibt nur ein aktiver Agent ab Assistant Director, ein Admin oder ein Section Chief oder Deputy Section Chief dieser Abteilung.");
                 }
             }
         }
         await SetAsync(db, SystemSettingKeys.CertificateSignatoryId, signatoryId, cancellationToken);
         foreach (var (division, pick) in divisionPicks)
         {
-            await SetAsync(db, DecorationRules.SignatoryKey(division), pick, cancellationToken);
+            if (DecorationRules.SignatoryKey(division) is { } key)
+            {
+                await SetAsync(db, key, pick, cancellationToken);
+            }
         }
         await SetAsync(db, SystemSettingKeys.CertificatePlace,
             place.Length == 0 || place == DecorationRules.DefaultPlace ? null : place, cancellationToken);
@@ -627,8 +630,7 @@ public class DecorationService(
         var keys = new[]
         {
             SystemSettingKeys.CertificateSignatoryId, SystemSettingKeys.CertificatePlace,
-            SystemSettingKeys.CertificateSignatoryCid, SystemSettingKeys.CertificateSignatoryCtd,
-            SystemSettingKeys.CertificateSignatoryHrt,
+            SystemSettingKeys.CertificateSignatoryCid, SystemSettingKeys.CertificateSignatoryHrt,
         };
         var values = await db.SystemSettings.AsNoTracking()
             .Where(s => keys.Contains(s.Key))
@@ -637,7 +639,7 @@ public class DecorationService(
         var perDivision = new Dictionary<Division, string>();
         foreach (var division in DivisionDisplay.All)
         {
-            if (values.GetValueOrDefault(DecorationRules.SignatoryKey(division)).TrimToNull() is { } id)
+            if (DecorationRules.SignatoryKey(division) is { } key && values.GetValueOrDefault(key).TrimToNull() is { } id)
             {
                 perDivision[division] = id;
             }

@@ -136,8 +136,8 @@
         {
             var config = new FinancingBudgetConfig
             {
-                // CID doubles as fallback
-                Ranks = _rows[Division.Cid].ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget),
+                // ID as fallback
+                Ranks = _rows[Division.Id].ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget),
                 Divisions = _rows.ToDictionary(
                     entry => FinancingBudgetConfig.DivisionKey(entry.Key),
                     entry => entry.Value.ToDictionary(row => FinancingBudgetConfig.RankKey(row.Rank), row => row.Budget)),

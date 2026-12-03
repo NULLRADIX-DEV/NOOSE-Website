@@ -323,7 +323,7 @@ public partial class PublicLeadershipService(
         if (!await IsLeaderAsync(db, agentId, cancellationToken))
         {
             throw new InvalidOperationException(
-                "Eine Führungskarte gibt es nur für aktive Agenten ab Section Chief mit Klarnamen.");
+                "Eine Führungskarte gibt es nur für aktive Agenten ab Deputy Section Chief mit Klarnamen.");
         }
     }
 

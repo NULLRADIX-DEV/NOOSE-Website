@@ -13,27 +13,31 @@ public class PromotionRulesTests
     private static PromotionStanding Standing(Rank? rank, Division? home = null, bool admin = false)
         => new(admin, rank, home);
 
-    private static readonly Division?[] AllHomes = [Division.Cid, Division.Ctd, Division.Hrt, null];
+    private static readonly Division?[] AllHomes = [Division.Id, Division.Hrt, null];
 
     private static readonly Rank?[] AllFrom = [null, .. RankDisplay.All.Select(r => (Rank?)r)];
 
     // ---- the thresholds ----
 
     [Fact]
-    public void The_coarse_gate_opens_at_section_chief_and_the_board_starts_one_level_up()
+    public void The_coarse_gate_opens_at_deputy_section_chief_and_the_board_starts_two_levels_up()
     {
-        Assert.Equal(Rank.SectionChief, PromotionRules.DeciderFloor);
+        Assert.Equal(Rank.DeputySectionChief, PromotionRules.DeciderFloor);
+        Assert.Equal(RankRules.LeadershipFloor, PromotionRules.DeciderFloor);
+        Assert.Equal(Rank.DeputySectionChief, PromotionRules.SectionChiefCeiling);
         Assert.Equal(Rank.AssistantDirector, DivisionRules.BoardFloor);
         Assert.Equal(DivisionRules.BoardFloor, DecorationRules.SignatoryFloor);
-        // leadership stays where it was; a Special Agent in Charge leads but does not hand out ranks
-        Assert.Equal(Rank.SectionChief, LeadershipChart.RankFloor);
+        // shared floor
+        Assert.Equal(RankRules.LeadershipFloor, LeadershipChart.RankFloor);
     }
 
     [Theory]
     [InlineData(Rank.Trainee, false)]
     [InlineData(Rank.SpecialAgent, false)]
     [InlineData(Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, false)]
     [InlineData(Rank.SpecialAgentInCharge, false)]
+    [InlineData(Rank.DeputySectionChief, true)]
     [InlineData(Rank.SectionChief, true)]
     [InlineData(Rank.AssistantDirector, true)]
     [InlineData(Rank.DeputyDirector, true)]
@@ -59,7 +63,7 @@ public class PromotionRulesTests
     [InlineData(Rank.Director)]
     public void The_board_assigns_every_rank_in_every_division(Rank actorRank)
     {
-        var actor = Standing(actorRank, Division.Cid);
+        var actor = Standing(actorRank, Division.Id);
 
         foreach (var home in AllHomes)
         {
@@ -83,50 +87,86 @@ public class PromotionRulesTests
         var actor = Standing(actorRank, null, admin: true);
 
         Assert.True(PromotionRules.MayAssign(actor, Division.Hrt, null, Rank.Director));
-        Assert.True(PromotionRules.MayAssign(actor, Division.Ctd, Rank.Director, Rank.Trainee));
+        Assert.True(PromotionRules.MayAssign(actor, Division.Id, Rank.Director, Rank.Trainee));
         Assert.True(actor.SeesAll);
     }
 
-    // ---- Section Chief: the own division, below Section Chief ----
+    // ---- leads ----
 
     [Theory]
-    // an agent of the own division, moved anywhere below Section Chief
-    [InlineData(Division.Cid, Rank.SpecialAgent, Rank.SeniorSpecialAgent, true)]
-    [InlineData(Division.Cid, Rank.Trainee, Rank.SpecialAgent, true)]
-    [InlineData(Division.Cid, Rank.SeniorSpecialAgent, Rank.SpecialAgentInCharge, true)]
-    [InlineData(Division.Cid, Rank.SpecialAgentInCharge, Rank.SeniorSpecialAgent, true)]
-    [InlineData(Division.Cid, Rank.SpecialAgent, Rank.Trainee, true)]
-    // never up to Section Chief or beyond
-    [InlineData(Division.Cid, Rank.SpecialAgentInCharge, Rank.SectionChief, false)]
-    [InlineData(Division.Cid, Rank.SpecialAgent, Rank.AssistantDirector, false)]
-    [InlineData(Division.Cid, Rank.SpecialAgent, Rank.Director, false)]
+    // own division
+    [InlineData(Division.Id, Rank.SpecialAgent, Rank.SeniorSpecialAgent, true)]
+    [InlineData(Division.Id, Rank.Trainee, Rank.SpecialAgent, true)]
+    [InlineData(Division.Id, Rank.SeniorSpecialAgent, Rank.AssistantSpecialAgentInCharge, true)]
+    [InlineData(Division.Id, Rank.SeniorSpecialAgent, Rank.SpecialAgentInCharge, true)]
+    [InlineData(Division.Id, Rank.SpecialAgentInCharge, Rank.SeniorSpecialAgent, true)]
+    [InlineData(Division.Id, Rank.SpecialAgent, Rank.Trainee, true)]
+    // too high
+    [InlineData(Division.Id, Rank.SpecialAgentInCharge, Rank.DeputySectionChief, false)]
+    [InlineData(Division.Id, Rank.SpecialAgentInCharge, Rank.SectionChief, false)]
+    [InlineData(Division.Id, Rank.SpecialAgent, Rank.AssistantDirector, false)]
+    [InlineData(Division.Id, Rank.SpecialAgent, Rank.Director, false)]
     // never a peer or a Board member, even down
-    [InlineData(Division.Cid, Rank.SectionChief, Rank.SpecialAgentInCharge, false)]
-    [InlineData(Division.Cid, Rank.AssistantDirector, Rank.SpecialAgent, false)]
-    [InlineData(Division.Cid, Rank.Director, Rank.Trainee, false)]
+    [InlineData(Division.Id, Rank.DeputySectionChief, Rank.SpecialAgentInCharge, false)]
+    [InlineData(Division.Id, Rank.SectionChief, Rank.SpecialAgentInCharge, false)]
+    [InlineData(Division.Id, Rank.AssistantDirector, Rank.SpecialAgent, false)]
+    [InlineData(Division.Id, Rank.Director, Rank.Trainee, false)]
     // a foreign or unknown division
-    [InlineData(Division.Ctd, Rank.SpecialAgent, Rank.SeniorSpecialAgent, false)]
     [InlineData(Division.Hrt, Rank.SpecialAgent, Rank.SeniorSpecialAgent, false)]
     [InlineData(null, Rank.SpecialAgent, Rank.SeniorSpecialAgent, false)]
-    // a first release: into the own division only, below Section Chief
-    [InlineData(Division.Cid, null, Rank.Trainee, true)]
-    [InlineData(Division.Cid, null, Rank.SpecialAgentInCharge, true)]
-    [InlineData(Division.Cid, null, Rank.SectionChief, false)]
-    [InlineData(Division.Ctd, null, Rank.Trainee, false)]
+    // first release
+    [InlineData(Division.Id, null, Rank.Trainee, true)]
+    [InlineData(Division.Id, null, Rank.SpecialAgentInCharge, true)]
+    [InlineData(Division.Id, null, Rank.DeputySectionChief, false)]
+    [InlineData(Division.Id, null, Rank.SectionChief, false)]
     [InlineData(Division.Hrt, null, Rank.SpecialAgent, false)]
-    public void A_section_chief_of_the_cid_assigns_only_inside_the_cid_and_below_section_chief(
+    public void A_section_chief_of_the_id_assigns_only_inside_the_id_and_below_deputy_section_chief(
         Division? target, Rank? from, Rank to, bool expected)
     {
-        var actor = Standing(Rank.SectionChief, Division.Cid);
+        var actor = Standing(Rank.SectionChief, Division.Id);
 
         Assert.Equal(expected, PromotionRules.MayAssign(actor, target, from, to));
         Assert.Equal(expected, PromotionRules.Refusal(actor, target, from, to) is null);
     }
 
+    [Fact]
+    public void A_deputy_section_chief_assigns_exactly_like_a_section_chief()
+    {
+        foreach (var home in AllHomes)
+        {
+            var chief = Standing(Rank.SectionChief, home);
+            var deputy = Standing(Rank.DeputySectionChief, home);
+            foreach (var target in AllHomes)
+            {
+                foreach (var from in AllFrom)
+                {
+                    foreach (var to in RankDisplay.All)
+                    {
+                        Assert.Equal(PromotionRules.MayAssign(chief, target, from, to), PromotionRules.MayAssign(deputy, target, from, to));
+                        Assert.Equal(PromotionRules.Refusal(chief, target, from, to), PromotionRules.Refusal(deputy, target, from, to));
+                    }
+                }
+            }
+            Assert.Equal(PromotionRules.ReleaseDivision(chief), PromotionRules.ReleaseDivision(deputy));
+        }
+    }
+
+    [Theory]
+    [InlineData(Rank.SectionChief)]
+    [InlineData(Rank.DeputySectionChief)]
+    public void The_ceiling_for_a_division_lead_is_the_deputy_section_chief(Rank actorRank)
+    {
+        var actor = Standing(actorRank, Division.Id);
+
+        Assert.True(PromotionRules.MayAssign(actor, Division.Id, Rank.SpecialAgent, Rank.SpecialAgentInCharge));
+        Assert.False(PromotionRules.MayAssign(actor, Division.Id, Rank.SpecialAgent, Rank.DeputySectionChief));
+        Assert.False(PromotionRules.MayAssign(actor, Division.Id, Rank.DeputySectionChief, Rank.SpecialAgent));
+        Assert.False(PromotionRules.MayAssign(actor, Division.Id, null, Rank.SectionChief));
+    }
+
     [Theory]
     [InlineData(Division.Hrt, true)]
-    [InlineData(Division.Cid, false)]
-    [InlineData(Division.Ctd, false)]
+    [InlineData(Division.Id, false)]
     public void A_section_chief_of_the_hrt_assigns_only_inside_the_hrt(Division target, bool expected)
     {
         var actor = Standing(Rank.SectionChief, Division.Hrt);
@@ -147,17 +187,18 @@ public class PromotionRulesTests
         }
     }
 
-    // ---- everybody below Section Chief, and an actor nobody can place ----
+    // ---- others ----
 
     [Theory]
     [InlineData(null)]
     [InlineData(Rank.Trainee)]
     [InlineData(Rank.SpecialAgent)]
     [InlineData(Rank.SeniorSpecialAgent)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
     [InlineData(Rank.SpecialAgentInCharge)]
-    public void Below_section_chief_nothing_is_assigned(Rank? actorRank)
+    public void Below_deputy_section_chief_nothing_is_assigned(Rank? actorRank)
     {
-        var actor = Standing(actorRank, Division.Cid);
+        var actor = Standing(actorRank, Division.Id);
 
         foreach (var home in AllHomes)
         {
@@ -174,34 +215,40 @@ public class PromotionRulesTests
     [Fact]
     public void The_refusal_says_what_the_actor_may_do_instead()
     {
-        var sectionChief = Standing(Rank.SectionChief, Division.Cid);
+        var sectionChief = Standing(Rank.SectionChief, Division.Id);
 
         Assert.Contains("eigenen Abteilung",
-            PromotionRules.Refusal(sectionChief, Division.Ctd, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
-        Assert.Contains("ab Section Chief",
-            PromotionRules.Refusal(sectionChief, Division.Cid, Rank.SpecialAgent, Rank.SectionChief));
-        Assert.Contains("Board", PromotionRules.Refusal(Standing(Rank.SpecialAgentInCharge, Division.Cid), Division.Cid, null, Rank.Trainee));
-        Assert.Contains("Board", PromotionRules.Refusal(Standing(Rank.SeniorSpecialAgent), Division.Cid, null, Rank.Trainee));
+            PromotionRules.Refusal(sectionChief, Division.Hrt, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
+        Assert.Contains("ab Deputy Section Chief",
+            PromotionRules.Refusal(sectionChief, Division.Id, Rank.SpecialAgent, Rank.SectionChief));
+        Assert.Contains("ab Deputy Section Chief",
+            PromotionRules.Refusal(Standing(Rank.DeputySectionChief, Division.Id), Division.Id, Rank.SpecialAgent, Rank.DeputySectionChief));
+        Assert.Contains("eigenen Abteilung",
+            PromotionRules.Refusal(Standing(Rank.DeputySectionChief, Division.Id), Division.Hrt, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
+        Assert.Contains("Board", PromotionRules.Refusal(Standing(Rank.AssistantSpecialAgentInCharge, Division.Id), Division.Id, null, Rank.Trainee));
+        Assert.Contains("Board", PromotionRules.Refusal(Standing(Rank.SpecialAgentInCharge, Division.Id), Division.Id, null, Rank.Trainee));
+        Assert.Contains("Board", PromotionRules.Refusal(Standing(Rank.SeniorSpecialAgent), Division.Id, null, Rank.Trainee));
     }
 
     [Fact]
     public void RequireMayAssign_throws_unauthorized_with_that_message_and_otherwise_stays_silent()
     {
-        var sectionChief = Standing(Rank.SectionChief, Division.Cid);
+        var sectionChief = Standing(Rank.SectionChief, Division.Id);
 
         var ex = Assert.Throws<UnauthorizedAccessException>(() =>
-            PromotionRules.RequireMayAssign(sectionChief, Division.Ctd, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
-        Assert.Equal(PromotionRules.Refusal(sectionChief, Division.Ctd, Rank.SpecialAgent, Rank.SeniorSpecialAgent), ex.Message);
+            PromotionRules.RequireMayAssign(sectionChief, Division.Hrt, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
+        Assert.Equal(PromotionRules.Refusal(sectionChief, Division.Hrt, Rank.SpecialAgent, Rank.SeniorSpecialAgent), ex.Message);
         Assert.Null(Record.Exception(() =>
-            PromotionRules.RequireMayAssign(sectionChief, Division.Cid, Rank.SpecialAgent, Rank.SeniorSpecialAgent)));
+            PromotionRules.RequireMayAssign(sectionChief, Division.Id, Rank.SpecialAgent, Rank.SeniorSpecialAgent)));
     }
 
     // ---- what a picker offers ----
 
     [Theory]
     [InlineData(Rank.SectionChief, Division.Hrt, Division.Hrt)]
-    [InlineData(Rank.SectionChief, Division.Ctd, Division.Ctd)]
-    [InlineData(Rank.SectionChief, Division.Cid, Division.Cid)]
+    [InlineData(Rank.DeputySectionChief, Division.Id, Division.Id)]
+    [InlineData(Rank.SectionChief, Division.Id, Division.Id)]
+    [InlineData(Rank.DeputySectionChief, Division.Hrt, Division.Hrt)]
     public void Without_a_division_picker_the_release_goes_into_the_division_the_actor_may_assign(
         Rank rank, Division home, Division expected)
     {
@@ -214,30 +261,35 @@ public class PromotionRulesTests
     }
 
     [Fact]
-    public void The_picker_offers_the_board_every_rank_and_a_section_chief_the_four_below_theirs()
+    public void The_picker_offers_the_board_every_rank_and_a_section_chief_the_five_below_the_deputy()
     {
         Assert.Equal(RankDisplay.All,
-            PromotionRules.AssignableRanks(Standing(Rank.AssistantDirector), Division.Cid, Rank.SpecialAgent));
+            PromotionRules.AssignableRanks(Standing(Rank.AssistantDirector), Division.Id, Rank.SpecialAgent));
         Assert.Equal(RankDisplay.All,
             PromotionRules.AssignableRanks(Standing(null, admin: true), Division.Hrt, null));
 
-        var sectionChief = Standing(Rank.SectionChief, Division.Cid);
+        var sectionChief = Standing(Rank.SectionChief, Division.Id);
         Assert.Equal(
-            [Rank.Trainee, Rank.SpecialAgent, Rank.SeniorSpecialAgent, Rank.SpecialAgentInCharge],
-            PromotionRules.AssignableRanks(sectionChief, Division.Cid, Rank.SpecialAgent));
-        Assert.Empty(PromotionRules.AssignableRanks(sectionChief, Division.Ctd, Rank.SpecialAgent));
-        Assert.Empty(PromotionRules.AssignableRanks(sectionChief, Division.Cid, Rank.SectionChief));
+            [Rank.Trainee, Rank.SpecialAgent, Rank.SeniorSpecialAgent, Rank.AssistantSpecialAgentInCharge, Rank.SpecialAgentInCharge],
+            PromotionRules.AssignableRanks(sectionChief, Division.Id, Rank.SpecialAgent));
+        Assert.Equal(
+            PromotionRules.AssignableRanks(sectionChief, Division.Id, Rank.SpecialAgent),
+            PromotionRules.AssignableRanks(Standing(Rank.DeputySectionChief, Division.Id), Division.Id, Rank.SpecialAgent));
+        Assert.Empty(PromotionRules.AssignableRanks(sectionChief, Division.Hrt, Rank.SpecialAgent));
+        Assert.Empty(PromotionRules.AssignableRanks(sectionChief, Division.Id, Rank.SectionChief));
     }
 
-    [Fact]
-    public void The_picker_offers_a_special_agent_in_charge_nothing()
+    [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SpecialAgentInCharge)]
+    public void The_picker_offers_a_department_lead_nothing(Rank rank)
     {
-        var special = Standing(Rank.SpecialAgentInCharge, Division.Cid);
+        var lead = Standing(rank, Division.Id);
 
-        Assert.Empty(PromotionRules.AssignableRanks(special, Division.Cid, null));
-        Assert.Empty(PromotionRules.AssignableRanks(special, Division.Ctd, null));
-        Assert.Empty(PromotionRules.AssignableRanks(special, Division.Cid, Rank.Trainee));
-        Assert.Empty(PromotionRules.AssignableRanks(Standing(Rank.SeniorSpecialAgent), Division.Cid, null));
+        Assert.Empty(PromotionRules.AssignableRanks(lead, Division.Id, null));
+        Assert.Empty(PromotionRules.AssignableRanks(lead, Division.Hrt, null));
+        Assert.Empty(PromotionRules.AssignableRanks(lead, Division.Id, Rank.Trainee));
+        Assert.Empty(PromotionRules.AssignableRanks(Standing(Rank.SeniorSpecialAgent), Division.Id, null));
     }
 
     // ---- one request, one row: buttons and the list ----
@@ -253,58 +305,63 @@ public class PromotionRulesTests
     [Fact]
     public void A_section_chief_decides_a_request_of_their_own_division_up_to_special_agent_in_charge()
     {
-        var actor = Standing(Rank.SectionChief, Division.Cid);
+        var actor = Standing(Rank.SectionChief, Division.Id);
 
-        Assert.True(PromotionRules.MayDecide(actor, Target("own", Rank.SpecialAgent, Division.Cid), Rank.SeniorSpecialAgent));
+        Assert.True(PromotionRules.MayDecide(actor, Target("own", Rank.SpecialAgent, Division.Id), Rank.SeniorSpecialAgent));
         Assert.True(PromotionRules.MayDecide(actor, Target("derived", Rank.Trainee, null), Rank.SpecialAgent));
-        Assert.False(PromotionRules.MayDecide(actor, Target("own", Rank.SpecialAgent, Division.Cid), Rank.SectionChief));
-        Assert.False(PromotionRules.MayDecide(actor, Target("foreign", Rank.SpecialAgent, Division.Ctd), Rank.SeniorSpecialAgent));
+        Assert.False(PromotionRules.MayDecide(actor, Target("own", Rank.SpecialAgent, Division.Id), Rank.SectionChief));
+        Assert.False(PromotionRules.MayDecide(actor, Target("foreign", Rank.SpecialAgent, Division.Hrt), Rank.SeniorSpecialAgent));
         Assert.False(PromotionRules.MayDecide(actor, Target("hrt", Rank.SpecialAgent, null, isTru: true), Rank.SeniorSpecialAgent));
-        Assert.False(PromotionRules.MayDecide(actor, Target("peer", Rank.SectionChief, Division.Cid), Rank.SpecialAgentInCharge));
+        Assert.False(PromotionRules.MayDecide(actor, Target("peer", Rank.SectionChief, Division.Id), Rank.SpecialAgentInCharge));
         Assert.False(PromotionRules.MayDecide(actor, null, Rank.SpecialAgent));
     }
 
     [Fact]
-    public void The_board_and_admins_decide_every_request_and_nobody_below_section_chief_any()
+    public void The_board_and_admins_decide_every_request_and_nobody_below_deputy_section_chief_any()
     {
         var target = Target("t", Rank.SpecialAgent, Division.Hrt, isTru: true);
 
         Assert.True(PromotionRules.MayDecide(Standing(Rank.AssistantDirector), target, Rank.Director));
         Assert.True(PromotionRules.MayDecide(Standing(null, admin: true), target, Rank.SectionChief));
+        Assert.False(PromotionRules.MayDecide(Standing(Rank.AssistantSpecialAgentInCharge, Division.Hrt), target, Rank.SeniorSpecialAgent));
         Assert.False(PromotionRules.MayDecide(Standing(Rank.SpecialAgentInCharge, Division.Hrt), target, Rank.SeniorSpecialAgent));
-        Assert.False(PromotionRules.MayDecide(Standing(Rank.SpecialAgentInCharge, Division.Cid), Target("new", null, null), Rank.Trainee));
+        Assert.False(PromotionRules.MayDecide(Standing(Rank.SpecialAgentInCharge, Division.Id), Target("new", null, null), Rank.Trainee));
     }
 
     [Fact]
     public void The_list_shows_the_board_and_admins_everything_a_section_chief_only_what_they_may_decide()
     {
-        var cid = Target("cid", Rank.SpecialAgent, Division.Cid);
-        var ctd = Target("ctd", Rank.SpecialAgent, Division.Ctd);
+        var own = Target("own", Rank.SpecialAgent, Division.Id);
         var hrt = Target("hrt", Rank.SpecialAgent, Division.Hrt, isTru: true);
-        var peer = Target("peer", Rank.SectionChief, Division.Cid);
-        var all = new[] { cid, ctd, hrt, peer };
+        var peer = Target("peer", Rank.SectionChief, Division.Id);
+        var all = new[] { own, hrt, peer };
 
         Assert.All(all, t => Assert.True(PromotionRules.MayDecide(Standing(Rank.Director), t, Rank.Director)));
         Assert.All(all, t => Assert.True(PromotionRules.MayDecide(Standing(null, admin: true), t, Rank.SectionChief)));
-        var sectionChief = Standing(Rank.SectionChief, Division.Cid);
-        Assert.Equal([cid], all.Where(t => PromotionRules.MayDecide(sectionChief, t, Rank.SeniorSpecialAgent)).ToList());
+        var sectionChief = Standing(Rank.SectionChief, Division.Id);
+        Assert.Equal([own], all.Where(t => PromotionRules.MayDecide(sectionChief, t, Rank.SeniorSpecialAgent)).ToList());
         Assert.Empty(all.Where(t => PromotionRules.MayDecide(sectionChief, t, Rank.SectionChief)));
-        Assert.All(all, t => Assert.False(PromotionRules.MayDecide(Standing(Rank.SpecialAgentInCharge, Division.Cid), t, Rank.SeniorSpecialAgent)));
+        Assert.All(all, t => Assert.False(PromotionRules.MayDecide(Standing(Rank.SpecialAgentInCharge, Division.Id), t, Rank.SeniorSpecialAgent)));
     }
 
     [Theory]
-    [InlineData(Rank.Director, Division.Ctd, Rank.Trainee, true)]
-    [InlineData(Rank.AssistantDirector, Division.Cid, Rank.Director, true)]
-    [InlineData(Rank.SectionChief, Division.Cid, Rank.SpecialAgent, true)]
-    [InlineData(Rank.SectionChief, Division.Cid, Rank.SpecialAgentInCharge, true)]
-    [InlineData(Rank.SectionChief, Division.Ctd, Rank.SpecialAgent, false)]
-    [InlineData(Rank.SectionChief, Division.Cid, Rank.SectionChief, false)]
-    [InlineData(Rank.SectionChief, Division.Cid, Rank.Director, false)]
-    [InlineData(Rank.SpecialAgentInCharge, Division.Cid, Rank.Trainee, false)]
-    [InlineData(Rank.SeniorSpecialAgent, Division.Cid, Rank.Trainee, false)]
+    [InlineData(Rank.Director, Division.Hrt, Rank.Trainee, true)]
+    [InlineData(Rank.AssistantDirector, Division.Id, Rank.Director, true)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.SpecialAgent, true)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.SpecialAgentInCharge, true)]
+    [InlineData(Rank.SectionChief, Division.Hrt, Rank.SpecialAgent, false)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.DeputySectionChief, false)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.SectionChief, false)]
+    [InlineData(Rank.SectionChief, Division.Id, Rank.Director, false)]
+    [InlineData(Rank.DeputySectionChief, Division.Id, Rank.SpecialAgentInCharge, true)]
+    [InlineData(Rank.DeputySectionChief, Division.Hrt, Rank.SpecialAgent, false)]
+    [InlineData(Rank.DeputySectionChief, Division.Id, Rank.DeputySectionChief, false)]
+    [InlineData(Rank.AssistantSpecialAgentInCharge, Division.Id, Rank.Trainee, false)]
+    [InlineData(Rank.SpecialAgentInCharge, Division.Id, Rank.Trainee, false)]
+    [InlineData(Rank.SeniorSpecialAgent, Division.Id, Rank.Trainee, false)]
     public void Turning_an_agent_into_a_partner_is_a_rank_write(Rank actorRank, Division target, Rank from, bool expected)
     {
-        var actor = Standing(actorRank, Division.Cid);
+        var actor = Standing(actorRank, Division.Id);
 
         Assert.Equal(expected, PromotionRules.MayConvertToPartner(actor, target, from));
         if (expected)
@@ -328,14 +385,14 @@ public class PromotionRulesTests
     {
         var hrtChief = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsDivision(Division.Hrt).AsTru().Build();
         var derived = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).AsTru().Build();
-        var board = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsDivision(Division.Ctd).Build();
+        var board = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsDivision(Division.Hrt).Build();
         var admin = ClaimsPrincipalBuilder.Agent().AsAdmin().Build();
 
         Assert.Equal(new PromotionStanding(false, Rank.SectionChief, Division.Hrt), PromotionStanding.Of(hrtChief));
         // an older cookie without the division claim derives the home from the TRU claim
         Assert.Equal(Division.Hrt, PromotionStanding.Of(derived).Home);
         Assert.True(PromotionStanding.Of(board).IsBoard);
-        Assert.Equal(Division.Ctd, PromotionStanding.Of(board).Home);
+        Assert.Equal(Division.Hrt, PromotionStanding.Of(board).Home);
         Assert.Equal(new PromotionStanding(true, null, null), PromotionStanding.Of(admin));
     }
 
@@ -343,15 +400,24 @@ public class PromotionRulesTests
     public void The_row_standing_is_the_row_not_the_claims()
     {
         var claims = ClaimsPrincipalBuilder.Agent("a").WithRank(Rank.Director).AsDivision(Division.Hrt).Build();
-        var row = Seed.Agent("a", Rank.SectionChief, configure: a => a.Division = Division.Ctd);
+        var row = Seed.Agent("a", Rank.SectionChief, configure: a => a.Division = Division.Id);
 
         var standing = PromotionStanding.Of(claims, row);
 
         Assert.Equal(Rank.SectionChief, standing.ActorRank);
-        Assert.Equal(Division.Ctd, standing.Home);
+        Assert.Equal(Division.Id, standing.Home);
         Assert.False(standing.IsAdmin);
         // the admin flag is still the one of the session
         Assert.True(PromotionStanding.Of(ClaimsPrincipalBuilder.Agent("a").AsAdmin().Build(), row).IsAdmin);
+    }
+
+    [Fact]
+    public void A_row_of_the_dissolved_ctd_stands_in_the_id()
+    {
+        var row = Seed.Agent("a", Rank.SectionChief, configure: a => a.Division = Division.Ctd);
+
+        Assert.Equal(Division.Id, PromotionStanding.Of(row).Home);
+        Assert.True(PromotionRules.MayAssign(PromotionStanding.Of(row), Division.Id, Rank.SpecialAgent, Rank.SeniorSpecialAgent));
     }
 
     [Fact]

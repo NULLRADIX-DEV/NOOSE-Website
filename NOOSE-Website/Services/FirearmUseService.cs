@@ -176,7 +176,7 @@ public class FirearmUseService(
         try
         {
             var reporter = await db.Users.AsNoTracking().Where(u => u.Id == row.AgentId)
-                .Select(u => new { u.Codename, u.Rank, u.Division, u.IsTRU, u.PartnerAgency })
+                .Select(u => new { u.Codename, u.Rank, u.Division, u.IsTRU, u.PartnerAgency, u.Department })
                 .FirstOrDefaultAsync(cancellationToken);
             var home = reporter is null
                 ? null
@@ -185,10 +185,11 @@ public class FirearmUseService(
             // selectable staff only
             var candidates = await db.Users.AsNoTracking().OnlySelectable()
                 .Where(u => u.Rank >= FirearmUseRules.NotifyFloor && u.Id != row.AgentId)
-                .Select(u => new { u.Id, u.Rank, u.Division, u.IsTRU })
+                .Select(u => new { u.Id, u.Rank, u.Division, u.IsTRU, u.Department })
                 .ToListAsync(cancellationToken);
             var recipients = candidates
-                .Where(c => FirearmUseRules.Notifies(DivisionRules.Of(c.Rank, c.Division, c.IsTRU), home))
+                .Where(c => FirearmUseRules.Notifies(c.Rank, DivisionRules.Of(c.Rank, c.Division, c.IsTRU), c.Department,
+                    home, reporter?.Department))
                 .Select(c => c.Id)
                 .ToList();
 

@@ -42,6 +42,10 @@ else
                     {
                         <tr><th>Abteilung</th><td>@DivisionRules.LongLabel(unit)</td></tr>
                     }
+                    @if (_agent.Department is { } department)
+                    {
+                        <tr><th>Department</th><td>@DepartmentDisplay.Name(department)</td></tr>
+                    }
                     @if (_agent.IsHRB)
                     {
                         <tr><th>Kennzeichen</th><td>Administration Division</td></tr>

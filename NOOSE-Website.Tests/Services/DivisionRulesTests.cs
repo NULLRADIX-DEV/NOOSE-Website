@@ -20,6 +20,7 @@ public class DivisionRulesTests
     {
         Assert.True(DivisionRules.IsBoard(Rank.Director));
         Assert.False(DivisionRules.IsBoard(Rank.SpecialAgentInCharge));
+        Assert.False(DivisionRules.IsBoard(Rank.DeputySectionChief));
     }
 
     [Fact]
@@ -41,16 +42,21 @@ public class DivisionRulesTests
     [Fact]
     public void Of_StoredDivisionWins()
     {
-        var unit = DivisionRules.Of(Rank.SpecialAgent, Division.Ctd, isTru: true);
+        var unit = DivisionRules.Of(Rank.SpecialAgent, Division.Id, isTru: true);
 
-        Assert.Equal(new OrgUnit(Division.Ctd, false), unit);
+        Assert.Equal(new OrgUnit(Division.Id, false), unit);
     }
+
+    /// <summary>An unmigrated CTD row.</summary>
+    [Fact]
+    public void Of_TheDissolvedCtdReadsAsId()
+        => Assert.Equal(new OrgUnit(Division.Id, false), DivisionRules.Of(Rank.SpecialAgent, Division.Ctd, isTru: false));
 
     [Fact]
     public void Of_EmptyDivisionOnARankedAccountDerivesFromTheLegacyTruFlag()
     {
         Assert.Equal(Division.Hrt, DivisionRules.Of(Rank.SpecialAgent, null, isTru: true).Home);
-        Assert.Equal(Division.Cid, DivisionRules.Of(Rank.SpecialAgent, null, isTru: false).Home);
+        Assert.Equal(Division.Id, DivisionRules.Of(Rank.SpecialAgent, null, isTru: false).Home);
     }
 
     [Fact]
@@ -64,12 +70,12 @@ public class DivisionRulesTests
 
     /// <summary>A row demoted by the old release keeps its HRT value but can no longer hold it.</summary>
     [Fact]
-    public void Of_HrtBelowSpecialAgentReadsAsCid()
-        => Assert.Equal(Division.Cid, DivisionRules.Of(Rank.Trainee, Division.Hrt, isTru: false).Home);
+    public void Of_HrtBelowSpecialAgentReadsAsId()
+        => Assert.Equal(Division.Id, DivisionRules.Of(Rank.Trainee, Division.Hrt, isTru: false).Home);
 
     [Fact]
     public void Of_AccountWithoutRankHasNoUnit()
-        => Assert.True(DivisionRules.Of(null, Division.Cid, isTru: false).IsNone);
+        => Assert.True(DivisionRules.Of(null, Division.Id, isTru: false).IsNone);
 
     [Fact]
     public void Of_PartnerHasNoUnit()
@@ -87,21 +93,26 @@ public class DivisionRulesTests
 
     [Fact]
     public void Normalize_WithoutRankIsNone()
-        => Assert.Null(DivisionRules.Normalize(null, Division.Cid));
+        => Assert.Null(DivisionRules.Normalize(null, Division.Id));
 
     [Fact]
-    public void Normalize_NothingRequestedMeansCid()
-        => Assert.Equal(Division.Cid, DivisionRules.Normalize(Rank.Trainee, null));
+    public void Normalize_NothingRequestedMeansId()
+        => Assert.Equal(Division.Id, DivisionRules.Normalize(Rank.Trainee, null));
+
+    [Fact]
+    public void Normalize_IdTakesTrainees()
+        => Assert.Equal(Division.Id, DivisionRules.Normalize(Rank.Trainee, Division.Id));
 
     [Theory]
-    [InlineData(Division.Cid)]
-    [InlineData(Division.Ctd)]
-    public void Normalize_CidAndCtdTakeTrainees(Division division)
-        => Assert.Equal(division, DivisionRules.Normalize(Rank.Trainee, division));
+    [InlineData(Rank.Trainee)]
+    [InlineData(Rank.SpecialAgent)]
+    [InlineData(Rank.Director)]
+    public void Normalize_TheDissolvedCtdBecomesId(Rank rank)
+        => Assert.Equal(Division.Id, DivisionRules.Normalize(rank, Division.Ctd));
 
     [Fact]
-    public void Normalize_HrtBelowSpecialAgentFallsBackToCid()
-        => Assert.Equal(Division.Cid, DivisionRules.Normalize(Rank.Trainee, Division.Hrt));
+    public void Normalize_HrtBelowSpecialAgentFallsBackToId()
+        => Assert.Equal(Division.Id, DivisionRules.Normalize(Rank.Trainee, Division.Hrt));
 
     [Fact]
     public void Normalize_HrtFromSpecialAgentStays()
@@ -110,8 +121,7 @@ public class DivisionRulesTests
     [Theory]
     [InlineData(Rank.SpecialAgent, Division.Hrt, true)]
     [InlineData(Rank.Director, Division.Hrt, false)]
-    [InlineData(Rank.SpecialAgent, Division.Ctd, false)]
-    [InlineData(Rank.SpecialAgent, Division.Cid, false)]
+    [InlineData(Rank.SpecialAgent, Division.Id, false)]
     public void IsTru_IsTheHrtBelowTheBoard(Rank rank, Division home, bool expected)
     {
         Assert.Equal(expected, DivisionRules.IsTru(rank, home));
@@ -144,11 +154,29 @@ public class DivisionRulesTests
         Assert.False(agent.IsTRU);
     }
 
+    [Fact]
+    public void Clear_EmptiesTheDepartmentToo()
+    {
+        var agent = Seed.Agent("a", Rank.SpecialAgent, configure: a =>
+        {
+            a.Division = Division.Hrt;
+            a.IsTRU = true;
+            a.Department = Department.Giu;
+        });
+
+        DivisionRules.Clear(agent);
+
+        Assert.Null(agent.Department);
+        Assert.Null(agent.Division);
+        Assert.False(agent.IsTRU);
+    }
+
     // ---- hold ----
 
     [Theory]
-    [InlineData(Division.Cid, Rank.Trainee, true)]
-    [InlineData(Division.Ctd, Rank.Trainee, true)]
+    [InlineData(Division.Id, Rank.Trainee, true)]
+    [InlineData(Division.Ctd, Rank.Trainee, false)]
+    [InlineData(Division.Ctd, Rank.Director, false)]
     [InlineData(Division.Hrt, Rank.Trainee, false)]
     [InlineData(Division.Hrt, Rank.SpecialAgent, true)]
     [InlineData(Division.Hrt, Rank.Director, true)]
@@ -156,7 +184,7 @@ public class DivisionRulesTests
         => Assert.Equal(expected, DivisionRules.MayHold(division, rank));
 
     [Theory]
-    [InlineData(Division.Cid)]
+    [InlineData(Division.Id)]
     [InlineData(Division.Ctd)]
     [InlineData(Division.Hrt)]
     public void MayHold_RanklessNeverMay(Division division)
@@ -174,9 +202,17 @@ public class DivisionRulesTests
     [Fact]
     public void RequireMayHold_RanklessAccountBelongsToNoDivision()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => DivisionRules.RequireMayHold(Division.Cid, null));
+        var ex = Assert.Throws<InvalidOperationException>(() => DivisionRules.RequireMayHold(Division.Id, null));
 
         Assert.Contains("Dienstgrad", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RequireMayHold_RefusesTheDissolvedCtd()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => DivisionRules.RequireMayHold(Division.Ctd, Rank.SpecialAgent));
+
+        Assert.Contains("aufgelöst", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -207,7 +243,7 @@ public class DivisionRulesTests
         var legacyTru = Seed.Agent("tru", Rank.SpecialAgent, configure: a => a.IsTRU = true);
 
         Assert.True(DivisionRules.IsMember(operatorRow, Division.Hrt));
-        Assert.False(DivisionRules.IsMember(operatorRow, Division.Cid));
+        Assert.False(DivisionRules.IsMember(operatorRow, Division.Id));
         Assert.False(DivisionRules.IsMember(director, Division.Hrt));
         Assert.True(DivisionRules.IsMember(legacyTru, Division.Hrt));
     }
@@ -217,9 +253,11 @@ public class DivisionRulesTests
     [Fact]
     public void DivisionDisplay_KnowsEveryDivision()
     {
-        Assert.True(Enum.GetValues<Division>().SequenceEqual(DivisionDisplay.All));
-        Assert.Equal("Criminal Investigation Division (CID)", DivisionDisplay.Name(Division.Cid));
-        Assert.Equal("Counterterrorism Division (CTD)", DivisionDisplay.Name(Division.Ctd));
+        // CTD not offered
+        Assert.Equal(new[] { Division.Id, Division.Hrt }, DivisionDisplay.All);
+        Assert.Equal("Investigation Division (ID)", DivisionDisplay.Name(Division.Id));
+        Assert.Equal("Counterterrorism Division (CTD, aufgelöst)", DivisionDisplay.Name(Division.Ctd));
+        Assert.Equal("CTD (aufgelöst)", DivisionDisplay.Short(Division.Ctd));
         Assert.Equal("Hostage Rescue Team (HRT)", DivisionDisplay.Name(Division.Hrt));
         foreach (var division in DivisionDisplay.All)
         {
@@ -232,18 +270,18 @@ public class DivisionRulesTests
     [Fact]
     public void Limits_AreTheConceptNumbers()
     {
-        Assert.Equal(21, DivisionDisplay.Limit(Division.Cid));
-        Assert.Equal(6, DivisionDisplay.Limit(Division.Ctd));
+        Assert.Equal(27, DivisionDisplay.Limit(Division.Id));
+        Assert.Equal(0, DivisionDisplay.Limit(Division.Ctd));
         Assert.Equal(9, DivisionDisplay.Limit(Division.Hrt));
         Assert.Equal(4, DivisionDisplay.BoardLimit);
-        Assert.Equal(4, DivisionRules.Limit(new OrgUnit(Division.Cid, IsBoard: true)));
+        Assert.Equal(4, DivisionRules.Limit(new OrgUnit(Division.Id, IsBoard: true)));
         Assert.Equal(9, DivisionRules.Limit(new OrgUnit(Division.Hrt, IsBoard: false)));
     }
 
     [Fact]
     public void Label_SaysBoardWithTheHome()
     {
-        Assert.Equal("CTD", DivisionRules.Label(new OrgUnit(Division.Ctd, false)));
+        Assert.Equal("ID", DivisionRules.Label(new OrgUnit(Division.Id, false)));
         Assert.Equal("Board (HRT)", DivisionRules.Label(new OrgUnit(Division.Hrt, true)));
         Assert.Equal("—", DivisionRules.Label(default));
     }
@@ -252,7 +290,7 @@ public class DivisionRulesTests
     public void LongLabel_NamesTheDivisionOrTheBoardWithItsHome()
     {
         Assert.Equal("Hostage Rescue Team (HRT)", DivisionRules.LongLabel(new OrgUnit(Division.Hrt, false)));
-        Assert.Equal("Board of Directors (Heimatabteilung: CTD)", DivisionRules.LongLabel(new OrgUnit(Division.Ctd, true)));
+        Assert.Equal("Board of Directors (Heimatabteilung: ID)", DivisionRules.LongLabel(new OrgUnit(Division.Id, true)));
         Assert.Equal("Board of Directors", DivisionRules.LongLabel(new OrgUnit(null, true)));
         Assert.Equal("—", DivisionRules.LongLabel(default));
     }
@@ -261,33 +299,44 @@ public class DivisionRulesTests
     public void Colour_BoardAndEveryDivisionGetOneOfTheirOwn()
     {
         Assert.Equal(DivisionDisplay.BoardColour, DivisionRules.Colour(new OrgUnit(Division.Hrt, true)));
-        Assert.Equal(DivisionDisplay.Colour(Division.Ctd), DivisionRules.Colour(new OrgUnit(Division.Ctd, false)));
+        Assert.Equal(DivisionDisplay.Colour(Division.Id), DivisionRules.Colour(new OrgUnit(Division.Id, false)));
         Assert.Equal(MudBlazor.Color.Default, DivisionRules.Colour(default));
     }
 
     [Fact]
     public void SameSeat_ABoardMemberHoldsOneWhateverTheHome()
     {
-        Assert.True(DivisionRules.SameSeat(new OrgUnit(Division.Cid, true), new OrgUnit(Division.Hrt, true)));
-        Assert.False(DivisionRules.SameSeat(new OrgUnit(Division.Cid, true), new OrgUnit(Division.Cid, false)));
-        Assert.True(DivisionRules.SameSeat(new OrgUnit(Division.Ctd, false), new OrgUnit(Division.Ctd, false)));
-        Assert.False(DivisionRules.SameSeat(new OrgUnit(Division.Ctd, false), new OrgUnit(Division.Cid, false)));
+        Assert.True(DivisionRules.SameSeat(new OrgUnit(Division.Id, true), new OrgUnit(Division.Hrt, true)));
+        Assert.False(DivisionRules.SameSeat(new OrgUnit(Division.Id, true), new OrgUnit(Division.Id, false)));
+        Assert.True(DivisionRules.SameSeat(new OrgUnit(Division.Hrt, false), new OrgUnit(Division.Hrt, false)));
+        Assert.False(DivisionRules.SameSeat(new OrgUnit(Division.Hrt, false), new OrgUnit(Division.Id, false)));
     }
 
     [Fact]
     public void RequireSeat_BelowTheLimitPasses()
-        => DivisionRules.RequireSeat(new OrgUnit(Division.Ctd, false), takenByOthers: 5, confirmOverLimit: false);
+        => DivisionRules.RequireSeat(new OrgUnit(Division.Hrt, false), takenByOthers: 8, confirmOverLimit: false);
 
     [Fact]
     public void RequireSeat_FullWithoutConfirmationThrowsTheGermanMessage()
     {
         var ex = Assert.Throws<DivisionLimitExceededException>(
-            () => DivisionRules.RequireSeat(new OrgUnit(Division.Ctd, false), takenByOthers: 6, confirmOverLimit: false));
+            () => DivisionRules.RequireSeat(new OrgUnit(Division.Hrt, false), takenByOthers: 9, confirmOverLimit: false));
 
-        Assert.Equal(6, ex.Taken);
-        Assert.Equal(6, ex.Limit);
-        Assert.StartsWith("Die Counterterrorism Division (CTD) ist mit 6 von 6 Plätzen", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(9, ex.Taken);
+        Assert.Equal(9, ex.Limit);
+        Assert.StartsWith("Das Hostage Rescue Team (HRT) ist mit 9 von 9 Plätzen", ex.Message, StringComparison.Ordinal);
         Assert.Contains("Bestätigung", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RequireSeat_TheIdHoldsTwentySevenSeats()
+    {
+        DivisionRules.RequireSeat(new OrgUnit(Division.Id, false), takenByOthers: 26, confirmOverLimit: false);
+
+        var ex = Assert.Throws<DivisionLimitExceededException>(
+            () => DivisionRules.RequireSeat(new OrgUnit(Division.Id, false), takenByOthers: 27, confirmOverLimit: false));
+
+        Assert.StartsWith("Die Investigation Division (ID) ist mit 27 von 27 Plätzen", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -298,7 +347,7 @@ public class DivisionRulesTests
     public void RequireSeat_TheBoardHasItsOwnLimit()
     {
         var ex = Assert.Throws<DivisionLimitExceededException>(
-            () => DivisionRules.RequireSeat(new OrgUnit(Division.Cid, true), takenByOthers: 4, confirmOverLimit: false));
+            () => DivisionRules.RequireSeat(new OrgUnit(Division.Id, true), takenByOthers: 4, confirmOverLimit: false));
 
         Assert.StartsWith("Das Board of Directors ist mit 4 von 4 Plätzen", ex.Message, StringComparison.Ordinal);
     }
@@ -318,11 +367,11 @@ public class DivisionRulesTests
         using (var db = ctx.NewContext())
         {
             db.Users.AddRange(
-                Seed.Agent("cid-1", Rank.Trainee, configure: a => a.Division = Division.Cid),
-                Seed.Agent("cid-2", Rank.SpecialAgent, configure: a => a.Division = Division.Cid),
-                Seed.Agent("ctd-1", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd),
-                Seed.Agent("blocked", Rank.SpecialAgent, AgentStatus.Blocked, a => a.Division = Division.Cid),
-                Seed.Agent("lead", Rank.SpecialAgent, configure: a => { a.Division = Division.Cid; a.IsTeamLead = true; }),
+                Seed.Agent("id-1", Rank.Trainee, configure: a => a.Division = Division.Id),
+                Seed.Agent("id-2", Rank.SpecialAgent, configure: a => a.Division = Division.Id),
+                Seed.Agent("hrt-1", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt),
+                Seed.Agent("blocked", Rank.SpecialAgent, AgentStatus.Blocked, a => a.Division = Division.Id),
+                Seed.Agent("lead", Rank.SpecialAgent, configure: a => { a.Division = Division.Id; a.IsTeamLead = true; }),
                 Seed.Agent("partner", Rank.SpecialAgent, configure: a =>
                 {
                     a.Rank = null;
@@ -331,9 +380,22 @@ public class DivisionRulesTests
             db.SaveChanges();
         }
 
-        Assert.Equal(2, await CountAsync(ctx, new OrgUnit(Division.Cid, false)));
-        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Ctd, false)));
-        Assert.Equal(0, await CountAsync(ctx, new OrgUnit(Division.Hrt, false)));
+        Assert.Equal(2, await CountAsync(ctx, new OrgUnit(Division.Id, false)));
+        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Hrt, false)));
+    }
+
+    [Fact]
+    public async Task CountAsync_CountsAnUnmigratedCtdRowInTheId()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("old", Rank.SpecialAgent, configure: a => a.Division = Division.Ctd));
+            db.SaveChanges();
+        }
+
+        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Id, false)));
+        Assert.Equal(0, await CountAsync(ctx, new OrgUnit(Division.Ctd, false)));
     }
 
     [Fact]
@@ -343,12 +405,12 @@ public class DivisionRulesTests
         using (var db = ctx.NewContext())
         {
             db.Users.AddRange(
-                Seed.Agent("a", Rank.SpecialAgent, configure: x => x.Division = Division.Ctd),
-                Seed.Agent("b", Rank.SpecialAgent, configure: x => x.Division = Division.Ctd));
+                Seed.Agent("a", Rank.SpecialAgent, configure: x => x.Division = Division.Hrt),
+                Seed.Agent("b", Rank.SpecialAgent, configure: x => x.Division = Division.Hrt));
             db.SaveChanges();
         }
 
-        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Ctd, false), except: "a"));
+        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Hrt, false), except: "a"));
     }
 
     /// <summary>The Board counts as one unit by rank; its members hold no seat in their home division.</summary>
@@ -360,14 +422,14 @@ public class DivisionRulesTests
         {
             db.Users.AddRange(
                 Seed.Agent("director", Rank.Director, configure: a => a.Division = Division.Hrt),
-                Seed.Agent("deputy", Rank.DeputyDirector, configure: a => a.Division = Division.Cid),
+                Seed.Agent("deputy", Rank.DeputyDirector, configure: a => a.Division = Division.Id),
                 Seed.Agent("agent", Rank.SpecialAgent, configure: a => a.Division = Division.Hrt));
             db.SaveChanges();
         }
 
         Assert.Equal(2, await CountAsync(ctx, new OrgUnit(null, IsBoard: true)));
         Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Hrt, false)));
-        Assert.Equal(0, await CountAsync(ctx, new OrgUnit(Division.Cid, false)));
+        Assert.Equal(0, await CountAsync(ctx, new OrgUnit(Division.Id, false)));
     }
 
     [Fact]
@@ -383,6 +445,6 @@ public class DivisionRulesTests
         }
 
         Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Hrt, false)));
-        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Cid, false)));
+        Assert.Equal(1, await CountAsync(ctx, new OrgUnit(Division.Id, false)));
     }
 }

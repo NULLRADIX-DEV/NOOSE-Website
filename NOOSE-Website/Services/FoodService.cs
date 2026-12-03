@@ -607,7 +607,7 @@ public class FoodService(
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
             // same recipients as the other leadership notifications
             var deciders = await db.Users.AsNoTracking().OnlySelectable()
-                .Where(a => a.IsAdmin || a.Rank >= Rank.SectionChief)
+                .Where(a => a.IsAdmin || a.Rank >= RankRules.LeadershipFloor)
                 .Select(a => a.Id)
                 .ToListAsync(cancellationToken);
             await notifications.NotifyManyAsync(deciders, NotificationType.Food,

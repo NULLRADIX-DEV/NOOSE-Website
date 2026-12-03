@@ -86,7 +86,7 @@ public static class BotCommandCatalog
         Slash("alarm", "Einsatzalarm auslösen",
             Str("lage", "Lage", required: true, max: 200),
             Str("ort", "Ort", max: 200),
-            Choice("abteilung", "Nur eine Abteilung rufen", ("CID", "Cid"), ("CTD", "Ctd"), ("HRT", "Hrt")),
+            Choice("abteilung", "Nur eine Abteilung rufen", ("ID", "Id"), ("HRT", "Hrt")),
             Str("grund", "Grund (bei Gefahr im Verzug Pflicht)", max: 500),
             Int("dauer", "Dauer in Minuten (leer = Vorgabe der Seite)", EmergencyAlarmRules.MinMinutes, EmergencyAlarmRules.MaxMinutes)),
 

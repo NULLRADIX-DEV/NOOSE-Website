@@ -78,11 +78,11 @@ public sealed class OrgChartServiceTests
         Assert.Equal("Bravo", data.Board.Ranks[0].Agents.Single().Codename);
         Assert.Equal(
             new[] { Rank.SpecialAgent, Rank.Trainee },
-            Div(data, Division.Cid).Ranks.Select(g => g.Rank).ToArray());
+            Div(data, Division.Id).Ranks.Select(g => g.Rank).ToArray());
     }
 
     [Fact]
-    public async Task GetAsync_ShowsEveryRankOfTheEightLevelLadder_BoardFromAssistantDirectorUp()
+    public async Task GetAsync_ShowsEveryRankOfTheTenLevelLadder_BoardFromAssistantDirectorUp()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -100,10 +100,14 @@ public sealed class OrgChartServiceTests
             new[] { Rank.Director, Rank.DeputyDirector, Rank.AssistantDirector },
             data.Board.Ranks.Select(g => g.Rank).ToArray());
         Assert.Equal(
-            new[] { Rank.SectionChief, Rank.SpecialAgentInCharge, Rank.SeniorSpecialAgent, Rank.SpecialAgent, Rank.Trainee },
-            Div(data, Division.Cid).Ranks.Select(g => g.Rank).ToArray());
-        Assert.All(data.Board.Ranks.Concat(Div(data, Division.Cid).Ranks), g => Assert.Single(g.Agents));
-        Assert.Equal(8, ChartedIds(data).Length);
+            new[]
+            {
+                Rank.SectionChief, Rank.DeputySectionChief, Rank.SpecialAgentInCharge, Rank.AssistantSpecialAgentInCharge,
+                Rank.SeniorSpecialAgent, Rank.SpecialAgent, Rank.Trainee,
+            },
+            Div(data, Division.Id).Ranks.Select(g => g.Rank).ToArray());
+        Assert.All(data.Board.Ranks.Concat(Div(data, Division.Id).Ranks), g => Assert.Single(g.Agents));
+        Assert.Equal(10, ChartedIds(data).Length);
     }
 
     [Fact]
@@ -119,7 +123,7 @@ public sealed class OrgChartServiceTests
 
         var data = await NewService(ctx).GetAsync(Leader());
 
-        var group = Div(data, Division.Cid).Ranks.Single(g => g.Rank == Rank.SpecialAgent);
+        var group = Div(data, Division.Id).Ranks.Single(g => g.Rank == Rank.SpecialAgent);
         Assert.Equal(new[] { "Alpha", "Zulu" }, group.Agents.Select(a => a.Codename).ToArray());
     }
 
@@ -198,8 +202,7 @@ public sealed class OrgChartServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Ag("cid", Rank.SpecialAgent, division: Division.Cid));
-            db.Users.Add(Ag("ctd", Rank.SpecialAgent, division: Division.Ctd));
+            db.Users.Add(Ag("id", Rank.SpecialAgent, division: Division.Id));
             db.Users.Add(Ag("hrt1", Rank.SpecialAgent, division: Division.Hrt));
             db.Users.Add(Ag("hrt2", Rank.SeniorSpecialAgent, division: Division.Hrt));
             db.SaveChanges();
@@ -207,11 +210,26 @@ public sealed class OrgChartServiceTests
 
         var data = await NewService(ctx).GetAsync(Leader());
 
-        Assert.Equal(new Division?[] { Division.Cid, Division.Ctd, Division.Hrt }, data.Divisions.Select(c => c.Division).ToArray());
-        Assert.Equal(new[] { 1, 1, 2 }, data.Divisions.Select(c => c.Count).ToArray());
-        Assert.Equal(new[] { 21, 6, 9 }, data.Divisions.Select(c => c.Limit).ToArray());
+        Assert.Equal(new Division?[] { Division.Id, Division.Hrt }, data.Divisions.Select(c => c.Division).ToArray());
+        Assert.Equal(new[] { 1, 2 }, data.Divisions.Select(c => c.Count).ToArray());
+        Assert.Equal(new[] { 27, 9 }, data.Divisions.Select(c => c.Limit).ToArray());
         Assert.Equal(new[] { "hrt2", "hrt1" }, Div(data, Division.Hrt).Agents.Select(a => a.Id).ToArray());
-        Assert.Equal("ctd", Div(data, Division.Ctd).Agents.Single().Id);
+        Assert.Equal("id", Div(data, Division.Id).Agents.Single().Id);
+    }
+
+    [Fact]
+    public async Task GetAsync_SortsAnUnmigratedCtdRowIntoTheId()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Ag("old-ctd", Rank.SpecialAgent, division: Division.Ctd));
+            db.SaveChanges();
+        }
+
+        var data = await NewService(ctx).GetAsync(Leader());
+
+        Assert.Equal(new[] { "old-ctd" }, Div(data, Division.Id).Agents.Select(a => a.Id).ToArray());
     }
 
     [Fact]
@@ -229,7 +247,7 @@ public sealed class OrgChartServiceTests
         var data = await NewService(ctx).GetAsync(Leader());
 
         Assert.Equal(new[] { "old-tru" }, Div(data, Division.Hrt).Agents.Select(a => a.Id).ToArray());
-        Assert.Equal(new[] { "old-plain" }, Div(data, Division.Cid).Agents.Select(a => a.Id).ToArray());
+        Assert.Equal(new[] { "old-plain" }, Div(data, Division.Id).Agents.Select(a => a.Id).ToArray());
     }
 
     [Fact]
@@ -240,7 +258,7 @@ public sealed class OrgChartServiceTests
         {
             // home stays on the row
             db.Users.Add(Ag("director", Rank.Director, division: Division.Hrt));
-            db.Users.Add(Ag("assistant", Rank.AssistantDirector, division: Division.Ctd));
+            db.Users.Add(Ag("assistant", Rank.AssistantDirector, division: Division.Id));
             db.Users.Add(Ag("operator", Rank.SpecialAgent, division: Division.Hrt));
             db.SaveChanges();
         }
@@ -251,7 +269,7 @@ public sealed class OrgChartServiceTests
         Assert.Equal(2, data.Board.Count);
         Assert.Equal(4, data.Board.Limit);
         Assert.Equal(1, Div(data, Division.Hrt).Count);
-        Assert.Equal(0, Div(data, Division.Ctd).Count);
+        Assert.Equal(0, Div(data, Division.Id).Count);
         Assert.Equal(new[] { "operator" }, Div(data, Division.Hrt).Agents.Select(a => a.Id).ToArray());
     }
 
@@ -261,17 +279,17 @@ public sealed class OrgChartServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Ag("cid", Rank.SpecialAgent));
+            db.Users.Add(Ag("id", Rank.SpecialAgent));
             db.SaveChanges();
         }
 
         var data = await NewService(ctx).GetAsync(Leader());
 
         Assert.True(data.HasAgents);
-        Assert.Equal(3, data.Divisions.Count);
-        var ctd = Div(data, Division.Ctd);
-        Assert.Equal(0, ctd.Count);
-        Assert.Empty(ctd.Ranks);
+        Assert.Equal(2, data.Divisions.Count);
+        var hrt = Div(data, Division.Hrt);
+        Assert.Equal(0, hrt.Count);
+        Assert.Empty(hrt.Ranks);
         Assert.Equal(0, data.Board.Count);
         Assert.Empty(data.Board.Ranks);
     }
@@ -282,21 +300,21 @@ public sealed class OrgChartServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            for (var i = 0; i < 7; i++)
+            for (var i = 0; i < 10; i++)
             {
-                db.Users.Add(Ag($"ctd{i}", Rank.SpecialAgent, division: Division.Ctd));
+                db.Users.Add(Ag($"hrt{i}", Rank.SpecialAgent, division: Division.Hrt));
             }
-            db.Users.Add(Ag("cid", Rank.SpecialAgent, division: Division.Cid));
+            db.Users.Add(Ag("id", Rank.SpecialAgent, division: Division.Id));
             db.SaveChanges();
         }
 
         var data = await NewService(ctx).GetAsync(Leader());
 
-        var ctd = Div(data, Division.Ctd);
-        Assert.Equal(7, ctd.Count);
-        Assert.Equal(6, ctd.Limit);
-        Assert.True(ctd.OverLimit);
-        Assert.False(Div(data, Division.Cid).OverLimit);
+        var hrt = Div(data, Division.Hrt);
+        Assert.Equal(10, hrt.Count);
+        Assert.Equal(9, hrt.Limit);
+        Assert.True(hrt.OverLimit);
+        Assert.False(Div(data, Division.Id).OverLimit);
     }
 
     [Fact]
@@ -305,7 +323,7 @@ public sealed class OrgChartServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Ag("in-cid", Rank.SpecialAgent, codename: "Zulu", hrb: true));
+            db.Users.Add(Ag("in-id", Rank.SpecialAgent, codename: "Zulu", hrb: true));
             db.Users.Add(Ag("in-hrt", Rank.SpecialAgent, codename: "Alpha", hrb: true, division: Division.Hrt));
             db.Users.Add(Ag("in-board", Rank.Director, codename: "Chief", hrb: true));
             db.Users.Add(Ag("plain", Rank.SpecialAgent));
@@ -314,7 +332,7 @@ public sealed class OrgChartServiceTests
 
         var data = await NewService(ctx).GetAsync(Leader());
 
-        Assert.Equal(new[] { "in-board", "in-hrt", "in-cid" }, data.Administration.Select(a => a.Id).ToArray());
+        Assert.Equal(new[] { "in-board", "in-hrt", "in-id" }, data.Administration.Select(a => a.Id).ToArray());
         // still once in their own column
         Assert.Equal(4, ChartedIds(data).Length);
         Assert.Contains("in-hrt", Div(data, Division.Hrt).Agents.Select(a => a.Id));
@@ -440,7 +458,7 @@ public sealed class OrgChartServiceTests
             db.TaskforceAgents.Add(Alloc("t1", "m1", TaskforceRole.Member));
             db.TaskforceAgents.Add(Alloc("t1", "m2", TaskforceRole.Member));
             db.TaskforceAgents.Add(Alloc("t1", "l1", TaskforceRole.LeadInvestigator));
-            db.TaskforceAgents.Add(Alloc("t1", "l2", TaskforceRole.CidLead));
+            db.TaskforceAgents.Add(Alloc("t1", "l2", TaskforceRole.IdLead));
             db.SaveChanges();
         }
 

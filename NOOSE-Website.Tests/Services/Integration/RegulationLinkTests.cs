@@ -91,7 +91,7 @@ public sealed class RegulationLinkTests
         async Task<List<LinkDisplay>> For(ClaimsPrincipal user)
             => await svc.GetForRecordAsync(nameof(Case), "c1", ViewerScope.From(user));
 
-        // a trainee in the CID reads the HRT paragraph too; trashed rows and trashed sections drop out
+        // trashed rows drop
         var trainee = await For(Trainee());
         Assert.Equal("p-rep,p0,p1", Sorted(trainee.Select(l => l.OtherId)));
         var link = Assert.Single(trainee, l => l.OtherId == "p1");

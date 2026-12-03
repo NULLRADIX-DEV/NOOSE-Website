@@ -1,5 +1,4 @@
-/* Organigramm – Wurzel, darunter das Board, darunter CID, CTD und HRT als Spalten mit Dienstgrad-Ebenen.
-   Statisch, theme-/druckfreundlich. */
+/* Static org chart */
 
 .org {
     display: flex;
@@ -92,10 +91,10 @@
     color: var(--mud-palette-text-secondary);
 }
 
-/* Drei Abteilungs-Spalten nebeneinander, auf schmalen Schirmen untereinander */
+/* Stacked when narrow */
 .org-columns {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
     width: 100%;
     align-items: start;
@@ -198,7 +197,7 @@
 
 @media print {
     .org-columns {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .org-card:hover {

@@ -28,11 +28,11 @@ public static class DecorationRules
     /// <summary>Lowest rank that signs for every division: the Board.</summary>
     public const Rank SignatoryFloor = DivisionRules.BoardFloor;
 
-    /// <summary>Settings key of the signatory of a division.</summary>
-    public static string SignatoryKey(Division division) => division switch
+    /// <summary>Settings key of a division's signatory, none for the CTD.</summary>
+    public static string? SignatoryKey(Division division) => division switch
     {
-        Division.Cid => SystemSettingKeys.CertificateSignatoryCid,
-        Division.Ctd => SystemSettingKeys.CertificateSignatoryCtd,
+        Division.Id => SystemSettingKeys.CertificateSignatoryCid,
+        Division.Ctd => null,
         Division.Hrt => SystemSettingKeys.CertificateSignatoryHrt,
         _ => throw new ArgumentOutOfRangeException(nameof(division)),
     };
@@ -63,7 +63,7 @@ public static class DecorationRules
     public static Division? SignatoryDivision(Agent recipient)
         => DivisionRules.Of(recipient) is { IsBoard: false, Home: { } home } ? home : null;
 
-    /// <summary>An agent who can still sign for a division: the Board and admins for any, a Section Chief for the own one only.</summary>
+    /// <summary>Whether an agent may sign for a division.</summary>
     /// <param name="division">The recipient's division; null asks for the office head who signs where no division names anybody, so Board or admin.</param>
     public static bool MaySign(Agent agent, Division? division = null)
     {
@@ -75,7 +75,7 @@ public static class DecorationRules
         {
             return true;
         }
-        return division is { } own && agent.Rank == Rank.SectionChief && DivisionRules.Of(agent).Home == own;
+        return division is { } own && RankRules.IsDivisionLead(agent.Rank) && DivisionRules.Of(agent).Home == own;
     }
 
     /// <summary>The ceremony day; null when it lies after today.</summary>

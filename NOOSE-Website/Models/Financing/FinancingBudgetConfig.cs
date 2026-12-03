@@ -24,7 +24,7 @@ public sealed class FinancingBudgetConfig
 
     /// <summary>Budget of a rank in its home division, else the base table.</summary>
     public FinancingRankBudget For(Rank? rank, Division? division)
-        => rank is { } r && division is { } d
+        => rank is { } r && division is { } d && d != Division.Ctd
             && Divisions.TryGetValue(DivisionKey(d), out var table)
             && table.TryGetValue(RankKey(r), out var budget)
                 ? budget
@@ -38,7 +38,9 @@ public sealed class FinancingBudgetConfig
             [RankKey(Rank.Trainee)] = new() { BaseMonthly = 25_000m, CarryOverPercent = 0 },
             [RankKey(Rank.SpecialAgent)] = new() { BaseMonthly = 50_000m, CarryOverPercent = 0 },
             [RankKey(Rank.SeniorSpecialAgent)] = new() { BaseMonthly = 75_000m, CarryOverPercent = 25 },
+            [RankKey(Rank.AssistantSpecialAgentInCharge)] = new() { BaseMonthly = 150_000m, CarryOverPercent = 50 },
             [RankKey(Rank.SpecialAgentInCharge)] = new() { BaseMonthly = 150_000m, CarryOverPercent = 50 },
+            [RankKey(Rank.DeputySectionChief)] = new() { BaseMonthly = 165_000m, CarryOverPercent = 50 },
             [RankKey(Rank.SectionChief)] = new() { BaseMonthly = 165_000m, CarryOverPercent = 50 },
             [RankKey(Rank.AssistantDirector)] = new() { BaseMonthly = 180_000m, CarryOverPercent = 50 },
             [RankKey(Rank.DeputyDirector)] = new() { BaseMonthly = 200_000m, CarryOverPercent = 50 },

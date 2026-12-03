@@ -48,11 +48,7 @@ public static class RegulationDebt
            select p;
 
     /// <summary>Every selectable agent in the audience of a live paragraph, acknowledged or not.</summary>
-    /// <remarks>
-    /// The home division is derived as in <see cref="DivisionRules.Of(NOOSE_Website.Data.Entities.Agent)"/>: an empty
-    /// column means HRT for the legacy TRU flag and CID otherwise, and the HRT below Special Agent is CID. The Board is
-    /// its own seat and owes no division paragraph. <see cref="RegulationRules.InAudience"/> is the in-memory twin.
-    /// </remarks>
+    /// <remarks>The in-memory twin is <see cref="RegulationRules.InAudience"/>.</remarks>
     public static IQueryable<RegulationDebtRow> Audience(AppDbContext db)
     {
         var agents = db.Users.OnlySelectable();
@@ -61,7 +57,8 @@ public static class RegulationDebt
         var hrtFloor = DivisionRules.HrtMinimumRank;
         var bureau = RegulationAudience.Bureau;
         var administration = RegulationAudience.Administration;
-        var cid = RegulationAudience.Cid;
+        var id = RegulationAudience.Id;
+        // legacy audience
         var ctd = RegulationAudience.Ctd;
         var hrt = RegulationAudience.Hrt;
         // uncorrelated cross product
@@ -72,8 +69,7 @@ public static class RegulationDebt
                    || (u.Rank != null && u.Rank < board && (
                        (p.Audience == hrt && u.Rank >= hrtFloor
                            && (u.Division == Division.Hrt || (u.Division == null && u.IsTRU)))
-                       || (p.Audience == ctd && u.Division == Division.Ctd)
-                       || (p.Audience == cid && (u.Division == Division.Cid
+                       || ((p.Audience == id || p.Audience == ctd) && (u.Division == Division.Id || u.Division == Division.Ctd
                            || (u.Division == null && !u.IsTRU)
                            || (u.Rank < hrtFloor && (u.Division == Division.Hrt || (u.Division == null && u.IsTRU)))))))
                select new RegulationDebtRow

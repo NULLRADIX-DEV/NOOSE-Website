@@ -173,7 +173,7 @@ public sealed class CaptureCommands(
 
     public async Task<BotReply> AlarmAsync(BotCall call)
     {
-        Division? target = Enum.TryParse<Division>(call.Options.Text("abteilung"), out var d) ? d : null;
+        var target = DivisionOf(call.Options.Text("abteilung"));
         int? minutes = call.Options.Number("dauer") is { } n ? (int)Math.Clamp(n, int.MinValue, int.MaxValue) : null;
         var id = await alarms.TriggerAsync(new EmergencyAlarmInput(call.Options.Text("lage") ?? string.Empty,
             call.Options.Text("ort"), target, call.Options.Text("grund"), minutes), call.User, call.Ct);
@@ -188,6 +188,14 @@ public sealed class CaptureCommands(
             DiscordCards.Text("Die Gerufenen sind benachrichtigt. Die Rückmeldungen siehst du auf der Alarmkarte und auf der Seite." + runtime),
             DiscordCards.Row(DiscordCards.Open(link, "Alarm öffnen"))));
     }
+
+    // cached commands
+    private static Division? DivisionOf(string? choice) => choice?.ToLowerInvariant() switch
+    {
+        "id" or "cid" or "ctd" => Division.Id,
+        "hrt" => Division.Hrt,
+        _ => null,
+    };
 
     public async Task<BotReply> AlarmAnswerAsync(BotCall call, string alarmId, string answer)
     {

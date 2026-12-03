@@ -108,8 +108,8 @@ internal static class RecordsChapter
                 darf. Es gibt vier Stufen:</p>
                 <ul>
                 <li><strong>Offen</strong> - alle internen Agenten.</li>
-                <li><strong>Führung</strong> - erst ab Section Chief.</li>
-                <li><strong>HRT</strong> - Konten der Abteilung HRT, dazu die Führung.</li>
+                <li><strong>Führung</strong> - erst ab Deputy Section Chief.</li>
+                <li><strong>HRT</strong> - Konten der Division HRT, dazu die Führung.</li>
                 <li><strong>Administration</strong> - Konten mit dem Kennzeichen Administration Division, dazu
                 die Führung.</li>
                 </ul>
@@ -124,7 +124,7 @@ internal static class RecordsChapter
                 die Verschlusssache einer Akte aufhebt oder sie für mehr Agenten öffnet, gibt einen Grund an.</p>
                 <p>Verwechsle diese vier Stufen nicht mit den <strong>Sicherheitsfreigaben</strong> der
                 Dienstverordnung. Die VS-Stufen der Seite sind Sichtbarkeiten, keine Freigabestufen: Sie richten
-                sich nach Dienstgrad <em>und</em> Abteilung, und die Seite rechnet keine Freigabe in eine VS-Stufe
+                sich nach Dienstgrad <em>und</em> Division, und die Seite rechnet keine Freigabe in eine VS-Stufe
                 um. Welche Freigaben es gibt und wem sie zustehen, regelt die <em>Dienstverordnung</em> (Menü
                 <em>Wissen</em>).</p>
                 """,

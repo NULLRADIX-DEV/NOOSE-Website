@@ -28,11 +28,11 @@ public class FinancingItem : IAuditable, ISoftDelete
     [Column("Zuschussanteil")]
     public int SubsidyPercent { get; set; } = 100;
 
-    /// <summary>CID threshold and fallback for the other divisions; lower ranks never see the position.</summary>
+    /// <summary>ID threshold, also the fallback for other divisions.</summary>
     [Column("MindestDienstgrad")]
     public Rank MinimumRank { get; set; } = Rank.Trainee;
 
-    /// <summary>CTD threshold; null follows <see cref="MinimumRank"/>.</summary>
+    /// <summary>Legacy CTD rank, no longer read.</summary>
     [Column("MindestDienstgradCtd")]
     public Rank? MinimumRankCtd { get; set; }
 

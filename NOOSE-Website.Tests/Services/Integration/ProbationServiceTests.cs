@@ -42,7 +42,7 @@ public sealed class ProbationServiceTests
         return new Fixture(ctx, new ProbationService(ctx.Factory, notifications), notifications);
     }
 
-    private static Agent Agent(string id, Rank rank = Rank.Trainee, Division division = Division.Cid,
+    private static Agent Agent(string id, Rank rank = Rank.Trainee, Division division = Division.Id,
         AgentStatus status = AgentStatus.Active)
         => Seed.Agent(id, rank, status, a => a.Division = division);
 
@@ -219,15 +219,15 @@ public sealed class ProbationServiceTests
     public async Task RemindAsync_PingsMentorAndTheOwnLeadershipOncePerStage()
     {
         using var f = Make(Agent("t"), Agent("m", Rank.SeniorSpecialAgent),
-            Agent("sc-cid", Rank.SectionChief), Agent("sc-ctd", Rank.SectionChief, Division.Ctd),
-            Agent("board", Rank.AssistantDirector, Division.Ctd));
+            Agent("sc-id", Rank.SectionChief), Agent("sc-hrt", Rank.SectionChief, Division.Hrt),
+            Agent("board", Rank.AssistantDirector, Division.Hrt));
         Add(f, Plan("t", Now.AddDays(-12), Now.AddDays(2), mentor: "m"));
 
         Assert.Equal(1, await f.Svc.RemindAsync(Now));
         Assert.Equal(0, await f.Svc.RemindAsync(Now));
 
         await f.Notifications.Received(1).NotifyManyInAppAsync(
-            Arg.Is<IReadOnlyCollection<string>>(r => r.Count == 3 && r.Contains("m") && r.Contains("sc-cid") && r.Contains("board")),
+            Arg.Is<IReadOnlyCollection<string>>(r => r.Count == 3 && r.Contains("m") && r.Contains("sc-id") && r.Contains("board")),
             NotificationType.Account, Arg.Any<string>(), Arg.Is(ProbationRules.Route("t")), Arg.Is<string?>(x => x == null), Arg.Any<CancellationToken>());
         Assert.Equal(ProbationReminderStage.Soon, Reload(f, "t").ReminderStage);
 

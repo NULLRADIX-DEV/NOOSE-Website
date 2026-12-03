@@ -141,7 +141,7 @@ public sealed class FoodLimitConfigServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SaveAsync(Custom(-1, 0), Leader()));
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SaveAsync(Custom(0, -1), Leader()));
         var division = Custom(1, 1);
-        division.Divisions[FoodLimitConfig.DivisionKey(Division.Ctd)] = new()
+        division.Divisions[FoodLimitConfig.DivisionKey(Division.Hrt)] = new()
         {
             [FoodLimitConfig.RankKey(Rank.SpecialAgent)] = new() { FoodPerWeek = -2 },
         };
@@ -149,6 +149,20 @@ public sealed class FoodLimitConfigServiceTests
 
         await using var db = ctx.NewContext();
         Assert.False(await db.SystemSettings.AnyAsync(s => s.Key == SettingKey));
+    }
+
+    [Fact]
+    public void TheDissolvedCtdTable_IsIgnored()
+    {
+        var config = Custom(1, 1);
+        config.Divisions[FoodLimitConfig.DivisionKey(Division.Ctd)] = new()
+        {
+            [FoodLimitConfig.RankKey(Rank.SpecialAgent)] = new() { FoodPerWeek = -2 },
+        };
+
+        FoodLimitConfigService.Validate(config);
+
+        Assert.Equal(1, config.For(Rank.SpecialAgent, Division.Ctd).FoodPerWeek);
     }
 
     [Fact]
