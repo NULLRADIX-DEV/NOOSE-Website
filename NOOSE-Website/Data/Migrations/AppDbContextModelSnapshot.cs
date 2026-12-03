@@ -11033,6 +11033,41 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("AgentTestZuweisungen");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.AgentTestDrawnQuestion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AssignmentId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int")
+                        .HasColumnName("Versuch");
+
+                    b.Property<DateTime>("DrawnAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GezogenAm");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Sortierung");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("AssignmentId", "Attempt", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("AgentTestGezogeneFragen");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.FirearmUse", b =>
                 {
                     b.Property<string>("Id")
@@ -13948,6 +13983,64 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("BewerbungTestZuweisungen");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.BewerbungTestDrawRule", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("Kategorie");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeloeschtAm");
+
+                    b.Property<string>("DeletedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeloeschtVonId");
+
+                    b.Property<int>("DrawCount")
+                        .HasColumnType("int")
+                        .HasColumnName("Anzahl");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstGeloescht");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<int>("Sorting")
+                        .HasColumnType("int")
+                        .HasColumnName("Sortierung");
+
+                    b.Property<string>("TestId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestId", "Sorting");
+
+                    b.ToTable("BewerbungTestZiehungsregeln");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.BewerbungTestOption", b =>
                 {
                     b.Property<string>("Id")
@@ -14015,6 +14108,11 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("MehrfachauswahlErlaubt");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("Kategorie");
+
                     b.Property<bool?>("CorrectYesNo")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("RichtigJaNein");
@@ -14059,6 +14157,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("GeaendertVonId");
 
+                    b.Property<bool>("PartialCredit")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("Teilpunkte");
+
                     b.Property<int>("Points")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -14074,6 +14176,11 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("Pflicht");
 
+                    b.Property<string>("Section")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("Bereich");
+
                     b.Property<int>("Sorting")
                         .HasColumnType("int")
                         .HasColumnName("Sortierung");
@@ -14087,6 +14194,8 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnName("Typ");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TestId", "Category");
 
                     b.HasIndex("TestId", "Sorting");
 
@@ -16640,6 +16749,25 @@ namespace NOOSE_Website.Data.Migrations
                     b.Navigation("Test");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.AgentTestDrawnQuestion", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Personnel.AgentTestAssignment", "Assignment")
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.BewerbungTestQuestion", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.FirearmUse", b =>
                 {
                     b.HasOne("NOOSE_Website.Data.Entities.Agent", "Agent")
@@ -17119,6 +17247,17 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Bewerbung");
+
+                    b.Navigation("Test");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.BewerbungTestDrawRule", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.BewerbungTest", "Test")
+                        .WithMany()
+                        .HasForeignKey("TestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Test");
                 });

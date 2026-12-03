@@ -331,7 +331,8 @@ public class RecruitingTestVisibilityTests
         // through. One combined guard, because every member may carry exactly one.
         string[] attemptWriteMembers = ["ExtendAttemptAsync", "ResetAttemptAsync"];
         // newer than the rest of the catalogue writes, so it carries the write check of its own
-        string[] catalogWriteMembers = ["UpdateUsageAsync"];
+        string[] catalogWriteMembers =
+            ["UpdateUsageAsync", "SaveDrawRulesAsync", "UpdateQuestionPoolAsync", "ImportQuestionsAsync"];
         var members = typeof(IBewerbungTestService).GetMethods()
             .Select(m => m.Name).Distinct(StringComparer.Ordinal).ToArray();
         Assert.True(members.Length >= 17, $"Unerwartet wenige Schnittstellen-Methoden: {members.Length}");

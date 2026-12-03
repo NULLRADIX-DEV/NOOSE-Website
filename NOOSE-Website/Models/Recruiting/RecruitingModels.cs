@@ -162,7 +162,15 @@ public record TestEvaluationItem(
     public bool IsGraded => Points == 0 || ManualPoints is not null || EffectiveCorrect is not null;
 }
 
-/// <summary>HRB test-builder model: a test with its questions and their options.</summary>
-public record TestEditModel(BewerbungTest Test, IReadOnlyList<TestQuestionEdit> Questions);
+/// <summary>HRB test-builder model: test, questions, options and draw rules.</summary>
+public record TestEditModel(BewerbungTest Test, IReadOnlyList<TestQuestionEdit> Questions,
+    IReadOnlyList<BewerbungTestDrawRule> DrawRules)
+{
+    /// <summary>A pool test hands each attempt only its drawn questions.</summary>
+    public bool IsPool => DrawRules.Count > 0;
+}
+
+/// <summary>One row of the draw-rule editor.</summary>
+public record DrawRuleInput(string Category, int Count);
 
 public record TestQuestionEdit(BewerbungTestQuestion Question, IReadOnlyList<BewerbungTestOption> Options);

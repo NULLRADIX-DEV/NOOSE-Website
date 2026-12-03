@@ -22,12 +22,14 @@ public sealed record TestTemplate(
 public static class TestEngine
 {
     /// <summary>The test with its questions and options, both in display order.</summary>
+    /// <param name="drawn">Drawn subset in draw order; null = every question.</param>
     public static async Task<TestTemplate> LoadTemplateAsync(AppDbContext db, string testId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IReadOnlyList<string>? drawn = null)
     {
         var test = await db.BewerbungTests.AsNoTracking().FirstOrDefaultAsync(t => t.Id == testId, cancellationToken);
         var questions = await db.BewerbungTestQuestions.AsNoTracking()
             .Where(q => q.TestId == testId).OrderBy(q => q.Sorting).ToListAsync(cancellationToken);
+        questions = InDrawOrder(questions, q => q.Id, drawn);
         var questionIds = questions.Select(q => q.Id).ToList();
         var options = await db.BewerbungTestOptions.AsNoTracking()
             .Where(o => questionIds.Contains(o.QuestionId)).OrderBy(o => o.Sorting).ToListAsync(cancellationToken);
@@ -97,10 +99,18 @@ public static class TestEngine
             }
 
             var effective = answer?.ManualCorrect ?? autoCorrect;
+            var automatic = effective == true ? q.Points : 0;
+            if (q is { Type: TestQuestionType.MultipleChoice, PartialCredit: true }
+                && answer?.ManualCorrect is null && autoCorrect is not null)
+            {
+                automatic = TestGrading.PartialPoints(
+                    TestGrading.SplitOptionIds(answer?.SelectedOptionIds, answer?.SelectedOptionId),
+                    template.Options.Where(o => o.QuestionId == q.Id).ToList(), q.Points);
+            }
             // clamped on read as well as on write: the column is data, not a promise
             var awarded = answer?.ManualPoints is int manual
                 ? Math.Clamp(manual, 0, q.Points)
-                : effective == true ? q.Points : 0;
+                : automatic;
             total += awarded;
 
             items.Add(new TestEvaluationItem(
@@ -142,13 +152,15 @@ public static class TestEngine
     public sealed record QuestionShape(string Id, TestQuestionType Type, bool Required, bool AllowMultiple);
 
     /// <summary>Question and option shape of one test, for the answer upsert.</summary>
+    /// <param name="drawn">Drawn subset; null = every question.</param>
     public static async Task<(List<QuestionShape> Questions, ILookup<string, string> OptionIds)> LoadShapeAsync(
-        AppDbContext db, string testId, CancellationToken cancellationToken)
+        AppDbContext db, string testId, CancellationToken cancellationToken, IReadOnlyList<string>? drawn = null)
     {
         var questions = await db.BewerbungTestQuestions.AsNoTracking()
             .Where(q => q.TestId == testId)
             .Select(q => new QuestionShape(q.Id, q.Type, q.Required, q.AllowMultiple))
             .ToListAsync(cancellationToken);
+        questions = InDrawOrder(questions, q => q.Id, drawn);
         var questionIds = questions.Select(q => q.Id).ToList();
         var options = await db.BewerbungTestOptions.AsNoTracking()
             .Where(o => questionIds.Contains(o.QuestionId))
@@ -222,4 +234,15 @@ public static class TestEngine
     }
 
     public static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Keeps only drawn questions in draw order; deleted ones drop out.</summary>
+    private static List<T> InDrawOrder<T>(List<T> questions, Func<T, string> id, IReadOnlyList<string>? drawn)
+    {
+        if (drawn is null)
+        {
+            return questions;
+        }
+        var byId = questions.ToDictionary(id, StringComparer.Ordinal);
+        return drawn.Where(byId.ContainsKey).Select(d => byId[d]).ToList();
+    }
 }

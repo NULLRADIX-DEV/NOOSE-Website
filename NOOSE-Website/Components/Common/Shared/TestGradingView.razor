@@ -82,6 +82,10 @@ else
                     {
                         <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
                     }
+                    else if (item.EffectiveCorrect is false && item.AwardedPoints > 0)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Adjust" Color="Color.Warning" Size="Size.Small" Title="Teilweise richtig" />
+                    }
                     else if (item.EffectiveCorrect is false)
                     {
                         <MudIcon Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" />

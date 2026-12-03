@@ -49,6 +49,18 @@ public class BewerbungTestQuestion : IAuditable, ISoftDelete
     [Column("MehrfachauswahlErlaubt")]
     public bool AllowMultiple { get; set; }
 
+    /// <summary>Pool group a draw rule picks from; null = not part of any draw.</summary>
+    [Column("Kategorie")]
+    public string? Category { get; set; }
+
+    /// <summary>Finer label inside a category, e.g. the law; only for filtering.</summary>
+    [Column("Bereich")]
+    public string? Section { get; set; }
+
+    /// <summary>Several ticks earn a share of the points instead of all or nothing.</summary>
+    [Column("Teilpunkte")]
+    public bool PartialCredit { get; set; }
+
     [Column("ErstelltAm")]
     public DateTime CreatedAt { get; set; }
     [Column("ErstelltVonId")]

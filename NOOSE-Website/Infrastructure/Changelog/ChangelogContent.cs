@@ -867,6 +867,9 @@ public static class ChangelogContent
             Neu("3.1.22-bewertungsbogen", "Bewerber im Gespräch gemeinsam bewerten: jeder vergibt je Kategorie 1 bis 10, "
                 + "die Übersicht zeigt den Score.",
                 "Bewerbungen"),
+            Neu("3.1.23-fragenpool", "Interne Tests können ein Fragenpool sein: Jeder Versuch zieht je Kategorie "
+                + "eine feste Zahl zufälliger Fragen, schon gestellte Fragen kommen seltener. Fragen lassen sich als "
+                + "Text einfügen, und Fragen mit mehreren richtigen Antworten geben Teilpunkte.", "Personal"),
         ]),
     ];
 }
