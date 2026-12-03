@@ -158,7 +158,7 @@
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // interview merged into test stage
+    // interview equals test
     private IReadOnlyList<BewerbungStatus> Steps => BewerbungStatusDisplay.ApplicantSteps(_bewerbung.Kind);
 
     private ClaimsPrincipal _user = default!;

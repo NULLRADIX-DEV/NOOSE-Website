@@ -37,7 +37,7 @@ public class ApplicationRatingService(
         var me = actor.GetAgentId();
         var mine = sheets.FirstOrDefault(s => s.RaterId == me);
         var closed = BewerbungStatusDisplay.IsTerminal(status);
-        // decided: nothing to copy
+        // decided: no copying
         var revealed = mine is not null || actor.IsOnlyReader() || closed;
         var mayRate = actor.MayWrite() && actor.IsHrbOrLeadership() && !closed;
         return new ApplicationRatingView(list, sheets.Count, revealed, mayRate, mine,

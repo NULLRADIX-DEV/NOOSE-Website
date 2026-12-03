@@ -3,7 +3,7 @@ namespace NOOSE_Website.Models.Recruiting;
 /// <summary>One stored rating sheet as shown on the application.</summary>
 public sealed record RatingSheetView(string RaterId, string RaterName, IReadOnlyDictionary<string, int> Scores, DateTime? ModifiedAt);
 
-/// <summary>What the viewer may see of an application's ratings; results stay hidden until they rated.</summary>
+/// <summary>Ratings as the viewer may see them; results hidden until rated or decided.</summary>
 public sealed record ApplicationRatingView(
     IReadOnlyList<RatingCategory> Categories,
     int RaterCount,

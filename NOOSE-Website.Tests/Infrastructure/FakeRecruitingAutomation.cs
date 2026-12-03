@@ -3,7 +3,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>A recruiting automation config with the oral application switch set as the test needs.</summary>
+/// <summary>Automation config with the oral switch set as the test needs.</summary>
 public static class FakeRecruitingAutomation
 {
     public static IRecruitingAutomationService With(bool oralEnabled = true, string? oralTemplateId = null)

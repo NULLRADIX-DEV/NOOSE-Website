@@ -9,7 +9,7 @@ public class BewerbungFlowTests
 {
     private static readonly S[] All = Enum.GetValues<S>();
 
-    // the table from before oral applications existed
+    // pre-oral table
     private static readonly HashSet<(S, S)> Written =
     [
         (S.Eingereicht, S.InSicherheitspruefung),

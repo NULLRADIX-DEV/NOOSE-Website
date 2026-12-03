@@ -49,7 +49,7 @@ public class RatingCategoryService(IDbContextFactory<AppDbContext> dbFactory, IM
         {
             row.Value = json;
         }
-        // settings carry no audit
+        // settings unaudited
         db.AuditLogs.Add(ManualAudit.Row(AuditType, "global", AuditAction.Modified, actor,
             ManualAudit.Change("Bewertungskategorien", Summarise(current), Summarise(cleaned))));
         await db.SaveChangesAsync(cancellationToken);

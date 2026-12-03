@@ -71,7 +71,7 @@
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        // mirrors the service guard
+        // service guard twin
         _mayEdit = _user.MayWrite() && _user.IsHrbOrLeadership();
         await LoadAsync();
     }
