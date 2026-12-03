@@ -59,7 +59,7 @@ public class ApplicationCaseService(
                 return;
             }
 
-            var template = await templates.GetAsync(config.TemplateId, cancellationToken);
+            var template = await templates.GetAsync(config.TemplateFor(bewerbung.Kind), cancellationToken);
             var body = template?.ContentHtml ?? ApplicationTemplates.SecurityCheckBody;
             var html = await placeholders.ApplyAsync(FillApplicationTokens(body, bewerbung), null, null, actor, cancellationToken);
             var docTitle = $"{SecurityCheckTitlePrefix}{bewerbung.Name}";

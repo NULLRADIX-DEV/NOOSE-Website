@@ -266,7 +266,7 @@ public sealed class ApplicantDmTests
             new BewerbungBroadcaster(), Substitute.For<IBewerbungssperreService>(),
             notifications ?? Substitute.For<INotificationService>(), dm,
             FakeDiscordMembership.Always(DiscordMembership.Unknown), Substitute.For<IDiscordDmService>(),
-            Substitute.For<IApplicationCaseService>(), Substitute.For<ILogger<BewerbungService>>());
+            Substitute.For<IApplicationCaseService>(), FakeRecruitingAutomation.With(), Substitute.For<ILogger<BewerbungService>>());
         return (svc, dm);
     }
 

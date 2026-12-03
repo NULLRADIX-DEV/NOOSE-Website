@@ -12,8 +12,8 @@ using NOOSE_Website.Data;
 namespace NOOSE_Website.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261203141341_Phase140_Fragenpool")]
-    partial class Phase140_Fragenpool
+    [Migration("20261203154206_Phase141_Fragenpool")]
+    partial class Phase141_Fragenpool
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -13589,6 +13589,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("Art");
+
                     b.Property<string>("LinkedCaseId")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)")
@@ -14279,6 +14283,56 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("BewerbungId");
 
                     b.ToTable("Bewerbungssperren");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.Bewertungsbogen", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("BewerbungId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("RaterId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("BewerterId");
+
+                    b.Property<string>("RaterName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("BewerterName");
+
+                    b.Property<string>("ScoresJson")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("WerteJson");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BewerbungId", "RaterId")
+                        .IsUnique();
+
+                    b.ToTable("Bewertungsboegen");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Regulation.RegulationAcknowledgment", b =>
@@ -17245,6 +17299,17 @@ namespace NOOSE_Website.Data.Migrations
                         .WithMany()
                         .HasForeignKey("BewerbungId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Recruiting.Bewertungsbogen", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Recruiting.Bewerbung", "Bewerbung")
+                        .WithMany()
+                        .HasForeignKey("BewerbungId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Bewerbung");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Regulation.RegulationAcknowledgment", b =>

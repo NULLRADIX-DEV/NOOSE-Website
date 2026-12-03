@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NOOSE_Website.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class Phase140_Fragenpool : Migration
+    public partial class Phase141_Fragenpool : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

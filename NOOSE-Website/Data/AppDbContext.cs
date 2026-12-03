@@ -317,6 +317,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<AgentInvite> AgentInvites => Set<AgentInvite>();
     public DbSet<Bewerbung> Bewerbungen => Set<Bewerbung>();
     public DbSet<BewerbungMessage> BewerbungMessages => Set<BewerbungMessage>();
+    public DbSet<Bewertungsbogen> Bewertungsboegen => Set<Bewertungsbogen>();
     public DbSet<BewerbungTest> BewerbungTests => Set<BewerbungTest>();
     public DbSet<BewerbungTestQuestion> BewerbungTestQuestions => Set<BewerbungTestQuestion>();
     public DbSet<BewerbungTestOption> BewerbungTestOptions => Set<BewerbungTestOption>();
@@ -2422,6 +2423,16 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(m => new { m.BewerbungId, m.CreatedAt });
             b.HasOne(m => m.Bewerbung).WithMany()
                 .HasForeignKey(m => m.BewerbungId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Bewertungsbogen>(b =>
+        {
+            b.Property(s => s.RaterId).HasMaxLength(64).IsRequired();
+            b.Property(s => s.RaterName).HasMaxLength(64).IsRequired();
+            b.Property(s => s.ScoresJson).HasColumnType("longtext");
+            b.HasIndex(s => new { s.BewerbungId, s.RaterId }).IsUnique();
+            b.HasOne(s => s.Bewerbung).WithMany()
+                .HasForeignKey(s => s.BewerbungId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<BewerbungTest>(b =>

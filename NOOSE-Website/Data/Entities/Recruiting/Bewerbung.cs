@@ -56,6 +56,9 @@ public class Bewerbung : IAuditable, ISoftDelete
 
     public BewerbungStatus Status { get; set; } = BewerbungStatus.Eingereicht;
 
+    [Column("Art")]
+    public BewerbungKind Kind { get; set; }
+
     [Column("BearbeiterId")]
     public string? AssignedAgentId { get; set; }
     [Column("BearbeiterName")]

@@ -320,6 +320,7 @@ public static class PublicVisibility
             // --- recruiting ---
             ["Bewerbung"] = Recruiting,
             ["BewerbungMessage"] = Recruiting,
+            ["Bewertungsbogen"] = Recruiting,
             ["BewerbungTest"] = Recruiting,
             ["BewerbungTestQuestion"] = "Testfragen; öffentlich wären sie eine Lösungshilfe.",
             ["BewerbungTestOption"] = "Antwortoptionen; öffentlich wären sie eine Lösungshilfe.",

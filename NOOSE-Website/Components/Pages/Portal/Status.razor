@@ -27,7 +27,8 @@
                 </MudStack>
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     @* merged stage, so the buttons do not vanish when HRB advances past the test *@
-                    @if (BewerbungStatusDisplay.ApplicantStep(_bewerbung.Status) == BewerbungStatus.ImTest)
+                    @if (_bewerbung.Kind == BewerbungKind.Schriftlich
+                         && BewerbungStatusDisplay.ApplicantStep(_bewerbung.Status) == BewerbungStatus.ImTest)
                     {
                         @foreach (var test in _tests.Where(t => !t.Completed && !Ueberfaellig(t)))
                         {
@@ -157,14 +158,8 @@
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    // interview stage merged into the test stage; see ApplicantName
-    private static readonly BewerbungStatus[] Steps =
-    [
-        BewerbungStatus.Eingereicht,
-        BewerbungStatus.InSicherheitspruefung,
-        BewerbungStatus.ImTest,
-        BewerbungStatus.Angenommen,
-    ];
+    // interview equals test
+    private IReadOnlyList<BewerbungStatus> Steps => BewerbungStatusDisplay.ApplicantSteps(_bewerbung.Kind);
 
     private ClaimsPrincipal _user = default!;
     private bool _ready;

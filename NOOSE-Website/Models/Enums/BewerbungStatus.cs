@@ -58,6 +58,11 @@ public static class BewerbungStatusDisplay
     public static BewerbungStatus ApplicantStep(BewerbungStatus status)
         => status == BewerbungStatus.ImVorstellungsgespraech ? BewerbungStatus.ImTest : status;
 
+    /// <summary>Applicant stepper order; oral applications have the interview before the check.</summary>
+    public static IReadOnlyList<BewerbungStatus> ApplicantSteps(BewerbungKind kind) => kind == BewerbungKind.Muendlich
+        ? [BewerbungStatus.Eingereicht, BewerbungStatus.ImTest, BewerbungStatus.InSicherheitspruefung, BewerbungStatus.Angenommen]
+        : [BewerbungStatus.Eingereicht, BewerbungStatus.InSicherheitspruefung, BewerbungStatus.ImTest, BewerbungStatus.Angenommen];
+
     /// <summary>Terminal states allow no further transitions.</summary>
     public static bool IsTerminal(BewerbungStatus status)
         => status is BewerbungStatus.Angenommen or BewerbungStatus.Abgelehnt or BewerbungStatus.Geschlossen;
