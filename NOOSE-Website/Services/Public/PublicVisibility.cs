@@ -234,6 +234,7 @@ public static class PublicVisibility
             ["AgentProbation"] = Personnel,
             ["AgentTestAssignment"] = Personnel,
             ["AgentTestAnswer"] = Personnel,
+            ["AgentTestDrawnQuestion"] = Personnel,
             ["Presentation"] = "Interne Präsentation; nach außen nie.",
             ["PresentationSlide"] = "Folie einer internen Präsentation; nach außen nie.",
             ["PresentationInvite"] = "Einladung zu einer internen Präsentation; nach außen nie.",
@@ -326,6 +327,7 @@ public static class PublicVisibility
             ["BewerbungTestOption"] = "Antwortoptionen; öffentlich wären sie eine Lösungshilfe.",
             ["BewerbungTestAssignment"] = Recruiting,
             ["BewerbungTestAnswer"] = Recruiting,
+            ["BewerbungTestDrawRule"] = "Ziehungsregel eines Fragenpools; Konfiguration des Tests.",
             ["Bewerbungssperre"] = "Bewerbungssperre einer Person; nach außen nie.",
 
             // --- public area's own tables ---

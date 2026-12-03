@@ -239,7 +239,7 @@ public sealed class RegulationServiceTests
         await svc.CreateSectionAsync("Neu", false, admin);
 
         await using var db = ctx.NewContext();
-        Assert.Equal(5, await db.RegulationParagraphs.CountAsync());
+        Assert.Equal(RegulationAudienceDisplay.All.Count, await db.RegulationParagraphs.CountAsync());
         Assert.Equal(2, await db.RegulationSections.CountAsync());
     }
 

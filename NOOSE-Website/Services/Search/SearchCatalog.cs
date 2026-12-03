@@ -574,6 +574,8 @@ public static class SearchCatalog
             ["Bewertungsbogen"] = "Bewertungsbogen; Zahlen je Kategorie, gelesen an der Bewerbung.",
             ["AgentTestAssignment"] = "Zuteilung ohne Text.",
             ["AgentTestAnswer"] = "Bewertetes Material.",
+            ["AgentTestDrawnQuestion"] = "Gezogene Frage ohne eigenen Text.",
+            ["BewerbungTestDrawRule"] = "Ziehungsregel ohne Text.",
             ["PresentationSlide"] = "Teil einer Präsentation; der Folientitel findet die Präsentation, Folientext "
                 + "und Notizen bleiben draußen.",
             ["PresentationInvite"] = "Zuordnung ohne Text.",

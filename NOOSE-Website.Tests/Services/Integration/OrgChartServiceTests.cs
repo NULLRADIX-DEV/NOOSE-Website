@@ -349,7 +349,7 @@ public sealed class OrgChartServiceTests
         Assert.False(data.HasAgents);
         Assert.Empty(data.Agents);
         Assert.Equal(0, data.Board.Count);
-        Assert.Equal(3, data.Divisions.Count);
+        Assert.Equal(DivisionDisplay.All.Count, data.Divisions.Count);
         Assert.All(data.Divisions, c => Assert.Equal(0, c.Count));
         Assert.Empty(data.Administration);
         Assert.Empty(data.Taskforces);
