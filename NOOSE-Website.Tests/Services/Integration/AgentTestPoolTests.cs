@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Recruiting;
+using NOOSE_Website.Models.Tests;
 using NOOSE_Website.Services;
 using NSubstitute;
 
@@ -219,7 +220,7 @@ public sealed class AgentTestPoolTests
 
         await catalog.SaveDrawRulesAsync("p1", [new DrawRuleInput("Logik", 3)], Hrb());
         using var check = ctx.NewContext();
-        var rule = Assert.Single(check.BewerbungTestDrawRules.Where(r => r.TestId == "p1"));
+        var rule = Assert.Single(check.BewerbungTestDrawRules, r => r.TestId == "p1");
         Assert.Equal(("Logik", 3), (rule.Category, rule.DrawCount));
     }
 
