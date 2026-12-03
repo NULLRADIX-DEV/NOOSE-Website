@@ -98,6 +98,7 @@ else
     private ApplicationRatingView? _view;
     private Dictionary<string, int> _draft = new();
     private bool _saving;
+    private bool _dirty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -111,6 +112,7 @@ else
         {
             _view = await RatingService.GetAsync(BewerbungId, User);
             _draft = _view.MySheet?.Scores.ToDictionary(kv => kv.Key, kv => kv.Value) ?? new Dictionary<string, int>();
+            _dirty = false;
         }
         catch (Exception ex)
         {
@@ -127,11 +129,13 @@ else
         _ = InvokeAsync(async () =>
         {
             var draft = _draft;
+            var dirty = _dirty;
             await LoadAsync();
             // keep unsaved picks
-            if (_view?.MySheet is null)
+            if (dirty)
             {
                 _draft = draft;
+                _dirty = true;
             }
             StateHasChanged();
         });
@@ -141,6 +145,7 @@ else
 
     private void SetScore(string categoryId, int? value)
     {
+        _dirty = true;
         if (value is { } v)
         {
             _draft[categoryId] = v;

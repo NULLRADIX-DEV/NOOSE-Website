@@ -253,6 +253,10 @@ public class BewerbungService(
 
         var previous = bewerbung.Status;
         bewerbung.Status = target;
+        if (bewerbung.Kind == BewerbungKind.Muendlich && target == BewerbungStatus.InSicherheitspruefung)
+        {
+            bewerbung.SecurityCheckPassed = null; // fresh check
+        }
         if (BewerbungStatusDisplay.IsTerminal(target))
         {
             bewerbung.DecidedByName = actor.GetCodename();
@@ -365,6 +369,11 @@ public class BewerbungService(
         });
         await db.SaveChangesAsync(cancellationToken);
 
+        if (bewerbung.Kind == BewerbungKind.Muendlich && target == BewerbungStatus.InSicherheitspruefung)
+        {
+            await EnsureSecurityCheckAsync(id, actor, cancellationToken);
+        }
+
         // the rejection left a temp ban; lift it before the broadcast so the ban panel reads the new state
         if (previous is BewerbungStatus.Abgelehnt)
         {
@@ -404,6 +413,11 @@ public class BewerbungService(
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Diese Bewerbung ist bereits abgeschlossen.");
+        }
+
+        if (bewerbung.Kind == BewerbungKind.Muendlich && bewerbung.Status != BewerbungStatus.InSicherheitspruefung)
+        {
+            throw new InvalidOperationException("Das Ergebnis lässt sich erst in der Sicherheitsüberprüfung eintragen.");
         }
 
         var previous = bewerbung.Status;

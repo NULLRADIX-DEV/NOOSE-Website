@@ -135,6 +135,56 @@ public sealed class BewerbungOralFlowTests
         Assert.Equal(BewerbungStatus.Angenommen, Stored(ctx).Status);
     }
 
+    [Theory]
+    [InlineData(BewerbungStatus.Eingereicht)]
+    [InlineData(BewerbungStatus.ImVorstellungsgespraech)]
+    public async Task Oral_security_verdict_only_in_the_check(BewerbungStatus status)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx, BewerbungKind.Muendlich, status);
+        var (svc, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SetSecurityResultAsync("b1", true, Hrb()));
+        Assert.Null(Stored(ctx).SecurityCheckPassed);
+    }
+
+    [Fact]
+    public async Task Oral_entering_the_check_clears_an_old_verdict()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, passed: true);
+        var (svc, _) = Build(ctx);
+
+        await svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb());
+
+        Assert.Null(Stored(ctx).SecurityCheckPassed);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => svc.SetStatusAsync("b1", BewerbungStatus.Angenommen, null, Hrb()));
+    }
+
+    [Fact]
+    public async Task Oral_reconsidering_a_rejection_refused_without_passed_security()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Abgelehnt);
+        var (svc, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => svc.SetStatusAsync("b1", BewerbungStatus.Angenommen, null, Hrb()));
+    }
+
+    [Fact]
+    public async Task Oral_reopen_into_the_check_creates_the_document()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Abgelehnt);
+        var (svc, cases) = Build(ctx);
+
+        await svc.ReopenAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb());
+
+        await cases.Received(1).EnsureSecurityCheckCaseAsync("b1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Oral_reopen_refuses_test_stage_and_resets_security_before_the_check()
     {

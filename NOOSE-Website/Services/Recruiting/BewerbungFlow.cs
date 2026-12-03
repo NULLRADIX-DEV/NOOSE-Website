@@ -24,10 +24,13 @@ public static class BewerbungFlow
     public static bool IsTransitionAllowed(BewerbungKind kind, BewerbungStatus current, BewerbungStatus target, bool? securityPassed)
     {
         // re-deciding stays open
-        if ((current, target) is (BewerbungStatus.Angenommen, BewerbungStatus.Abgelehnt)
-                              or (BewerbungStatus.Abgelehnt, BewerbungStatus.Angenommen))
+        if ((current, target) is (BewerbungStatus.Angenommen, BewerbungStatus.Abgelehnt))
         {
             return true;
+        }
+        if ((current, target) is (BewerbungStatus.Abgelehnt, BewerbungStatus.Angenommen))
+        {
+            return kind == BewerbungKind.Schriftlich || securityPassed == true;
         }
         if (BewerbungStatusDisplay.IsTerminal(current))
         {

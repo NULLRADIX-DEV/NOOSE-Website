@@ -73,6 +73,15 @@ public class BewerbungFlowTests
         Assert.False(BewerbungFlow.IsTransitionAllowed(BewerbungKind.Muendlich, S.InSicherheitspruefung, S.Angenommen, passed));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    public void Oral_reconsidering_a_rejection_needs_passed_security(bool? passed)
+    {
+        Assert.False(BewerbungFlow.IsTransitionAllowed(BewerbungKind.Muendlich, S.Abgelehnt, S.Angenommen, passed));
+        Assert.True(BewerbungFlow.IsTransitionAllowed(BewerbungKind.Schriftlich, S.Abgelehnt, S.Angenommen, passed));
+    }
+
     [Fact]
     public void Reopen_targets_per_kind()
     {

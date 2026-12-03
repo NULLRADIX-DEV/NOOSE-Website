@@ -266,7 +266,7 @@ else
                                 <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
                                            OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Doch ablehnen</MudButton>
                             }
-                            else
+                            else if (BewerbungFlow.IsTransitionAllowed(_b.Kind, _b.Status, BewerbungStatus.Angenommen, _b.SecurityCheckPassed))
                             {
                                 <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
                                            OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Doch annehmen</MudButton>
