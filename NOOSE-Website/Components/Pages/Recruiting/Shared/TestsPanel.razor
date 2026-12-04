@@ -18,10 +18,13 @@
     }
 </MudText>
 
-<MudPaper Elevation="2" Class="pa-4 mb-4">
+<MudPaper Elevation="1" Class="pa-3 mb-4">
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-        <MudTextField @bind-Value="_newTitle" Label="Neuer Test" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="min-width:260px;" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">Test anlegen</MudButton>
+        <MudTextField @bind-Value="_newTitle" Label="Titel des neuen Tests" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Class="noose-breite-frei" Style="min-width:260px;" OnKeyDown="@(e => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask)"
+                      Immediate="true" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync"
+                   Disabled="@string.IsNullOrWhiteSpace(_newTitle)">Test anlegen</MudButton>
     </MudStack>
 </MudPaper>
 
@@ -31,41 +34,71 @@
 }
 else if (_tests.Count == 0)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Noch keine Tests angelegt.</MudAlert>
+    <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Noch keine Tests" Text="Lege oben den ersten Test an." />
 }
 else
 {
-    @* a table on phones too: title, state and actions; time and usage are hidden below 600px *@
-    <MudTable Items="_tests" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
+    @* a table on phones too: title, state and actions; questions, time and usage are hidden below 600px *@
+    <MudTable Items="_tests" Dense="true" Hover="true" Breakpoint="Breakpoint.None" Style="cursor:pointer;"
+              OnRowClick="@((TableRowClickEventArgs<TestCatalogRow> e) => Nav.NavigateTo($"/bewerbungs-tests/{e.Item!.Test.Id}"))">
         <HeaderContent>
-            <MudTh>Titel</MudTh><MudTh Class="noose-mobil-aus">Zeit</MudTh><MudTh Class="noose-mobil-aus">Verwendung</MudTh><MudTh>Status</MudTh><MudTh></MudTh>
+            <MudTh>Titel</MudTh>
+            <MudTh Class="noose-mobil-aus">Fragen</MudTh>
+            <MudTh Class="noose-mobil-aus">Zeit</MudTh>
+            <MudTh Class="noose-mobil-aus">Verwendung</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Titel">@context.Title</MudTd>
-            @* a value, not a chip: the Aktiv chip sits in the next cell and two would compete *@
+            <MudTd DataLabel="Titel">
+                <MudText Typo="Typo.body2"><b>@context.Test.Title</b></MudText>
+                @if (!string.IsNullOrWhiteSpace(context.Test.Description))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary noose-tq-einzeilig">@context.Test.Description</MudText>
+                }
+            </MudTd>
+            <MudTd DataLabel="Fragen" Class="noose-mobil-aus">
+                <MudText Typo="Typo.body2">
+                    @(context.DrawCount is int drawn ? $"{drawn} zufällig aus {context.QuestionCount}" : $"{context.QuestionCount}")
+                </MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @context.MaxPoints Punkte@(context.Test.PassPercent is int pass ? $" · ab {pass} %" : "")
+                </MudText>
+            </MudTd>
+            @* a value, not a chip: the Aktiv chip sits two cells along and two would compete *@
             <MudTd DataLabel="Zeit" Class="noose-mobil-aus">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @(context.TimeLimitMinutes is int m ? $"{m} Min" : "—")
+                    @(context.Test.TimeLimitMinutes is int m ? $"{m} Min" : "—")
                 </MudText>
             </MudTd>
             <MudTd DataLabel="Verwendung" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@TestUsageDisplay.Name(context.Usage)</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@TestUsageDisplay.Name(context.Test.Usage)</MudText>
             </MudTd>
             <MudTd DataLabel="Status">
-                <MudChip T="string" Size="Size.Small" Color="@(context.IsActive ? Color.Success : Color.Default)">
-                    @(context.IsActive ? "Aktiv" : "Inaktiv")
+                <MudChip T="string" Size="Size.Small" Color="@(context.Test.IsActive ? Color.Success : Color.Default)">
+                    @(context.Test.IsActive ? "Aktiv" : "Inaktiv")
                 </MudChip>
             </MudTd>
             <MudTd>
-                @if (Internal && context.IsActive && _mayAssign)
-                {
-                    <MudTooltip Text="Zuweisen">
-                        <MudIconButton Icon="@Icons.Material.Filled.AssignmentInd" Size="Size.Small"
-                                       OnClick="@(() => AssignAsync(context.Id))" />
+                <div class="d-flex justify-end" @onclick:stopPropagation="true">
+                    @if (Internal && context.Test.IsActive && _mayAssign)
+                    {
+                        <MudTooltip Text="Zuweisen">
+                            <MudIconButton Icon="@Icons.Material.Filled.AssignmentInd" Size="Size.Small"
+                                           OnClick="@(() => AssignAsync(context.Test.Id))" />
+                        </MudTooltip>
+                    }
+                    <MudTooltip Text="Bearbeiten">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Href="@($"/bewerbungs-tests/{context.Test.Id}")" />
                     </MudTooltip>
-                }
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Href="@($"/bewerbungs-tests/{context.Id}")" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteTestAsync(context.Id))" />
+                    @if (_mayAssign)
+                    {
+                        <MudTooltip Text="Löschen">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                           OnClick="@(() => DeleteTestAsync(context))" />
+                        </MudTooltip>
+                    }
+                </div>
             </MudTd>
         </RowTemplate>
     </MudTable>
@@ -80,7 +113,7 @@ else
     private ClaimsPrincipal _user = default!;
     private bool _mayAssign;
     private bool _load = true;
-    private List<BewerbungTest> _tests = new();
+    private List<TestCatalogRow> _tests = new();
     private string? _newTitle;
 
     protected override async Task OnInitializedAsync()
@@ -93,8 +126,8 @@ else
     private async Task LoadAsync()
     {
         _load = true;
-        var all = await TestService.GetTestsAsync(_user);
-        _tests = all.Where(t => Internal ? TestUsageDisplay.ForAgents(t.Usage) : TestUsageDisplay.ForApplicants(t.Usage))
+        var all = await TestService.GetCatalogAsync(_user);
+        _tests = all.Where(r => Internal ? TestUsageDisplay.ForAgents(r.Test.Usage) : TestUsageDisplay.ForApplicants(r.Test.Usage))
             .ToList();
         _load = false;
     }
@@ -127,9 +160,21 @@ else
         }
     }
 
-    private async Task DeleteTestAsync(string id)
+    private async Task DeleteTestAsync(TestCatalogRow row)
     {
-        try { await TestService.DeleteTestAsync(id, _user); await LoadAsync(); }
+        var confirmed = await DialogService.ShowMessageBoxAsync("Test löschen?",
+            $"„{row.Test.Title}“ mit {row.QuestionCount} Fragen wird gelöscht. Abgeschlossene Versuche behalten ihr Ergebnis.",
+            yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+        {
+            return;
+        }
+        try
+        {
+            await TestService.DeleteTestAsync(row.Test.Id, _user);
+            Snackbar.Add("Test gelöscht.", Severity.Success);
+            await LoadAsync();
+        }
         catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
     }
 }

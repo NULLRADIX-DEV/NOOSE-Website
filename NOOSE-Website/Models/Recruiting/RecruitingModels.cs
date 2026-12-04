@@ -155,12 +155,17 @@ public record TestEvaluationItem(
     int AwardedPoints,
     string? CorrectAnswer,
     IReadOnlyList<string> MatchedKeywords,
-    IReadOnlyList<string> MissedKeywords)
+    IReadOnlyList<string> MissedKeywords,
+    IReadOnlyList<TestEvaluationOption>? Options = null,
+    string? Category = null)
 {
     /// <summary>Decided by the machine or by hand; an undecidable question stays open until someone awards points.</summary>
     /// <remarks>A question worth nothing has nothing to award, so a self-assessment item never blocks closing.</remarks>
     public bool IsGraded => Points == 0 || ManualPoints is not null || EffectiveCorrect is not null;
 }
+
+/// <summary>One option of a choice question as the grader sees it.</summary>
+public record TestEvaluationOption(string Label, bool IsCorrect, bool Ticked);
 
 /// <summary>HRB test-builder model: test, questions, options and draw rules.</summary>
 public record TestEditModel(BewerbungTest Test, IReadOnlyList<TestQuestionEdit> Questions,
@@ -170,7 +175,54 @@ public record TestEditModel(BewerbungTest Test, IReadOnlyList<TestQuestionEdit> 
     public bool IsPool => DrawRules.Count > 0;
 }
 
-/// <summary>One row of the draw-rule editor.</summary>
+/// <summary>One row of the draw-rule editor; an empty category draws from every question.</summary>
 public record DrawRuleInput(string Category, int Count);
+
+/// <summary>One catalog row with the figures the list shows.</summary>
+public record TestCatalogRow(BewerbungTest Test, int QuestionCount, int MaxPoints, int? DrawCount);
+
+/// <summary>A whole question as the editor dialog saves it.</summary>
+public sealed class TestQuestionInput
+{
+    public TestQuestionType Type { get; set; } = TestQuestionType.MultipleChoice;
+    public string Prompt { get; set; } = string.Empty;
+    public bool Required { get; set; } = true;
+    public int Points { get; set; } = 1;
+    public bool? CorrectYesNo { get; set; }
+    public string? Keywords { get; set; }
+    public int? MinKeywordHits { get; set; }
+    public bool KeepOptionOrder { get; set; }
+    public bool AllowMultiple { get; set; }
+    public bool PartialCredit { get; set; }
+    public string? Category { get; set; }
+    public string? Section { get; set; }
+    public List<TestOptionInput> Options { get; set; } = [];
+
+    /// <summary>Editable copy of a stored question.</summary>
+    public static TestQuestionInput From(TestQuestionEdit edit) => new()
+    {
+        Type = edit.Question.Type,
+        Prompt = edit.Question.Prompt,
+        Required = edit.Question.Required,
+        Points = edit.Question.Points,
+        CorrectYesNo = edit.Question.CorrectYesNo,
+        Keywords = edit.Question.Keywords,
+        MinKeywordHits = edit.Question.MinKeywordHits,
+        KeepOptionOrder = edit.Question.KeepOptionOrder,
+        AllowMultiple = edit.Question.AllowMultiple,
+        PartialCredit = edit.Question.PartialCredit,
+        Category = edit.Question.Category,
+        Section = edit.Question.Section,
+        Options = edit.Options.Select(o => new TestOptionInput { Id = o.Id, Label = o.Label, IsCorrect = o.IsCorrect }).ToList(),
+    };
+}
+
+/// <summary>One answer option; no id means new.</summary>
+public sealed class TestOptionInput
+{
+    public string? Id { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public bool IsCorrect { get; set; }
+}
 
 public record TestQuestionEdit(BewerbungTestQuestion Question, IReadOnlyList<BewerbungTestOption> Options);

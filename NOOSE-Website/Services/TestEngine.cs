@@ -62,6 +62,7 @@ public static class TestEngine
             string? correctAnswer = null;
             IReadOnlyList<string> matched = Array.Empty<string>();
             IReadOnlyList<string> missed = Array.Empty<string>();
+            IReadOnlyList<TestEvaluationOption>? optionViews = null;
 
             switch (q.Type)
             {
@@ -69,6 +70,9 @@ public static class TestEngine
                     var own = template.Options.Where(o => o.QuestionId == q.Id).ToList();
                     var chosenIds = TestGrading.SplitOptionIds(answer?.SelectedOptionIds, answer?.SelectedOptionId);
                     var chosen = own.Where(o => chosenIds.Contains(o.Id, StringComparer.Ordinal)).ToList();
+                    optionViews = own
+                        .Select(o => new TestEvaluationOption(o.Label, o.IsCorrect, chosenIds.Contains(o.Id, StringComparer.Ordinal)))
+                        .ToList();
                     answerText = chosen.Count == 0 ? null : string.Join(", ", chosen.Select(o => o.Label));
                     // the SHAPE OF THE STORED ANSWER decides the overload, not the question's current switch:
                     // turning Mehrfachauswahl off after the submission would otherwise grade a two-tick answer on
@@ -116,7 +120,7 @@ public static class TestEngine
             items.Add(new TestEvaluationItem(
                 answer?.Id, q.Id, q.Type, q.Prompt, answerText,
                 autoCorrect, answer?.ManualCorrect, answer?.ManualPoints, effective,
-                q.Points, awarded, correctAnswer, matched, missed));
+                q.Points, awarded, correctAnswer, matched, missed, optionViews, TestEngine.Trim(q.Category)));
         }
 
         // once grading is closed the headline figures are the frozen ones: editing the test afterwards must not

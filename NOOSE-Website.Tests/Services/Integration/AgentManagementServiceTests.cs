@@ -1020,10 +1020,13 @@ public class AgentManagementServiceTests
         Assert.Equal(Division.Hrt, inBoard.Division);
         Assert.False(inBoard.IsTRU);
 
-        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin());
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin()));
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Admin(), Department.Doa);
         var back = Reload(f, "t");
         Assert.Equal(Division.Hrt, back.Division);
         Assert.True(back.IsTRU);
+        Assert.Equal(Department.Doa, back.Department);
     }
 
     // ---- division set ----
@@ -2934,10 +2937,10 @@ public class AgentManagementServiceTests
         Persist(f.Ctx, Member("t", Rank.AssistantDirector, Division.Hrt));
 
         await Assert.ThrowsAsync<DivisionLimitExceededException>(
-            () => f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Admin()));
+            () => f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Admin(), Department.Giu));
         Assert.Equal(Rank.AssistantDirector, Reload(f, "t").Rank);
 
-        await f.Svc.RankChangeAsync("t", Rank.SpecialAgent, true, Admin());
+        await f.Svc.RankChangeAsync("t", Rank.SpecialAgent, true, Admin(), Department.Giu);
         Assert.Equal(Rank.SpecialAgent, Reload(f, "t").Rank);
     }
 

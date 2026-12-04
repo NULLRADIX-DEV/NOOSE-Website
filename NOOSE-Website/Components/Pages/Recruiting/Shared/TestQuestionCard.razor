@@ -1,0 +1,135 @@
+@* One question as the reader sees it, key marked. *@
+
+<div class="noose-tq-karte @(Problem is null ? "" : "noose-tq-warnung")" @onclick="@(() => OnEdit.InvokeAsync())">
+    <div class="noose-tq-kopf">
+        <span class="noose-tq-nummer">@Number</span>
+        <MudTooltip Text="@TestQuestionTypeDisplay.Name(Q.Type)">
+            <MudIcon Icon="@TypeIcon(Q.Type)" Size="Size.Small" Class="mud-text-secondary" />
+        </MudTooltip>
+        @if (!string.IsNullOrWhiteSpace(Q.Category))
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@Q.Category</MudChip>
+        }
+        @if (!string.IsNullOrWhiteSpace(Q.Section))
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Q.Section</MudText>
+        }
+        <MudSpacer />
+        @if (!Q.Required)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">freiwillig</MudText>
+        }
+        <MudText Typo="Typo.body2" Class="noose-tq-punkte">@Q.Points P.</MudText>
+        @if (CanWrite)
+        {
+            <div class="d-flex" @onclick:stopPropagation="true">
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="Weitere Aktionen"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Disabled="Busy">
+                    <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OnEdit.InvokeAsync())">Bearbeiten</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => OnDuplicate.InvokeAsync())">Duplizieren</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.ArrowUpward" Disabled="IsFirst" OnClick="@(() => OnMove.InvokeAsync(-1))">Nach oben</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.ArrowDownward" Disabled="IsLast" OnClick="@(() => OnMove.InvokeAsync(1))">Nach unten</MudMenuItem>
+                    <MudDivider />
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => OnDelete.InvokeAsync())">Löschen</MudMenuItem>
+                </MudMenu>
+            </div>
+        }
+    </div>
+
+    <div class="noose-tq-frage">@(string.IsNullOrWhiteSpace(Q.Prompt) ? "(ohne Fragetext)" : Q.Prompt)</div>
+
+    @switch (Q.Type)
+    {
+        case TestQuestionType.MultipleChoice:
+            <ul class="noose-tq-optionen">
+                @foreach (var o in Question.Options)
+                {
+                    <li class="@(o.IsCorrect ? "noose-tq-richtig" : "")">
+                        <MudIcon Icon="@OptionIcon(o.IsCorrect)" Size="Size.Small" Color="@(o.IsCorrect ? Color.Success : Color.Default)" />
+                        <span>@o.Label</span>
+                    </li>
+                }
+            </ul>
+            @if (Q.AllowMultiple || Q.KeepOptionOrder)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                    @string.Join(" · ", Flags())
+                </MudText>
+            }
+            break;
+        case TestQuestionType.YesNo:
+            <MudText Typo="Typo.body2">
+                Lösung: <b>@(Q.CorrectYesNo switch { true => "Ja", false => "Nein", _ => "keine" })</b>
+            </MudText>
+            break;
+        default:
+            @if (KeywordList.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-1 align-center">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mr-1">
+                        Schlagwörter@(Q.MinKeywordHits is int min ? $" (mind. {min})" : ""):
+                    </MudText>
+                    @foreach (var k in KeywordList)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0">@k</MudChip>
+                    }
+                </div>
+            }
+            else
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Wird von Hand bewertet.</MudText>
+            }
+            break;
+    }
+
+    @if (Problem is { } problem)
+    {
+        <div class="noose-tq-hinweis">
+            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" Color="Color.Warning" />
+            <MudText Typo="Typo.caption">@problem</MudText>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TestQuestionEdit Question { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool IsFirst { get; set; }
+    [Parameter] public bool IsLast { get; set; }
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter] public EventCallback OnDuplicate { get; set; }
+    [Parameter] public EventCallback<int> OnMove { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    private BewerbungTestQuestion Q => Question.Question;
+
+    private IReadOnlyList<string> KeywordList => TestGrading.SplitKeywords(Q.Keywords);
+
+    private IEnumerable<string> Flags()
+    {
+        if (Q.AllowMultiple)
+        {
+            yield return Q.PartialCredit ? "mehrere ankreuzbar, Teilpunkte" : "mehrere ankreuzbar";
+        }
+        if (Q.KeepOptionOrder)
+        {
+            yield return "feste Reihenfolge";
+        }
+    }
+
+    /// <summary>What keeps the machine from grading it, if anything.</summary>
+    private string? Problem => TestQuestionChecks.Problem(Question);
+
+    private string OptionIcon(bool correct) => Q.AllowMultiple
+        ? correct ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank
+        : correct ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked;
+
+    public static string TypeIcon(TestQuestionType type) => type switch
+    {
+        TestQuestionType.MultipleChoice => Icons.Material.Filled.Checklist,
+        TestQuestionType.YesNo => Icons.Material.Filled.ToggleOn,
+        _ => Icons.Material.Filled.Notes,
+    };
+}

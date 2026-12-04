@@ -55,6 +55,24 @@ public class TestQuestionDrawTests
     }
 
     [Fact]
+    public void An_empty_category_draws_from_every_keyed_question_after_the_others()
+    {
+        List<DrawCandidate> pool = [.. Pool("Recht", 3, "r"), new("free", null, true), new("nokey", null, false)];
+
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var drawn = TestQuestionDraw.Draw(pool, [new("", 10), new("Recht", 1)], NoneSeen, new Random(seed));
+
+            Assert.Equal(4, drawn.Count);
+            Assert.StartsWith("r", drawn[0]);
+            Assert.Contains("free", drawn);
+            Assert.DoesNotContain("nokey", drawn);
+        }
+        Assert.Equal(4, TestQuestionDraw.Available(pool, " "));
+        Assert.Equal(3, TestQuestionDraw.Available(pool, "recht"));
+    }
+
+    [Fact]
     public void Unknown_category_and_zero_count_draw_nothing()
     {
         var pool = Pool("Recht", 5, "r");
