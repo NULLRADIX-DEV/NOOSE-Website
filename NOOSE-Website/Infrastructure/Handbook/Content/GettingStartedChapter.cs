@@ -86,6 +86,8 @@ internal static class GettingStartedChapter
                 <p>Ein Klick auf eine Erwähnung oder eine beobachtete Akte öffnet sie und markiert die Meldung als
                 gelesen, genau wie in der Glocke. Was du für die Glocke ausgeschaltet hast, kommt schon gelesen an
                 und steht deshalb auch hier nicht.</p>
+                <p>Der Block <em>Beobachtete Akten</em> listet alle Akten, denen du folgst. Akten mit einer Änderung,
+                die du noch nicht gelesen hast, stehen fett ganz oben.</p>
                 <p>Mit <em>Als Startseite</em> oben rechts öffnet sich die Seite nach jedem Anmelden zuerst. Zurück
                 aufs Lagezentrum stellst du das unter <em>Navigation anpassen</em>.</p>
                 """,
