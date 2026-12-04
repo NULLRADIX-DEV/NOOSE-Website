@@ -934,6 +934,8 @@ public static class ChangelogContent
                 + "öffnet wieder die Dateiauswahl.", "Akten"),
             Besser("3.1.50-verfahren-neu", "Disziplinarverfahren, Parlamentsanfragen und Kassenbuchungen haben "
                 + "denselben neuen Kopf wie die Akten. Fristen und Beträge stehen gleich oben.", "Personal"),
+            Besser("3.1.51-oeffentliches-menue-zeilen", "Das öffentliche Menü steht in zwei Zeilen, die links und rechts "
+                + "bündig abschließen. Dein Bereich steht in der zweiten Zeile.", "Öffentlich"),
         ]),
     ];
 }
