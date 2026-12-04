@@ -3252,13 +3252,14 @@ div.vis-tooltip {
 
 .noose-brett-kopf {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: 10px;
+    gap: 6px 10px;
 }
 
 .noose-brett-titel {
     display: flex;
-    flex: 1;
+    flex: 1 1 14rem;
     min-width: 0;
     align-items: center;
     gap: 6px;
@@ -4199,6 +4200,7 @@ button.noose-zeile {
 
 .noose-testkarte-fuss {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-top: auto;
