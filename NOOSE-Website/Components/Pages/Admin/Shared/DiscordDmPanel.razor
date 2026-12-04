@@ -21,8 +21,8 @@ else if (_loadError is not null)
 else
 {
     <MudStack Spacing="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Stand</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Stand" Icon="@Icons.Material.Filled.Insights" Class="mb-2" />
             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Key"
                      Color="@(_botConfigured ? Color.Success : Color.Warning)">
                 Bot-Token: @(_botConfigured ? "vorhanden" : "fehlt")
@@ -33,9 +33,9 @@ else
                     Auf dem Server ist kein Bot-Token hinterlegt, die Schalter bleiben ohne Wirkung.
                 </MudAlert>
             }
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
+        <section class="noose-karte">
             <MudSwitch T="bool" @bind-Value="_personal" Disabled="@(!_mayEdit)" Color="Color.Primary"
                        Label="Agenten per Direktnachricht anpingen" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
@@ -57,10 +57,10 @@ else
                 Satz mit Aktenzeichen und Link, nie der Inhalt. Der Bürger entscheidet beim Absenden selbst, ob er das
                 möchte.
             </MudText>
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Einladung zum Discord-Server</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Einladung zum Discord-Server" Icon="@Icons.Material.Filled.PersonAdd" Class="mb-2" />
             <MudTextField T="string" @bind-Value="_inviteLink" Label="Einladungslink" Variant="Variant.Outlined"
                           Placeholder="@DiscordDmSettings.DefaultInviteLink" MaxLength="120" Disabled="@(!_mayEdit)"
                           Class="mb-1" />
@@ -70,7 +70,7 @@ else
                 beginnen; leer lassen setzt den Standardlink zurück. Ist Discord nicht erreichbar, bleibt das Bewerben
                 trotzdem möglich.
             </MudText>
-        </MudPaper>
+        </section>
 
         @if (_mayEdit)
         {

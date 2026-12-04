@@ -1,0 +1,18 @@
+@* Labelled free text of a record, mentions resolved. *@
+
+<section class="noose-aktentext">
+    <span class="noose-aktenkopf-label">
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <MudIcon Icon="@Icon" Size="Size.Small" />
+        }
+        @Label
+    </span>
+    <p class="noose-textblock"><MentionDisplay Text="@Text" /></p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Icon { get; set; }
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+}

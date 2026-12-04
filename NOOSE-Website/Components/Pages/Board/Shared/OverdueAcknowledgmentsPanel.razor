@@ -1,18 +1,29 @@
 @* Overdue acknowledgments for the managers of an announcement; codenames, never real names. *@
 
-<MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.PendingActions" Class="mb-4">
-    <MudText Typo="Typo.subtitle2">Überfällige Quittierungen</MudText>
-    @foreach (var item in Items)
-    {
-        <div class="mt-2">
-            <MudLink Href="@($"/brett/{item.AnnouncementId}")" Typo="Typo.body2">@item.Title</MudLink>
-            <MudText Typo="Typo.caption" Class="d-block">
-                Frist am @item.DueAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") abgelaufen · noch offen (@item.Codenames.Count):
-                @string.Join(", ", item.Codenames.Take(MaxNames))@(item.Codenames.Count > MaxNames ? $" und {item.Codenames.Count - MaxNames} weitere" : "")
-            </MudText>
-        </div>
-    }
-</MudAlert>
+<section class="noose-karte noose-karte-warnung mb-4">
+    <SectionHeader Icon="@Icons.Material.Filled.PendingActions" IconColour="Color.Warning" Title="Überfällige Quittierungen">
+        <TitleContent>
+            <span class="noose-pille noose-pille-warnung">@Items.Count</span>
+        </TitleContent>
+    </SectionHeader>
+    <dl class="noose-vergleich">
+        @foreach (var item in Items)
+        {
+            <div class="noose-vergleich-zweispaltig">
+                <dt>
+                    <MudLink Href="@($"/brett/{item.AnnouncementId}")" Typo="Typo.body2">@item.Title</MudLink>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                        Frist am @item.DueAt.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") abgelaufen
+                    </MudText>
+                </dt>
+                <dd class="text-left">
+                    <span class="noose-pille noose-pille-warnung mr-1">@item.Codenames.Count offen</span>
+                    @string.Join(", ", item.Codenames.Take(MaxNames))@(item.Codenames.Count > MaxNames ? $" und {item.Codenames.Count - MaxNames} weitere" : "")
+                </dd>
+            </div>
+        }
+    </dl>
+</section>
 
 @code {
     private const int MaxNames = 10;

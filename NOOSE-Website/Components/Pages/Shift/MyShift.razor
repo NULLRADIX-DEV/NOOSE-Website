@@ -37,7 +37,7 @@
 }
 else
 {
-    <MudGrid Class="mb-2">
+    <MudGrid Class="mb-4">
         <MudItem xs="6" sm="4" md="2">
             <StatTile Icon="@Icons.Material.Filled.AssignmentTurnedIn" Label="Aufgaben" Value="@_jobs.Count.ToString()"
                       Href="/aufgaben?meine=1" Hint="Offene Aufgaben, die dir zugeteilt sind" />
@@ -68,109 +68,116 @@ else
 
     @if (NothingOpen)
     {
-        <MudPaper Class="mb-4" Elevation="2">
+        <section class="noose-karte noose-karte-erfolg mb-4">
             <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Gerade hängt nichts an dir."
                         Text="Keine offene Aufgabe, keine fällige Wiedervorlage, nichts Ungelesenes und nichts zu quittieren." />
-        </MudPaper>
+        </section>
     }
 
-    <MudGrid>
-        <MudItem xs="12" md="6">
-            <MudStack Spacing="4">
-                @* only when something is open: a block that is empty for almost everyone is noise *@
-                @if (_tests.Count > 0)
-                {
-                    <MudPaper Class="pa-4" Elevation="2">
-                        @Head(Icons.Material.Filled.Quiz, "Offene Tests", "/tests", "Alle Tests")
-                        <MudList T="string" Dense="true">
-                            @foreach (var t in _tests.Take(ShiftRules.ListCap))
-                            {
-                                var late = t.IsOverdue(_now);
-                                <MudListItem T="string" Href="@($"/tests/{t.AssignmentId}")" Icon="@Icons.Material.Filled.Quiz"
-                                             IconColor="@(late ? Color.Error : Color.Primary)">
-                                    <MudText Typo="Typo.body2"><b>@t.TestTitle</b></MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+    <div class="schicht-spalten">
+        <div class="noose-karte-stapel">
+            @* hidden when empty *@
+            @if (_tests.Count > 0)
+            {
+                <section class="noose-karte @Stripe(_tests.Count, _tests.Any(t => t.IsOverdue(_now)))">
+                    @Head(Icons.Material.Filled.Quiz, "Offene Tests", "/tests", "Alle Tests", _tests.Count, _tests.Any(t => t.IsOverdue(_now)))
+                    <div class="noose-zeilen">
+                        @foreach (var t in _tests.Take(ShiftRules.ListCap))
+                        {
+                            var late = t.IsOverdue(_now);
+                            <a class="noose-zeile" href="@($"/tests/{t.AssignmentId}")">
+                                <MudIcon Icon="@Icons.Material.Filled.Quiz" Size="Size.Small" Color="@(late ? Color.Error : Color.Primary)" />
+                                <span class="noose-zeile-text">
+                                    <b>@t.TestTitle</b>
+                                    <span class="noose-zeile-notiz">
                                         @(t.StartedAt is null ? "noch nicht begonnen" : "begonnen")@(t.DueAt is { } due ? (late ? $" · überfällig seit {due.ToLocalTime():dd.MM.yyyy}" : $" · fällig {due.ToLocalTime():dd.MM.yyyy}") : "")
-                                    </MudText>
-                                </MudListItem>
-                            }
-                        </MudList>
+                                    </span>
+                                </span>
+                            </a>
+                        }
                         @More(_tests.Count)
-                    </MudPaper>
+                    </div>
+                </section>
+            }
+
+            <section class="noose-karte @Stripe(_jobs.Count, _jobs.Any(Overdue))">
+                @Head(Icons.Material.Filled.AssignmentTurnedIn, "Meine Aufgaben", "/aufgaben?meine=1", "Zum Board", _jobs.Count, _jobs.Any(Overdue))
+                @if (_jobs.Count == 0)
+                {
+                    @Clear("Dir ist keine offene Aufgabe zugeteilt.")
                 }
-
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.AssignmentTurnedIn, "Meine Aufgaben", "/aufgaben?meine=1", "Zum Board")
-                    @if (_jobs.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Dir ist keine offene Aufgabe zugeteilt.</MudText>
-                    }
-                    else
-                    {
-                        <MudList T="string" Dense="true">
-                            @foreach (var job in _jobs.Take(ShiftRules.ListCap))
-                            {
-                                <MudListItem T="string" Href="@($"/aufgaben/{job.Id}")" Icon="@JobIcon(job)" IconColor="@JobColour(job)">
-                                    <MudText Typo="Typo.body2"><b>@job.Title</b></MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                else
+                {
+                    <div class="noose-zeilen">
+                        @foreach (var job in _jobs.Take(ShiftRules.ListCap))
+                        {
+                            <a class="noose-zeile" href="@($"/aufgaben/{job.Id}")">
+                                <MudIcon Icon="@JobIcon(job)" Size="Size.Small" Color="@JobColour(job)" />
+                                <span class="noose-zeile-text">
+                                    <b>@job.Title</b>
+                                    <span class="noose-zeile-notiz">
                                         @job.CaseNumber · @JobStatusDisplay.Name(job.Status) · Priorität @JobPriorityDisplay.Name(job.Priority)@DueText(job)
-                                    </MudText>
-                                </MudListItem>
-                            }
-                        </MudList>
+                                    </span>
+                                </span>
+                            </a>
+                        }
                         @More(_jobs.Count)
-                    }
-                </MudPaper>
+                    </div>
+                }
+            </section>
 
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.EventRepeat, "Wiedervorlagen", FollowupPlanRules.Route, "Planen")
-                    @if (_due.Count == 0 && _upcoming.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Keine Wiedervorlage ist fällig oder steht in den nächsten @((int)ShiftRules.UpcomingFollowups.TotalDays) Tagen an.
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudList T="string" Dense="true">
-                            @foreach (var w in _due.Concat(_upcoming).Take(ShiftRules.ListCap))
-                            {
-                                var due = w.DueAt <= _now;
-                                <MudListItem T="string" Href="@w.Href" Icon="@(due ? Icons.Material.Filled.EventBusy : Icons.Material.Filled.Event)"
-                                             IconColor="@(due ? Color.Error : Color.Info)">
-                                    <MudText Typo="Typo.body2"><b>@w.Display</b> · @(due ? "fällig" : "am") @w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
+            <section class="noose-karte @Stripe(_due.Count + _upcoming.Count, _due.Count > 0)">
+                @Head(Icons.Material.Filled.EventRepeat, "Wiedervorlagen", FollowupPlanRules.Route, "Planen", _due.Count + _upcoming.Count, _due.Count > 0)
+                @if (_due.Count == 0 && _upcoming.Count == 0)
+                {
+                    @Clear($"Keine Wiedervorlage ist fällig oder steht in den nächsten {(int)ShiftRules.UpcomingFollowups.TotalDays} Tagen an.")
+                }
+                else
+                {
+                    <div class="noose-zeilen">
+                        @foreach (var w in _due.Concat(_upcoming).Take(ShiftRules.ListCap))
+                        {
+                            var due = w.DueAt <= _now;
+                            <a class="noose-zeile" href="@(w.Href ?? FollowupPlanRules.Route)">
+                                <MudIcon Icon="@(due ? Icons.Material.Filled.EventBusy : Icons.Material.Filled.Event)" Size="Size.Small"
+                                         Color="@(due ? Color.Error : Color.Info)" />
+                                <span class="noose-zeile-text">
+                                    <b>@w.Display</b>
+                                    <span class="mud-text-secondary"> · @(due ? "fällig" : "am") @w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
                                     @if (!string.IsNullOrWhiteSpace(w.Note))
                                     {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@w.Note</MudText>
+                                        <span class="noose-zeile-notiz">@w.Note</span>
                                     }
-                                </MudListItem>
-                            }
-                        </MudList>
+                                </span>
+                            </a>
+                        }
                         @More(_due.Count + _upcoming.Count)
-                    }
-                </MudPaper>
+                    </div>
+                }
+            </section>
 
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.Campaign, "Zu quittieren", AcknowledgmentsHref,
-                        AcknowledgmentsHref == "/brett" ? "Zum Brett" : "Zur Dienstverordnung")
-                    @if (_ackRows.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nichts wartet auf deine Bestätigung.</MudText>
-                    }
-                    else
-                    {
-                        <MudList T="string" Dense="true">
-                            @foreach (var a in _ackRows.Take(ShiftRules.ListCap))
-                            {
-                                <MudListItem T="string" Href="@a.Href"
-                                             Icon="@AckIcon(a)"
-                                             IconColor="@(a.Important && !a.IsRegulation ? Color.Error : Color.Warning)">
-                                    <MudText Typo="Typo.body2"><b>@a.Title</b></MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            <section class="noose-karte @Stripe(_ackRows.Count, _ackRows.Any(a => a.DueAt is { } d && AcknowledgmentRules.IsOverdue(d, _now)))">
+                @Head(Icons.Material.Filled.Campaign, "Zu quittieren", AcknowledgmentsHref,
+                    AcknowledgmentsHref == "/brett" ? "Zum Brett" : "Zur Dienstverordnung", _ackRows.Count,
+                    _ackRows.Any(a => a.DueAt is { } d && AcknowledgmentRules.IsOverdue(d, _now)))
+                @if (_ackRows.Count == 0)
+                {
+                    @Clear("Nichts wartet auf deine Bestätigung.")
+                }
+                else
+                {
+                    <div class="noose-zeilen">
+                        @foreach (var a in _ackRows.Take(ShiftRules.ListCap))
+                        {
+                            <a class="noose-zeile" href="@a.Href">
+                                <MudIcon Icon="@AckIcon(a)" Size="Size.Small" Color="@(a.Important && !a.IsRegulation ? Color.Error : Color.Warning)" />
+                                <span class="noose-zeile-text">
+                                    <b>@a.Title</b>
+                                    <span class="noose-zeile-notiz">
                                         seit @a.Since.ToLocalTime().ToString("dd.MM.yyyy")
                                         @if (a.DueAt is { } due)
                                         {
-                                            @if (AcknowledgmentRules.IsOverdue(due, DateTime.UtcNow))
+                                            @if (AcknowledgmentRules.IsOverdue(due, _now))
                                             {
                                                 <span class="mud-warning-text"> · Frist abgelaufen</span>
                                             }
@@ -179,158 +186,165 @@ else
                                                 <span> · bis @due.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
                                             }
                                         }
-                                    </MudText>
-                                </MudListItem>
-                            }
-                        </MudList>
+                                    </span>
+                                </span>
+                            </a>
+                        }
                         @More(_ackRows.Count)
-                    }
-                </MudPaper>
-            </MudStack>
-        </MudItem>
-
-        <MudItem xs="12" md="6">
-            <MudStack Spacing="4">
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.AlternateEmail, "Ungelesene Erwähnungen", InboxHref(NotificationType.Mention), "Im Posteingang")
-                    @Notices(_mentions, "Niemand hat dich erwähnt, was du noch nicht gelesen hast.")
-                </MudPaper>
-
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.Star, "Beobachtete Akten", "/watchlist", "Alle beobachteten")
-                    @if (_watchRows.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Du folgst keiner Akte. Mit dem Stern auf einer Akte bekommst du hier ihre Änderungen.
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @(_watched.Total == 0 ? "Keine ungelesene Änderung" : _watched.Total == 1 ? "1 mit ungelesener Änderung" : $"{_watched.Total} mit ungelesener Änderung")
-                        </MudText>
-                        <MudList T="string" Dense="true">
-                            @foreach (var w in _watchRows.Take(ShiftRules.ListCap))
-                            {
-                                <MudListItem T="string" OnClick="@(() => OpenWatchAsync(w))" Style="@(w.Href is null ? null : "cursor:pointer;")"
-                                             Icon="@w.Icon" IconColor="@(w.Notice is null ? Color.Default : Color.Warning)">
-                                    <MudText Typo="Typo.body2">@if (w.Notice is not null) { <b>@w.Display</b> } else { @w.Display }</MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@w.Caption</MudText>
-                                </MudListItem>
-                            }
-                        </MudList>
-                        @More(_watchRows.Count)
-                    }
-                </MudPaper>
-
-                <MudPaper Class="pa-4" Elevation="2">
-                    @Head(Icons.Material.Filled.Forum, "Meine Taskforces", "/taskforces", "Alle Taskforces")
-                    @if (_taskforces.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine ungelesenen Nachrichten anderer.</MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Ungelesene Nachrichten anderer</MudText>
-                        <MudList T="string" Dense="true">
-                            @foreach (var t in _taskforces.Take(ShiftRules.ListCap))
-                            {
-                                <MudListItem T="string" Href="@($"/taskforces/{t.TaskforceId}?tab=chat")" Icon="@Icons.Material.Filled.Groups2">
-                                    <MudText Typo="Typo.body2"><b>@t.Name</b> · @Messages(t.Count)</MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        zuletzt @t.LastAtUtc.ToLocalTime().ToString("dd.MM. HH:mm")@(string.IsNullOrWhiteSpace(t.LastAuthor) ? null : $" · {t.LastAuthor}")
-                                    </MudText>
-                                </MudListItem>
-                            }
-                        </MudList>
-                        @More(_taskforces.Count)
-                    }
-                </MudPaper>
-
-                @* only for agents who keep or lead something: an empty block for everyone else is noise *@
-                @if (_kept.Count > 0)
-                {
-                    var due = _kept.Where(k => k.Level != RecencyLevel.Fresh).ToList();
-                    <MudPaper Class="pa-4" Elevation="2">
-                        @Head(Icons.Material.Filled.FolderShared, "Meine Akten", ShiftRules.KeptRecordsHref, "Meine Personenakten")
-                        @if (due.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                @(_kept.Count == 1 ? "Deine Akte ist aktuell." : $"Alle {_kept.Count} Akten, die du führst, sind aktuell.")
-                            </MudText>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @due.Count von @_kept.Count brauchen eine Aktualisierung
-                            </MudText>
-                            <MudList T="string" Dense="true">
-                                @foreach (var k in due.Take(ShiftRules.ListCap))
-                                {
-                                    <MudListItem T="string" Href="@k.Href" Icon="@RecordTypeDisplay.Icon(k.RecordType)"
-                                                 IconColor="@RecencyLevelDisplay.Colour(k.Level)">
-                                        <MudText Typo="Typo.body2"><b>@k.Name</b> · @RecencyLevelDisplay.Name(k.Level)</MudText>
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                            @k.CaseNumber · @k.Role · zuletzt @k.ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy")
-                                        </MudText>
-                                    </MudListItem>
-                                }
-                            </MudList>
-                            @More(due.Count)
-                        }
-                    </MudPaper>
+                    </div>
                 }
-            </MudStack>
-        </MudItem>
+            </section>
+        </div>
 
-        <MudItem xs="12">
-            <MudPaper Class="pa-4" Elevation="2">
-                @Head(Icons.Material.Filled.History, "Im Haus " + SinceText, "/nachweis?tab=chronik", "Zur Chronik")
-                @if (_sinceLoading)
+        <div class="noose-karte-stapel">
+            <section class="noose-karte @Stripe(_mentions.Total, false)">
+                @Head(Icons.Material.Filled.AlternateEmail, "Ungelesene Erwähnungen", InboxHref(NotificationType.Mention), "Im Posteingang", _mentions.Total, false)
+                @Notices(_mentions, "Niemand hat dich erwähnt, was du noch nicht gelesen hast.")
+            </section>
+
+            <section class="noose-karte @Stripe(_watched.Total, false)">
+                @Head(Icons.Material.Filled.Star, "Beobachtete Akten", "/watchlist", "Alle beobachteten", _watched.Total, false)
+                @if (_watchRows.Count == 0)
                 {
-                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-                }
-                else if (_sinceFailed)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Die Chronik ließ sich gerade nicht laden.</MudText>
-                }
-                else if (_density is null || _density.Total == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Niemand sonst hat an Akten, die du sehen darfst, etwas geändert.</MudText>
+                    @Clear("Du folgst keiner Akte. Mit dem Stern auf einer Akte bekommst du hier ihre Änderungen.")
                 }
                 else
                 {
-                    <MudText Typo="Typo.body2" Class="mb-2">
-                        <b>@_density.Total.ToString("N0")</b> @(_density.Total == 1 ? "Änderung" : "Änderungen")
-                        an <b>@_density.DistinctRecords.ToString("N0")</b> @(_density.DistinctRecords == 1 ? "Akte" : "Akten"),
-                        deine eigenen nicht mitgezählt. Die neuesten:
-                    </MudText>
-                    <MudTimeline TimelinePosition="TimelinePosition.Start">
-                        @foreach (var x in _events)
+                    <p class="noose-zeile-notiz mb-2">
+                        @(_watched.Total == 0 ? "Keine ungelesene Änderung" : _watched.Total == 1 ? "1 mit ungelesener Änderung" : $"{_watched.Total} mit ungelesener Änderung")
+                    </p>
+                    <div class="noose-zeilen">
+                        @foreach (var w in _watchRows.Take(ShiftRules.ListCap))
                         {
-                            <MudTimelineItem Color="@TimelineCategoryDisplay.Colour(x.Category)" Size="Size.Small">
-                                <MudText Typo="Typo.body2">
-                                    <b>@RecordTypeDisplay.Name(x.EntityType)</b>
-                                    @if (x.RecordDeleted || string.IsNullOrEmpty(x.Href))
+                            <button type="button" class="noose-zeile" @onclick="@(() => OpenWatchAsync(w))">
+                                <MudIcon Icon="@w.Icon" Size="Size.Small" Color="@(w.Notice is null ? Color.Default : Color.Warning)" />
+                                <span class="noose-zeile-text">
+                                    @if (w.Notice is not null)
                                     {
-                                        <span>»@x.Name«</span>
+                                        <b>@w.Display</b>
                                     }
                                     else
                                     {
-                                        <MudLink Href="@x.Href">»@x.Name«</MudLink>
+                                        @w.Display
                                     }
-                                    <span class="mud-text-secondary"> · @x.Title</span>
-                                </MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(x.ActorName ?? "System")
-                                </MudText>
-                            </MudTimelineItem>
+                                    <span class="noose-zeile-notiz">@w.Caption</span>
+                                </span>
+                            </button>
                         }
-                    </MudTimeline>
+                        @More(_watchRows.Count)
+                    </div>
                 }
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
+            </section>
+
+            <section class="noose-karte @Stripe(_taskforces.Count, false)">
+                @Head(Icons.Material.Filled.Forum, "Meine Taskforces", "/taskforces", "Alle Taskforces", _taskforces.Sum(t => t.Count), false)
+                @if (_taskforces.Count == 0)
+                {
+                    @Clear("Keine ungelesenen Nachrichten anderer.")
+                }
+                else
+                {
+                    <div class="noose-zeilen">
+                        @foreach (var t in _taskforces.Take(ShiftRules.ListCap))
+                        {
+                            <a class="noose-zeile" href="@($"/taskforces/{t.TaskforceId}?tab=chat")">
+                                <MudIcon Icon="@Icons.Material.Filled.Groups2" Size="Size.Small" Color="Color.Primary" />
+                                <span class="noose-zeile-text">
+                                    <b>@t.Name</b>
+                                    <span class="noose-zeile-notiz">
+                                        zuletzt @t.LastAtUtc.ToLocalTime().ToString("dd.MM. HH:mm")@(string.IsNullOrWhiteSpace(t.LastAuthor) ? null : $" · {t.LastAuthor}")
+                                    </span>
+                                </span>
+                                <span class="noose-pille" title="Ungelesene Nachrichten">@Messages(t.Count)</span>
+                            </a>
+                        }
+                        @More(_taskforces.Count)
+                    </div>
+                }
+            </section>
+
+            @* record keepers only *@
+            @if (_kept.Count > 0)
+            {
+                var due = _kept.Where(k => k.Level != RecencyLevel.Fresh).ToList();
+                <section class="noose-karte @Stripe(due.Count, false)">
+                    @Head(Icons.Material.Filled.FolderShared, "Meine Akten", ShiftRules.KeptRecordsHref, "Meine Personenakten", due.Count, false)
+                    @if (due.Count == 0)
+                    {
+                        @Clear(_kept.Count == 1 ? "Deine Akte ist aktuell." : $"Alle {_kept.Count} Akten, die du führst, sind aktuell.")
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block px-2 mb-1">
+                            @due.Count von @_kept.Count brauchen eine Aktualisierung
+                        </MudText>
+                        <div class="noose-zeilen">
+                            @foreach (var k in due.Take(ShiftRules.ListCap))
+                            {
+                                <a class="noose-zeile" href="@k.Href">
+                                    <MudIcon Icon="@RecordTypeDisplay.Icon(k.RecordType)" Size="Size.Small" Color="@RecencyLevelDisplay.Colour(k.Level)" />
+                                    <span class="noose-zeile-text">
+                                        <b>@k.Name</b>
+                                        <span class="mud-text-secondary"> · @RecencyLevelDisplay.Name(k.Level)</span>
+                                        <span class="noose-zeile-notiz">
+                                            @k.CaseNumber · @k.Role · zuletzt @k.ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy")
+                                        </span>
+                                    </span>
+                                </a>
+                            }
+                            @More(due.Count)
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+
+    <section class="noose-karte mt-4">
+        @Head(Icons.Material.Filled.History, "Im Haus " + SinceText, "/nachweis?tab=chronik", "Zur Chronik", 0, false)
+        @if (_sinceLoading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (_sinceFailed)
+        {
+            @Clear("Die Chronik ließ sich gerade nicht laden.")
+        }
+        else if (_density is null || _density.Total == 0)
+        {
+            @Clear("Niemand sonst hat an Akten, die du sehen darfst, etwas geändert.")
+        }
+        else
+        {
+            <dl class="noose-kennzahlen mb-2">
+                <div><dt>@(_density.Total == 1 ? "Änderung" : "Änderungen")</dt><dd>@_density.Total.ToString("N0")</dd></div>
+                <div><dt>@(_density.DistinctRecords == 1 ? "Akte" : "Akten")</dt><dd>@_density.DistinctRecords.ToString("N0")</dd></div>
+            </dl>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">Deine eigenen nicht mitgezählt. Die neuesten:</MudText>
+            <MudTimeline TimelinePosition="TimelinePosition.Start">
+                @foreach (var x in _events)
+                {
+                    <MudTimelineItem Color="@TimelineCategoryDisplay.Colour(x.Category)" Size="Size.Small">
+                        <MudText Typo="Typo.body2">
+                            <b>@RecordTypeDisplay.Name(x.EntityType)</b>
+                            @if (x.RecordDeleted || string.IsNullOrEmpty(x.Href))
+                            {
+                                <span>»@x.Name«</span>
+                            }
+                            else
+                            {
+                                <MudLink Href="@x.Href">»@x.Name«</MudLink>
+                            }
+                            <span class="mud-text-secondary"> · @x.Title</span>
+                        </MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(x.ActorName ?? "System")
+                        </MudText>
+                    </MudTimelineItem>
+                }
+            </MudTimeline>
+        }
+    </section>
 }
 
 @code {
@@ -550,23 +564,41 @@ else
 
     private static string Messages(int count) => count == 1 ? "1 Nachricht" : $"{count} Nachrichten";
 
-    private RenderFragment Head(string icon, string title, string? href, string? linkText) => __builder =>
+    private static string Stripe(int count, bool late)
+        => count == 0 ? string.Empty : late ? "noose-karte-fehler" : "noose-karte-akzent";
+
+    private RenderFragment Head(string icon, string title, string? href, string? linkText, int count, bool late) => __builder =>
     {
         <SectionHeader Title="@title" Icon="@icon" Class="mb-2">
+            <TitleContent>
+                @if (count > 0)
+                {
+                    <span class="@(late ? "noose-pille noose-pille-fehler" : "noose-pille")">@count</span>
+                }
+            </TitleContent>
             <Actions>
                 @if (href is not null && linkText is not null)
                 {
-                    <MudLink Href="@href" Typo="Typo.caption">@linkText</MudLink>
+                    <MudButton Href="@href" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               EndIcon="@Icons.Material.Filled.ArrowForward">@linkText</MudButton>
                 }
             </Actions>
         </SectionHeader>
+    };
+
+    private static RenderFragment Clear(string text) => __builder =>
+    {
+        <div class="noose-zeilen-leer">
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Small" Color="Color.Success" />
+            <span>@text</span>
+        </div>
     };
 
     private RenderFragment More(int total) => __builder =>
     {
         @if (total > ShiftRules.ListCap)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">… und @(total - ShiftRules.ListCap) weitere.</MudText>
+            <span class="noose-zeilen-mehr">… und @(total - ShiftRules.ListCap) weitere.</span>
         }
     };
 
@@ -574,21 +606,23 @@ else
     {
         @if (page.Total == 0)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@empty</MudText>
+            @Clear(empty)
         }
         else
         {
-            <MudList T="string" Dense="true">
+            <div class="noose-zeilen">
                 @foreach (var n in page.Items.Take(ShiftRules.ListCap))
                 {
-                    <MudListItem T="string" OnClick="@(() => OpenNoticeAsync(n))" Style="cursor:pointer;"
-                                 Icon="@NotificationTypeDisplay.Icon(n.Type)" IconColor="Color.Primary">
-                        <MudText Typo="Typo.body2">@n.Title</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-                    </MudListItem>
+                    <button type="button" class="noose-zeile" @onclick="@(() => OpenNoticeAsync(n))">
+                        <MudIcon Icon="@NotificationTypeDisplay.Icon(n.Type)" Size="Size.Small" Color="Color.Primary" />
+                        <span class="noose-zeile-text">
+                            @n.Title
+                            <span class="noose-zeile-notiz">@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                        </span>
+                    </button>
                 }
-            </MudList>
-            @More(page.Total)
+                @More(page.Total)
+            </div>
         }
     };
 }

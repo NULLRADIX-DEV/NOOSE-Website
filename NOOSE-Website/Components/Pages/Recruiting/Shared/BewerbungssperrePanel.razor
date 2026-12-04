@@ -2,11 +2,8 @@
 @inject IBewerbungssperreService SperreService
 @inject ISnackbar Snackbar
 
-<MudPaper Elevation="2" Class="pa-4">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
-        <MudIcon Icon="@Icons.Material.Filled.Block" Color="Color.Error" Size="Size.Small" />
-        <MudText Typo="Typo.h6">Bewerbungssperre</MudText>
-    </MudStack>
+<section class="@(_info is null ? "noose-karte" : "noose-karte noose-karte-fehler")">
+    <SectionHeader Title="Bewerbungssperre" Icon="@Icons.Material.Filled.Block" IconColour="@(_info is null ? Color.Default : Color.Error)" />
 
     @if (_load)
     {
@@ -14,7 +11,7 @@
     }
     else if (_info is null)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Keine Sperre aktiv.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Keine Sperre aktiv.</MudText>
         @if (_canWrite)
         {
             <MudTextField @bind-Value="_reason" Label="Grund (optional)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
@@ -62,7 +59,7 @@
             </MudStack>
         }
     }
-</MudPaper>
+</section>
 
 @code {
     [Parameter, EditorRequired] public string ApplicantUserId { get; set; } = default!;

@@ -1,0 +1,11 @@
+@* German pager texts *@
+<MudTablePager Class="noose-pager-handy"
+               PageSizeOptions="PageSizeOptions"
+               RowsPerPageString="Zeilen pro Seite:"
+               InfoFormat="{first_item}–{last_item} von {all_items}"
+               AllItemsText="Alle" />
+
+@code {
+    /// <summary>Selectable page sizes.</summary>
+    [Parameter] public int[] PageSizeOptions { get; set; } = [10, 25, 50, 100];
+}

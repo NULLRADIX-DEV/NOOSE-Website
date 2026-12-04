@@ -3,50 +3,52 @@
 
 @if (_steps.Count > 0 && _open)
 {
-    <MudPaper Class="pa-4 mb-6" Elevation="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
-            <MudIcon Icon="@Icons.Material.Filled.Flag" Color="Color.Primary" />
-            <MudText Typo="Typo.subtitle1">Erste Schritte</MudText>
-            <MudSpacer />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@_done von @_steps.Count</MudText>
-        </MudStack>
-
-        <MudProgressLinear Value="@(_steps.Count == 0 ? 0 : _done * 100.0 / _steps.Count)"
-                           Color="@(_done == _steps.Count ? Color.Success : Color.Primary)"
-                           Size="Size.Small" Class="mb-3" />
-
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Niemand hakt das für dich ab — die Punkte erledigen sich, sobald du die Sache einmal gemacht hast.
-        </MudText>
-
-        <MudStack Spacing="1">
-            @foreach (var step in _steps)
+    var percent = _done * 100 / _steps.Count;
+    <section class="noose-karte noose-karte-akzent noose-einarbeitung mb-6" aria-label="Erste Schritte">
+        <div class="noose-einarbeitung-kopf">
+            <div>
+                <span class="noose-aktenkopf-art">Einarbeitung</span>
+                <h2>Erste Schritte</h2>
+                <span class="mud-text-secondary">Die Punkte haken sich selbst ab, sobald du die Sache einmal gemacht hast.</span>
+            </div>
+            <div class="noose-einarbeitung-stand">
+                <b>@percent&nbsp;%</b>
+                <span>@_done von @_steps.Count erledigt</span>
+            </div>
+        </div>
+        <div class="noose-ergebnis-balken" aria-hidden="true"><span style="@($"width:{percent}%")"></span></div>
+        <ol class="noose-schritte">
+            @foreach (var (step, number) in _steps.Select((s, i) => (s, i + 1)))
             {
-                <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
-                    <MudIcon Icon="@(step.Done ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"
-                             Color="@(step.Done ? Color.Success : Color.Default)"
-                             Size="Size.Small" Class="mt-1" />
-                    <div style="flex:1;">
+                <li class="@(step.Done ? "noose-schritt ist-erledigt" : "noose-schritt")">
+                    <span class="noose-verfahren-punkt">
                         @if (step.Done)
                         {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@step.Title</MudText>
-                        }
-                        else if (step.Href is { Length: > 0 } ziel)
-                        {
-                            <MudLink Href="@ziel" Typo="Typo.body2">@step.Title</MudLink>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@step.Text</MudText>
+                            <MudIcon Icon="@Icons.Material.Filled.Check" />
                         }
                         else
                         {
-                            @* nowhere to send him: the step is done in a dialog, and the text says where *@
-                            <MudText Typo="Typo.body2">@step.Title</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@step.Text</MudText>
+                            @number
                         }
-                    </div>
-                </MudStack>
+                    </span>
+                    <span class="noose-schritt-text">
+                        @if (!step.Done && step.Href is { Length: > 0 } ziel)
+                        {
+                            <a href="@ziel">@step.Title</a>
+                        }
+                        else
+                        {
+                            <b>@step.Title</b>
+                        }
+                        @if (!step.Done)
+                        {
+                            <span class="mud-text-secondary">@step.Text</span>
+                        }
+                    </span>
+                </li>
             }
-        </MudStack>
-    </MudPaper>
+        </ol>
+    </section>
 }
 
 @code {

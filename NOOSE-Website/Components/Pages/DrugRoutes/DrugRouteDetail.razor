@@ -43,194 +43,177 @@ else
         </MudAlert>
     }
 
-    @* secondary actions move to the menu below 960px *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/drogenrouten" aria-label="Zurück" />
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/drogenrouten/{Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-            <DossierExportButton EntityType="@nameof(DrugRoute)" EntityId="@Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                <JobCreateButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-                <ChannelShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_route)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-            </AuthorizeView>
-        </div>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="@($"/drogenrouten/{_route.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-        </AuthorizeView>
-        <div class="d-contents noose-schmal-aus">
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                @if (!_route.IsArchived)
+        <DrugRouteCard Route="_route" StationCount="@(_isPartner ? null : _stationCount)" PersonCount="@(_isPartner ? null : _personCount)"
+                       TitleImagePhotoId="@RecordAvatar.ProfileId(_route.Photos)"
+                       User="_user" Changed="NewLoadAsync"
+                       Footer="@(_isPartner ? null : Tags)">
+            <Actions>
+            <div class="d-contents noose-schmal-aus">
+                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
+                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
+                                   Href="@($"/drogenrouten/{Id}/druck")" Target="_blank"
+                                   aria-label="Druckansicht öffnen" />
+                </MudTooltip>
+                <DossierExportButton EntityType="@nameof(DrugRoute)" EntityId="@Id" />
+                @if (!_isPartner)
                 {
-                    <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                               OnClick="ArchiveAsync">Archivieren</MudButton>
+                    <FollowButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
+                    <JobCreateButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                    <ChannelShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_route)" />
                 }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.LeadershipWrite">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </AuthorizeView>
-        </div>
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/drogenrouten/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            <DossierExportButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                <JobCreateButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-                <ChannelShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_route)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                <MudDivider Class="my-1" />
-                @if (!_route.IsArchived)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.LeadershipWrite">
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </AuthorizeView>
-        </HeaderMenu>
-    </MudStack>
-
-    @if (!_isPartner)
-    {
-        <MudPaper Class="pa-2 mb-4" Elevation="1">
-            <TagChips EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-        </MudPaper>
-    }
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <div class="akte-steckkarte">
-                <DrugRouteCard Route="_route" StationCount="@(_isPartner ? null : _stationCount)" PersonCount="@(_isPartner ? null : _personCount)"
-                               TitleImagePhotoId="@RecordAvatar.ProfileId(_route.Photos)"
-                               User="_user" Changed="NewLoadAsync" />
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                </AuthorizeView>
             </div>
-        </MudItem>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/drogenrouten/{_route.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
+            <div class="d-contents noose-schmal-aus">
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_route.IsArchived)
+                    {
+                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
+                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.LeadershipWrite">
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                </AuthorizeView>
+            </div>
+            <HeaderMenu>
+                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/drogenrouten/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
+                <DossierExportButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
+                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_route)" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    <MudDivider Class="my-1" />
+                    @if (!_route.IsArchived)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.LeadershipWrite">
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                </AuthorizeView>
+            </HeaderMenu>
+            </Actions>
+        </DrugRouteCard>
 
-        <MudItem xs="12" md="8" lg="9">
-            @if (_renderTabs.Count == 0)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-                </MudAlert>
-            }
-            else
-            {
-            @if (TabOn("historie"))
-            {
-                <SinceLastVisitBar EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Since="_since" />
-            }
-            <RecordSectionRail>
-                @if (TabOn("uebersicht"))
+    @if (_renderTabs.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
+        </MudAlert>
+    }
+    else
+    {
+    @if (TabOn("historie"))
+    {
+        <SinceLastVisitBar EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Since="_since" />
+    }
+    <RecordSectionRail>
+        @if (TabOn("uebersicht"))
+        {
+        <RecordSection Group="Akte" Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.Info">
+            <MudStack Spacing="3">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Substanz</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Fraktion</MudText>
+                    @if (_route.Faction is { } faction)
+                    {
+                        <MudLink Href="@($"/fraktionen/{faction.Id}")" Typo="Typo.body2">@faction.Name</MudLink>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_route.FactionId is null ? "unbekannt" : "nicht einsehbar")</MudText>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_route.Description))
                 {
-                <RecordSection Group="Akte" Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.Info">
-                    <MudStack Spacing="3">
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Substanz</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</MudText>
-                        </div>
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Fraktion</MudText>
-                            @if (_route.Faction is { } faction)
-                            {
-                                <MudLink Href="@($"/fraktionen/{faction.Id}")" Typo="Typo.body2">@faction.Name</MudLink>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_route.FactionId is null ? "unbekannt" : "nicht einsehbar")</MudText>
-                            }
-                        </div>
-                        @if (!string.IsNullOrWhiteSpace(_route.Description))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Description" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_route.Findings))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Erkenntnisse</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Findings" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_route.Remarks))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Remarks" /></MudText>
-                            </div>
-                        }
-                        @if (string.IsNullOrWhiteSpace(_route.Description) && string.IsNullOrWhiteSpace(_route.Findings) && string.IsNullOrWhiteSpace(_route.Remarks))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung und keine Erkenntnisse erfasst.</MudText>
-                        }
-                    </MudStack>
-                </RecordSection>
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Description" /></MudText>
+                    </div>
                 }
-                @if (TabOn("einstufung"))
+                @if (!string.IsNullOrWhiteSpace(_route.Findings))
                 {
-                <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-                    <ClassificationPanel Current="_route.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                                         EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" TargetDesignation="@($"{_route.Designation} ({_route.CaseNumber})")" />
-                </RecordSection>
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Erkenntnisse</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Findings" /></MudText>
+                    </div>
                 }
-                @if (TabOn("stationen"))
+                @if (!string.IsNullOrWhiteSpace(_route.Remarks))
                 {
-                <RecordSection Group="Route" Slug="stationen" Label="Stationen" Icon="@Icons.Material.Filled.Route">
-                    <DrugRouteStationsPanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Remarks" /></MudText>
+                    </div>
                 }
-                @if (TabOn("personen"))
+                @if (string.IsNullOrWhiteSpace(_route.Description) && string.IsNullOrWhiteSpace(_route.Findings) && string.IsNullOrWhiteSpace(_route.Remarks))
                 {
-                <RecordSection Group="Route" Slug="personen" Label="Beteiligte Personen" Icon="@Icons.Material.Filled.Group">
-                    <DrugRoutePeoplePanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung und keine Erkenntnisse erfasst.</MudText>
                 }
-                @if (TabOn("fotos"))
-                {
-                <RecordSection Group="Anhänge" Slug="fotos" Label="Beweisfotos" Icon="@Icons.Material.Filled.PhotoLibrary">
-                    <DrugRoutePhotoGallery RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
-                }
-                @if (TabOn("verknuepfungen"))
-                {
-                <RecordSection Group="Struktur" Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.Link">
-                    <RecordLinksPanel @key="Id" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("kommentare"))
-                {
-                <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
-                    <CommentPanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                </RecordSection>
-                }
-                @* partner-safe: timeline filters cross-refs for partners *@
-                @if (TabOn("historie"))
-                {
-                <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" NewSince="_since" @key="_historyKey" />
-                </RecordSection>
-                }
-            </RecordSectionRail>
-            }
-        </MudItem>
-    </MudGrid>
+            </MudStack>
+        </RecordSection>
+        }
+        @if (TabOn("einstufung"))
+        {
+        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
+            <ClassificationPanel Current="_route.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
+                                 EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" TargetDesignation="@($"{_route.Designation} ({_route.CaseNumber})")" />
+        </RecordSection>
+        }
+        @if (TabOn("stationen"))
+        {
+        <RecordSection Group="Route" Slug="stationen" Label="Stationen" Icon="@Icons.Material.Filled.Route">
+            <DrugRouteStationsPanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("personen"))
+        {
+        <RecordSection Group="Route" Slug="personen" Label="Beteiligte Personen" Icon="@Icons.Material.Filled.Group">
+            <DrugRoutePeoplePanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("fotos"))
+        {
+        <RecordSection Group="Anhänge" Slug="fotos" Label="Beweisfotos" Icon="@Icons.Material.Filled.PhotoLibrary">
+            <DrugRoutePhotoGallery RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("verknuepfungen"))
+        {
+        <RecordSection Group="Struktur" Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.Link">
+            <RecordLinksPanel @key="Id" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("kommentare"))
+        {
+        <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+            <CommentPanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
+        </RecordSection>
+        }
+        @* partner-filtered timeline *@
+        @if (TabOn("historie"))
+        {
+        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
+            <TimelinePanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" NewSince="_since" @key="_historyKey" />
+        </RecordSection>
+        }
+    </RecordSectionRail>
+    }
 }
 
 @code {
@@ -238,6 +221,8 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
+
+    private RenderFragment Tags => @<TagChips EntityType="@nameof(DrugRoute)" EntityId="@_route!.Id" User="_user" />;
     private bool _isPartner;
     private DrugRoute? _route;
     private int _stationCount;

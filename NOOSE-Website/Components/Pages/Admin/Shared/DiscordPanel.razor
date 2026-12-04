@@ -5,33 +5,41 @@
 @inject ISnackbar Snackbar
 
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Leite ausgewählte Ereignis-Kategorien zusätzlich in Discord-Channels weiter – pro Kategorie ein eigener
-    Channel-Webhook. Der Nachrichtentext enthält nur einen generischen Hinweis und einen login-geschützten Link –
-    <b>niemals</b> Namen, Aktenzeichen, Notizen oder VS-Inhalte (die sieht man erst nach Login mit den nötigen
-    Rechten). <b>Zusätzlich</b> wird angepingt: persönliche Kategorien (Erwähnung, Wiedervorlage) pingen die
-    betroffene(n) Person(en) direkt, Broadcast-Kategorien die je Kategorie konfigurierte Rolle. Der Ping verrät
-    nur <i>wer</i> bzw. <i>welche Rolle</i> gemeint ist – nicht den Inhalt.
-</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Drei Kategorien sind bewusst ausführlicher, weil sie <b>Bekanntmachungen</b> sind und keine Hinweise auf eine
-    Akte: <b>Personalakte-Eintrag</b> und <b>Kündigung</b> posten ein Embed mit Name, Datum und Begründung,
-    <b>Ehrung</b> eines mit Codename, Ehrenzeichen, Verleihungstext und Verleihendem. Die Kündigung geht in ihren
-    eigenen Channel und pingt niemanden, die Ehrung pingt den Geehrten.
-</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Jeder Agent legt im Profil fest, wann ihn die persönlichen Kategorien (Erwähnung, Aufgabe, Wiedervorlage, überfällige Quittierung)
-    anpingen: sofort, nie oder <b>gesammelt</b>. Gesammeltes geht einmal am Tag um @DiscordPings.DigestHour Uhr in den
-    Channel <b>Tagesüberblick</b>, eine Zeile je Agent mit Ping und der Zahl der ungelesenen Meldungen, ohne Titel.
-    Ohne diesen Channel lässt sich „gesammelt“ im Profil nicht wählen.
-</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Auch <b>Gefahrenlage (Fraktionen)</b> nennt Namen, ist aber kein Hinweis, sondern eine feste Nachricht: Sie
-    listet jede Fraktion, deren Bedrohungs-Score über der eingestellten Schwelle liegt, mit Score und wird bei jeder
-    Änderung bearbeitet statt neu gepostet (geprüft wird etwa alle zwei Minuten, der Stand wird mindestens stündlich
-    erneuert). Verschlusssachen, Staatsfraktionen und archivierte Fraktionen stehen nie darauf, gepingt wird niemand.
-    Wechselst du den Webhook, leerst ihn oder schaltest Discord aus, löscht der nächste Durchlauf die alte Nachricht.
-</MudText>
+<details class="noose-erklaerung">
+    <summary>
+        <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="Color.Info" />
+        So funktioniert die Weiterleitung
+    </summary>
+    <div class="noose-erklaerung-inhalt">
+        <p>
+            Leite ausgewählte Ereignis-Kategorien zusätzlich in Discord-Channels weiter – pro Kategorie ein eigener
+            Channel-Webhook. Der Nachrichtentext enthält nur einen generischen Hinweis und einen login-geschützten Link –
+            <b>niemals</b> Namen, Aktenzeichen, Notizen oder VS-Inhalte (die sieht man erst nach Login mit den nötigen
+            Rechten). <b>Zusätzlich</b> wird angepingt: persönliche Kategorien (Erwähnung, Wiedervorlage) pingen die
+            betroffene(n) Person(en) direkt, Broadcast-Kategorien die je Kategorie konfigurierte Rolle. Der Ping verrät
+            nur <i>wer</i> bzw. <i>welche Rolle</i> gemeint ist – nicht den Inhalt.
+        </p>
+        <p>
+            Drei Kategorien sind bewusst ausführlicher, weil sie <b>Bekanntmachungen</b> sind und keine Hinweise auf eine
+            Akte: <b>Personalakte-Eintrag</b> und <b>Kündigung</b> posten ein Embed mit Name, Datum und Begründung,
+            <b>Ehrung</b> eines mit Codename, Ehrenzeichen, Verleihungstext und Verleihendem. Die Kündigung geht in ihren
+            eigenen Channel und pingt niemanden, die Ehrung pingt den Geehrten.
+        </p>
+        <p>
+            Jeder Agent legt im Profil fest, wann ihn die persönlichen Kategorien (Erwähnung, Aufgabe, Wiedervorlage, überfällige Quittierung)
+            anpingen: sofort, nie oder <b>gesammelt</b>. Gesammeltes geht einmal am Tag um @DiscordPings.DigestHour Uhr in den
+            Channel <b>Tagesüberblick</b>, eine Zeile je Agent mit Ping und der Zahl der ungelesenen Meldungen, ohne Titel.
+            Ohne diesen Channel lässt sich „gesammelt“ im Profil nicht wählen.
+        </p>
+        <p>
+            Auch <b>Gefahrenlage (Fraktionen)</b> nennt Namen, ist aber kein Hinweis, sondern eine feste Nachricht: Sie
+            listet jede Fraktion, deren Bedrohungs-Score über der eingestellten Schwelle liegt, mit Score und wird bei jeder
+            Änderung bearbeitet statt neu gepostet (geprüft wird etwa alle zwei Minuten, der Stand wird mindestens stündlich
+            erneuert). Verschlusssachen, Staatsfraktionen und archivierte Fraktionen stehen nie darauf, gepingt wird niemand.
+            Wechselst du den Webhook, leerst ihn oder schaltest Discord aus, löscht der nächste Durchlauf die alte Nachricht.
+        </p>
+    </div>
+</details>
 
 @if (_load)
 {
@@ -39,8 +47,16 @@
 }
 else
 {
+    <dl class="noose-kennzahlen mb-4">
+        <div><dt>Weiterleitung</dt><dd class="@(_input.Enabled ? "mud-success-text" : "mud-warning-text")">@(_input.Enabled ? "aktiv" : "aus")</dd></div>
+        <div><dt>Kategorien mit Channel</dt><dd>@Configured von @_types.Count</dd></div>
+        <div><dt>Über den Bot</dt><dd>@_routes.Count(r => r.Value == BotRouteState.Bot)</dd></div>
+        <div><dt>Mit Problem</dt><dd class="@(Problems > 0 ? "mud-warning-text" : null)">@Problems</dd></div>
+    </dl>
+
     <MudStack Spacing="4">
-        <MudPaper Class="pa-4" Elevation="2">
+        <section class="noose-karte noose-karte-akzent">
+            <SectionHeader Title="Grundeinstellungen" Icon="@Icons.Material.Filled.Tune" Class="mb-2" />
             <MudSwitch T="bool" @bind-Value="_input.Enabled" Color="Color.Primary" Label="Discord-Weiterleitung aktiv" />
             <MudTextField @bind-Value="_input.SiteBaseUrl" Label="Basis-URL für Links" Variant="Variant.Outlined"
                           Class="mt-2" Placeholder="@DiscordWebhookConfig.DefaultBaseUrl"
@@ -51,10 +67,14 @@ else
                 Aus: nur generischer Hinweis. An: Ankündigungs-Titel bzw. Bewerbername stehen direkt in der Discord-Nachricht
                 (nur diese Kategorien; Besprechungen/Lageberichte bleiben generisch).
             </MudText>
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-1">Channel je Kategorie</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Channel je Kategorie" Icon="@Icons.Material.Filled.Tag" Class="mb-1">
+                <TitleContent>
+                    <span class="noose-pille">@Configured / @_types.Count</span>
+                </TitleContent>
+            </SectionHeader>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
                 Trage pro Kategorie die Webhook-URL des Ziel-Channels ein (in Discord: Channel →
                 Einstellungen → Integrationen → Webhooks). Leer lassen = diese Kategorie nicht weiterleiten.
@@ -135,7 +155,7 @@ else
                     </MudStack>
                 }
             </MudStack>
-        </MudPaper>
+        </section>
 
         <MudStack Row="true" Justify="Justify.FlexEnd">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
@@ -231,6 +251,10 @@ else
             _routes.Clear();
         }
     }
+
+    private int Configured => _types.Count(type => !string.IsNullOrWhiteSpace(_webhooks.GetValueOrDefault(type)));
+
+    private int Problems => _routes.Count(r => r.Value is BotRouteState.Failing or BotRouteState.Unknown);
 
     private BotRouteState? RouteStateOf(NotificationType type)
         => _routes.TryGetValue(type, out var state) && state != BotRouteState.NoWebhook ? state : null;

@@ -431,7 +431,7 @@ internal static class RecordsChapter
                 """
                 <p>Jede Personenakte kann einen <strong>Aktenführer</strong> und eine <strong>Vertretung</strong>
                 haben. Der Aktenführer hält die Akte aktuell, die Vertretung springt ein, wenn er abwesend ist. Du
-                siehst beide links auf der Steckkarte der Akte unter <em>Aktenführung</em>.</p>
+                siehst beide im Kopf der Akte unter <em>Aktenführung</em>.</p>
                 <p>Hat eine Akte keinen Aktenführer, kannst du sie mit <em>Übernehmen</em> selbst führen. Mit
                 <em>Abgeben</em> trittst du zurück; bist du Aktenführer und gibt es eine Vertretung, rückt sie
                 nach. Wer Aktenführer und Vertretung ändert, entscheidet die Führung oder der Aktenführer selbst

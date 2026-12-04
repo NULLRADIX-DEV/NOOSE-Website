@@ -69,6 +69,7 @@ CultureInfo.DefaultThreadCurrentUICulture = germanCulture;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMudServices();
+builder.Services.AddTransient<MudBlazor.MudLocalizer, GermanMudLocalizer>();
 
 builder.Services.AddHttpContextAccessor();
 

@@ -1,77 +1,36 @@
-@* Below 960px the card shrinks to a compact head (noose-steckbrief-* in app.css): 64px picture beside the name,
-   the markers in one wrapping row, the member count, and the rest behind "Details". The wrappers repeat MudStack's
-   gap-3 column, so from 960px up the card renders as before. *@
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
-        <MudStack AlignItems="AlignItems.Center" Class="py-2 noose-steckbrief-bild">
-            @if (!string.IsNullOrEmpty(TitleImagePhotoId))
-            {
-                <div @onclick="OpenLightboxAsync" style="cursor:pointer;">
-                    <MudAvatar Rounded="true" Style="height:120px;width:120px;">
-                        <MudImage Src="@RecordAvatar.Url(nameof(Party), TitleImagePhotoId)" Alt="Titelbild"
-                                  ObjectFit="ObjectFit.Cover" Style="height:120px;width:120px;" />
-                    </MudAvatar>
-                </div>
-            }
-            else
-            {
-                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:120px;width:120px;">
-                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Style="font-size:3rem;" />
-                </MudAvatar>
-            }
-        </MudStack>
-
-        <div class="noose-steckbrief-name">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-steckbrief-kennzeichen">
-                <MudText Typo="Typo.h5">@Party.Name</MudText>
-                @if (Party.IsClassified)
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(Party.SecrecyLevel)" />
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DocumentClassificationDisplay.ChipLabel(Party.SecrecyLevel)</MudChip>
-                }
-            </MudStack>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Party.CaseNumber</MudText>
-        </div>
-        </div>
-
+@* Party record head: lead, members and freshness. *@
+<RecordHead Kind="Partei" Title="@Party.Name" CaseNumber="@Party.CaseNumber"
+            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+    <Picture>
+        @if (!string.IsNullOrEmpty(TitleImagePhotoId))
+        {
+            <img src="@RecordAvatar.Url(nameof(Party), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
+                 @onclick="OpenLightboxAsync" />
+        }
+        else
+        {
+            <MudIcon Icon="@Icons.Material.Filled.AccountBalance" />
+        }
+    </Picture>
+    <TitleMarkers>
+        @if (Party.IsClassified)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Party.SecrecyLevel)">
+                @DocumentClassificationDisplay.ChipLabel(Party.SecrecyLevel)
+            </MudChip>
+        }
+    </TitleMarkers>
+    <Markers>
         <ClassificationBadge Value="Party.Classification" />
-
-        <div class="@RestClass">
+    </Markers>
+    <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" />
-
-        <MudDivider />
-        </div>
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-            <MudText Typo="Typo.subtitle2">Mitglieder</MudText>
-            <MudText Typo="Typo.body2">@MemberCount</MudText>
-        </MudStack>
-
-        <div class="@RestClass">
-        <MudDivider />
-
-        <MudStack Spacing="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <RecencyIndicator Level="@(RecencyAssessment.NeverAges(Party.AgingDisabled, Party.IsArchived) ? RecencyLevel.Fresh : (RecencyLevel?)null)"
-                                  RecordsType="@nameof(Party)" ReferenceDateUtc="@(Party.ModifiedAt ?? Party.CreatedAt)" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Zuletzt aktualisiert: @((Party.ModifiedAt ?? Party.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-                </MudText>
-            </MudStack>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudSwitch T="bool" Value="Party.AgingDisabled" ValueChanged="ToggleAgingAsync"
-                           Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
-            </AuthorizeView>
-        </MudStack>
-        </div>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                   EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
-            @(_details ? "Weniger" : "Details")
-        </MudButton>
-    </MudStack>
-</MudPaper>
+        <RecordRecencyFact RecordsType="@nameof(Party)" ReferenceUtc="@(Party.ModifiedAt ?? Party.CreatedAt)"
+                           NeverAges="@RecencyAssessment.NeverAges(Party.AgingDisabled, Party.IsArchived)"
+                           AgingDisabled="Party.AgingDisabled" AgingChanged="ToggleAgingAsync" />
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public Party Party { get; set; } = default!;
@@ -84,14 +43,14 @@
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Record toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Line under the head, e.g. tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
     [Inject] private IRecencyService Recency { get; set; } = default!;
 
-    // below 960px the lead and freshness lines start folded; the class does nothing from 960px up
-    private bool _details;
-
-    private string RestClass => _details
-        ? "d-flex flex-column gap-3 noose-steckbrief-rest"
-        : "d-flex flex-column gap-3 noose-steckbrief-rest noose-steckbrief-zu";
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
 
@@ -118,4 +77,6 @@
             StateHasChanged();
         }
     }
+
+    private IReadOnlyList<(int Value, string Label)> Metrics() => [(MemberCount, "Mitglieder")];
 }

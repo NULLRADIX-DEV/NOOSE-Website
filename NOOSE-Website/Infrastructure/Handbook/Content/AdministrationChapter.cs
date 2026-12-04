@@ -12,13 +12,17 @@ internal static class AdministrationChapter
         "Der Arbeitsbereich für Personal, Disziplin, Presse und Parlament.", "AssuredWorkload",
         [
             new Article("art-administration", "arbeitsbereich-administration", "Der Arbeitsbereich der Administration",
-                "Chat, Informationen und wer zur Administration gehört.",
+                "Übersicht, Chat, Informationen und wer zur Administration gehört.",
                 """
                 <p>Die <strong>Administration Division</strong> hat einen eigenen Arbeitsbereich: im Menü links unter
                 <em>Leitung</em> der Eintrag <em>Administration</em>. Ihn sehen die Mitglieder der Administration, das
                 Board und die Admins. Alle anderen sehen den Eintrag gar nicht.</p>
+                <p>Der Bereich öffnet mit der <strong>Übersicht</strong>: je Aufgabe eine Karte mit der Zahl dessen,
+                was gerade offen ist, etwa laufende Sicherheitsüberprüfungen, offene Anträge, Verfahren oder Anfragen
+                mit Frist. Rot umrandet ist eine Karte, wenn darunter etwas drängt, zum Beispiel eine überschrittene
+                Frist. Ein Klick auf die Karte öffnet die Seite dazu.</p>
                 <p>Die Leiste auf der Seite ist nach Aufgaben gegliedert, jeder Eintrag ist eine eigene Seite. Unter
-                <em>Allgemeines</em> findest du den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
+                <em>Allgemeines</em> findest du neben der Übersicht den <strong>internen Chat</strong> der Administration Division, die <em>Informationen</em>
                 (Zuständigkeiten, Abläufe, Ansprechpartner, frei bearbeitbar, darunter Verweise auf Dokumente und
                 Links), die <em>Zugeteilten Agents</em> und die <em>Personalbeziehungen</em>. Jede Liste hat oben ein
                 Suchfeld. Neue Nachrichten im Chat zeigt
@@ -38,7 +42,9 @@ internal static class AdministrationChapter
                 Steps:
                 [
                     new Step("AssuredWorkload", "Bereich öffnen",
-                        "Im Menü unter Leitung auf Administration, dann in der Leiste der Seite Chat."),
+                        "Im Menü unter Leitung auf Administration. Die Übersicht zeigt, was offen ist."),
+                    new Step("SpaceDashboard", "Karte wählen",
+                        "Ein Klick auf eine Karte öffnet die Aufgabe. Für den Chat in der Leiste auf Chat."),
                     new Step("Forum", "Chat lesen",
                         "Neue Nachrichten stehen unter der Linie Neu seit deinem letzten Besuch."),
                     new Step("Favorite", "Beziehung erfassen",

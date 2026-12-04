@@ -52,3 +52,49 @@
         padding-top: 8px;
     }
 }
+
+/* grouped tab bar */
+.oeffentlich-leiste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.oeffentlich-gruppe {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+}
+
+.oeffentlich-gruppe.ist-aktiv {
+    border-color: var(--mud-palette-primary-lighten);
+}
+
+.oeffentlich-gruppe-titel {
+    padding: 0 6px;
+    font-size: .65rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.oeffentlich-gruppe-knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.oeffentlich-gruppe-mein {
+    margin-left: auto;
+}
+
+    .oeffentlich-gruppe-knoepfe ::deep .mud-button-root {
+        text-transform: none;
+        letter-spacing: normal;
+    }

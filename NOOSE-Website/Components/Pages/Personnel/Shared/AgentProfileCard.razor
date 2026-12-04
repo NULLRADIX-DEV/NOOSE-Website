@@ -1,88 +1,74 @@
-@* Agent identity card of a personnel file.
-   Below 960px it is a compact head (noose-steckbrief-* in app.css): 64px picture beside the name, the chips in one
-   wrapping row. The remove button then moves under the head, since the 64px picture column has no room for it. The
-   wrapper repeats MudStack's gap-3 column, so from 960px up the card renders as before. *@
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
-        <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="py-2 noose-steckbrief-bild">
-            @if (AgentAvatar.Url(Agent.AvatarFileName) is { } bild)
-            {
-                <MudAvatar Rounded="true" Style="height:120px;width:120px;">
-                    <MudImage Src="@bild" Alt="@($"Profilbild von {Agent.Codename}")" />
-                </MudAvatar>
-                @if (MayRemove)
-                {
-                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Class="noose-schmal-aus"
-                               StartIcon="@Icons.Material.Filled.Delete" OnClick="OnRemove">Profilbild entfernen</MudButton>
-                }
-            }
-            else
-            {
-                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:120px;width:120px;">
-                    <MudIcon Icon="@Icons.Material.Filled.Badge" Style="font-size:3rem;" />
-                </MudAvatar>
-            }
-        </MudStack>
-
-        <div class="noose-steckbrief-name">
-            <MudText Typo="Typo.h5">@(string.IsNullOrWhiteSpace(Agent.Codename) ? "Unbenannter Agent" : Agent.Codename)</MudText>
-            @if (RealNames.Of(Agent) is { } shownRealName)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@shownRealName</MudText>
-            }
-            @if (!string.IsNullOrWhiteSpace(Agent.BadgeNumber))
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Dienstnummer: @Agent.BadgeNumber</MudText>
-            }
-        </div>
-        </div>
-
-        @if (MayRemove && AgentAvatar.Url(Agent.AvatarFileName) is not null)
+@* Personnel file head: picture, codename, rank and unit chips. *@
+<RecordHead Kind="Personalakte" Title="@(string.IsNullOrWhiteSpace(Agent.Codename) ? "Unbenannter Agent" : Agent.Codename)"
+            CaseNumber="@(string.IsNullOrWhiteSpace(Agent.BadgeNumber) ? null : $"Dienstnummer {Agent.BadgeNumber}")"
+            Subline="@RealNames.Of(Agent)" Stripe="@Stripe" Actions="Actions">
+    <Picture>
+        @if (AgentAvatar.Url(Agent.AvatarFileName) is { } bild)
         {
-            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                       StartIcon="@Icons.Material.Filled.Delete" OnClick="OnRemove">Profilbild entfernen</MudButton>
+            <img src="@bild" alt="@($"Profilbild von {Agent.Codename}")" />
         }
-
-        <MudStack Row="true" Spacing="2" Class="flex-wrap noose-steckbrief-kennzeichen" AlignItems="AlignItems.Center">
-            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" Icon="@Icons.Material.Filled.MilitaryTech">@DivisionRules.RankName(Agent)</MudChip>
-            <MudChip T="string" Size="Size.Small" Color="@AgentStatusDisplay.Colour(Agent.Status)" Variant="Variant.Outlined">@AgentStatusDisplay.Name(Agent.Status)</MudChip>
-            @if (!Unit.IsNone)
-            {
-                <MudChip T="string" Size="Size.Small" Color="@DivisionRules.Colour(Unit)" Variant="Variant.Outlined">@DivisionRules.Label(Unit)</MudChip>
-            }
-            @if (Agent.Department is { } department)
-            {
-                <MudChip T="string" Size="Size.Small" Color="@DepartmentDisplay.Colour(department)" Variant="Variant.Outlined" Icon="@DepartmentDisplay.Icon(department)">@DepartmentDisplay.Short(department)</MudChip>
-            }
-            else if (DepartmentRules.IsPending(Agent))
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
-            }
-            @if (Agent.IsHRB)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@AdministrationMembershipRules.ColumnLabel</MudChip>
-            }
-            @if (Agent.IsAdmin)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">Admin</MudChip>
-            }
-        </MudStack>
-
+        else
+        {
+            <MudIcon Icon="@Icons.Material.Filled.Badge" />
+        }
+    </Picture>
+    <Markers>
+        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" Class="ma-0" Icon="@Icons.Material.Filled.MilitaryTech">@DivisionRules.RankName(Agent)</MudChip>
+        <MudChip T="string" Size="Size.Small" Color="@AgentStatusDisplay.Colour(Agent.Status)" Variant="Variant.Outlined" Class="ma-0">@AgentStatusDisplay.Name(Agent.Status)</MudChip>
+        @if (!Unit.IsNone)
+        {
+            <MudChip T="string" Size="Size.Small" Color="@DivisionRules.Colour(Unit)" Variant="Variant.Outlined" Class="ma-0">@DivisionRules.Label(Unit)</MudChip>
+        }
+        @if (Agent.Department is { } department)
+        {
+            <MudChip T="string" Size="Size.Small" Color="@DepartmentDisplay.Colour(department)" Variant="Variant.Outlined" Class="ma-0" Icon="@DepartmentDisplay.Icon(department)">@DepartmentDisplay.Short(department)</MudChip>
+        }
+        else if (DepartmentRules.IsPending(Agent))
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0">@DepartmentRules.PendingLabel</MudChip>
+        }
+        @if (Agent.IsHRB)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Class="ma-0">@AdministrationMembershipRules.ColumnLabel</MudChip>
+        }
+        @if (Agent.IsAdmin)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0">Admin</MudChip>
+        }
+        @ExtraMarkers
+    </Markers>
+    <Facts>
         @if (!string.IsNullOrWhiteSpace(Agent.DiscordUsername) && RealNames.MaySee(Agent))
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Discord: @Agent.DiscordUsername</MudText>
+            <RecordFact Label="Discord" Icon="@Icons.Material.Filled.Forum">
+                <span>@Agent.DiscordUsername</span>
+            </RecordFact>
         }
-    </MudStack>
-</MudPaper>
+        @if (Agent.ReleasedAt is { } released)
+        {
+            <RecordFact Label="Freigegeben" Icon="@Icons.Material.Filled.HowToReg">
+                <span>@released.ToLocalTime().ToString("dd.MM.yyyy")</span>
+            </RecordFact>
+        }
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
     [Parameter] public RealNameScope RealNames { get; set; }
 
-    /// <summary>Shows the moderation button; the page decides who may and runs the service call.</summary>
-    [Parameter] public bool MayRemove { get; set; }
-    [Parameter] public EventCallback OnRemove { get; set; }
+    /// <summary>File toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Pills after the unit chips.</summary>
+    [Parameter] public RenderFragment? ExtraMarkers { get; set; }
 
     private OrgUnit Unit => DivisionRules.Of(Agent);
+
+    private string Stripe => Agent.Status switch
+    {
+        AgentStatus.Terminated or AgentStatus.Blocked => "noose-karte-fehler",
+        AgentStatus.Active => "noose-karte-akzent",
+        _ => "noose-karte-warnung",
+    };
 }

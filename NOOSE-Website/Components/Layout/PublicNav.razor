@@ -2,10 +2,7 @@
 @inject NavigationManager Nav
 @inject IPublicModuleService ModuleService
 
-@* Two rows: the public modules, and — for a signed-in visitor — their own area. Both come from a catalog.
-   Below 600px both rows fold behind a menu button with the current area beside it (noose-nur-handy). It is a native
-   <details>: the start page and most outward pages render statically and have no circuit to open a MudMenu.
-   The key changes with every navigation, so an interactive shell that survives it shows the menu folded again. *@
+@* Grouped tabs; static-safe phone menu. *@
 <details class="noose-nur-handy oeffentlich-menue" @key="_navigations">
     <summary>
         <MudIcon Icon="@Icons.Material.Filled.Menu" />
@@ -20,15 +17,22 @@
         <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Class="oeffentlich-menue-pfeil" />
     </summary>
     <nav class="oeffentlich-menue-liste" aria-label="Bereiche">
-        @foreach (var tab in _tabs)
+        @foreach (var group in Groups())
         {
-            var active = IsActive(tab.Href);
-            <MudButton Href="@tab.Href" FullWidth="true" Class="justify-start"
-                       Variant="@(active ? Variant.Filled : Variant.Text)"
-                       Color="@(active ? Color.Primary : Color.Default)"
-                       StartIcon="@tab.Icon">
-                @tab.Label
-            </MudButton>
+            @if (group.Title is not null)
+            {
+                <MudText Typo="Typo.overline" Class="mud-text-secondary oeffentlich-menue-titel">@group.Title</MudText>
+            }
+            @foreach (var tab in group.Tabs)
+            {
+                var active = IsActive(tab.Href);
+                <MudButton Href="@tab.Href" FullWidth="true" Class="justify-start"
+                           Variant="@(active ? Variant.Filled : Variant.Text)"
+                           Color="@(active ? Color.Primary : Color.Default)"
+                           StartIcon="@tab.Icon">
+                    @tab.Label
+                </MudButton>
+            }
         }
         @* the same rule as the personal row below: never rendered for an anonymous visitor *@
         <AuthorizeView>
@@ -55,28 +59,26 @@
     </nav>
 </details>
 
-<MudStack Spacing="1" Class="noose-mobil-aus">
-    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-        @{
-            var previousGroup = StartGroup;
-        }
-        @foreach (var tab in _tabs)
-        {
-            @if (tab.Group != previousGroup)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary mx-1">·</MudText>
-            }
-            var active = IsActive(tab.Href);
-            <MudButton Href="@tab.Href"
-                       Variant="@(active ? Variant.Filled : Variant.Text)"
-                       Color="@(active ? Color.Primary : Color.Default)"
-                       StartIcon="@tab.Icon"
-                       Size="Size.Small">
-                @tab.Label
-            </MudButton>
-            previousGroup = tab.Group;
-        }
-    </MudStack>
+<nav class="noose-mobil-aus oeffentlich-leiste" aria-label="Bereiche">
+    @foreach (var group in Groups())
+    {
+        <div class="@(group.Tabs.Any(t => IsActive(t.Href)) ? "oeffentlich-gruppe ist-aktiv" : "oeffentlich-gruppe")">
+            <span class="oeffentlich-gruppe-titel">@(group.Title ?? "FIB")</span>
+            <div class="oeffentlich-gruppe-knoepfe">
+                @foreach (var tab in group.Tabs)
+                {
+                    var active = IsActive(tab.Href);
+                    <MudButton Href="@tab.Href"
+                               Variant="@(active ? Variant.Filled : Variant.Text)"
+                               Color="@(active ? Color.Primary : Color.Default)"
+                               StartIcon="@tab.Icon"
+                               Size="Size.Small">
+                        @tab.Label
+                    </MudButton>
+                }
+            </div>
+        </div>
+    }
 
     @* the personal row is never rendered for an anonymous visitor: these routes are private and carry no switch *@
     <AuthorizeView>
@@ -86,30 +88,34 @@
             }
             @if (mine.Count > 0)
             {
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary mr-1">Mein Bereich</MudText>
-                    @foreach (var entry in mine)
-                    {
-                        var active = IsActive(entry.Href);
-                        <MudButton Href="@entry.Href"
-                                   Variant="@(active ? Variant.Filled : Variant.Text)"
-                                   Color="@(active ? Color.Secondary : Color.Default)"
-                                   StartIcon="@entry.Icon"
-                                   Size="Size.Small">
-                            @entry.Label
-                        </MudButton>
-                    }
-                </MudStack>
+                <div class="@(mine.Any(e => IsActive(e.Href)) ? "oeffentlich-gruppe oeffentlich-gruppe-mein ist-aktiv" : "oeffentlich-gruppe oeffentlich-gruppe-mein")">
+                    <span class="oeffentlich-gruppe-titel">Mein Bereich</span>
+                    <div class="oeffentlich-gruppe-knoepfe">
+                        @foreach (var entry in mine)
+                        {
+                            var active = IsActive(entry.Href);
+                            <MudButton Href="@entry.Href"
+                                       Variant="@(active ? Variant.Filled : Variant.Text)"
+                                       Color="@(active ? Color.Secondary : Color.Default)"
+                                       StartIcon="@entry.Icon"
+                                       Size="Size.Small">
+                                @entry.Label
+                            </MudButton>
+                        }
+                    </div>
+                </div>
             }
         </Authorized>
     </AuthorizeView>
-</MudStack>
+</nav>
 
 @code {
     // Start is not a module: it has no switch, so it carries a group of its own and always renders first.
     private const int StartGroup = -1;
 
     private sealed record Tab(string Label, string Href, string Icon, int Group);
+
+    private sealed record TabGroup(string? Title, IReadOnlyList<Tab> Tabs);
 
     private readonly List<Tab> _tabs =
     [
@@ -148,6 +154,11 @@
         => _tabs.FirstOrDefault(t => IsActive(t.Href))?.Label
            ?? mine.FirstOrDefault(e => IsActive(e.Href))?.Label
            ?? "Menü";
+
+    /// <summary>Tabs in catalog order, one group per module group; Start stands alone.</summary>
+    private IEnumerable<TabGroup> Groups()
+        => _tabs.GroupBy(t => t.Group).Select(g => new TabGroup(
+            g.Key == StartGroup ? null : PublicModuleGroupDisplay.Name((PublicModuleGroup)g.Key), g.ToList()));
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 

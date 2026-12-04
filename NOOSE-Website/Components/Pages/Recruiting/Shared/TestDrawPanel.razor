@@ -63,7 +63,7 @@
                         </MudText>
                         @if (CanWrite)
                         {
-                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" AriaLabel="Regel entfernen"
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Regel entfernen"
                                            OnClick="@(() => { _rows.Remove(row); _dirty = true; })" />
                         }
                     </div>

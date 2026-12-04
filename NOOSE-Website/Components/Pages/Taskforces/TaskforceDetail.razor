@@ -45,202 +45,183 @@ else
         </MudAlert>
     }
 
-    @* Record toolbar: from 960px up exactly the row it always was. Below 960px it wraps, "Bearbeiten" stays, everything
-       else moves into the ⋮ menu (HeaderMenu): each entry behind the same check as its button, archive and delete last
-       after a line. The d-contents wrappers add no box, so the buttons stay items of the row on wide screens. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/taskforces" aria-label="Zurück" />
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/taskforces/{Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-            @if (!_isPartner)
-            {
-                <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                <JobCreateButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudMenu Label="Genehmigung" StartIcon="@Icons.Material.Filled.Gavel" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                         Variant="Variant.Outlined" Color="Color.Secondary">
-                    <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                    <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                    <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                </MudMenu>
-            </AuthorizeView>
-        </div>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-        </AuthorizeView>
-        <div class="d-contents noose-schmal-aus">
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                @if (!_taskforce.IsArchived)
+        <TaskforceCard Taskforce="_taskforce" Lead="_lead" User="_user" Changed="LoadAsync"
+                       Footer="@(_isPartner ? null : Tags)">
+            <Actions>
+            <div class="d-contents noose-schmal-aus">
+                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
+                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
+                                   Href="@($"/taskforces/{Id}/druck")" Target="_blank"
+                                   aria-label="Druckansicht öffnen" />
+                </MudTooltip>
+                @if (!_isPartner)
                 {
-                    <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                               OnClick="ArchiveAsync">Archivieren</MudButton>
+                    <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+                    <JobCreateButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </AuthorizeView>
-        </div>
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/taskforces/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            @if (!_isPartner)
-            {
-                <FollowButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                <JobCreateButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
-                <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership" Context="genehmigungMenu">
-                <MudDivider Class="my-1" />
-                <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
-                @if (!_taskforce.IsArchived)
-                {
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
-                @* one line before the destructive pair: here only when no archive entry drew it already *@
-                @if (_taskforce.IsArchived || !_user.MayWrite())
-                {
-                    <MudDivider Class="my-1" />
-                }
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </AuthorizeView>
-        </HeaderMenu>
-    </MudStack>
-
-    @if (!_isPartner)
-    {
-        <MudPaper Class="pa-2 mb-4" Elevation="1">
-            <TagChips EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </MudPaper>
-    }
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <div class="akte-steckkarte">
-                <TaskforceCard Taskforce="_taskforce" Lead="_lead" User="_user" Changed="LoadAsync" />
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    <MudMenu Label="Genehmigung" StartIcon="@Icons.Material.Filled.Gavel" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                             Variant="Variant.Outlined" Color="Color.Secondary">
+                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
+                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
+                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
+                    </MudMenu>
+                </AuthorizeView>
             </div>
-        </MudItem>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
+            <div class="d-contents noose-schmal-aus">
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_taskforce.IsArchived)
+                    {
+                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
+                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                </AuthorizeView>
+            </div>
+            <HeaderMenu>
+                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/taskforces/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
+                @if (!_isPartner)
+                {
+                    <FollowButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
+                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="genehmigungMenu">
+                    <MudDivider Class="my-1" />
+                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
+                    @if (!_taskforce.IsArchived)
+                    {
+                        <MudDivider Class="my-1" />
+                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
+                    @* single divider *@
+                    @if (_taskforce.IsArchived || !_user.MayWrite())
+                    {
+                        <MudDivider Class="my-1" />
+                    }
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                </AuthorizeView>
+            </HeaderMenu>
+            </Actions>
+        </TaskforceCard>
 
-        <MudItem xs="12" md="8" lg="9">
-            @if (_renderTabs.Count == 0)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-                </MudAlert>
-            }
-            else
-            {
-            @if (TabOn("historie"))
-            {
-                <SinceLastVisitBar EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Since="_since" />
-            }
-            <RecordSectionRail>
-                @if (TabOn("stammdaten"))
+    @if (_renderTabs.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
+        </MudAlert>
+    }
+    else
+    {
+    @if (TabOn("historie"))
+    {
+        <SinceLastVisitBar EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Since="_since" />
+    }
+    <RecordSectionRail>
+        @if (TabOn("stammdaten"))
+        {
+        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
+            <MudStack Spacing="3">
+                @if (!string.IsNullOrWhiteSpace(_taskforce.Purpose))
                 {
-                <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-                    <MudStack Spacing="3">
-                        @if (!string.IsNullOrWhiteSpace(_taskforce.Purpose))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Sinn / Zweck</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Purpose" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_taskforce.Remarks))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Remarks" /></MudText>
-                            </div>
-                        }
-                        @if (string.IsNullOrWhiteSpace(_taskforce.Purpose) && string.IsNullOrWhiteSpace(_taskforce.Remarks))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
-                        }
-                    </MudStack>
-                </RecordSection>
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Sinn / Zweck</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Purpose" /></MudText>
+                    </div>
                 }
-                @* assigned NOOSE agents: internal only *@
-                @if (!_isPartner)
+                @if (!string.IsNullOrWhiteSpace(_taskforce.Remarks))
                 {
-                <RecordSection Group="Struktur" Slug="agents" Label="Zugeteilte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-                    <TaskforceAgentsPanel TaskforceId="@_taskforce.Id" User="_user" Changed="LeadRefreshAsync" />
-                </RecordSection>
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Remarks" /></MudText>
+                    </div>
                 }
-                @if (TabOn("chat"))
+                @if (string.IsNullOrWhiteSpace(_taskforce.Purpose) && string.IsNullOrWhiteSpace(_taskforce.Remarks))
                 {
-                <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
-                    <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => _chatUnread = 0)" />
-                </RecordSection>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
                 }
-                @if (TabOn("ermittlungen"))
-                {
-                <RecordSection Group="Struktur" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
-                    <TaskforceInvestigationsPanel TaskforceId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("beziehungen"))
-                {
-                <RecordSection Group="Struktur" Slug="beziehungen" Label="Beziehungen" Icon="@Icons.Material.Filled.Hub">
-                    <TaskforceRelationsPanel TaskforceId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("quellen"))
-                {
-                <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                    <SourcesPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("wiedervorlagen"))
-                {
-                <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-                    <FollowupPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("kommentare"))
-                {
-                <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
-                    <CommentPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("zusatzfelder"))
-                {
-                <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-                    <CustomFieldsPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("historie"))
-                {
-                <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" NewSince="_since" @key="_historyKey" />
-                </RecordSection>
-                }
-                @if (!_isPartner)
-                {
-                <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
-                    <KiBriefPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                </RecordSection>
-                }
-            </RecordSectionRail>
-            }
-        </MudItem>
-    </MudGrid>
+            </MudStack>
+        </RecordSection>
+        }
+        @* internal only *@
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Struktur" Slug="agents" Label="Zugeteilte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
+            <TaskforceAgentsPanel TaskforceId="@_taskforce.Id" User="_user" Changed="LeadRefreshAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("chat"))
+        {
+        <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
+            <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => _chatUnread = 0)" />
+        </RecordSection>
+        }
+        @if (TabOn("ermittlungen"))
+        {
+        <RecordSection Group="Struktur" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
+            <TaskforceInvestigationsPanel TaskforceId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("beziehungen"))
+        {
+        <RecordSection Group="Struktur" Slug="beziehungen" Label="Beziehungen" Icon="@Icons.Material.Filled.Hub">
+            <TaskforceRelationsPanel TaskforceId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("quellen"))
+        {
+        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
+            <SourcesPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("wiedervorlagen"))
+        {
+        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
+            <FollowupPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("kommentare"))
+        {
+        <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+            <CommentPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("zusatzfelder"))
+        {
+        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
+            <CustomFieldsPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("historie"))
+        {
+        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
+            <TimelinePanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" NewSince="_since" @key="_historyKey" />
+        </RecordSection>
+        }
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
+            <KiBriefPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
+        </RecordSection>
+        }
+    </RecordSectionRail>
+    }
 }
 
 @code {
@@ -248,6 +229,8 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
+
+    private RenderFragment Tags => @<TagChips EntityType="@nameof(Taskforce)" EntityId="@_taskforce!.Id" User="_user" />;
     private bool _isPartner;
     private Taskforce? _taskforce;
     private List<(string Codename, TaskforceRole Role)> _lead = new();

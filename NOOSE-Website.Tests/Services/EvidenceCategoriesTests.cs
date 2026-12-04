@@ -1,3 +1,4 @@
+using MudBlazor;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Services;
@@ -71,4 +72,22 @@ public class EvidenceCategoriesTests
         Assert.False(EvidenceCategories.Matches(null, "Drogen"));
         Assert.False(EvidenceCategories.Matches("   ", "Drogen"));
     }
+
+    [Theory]
+    [InlineData("Waffen", Icons.Material.Filled.GpsFixed)]
+    [InlineData("Betäubungsmittel", Icons.Material.Filled.Science)]
+    [InlineData("Medizinisch", Icons.Material.Filled.MedicalServices)]
+    [InlineData("KOMMUNIKATION", Icons.Material.Filled.PhoneAndroid)]
+    [InlineData("Schutzausrüstung", Icons.Material.Filled.Shield)]
+    [InlineData("Verpflegung", Icons.Material.Filled.Restaurant)]
+    [InlineData("Wertsachen", Icons.Material.Filled.Diamond)]
+    public void Icon_matches_the_category_by_stem(string category, string icon)
+        => Assert.Equal(icon, EvidenceCategories.Icon(category));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    [InlineData("Sonstiges")]
+    public void Icon_falls_back_to_the_box(string? category)
+        => Assert.Equal(Icons.Material.Filled.Inventory2, EvidenceCategories.Icon(category));
 }

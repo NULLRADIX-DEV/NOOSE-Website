@@ -5,8 +5,7 @@
 
 @if (_keepers is { } k)
 {
-    <div>
-        <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-1">Aktenführung</MudText>
+    <RecordFact Label="Aktenführung" Icon="@Icons.Material.Filled.FolderShared">
         <MudStack Spacing="1">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                 <MudIcon Icon="@Icons.Material.Filled.FolderShared" Size="Size.Small" Color="@(k.KeeperId is null ? Color.Default : Color.Primary)" />
@@ -49,7 +48,7 @@
                 </MudStack>
             }
         </MudStack>
-    </div>
+    </RecordFact>
 }
 
 @code {

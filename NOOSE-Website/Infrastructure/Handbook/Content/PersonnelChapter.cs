@@ -382,6 +382,10 @@ internal static class PersonnelChapter
                 <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und der Führung. Es gibt einen
                 Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt -
                 die Anschreiben sind so gebaut, dass der Name automatisch geschwärzt wird.</p>
+                <p>Oben auf der Bewerbung zeigt eine Leiste, in welcher Stufe sie steht. Darunter steht der
+                <strong>nächste Schritt</strong> mit den passenden Knöpfen, der Notiz und <em>Ablehnen</em> oder
+                <em>Schließen</em>. Rechts liegen die Nachrichten in zwei Reitern: <em>Bewerber</em> für den
+                Schriftwechsel und <em>Intern</em> für Administration Division und Führung.</p>
                 <p>Der Bewerber sieht außerdem einen <strong>vergröberten Status</strong>: Test und
                 Vorstellungsgespräch erscheinen ihm als eine Stufe. Sonst wüsste er nach dem Weiterrücken,
                 dass er den Test bestanden hat, bevor die Entscheidung gefallen ist.</p>
@@ -389,7 +393,7 @@ internal static class PersonnelChapter
                 dabei den Schritt, in dem sie weiterläuft. War sie abgelehnt, fällt die 14-Tage-Sperre weg. Die alte
                 Entscheidung bleibt im internen Thread stehen. In der Übersicht findest du jede Bewerbung über die
                 Suche nach Name, Aktenzeichen, Bearbeiter oder Arbeitgeber.</p>
-                <p>Ganz oben in den Stammdaten steht, ob der Bewerber einem <strong>Stream</strong> seiner Bewerbung
+                <p>In den Angaben steht, ob der Bewerber einem <strong>Stream</strong> seiner Bewerbung
                 zugestimmt hat. Steht dort <em>Nicht streamen</em>, bleibt die Bearbeitung, auch das Gespräch, aus dem
                 Stream heraus. Ältere Bewerbungen zeigen <em>keine Angabe</em>; dann fragst du im Schriftwechsel nach.</p>
                 <p>Ist <em>Bewerber per Direktnachricht informieren</em> eingeschaltet (<em>Einstellungen →

@@ -22,59 +22,99 @@ else if (_view is null)
 else
 {
     var row = _view.Row;
-    <PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@($"Disziplinarverfahren {row.CaseNumber}")"
-                Subtitle="@($"gegen {_view.Codename}")" BackHref="@(_own ? $"/personal/{row.AgentId}" : "/administration/ermittlungsverfahren")">
+    <RecordHead Kind="Disziplinarverfahren" Title="@_view.Codename" CaseNumber="@row.CaseNumber"
+                Subline="@(_view.Name == _view.Codename ? null : _view.Name)" Stripe="@Stripe(row)">
+        <Picture>
+            <MudIcon Icon="@Icons.Material.Filled.Gavel" />
+        </Picture>
+        <Markers>
+            <MudChip T="string" Size="Size.Small" Color="@AdministrationDisplay.Color(row.Status)" Variant="Variant.Outlined" Class="ma-0">
+                @AdministrationDisplay.Name(row.Status)
+            </MudChip>
+            @if (row.Simplified)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Vereinfachte Anhörung</MudChip>
+            }
+            @if (row.ProvisionallySuspended)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0"
+                         Icon="@Icons.Material.Filled.Block">Vorläufig suspendiert</MudChip>
+            }
+        </Markers>
         <Actions>
+            @if (_own)
+            {
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
+                           Href="@($"/personal/{row.AgentId}")">Zur Personalakte</MudButton>
+            }
             @if (DisciplinaryRules.IsClosed(row.Status))
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" Target="_blank"
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" Target="_blank" Class="noose-schmal-aus"
                            Href="@($"/administration/disziplinar/{row.Id}/druck")">Drucken</MudButton>
             }
             @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                <MudButton Variant="Variant.Outlined" Class="noose-schmal-aus"
+                           StartIcon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
                            OnClick="ToggleSuspendAsync">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TaskAlt"
                            OnClick="@(() => _closing = !_closing)">Abschließen</MudButton>
             }
-        </Actions>
-        <MoreActions>
             @if (_view.MayHandle)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" Class="noose-schmal-aus"
                            OnClick="DeleteAsync">Löschen</MudButton>
             }
-        </MoreActions>
-        <MoreActionsMenu>
-            @if (_view.MayHandle)
+            @if (DisciplinaryRules.IsClosed(row.Status) || _view.MayHandle)
             {
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                <HeaderMenu>
+                    @if (DisciplinaryRules.IsClosed(row.Status))
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/administration/disziplinar/{row.Id}/druck")" Target="_blank">Drucken</MudMenuItem>
+                    }
+                    @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
+                    {
+                        <MudMenuItem Icon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                                     OnClick="ToggleSuspendAsync">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudMenuItem>
+                    }
+                    @if (_view.MayHandle)
+                    {
+                        <MudDivider />
+                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                    }
+                </HeaderMenu>
             }
-        </MoreActionsMenu>
-    </PageHeader>
-
-    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mb-3">
-        <MudChip T="string" Color="@AdministrationDisplay.Color(row.Status)" Variant="Variant.Text">@AdministrationDisplay.Name(row.Status)</MudChip>
-        @if (row.Simplified)
-        {
-            <MudChip T="string" Variant="Variant.Text">Vereinfachte Anhörung</MudChip>
-        }
-        @if (row.ProvisionallySuspended)
-        {
-            <MudChip T="string" Color="Color.Error" Variant="Variant.Text">Vorläufig suspendiert</MudChip>
-        }
-        <MudChip T="string" Variant="Variant.Text">Eingeleitet @row.OpenedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudChip>
-        @if (row.ClosedAt is { } closed)
-        {
-            <MudChip T="string" Variant="Variant.Text">Abgeschlossen @closed.ToLocalTime().ToString("dd.MM.yyyy") von @row.DecidedByName</MudChip>
-        }
-    </MudStack>
+        </Actions>
+        <Facts>
+            <RecordFact Label="Eingeleitet" Icon="@Icons.Material.Filled.Event">
+                <span>@row.OpenedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
+            </RecordFact>
+            @if (_view.CurrentRank is { } rank)
+            {
+                <RecordFact Label="Dienstgrad" Icon="@Icons.Material.Filled.MilitaryTech">
+                    <span>@RankDisplay.Name(rank)</span>
+                </RecordFact>
+            }
+            @if (row.ClosedAt is { } closed)
+            {
+                <RecordFact Label="Abgeschlossen" Icon="@Icons.Material.Filled.TaskAlt">
+                    <span>@closed.ToLocalTime().ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(row.DecidedByName) ? null : $" von {row.DecidedByName}")</span>
+                </RecordFact>
+            }
+            @if (row.Measure is { } headMeasure)
+            {
+                <RecordFact Label="Maßnahme" Icon="@Icons.Material.Filled.Rule" IconColour="Color.Error">
+                    <b>@AdministrationDisplay.Name(headMeasure)</b>
+                </RecordFact>
+            }
+        </Facts>
+    </RecordHead>
 
     @if (_closing && _view.MayHandle)
     {
-        <MudPaper Class="pa-3 mb-4" Elevation="1">
+        <section class="noose-karte noose-karte-warnung mb-4">
             <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1">Verfahren abschließen</MudText>
+                <SectionHeader Title="Verfahren abschließen" Icon="@Icons.Material.Filled.TaskAlt" />
                 <MudRadioGroup T="bool" @bind-Value="_decide">
                     <MudRadio T="bool" Value="false">Einstellen (kein Dienstvergehen oder keine Ahndung geboten)</MudRadio>
                     <MudRadio T="bool" Value="true">Disziplinarverfügung erlassen</MudRadio>
@@ -105,38 +145,29 @@ else
                     </MudButton>
                 </MudStack>
             </MudStack>
-        </MudPaper>
+        </section>
     }
 
     <RecordSectionRail>
         <RecordSection Group="Verfahren" Slug="verfahren" Label="Verfahren" Icon="@Icons.Material.Filled.Gavel">
-            <MudStack Spacing="3">
+            <div class="noose-karte-stapel">
                 @if (!_own)
                 {
-                    <SectionHeader Title="Anlass" Icon="@Icons.Material.Filled.Flag" />
-                    <MudPaper Class="pa-3" Elevation="1"><RichHtml Html="@row.Grounds" User="_user" /></MudPaper>
-                }
-                @if (row.Measure is { } measure)
-                {
-                    <SectionHeader Title="Maßnahme" Icon="@Icons.Material.Filled.Rule" />
-                    <MudText Typo="Typo.body1"><b>@AdministrationDisplay.Name(measure)</b></MudText>
+                    @Block("Anlass", Icons.Material.Filled.Flag, row.Grounds)
                 }
                 @if (!string.IsNullOrWhiteSpace(row.Facts))
                 {
-                    <SectionHeader Title="Sachverhalt" Icon="@Icons.Material.Filled.Description" />
-                    <MudPaper Class="pa-3" Elevation="1"><RichHtml Html="@row.Facts" User="_user" /></MudPaper>
+                    @Block("Sachverhalt", Icons.Material.Filled.Description, row.Facts)
                 }
                 @if (!string.IsNullOrWhiteSpace(row.Reasoning))
                 {
-                    <SectionHeader Title="Begründung" Icon="@Icons.Material.Filled.Notes" />
-                    <MudPaper Class="pa-3" Elevation="1"><RichHtml Html="@row.Reasoning" User="_user" /></MudPaper>
+                    @Block("Begründung", Icons.Material.Filled.Notes, row.Reasoning)
                 }
                 @if (!string.IsNullOrWhiteSpace(row.RightsNotice) && row.Status == DisciplinaryStatus.Decided)
                 {
-                    <SectionHeader Title="Belehrung" Icon="@Icons.Material.Filled.Info" />
-                    <MudText Typo="Typo.body2" Style="white-space:pre-line;">@row.RightsNotice</MudText>
+                    <RecordTextBlock Label="Belehrung" Icon="@Icons.Material.Filled.Info" Text="@row.RightsNotice" />
                 }
-            </MudStack>
+            </div>
         </RecordSection>
         @if (!_own)
         {
@@ -206,6 +237,21 @@ else
         _historyKey++;
         _load = false;
     }
+
+    private static string Stripe(DisciplinaryProceeding row)
+        => row.ProvisionallySuspended || row.Status == DisciplinaryStatus.Decided ? "noose-karte-fehler"
+            : DisciplinaryRules.IsPending(row.Status) ? "noose-karte-warnung" : "noose-karte-erfolg";
+
+    private RenderFragment Block(string label, string icon, string html) => __builder =>
+    {
+        <section class="noose-aktentext">
+            <span class="noose-aktenkopf-label">
+                <MudIcon Icon="@icon" Size="Size.Small" />
+                @label
+            </span>
+            <div class="noose-htmlblock"><RichHtml Html="@html" User="_user" /></div>
+        </section>
+    };
 
     private async Task ToggleSuspendAsync()
     {

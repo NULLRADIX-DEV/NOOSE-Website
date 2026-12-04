@@ -1,0 +1,80 @@
+@* Start of the workspace: what each section still has open. *@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Services.Administration
+@inject IAdministrationService AdministrationService
+@inject IAdministrationChatService ChatService
+@inject ITransferService TransferService
+@inject IDisciplinaryService Disciplinary
+@inject IParliamentService Parliament
+@inject ILogger<AdministrationOverviewPanel> Logger
+
+@if (_cards is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @if (_cards.All(c => c.Open == 0))
+    {
+        <section class="noose-karte noose-karte-erfolg mb-4">
+            <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Gerade ist nichts offen."
+                        Text="Keine laufende Prüfung, kein offener Antrag, kein Verfahren und keine Anfrage mit Frist." />
+        </section>
+    }
+    <div class="noose-uebersicht">
+        @foreach (var card in _cards)
+        {
+            <a class="@CardClass(card)" href="@AdministrationSections.Route(card.Slug)">
+                <span class="noose-uebersicht-kopf">
+                    <MudIcon Icon="@AdministrationSections.BySlug(card.Slug)!.Icon" Size="Size.Small" />
+                    @card.Title
+                </span>
+                <span class="noose-uebersicht-zahl">@card.Open</span>
+                <span class="noose-uebersicht-notiz">@(card.Note ?? "Nichts offen")</span>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AdministrationOverviewCard>? _cards;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cards = new List<AdministrationOverviewCard>();
+        await AddAsync(cards, async () => AdministrationOverview.Chat(await ChatService.GetReadStateAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.SecurityChecks(await AdministrationService.GetSecurityChecksAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Evaluations(await AdministrationService.GetEvaluationOverviewAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Promotions(await AdministrationService.GetOpenPromotionsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Transfers(await TransferService.GetRequestsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Decorations(await AdministrationService.GetProposalsAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.Proceedings(await Disciplinary.GetListAsync(false, User)));
+        await AddAsync(cards, async () => AdministrationOverview.Parliament(await Parliament.GetListAsync(User)));
+        await AddAsync(cards, async () => AdministrationOverview.DepartmentPending(await AdministrationService.GetDepartmentPendingAsync(User)));
+        _cards = cards;
+    }
+
+    // refused: no card
+    private async Task AddAsync(List<AdministrationOverviewCard> cards, Func<Task<AdministrationOverviewCard>> load)
+    {
+        try
+        {
+            cards.Add(await load());
+        }
+        catch (UnauthorizedAccessException)
+        {
+            /* ignore */
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Administration overview card failed");
+        }
+    }
+
+    private static string CardClass(AdministrationOverviewCard card)
+        => "noose-karte noose-uebersicht-karte " + (card.Urgent > 0 ? "noose-karte-fehler"
+            : card.Open > 0 ? "noose-karte-akzent" : "ist-ruhig");
+}

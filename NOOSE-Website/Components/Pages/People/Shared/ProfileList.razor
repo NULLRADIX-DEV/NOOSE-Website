@@ -1,21 +1,29 @@
-@* Renders a named profile section as label + chips; nothing when the list is empty. *@
+@* Named profile tile: label, count and chips; nothing when the list is empty. *@
 @{
     var list = Values.Where(w => !string.IsNullOrWhiteSpace(w)).ToList();
 }
 @if (list.Count > 0)
 {
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="flex-wrap">
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="min-width:120px;">@Title</MudText>
-        <MudStack Row="true" Spacing="1" Class="flex-wrap">
+    <section class="noose-profilfeld">
+        <span class="noose-aktenkopf-label">
+            @if (!string.IsNullOrEmpty(Icon))
+            {
+                <MudIcon Icon="@Icon" Size="Size.Small" />
+            }
+            @Title
+            <span class="noose-pille">@list.Count</span>
+        </span>
+        <div class="noose-profilfeld-werte">
             @foreach (var w in list)
             {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">@w</MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Class="ma-0">@w</MudChip>
             }
-        </MudStack>
-    </MudStack>
+        </div>
+    </section>
 }
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter, EditorRequired] public IEnumerable<string> Values { get; set; } = Enumerable.Empty<string>();
+    [Parameter] public string? Icon { get; set; }
 }

@@ -6,8 +6,12 @@
 
 <MudStack Spacing="3">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.subtitle1">Wiedervorlagen (@_open.Count)</MudText>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventRepeat" OnClick="NewAsync">
+        <span class="noose-unterkopf ma-0">
+            <MudIcon Icon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" />
+            Wiedervorlagen
+            <span class="noose-pille">@_open.Count</span>
+        </span>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" OnClick="NewAsync">
             Wiedervorlage planen
         </MudButton>
     </MudStack>

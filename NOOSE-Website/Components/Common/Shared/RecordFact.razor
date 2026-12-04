@@ -1,0 +1,19 @@
+@* One labelled cell of a record head. *@
+
+<div class="noose-aktenkopf-angabe">
+    <span class="noose-aktenkopf-label">
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <MudIcon Icon="@Icon" Size="Size.Small" Color="@IconColour" />
+        }
+        @Label
+    </span>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public Color IconColour { get; set; } = Color.Default;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

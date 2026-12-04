@@ -53,7 +53,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         ["/personen/{id}/druck"] = new(SeedList: "/personen", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
             SortBy: "Aktenzeichen",
             Masks: ["section:has(> h2:has-text('Steckbrief')) td", "section:has(> h2:has-text('Beziehungen')) tbody td"]),
-        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil", SeedPrefix: "/urkunden/ehrung/", Print: true),
+        // awards in rail
+        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung", SeedPrefix: "/urkunden/ehrung/", Print: true),
     };
 
     public static TheoryData<string> Cases()
@@ -68,6 +69,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     [MemberData(nameof(Cases))]
     public async Task Desktop_matches_master(string name)
     {
+        Skip.If(RedesignedSinceMaster.TryGetValue(name, out var redesign), $"{name}: {redesign}");
         var target = _targets[name];
         // one instant for both browsers, so client-side clocks render the same
         var now = DateTime.UtcNow;
@@ -95,6 +97,21 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     /// Empty this once master carries them.
     /// </summary>
     private const string HiddenSinceMaster = "";
+
+    /// <summary>Redesigned pages, skipped until merged.</summary>
+    private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)
+    {
+        ["/einstellungen"] = "section rail redesigned, the page scrolls as a whole",
+        ["/kasse"] = "section rail redesigned, the page scrolls as a whole",
+        ["/personen/{id}"] = "section rail and record card redesigned",
+        ["/dashboard"] = "card grid and onboarding progress redesigned",
+        ["/"] = "grouped public tab bar",
+        ["/gesucht"] = "grouped public tab bar",
+        ["/portal"] = "grouped public tab bar",
+    };
+
+    /// <summary>Regions still English on master, masked until merged.</summary>
+    private static readonly string[] MaskedSinceMaster = [".mud-table-pagination"];
 
     private async Task<Shot> ShootAsync(string baseUrl, Target target, DateTime now)
     {
@@ -127,7 +144,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             if (target.SortBy is not null && target.Route is not null)
                 await SortByAsync(page, target.SortBy);
             await page.EvaluateAsync(MarkMasksScript);
-            var mask = target.Masks is null ? "[data-e2e-mask]" : string.Join(", ", ["[data-e2e-mask]", .. target.Masks]);
+            var mask = string.Join(", ", ["[data-e2e-mask]", .. MaskedSinceMaster, .. target.Masks ?? []]);
             var png = await page.ScreenshotAsync(new PageScreenshotOptions
             {
                 FullPage = true,

@@ -34,6 +34,16 @@
         // Update the address bar without a Blazor navigation (no LocationChanged → no re-render).
         window.nooseReplaceState = function (url) { history.replaceState(history.state, '', url); };
 
+        // scrolled past only
+        window.nooseRevealTop = function (id) {
+            var element = document.getElementById(id);
+            if (!element) { return; }
+            var bar = document.querySelector('.mud-appbar');
+            var limit = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
+            var top = element.getBoundingClientRect().top;
+            if (top < limit) { window.scrollBy(0, top - limit); }
+        };
+
         // Drop every unsaved editor draft on sign-out. They hold the full text in the clear, classified
         // documents included, and the housekeeping sweep inside richtext.js only runs when an editor is
         // opened - so on a shared station nothing would ever remove them. Inline rather than in a module:

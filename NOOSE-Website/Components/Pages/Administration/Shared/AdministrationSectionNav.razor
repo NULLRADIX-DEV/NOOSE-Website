@@ -2,6 +2,7 @@
    Looks like RecordSectionRail, but every section is an address of its own, so the buttons are links. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Services.Administration
 @inject NavBadgeState Badges
 
 <MudPaper Elevation="0" Class="record-rail-leiste noose-nur-schmal mb-3">
@@ -33,30 +34,28 @@
 
 <MudPaper Elevation="2" Class="d-flex flex-column flex-md-row record-rail-shell">
     <nav class="record-rail noose-schmal-aus" aria-label="Bereiche der Administration">
-        @foreach (var group in AdministrationSections.All.GroupBy(s => s.Group))
-        {
-            <MudText Typo="Typo.overline" Class="px-4 pt-3 pb-1 mud-text-secondary d-block">@group.Key</MudText>
-            @foreach (var section in group)
+        <div class="record-rail-liste">
+            @foreach (var group in AdministrationSections.All.GroupBy(s => s.Group))
             {
-                <MudButton FullWidth="true" Href="@AdministrationSections.Route(section)"
-                           Variant="@(IsCurrent(section) ? Variant.Filled : Variant.Text)"
-                           Color="@(IsCurrent(section) ? Color.Primary : Color.Default)"
-                           StartIcon="@section.Icon"
-                           aria-current="@(IsCurrent(section) ? "page" : null)">
-                    @if (BadgeOf(section) > 0)
-                    {
+                <span class="record-rail-gruppe">@group.Key</span>
+                @foreach (var section in group)
+                {
+                    <MudButton FullWidth="true" Href="@AdministrationSections.Route(section)"
+                               Variant="Variant.Text"
+                               StartIcon="@section.Icon"
+                               Class="@(IsCurrent(section) ? "record-rail-aktiv" : null)"
+                               aria-current="@(IsCurrent(section) ? "page" : null)">
                         <span class="record-rail-label">@section.Label</span>
-                        <span class="record-rail-badge" aria-label="@($"{BadgeOf(section)} ungelesen")">@BadgeOf(section)</span>
-                    }
-                    else
-                    {
-                        @section.Label
-                    }
-                </MudButton>
+                        @if (BadgeOf(section) > 0)
+                        {
+                            <span class="record-rail-badge" aria-label="@($"{BadgeOf(section)} ungelesen")">@BadgeOf(section)</span>
+                        }
+                    </MudButton>
+                }
             }
-        }
+        </div>
     </nav>
-    <div class="flex-grow-1 pa-4 record-rail-content">
+    <div class="flex-grow-1 record-rail-content">
         @ChildContent
     </div>
 </MudPaper>
@@ -69,7 +68,7 @@
 
     // only the chat carries a count
     private int BadgeOf(AdministrationSections.Section section)
-        => section.Slug.Length == 0 ? Badges.Count("administration-chat") : 0;
+        => section.Slug == AdministrationChatRules.Slug ? Badges.Count("administration-chat") : 0;
 
     protected override void OnInitialized() => Badges.Changed += OnBadgesChanged;
 

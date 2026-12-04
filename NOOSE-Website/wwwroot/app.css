@@ -1812,35 +1812,73 @@ div.vis-tooltip {
     opacity: 0.4;
 }
 
-/* Record detail section rail */
+/* section rail */
 .record-rail-shell {
-    overflow: hidden;
+    overflow: clip;
+    border-radius: 12px;
 }
 
 .record-rail {
     flex: none;
-    padding: 0.5rem 0;
+    padding: 0.5rem;
     border-bottom: 1px solid var(--mud-palette-divider);
+}
+
+.record-rail-gruppe {
+    display: block;
+    padding: 0.75rem 0.625rem 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.record-rail-liste > .record-rail-gruppe:first-child {
+    padding-top: 0.25rem;
 }
 
 .record-rail .mud-button-root {
     justify-content: flex-start;
     text-transform: none;
     letter-spacing: normal;
-    border-radius: 0;
-    padding-left: 1rem;
-    padding-right: 1rem;
+    border-radius: 8px;
+    min-height: 2.25rem;
+    margin-bottom: 2px;
+    padding: 0.375rem 0.625rem;
+    font-weight: 500;
+    color: var(--mud-palette-text-secondary);
+    transition: background-color .15s ease, color .15s ease;
 }
 
-/* the regulation rail: long section titles plus a badge; a little less right padding (see the width below) */
-.dvo-rail .record-rail .mud-button-root {
-    padding-right: 0.75rem;
+    .record-rail .mud-button-root:hover {
+        background-color: var(--mud-palette-action-default-hover);
+        color: var(--mud-palette-text-primary);
+    }
+
+    .record-rail .mud-button-root .mud-button-icon-start {
+        margin-right: 0.625rem;
+        opacity: .85;
+    }
+
+/* current section */
+.record-rail .record-rail-aktiv,
+.record-rail .record-rail-aktiv:hover {
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+    color: var(--mud-palette-text-primary);
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
 }
+
+    .record-rail .record-rail-aktiv .mud-button-icon-start {
+        color: var(--mud-palette-primary-lighten);
+        opacity: 1;
+    }
 
 .record-rail-label {
     flex: 1 1 auto;
     min-width: 0;
     text-align: left;
+    line-height: 1.3;
     overflow-wrap: break-word;
 }
 
@@ -1861,14 +1899,9 @@ div.vis-tooltip {
     color: var(--mud-palette-primary-text);
 }
 
-/* the active button is primary itself; invert the pill so it stays readable */
-.record-rail .mud-button-filled-primary .record-rail-badge {
-    background-color: var(--mud-palette-primary-text);
-    color: var(--mud-palette-primary);
-}
-
 .record-rail-content {
     min-width: 0;
+    padding: 1rem;
 }
 
 /* in-page search hits on the service regulation page (js/textsearch.js registers the ranges) */
@@ -1877,9 +1910,9 @@ div.vis-tooltip {
     color: inherit;
 }
 
-/* a jump from a search hit lands at the top of the scrolling pane (from 960px the pane scrolls on its own) */
+/* below app bar */
 .dvo-absatz {
-    scroll-margin-top: 1rem;
+    scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 1rem);
 }
 
 .dvo-absatz:focus {
@@ -1900,125 +1933,37 @@ div.vis-tooltip {
 }
 
 @media (min-width: 960px) {
-    /* one screenful, pinned under the app bar; both columns scroll inside it.
-       No min-height: a sticky box taller than its stick window can never be
-       scrolled to its own bottom edge. */
-    .record-rail-shell {
-        position: sticky;
-        top: calc(var(--mud-appbar-height, 60px) + 1rem);
-        height: calc(100vh - var(--mud-appbar-height, 60px) - 2rem);
-        height: calc(100dvh - var(--mud-appbar-height, 60px) - 2rem);
-    }
-
+    /* sticky rail list */
     .record-rail {
         width: 15rem;
         border-bottom: none;
         border-right: 1px solid var(--mud-palette-divider);
-        overflow-y: auto;
-        /* wheel past the last entry must not scroll the page underneath */
-        overscroll-behavior: contain;
     }
 
-    /* 16rem on the regulation page only: "3. Handlungsvorschriften" plus its badge and the scrollbar stay on one
-       line; every other rail keeps 15rem, the desktop comparison holds it to master */
+    .record-rail-liste {
+        position: sticky;
+        top: calc(var(--mud-appbar-height, 64px) + 1rem);
+        max-height: calc(100dvh - var(--mud-appbar-height, 64px) - 2rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+
+    /* long regulation titles */
     .dvo-rail .record-rail {
         width: 16rem;
     }
 
     .record-rail-content {
-        overflow-y: auto;
-        overscroll-behavior: contain;
+        padding: 1.25rem 1.5rem;
     }
 
-    /* the content column is the editor's scroll box and no app bar covers it: with the page offset the toolbar
-       stood 64px down inside it and hid the first lines of text */
-    .record-rail-shell .ql-toolbar.ql-snow {
-        --noose-rte-toolbar-top: 0px;
-    }
-
-    /* Steckkarte: same one-screenful cap as .record-rail-shell next to it. */
-    .akte-steckkarte {
-        position: sticky;
-        top: calc(var(--mud-appbar-height, 60px) + 1rem);
-        height: calc(100vh - var(--mud-appbar-height, 60px) - 2rem);
-        height: calc(100dvh - var(--mud-appbar-height, 60px) - 2rem);
-    }
-
-    .akte-steckkarte > .mud-paper {
-        height: 100%;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-}
-
-@media (min-width: 960px) {
-    /* Rail pages fit exactly one screen: the container is capped to the viewport and the
-       rail (plus Steckkarte) flexes into whatever the header above leaves over. A fixed
-       shell height always overshot the screen by the header height. The sticky rules above
-       remain as fallback for browsers without :has() and for rail-free Steckkarte pages. */
-    .mud-container:has(.record-rail-shell) {
-        display: flex;
-        flex-direction: column;
-        height: calc(100vh - var(--mud-appbar-height, 60px) - 3rem);
-        height: calc(100dvh - var(--mud-appbar-height, 60px) - 3rem);
-        overflow: hidden;
-    }
-
-    /* a rail kept mounted but hidden (RecordSectionRail.Hidden, the regulation search) holds no scroll box, so the
-       page scrolls normally again; two classes in :has() outrank the rule above */
-    .mud-container:has(.record-rail-shell.d-none) {
-        display: block;
-        height: auto;
-        overflow: visible;
-    }
-
-    .mud-container:has(.record-rail-shell) > .record-rail-shell,
-    .mud-container:has(.record-rail-shell) > .mud-grid {
-        flex: 1 1 auto;
-        min-height: 0;
-        /* air between the shell's bottom edge and the legal footer */
-        margin-bottom: 1.5rem;
-    }
-
-    /* flex stretch only ever grows grid rows/items, it never shrinks them below their
-       content height — so pin the two record columns to the (now definite) grid height */
-    .mud-container:has(.record-rail-shell) > .mud-grid > .mud-grid-item {
-        height: 100%;
-    }
-
-    .mud-container:has(.record-rail-shell) .record-rail-shell,
-    .mud-container:has(.record-rail-shell) .akte-steckkarte {
-        position: static;
-        height: auto;
-    }
-
-    .mud-container:has(.record-rail-shell) .mud-grid-item > .record-rail-shell,
-    .mud-container:has(.record-rail-shell) .mud-grid-item > .akte-steckkarte {
-        height: 100%;
-    }
-
-    .mud-container:has(.record-rail-shell) .record-rail-shell,
-    .mud-container:has(.record-rail-shell) .akte-steckkarte > .mud-paper {
-        border-radius: 12px;
-    }
 }
 
 @media print {
-    /* a screen-height scroll box would clip the record on paper */
-    .mud-container:has(.record-rail-shell) {
-        display: block;
-        height: auto;
-        overflow: visible;
-    }
-
-    .record-rail-shell {
+    .record-rail-liste {
         position: static;
-        height: auto;
-        overflow: visible;
-    }
-
-    .record-rail-content {
-        overflow-y: visible;
+        max-height: none;
     }
 }
 
@@ -2226,11 +2171,28 @@ div.vis-tooltip {
     min-width: 0;
 }
 
-/* Evidence room: tile selection + clearing action bar */
+/* evidence tiles */
+.asservat-raster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr));
+    gap: 12px;
+}
+
 .asservat-kachel {
     position: relative;
-    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--mud-palette-lines-default);
+    cursor: pointer;
+    transition: border-color .15s ease, transform .15s ease;
 }
+
+    .asservat-kachel:hover {
+        border-color: var(--mud-palette-primary);
+        transform: translateY(-1px);
+    }
 
 .asservat-kachel:focus-visible {
     outline: 2px solid var(--mud-palette-primary);
@@ -2242,31 +2204,52 @@ div.vis-tooltip {
     background: var(--mud-palette-action-default-hover);
 }
 
-/* One line, never two: a wrapping second chip made the tiles different heights and broke the grid.
-   The category gives way rather than the row being clipped — the chip keeps its rounded end and
-   ellipsises its own label, so nothing looks sheared off. The tooltip still carries the full name. */
-.asservat-kachel-chips {
-    flex-wrap: nowrap;
-    min-width: 0;
-}
-
-/* the stock is the number people scan for; it keeps its full width */
-.asservat-kachel-chips > :first-child {
-    flex: 0 0 auto;
-}
-
-/* the category shrinks instead, down to nothing if it has to */
-.asservat-kachel-chips > :last-child {
-    min-width: 0;
-    flex: 0 1 auto;
-}
-
-.asservat-kachel-chips .mud-chip {
-    max-width: 100%;
-}
-
-.asservat-kachel-chips .mud-chip-content {
+.asservat-kachel-bild {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    border-radius: 6px;
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--mud-palette-primary) 14%, transparent), transparent 70%), var(--mud-palette-background-gray);
     overflow: hidden;
+}
+
+    .asservat-kachel-bild img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .asservat-kachel-bild .asservat-kachel-symbol {
+        width: 44%;
+        height: 44%;
+        color: var(--mud-palette-primary-lighten);
+        opacity: .85;
+    }
+
+.asservat-kachel-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* category ellipsises */
+.asservat-kachel-fuss {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+    .asservat-kachel-fuss > .noose-pille {
+        flex: none;
+    }
+
+.asservat-kachel-kategorie {
+    overflow: hidden;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -3133,6 +3116,1242 @@ div.vis-tooltip {
     box-shadow: var(--mud-elevation-4);
 }
 
+/* outlined card */
+.noose-karte {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-left: 4px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    padding: 14px 16px 16px;
+    background: var(--mud-palette-surface);
+    min-width: 0;
+}
+
+.noose-karte-akzent {
+    border-left-color: var(--mud-palette-primary-lighten);
+}
+
+.noose-karte-erfolg {
+    border-left-color: var(--mud-palette-success);
+}
+
+.noose-karte-warnung {
+    border-left-color: var(--mud-palette-warning);
+}
+
+.noose-karte-fehler {
+    border-left-color: var(--mud-palette-error);
+}
+
+.noose-karte > .noose-kopf-umbruch:first-child {
+    margin-bottom: 10px;
+}
+
+.noose-karte-stapel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.noose-unterkopf {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 8px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+    .noose-unterkopf::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--mud-palette-lines-default);
+    }
+
+.noose-pille {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}
+
+.noose-pille-fehler {
+    background: color-mix(in srgb, var(--mud-palette-error) 18%, transparent);
+    color: var(--mud-palette-error-lighten);
+}
+
+.noose-pille-erfolg {
+    background: color-mix(in srgb, var(--mud-palette-success) 16%, transparent);
+    color: var(--mud-palette-success-lighten);
+}
+
+.noose-pille-warnung {
+    background: color-mix(in srgb, var(--mud-palette-warning) 18%, transparent);
+    color: var(--mud-palette-warning-lighten);
+}
+
+/* counted filter pills */
+.noose-filterpillen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+    .noose-filterpillen button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--mud-palette-text-secondary);
+        font: inherit;
+        font-size: .8125rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .noose-filterpillen button:hover {
+            background: var(--mud-palette-action-default-hover);
+            color: var(--mud-palette-text-primary);
+        }
+
+        .noose-filterpillen button.ist-aktiv {
+            border-color: var(--mud-palette-primary);
+            background: color-mix(in srgb, var(--mud-palette-primary) 22%, transparent);
+            color: var(--mud-palette-text-primary);
+        }
+
+        .noose-filterpillen button > span {
+            min-width: 1.4em;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: var(--mud-palette-action-default-hover);
+            text-align: center;
+        }
+
+/* board feed */
+.noose-brett-eintrag {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.noose-brett-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 10px;
+}
+
+.noose-brett-titel {
+    display: flex;
+    flex: 1 1 14rem;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+    .noose-brett-titel a {
+        color: var(--mud-palette-text-primary);
+        overflow-wrap: anywhere;
+        text-decoration: none;
+    }
+
+        .noose-brett-titel a:hover {
+            color: var(--mud-palette-primary-lighten);
+            text-decoration: underline;
+        }
+
+.noose-brett-vorschau {
+    display: -webkit-box;
+    margin: 2px 0 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.noose-brett-quote {
+    flex: 0 1 120px;
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: var(--mud-palette-action-default-hover);
+}
+
+    .noose-brett-quote > span {
+        display: block;
+        height: 100%;
+        background: var(--mud-palette-success);
+    }
+
+/* tip inbox */
+.noose-hinweisliste {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.noose-hinweis {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 14px;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .15s ease;
+}
+
+    .noose-hinweis:hover {
+        background: var(--mud-palette-action-default-hover);
+    }
+
+.noose-prio {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 2px solid var(--mud-palette-lines-default);
+    border-radius: 50%;
+    color: var(--mud-palette-text-secondary);
+    font-weight: 700;
+}
+
+    .noose-prio.noose-prio-mittel {
+        border-color: var(--mud-palette-primary);
+        color: var(--mud-palette-primary-lighten);
+    }
+
+    .noose-prio.noose-prio-erhoeht {
+        border-color: var(--mud-palette-warning);
+        color: var(--mud-palette-warning-lighten);
+    }
+
+    .noose-prio.noose-prio-hoch {
+        border-color: var(--mud-palette-error);
+        background: color-mix(in srgb, var(--mud-palette-error) 18%, transparent);
+        color: var(--mud-palette-error-lighten);
+    }
+
+.noose-hinweis-inhalt {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.noose-hinweis-zeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.noose-hinweis-az {
+    white-space: nowrap;
+}
+
+.noose-hinweis-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+}
+
+.noose-hinweis-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+    .noose-hinweis-meta > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .noose-hinweis-meta .noose-hinweis-bezug {
+        color: var(--mud-palette-error-lighten);
+    }
+
+.noose-hinweis-stand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+/* application list head */
+.noose-bewerbung-kopf {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+}
+
+/* value beside median */
+.noose-aufsicht-raster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 12px;
+}
+
+.noose-vergleich {
+    margin: 0;
+}
+
+    .noose-vergleich > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(4.5rem, auto);
+        align-items: baseline;
+        gap: 10px;
+        padding: 7px 0;
+        border-top: 1px solid var(--mud-palette-lines-default);
+        font-size: .875rem;
+    }
+
+        .noose-vergleich > div:first-child {
+            border-top: 0;
+        }
+
+        .noose-vergleich > div.noose-vergleich-zweispaltig {
+            grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr);
+        }
+
+    .noose-vergleich dd {
+        margin: 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .noose-vergleich > div > span {
+        color: var(--mud-palette-text-secondary);
+        font-size: .75rem;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+/* own profile head */
+.noose-profilkopf {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 20px;
+}
+
+.noose-profilkopf-name {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.noose-profilkopf-aktionen {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+/* record head card */
+.noose-aktenkopf {
+    display: grid;
+    grid-template-columns: auto minmax(min(14rem, 100%), 1fr) auto;
+    column-gap: 20px;
+    row-gap: 16px;
+    margin-bottom: 16px;
+    padding: 18px 20px;
+}
+
+.noose-aktenkopf-bild {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 112px;
+    height: 112px;
+    border-radius: 10px;
+    overflow: hidden;
+    color: var(--mud-palette-primary-lighten);
+    background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--mud-palette-primary) 28%, transparent), transparent 72%), var(--mud-palette-background-gray);
+}
+
+    .noose-aktenkopf-bild img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .noose-aktenkopf-bild > .mud-icon-root {
+        font-size: 3rem;
+    }
+
+.noose-aktenkopf-initialen {
+    font-size: 2.5rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.noose-aktenkopf-fahne {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #fff;
+}
+
+    .noose-aktenkopf-fahne .mud-icon-root {
+        font-size: 3rem;
+        opacity: .85;
+    }
+
+.noose-farbfeld {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, .3);
+}
+
+.noose-aktenkopf-klickbar {
+    cursor: pointer;
+}
+
+.noose-aktenkopf-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    align-self: center;
+}
+
+.noose-aktenkopf-art {
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--mud-palette-primary-lighten);
+}
+
+.noose-aktenkopf-titel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+    .noose-aktenkopf-titel h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+
+.noose-aktenkopf-az {
+    font-size: .875rem;
+    color: var(--mud-palette-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.noose-aktenkopf-marken {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: 6px;
+}
+
+.noose-aktenkopf-aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    align-self: start;
+    gap: 8px;
+    max-width: 560px;
+}
+
+.noose-aktenkopf-unten,
+.noose-aktenkopf-mehr,
+.noose-aktenkopf-fuss {
+    grid-column: 1 / -1;
+}
+
+.noose-aktenkopf-unten {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.noose-aktenkopf-angaben {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px 24px;
+    align-items: start;
+}
+
+.noose-aktenkopf-angabe {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    font-size: .875rem;
+}
+
+.noose-aktenkopf-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.noose-aktenkopf-zeile {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.noose-aktenkopf-zahlen {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    align-self: start;
+}
+
+    .noose-aktenkopf-zahlen > div {
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: center;
+        min-width: 76px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--mud-palette-lines-default);
+        background: var(--mud-palette-background);
+    }
+
+    .noose-aktenkopf-zahlen dd {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .noose-aktenkopf-zahlen dt {
+        font-size: .75rem;
+        color: var(--mud-palette-text-secondary);
+    }
+
+.noose-aktenkopf-mehr {
+    justify-self: start;
+}
+
+.noose-aktenkopf-fuss {
+    padding-top: 12px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* onboarding progress card */
+.noose-einarbeitung {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.noose-einarbeitung-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+
+    .noose-einarbeitung-kopf h2 {
+        margin: 2px 0 4px;
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+.noose-einarbeitung-stand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8rem;
+}
+
+    .noose-einarbeitung-stand b {
+        font-size: 1.75rem;
+        line-height: 1.1;
+        color: var(--mud-palette-primary-lighten);
+    }
+
+.noose-schritte {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.noose-schritt {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    background: var(--mud-palette-background);
+    min-width: 0;
+}
+
+    .noose-schritt.ist-erledigt {
+        opacity: .65;
+    }
+
+.noose-schritt-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: .875rem;
+}
+
+    .noose-schritt-text a {
+        font-weight: 600;
+        color: var(--mud-palette-primary-lighten);
+    }
+
+    .noose-schritt-text .mud-text-secondary {
+        font-size: .8rem;
+    }
+
+/* labelled record text */
+.noose-aktentext {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+    .noose-aktentext .noose-textblock {
+        margin: 0;
+    }
+
+/* profile tiles */
+.noose-profilraster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 12px;
+}
+
+.noose-profilfeld {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-background);
+}
+
+.noose-profilfeld-werte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* collapsible explanation */
+details.noose-erklaerung {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    margin-bottom: 16px;
+}
+
+details.noose-erklaerung > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    list-style: none;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+details.noose-erklaerung > summary::-webkit-details-marker {
+    display: none;
+}
+
+details.noose-erklaerung > summary::after {
+    content: "";
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform .15s ease;
+}
+
+details.noose-erklaerung[open] > summary::after {
+    transform: rotate(225deg);
+}
+
+details.noose-erklaerung > summary:focus-visible {
+    outline: 2px solid var(--mud-palette-primary-lighten);
+    outline-offset: 2px;
+}
+
+.noose-erklaerung-inhalt {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 14px 14px;
+    font-size: .875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.noose-erklaerung-inhalt p {
+    margin: 0;
+}
+
+/* section overview cards */
+.noose-uebersicht {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+    gap: 12px;
+}
+
+.noose-uebersicht-karte {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.noose-uebersicht-karte:hover,
+.noose-uebersicht-karte:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    border-top-color: var(--mud-palette-primary-lighten);
+    border-right-color: var(--mud-palette-primary-lighten);
+    border-bottom-color: var(--mud-palette-primary-lighten);
+}
+
+.noose-uebersicht-kopf {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.noose-uebersicht-zahl {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.noose-uebersicht-notiz {
+    font-size: .8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.noose-uebersicht-karte.ist-ruhig .noose-uebersicht-zahl {
+    color: var(--mud-palette-text-secondary);
+}
+
+/* clickable list rows */
+.noose-zeilen {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.noose-zeile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.noose-zeile:hover,
+.noose-zeile:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.noose-zeile > .mud-icon-root {
+    flex: 0 0 auto;
+}
+
+.noose-zeile-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.noose-zeile-notiz {
+    display: block;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+button.noose-zeile {
+    width: 100%;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+}
+
+.noose-zeilen-leer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    font-size: .875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.noose-zeilen-mehr {
+    display: block;
+    padding: 4px 10px 0;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* label value pairs */
+.noose-angaben {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+}
+
+    .noose-angaben dt {
+        font-size: .75rem;
+        color: var(--mud-palette-text-secondary);
+        margin-bottom: 2px;
+    }
+
+    .noose-angaben dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+.noose-textblock {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--mud-palette-background);
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+/* rich text box */
+.noose-htmlblock {
+    overflow-wrap: anywhere;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--mud-palette-background);
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+/* procedure bar */
+.noose-verfahren {
+    display: flex;
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow-x: auto;
+}
+
+.noose-verfahren-schritt {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 7rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    font-size: .8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+    .noose-verfahren-schritt + .noose-verfahren-schritt::before {
+        content: "";
+        position: absolute;
+        top: 14px;
+        right: calc(50% + 20px);
+        left: calc(-50% + 20px);
+        height: 2px;
+        border-radius: 1px;
+        background: var(--mud-palette-lines-default);
+    }
+
+    .noose-verfahren-schritt.ist-erledigt + .noose-verfahren-schritt::before {
+        background: var(--mud-palette-primary-lighten);
+    }
+
+.noose-verfahren-punkt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid var(--mud-palette-lines-default);
+    background: var(--mud-palette-surface);
+    font-weight: 600;
+    font-size: .8rem;
+}
+
+    .noose-verfahren-punkt .mud-icon-root {
+        font-size: 1.1rem;
+    }
+
+.ist-erledigt .noose-verfahren-punkt {
+    border-color: var(--mud-palette-primary-lighten);
+    background: color-mix(in srgb, var(--mud-palette-primary) 35%, var(--mud-palette-surface));
+    color: var(--mud-palette-text-primary);
+}
+
+.ist-aktuell {
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+}
+
+    .ist-aktuell .noose-verfahren-punkt {
+        border-color: var(--mud-palette-primary-lighten);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--mud-palette-primary-lighten) 22%, transparent);
+        color: var(--mud-palette-primary-lighten);
+    }
+
+.ist-gestoppt {
+    color: var(--mud-palette-error-lighten);
+    font-weight: 600;
+}
+
+    .ist-gestoppt .noose-verfahren-punkt {
+        border-color: var(--mud-palette-error);
+        background: color-mix(in srgb, var(--mud-palette-error) 18%, var(--mud-palette-surface));
+        color: var(--mud-palette-error-lighten);
+    }
+
+/* application detail */
+.noose-bw-raster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+@media (min-width: 1280px) {
+    .noose-bw-raster {
+        grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
+    }
+}
+
+.noose-bw-aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.noose-bw-referenzen {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+    .noose-bw-referenzen > div {
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--mud-palette-lines-default);
+    }
+
+.noose-bw-frage {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+    .noose-bw-frage + .noose-bw-frage {
+        margin-top: 2px;
+    }
+
+    .noose-bw-frage > :first-child {
+        flex: 1;
+        min-width: 0;
+    }
+
+.noose-bw-frage-ja {
+    background: color-mix(in srgb, var(--mud-palette-error) 10%, transparent);
+}
+
+.noose-bw-tabs .mud-tabs-tabbar {
+    background: transparent;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* small figure tiles */
+.noose-kennzahlen {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+    .noose-kennzahlen > div {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--mud-palette-lines-default);
+        background: var(--mud-palette-background);
+        min-width: 0;
+    }
+
+    .noose-kennzahlen dt {
+        font-size: .75rem;
+        color: var(--mud-palette-text-secondary);
+    }
+
+    .noose-kennzahlen dd {
+        margin: 2px 0 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+/* own test cards */
+.noose-testkarten {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 12px;
+}
+
+    .noose-testkarten > .noose-karte {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+.noose-testkarte-titel {
+    font-weight: 600;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.noose-testkarte-angaben {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.noose-testkarte-fuss {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.noose-ergebnis-zahl {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.noose-ergebnis-balken {
+    position: relative;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mud-palette-action-default-hover);
+    overflow: visible;
+}
+
+    .noose-ergebnis-balken > span {
+        position: absolute;
+        inset: 0 auto 0 0;
+        border-radius: 4px;
+        background: var(--mud-palette-primary-lighten);
+    }
+
+    .noose-ergebnis-balken > i {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 2px;
+        background: var(--mud-palette-text-primary);
+    }
+
+/* running questionnaire */
+.noose-pruefung-navi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+    .noose-pruefung-navi button {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 16px;
+        border: 1px solid var(--mud-palette-lines-default);
+        background: transparent;
+        color: var(--mud-palette-text-secondary);
+        font: inherit;
+        font-size: .8rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .noose-pruefung-navi button:hover {
+            border-color: var(--mud-palette-primary-lighten);
+        }
+
+        .noose-pruefung-navi button.ist-beantwortet {
+            border-color: var(--mud-palette-primary-lighten);
+            background: color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
+            color: var(--mud-palette-text-primary);
+        }
+
+.noose-pruefung-fragen {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.noose-pruefung-frage {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-left: 4px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    padding: 12px 16px 14px;
+    background: var(--mud-palette-surface);
+    scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 72px);
+    transition: border-color .15s ease;
+}
+
+    .noose-pruefung-frage.ist-beantwortet {
+        border-left-color: var(--mud-palette-primary-lighten);
+    }
+
+.noose-pruefung-fragekopf {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+    .noose-pruefung-fragekopf > div {
+        flex: 1;
+        min-width: 0;
+        white-space: pre-wrap;
+        font-weight: 500;
+    }
+
+.noose-pruefung-optionen {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+    .noose-pruefung-optionen .mud-radio,
+    .noose-pruefung-optionen .mud-checkbox {
+        width: 100%;
+        margin: 0;
+        padding: 2px 8px 2px 2px;
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 6px;
+        transition: border-color .15s ease, background-color .15s ease;
+    }
+
+        .noose-pruefung-optionen .mud-radio:hover,
+        .noose-pruefung-optionen .mud-checkbox:hover {
+            border-color: var(--mud-palette-primary-lighten);
+        }
+
+        .noose-pruefung-optionen .mud-radio:has(input:checked),
+        .noose-pruefung-optionen .mud-checkbox:has(input:checked) {
+            border-color: var(--mud-palette-primary-lighten);
+            background: color-mix(in srgb, var(--mud-palette-primary) 22%, transparent);
+        }
+
+.noose-pruefung-janein {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.noose-pruefung-leiste .noose-pruefung-fortschritt {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: var(--mud-palette-action-default-hover);
+}
+
+    .noose-pruefung-leiste .noose-pruefung-fortschritt > span {
+        display: block;
+        height: 100%;
+        background: var(--mud-palette-primary-lighten);
+        transition: width .2s ease;
+    }
+
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and
    print never sees a screen rule. Every rule in this section sits in one of these wrappers, checked by
@@ -3649,14 +4868,6 @@ div.vis-tooltip {
     }
 }
 
-/* Below 960px the page scrolls, not the rail: clip keeps the rounded corners without making the shell a scroll box,
-   so an editor toolbar inside sticks under the app bar as on any other page instead of 64px down the shell. */
-@media screen and (max-width: 959.98px) {
-    .record-rail-shell {
-        overflow: clip;
-    }
-}
-
 /* Tables of an investigation file on phones: tighter cells, so name, status and the ⋮ menu fit without sideways scrolling */
 @media screen and (max-width: 599.98px) {
     .noose-ermittlung-tabelle.mud-simple-table table * tr > td,
@@ -3682,5 +4893,129 @@ div.vis-tooltip {
 
     .noose-tq-einzeilig {
         max-width: 180px;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-verfahren {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .noose-verfahren-schritt {
+        flex-direction: row;
+        min-width: 0;
+        gap: 10px;
+        text-align: left;
+    }
+
+        .noose-verfahren-schritt + .noose-verfahren-schritt::before {
+            content: none;
+        }
+
+    .noose-verfahren-punkt {
+        flex: none;
+        width: 26px;
+        height: 26px;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-profilkopf {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .noose-profilkopf-aktionen {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-hinweis {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .noose-hinweis-stand {
+        grid-column: 2;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-bewerbung-kopf {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .noose-bewerbung-kopf .noose-kennzahlen {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .noose-bewerbung-kopf .noose-kennzahlen > div {
+        padding: 8px;
+    }
+
+    .asservat-raster {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+}
+
+@media screen and (max-width: 959.98px) {
+    .noose-aktenkopf {
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 14px;
+        row-gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .noose-aktenkopf-bild {
+        width: 72px;
+        height: 72px;
+        align-self: start;
+    }
+
+        .noose-aktenkopf-bild > .mud-icon-root,
+        .noose-aktenkopf-fahne .mud-icon-root {
+            font-size: 2rem;
+        }
+
+    .noose-aktenkopf-initialen {
+        font-size: 1.6rem;
+    }
+
+    .noose-aktenkopf-titel h1 {
+        font-size: 1.3rem;
+    }
+
+    .noose-aktenkopf-aktionen {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        max-width: none;
+    }
+
+    .noose-aktenkopf-unten {
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 12px;
+    }
+
+    .noose-aktenkopf-zahlen {
+        order: -1;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-aktenkopf-zahlen > div {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 8px;
     }
 }

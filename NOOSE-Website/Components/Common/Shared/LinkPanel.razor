@@ -14,10 +14,15 @@
 
     <MudStack Spacing="3">
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-            <MudText Typo="Typo.subtitle1">Verknüpfte Akten (@(_manual.Count + _fileLinks))</MudText>
+            <span class="noose-unterkopf ma-0">
+                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                Verknüpfte Akten
+                <span class="noose-pille">@(_manual.Count + _fileLinks)</span>
+            </span>
             @if (_mayWrite)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLink" OnClick="NewLinkAsync">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLink" Size="Size.Small"
+                           OnClick="NewLinkAsync">
                     Verknüpfung hinzufügen
                 </MudButton>
             }
@@ -72,10 +77,15 @@
 
     <MudStack Spacing="3">
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-            <MudText Typo="Typo.subtitle1">Beziehungen (@(_relations.Count + _colleagues.Count))</MudText>
+            <span class="noose-unterkopf ma-0">
+                <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Small" />
+                Beziehungen
+                <span class="noose-pille">@(_relations.Count + _colleagues.Count)</span>
+            </span>
             @if (_mayWrite)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewRelationAsync">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small"
+                           OnClick="NewRelationAsync">
                     Beziehung hinzufügen
                 </MudButton>
             }
@@ -144,7 +154,11 @@
     <MudDivider />
 
     <MudStack Spacing="3">
-        <MudText Typo="Typo.subtitle1">Über Bündnisse &amp; Konflikte (@_derived.Count)</MudText>
+        <span class="noose-unterkopf ma-0">
+            <MudIcon Icon="@Icons.Material.Filled.Handshake" Size="Size.Small" />
+            Über Bündnisse &amp; Konflikte
+            <span class="noose-pille">@_derived.Count</span>
+        </span>
         @if (!_load && _derived.Count == 0)
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">

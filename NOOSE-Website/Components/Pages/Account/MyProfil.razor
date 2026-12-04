@@ -11,260 +11,257 @@
 
 <PageTitle>Mein Profil · FIB</PageTitle>
 
-@* Centred column; MainLayout already supplies the horizontal gutter. *@
-<MudContainer MaxWidth="MaxWidth.Large" Class="px-0">
+@* no help button *@
+<PageHeader Icon="@Icons.Material.Filled.AccountCircle" Title="Mein Profil" ShowHelp="false">
+    <SubtitleContent>
+        @if (!_mayWrite)
+        {
+            <span>Hier siehst du deine Stammdaten. Änderungen sind in deiner Rolle nicht möglich.</span>
+        }
+        else if (_isLeadership)
+        {
+            <span>Hier pflegst du deine Stammdaten und Einstellungen. Als Führungskraft greifen deine Änderungen <b>sofort</b>.</span>
+        }
+        else
+        {
+            <span>Hier pflegst du deine Stammdaten und Einstellungen. Änderungen an Namen und Bild gibt die Führung frei.</span>
+        }
+    </SubtitleContent>
+</PageHeader>
 
-    @* no help button: the hand-built title had none, and the desktop keeps its look *@
-    <PageHeader Icon="@Icons.Material.Filled.AccountCircle" Title="Mein Profil" ShowHelp="false">
-        <SubtitleContent>
-            @if (!_mayWrite)
+@if (_load)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_agent is null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+        Dein Konto konnte nicht geladen werden. Bitte melde dich neu an.
+    </MudAlert>
+}
+else
+{
+    <section class="noose-karte noose-karte-akzent noose-profilkopf mb-4">
+        <div class="noose-profilkopf-bild">
+            @if (AgentAvatar.Url(_agent.AvatarFileName) is { } bild)
             {
-                <span>Hier siehst du deine Stammdaten. Änderungen sind in deiner Rolle nicht möglich.</span>
-            }
-            else if (_isLeadership)
-            {
-                <span>Hier änderst du deine eigenen Stammdaten. Als Führungskraft greifen deine Änderungen <b>sofort</b>.</span>
+                <MudAvatar Rounded="true" Style="height:96px;width:96px;">
+                    <MudImage Src="@bild" Alt="Mein Profilbild" />
+                </MudAvatar>
             }
             else
             {
-                <span>Hier änderst du deine eigenen Stammdaten. Deine Änderungen müssen von der Führung <b>freigegeben</b> werden, bevor sie wirksam werden.</span>
+                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:96px;width:96px;font-size:2rem;">
+                    @AgentAvatar.Initials(_agent.Codename)
+                </MudAvatar>
             }
-        </SubtitleContent>
-    </PageHeader>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_agent is null)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-            Dein Konto konnte nicht geladen werden. Bitte melde dich neu an.
-        </MudAlert>
-    }
-    else
-    {
-        @if (_agent.NameChangeRequestedAt is not null)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4" Icon="@Icons.Material.Filled.HourglassTop">
-                Dein Antrag auf Stammdatenänderung wartet auf Freigabe durch die Führung
-                (eingereicht am @_agent.NameChangeRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")).
-                Beantragter Codename: <b>@_agent.PendingCodename</b>.
-                Du kannst die Eingaben unten anpassen und den Antrag erneut absenden.
-            </MudAlert>
-        }
-
-        @if (_agent.AvatarRequestedAt is not null)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4" Icon="@Icons.Material.Filled.HourglassTop">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                    <MudAvatar Rounded="true" Style="height:56px;width:56px;">
-                        <MudImage Src="@AgentAvatar.Url(_agent.PendingAvatarFileName)" Alt="Beantragtes Profilbild" />
-                    </MudAvatar>
-                    <span>
-                        Dein Profilbild wartet auf Freigabe durch die Führung
-                        (eingereicht am @_agent.AvatarRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")).
-                        Bis dahin bleibt dein bisheriges Bild sichtbar.
-                    </span>
-                </MudStack>
-            </MudAlert>
-        }
-
-        @* Centres the lone card when the performance column is absent. *@
-        <MudGrid Spacing="6" Justify="Justify.Center">
-
-            <MudItem xs="12" md="6">
-                <MudPaper Class="pa-6" Elevation="2" Style="height:100%;">
-                    <MudForm @ref="_form">
-                        <MudStack Spacing="3">
-                            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
-                                @if (AgentAvatar.Url(_agent.AvatarFileName) is { } bild)
-                                {
-                                    <MudAvatar Rounded="true" Style="height:120px;width:120px;">
-                                        <MudImage Src="@bild" Alt="Mein Profilbild" />
-                                    </MudAvatar>
-                                }
-                                else
-                                {
-                                    <MudAvatar Color="Color.Primary" Rounded="true" Style="height:120px;width:120px;font-size:2.5rem;">
-                                        @AgentAvatar.Initials(_agent.Codename)
-                                    </MudAvatar>
-                                }
-                                @if (_mayWrite)
-                                {
-                                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="flex-wrap" Justify="Justify.Center">
-                                        <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
-                                            <CustomContent>
-                                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                                                           StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_avatarBusy"
-                                                           OnClick="@context.OpenFilePickerAsync">
-                                                    Profilbild @(_agent.AvatarFileName is null ? "hochladen" : "ändern")
-                                                </MudButton>
-                                            </CustomContent>
-                                        </MudFileUpload>
-                                        @if (_agent.AvatarFileName is not null || _agent.PendingAvatarFileName is not null)
-                                        {
-                                            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
-                                                       StartIcon="@Icons.Material.Filled.Delete" Disabled="_avatarBusy"
-                                                       OnClick="AvatarRemoveAsync">Entfernen</MudButton>
-                                        }
-                                    </MudStack>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="text-align:center;">
-                                        JPG, PNG, WebP oder GIF, max. 2 MB.
-                                        @(_isLeadership ? "Als Führungskraft greift dein Bild sofort." : "Dein Bild wird erst nach Freigabe durch die Führung sichtbar.")
-                                    </MudText>
-                                }
-                            </MudStack>
-
-                            <MudAlert Severity="Severity.Normal" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Shield">
-                                @DivisionRules.RankName(_agent)
-                                @if (!string.IsNullOrWhiteSpace(_agent.DiscordUsername))
-                                {
-                                    <span class="mud-text-secondary"> · Discord: @_agent.DiscordUsername</span>
-                                }
-                            </MudAlert>
-
-                            @if (ServiceIdRules.IsHolder(_agent) && ServiceIdRules.MayPrint(_user, _agent.Id))
-                            {
-                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                                           StartIcon="@Icons.Material.Filled.Badge" Href="@($"/personal/{_agent.Id}/ausweis")"
-                                           Target="_blank">Dienstausweis drucken</MudButton>
-                            }
-
-                            @if (!_mayWrite)
-                            {
-                                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">
-                                    @(_isPartner ? "Als Partnerbehörde" : "In der Aufsichtsrolle") können Sie Ihre Stammdaten nur einsehen, nicht ändern.
-                                </MudAlert>
-                            }
-
-                            <MudTextField @bind-Value="_realName" Label="Klarname (echter Name)" Variant="Variant.Outlined"
-                                          AutoFocus="@_mayWrite" ReadOnly="@(!_mayWrite)"
-                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.VisibilityOff"
-                                          HelperText="Nur für die Führungsebene sichtbar – wird rangniedrigeren Nutzern nie angezeigt." />
-
-                            <MudTextField @bind-Value="_codename" Label="Codename (Deckname)" Variant="Variant.Outlined"
-                                          Required="true" RequiredError="Der Codename darf nicht leer sein." ReadOnly="@(!_mayWrite)"
-                                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge"
-                                          HelperText="Für alle Nutzer sichtbar – dein überall angezeigter Name." />
-
-                            <MudSelect T="string" @bind-Value="_badgeNumber" Label="Dienstnummer" Variant="Variant.Outlined"
-                                       ReadOnly="@(!_mayWrite)" Clearable="true"
-                                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Numbers"
-                                       HelperText="Für alle Nutzer sichtbar (optional). Freie römische Nummern I–XL.">
-                                <MudSelectItem T="string" Value="@(null as string)">— keine —</MudSelectItem>
-                                @foreach (var badgeNumber in _badgeNumberOptions)
-                                {
-                                    <MudSelectItem T="string" Value="@badgeNumber">@badgeNumber</MudSelectItem>
-                                }
-                            </MudSelect>
-
-                            @if (_mayWrite)
-                            {
-                                <FormActions Spacing="3">
-                                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                                               Disabled="_save" StartIcon="@(_isLeadership ? Icons.Material.Filled.Save : Icons.Material.Filled.Send)">
-                                        @(_isLeadership ? "Speichern" : "Zur Freigabe einreichen")
-                                    </MudButton>
-                                </FormActions>
-                            }
-                        </MudStack>
-                    </MudForm>
-                </MudPaper>
-            </MudItem>
-
-            @if (!_isPartner)
+        </div>
+        <div class="noose-profilkopf-text">
+            <div class="noose-profilkopf-name">@(string.IsNullOrWhiteSpace(_agent.Codename) ? "Unbenannter Agent" : _agent.Codename)</div>
+            @if (!string.IsNullOrWhiteSpace(_agent.RealName))
             {
-                <MudItem xs="12" md="6">
-                    <MudPaper Class="pa-6" Elevation="2" Style="height:100%;">
-                        <MudText Typo="Typo.h6" Class="mb-3">Meine Leistung</MudText>
-                        <MudStack Row="true" Class="flex-wrap mb-4" Spacing="3">
-                            <StatTile Icon="@Icons.Material.Filled.FolderOpen" Label="Akten" Value="@_stats.Records.ToString()" />
-                            <StatTile Icon="@Icons.Material.Filled.Description" Label="Doks" Value="@_stats.Docs.ToString()" />
-                            <StatTile Icon="@Icons.Material.Filled.Hub" Label="Verknüpfungen" Value="@_stats.Links.ToString()" />
-                            <StatTile Icon="@Icons.Material.Filled.Shield" Label="Einstufungen" Value="@_stats.Classifications.ToString()" />
-                            <StatTile Icon="@Icons.Material.Filled.Visibility" Label="Observationen" Value="@_stats.Observations.ToString()" />
-                            <StatTile Icon="@Icons.Material.Filled.TaskAlt" Label="Gelöste Vorgänge" Value="@_stats.SolvedCases.ToString()" />
-                        </MudStack>
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">Auszeichnungen</MudText>
-                        <MyDecorations User="_user" />
-                        <AgentBadgesPanel AgentId="@_agent.Id" />
-                    </MudPaper>
-                </MudItem>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@_agent.RealName</MudText>
             }
-
-            <MudItem xs="12">
-                <MudPaper Class="pa-6" Elevation="2">
-                    <TextSnippetsPanel User="_user" />
-                </MudPaper>
-            </MudItem>
-
-            <MudItem xs="12">
-                <MudPaper Class="pa-6" Elevation="2">
-                    <NotificationSettingsPanel User="_user" DirectMessagesBlockedAt="_agent?.DiscordDmBlockedAt" />
-                </MudPaper>
-            </MudItem>
-
-            @* only accounts that are counted at all: no demo, partner or read-only supervision *@
-            @if (UsageRules.IsCounted(_user))
+            <div class="noose-testkarte-angaben mt-2">
+                <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.MilitaryTech" Size="Size.Small" />@DivisionRules.RankName(_agent)</span>
+                @if (!string.IsNullOrWhiteSpace(_agent.BadgeNumber))
+                {
+                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.Numbers" Size="Size.Small" />Dienstnummer @_agent.BadgeNumber</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(_agent.DiscordUsername))
+                {
+                    <span class="noose-pille"><MudIcon Icon="@Icons.Custom.Brands.Discord" Size="Size.Small" />@_agent.DiscordUsername</span>
+                }
+                @if (_agent.NameChangeRequestedAt is not null || _agent.AvatarRequestedAt is not null)
+                {
+                    <span class="noose-pille noose-pille-warnung"><MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />Freigabe ausstehend</span>
+                }
+            </div>
+        </div>
+        <div class="noose-profilkopf-aktionen">
+            @if (_mayWrite)
             {
-                <MudItem xs="12">
-                    <MudPaper Class="pa-6" Elevation="2">
-                        <UsageStatsPanel User="_user" />
-                    </MudPaper>
-                </MudItem>
+                <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
+                    <CustomContent>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_avatarBusy"
+                                   OnClick="@context.OpenFilePickerAsync">
+                            Profilbild @(_agent.AvatarFileName is null ? "hochladen" : "ändern")
+                        </MudButton>
+                    </CustomContent>
+                </MudFileUpload>
+                @if (_agent.AvatarFileName is not null || _agent.PendingAvatarFileName is not null)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Delete" Disabled="_avatarBusy"
+                               OnClick="AvatarRemoveAsync">Bild entfernen</MudButton>
+                }
             }
-
-            @if (CalendarFeedRules.MayHold(_user))
+            @if (ServiceIdRules.IsHolder(_agent) && ServiceIdRules.MayPrint(_user, _agent.Id))
             {
-                <MudItem xs="12">
-                    <MudPaper Class="pa-6" Elevation="2">
-                        <CalendarFeedPanel User="_user" />
-                    </MudPaper>
-                </MudItem>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Badge" Href="@($"/personal/{_agent.Id}/ausweis")"
+                           Target="_blank">Dienstausweis drucken</MudButton>
             }
+        </div>
+    </section>
 
-            @* only accounts the roster can name at all: no partner, no supervision *@
-            @if (!_isPartner && !_user.IsTeamLead())
+    <RecordSectionRail>
+        <RecordSection Group="Ich" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Badge"
+                       Badge="@(_agent.NameChangeRequestedAt is not null || _agent.AvatarRequestedAt is not null ? 1 : null)">
+            <SectionHeader Icon="@Icons.Material.Filled.Badge" Title="Stammdaten" Class="mb-3" />
+            @if (_agent.NameChangeRequestedAt is not null)
             {
-                <MudItem xs="12">
-                    <MudPaper Class="pa-6" Elevation="2">
-                        <PublicRosterVisibilityPanel User="_user" />
-                    </MudPaper>
-                </MudItem>
+                <section class="noose-karte noose-karte-warnung mb-4" role="status">
+                    <MudText Typo="Typo.subtitle2">Antrag wartet auf Freigabe</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Eingereicht am @_agent.NameChangeRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr,
+                        beantragter Codename <b>@_agent.PendingCodename</b>. Du kannst die Eingaben anpassen und neu einreichen.
+                    </MudText>
+                </section>
             }
-
-            @if (_myRequests.Count > 0)
+            @if (_agent.AvatarRequestedAt is not null)
             {
-                <MudItem xs="12">
-                    <MudPaper Class="pa-6" Elevation="2">
-                        <MudText Typo="Typo.h6" Class="mb-1">Meine Hochstufungs-Anträge</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-                            Von dir gestellte Anträge auf die Einstufung „Gesichert staatsgefährdend“.
+                <section class="noose-karte noose-karte-warnung mb-4" role="status">
+                    <div class="d-flex align-center gap-3">
+                        <MudAvatar Rounded="true" Style="height:56px;width:56px;">
+                            <MudImage Src="@AgentAvatar.Url(_agent.PendingAvatarFileName)" Alt="Beantragtes Profilbild" />
+                        </MudAvatar>
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Neues Profilbild wartet auf Freigabe</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Eingereicht am @_agent.AvatarRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr.
+                                Bis dahin bleibt dein bisheriges Bild sichtbar.
+                            </MudText>
+                        </div>
+                    </div>
+                </section>
+            }
+            @if (!_mayWrite)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock" Class="mb-4">
+                    @(_isPartner ? "Als Partnerbehörde" : "In der Aufsichtsrolle") können Sie Ihre Stammdaten nur einsehen, nicht ändern.
+                </MudAlert>
+            }
+            <MudForm @ref="_form" Style="max-width:640px;">
+                <MudStack Spacing="3">
+                    <MudTextField @bind-Value="_codename" Label="Codename (Deckname)" Variant="Variant.Outlined"
+                                  Required="true" RequiredError="Der Codename darf nicht leer sein." ReadOnly="@(!_mayWrite)"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge"
+                                  HelperText="Für alle Nutzer sichtbar, dein überall angezeigter Name." />
+
+                    <MudTextField @bind-Value="_realName" Label="Klarname (echter Name)" Variant="Variant.Outlined"
+                                  ReadOnly="@(!_mayWrite)"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.VisibilityOff"
+                                  HelperText="Intern nur für Agents ab Special Agent sichtbar, öffentlich nur auf der Mitarbeiterliste, wenn du sie einschaltest." />
+
+                    <MudSelect T="string" @bind-Value="_badgeNumber" Label="Dienstnummer" Variant="Variant.Outlined"
+                               ReadOnly="@(!_mayWrite)" Clearable="true"
+                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Numbers"
+                               HelperText="Für alle Nutzer sichtbar (optional). Freie römische Nummern I bis XL.">
+                        <MudSelectItem T="string" Value="@(null as string)">— keine —</MudSelectItem>
+                        @foreach (var badgeNumber in _badgeNumberOptions)
+                        {
+                            <MudSelectItem T="string" Value="@badgeNumber">@badgeNumber</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    @if (_mayWrite)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Profilbild: JPG, PNG, WebP oder GIF, höchstens 2 MB.
+                            @(_isLeadership ? "Als Führungskraft greift dein Bild sofort." : "Dein Bild wird erst nach Freigabe durch die Führung sichtbar.")
                         </MudText>
-                        <MudStack Spacing="2">
-                            @foreach (var a in _myRequests)
+                        <FormActions Spacing="3">
+                            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                                       Disabled="_save" StartIcon="@(_isLeadership ? Icons.Material.Filled.Save : Icons.Material.Filled.Send)">
+                                @(_isLeadership ? "Speichern" : "Zur Freigabe einreichen")
+                            </MudButton>
+                        </FormActions>
+                    }
+                </MudStack>
+            </MudForm>
+        </RecordSection>
+
+        @if (!_isPartner)
+        {
+            <RecordSection Group="Ich" Slug="leistung" Label="Leistung und Ehrungen" Icon="@Icons.Material.Filled.EmojiEvents">
+                <SectionHeader Icon="@Icons.Material.Filled.Insights" Title="Meine Leistung" Class="mb-3" />
+                <dl class="noose-kennzahlen mb-2">
+                    <div><dt>Akten</dt><dd>@_stats.Records</dd></div>
+                    <div><dt>Doks</dt><dd>@_stats.Docs</dd></div>
+                    <div><dt>Verknüpfungen</dt><dd>@_stats.Links</dd></div>
+                    <div><dt>Einstufungen</dt><dd>@_stats.Classifications</dd></div>
+                    <div><dt>Observationen</dt><dd>@_stats.Observations</dd></div>
+                    <div><dt>Gelöste Vorgänge</dt><dd>@_stats.SolvedCases</dd></div>
+                </dl>
+                <div class="noose-unterkopf">Auszeichnungen</div>
+                <MyDecorations User="_user" />
+                <div class="noose-unterkopf">Abzeichen</div>
+                <AgentBadgesPanel AgentId="@_agent.Id" />
+            </RecordSection>
+        }
+
+        @if (_myRequests.Count > 0)
+        {
+            <RecordSection Group="Ich" Slug="antraege" Label="Hochstufungs-Anträge" Icon="@Icons.Material.Filled.Shield"
+                           Badge="@_myRequests.Count(r => r.Status == RequestStatus.Requested)">
+                <SectionHeader Icon="@Icons.Material.Filled.Shield" Title="Meine Hochstufungs-Anträge" Class="mb-1" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                    Von dir gestellte Anträge auf die Einstufung „Gesichert staatsgefährdend“.
+                </MudText>
+                <div class="noose-karte-stapel">
+                    @foreach (var a in _myRequests)
+                    {
+                        <article class="@($"noose-karte {RequestStripe(a.Status)}")">
+                            <div class="d-flex flex-wrap align-center gap-2">
+                                <span class="noose-testkarte-titel">@a.TargetDesignation</span>
+                                <MudSpacer />
+                                <MudChip T="string" Size="Size.Small" Color="@StatusColour(a.Status)" Variant="Variant.Outlined">@RequestStatusDisplay.Name(a.Status)</MudChip>
+                            </div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">gestellt am @a.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
+                            @if (!string.IsNullOrWhiteSpace(a.DecisionNote))
                             {
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
-                                    <MudChip T="string" Size="Size.Small" Color="@StatusColour(a.Status)" Variant="Variant.Filled">@RequestStatusDisplay.Name(a.Status)</MudChip>
-                                    <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@a.TargetDesignation</MudText>
-                                    <MudSpacer />
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                                </MudStack>
-                                @if (!string.IsNullOrWhiteSpace(a.DecisionNote))
-                                {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1">Notiz: <MentionDisplay Text="@a.DecisionNote" /></MudText>
-                                }
+                                <div class="noose-textblock mt-2"><MentionDisplay Text="@a.DecisionNote" /></div>
                             }
-                        </MudStack>
-                    </MudPaper>
-                </MudItem>
-            }
+                        </article>
+                    }
+                </div>
+            </RecordSection>
+        }
 
-        </MudGrid>
-    }
+        <RecordSection Group="Einstellungen" Slug="benachrichtigungen" Label="Benachrichtigungen" Icon="@Icons.Material.Filled.NotificationsActive">
+            <NotificationSettingsPanel User="_user" DirectMessagesBlockedAt="_agent?.DiscordDmBlockedAt" />
+        </RecordSection>
 
-</MudContainer>
+        <RecordSection Group="Einstellungen" Slug="textbausteine" Label="Textbausteine" Icon="@Icons.Material.Filled.ShortText">
+            <TextSnippetsPanel User="_user" />
+        </RecordSection>
+
+        @if (CalendarFeedRules.MayHold(_user))
+        {
+            <RecordSection Group="Einstellungen" Slug="kalender" Label="Kalender-Abo" Icon="@Icons.Material.Filled.EventAvailable">
+                <CalendarFeedPanel User="_user" />
+            </RecordSection>
+        }
+
+        @* roster-nameable only *@
+        @if (!_isPartner && !_user.IsTeamLead())
+        {
+            <RecordSection Group="Einstellungen" Slug="mitarbeiterliste" Label="Mitarbeiterliste" Icon="@Icons.Material.Filled.Groups">
+                <PublicRosterVisibilityPanel User="_user" />
+            </RecordSection>
+        }
+
+        @* counted accounts only *@
+        @if (UsageRules.IsCounted(_user))
+        {
+            <RecordSection Group="Einstellungen" Slug="nutzung" Label="Meine Nutzung" Icon="@Icons.Material.Filled.QueryStats">
+                <UsageStatsPanel User="_user" />
+            </RecordSection>
+        }
+    </RecordSectionRail>
+}
 
 @code {
     [CascadingParameter]
@@ -320,6 +317,14 @@
         }
         _load = false;
     }
+
+    private static string RequestStripe(RequestStatus status) => status switch
+    {
+        RequestStatus.Requested => "noose-karte-akzent",
+        RequestStatus.Approved => "noose-karte-erfolg",
+        RequestStatus.Rejected => "noose-karte-fehler",
+        _ => string.Empty,
+    };
 
     private static Color StatusColour(RequestStatus status) => status switch
     {

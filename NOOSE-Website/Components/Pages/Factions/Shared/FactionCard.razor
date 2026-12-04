@@ -1,104 +1,66 @@
-@* Below 960px the card shrinks to a compact head (noose-steckbrief-* in app.css, banner size in FactionCard.razor.css):
-   64px picture beside the name, the markers in one wrapping row, the counts, and the rest behind "Details". The
-   wrappers repeat MudStack's gap-3 column, so from 960px up the card renders as before. *@
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
+@* Faction record head: banner, name, markers, lead and freshness. *@
+<RecordHead Kind="Fraktionsakte" Title="@Faction.Name" CaseNumber="@Faction.CaseNumber" Subline="@Faction.Kind"
+            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+    <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
-            <div class="noose-steckbrief-bild" @onclick="OpenLightboxAsync" style="cursor:pointer;">
-                <MudImage Src="@RecordAvatar.Url(nameof(Faction), TitleImagePhotoId)" Alt="Titelbild"
-                          Height="120" ObjectFit="ObjectFit.Cover" Class="rounded" Style="width:100%;" />
-            </div>
+            <img src="@RecordAvatar.Url(nameof(Faction), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
+                 @onclick="OpenLightboxAsync" />
         }
         else
         {
-            <div class="noose-steckbrief-bild">
-                <div style="@BannerStyle()" class="rounded d-flex align-center justify-center fraktion-banner">
-                    <MudIcon Icon="@Icons.Material.Filled.Groups" Style="font-size:3rem;color:#fff;opacity:.85;" />
-                </div>
-            </div>
+            <span class="noose-aktenkopf-fahne" style="@BannerStyle()">
+                <MudIcon Icon="@Icons.Material.Filled.Groups" />
+            </span>
         }
-
-        <div class="noose-steckbrief-name">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-steckbrief-kennzeichen">
-                <MudText Typo="Typo.h5">@Faction.Name</MudText>
-                @if (Faction.IsClassified)
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(Faction.SecrecyLevel)" />
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DocumentClassificationDisplay.ChipLabel(Faction.SecrecyLevel)</MudChip>
-                }
-                @if (Faction.IsStateFaction)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.AccountBalance">Staatsfraktion</MudChip>
-                }
-                @if (Faction.IsBadFaction)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Dangerous">Badfrak</MudChip>
-                }
-            </MudStack>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Faction.CaseNumber</MudText>
-            @if (!string.IsNullOrWhiteSpace(Faction.Kind))
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Faction.Kind</MudText>
-            }
-        </div>
-        </div>
-
-        <MudStack Spacing="1" Class="noose-steckbrief-kennzeichen">
-            <ClassificationBadge Value="Faction.Classification" />
-            @if (!string.IsNullOrWhiteSpace(Faction.RecognitionColor))
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <div style="@($"width:18px;height:18px;border-radius:4px;background:{Faction.RecognitionColor};border:1px solid rgba(255,255,255,.3);")"></div>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@Faction.RecognitionColor</MudText>
-                </MudStack>
-            }
-        </MudStack>
-
-        <div class="@RestClass">
+    </Picture>
+    <TitleMarkers>
+        @if (Faction.IsClassified)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Faction.SecrecyLevel)">
+                @DocumentClassificationDisplay.ChipLabel(Faction.SecrecyLevel)
+            </MudChip>
+        }
+        @if (Faction.IsStateFaction)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.AccountBalance">Staatsfraktion</MudChip>
+        }
+        @if (Faction.IsBadFaction)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Dangerous">Badfrak</MudChip>
+        }
+    </TitleMarkers>
+    <Markers>
+        <ClassificationBadge Value="Faction.Classification" />
+        @if (!string.IsNullOrWhiteSpace(Faction.RecognitionColor))
+        {
+            <span class="noose-aktenkopf-zeile mud-text-secondary">
+                <span class="noose-farbfeld" style="@($"background:{Faction.RecognitionColor};")"></span>
+                @Faction.RecognitionColor
+            </span>
+        }
+    </Markers>
+    <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" />
-
-        <MudDivider />
-
-        <MudStack Spacing="1">
-            @* state factions and exempt records never go stale: forced Fresh wins *@
+        <RecordFact Label="Aktualität" Icon="@Icons.Material.Filled.Update">
+            @* state factions ageless *@
             <FactionRecencyPanel Faction="Faction" ForcedFresh="@(Faction.IsStateFaction || Faction.AgingDisabled)"
                                  HideDocs="@(User?.IsPartner() == true)" />
             <AuthorizeView Policy="@Policies.Leadership">
                 <MudSwitch T="bool" Value="Faction.AgingDisabled" ValueChanged="ToggleAgingAsync"
                            Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
             </AuthorizeView>
-        </MudStack>
-
+        </RecordFact>
         @if (Faction.EstimatedMemberCount is > 0)
         {
-            <div>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                    <MudText Typo="Typo.subtitle2">Erfassungsfortschritt</MudText>
-                    <MudText Typo="Typo.body2">@MemberCount / @Faction.EstimatedMemberCount</MudText>
-                </MudStack>
-                <MudProgressLinear Color="Color.Primary" Value="@Percent()" Class="mt-1" Rounded="true" Size="Size.Medium" />
-            </div>
+            <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
+                <span>@MemberCount von @Faction.EstimatedMemberCount Mitgliedern erfasst</span>
+                <MudProgressLinear Color="Color.Primary" Value="@Percent()" Rounded="true" Size="Size.Medium" />
+            </RecordFact>
         }
-        </div>
-
-        <MudStack Row="true" Spacing="4" Class="flex-wrap">
-            @foreach (var (value, label) in Metrics())
-            {
-                <MudStack Spacing="0" AlignItems="AlignItems.Center">
-                    <MudText Typo="Typo.h6">@value</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@label</MudText>
-                </MudStack>
-            }
-        </MudStack>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                   EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
-            @(_details ? "Weniger" : "Details")
-        </MudButton>
-    </MudStack>
-</MudPaper>
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public Faction Faction { get; set; } = default!;
@@ -111,14 +73,14 @@
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Record toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Line under the head, e.g. tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
     [Inject] private IRecencyService Recency { get; set; } = default!;
 
-    // below 960px the lead, freshness and progress lines start folded; the class does nothing from 960px up
-    private bool _details;
-
-    private string RestClass => _details
-        ? "d-flex flex-column gap-3 noose-steckbrief-rest"
-        : "d-flex flex-column gap-3 noose-steckbrief-rest noose-steckbrief-zu";
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
 
@@ -159,13 +121,13 @@
     private string BannerStyle()
     {
         var colour = string.IsNullOrWhiteSpace(Faction.RecognitionColor) ? "var(--mud-palette-primary)" : Faction.RecognitionColor;
-        return $"height:120px;width:100%;background:{colour};";
+        return $"background:{colour};";
     }
 
-    private IEnumerable<(int Value, string Label)> Metrics()
-    {
-        yield return (MemberCount, "Mitglieder");
-        yield return (Faction.Ranks.Count, "Ränge");
-        yield return (Faction.WeaponStock.Count + Faction.Inventory.Count, "Bestände");
-    }
+    private IReadOnlyList<(int Value, string Label)> Metrics() =>
+    [
+        (MemberCount, "Mitglieder"),
+        (Faction.Ranks.Count, "Ränge"),
+        (Faction.WeaponStock.Count + Faction.Inventory.Count, "Bestände"),
+    ];
 }

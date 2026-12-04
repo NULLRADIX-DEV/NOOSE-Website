@@ -94,6 +94,11 @@ public static class MergedPageSections
 
     public static readonly string[] KiAssistant = ["chat", "kontingent"];
 
+    public static readonly string[] Profile =
+    [
+        "stammdaten", "leistung", "antraege", "benachrichtigungen", "textbausteine", "kalender", "mitarbeiterliste", "nutzung",
+    ];
+
     /// <summary>Section slugs of a fixed rail page, keyed by its route.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> ByRoute =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -119,5 +124,6 @@ public static class MergedPageSections
             ["/anordnungen"] = Warrants,
             ["/hinweise"] = Tips,
             ["/ki-assistent"] = KiAssistant,
+            ["/profil"] = Profile,
         };
 }

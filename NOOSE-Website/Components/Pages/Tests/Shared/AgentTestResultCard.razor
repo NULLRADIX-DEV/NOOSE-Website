@@ -1,32 +1,52 @@
 @* An agent's own graded result: points, percent and verdict. Never which question was wrong, never the key. *@
 
-<MudPaper Elevation="2" Class="pa-4">
-    <MudStack Spacing="2">
-        <MudText Typo="Typo.h6">Ergebnis</MudText>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Scoreboard">
-                @Result.Points von @Result.MaxPoints Punkten (@Result.Percent %)
-            </MudChip>
+<section class="@($"noose-karte {Stripe}")">
+    <SectionHeader Title="Ergebnis" Icon="@Icons.Material.Filled.Scoreboard">
+        <Actions>
             @if (Result.Passed is true)
             {
-                <MudChip T="string" Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle">Bestanden</MudChip>
+                <span class="noose-pille noose-pille-erfolg"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />Bestanden</span>
             }
             else if (Result.Passed is false)
             {
-                <MudChip T="string" Color="Color.Error" Icon="@Icons.Material.Filled.Cancel">Nicht bestanden</MudChip>
+                <span class="noose-pille noose-pille-fehler"><MudIcon Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" />Nicht bestanden</span>
             }
-        </MudStack>
+        </Actions>
+    </SectionHeader>
+
+    <div class="d-flex flex-wrap align-end gap-4 mb-3">
+        <div>
+            <div class="noose-ergebnis-zahl">@Result.Percent %</div>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@Result.Points von @Result.MaxPoints Punkten</MudText>
+        </div>
+    </div>
+
+    <div class="noose-ergebnis-balken mb-2" role="img"
+         aria-label="@($"{Result.Percent} Prozent{(Result.PassPercent is int t ? $", Grenze {t} Prozent" : "")}")">
+        <span style="@($"width:{Math.Clamp(Result.Percent, 0, 100)}%")"></span>
         @if (Result.PassPercent is int threshold)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Bestehensgrenze: @threshold %.</MudText>
+            <i style="@($"left:{Math.Clamp(threshold, 0, 100)}%")"></i>
         }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Korrigiert am @Result.GradedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm").
-            Bei Fragen zum Ergebnis wende dich an die Administration Division oder die Führung.
-        </MudText>
-    </MudStack>
-</MudPaper>
+    </div>
+    @if (Result.PassPercent is int limit)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Bestehensgrenze: @limit %</MudText>
+    }
+
+    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+        Korrigiert am @Result.GradedAt.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr.
+        Bei Fragen zum Ergebnis wende dich an die Administration Division oder die Führung.
+    </MudText>
+</section>
 
 @code {
     [Parameter, EditorRequired] public AgentTestResult Result { get; set; } = default!;
+
+    private string Stripe => Result.Passed switch
+    {
+        true => "noose-karte-erfolg",
+        false => "noose-karte-fehler",
+        _ => "noose-karte-akzent",
+    };
 }

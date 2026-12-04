@@ -60,274 +60,248 @@ else
         </MudAlert>
     }
 
-    @* Record toolbar. From 960px up every action stands in the row as before; below 960px only Back, the compromise
-       flag and Bearbeiten stay, the rest (noose-schmal-aus, d-contents: no box of its own) sits in the ⋮ menu, each
-       entry behind the same check as its button. Kept hand-built rather than a PageHeader: the header's h4 title,
-       help button and spacing would change the desktop look of this row. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/personen" aria-label="Zurück" />
-        <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" />
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/personen/{_person.Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-            <DossierExportButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                <JobCreateButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_person)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
-            </AuthorizeView>
-        </div>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="@($"/personen/{_person.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-        </AuthorizeView>
-        <div class="d-contents noose-schmal-aus">
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                @if (!_person.IsArchived)
+    <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync"
+                  Footer="@(_isPartner ? null : Tags)">
+        <Actions>
+            <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" />
+            <div class="d-contents noose-schmal-aus">
+                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
+                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
+                                   Href="@($"/personen/{_person.Id}/druck")" Target="_blank"
+                                   aria-label="Druckansicht öffnen" />
+                </MudTooltip>
+                <DossierExportButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                @if (!_isPartner)
                 {
-                    <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                               OnClick="ArchiveAsync">Archivieren</MudButton>
+                    <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+                    <JobCreateButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_person)" />
                 }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </AuthorizeView>
-        </div>
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/personen/{_person.Id}/druck")" Target="_blank">Druckansicht öffnen</MudMenuItem>
-            <DossierExportButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                <JobCreateButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_person)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-            </AuthorizeView>
-            @* the destructive entries last, behind a line *@
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                @if (!_person.IsArchived)
-                {
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership">
-                @if (_person.IsArchived)
-                {
-                    <MudDivider Class="my-1" />
-                }
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </AuthorizeView>
-        </HeaderMenu>
-    </MudStack>
-
-    @if (!_isPartner)
-    {
-        <MudPaper Class="pa-2 mb-4" Elevation="1">
-            <TagChips EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-        </MudPaper>
-    }
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <div class="akte-steckkarte">
-                <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync" />
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                </AuthorizeView>
             </div>
-        </MudItem>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/personen/{_person.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
+            <div class="d-contents noose-schmal-aus">
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_person.IsArchived)
+                    {
+                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
+                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                </AuthorizeView>
+            </div>
+            <HeaderMenu>
+                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/personen/{_person.Id}/druck")" Target="_blank">Druckansicht öffnen</MudMenuItem>
+                <DossierExportButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_person)" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
+                </AuthorizeView>
+                @* destructive last *@
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_person.IsArchived)
+                    {
+                        <MudDivider Class="my-1" />
+                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    @if (_person.IsArchived)
+                    {
+                        <MudDivider Class="my-1" />
+                    }
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                </AuthorizeView>
+            </HeaderMenu>
+        </Actions>
+    </IdentityCard>
 
-        <MudItem xs="12" md="8" lg="9">
-            @if (_renderTabs.Count == 0)
+    @if (_renderTabs.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
+        </MudAlert>
+    }
+    else
+    {
+    @if (TabOn("historie"))
+    {
+        <SinceLastVisitBar EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Since="_since" />
+    }
+    <RecordSectionRail>
+        @if (TabOn("steckbrief"))
+        {
+        <RecordSection Group="Akte" Slug="steckbrief" Label="Steckbrief" Icon="@Icons.Material.Filled.ContactPage">
+            @{
+                var hasProfile = !string.IsNullOrWhiteSpace(_person.Description)
+                    || _person.Aliases.Count > 0 || _person.PhoneNumbers.Count > 0
+                    || _person.Vehicles.Count > 0 || _person.Weapons.Count > 0 || _person.Locations.Count > 0;
+            }
+            @if (!hasProfile)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-                </MudAlert>
+                <EmptyState Icon="@Icons.Material.Filled.ContactPage" Title="Noch keine Steckbrief-Daten erfasst." />
             }
             else
             {
-            @if (TabOn("historie"))
+                <div class="noose-karte-stapel">
+                    @if (!string.IsNullOrWhiteSpace(_person.Description))
+                    {
+                        <RecordTextBlock Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_person.Description" />
+                    }
+                    <div class="noose-profilraster">
+                        <ProfileList Title="Aliasse" Icon="@Icons.Material.Filled.Badge" Values="AliasTexts()" />
+                        <ProfileList Title="Telefonnummern" Icon="@Icons.Material.Filled.Phone" Values="PhoneTexts()" />
+                        <ProfileList Title="Fahrzeuge" Icon="@Icons.Material.Filled.DirectionsCar" Values="VehicleTexts()" />
+                        <ProfileList Title="Waffen" Icon="@Icons.Material.Filled.GpsFixed" Values="WeaponsTexts()" />
+                        <ProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Values="LocationTexts()" />
+                    </div>
+                </div>
+            }
+        </RecordSection>
+        }
+        @if (TabOn("doks"))
+        {
+        <RecordSection Group="Ermittlung" Slug="doks" Label="Doks" Icon="@Icons.Material.Filled.Description">
+            <DocPanel PersonId="@_person.Id" User="_user" PersonChanged="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("ueberwachung"))
+        {
+        <RecordSection Group="Ermittlung" Slug="ueberwachung" Label="Überwachung" Icon="@Icons.Material.Filled.Visibility">
+            <ObservationPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Ermittlung" Slug="entfuehrungen" Label="Verübte Entführungen" Icon="@Icons.Material.Filled.PersonOff">
+            <AbductionsPanel PerpetratorType="@nameof(Person)" PerpetratorId="@_person.Id" />
+        </RecordSection>
+        <RecordSection Group="Akte" Slug="asservate" Label="Asservate" Icon="@Icons.Material.Filled.Inventory2">
+            <EvidenceOwnerPanel OwnerType="@nameof(Person)" OwnerId="@_person.Id" />
+        </RecordSection>
+        @* never partner-visible *@
+        <RecordSection Group="Akte" Slug="oeffentlich" Label="Öffentliche Fahndung" Icon="@Icons.Material.Filled.Public">
+            <PublicWantedPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        <RecordSection Group="Akte" Slug="sachfahndung" Label="Sachfahndung" Icon="@Icons.Material.Filled.DirectionsCar">
+            <PublicItemNoticePanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        @* internal only *@
+        <RecordSection Group="Ermittlung" Slug="hinweisgeber" Label="Hinweisgeber" Icon="@Icons.Material.Filled.TipsAndUpdates">
+            <TipHistoryPanel PersonId="@_person.Id" User="_user" />
+        </RecordSection>
+        @* never released *@
+        <RecordSection Group="Ermittlung" Slug="anordnungen" Label="Anordnungen" Icon="@Icons.Material.Filled.Approval">
+            <WarrantsPanel PersonId="@_person.Id" User="_user" />
+        </RecordSection>
+        @* internal only *@
+        <RecordSection Group="Ermittlung" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
+            <PersonInvestigationsPanel PersonId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("einstufung"))
+        {
+        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
+            <MudStack Spacing="3">
+                <ClassificationPanel Current="_person.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
+                                 EntityType="@nameof(Person)" EntityId="@_person.Id" TargetDesignation="@($"{_person.Name} ({_person.CaseNumber})")" />
+                <WantedPanel PersonId="@_person.Id" IsWanted="_person.IsWanted" WantedReason="@_person.WantedReason" User="_user" Changed="NewLoadAsync" />
+            </MudStack>
+        </RecordSection>
+        }
+        @if (TabOn("gefaehrdung"))
+        {
+        <RecordSection Group="Akte" Slug="gefaehrdung" Label="Gefährdung" Icon="@Icons.Material.Filled.Warning">
+            @if (LifeStatusLogic.IsDeadWindow(_person.LifeStatus, _person.DeadUntil, DateTime.UtcNow)
+                 && LifeStatusLogic.RemainingMinutes(_person.DeadUntil, DateTime.UtcNow) is { } restMin)
             {
-                <SinceLastVisitBar EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Since="_since" />
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Aktuell „Tot" (temporär) – Respawn in ca. @restMin&nbsp;Min. Der Score wertet den Tod statusneutral.
+                </MudAlert>
             }
-            <RecordSectionRail>
-                @if (TabOn("steckbrief"))
-                {
-                <RecordSection Group="Akte" Slug="steckbrief" Label="Steckbrief" Icon="@Icons.Material.Filled.ContactPage">
-                    @{
-                        var hasProfile = !string.IsNullOrWhiteSpace(_person.Description)
-                            || _person.Aliases.Count > 0 || _person.PhoneNumbers.Count > 0
-                            || _person.Vehicles.Count > 0 || _person.Weapons.Count > 0 || _person.Locations.Count > 0;
-                    }
-                    @if (!hasProfile)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Steckbrief-Daten erfasst.</MudText>
-                    }
-                    else
-                    {
-                        <MudStack Spacing="3">
-                            @if (!string.IsNullOrWhiteSpace(_person.Description))
-                            {
-                                <div>
-                                    <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_person.Description" /></MudText>
-                                </div>
-                            }
-                            <MudStack Spacing="2">
-                                <ProfileList Title="Aliases" Values="AliasTexts()" />
-                                <ProfileList Title="PhoneNumbers" Values="PhoneTexts()" />
-                                <ProfileList Title="Vehicles" Values="VehicleTexts()" />
-                                <ProfileList Title="Weapons" Values="WeaponsTexts()" />
-                                <ProfileList Title="Bekannte Orte" Values="LocationTexts()" />
-                            </MudStack>
-                        </MudStack>
-                    }
-                </RecordSection>
-                }
-                @if (TabOn("doks"))
-                {
-                <RecordSection Group="Ermittlung" Slug="doks" Label="Doks" Icon="@Icons.Material.Filled.Description">
-                    <DocPanel PersonId="@_person.Id" User="_user" PersonChanged="NewLoadAsync" />
-                </RecordSection>
-                }
-                @if (TabOn("ueberwachung"))
-                {
-                <RecordSection Group="Ermittlung" Slug="ueberwachung" Label="Überwachung" Icon="@Icons.Material.Filled.Visibility">
-                    <ObservationPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
-                }
-                @if (!_isPartner)
-                {
-                <RecordSection Group="Ermittlung" Slug="entfuehrungen" Label="Verübte Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-                    <AbductionsPanel PerpetratorType="@nameof(Person)" PerpetratorId="@_person.Id" />
-                </RecordSection>
-                <RecordSection Group="Akte" Slug="asservate" Label="Asservate" Icon="@Icons.Material.Filled.Inventory2">
-                    <EvidenceOwnerPanel OwnerType="@nameof(Person)" OwnerId="@_person.Id" />
-                </RecordSection>
-                @* both slugs stay outside "einstufung" and out of _tabs/PartnerTabCatalog: that catalog lists the
-                   einstufung slug, so anything in it reaches a released partner — and what NOOSE is preparing to
-                   publish is not partner business. Split in two, because one section held both editors *@
-                <RecordSection Group="Akte" Slug="oeffentlich" Label="Öffentliche Fahndung" Icon="@Icons.Material.Filled.Public">
-                    <PublicWantedPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
-                <RecordSection Group="Akte" Slug="sachfahndung" Label="Sachfahndung" Icon="@Icons.Material.Filled.DirectionsCar">
-                    <PublicItemNoticePanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
-                @* internal only for the same reason: who reported to the agency is not partner business, and the
-                   slug stays out of _tabs and PartnerTabCatalog *@
-                <RecordSection Group="Ermittlung" Slug="hinweisgeber" Label="Hinweisgeber" Icon="@Icons.Material.Filled.TipsAndUpdates">
-                    <TipHistoryPanel PersonId="@_person.Id" User="_user" />
-                </RecordSection>
-                @* internal only and outside _tabs/PartnerTabCatalog: a warrant is never released to a partner *@
-                <RecordSection Group="Ermittlung" Slug="anordnungen" Label="Anordnungen" Icon="@Icons.Material.Filled.Approval">
-                    <WarrantsPanel PersonId="@_person.Id" User="_user" />
-                </RecordSection>
-                @* internal only and outside _tabs/PartnerTabCatalog: lists only investigations the viewer takes part in *@
-                <RecordSection Group="Ermittlung" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
-                    <PersonInvestigationsPanel PersonId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("einstufung"))
-                {
-                <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-                    <MudStack Spacing="3">
-                        <ClassificationPanel Current="_person.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                                         EntityType="@nameof(Person)" EntityId="@_person.Id" TargetDesignation="@($"{_person.Name} ({_person.CaseNumber})")" />
-                        <WantedPanel PersonId="@_person.Id" IsWanted="_person.IsWanted" WantedReason="@_person.WantedReason" User="_user" Changed="NewLoadAsync" />
-                    </MudStack>
-                </RecordSection>
-                }
-                @if (TabOn("gefaehrdung"))
-                {
-                <RecordSection Group="Akte" Slug="gefaehrdung" Label="Gefährdung" Icon="@Icons.Material.Filled.Warning">
-                    @if (LifeStatusLogic.IsDeadWindow(_person.LifeStatus, _person.DeadUntil, DateTime.UtcNow)
-                         && LifeStatusLogic.RemainingMinutes(_person.DeadUntil, DateTime.UtcNow) is { } restMin)
-                    {
-                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                            Aktuell „Tot" (temporär) – Respawn in ca. @restMin&nbsp;Min. Der Score wertet den Tod statusneutral.
-                        </MudAlert>
-                    }
-                    <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
-                                      DetailJson="@_person.ThreatDetailJson" />
-                    <MudDivider Class="my-4" />
-                    <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                </RecordSection>
-                }
-                @if (TabOn("fotos"))
-                {
-                <RecordSection Group="Anhänge" Slug="fotos" Label="Fotos" Icon="@Icons.Material.Filled.PhotoLibrary">
-                    <PhotoGallery PersonId="@_person.Id" Photos="_person.Photos" User="_user" Changed="NewLoadAsync" />
-                </RecordSection>
-                }
-                @if (TabOn("quellen"))
-                {
-                <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                    <SourcesPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("wiedervorlagen"))
-                {
-                <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-                    <FollowupPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("verknuepfungen"))
-                {
-                <RecordSection Group="Ermittlung" Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.AccountTree">
-                    <LinkPanel PersonId="@_person.Id" User="_user" />
-                    @* Link suggestions reveal other records: internal only. *@
-                    @if (!_isPartner)
-                    {
-                        <MudDivider Class="my-4" />
-                        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                    }
-                </RecordSection>
-                }
-                @if (TabOn("zugehoerigkeit"))
-                {
-                <RecordSection Group="Ermittlung" Slug="zugehoerigkeit" Label="Zugehörigkeit" Icon="@Icons.Material.Filled.Groups">
-                    <AffiliationsPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_historyKey" />
-                    <PersonDrugRoutesPanel PersonId="@_person.Id" User="_user" @key="@($"drogenrouten-{_historyKey}")" />
-                </RecordSection>
-                }
-                @if (TabOn("kommentare"))
-                {
-                <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
-                    <CommentPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("zusatzfelder"))
-                {
-                <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-                    <CustomFieldsPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-                @* Timeline filters cross-refs for partners. *@
-                @if (TabOn("historie"))
-                {
-                <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" NewSince="_since" @key="_historyKey" />
-                </RecordSection>
-                }
-                @if (!_isPartner)
-                {
-                <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
-                    <KiBriefPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
-                </RecordSection>
-                }
-            </RecordSectionRail>
+            <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
+                              DetailJson="@_person.ThreatDetailJson" />
+            <MudDivider Class="my-4" />
+            <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@_person.Id" />
+        </RecordSection>
+        }
+        @if (TabOn("fotos"))
+        {
+        <RecordSection Group="Anhänge" Slug="fotos" Label="Fotos" Icon="@Icons.Material.Filled.PhotoLibrary">
+            <PhotoGallery PersonId="@_person.Id" Photos="_person.Photos" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("quellen"))
+        {
+        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
+            <SourcesPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("wiedervorlagen"))
+        {
+        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
+            <FollowupPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("verknuepfungen"))
+        {
+        <RecordSection Group="Ermittlung" Slug="verknuepfungen" Label="Verknüpfungen" Icon="@Icons.Material.Filled.AccountTree">
+            <LinkPanel PersonId="@_person.Id" User="_user" />
+            @* internal only *@
+            @if (!_isPartner)
+            {
+                <MudDivider Class="my-4" />
+                <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
             }
-        </MudItem>
-    </MudGrid>
+        </RecordSection>
+        }
+        @if (TabOn("zugehoerigkeit"))
+        {
+        <RecordSection Group="Ermittlung" Slug="zugehoerigkeit" Label="Zugehörigkeit" Icon="@Icons.Material.Filled.Groups">
+            <AffiliationsPanel PersonId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_historyKey" />
+            <PersonDrugRoutesPanel PersonId="@_person.Id" User="_user" @key="@($"drogenrouten-{_historyKey}")" />
+        </RecordSection>
+        }
+        @if (TabOn("kommentare"))
+        {
+        <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+            <CommentPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("zusatzfelder"))
+        {
+        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
+            <CustomFieldsPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+        @* partner-filtered timeline *@
+        @if (TabOn("historie"))
+        {
+        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
+            <TimelinePanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" NewSince="_since" @key="_historyKey" />
+        </RecordSection>
+        }
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
+            <KiBriefPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+        </RecordSection>
+        }
+    </RecordSectionRail>
+    }
 }
 
 @code {
@@ -346,6 +320,8 @@ else
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
     private PublicWantedBanner? _publicBanner;
+
+    private RenderFragment Tags => @<TagChips EntityType="@nameof(Person)" EntityId="@_person!.Id" User="_user" />;
 
     // Slugs of every section on this page; the rail owns which one is active.
     private static readonly string[] _tabs =

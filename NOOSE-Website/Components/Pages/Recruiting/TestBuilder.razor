@@ -120,7 +120,7 @@ else
                     <MudTextField @bind-Value="_test.Title" @bind-Value:after="MarkDirty" Immediate="true" Label="Titel" ReadOnly="@(!_canWrite)"
                                   Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="200" />
                     <MudTextField @bind-Value="_test.Description" @bind-Value:after="MarkDirty" Immediate="true" Label="Beschreibung" ReadOnly="@(!_canWrite)"
-                                  HelperText="Sieht, wer den Test ablegt." Variant="Variant.Outlined" Lines="2" AutoGrow="true" MaxLines="6" />
+                                  HelperText="Sieht, wer den Test ablegt." Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="6" />
                     <MudSelect T="TestUsage" @bind-Value="_test.Usage" @bind-Value:after="MarkDirty" Label="Verwendung" ReadOnly="@(!_canWrite)"
                                Variant="Variant.Outlined" Margin="Margin.Dense">
                         @foreach (var u in TestUsageDisplay.All)
