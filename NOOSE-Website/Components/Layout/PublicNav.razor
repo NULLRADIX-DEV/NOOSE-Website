@@ -59,55 +59,15 @@
     </nav>
 </details>
 
-<nav class="noose-mobil-aus oeffentlich-leiste" aria-label="Bereiche">
-    @foreach (var group in Groups())
-    {
-        <div class="@(group.Tabs.Any(t => IsActive(t.Href)) ? "oeffentlich-gruppe ist-aktiv" : "oeffentlich-gruppe")">
-            <span class="oeffentlich-gruppe-titel">@(group.Title ?? "FIB")</span>
-            <div class="oeffentlich-gruppe-knoepfe">
-                @foreach (var tab in group.Tabs)
-                {
-                    var active = IsActive(tab.Href);
-                    <MudButton Href="@tab.Href"
-                               Variant="@(active ? Variant.Filled : Variant.Text)"
-                               Color="@(active ? Color.Primary : Color.Default)"
-                               StartIcon="@tab.Icon"
-                               Size="Size.Small">
-                        @tab.Label
-                    </MudButton>
-                }
-            </div>
-        </div>
-    }
-
-    @* the personal row is never rendered for an anonymous visitor: these routes are private and carry no switch *@
-    <AuthorizeView>
-        <Authorized Context="authCtx">
-            @{
-                var mine = CitizenNav.For(authCtx.User);
-            }
-            @if (mine.Count > 0)
-            {
-                <div class="@(mine.Any(e => IsActive(e.Href)) ? "oeffentlich-gruppe oeffentlich-gruppe-mein ist-aktiv" : "oeffentlich-gruppe oeffentlich-gruppe-mein")">
-                    <span class="oeffentlich-gruppe-titel">Mein Bereich</span>
-                    <div class="oeffentlich-gruppe-knoepfe">
-                        @foreach (var entry in mine)
-                        {
-                            var active = IsActive(entry.Href);
-                            <MudButton Href="@entry.Href"
-                                       Variant="@(active ? Variant.Filled : Variant.Text)"
-                                       Color="@(active ? Color.Secondary : Color.Default)"
-                                       StartIcon="@entry.Icon"
-                                       Size="Size.Small">
-                                @entry.Label
-                            </MudButton>
-                        }
-                    </div>
-                </div>
-            }
-        </Authorized>
-    </AuthorizeView>
-</nav>
+@* mine needs login *@
+<AuthorizeView>
+    <Authorized Context="authCtx">
+        @Bar(CitizenNav.For(authCtx.User))
+    </Authorized>
+    <NotAuthorized>
+        @Bar([])
+    </NotAuthorized>
+</AuthorizeView>
 
 @code {
     // Start is not a module: it has no switch, so it carries a group of its own and always renders first.
@@ -159,6 +119,77 @@
     private IEnumerable<TabGroup> Groups()
         => _tabs.GroupBy(t => t.Group).Select(g => new TabGroup(
             g.Key == StartGroup ? null : PublicModuleGroupDisplay.Name((PublicModuleGroup)g.Key), g.ToList()));
+
+    /// <summary>Desktop bar; with a personal group the last public group moves down beside it.</summary>
+    private RenderFragment Bar(IReadOnlyList<CitizenNavEntry> mine) => __builder =>
+    {
+        var groups = Groups().ToList();
+        var split = mine.Count > 0 && groups.Count > 1;
+        <nav class="noose-mobil-aus oeffentlich-leiste" aria-label="Bereiche">
+            <div class="oeffentlich-zeile">
+                @foreach (var group in split ? groups[..^1] : groups)
+                {
+                    @Group(group)
+                }
+                @if (!split && mine.Count > 0)
+                {
+                    @Mine(mine)
+                }
+            </div>
+            @if (split)
+            {
+                <div class="oeffentlich-zeile">
+                    @Group(groups[^1])
+                    @Mine(mine)
+                </div>
+            }
+        </nav>
+    };
+
+    // weight by size
+    private static string Grow(int tabs) => $"flex-grow: {tabs};";
+
+    private RenderFragment Group(TabGroup group) => __builder =>
+    {
+        <div class="@(group.Tabs.Any(t => IsActive(t.Href)) ? "oeffentlich-gruppe ist-aktiv" : "oeffentlich-gruppe")"
+             style="@Grow(group.Tabs.Count)">
+            <span class="oeffentlich-gruppe-titel">@(group.Title ?? "FIB")</span>
+            <div class="oeffentlich-gruppe-knoepfe">
+                @foreach (var tab in group.Tabs)
+                {
+                    var active = IsActive(tab.Href);
+                    <MudButton Href="@tab.Href"
+                               Variant="@(active ? Variant.Filled : Variant.Text)"
+                               Color="@(active ? Color.Primary : Color.Default)"
+                               StartIcon="@tab.Icon"
+                               Size="Size.Small">
+                        @tab.Label
+                    </MudButton>
+                }
+            </div>
+        </div>
+    };
+
+    private RenderFragment Mine(IReadOnlyList<CitizenNavEntry> mine) => __builder =>
+    {
+        <div class="@(mine.Any(e => IsActive(e.Href)) ? "oeffentlich-gruppe ist-aktiv" : "oeffentlich-gruppe")"
+             style="@Grow(mine.Count)">
+            <span class="oeffentlich-gruppe-titel">Mein Bereich</span>
+            <div class="oeffentlich-gruppe-knoepfe">
+                @foreach (var entry in mine)
+                {
+                    var active = IsActive(entry.Href);
+                    <MudButton Href="@entry.Href"
+                               Variant="@(active ? Variant.Filled : Variant.Text)"
+                               Color="@(active ? Color.Secondary : Color.Default)"
+                               StartIcon="@entry.Icon"
+                               Size="Size.Small">
+                        @entry.Label
+                    </MudButton>
+                }
+            </div>
+        </div>
+    };
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
