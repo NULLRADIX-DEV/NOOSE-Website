@@ -19,9 +19,10 @@ else if (_draft is null)
 {
     <MudPaper Class="pa-6" Elevation="1">
         <MudFileUpload T="IBrowserFile" Accept=".xlsx" FilesChanged="UploadAsync" MaximumFileCount="1">
-            <ActivatorContent>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile" Disabled="_busy">Excel-Datei wählen (.xlsx, höchstens 5 MB)</MudButton>
-            </ActivatorContent>
+            <CustomContent>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile" Disabled="_busy"
+                           OnClick="@context.OpenFilePickerAsync">Excel-Datei wählen (.xlsx, höchstens 5 MB)</MudButton>
+            </CustomContent>
         </MudFileUpload>
         @if (_busy)
         {

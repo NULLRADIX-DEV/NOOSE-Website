@@ -1,4 +1,4 @@
-﻿@page "/bewerbungen/{Id}"
+@page "/bewerbungen/{Id}"
 @attribute [Authorize(Policy = Policies.HrbOrLeadership)]
 @inject IBewerbungService BewerbungService
 @inject BewerbungBroadcaster Broadcaster
@@ -19,127 +19,260 @@ else if (_b is null)
 }
 else
 {
-    <MudButton Href="/bewerbungen" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-2">Übersicht</MudButton>
+    <PageHeader Icon="@Icons.Material.Filled.AssignmentInd" Title="@_b.Name" BackHref="/bewerbungen" BackText="Übersicht">
+        <SubtitleContent>
+            Aktenzeichen @_b.CaseNumber · eingereicht @_b.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+        </SubtitleContent>
+        <Actions>
+            <MudChip T="string" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@(_b.Kind == BewerbungKind.Muendlich ? Icons.Material.Filled.RecordVoiceOver : Icons.Material.Filled.EditNote)">
+                @BewerbungKindDisplay.Name(_b.Kind)
+            </MudChip>
+            <MudChip T="string" Color="BewerbungStatusDisplay.ChipColor(_b.Status)" Variant="Variant.Filled" Class="ma-0">
+                @BewerbungStatusDisplay.Name(_b.Status)
+            </MudChip>
+        </Actions>
+    </PageHeader>
 
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-4">
-        <MudStack Spacing="0">
-            <MudText Typo="Typo.h4">@_b.Name</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Aktenzeichen @_b.CaseNumber · eingereicht @_b.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
-        </MudStack>
-        <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
-            @if (_b.Kind == BewerbungKind.Muendlich)
-            {
-                <MudChip T="string" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.RecordVoiceOver">Mündlich</MudChip>
-            }
-            <MudChip T="string" Color="BewerbungStatusDisplay.ChipColor(_b.Status)" Variant="Variant.Filled">@BewerbungStatusDisplay.Name(_b.Status)</MudChip>
-        </MudStack>
-    </MudStack>
+    <ProcedureBar Steps="BewerbungSteps.For(_b.Kind, _b.Status)" />
 
-    <MudGrid>
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Stammdaten</MudText>
-                <MudSimpleTable Dense="true" Bordered="false" Striped="false" Style="background:transparent;">
-                    <tbody>
-                        <tr>
-                            <td class="mud-text-secondary">Stream</td>
-                            <td>
-                                @switch (_b.StreamConsent)
+    <div class="noose-bw-raster">
+        <div class="noose-karte-stapel">
+            <section class="@($"noose-karte {DecisionStripe}")">
+                <SectionHeader Title="@(BewerbungStatusDisplay.IsTerminal(_b.Status) ? "Entscheidung" : "Nächster Schritt")"
+                               Icon="@(BewerbungStatusDisplay.IsTerminal(_b.Status) ? Icons.Material.Filled.Gavel : Icons.Material.Filled.Flag)">
+                    <Actions>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Bearbeiter: <b class="mud-text-primary">@Or(_b.AssignedAgentName)</b>
+                        </MudText>
+                        @if (_canWrite)
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonPin"
+                                       OnClick="AssignSelf" Disabled="_assigning">Mir zuweisen</MudButton>
+                        }
+                    </Actions>
+                </SectionHeader>
+
+                @if (!BewerbungStatusDisplay.IsTerminal(_b.Status))
+                {
+                    <MudText Typo="Typo.body1">@BewerbungSteps.NextStep(_b.Kind, _b.Status, _b.SecurityCheckPassed)</MudText>
+                    @if (_b.SecurityCheckPassed == true)
+                    {
+                        <span class="noose-pille noose-pille-erfolg mt-2">
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />Sicherheitsüberprüfung bestanden
+                        </span>
+                    }
+                    @if (_canWrite)
+                    {
+                        <div class="noose-bw-aktionen mt-4">
+                            @if (_b.Kind == BewerbungKind.Muendlich)
+                            {
+                                @if (_b.Status == BewerbungStatus.Eingereicht)
                                 {
-                                    case true:
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined"
-                                                 Icon="@Icons.Material.Filled.Videocam" Class="ma-0">Streamen erlaubt</MudChip>
-                                        break;
-                                    case false:
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined"
-                                                 Icon="@Icons.Material.Filled.VideocamOff" Class="ma-0">Nicht streamen</MudChip>
-                                        break;
-                                    default:
-                                        <span class="mud-text-secondary">keine Angabe</span>
-                                        break;
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
                                 }
-                            </td>
-                        </tr>
-                        <tr><td class="mud-text-secondary">Akademischer Grad</td><td>@Or(_b.AcademicDegree)</td></tr>
-                        <tr><td class="mud-text-secondary">Name</td><td>@_b.Name</td></tr>
-                        <tr><td class="mud-text-secondary">Geburtsdatum</td><td>@(_b.BirthDate?.ToString("dd.MM.yyyy") ?? "—")</td></tr>
-                        <tr><td class="mud-text-secondary">Arbeitgeber</td><td>@Or(_b.Employer)</td></tr>
-                    </tbody>
-                </MudSimpleTable>
+                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Shield"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed != true)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.VerifiedUser"
+                                               OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.GppBad"
+                                               OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed == true)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
+                                }
+                            }
+                            else
+                            {
+                                @if (_b.Status == BewerbungStatus.Eingereicht)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Shield"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.VerifiedUser"
+                                               OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.GppBad"
+                                               OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
+                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.ImTest)
+                                {
+                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
+                                }
+                            }
+                        </div>
+
+                        <div class="noose-unterkopf">Notiz und Abschluss</div>
+                        <MentionInput @bind-Text="_note" Label="Notiz (für Annahme, Ablehnung oder Schließen)"
+                                      Lines="2" HelperText="@MentionInput.Hint" />
+                        <div class="noose-bw-aktionen mt-3">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.ThumbDown"
+                                       OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Ablehnen</MudButton>
+                            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Archive"
+                                       OnClick="@(() => SetStatus(BewerbungStatus.Geschlossen))">Schließen</MudButton>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body1">
+                        <b>@BewerbungStatusDisplay.Name(_b.Status)</b>@(string.IsNullOrWhiteSpace(_b.DecidedByName) ? "" : $" von {_b.DecidedByName}")@(_b.DecidedAt is { } d ? $" am {d.ToLocalTime():dd.MM.yyyy} um {d.ToLocalTime():HH:mm}" : "").
+                    </MudText>
+                    @if (!string.IsNullOrWhiteSpace(_b.DecisionNote))
+                    {
+                        <div class="noose-textblock mt-2"><MentionDisplay Text="@_b.DecisionNote" /></div>
+                    }
+                    @if (_canWrite && _b.Status is BewerbungStatus.Angenommen or BewerbungStatus.Abgelehnt)
+                    {
+                        <div class="noose-unterkopf">Entscheidung ändern</div>
+                        <MentionInput @bind-Text="_note" Label="Notiz (für die Entscheidungsänderung)"
+                                      Lines="2" HelperText="@MentionInput.Hint" />
+                        <div class="noose-bw-aktionen mt-3">
+                            @if (_b.Status == BewerbungStatus.Angenommen)
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.ThumbDown"
+                                           OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Doch ablehnen</MudButton>
+                            }
+                            else if (BewerbungFlow.IsTransitionAllowed(_b.Kind, _b.Status, BewerbungStatus.Angenommen, _b.SecurityCheckPassed))
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
+                                           OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Doch annehmen</MudButton>
+                            }
+                            <MudMenu Label="Wieder öffnen" StartIcon="@Icons.Material.Filled.Undo" Variant="Variant.Outlined"
+                                     Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                                @foreach (var stage in BewerbungFlow.ReopenTargets(_b.Kind))
+                                {
+                                    <MudMenuItem OnClick="@(() => Reopen(stage))">@BewerbungStatusDisplay.Name(stage)</MudMenuItem>
+                                }
+                            </MudMenu>
+                        </div>
+                    }
+                }
+            </section>
+
+            <section class="noose-karte">
+                <SectionHeader Title="Angaben" Icon="@Icons.Material.Filled.Badge" />
+                <dl class="noose-angaben">
+                    <div><dt>Name</dt><dd>@_b.Name</dd></div>
+                    <div><dt>Akademischer Grad</dt><dd>@Or(_b.AcademicDegree)</dd></div>
+                    <div><dt>Geburtsdatum</dt><dd>@(_b.BirthDate?.ToString("dd.MM.yyyy") ?? "—")</dd></div>
+                    <div><dt>Arbeitgeber</dt><dd>@Or(_b.Employer)</dd></div>
+                    <div>
+                        <dt>Stream</dt>
+                        <dd>
+                            @switch (_b.StreamConsent)
+                            {
+                                case true:
+                                    <span class="noose-pille noose-pille-erfolg"><MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" />Streamen erlaubt</span>
+                                    break;
+                                case false:
+                                    <span class="noose-pille noose-pille-fehler"><MudIcon Icon="@Icons.Material.Filled.VideocamOff" Size="Size.Small" />Nicht streamen</span>
+                                    break;
+                                default:
+                                    <span class="mud-text-secondary">keine Angabe</span>
+                                    break;
+                            }
+                        </dd>
+                    </div>
+                </dl>
+
                 @{ var references = ApplicationReferences.Parse(_b.ReferencesJson); }
-                <MudText Typo="Typo.subtitle2" Class="mt-3">Referenzpersonen</MudText>
+                <div class="noose-unterkopf">Referenzpersonen <span class="noose-pille">@references.Count</span></div>
                 @if (references.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine angegeben.</MudText>
                 }
                 else
                 {
-                    <MudSimpleTable Dense="true" Bordered="false" Striped="false" Style="background:transparent;">
-                        <thead>
-                            <tr><th>Name</th><th>Geburtsdatum</th><th>Telefon</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var reference in references)
-                            {
-                                <tr>
-                                    <td>@reference.Name</td>
-                                    <td>@(reference.BirthDate?.ToString("dd.MM.yyyy") ?? "—")</td>
-                                    <td>@Or(reference.Phone)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
+                    <div class="noose-bw-referenzen">
+                        @foreach (var reference in references)
+                        {
+                            <div>
+                                <MudText Typo="Typo.body2"><b>@reference.Name</b></MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                    @(reference.BirthDate?.ToString("dd.MM.yyyy") ?? "ohne Geburtsdatum") · @(string.IsNullOrWhiteSpace(reference.Phone) ? "ohne Telefon" : reference.Phone)
+                                </MudText>
+                            </div>
+                        }
+                    </div>
                 }
+
                 @{ var reliability = ReliabilityQuestions.Parse(_b.ReliabilityJson); }
                 @if (reliability.Count > 0)
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Zuverlässigkeit</MudText>
-                    <MudSimpleTable Dense="true" Bordered="false" Striped="false" Style="background:transparent;">
-                        <tbody>
-                            @foreach (var answer in reliability)
+                    var flagged = reliability.Count(a => a.Answer == true);
+                    <div class="noose-unterkopf">
+                        Zuverlässigkeit
+                        @if (flagged > 0)
+                        {
+                            <span class="noose-pille noose-pille-fehler">@flagged × Ja</span>
+                        }
+                        else
+                        {
+                            <span class="noose-pille noose-pille-erfolg">unauffällig</span>
+                        }
+                    </div>
+                    @foreach (var answer in reliability)
+                    {
+                        <div class="@(answer.Answer == true ? "noose-bw-frage noose-bw-frage-ja" : "noose-bw-frage")">
+                            <div>
+                                <MudText Typo="Typo.body2">@(ReliabilityQuestions.Find(answer.Key)?.Label ?? answer.Key)</MudText>
+                                @if (!string.IsNullOrWhiteSpace(answer.Details))
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" Style="white-space:pre-wrap;">@answer.Details</MudText>
+                                }
+                            </div>
+                            @switch (answer.Answer)
                             {
-                                <tr>
-                                    <td class="mud-text-secondary">@(ReliabilityQuestions.Find(answer.Key)?.Label ?? answer.Key)</td>
-                                    <td>
-                                        @switch (answer.Answer)
-                                        {
-                                            case true:
-                                                <MudText Typo="Typo.body2" Color="Color.Error"><b>Ja</b></MudText>
-                                                break;
-                                            case false:
-                                                <MudText Typo="Typo.body2" Color="Color.Success">Nein</MudText>
-                                                break;
-                                            default:
-                                                <span class="mud-text-secondary">—</span>
-                                                break;
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(answer.Details))
-                                        {
-                                            <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@answer.Details</MudText>
-                                        }
-                                    </td>
-                                </tr>
+                                case true:
+                                    <span class="noose-pille noose-pille-fehler">Ja</span>
+                                    break;
+                                case false:
+                                    <span class="noose-pille">Nein</span>
+                                    break;
+                                default:
+                                    <span class="mud-text-secondary">—</span>
+                                    break;
                             }
-                        </tbody>
-                    </MudSimpleTable>
+                        </div>
+                    }
                 }
+
                 @if (!string.IsNullOrWhiteSpace(_b.PriorExperience))
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Vorerfahrung</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@_b.PriorExperience</MudText>
+                    <div class="noose-unterkopf">Vorerfahrung</div>
+                    <div class="noose-textblock mud-typography-body2">@_b.PriorExperience</div>
                 }
                 @if (!string.IsNullOrWhiteSpace(_b.CoverLetter))
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Anschreiben</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@_b.CoverLetter</MudText>
+                    <div class="noose-unterkopf">Anschreiben</div>
+                    <div class="noose-textblock mud-typography-body2">@_b.CoverLetter</div>
                 }
                 @if (_b.AttachmentFileNameSaved is not null)
                 {
+                    <div class="noose-unterkopf">Anhang</div>
                     @if (IsImage(_b.AttachmentContentType))
                     {
-                        <div @onclick="OpenAttachmentAsync" style="cursor:pointer;width:max-content;" class="mt-3">
+                        <div @onclick="OpenAttachmentAsync" style="cursor:pointer;width:max-content;">
                             <MudImage Src="@($"/dateien/bewerbungen/anhang/{_b.Id}?inline=true")" Alt="@_b.AttachmentOriginalName"
-                                      Height="96" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                                      Height="120" ObjectFit="ObjectFit.Cover" Class="rounded" />
                         </div>
                         <MudLink Href="@($"/dateien/bewerbungen/anhang/{_b.Id}")" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">
                             <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" Class="mr-1" />@(_b.AttachmentOriginalName ?? "Datei herunterladen")
@@ -148,180 +281,59 @@ else
                     else
                     {
                         <MudButton Href="@($"/dateien/bewerbungen/anhang/{_b.Id}")" Target="_blank" Variant="Variant.Outlined"
-                                   Size="Size.Small" StartIcon="@Icons.Material.Filled.AttachFile" Class="mt-3">
-                            Anhang: @(_b.AttachmentOriginalName ?? "Datei")
+                                   Size="Size.Small" StartIcon="@Icons.Material.Filled.AttachFile">
+                            @(_b.AttachmentOriginalName ?? "Datei")
                         </MudButton>
                     }
                 }
-            </MudPaper>
-
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <SourcesPanel @ref="_sourcesPanel" EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
-            </MudPaper>
-
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <RecordLinksPanel EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
-            </MudPaper>
-
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Bearbeitung</MudText>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
-                    <MudText Typo="Typo.body2">Bearbeiter: <b>@Or(_b.AssignedAgentName)</b></MudText>
-                    @if (_canWrite)
-                    {
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonPin"
-                                   OnClick="AssignSelf" Disabled="_assigning">Mir zuweisen</MudButton>
-                    }
-                </MudStack>
-
-                @if (_b.SecurityCheckPassed == true)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text"
-                             Icon="@Icons.Material.Filled.VerifiedUser" Class="mb-2">Sicherheitsüberprüfung bestanden</MudChip>
-                }
-
-                @if (!BewerbungStatusDisplay.IsTerminal(_b.Status))
-                {
-                    @if (_canWrite)
-                    {
-                        <MudStack Spacing="2">
-                            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                @if (_b.Kind == BewerbungKind.Muendlich)
-                                {
-                                    @if (_b.Status == BewerbungStatus.Eingereicht)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed != true)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                                   OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
-                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                                                   OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed == true)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
-                                    }
-                                }
-                                else
-                                {
-                                    @if (_b.Status == BewerbungStatus.Eingereicht)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.InSicherheitspruefung)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                                   OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
-                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                                                   OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
-                                        <MudButton Variant="Variant.Outlined" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.ImTest)
-                                    {
-                                        <MudButton Variant="Variant.Outlined" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                    }
-                                    @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
-                                    {
-                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                                   OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
-                                    }
-                                }
-                            </MudStack>
-                            <MentionInput @bind-Text="_note" Label="Notiz (für Annahme/Ablehnung/Schließen)"
-                                          Lines="2" HelperText="@MentionInput.Hint" />
-                            <MudStack Row="true" Spacing="2">
-                                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Ablehnen</MudButton>
-                                <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Geschlossen))">Schließen</MudButton>
-                            </MudStack>
-                        </MudStack>
-                    }
-                }
-                else
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Abgeschlossen@(string.IsNullOrWhiteSpace(_b.DecidedByName) ? "" : $" von {_b.DecidedByName}")@(_b.DecidedAt is { } d ? $" am {d.ToLocalTime():dd.MM.yyyy HH:mm}" : "").
-                        @if (!string.IsNullOrWhiteSpace(_b.DecisionNote)) { <text> Notiz: <MentionDisplay Text="@_b.DecisionNote" /></text> }
-                    </MudAlert>
-                    @if (_canWrite && _b.Status is BewerbungStatus.Angenommen or BewerbungStatus.Abgelehnt)
-                    {
-                        <MudStack Spacing="2" Class="mt-3">
-                            <MentionInput @bind-Text="_note" Label="Notiz (für Entscheidungsänderung)"
-                                          Lines="2" HelperText="@MentionInput.Hint" />
-                            @if (_b.Status == BewerbungStatus.Angenommen)
-                            {
-                                <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Doch ablehnen</MudButton>
-                            }
-                            else if (BewerbungFlow.IsTransitionAllowed(_b.Kind, _b.Status, BewerbungStatus.Angenommen, _b.SecurityCheckPassed))
-                            {
-                                <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Doch annehmen</MudButton>
-                            }
-                            <MudMenu Label="Wieder öffnen" StartIcon="@Icons.Material.Filled.Undo" Variant="Variant.Outlined"
-                                     Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                                @foreach (var stage in BewerbungFlow.ReopenTargets(_b.Kind))
-                                {
-                                    <MudMenuItem OnClick="@(() => Reopen(stage))">@BewerbungStatusDisplay.Name(stage)</MudMenuItem>
-                                }
-                            </MudMenu>
-                        </MudStack>
-                    }
-                }
-            </MudPaper>
-
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <ApplicationRatingPanel BewerbungId="@_b.Id" User="_user" />
-            </MudPaper>
-
-            <div class="mb-4">
-                <BewerbungssperrePanel @ref="_sperrePanel" ApplicantUserId="@_b.ApplicantUserId" BewerbungId="@_b.Id"
-                                       ApplicantName="@_b.Name" User="_user" />
-            </div>
-
-            <div class="mb-4">
-                <BewerbungPersonPanel BewerbungId="@_b.Id" User="_user" LinkedPersonId="@_b.LinkedPersonId" />
-            </div>
+            </section>
 
             @if (_b.Kind == BewerbungKind.Schriftlich)
             {
-                <div class="mb-4">
-                    <BewerbungTestPanel BewerbungId="@_b.Id" User="_user" />
-                </div>
+                <BewerbungTestPanel BewerbungId="@_b.Id" User="_user" />
             }
+
+            <section class="noose-karte">
+                <ApplicationRatingPanel BewerbungId="@_b.Id" User="_user" />
+            </section>
 
             <BewerbungPromotePanel ApplicantUserId="@_b.ApplicantUserId" User="_user" ApplicantName="@_b.Name"
                                    OnPromoted="OnPromoted" />
-        </MudItem>
+        </div>
 
-        <MudItem xs="12" md="6">
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Interner Thread (Administration Division/Führung)</MudText>
-                <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Intern"
-                                       IsApplicantView="false" CanWrite="_canWrite" />
-            </MudPaper>
+        <div class="noose-karte-stapel">
+            <section class="noose-karte">
+                <SectionHeader Title="Nachrichten" Icon="@Icons.Material.Filled.Forum" />
+                <MudTabs Elevation="0" KeepPanelsAlive="true" Class="noose-bw-tabs" TabPanelsClass="pt-3">
+                    <MudTabPanel Text="Bewerber" Icon="@Icons.Material.Filled.Person">
+                        <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Bewerber"
+                                               IsApplicantView="false" CanWrite="_canWrite" ShowTemplates="true" ApplicantName="@_b.Name"
+                                               HeightCss="62vh" />
+                    </MudTabPanel>
+                    <MudTabPanel Text="Intern" Icon="@Icons.Material.Filled.Lock">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                            Nur Administration Division und Führung lesen hier mit.
+                        </MudText>
+                        <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Intern"
+                                               IsApplicantView="false" CanWrite="_canWrite" HeightCss="58vh" />
+                    </MudTabPanel>
+                </MudTabs>
+            </section>
 
-            <MudPaper Elevation="2" Class="pa-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Kommunikation mit dem Bewerber</MudText>
-                <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Bewerber"
-                                       IsApplicantView="false" CanWrite="_canWrite" ShowTemplates="true" ApplicantName="@_b.Name"
-                                       HeightCss="85vh" />
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
+            <BewerbungPersonPanel BewerbungId="@_b.Id" User="_user" LinkedPersonId="@_b.LinkedPersonId" />
+
+            <BewerbungssperrePanel @ref="_sperrePanel" ApplicantUserId="@_b.ApplicantUserId" BewerbungId="@_b.Id"
+                                   ApplicantName="@_b.Name" User="_user" />
+
+            <section class="noose-karte">
+                <SourcesPanel @ref="_sourcesPanel" EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
+            </section>
+
+            <section class="noose-karte">
+                <RecordLinksPanel EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
+            </section>
+        </div>
+    </div>
 }
 
 @code {
@@ -364,6 +376,15 @@ else
         }
     }
 
+    private string DecisionStripe => _b!.Status switch
+    {
+        BewerbungStatus.Angenommen => "noose-karte-erfolg",
+        BewerbungStatus.Abgelehnt => "noose-karte-fehler",
+        BewerbungStatus.Geschlossen => string.Empty,
+        _ => "noose-karte-akzent",
+    };
+
+
     private static bool IsImage(string? contentType)
         => contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
 
@@ -393,7 +414,6 @@ else
         catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
     }
 
-
     private async Task Reopen(BewerbungStatus target)
     {
         try
@@ -412,9 +432,11 @@ else
         {
             await BewerbungService.SetSecurityResultAsync(Id, passed, _user);
             await LoadAsync();
-            Snackbar.Add(passed
-                ? "Sicherheitsüberprüfung bestanden — Bewerbung im Test."
-                : "Sicherheitsüberprüfung nicht bestanden — Bewerbung abgelehnt.",
+            Snackbar.Add(!passed
+                ? "Sicherheitsüberprüfung nicht bestanden, Bewerbung abgelehnt."
+                : _b?.Kind == BewerbungKind.Muendlich
+                    ? "Sicherheitsüberprüfung bestanden, die Bewerbung kann angenommen werden."
+                    : "Sicherheitsüberprüfung bestanden, Bewerbung im Test.",
                 passed ? Severity.Success : Severity.Info);
         }
         catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }

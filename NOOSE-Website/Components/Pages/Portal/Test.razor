@@ -73,12 +73,14 @@
                 @* rendered without a deadline too: this bar owns the autosave, and an unlimited attempt must
                    not silently lose its answers on a reload *@
                 <div class="noose-pruefung-leiste">
+                    <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
                     <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
                                        OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
+                    <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:{ProgressShare}%")"></span></div>
                 </div>
 
                 <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
-                                   Disabled="_expiring" ContainerId="@ContainerId" />
+                                   Disabled="_expiring" ContainerId="@ContainerId" Changed="StateHasChanged" />
 
                 @if (_expiring)
                 {
@@ -90,18 +92,38 @@
 
                 @* a way back while the test is unfinished: the completed branch has one, this one had none, so a
                    half-answered test was a trap *@
-                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <div class="noose-tg-abschluss">
+                    @if (OpenRequired > 0)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.PendingActions" Color="Color.Warning" />
+                        <MudText Typo="Typo.body2">@OpenRequired @(OpenRequired == 1 ? "Pflichtfrage ist" : "Pflichtfragen sind") noch offen.</MudText>
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                        <MudText Typo="Typo.body2">Alle Pflichtfragen sind beantwortet.</MudText>
+                    }
+                    <MudSpacer />
                     <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="LeaveAsync"
                                StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_expiring">Zurück zur Bewerbung</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
                                OnClick="@(() => SubmitAsync(false))" Disabled="@(_busy || _expiring)">Test absenden</MudButton>
-                </MudStack>
+                </div>
             }
         </MudStack>
     </MudPaper>
 }
 
 @code {
+    // draft before ref
+    private int Answered => _questionnaire?.AnsweredCount
+        ?? _test?.Questions.Count(q => q.SavedOptionIds.Count > 0 || !string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+
+    private int OpenRequired => _questionnaire?.OpenRequiredCount
+        ?? _test?.Questions.Count(q => q.Required && q.SavedOptionIds.Count == 0 && string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+
+    private int ProgressShare => _test is { Questions.Count: > 0 } t ? (int)Math.Round(100.0 * Answered / t.Questions.Count) : 0;
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 

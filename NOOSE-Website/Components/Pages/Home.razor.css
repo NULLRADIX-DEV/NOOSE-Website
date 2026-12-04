@@ -1,27 +1,45 @@
-/* Dashboard: Die Seite darf normal scrollen – seit den Verteilungs-Diagrammen (§248) passt der Inhalt
-   (Kacheln + Charts + Listen + Verlauf) nicht mehr garantiert in einen Bildschirm. Die untere Reihe
-   (Aktualisierungsbedarf / Offene Anträge / Letzte Änderungen) hat eine feste Höhe (inline auf der Kachel,
-   da Scoped-CSS nicht auf MudPaper greift) und scrollt intern. */
+/* two-column card grid */
+.dashboard-raster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
 
-/* In sich scrollbarer Körper einer gleich hohen Spalte: Kopf bleibt stehen, der Körper scrollt. */
+.dashboard-diagramme {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+/* fixed height, scrolling */
+.dashboard-spalte {
+    height: 28rem;
+    display: flex;
+    flex-direction: column;
+}
+
 .dashboard-spalte-body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
 }
 
-/* Below 960px the bottom row's three columns stand one under the other (Bauplan Task 13): no fixed 28rem height and
-   no inner scrolling, five entries each (Home.razor marks the rest with dashboard-mehr). From 960px up nothing here
-   applies. ::deep reaches the MudPaper and list items, which carry no scope attribute of their own. */
+/* narrow: stacked */
 @media screen and (max-width: 959.98px) {
-    .dashboard-seite ::deep .dashboard-spalte {
-        height: auto !important;
+    .dashboard-raster,
+    .dashboard-diagramme {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboard-spalte {
+        height: auto;
     }
 
     .dashboard-spalte-body {
         overflow-y: visible;
     }
 
+    .dashboard-mehr,
     .dashboard-seite ::deep .dashboard-mehr {
         display: none;
     }

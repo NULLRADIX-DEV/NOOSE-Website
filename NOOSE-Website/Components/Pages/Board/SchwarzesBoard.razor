@@ -2,33 +2,29 @@
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @inject IAnnouncementService BoardService
 @inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Schwarzes Brett · FIB</PageTitle>
 
-@* hand-built like PageHeader, but with its own spacing to the text below (mb-4), which PageHeader would widen on the
-   desktop; below 960px the row wraps and the bin moves into the ⋮ menu behind the same check *@
-<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1 noose-kopf-umbruch">
-    <MudIcon Icon="@Icons.Material.Filled.Campaign" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-    <MudText Typo="Typo.h4">Schwarzes Brett</MudText>
-    <MudSpacer />
-    <div class="d-contents noose-schmal-aus">
+<PageHeader Icon="@Icons.Material.Filled.Campaign" Title="Schwarzes Brett"
+            Subtitle="Ankündigungen und Broadcasts. Jeder aktive Agent kann eine Notiz posten, gezielte Broadcasts, Glocken-Push und Quittierungen sind der Führung vorbehalten.">
+    <Actions>
+        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+            <MudButton Href="/brett/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Ankündigung</MudButton>
+        </AuthorizeView>
+    </Actions>
+    <MoreActions>
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=brett" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
-    </div>
-    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-        <MudButton Href="/brett/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Ankündigung</MudButton>
-    </AuthorizeView>
-    <AuthorizeView Policy="@Policies.Leadership" Context="fuehrungMenu">
-        <HeaderMenu>
+    </MoreActions>
+    <MoreActionsMenu>
+        <AuthorizeView Policy="@Policies.Leadership" Context="fuehrungMenu">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=brett">Papierkorb</MudMenuItem>
-        </HeaderMenu>
-    </AuthorizeView>
-</MudStack>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Ankündigungen &amp; Behörden-Broadcasts. Jeder aktive Agent kann eine Brett-Notiz posten; gezielte Broadcasts an
-    Gruppen, Glocken-Push und Quittierungen sind der Führung vorbehalten.
-</MudText>
+        </AuthorizeView>
+    </MoreActionsMenu>
+</PageHeader>
 
 @if (_load)
 {
@@ -36,7 +32,8 @@
 }
 else if (_rows.Count == 0)
 {
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Noch keine Ankündigungen am Brett.</MudAlert>
+    <EmptyState Icon="@Icons.Material.Filled.Campaign" Title="Das Brett ist leer"
+                Text="Noch keine Ankündigungen. Neue Einträge erscheinen hier für alle, die sie sehen dürfen." />
 }
 else
 {
@@ -44,12 +41,33 @@ else
     {
         <OverdueAcknowledgmentsPanel Items="_overdue" />
     }
-    <MudStack Spacing="3">
-        @foreach (var row in _rows)
+
+    <nav class="noose-filterpillen mb-3" aria-label="Filter">
+        @foreach (var f in Filters)
         {
-            <AnnouncementCard Row="row" OnAcknowledge="@(() => AcknowledgeAsync(row))" />
+            var count = _rows.Count(f.Match);
+            if (f.Key is not null && count == 0)
+            {
+                continue;
+            }
+            <button type="button" class="@(_filter == f.Key ? "ist-aktiv" : null)" aria-pressed="@(_filter == f.Key ? "true" : "false")"
+                    @onclick="@(() => FilterAsync(f.Key))">
+                <MudIcon Icon="@f.Icon" Size="Size.Small" />@f.Label<span>@count</span>
+            </button>
         }
-    </MudStack>
+    </nav>
+
+    var shown = _rows.Where(Active.Match).ToList();
+    @if (shown.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nichts in diesem Filter.</MudText>
+    }
+    <div class="noose-karte-stapel">
+        @foreach (var row in shown)
+        {
+            <AnnouncementCard @key="row.Id" Row="row" OnAcknowledge="@(() => AcknowledgeAsync(row))" />
+        }
+    </div>
 }
 
 @code {
@@ -59,10 +77,31 @@ else
     private ClaimsPrincipal _user = default!;
     private List<AnnouncementRow> _rows = new();
     private List<OverdueAcknowledgment> _overdue = new();
+    private string? _filter;
+
+    private sealed record BoardFilter(string? Key, string Label, string Icon, Func<AnnouncementRow, bool> Match);
+
+    private static readonly BoardFilter[] Filters =
+    [
+        new(null, "Alle", Icons.Material.Filled.ViewAgenda, _ => true),
+        new("offen", "Zu quittieren", Icons.Material.Filled.PendingActions, r => r.MustAcknowledge),
+        new("wichtig", "Wichtig", Icons.Material.Filled.Star, r => r.Important),
+        new("broadcast", "Broadcasts", Icons.Material.Filled.Campaign, r => r.AsBroadcast),
+    ];
+
+    private BoardFilter Active => Filters.FirstOrDefault(f => f.Key == _filter) ?? Filters[0];
+
+    private async Task FilterAsync(string? key)
+    {
+        _filter = key;
+        await QueryState.WriteAsync(JS, Nav, ("filter", key));
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        var asked = QueryState.Read(Nav, "filter");
+        _filter = Filters.Any(f => f.Key == asked) ? asked : null;
         await LoadAsync();
     }
 

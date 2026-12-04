@@ -44,233 +44,196 @@ else
         </MudAlert>
     }
 
-    @* Record toolbar: from 960px up exactly the row it always was. Below 960px it wraps, "Bearbeiten" stays, everything
-       else moves into the ⋮ menu (HeaderMenu): each entry behind the same check as its button, archive and delete last
-       after a line. The d-contents wrappers add no box, so the buttons stay items of the row on wide screens. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/operationen" aria-label="Zurück" />
-        <CompromisedBadge EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/operationen/{Id}/druck")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-            <DossierExportButton EntityType="@nameof(Operation)" EntityId="@Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                <JobCreateButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-                <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_operation)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                <PartnerShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-            </AuthorizeView>
-        </div>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="@($"/operationen/{_operation.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-        </AuthorizeView>
-        <div class="d-contents noose-schmal-aus">
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                @if (!_operation.IsArchived)
+        <OperationCard Operation="_operation" InvestigationLead="_investigationLead" User="_user" Changed="NewLoadAsync"
+                       Footer="@(_isPartner ? null : Tags)">
+            <Actions>
+            <CompromisedBadge EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+            <div class="d-contents noose-schmal-aus">
+                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
+                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
+                                   Href="@($"/operationen/{Id}/druck")" Target="_blank"
+                                   aria-label="Druckansicht öffnen" />
+                </MudTooltip>
+                <DossierExportButton EntityType="@nameof(Operation)" EntityId="@Id" />
+                @if (!_isPartner)
                 {
-                    <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                               OnClick="ArchiveAsync">Archivieren</MudButton>
+                    <FollowButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+                    <JobCreateButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                    <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_operation)" />
                 }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-            </AuthorizeView>
-        </div>
-        <HeaderMenu>
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/operationen/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-            <DossierExportButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@Id" />
-            @if (!_isPartner)
-            {
-                <FollowButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                <JobCreateButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-                <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id"
-                                    Restricted="@ChannelShareRules.IsRestricted(_operation)" />
-            }
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
-                <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
-                @if (!_operation.IsArchived)
-                {
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                }
-            </AuthorizeView>
-            <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
-                @* one line before the destructive pair: here only when no archive entry drew it already *@
-                @if (_operation.IsArchived || !_user.MayWrite())
-                {
-                    <MudDivider Class="my-1" />
-                }
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </AuthorizeView>
-        </HeaderMenu>
-    </MudStack>
-
-    @if (!_isPartner)
-    {
-        <MudPaper Class="pa-2 mb-4" Elevation="1">
-            <TagChips EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </MudPaper>
-    }
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <div class="akte-steckkarte">
-                <OperationCard Operation="_operation" InvestigationLead="_investigationLead" User="_user" Changed="NewLoadAsync" />
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                </AuthorizeView>
             </div>
-        </MudItem>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/operationen/{_operation.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
+            <div class="d-contents noose-schmal-aus">
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_operation.IsArchived)
+                    {
+                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
+                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                </AuthorizeView>
+            </div>
+            <HeaderMenu>
+                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/operationen/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
+                <DossierExportButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id"
+                                        Restricted="@ChannelShareRules.IsRestricted(_operation)" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
+                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
+                    @if (!_operation.IsArchived)
+                    {
+                        <MudDivider Class="my-1" />
+                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
+                    @* single divider *@
+                    @if (_operation.IsArchived || !_user.MayWrite())
+                    {
+                        <MudDivider Class="my-1" />
+                    }
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                </AuthorizeView>
+            </HeaderMenu>
+            </Actions>
+        </OperationCard>
 
-        <MudItem xs="12" md="8" lg="9">
-            @if (_renderTabs.Count == 0)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-                </MudAlert>
-            }
-            else
-            {
-            @if (TabOn("historie"))
-            {
-                <SinceLastVisitBar EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Since="_since" />
-            }
-            <RecordSectionRail>
-                @if (TabOn("stammdaten"))
+    @if (_renderTabs.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
+        </MudAlert>
+    }
+    else
+    {
+    @if (TabOn("historie"))
+    {
+        <SinceLastVisitBar EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Since="_since" />
+    }
+    <RecordSectionRail>
+        @if (TabOn("stammdaten"))
+        {
+        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
+            <MudStack Spacing="3">
+                @if (!string.IsNullOrWhiteSpace(_operation.InvolvedAgencies))
                 {
-                <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-                    <MudStack Spacing="3">
-                        @if (!string.IsNullOrWhiteSpace(_operation.InvolvedAgencies))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Beteiligte Behörden</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.InvolvedAgencies" /></MudText>
-                            </div>
-                        }
-                        @* the bureau's own justification under the duty regulation: internal *@
-                        @if (!_isPartner && !string.IsNullOrWhiteSpace(_operation.Legitimation))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Legitimation</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.Legitimation" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_operation.Expiry))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Ablauf</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.Expiry" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_operation.Evidence))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Beweismittel</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.Evidence" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_operation.Result))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Ergebnis</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.Result" /></MudText>
-                            </div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_operation.Remarks))
-                        {
-                            <div>
-                                <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_operation.Remarks" /></MudText>
-                            </div>
-                        }
-                        @if (string.IsNullOrWhiteSpace(_operation.Expiry) && string.IsNullOrWhiteSpace(_operation.Result) && string.IsNullOrWhiteSpace(_operation.Remarks)
-                             && string.IsNullOrWhiteSpace(_operation.Evidence) && string.IsNullOrWhiteSpace(_operation.InvolvedAgencies)
-                             && (_isPartner || string.IsNullOrWhiteSpace(_operation.Legitimation)))
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
-                        }
-                    </MudStack>
-                </RecordSection>
+                    <RecordTextBlock Label="Beteiligte Behörden" Icon="@Icons.Material.Filled.AccountBalance" Text="@_operation.InvolvedAgencies" />
                 }
-                @* working log: internal only, never released to partners *@
-                @if (!_isPartner)
+                @* internal only *@
+                @if (!_isPartner && !string.IsNullOrWhiteSpace(_operation.Legitimation))
                 {
-                <RecordSection Group="Akte" Slug="einsatztagebuch" Label="Einsatztagebuch" Icon="@Icons.Material.Filled.ListAlt">
-                    <OperationLogPanel OperationId="@_operation.Id" User="_user" Expiry="@_operation.Expiry"
-                                       Status="_operation.Status" Applied="NewLoadAsync" />
-                </RecordSection>
+                    <RecordTextBlock Label="Legitimation" Icon="@Icons.Material.Filled.Gavel" Text="@_operation.Legitimation" />
                 }
-                @* assigned NOOSE agents: internal only *@
-                @if (!_isPartner)
+                @if (!string.IsNullOrWhiteSpace(_operation.Expiry))
                 {
-                <RecordSection Group="Struktur" Slug="agents" Label="Beteiligte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-                    <OperationAgentsPanel OperationId="@_operation.Id" User="_user" Changed="InvestigationLeadRefreshAsync" />
-                </RecordSection>
+                    <RecordTextBlock Label="Ablauf" Icon="@Icons.Material.Filled.FormatListNumbered" Text="@_operation.Expiry" />
                 }
-                @if (TabOn("beziehungen"))
+                @if (!string.IsNullOrWhiteSpace(_operation.Evidence))
                 {
-                <RecordSection Group="Struktur" Slug="beziehungen" Label="Beteiligte / Beziehungen" Icon="@Icons.Material.Filled.Hub">
-                    <OperationInvolvedPanel OperationId="@_operation.Id" User="_user" />
-                </RecordSection>
+                    <RecordTextBlock Label="Beweismittel" Icon="@Icons.Material.Filled.Inventory2" Text="@_operation.Evidence" />
                 }
-                @if (TabOn("einstufung"))
+                @if (!string.IsNullOrWhiteSpace(_operation.Result))
                 {
-                <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-                    <ClassificationPanel Current="_operation.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                                     EntityType="@nameof(Operation)" EntityId="@_operation.Id" TargetDesignation="@($"{_operation.Title} ({_operation.CaseNumber})")" />
-                </RecordSection>
+                    <RecordTextBlock Label="Ergebnis" Icon="@Icons.Material.Filled.Flag" Text="@_operation.Result" />
                 }
-                @* partner-safe: Sources child service is partner-safe *@
-                @if (TabOn("quellen"))
+                @if (!string.IsNullOrWhiteSpace(_operation.Remarks))
                 {
-                <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                    <SourcesPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                </RecordSection>
+                    <RecordTextBlock Label="Bemerkungen" Icon="@Icons.Material.Filled.StickyNote2" Text="@_operation.Remarks" />
                 }
-                @* partner-safe child tabs *@
-                @if (TabOn("wiedervorlagen"))
+                @if (string.IsNullOrWhiteSpace(_operation.Expiry) && string.IsNullOrWhiteSpace(_operation.Result) && string.IsNullOrWhiteSpace(_operation.Remarks)
+                     && string.IsNullOrWhiteSpace(_operation.Evidence) && string.IsNullOrWhiteSpace(_operation.InvolvedAgencies)
+                     && (_isPartner || string.IsNullOrWhiteSpace(_operation.Legitimation)))
                 {
-                <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-                    <FollowupPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                </RecordSection>
+                    <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
                 }
-                @if (TabOn("kommentare"))
-                {
-                <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
-                    <CommentPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                </RecordSection>
-                }
-                @if (TabOn("zusatzfelder"))
-                {
-                <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-                    <CustomFieldsPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                </RecordSection>
-                }
-                @* partner-safe: timeline filters cross-refs for partners *@
-                @if (TabOn("historie"))
-                {
-                <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                    <TimelinePanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" NewSince="_since" @key="_historyKey" />
-                </RecordSection>
-                }
-                @* KI brief: internal only *@
-                @if (!_isPartner)
-                {
-                <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
-                    <KiBriefPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-                </RecordSection>
-                }
-            </RecordSectionRail>
-            }
-        </MudItem>
-    </MudGrid>
+            </MudStack>
+        </RecordSection>
+        }
+        @* internal only *@
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Akte" Slug="einsatztagebuch" Label="Einsatztagebuch" Icon="@Icons.Material.Filled.ListAlt">
+            <OperationLogPanel OperationId="@_operation.Id" User="_user" Expiry="@_operation.Expiry"
+                               Status="_operation.Status" Applied="NewLoadAsync" />
+        </RecordSection>
+        }
+        @* internal only *@
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Struktur" Slug="agents" Label="Beteiligte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
+            <OperationAgentsPanel OperationId="@_operation.Id" User="_user" Changed="InvestigationLeadRefreshAsync" />
+        </RecordSection>
+        }
+        @if (TabOn("beziehungen"))
+        {
+        <RecordSection Group="Struktur" Slug="beziehungen" Label="Beteiligte / Beziehungen" Icon="@Icons.Material.Filled.Hub">
+            <OperationInvolvedPanel OperationId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("einstufung"))
+        {
+        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
+            <ClassificationPanel Current="_operation.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
+                             EntityType="@nameof(Operation)" EntityId="@_operation.Id" TargetDesignation="@($"{_operation.Title} ({_operation.CaseNumber})")" />
+        </RecordSection>
+        }
+        @* partner-safe *@
+        @if (TabOn("quellen"))
+        {
+        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
+            <SourcesPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+        @* partner-safe *@
+        @if (TabOn("wiedervorlagen"))
+        {
+        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
+            <FollowupPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("kommentare"))
+        {
+        <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+            <CommentPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+        @if (TabOn("zusatzfelder"))
+        {
+        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
+            <CustomFieldsPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+        @* partner-filtered timeline *@
+        @if (TabOn("historie"))
+        {
+        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
+            <TimelinePanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" NewSince="_since" @key="_historyKey" />
+        </RecordSection>
+        }
+        @* internal only *@
+        @if (!_isPartner)
+        {
+        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.AutoAwesome">
+            <KiBriefPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
+        </RecordSection>
+        }
+    </RecordSectionRail>
+    }
 }
 
 @code {
@@ -278,6 +241,8 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
+
+    private RenderFragment Tags => @<TagChips EntityType="@nameof(Operation)" EntityId="@_operation!.Id" User="_user" />;
     private bool _isPartner;
     private Operation? _operation;
     private List<string> _investigationLead = new();

@@ -13,67 +13,103 @@ else if (_rows.Count == 0)
 }
 else
 {
-    @* a table on phones too: due date and result are hidden below 600px *@
-    <MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
-        <HeaderContent>
-            <MudTh>Test</MudTh><MudTh Class="noose-mobil-aus">Fällig</MudTh><MudTh>Stand</MudTh><MudTh Class="noose-mobil-aus">Ergebnis</MudTh><MudTh></MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Test">
-                <MudText Typo="Typo.body2">@context.TestTitle</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    zugewiesen am @context.AssignedAt.ToLocalTime().ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(context.AssignedByName) ? "" : " von " + context.AssignedByName)
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Fällig" Class="noose-mobil-aus">
-                @if (context.DueAt is { } due)
-                {
-                    <MudText Typo="Typo.body2" Color="@(context.IsOverdue(_now) ? Color.Error : Color.Default)">
-                        @due.ToLocalTime().ToString("dd.MM.yyyy")
+    var open = _rows.Where(r => r.CompletedAt is null).OrderBy(r => r.DueAt ?? DateTime.MaxValue).ToList();
+    var done = _rows.Where(r => r.CompletedAt is not null).OrderByDescending(r => r.CompletedAt).ToList();
+
+    <div class="noose-unterkopf mt-0">Zu erledigen <span class="noose-pille">@open.Count</span></div>
+    @if (open.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nichts offen. Neue Tests erscheinen hier.</MudText>
+    }
+    else
+    {
+        <div class="noose-testkarten">
+            @foreach (var row in open)
+            {
+                @Card(row)
+            }
+        </div>
+    }
+
+    @if (done.Count > 0)
+    {
+        <div class="noose-unterkopf">Abgegeben <span class="noose-pille">@done.Count</span></div>
+        <div class="noose-testkarten">
+            @foreach (var row in done)
+            {
+                @Card(row)
+            }
+        </div>
+    }
+}
+
+@code {
+    private RenderFragment Card(AgentTestRow row) => __builder =>
+    {
+        <article class="@($"noose-karte {Stripe(row)}")">
+            <div class="d-flex align-start gap-2">
+                <div class="flex-grow-1" style="min-width:0;">
+                    <div class="noose-testkarte-titel">@row.TestTitle</div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        zugewiesen am @row.AssignedAt.ToLocalTime().ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(row.AssignedByName) ? "" : " von " + row.AssignedByName)
                     </MudText>
-                }
-                else
+                </div>
+                <AgentTestStateChip Row="row" Now="_now" />
+            </div>
+            <div class="noose-testkarte-angaben">
+                @if (row.DueAt is { } due && row.CompletedAt is null)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                    <span class="@(row.IsOverdue(_now) ? "noose-pille noose-pille-fehler" : "noose-pille")">
+                        <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" />fällig @due.ToLocalTime().ToString("dd.MM.yyyy")
+                    </span>
                 }
-            </MudTd>
-            <MudTd DataLabel="Stand"><AgentTestStateChip Row="context" Now="_now" /></MudTd>
-            <MudTd DataLabel="Ergebnis" Class="noose-mobil-aus">
-                @if (context.State == AgentTestState.Korrigiert)
+                @if (row.TimeLimitMinutes is int limit)
                 {
-                    <MudText Typo="Typo.body2">
-                        @context.Points / @context.MaxPoints (@context.Percent %)
-                        @if (context.Passed is true)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Success">bestanden</MudChip>
-                        }
-                        else if (context.Passed is false)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Error">nicht bestanden</MudChip>
-                        }
-                    </MudText>
+                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" />@limit Min.</span>
                 }
-                else
+                @if (row.CompletedAt is { } completed)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" />abgegeben @completed.ToLocalTime().ToString("dd.MM.yyyy")</span>
                 }
-            </MudTd>
-            <MudTd>
-                <MudButton Size="Size.Small" Variant="@(context.CompletedAt is null ? Variant.Filled : Variant.Text)"
-                           Color="Color.Primary" Href="@($"/tests/{context.AssignmentId}")">
-                    @(context.State switch
+            </div>
+            <div class="noose-testkarte-fuss">
+                @if (row.State == AgentTestState.Korrigiert && row.Percent is int percent)
+                {
+                    <div>
+                        <span class="noose-testkarte-titel">@percent %</span>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1">@row.Points von @row.MaxPoints</MudText>
+                    </div>
+                    @if (row.Passed is true)
+                    {
+                        <span class="noose-pille noose-pille-erfolg">bestanden</span>
+                    }
+                    else if (row.Passed is false)
+                    {
+                        <span class="noose-pille noose-pille-fehler">nicht bestanden</span>
+                    }
+                }
+                <MudSpacer />
+                <MudButton Size="Size.Small" Variant="@(row.CompletedAt is null ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary" Href="@($"/tests/{row.AssignmentId}")"
+                           EndIcon="@(row.CompletedAt is null ? Icons.Material.Filled.ArrowForward : null)">
+                    @(row.State switch
                     {
                         AgentTestState.Offen => "Starten",
                         AgentTestState.Laeuft => "Fortsetzen",
                         _ => "Ansehen",
                     })
                 </MudButton>
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+            </div>
+        </article>
+    };
 
-@code {
+    private string Stripe(AgentTestRow row) => row.IsOverdue(_now) ? "noose-karte-fehler" : row.State switch
+    {
+        AgentTestState.Offen or AgentTestState.Laeuft => "noose-karte-akzent",
+        AgentTestState.ZuKorrigieren => "noose-karte-warnung",
+        _ => row.Passed switch { true => "noose-karte-erfolg", false => "noose-karte-fehler", _ => string.Empty },
+    };
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal User { get; set; } = default!;

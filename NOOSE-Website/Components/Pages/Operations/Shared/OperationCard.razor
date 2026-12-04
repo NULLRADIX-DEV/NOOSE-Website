@@ -1,84 +1,41 @@
-@* Identity card for an operation.
-   Below 960px the card shrinks to a compact head (noose-steckbrief-* in app.css): 64px picture beside the name, the
-   markers in one wrapping row, the rest behind "Details". The wrappers repeat MudStack's gap-3 column, so from 960px
-   up the card renders as before. *@
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
-        <MudStack AlignItems="AlignItems.Center" Class="py-2 noose-steckbrief-bild">
-            <MudAvatar Color="Color.Primary" Rounded="true" Style="height:120px;width:120px;">
-                <MudIcon Icon="@Icons.Material.Filled.Radar" Style="font-size:3rem;" />
-            </MudAvatar>
-        </MudStack>
-
-        <div class="noose-steckbrief-name">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudText Typo="Typo.h5">@Operation.Title</MudText>
-                @if (Operation.IsClassified)
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(Operation.SecrecyLevel)" />
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)</MudChip>
-                }
-            </MudStack>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Operation.CaseNumber</MudText>
-        </div>
-        </div>
-
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kennzeichen">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-            <OperationStatusChip Status="Operation.Status" />
-            @if (!string.IsNullOrWhiteSpace(Operation.Type))
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@Operation.Type</MudChip>
-            }
-        </MudStack>
-
+@* Operation record head: status, lead, time, place and freshness. *@
+<RecordHead Kind="Operation" Title="@Operation.Title" CaseNumber="@Operation.CaseNumber" Subline="@Operation.Type"
+            Stripe="@RecordHead.StripeFor(Operation.Classification)" Actions="Actions" Footer="Footer">
+    <Picture>
+        <MudIcon Icon="@Icons.Material.Filled.Radar" />
+    </Picture>
+    <TitleMarkers>
+        @if (Operation.IsClassified)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Operation.SecrecyLevel)">
+                @DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)
+            </MudChip>
+        }
+    </TitleMarkers>
+    <Markers>
+        <OperationStatusChip Status="Operation.Status" />
         <ClassificationBadge Value="Operation.Classification" />
-        </div>
-
-        <div class="@RestClass">
+    </Markers>
+    <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" />
-
-        <MudDivider />
-
         @if (Operation.Start is not null || Operation.End is not null)
         {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Color="Color.Default" />
-                <MudText Typo="Typo.body2">@TimeRange</MudText>
-            </MudStack>
+            <RecordFact Label="Zeitraum" Icon="@Icons.Material.Filled.Schedule">
+                <span>@TimeRange</span>
+            </RecordFact>
         }
         @if (!string.IsNullOrWhiteSpace(Operation.Location))
         {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Color="Color.Default" />
-                <MudText Typo="Typo.body2">@Operation.Location</MudText>
-            </MudStack>
+            <RecordFact Label="Ort" Icon="@Icons.Material.Filled.Place">
+                <span>@Operation.Location</span>
+            </RecordFact>
         }
-
-        <MudDivider />
-
-        <MudStack Spacing="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <RecencyIndicator Level="@(RecencyAssessment.NeverAges(Operation.AgingDisabled, Operation.IsArchived) ? RecencyLevel.Fresh : (RecencyLevel?)null)"
-                                  RecordsType="@nameof(Operation)" ReferenceDateUtc="@(Operation.ModifiedAt ?? Operation.CreatedAt)" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Zuletzt aktualisiert: @((Operation.ModifiedAt ?? Operation.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-                </MudText>
-            </MudStack>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudSwitch T="bool" Value="Operation.AgingDisabled" ValueChanged="ToggleAgingAsync"
-                           Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
-            </AuthorizeView>
-        </MudStack>
-        </div>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                   EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
-            @(_details ? "Weniger" : "Details")
-        </MudButton>
-    </MudStack>
-</MudPaper>
+        <RecordRecencyFact RecordsType="@nameof(Operation)" ReferenceUtc="@(Operation.ModifiedAt ?? Operation.CreatedAt)"
+                           NeverAges="@RecencyAssessment.NeverAges(Operation.AgingDisabled, Operation.IsArchived)"
+                           AgingDisabled="Operation.AgingDisabled" AgingChanged="ToggleAgingAsync" />
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public Operation Operation { get; set; } = default!;
@@ -89,12 +46,12 @@
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
-    // below 960px everything after the markers starts folded behind "Details"; the class does nothing from 960px up
-    private bool _details;
+    /// <summary>Record toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
 
-    private string RestClass => _details
-        ? "d-flex flex-column gap-3 noose-steckbrief-rest"
-        : "d-flex flex-column gap-3 noose-steckbrief-rest noose-steckbrief-zu";
+    /// <summary>Line under the head, e.g. tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;

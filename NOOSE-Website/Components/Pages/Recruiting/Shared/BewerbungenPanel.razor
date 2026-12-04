@@ -4,36 +4,34 @@
 @inject IApplicationRatingService RatingService
 @inject BewerbungBroadcaster Broadcaster
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @implements IDisposable
 
 
-@* the Sperren button is gone: it is a sibling section of this panel now *@
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Übersicht über alle Bewerber. Offene und abgeschlossene Verfahren – inklusive Tests, interner Threads und
-    der Kommunikation mit dem Bewerber – bleiben hier einsehbar.
-</MudText>
+<section class="noose-karte noose-karte-fehler noose-bewerbung-kopf mb-4">
+    <div>
+        <MudText Typo="Typo.h3" Style="color: var(--mud-palette-error); font-weight: 700;">
+            @RejectionRate.ToString("P2")
+        </MudText>
+        <MudText Typo="Typo.overline" Class="mud-text-secondary d-block">Ablehnungsquote</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@RejectedCount von @TotalCount Bewerbungen abgelehnt</MudText>
+    </div>
+    <dl class="noose-kennzahlen">
+        <div><dt>Offen</dt><dd>@OpenCount</dd></div>
+        <div><dt>Angenommen</dt><dd>@AcceptedCount</dd></div>
+        <div><dt>Zu korrigieren</dt><dd>@ToGradeCount</dd></div>
+    </dl>
+</section>
 
-<MudPaper Class="pa-4 mb-4" Elevation="2">
-    <MudText Typo="Typo.h3" Style="color: var(--mud-palette-error); font-weight: 700;">
-        @RejectionRate.ToString("P2")
-    </MudText>
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-        <div>
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Ablehnungsquote</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                @RejectedCount von @TotalCount Bewerbungen abgelehnt
-            </MudText>
-        </div>
-    </MudStack>
-</MudPaper>
-
-@* no URL sync here: TabUrlState's "tab" would collide with the section rail *@
-<MudTabs Elevation="0" Rounded="true" Class="mb-2" @bind-ActivePanelIndex="_tab">
-    @foreach (var tab in ApplicationOverview.Tabs)
+<nav class="noose-filterpillen mb-3" aria-label="Verfahrensstufe">
+    @foreach (var (tab, index) in ApplicationOverview.Tabs.Select((t, i) => (t, i)))
     {
-        <MudTabPanel Text="@($"{ApplicationOverview.TabName(tab)} ({InTab(tab).Count()})")" />
+        <button type="button" class="@(_tab == index ? "ist-aktiv" : null)" aria-pressed="@(_tab == index ? "true" : "false")"
+                @onclick="@(() => StageAsync(index))">
+            @ApplicationOverview.TabName(tab)<span>@InTab(tab).Count()</span>
+        </button>
     }
-</MudTabs>
+</nav>
 
 @* MudBlazor puts Style on the inner input, so the flex sizing sits on wrappers *@
 <div class="d-flex flex-wrap align-center gap-3 mb-3">
@@ -194,12 +192,17 @@ else
         && ApplicationOverview.AnyToGrade(_tests.GetValueOrDefault(b.Id), _now));
 
     private int RejectedCount => _all.Count(b => b.Status == BewerbungStatus.Abgelehnt);
+    private int AcceptedCount => _all.Count(b => b.Status == BewerbungStatus.Angenommen);
+    private int OpenCount => _all.Count(b => !BewerbungStatusDisplay.IsTerminal(b.Status));
     private int TotalCount => _all.Count;
     private double RejectionRate => TotalCount > 0 ? (double)RejectedCount / TotalCount : 0d;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        // rail owns tab
+        var asked = QueryState.ReadEnum<ApplicationListTab>(Nav, "stufe");
+        _tab = asked is { } stage ? Math.Max(0, ApplicationOverview.Tabs.ToList().IndexOf(stage)) : 0;
         Broadcaster.Modified += OnModified;
         await LoadAsync();
     }
@@ -212,6 +215,12 @@ else
         _scores = await RatingService.ScoresAsync(_user);
         _now = DateTime.UtcNow;
         _load = false;
+    }
+
+    private async Task StageAsync(int index)
+    {
+        _tab = index;
+        await QueryState.WriteAsync(JS, Nav, ("stufe", index == 0 ? null : ApplicationOverview.Tabs[index].ToString()));
     }
 
     private void Open(Bewerbung? b)

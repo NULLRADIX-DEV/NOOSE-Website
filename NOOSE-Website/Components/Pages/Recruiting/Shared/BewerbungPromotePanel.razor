@@ -4,8 +4,8 @@
 
 @if (User.IsLeadership())
 {
-    <MudPaper Elevation="2" Class="pa-4">
-        <MudText Typo="Typo.h6" Class="mb-2">Zum Agent hochstufen</MudText>
+    <section class="noose-karte noose-karte-erfolg">
+        <SectionHeader Title="Zum Agent hochstufen" Icon="@Icons.Material.Filled.MilitaryTech" IconColour="Color.Success" />
         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
             Stuft den Bewerber direkt zu einem aktiven FIB-Agent hoch. Der Bewerber-Zugang endet, der interne
             Zugang beginnt. Nur die Führung kann diese Aktion ausführen.
@@ -46,7 +46,7 @@
             <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.MilitaryTech"
                        OnClick="PromoteAsync" Disabled="@(_busy || (DepartmentRequired && _department is null))">Hochstufen</MudButton>
         </MudStack>
-    </MudPaper>
+    </section>
 }
 
 @code {

@@ -1,0 +1,40 @@
+@* Numbered procedure bar: done steps tick, the current one stands out, a stopped end crosses. *@
+
+<ol class="noose-verfahren" aria-label="@Label">
+    @foreach (var (step, number) in Steps.Select((s, i) => (s, i + 1)))
+    {
+        <li class="@($"noose-verfahren-schritt {StepClass(step.State)}")"
+            aria-current="@(step.State == ProcedureStepState.Current ? "step" : null)">
+            <span class="noose-verfahren-punkt">
+                @switch (step.State)
+                {
+                    case ProcedureStepState.Done:
+                        <MudIcon Icon="@Icons.Material.Filled.Check" />
+                        break;
+                    case ProcedureStepState.Stopped:
+                        <MudIcon Icon="@Icons.Material.Filled.Close" />
+                        break;
+                    default:
+                        @number
+                        break;
+                }
+            </span>
+            <span>@step.Label</span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<ProcedureStep> Steps { get; set; } = [];
+
+    /// <summary>Accessible name of the list.</summary>
+    [Parameter] public string Label { get; set; } = "Verfahren";
+
+    private static string StepClass(ProcedureStepState state) => state switch
+    {
+        ProcedureStepState.Done => "ist-erledigt",
+        ProcedureStepState.Current => "ist-aktuell",
+        ProcedureStepState.Stopped => "ist-gestoppt",
+        _ => "ist-offen",
+    };
+}

@@ -54,39 +54,37 @@ else
     </MudMenu>
 </MudPaper>
 @* d-none instead of d-flex, not beside it: both are !important and d-flex comes later in MudBlazor's sheet *@
-<MudPaper Elevation="2" Class="@((Hidden ? "d-none record-rail-shell" : "d-flex flex-column flex-md-row record-rail-shell") + ShellClass)">
+<MudPaper Elevation="2" id="@_shellId" Class="@((Hidden ? "d-none record-rail-shell" : "d-flex flex-column flex-md-row record-rail-shell") + ShellClass)">
     <nav class="record-rail noose-schmal-aus" aria-label="Abschnitte">
-        @foreach (var group in Grouped())
-        {
-            @if (!string.IsNullOrWhiteSpace(group.Key))
+        @* sticky list *@
+        <div class="record-rail-liste">
+            @foreach (var group in Grouped())
             {
-                <MudText Typo="Typo.overline" Class="px-4 pt-3 pb-1 mud-text-secondary d-block">@group.Key</MudText>
-            }
-            @foreach (var entry in group)
-            {
-                <MudButton FullWidth="true"
-                           Variant="@(IsActive(entry) ? Variant.Filled : Variant.Text)"
-                           Color="@(IsActive(entry) ? Color.Primary : Color.Default)"
-                           StartIcon="@entry.Icon"
-                           OnClick="@(() => ActivateAsync(entry.Slug))"
-                           aria-current="@(IsActive(entry) ? "true" : null)">
-                    @if (entry.Badge is > 0)
-                    {
-                        @* inline pill at the right edge; a floating MudBadge sat above the label and the rail clipped it *@
+                @if (!string.IsNullOrWhiteSpace(group.Key))
+                {
+                    <span class="record-rail-gruppe">@group.Key</span>
+                }
+                @foreach (var entry in group)
+                {
+                    <MudButton FullWidth="true"
+                               Variant="Variant.Text"
+                               StartIcon="@entry.Icon"
+                               Class="@(IsActive(entry) ? "record-rail-aktiv" : null)"
+                               OnClick="@(() => ActivateAsync(entry.Slug))"
+                               aria-current="@(IsActive(entry) ? "true" : null)">
                         <span class="record-rail-label">@entry.Label</span>
-                        <span class="record-rail-badge" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
-                    }
-                    else
-                    {
-                        @entry.Label
-                    }
-                </MudButton>
+                        @if (entry.Badge is > 0)
+                        {
+                            @* badge got clipped *@
+                            <span class="record-rail-badge" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
+                        }
+                    </MudButton>
+                }
             }
-        }
+        </div>
     </nav>
-    @* keyed: a new element per section, so the pane starts at the top instead of
-       inheriting the previous section's scroll offset *@
-    <div class="flex-grow-1 pa-4 record-rail-content" @key="Active?.Slug">
+    @* fresh per section *@
+    <div class="flex-grow-1 record-rail-content" @key="Active?.Slug">
         @Active?.ChildContent
     </div>
 </MudPaper>
@@ -113,6 +111,7 @@ else
 
     private readonly List<RecordSection> _sections = [];
     private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
+    private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
     private string? _activeSlug;
     private bool _redraw;
 
@@ -183,6 +182,11 @@ else
     {
         _activeSlug = slug;
         await QueryState.WriteAsync(JS, Nav, ("tab", slug));
+        try
+        {
+            await JS.InvokeVoidAsync("nooseRevealTop", _shellId);
+        }
+        catch (JSDisconnectedException) { /* ignore */ }
     }
 
     // the bar is only on screen below 960px, where a long section leaves the reader far down the page

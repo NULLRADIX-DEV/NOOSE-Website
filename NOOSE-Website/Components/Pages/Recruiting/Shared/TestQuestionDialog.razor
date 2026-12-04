@@ -30,7 +30,7 @@
             }
 
             <MudTextField @ref="_promptField" T="string" @bind-Value="_input.Prompt" Immediate="true" Label="Frage"
-                          Variant="Variant.Outlined" Lines="2" AutoGrow="true" MaxLines="10" Class="mb-4"
+                          Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="10" Class="mb-4"
                           Error="@(_tried && string.IsNullOrWhiteSpace(_input.Prompt))" ErrorText="Bitte einen Fragetext eingeben." />
 
             @switch (_input.Type)
@@ -48,17 +48,17 @@
                             <MudTooltip Text="@(option.IsCorrect ? "Richtig" : "Als richtig markieren")">
                                 <MudIconButton Icon="@CorrectIcon(option.IsCorrect)" Color="@(option.IsCorrect ? Color.Success : Color.Default)"
                                                Size="Size.Small" OnClick="@(() => ToggleCorrect(option))"
-                                               AriaLabel="Richtig umschalten" />
+                                               aria-label="Richtig umschalten" />
                             </MudTooltip>
                             <MudTextField @ref="_optionFields[option]" T="string" @bind-Value="option.Label" Immediate="true"
                                           Placeholder="@($"Antwort {index + 1}")" Variant="Variant.Outlined" Margin="Margin.Dense"
                                           MaxLength="500" Class="flex-grow-1" OnKeyDown="@(e => OnOptionKeyAsync(e, index))" />
                             <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(index == 0)"
-                                           OnClick="@(() => MoveOption(index, -1))" AriaLabel="Nach oben" Class="noose-mobil-aus" />
+                                           OnClick="@(() => MoveOption(index, -1))" aria-label="Nach oben" Class="noose-mobil-aus" />
                             <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(index == _input.Options.Count - 1)"
-                                           OnClick="@(() => MoveOption(index, 1))" AriaLabel="Nach unten" Class="noose-mobil-aus" />
+                                           OnClick="@(() => MoveOption(index, 1))" aria-label="Nach unten" Class="noose-mobil-aus" />
                             <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => _input.Options.RemoveAt(index))"
-                                           AriaLabel="Antwort entfernen" />
+                                           aria-label="Antwort entfernen" />
                         </div>
                     }
                     <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Class="mt-1"
@@ -90,7 +90,7 @@
                 default:
                     <MudText Typo="Typo.subtitle2" Class="mb-1">Automatische Bewertung</MudText>
                     <MudTextField T="string" @bind-Value="_input.Keywords" Immediate="true" Label="Schlagwörter"
-                                  Variant="Variant.Outlined" Lines="2" AutoGrow="true" MaxLines="6"
+                                  Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="6"
                                   HelperText="Eines je Zeile oder mit Komma getrennt; kleine Tippfehler zählen mit. Leer = von Hand bewerten." />
                     @if (!string.IsNullOrWhiteSpace(_input.Keywords))
                     {

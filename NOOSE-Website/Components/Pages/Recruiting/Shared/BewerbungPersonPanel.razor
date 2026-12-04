@@ -2,8 +2,8 @@
 @inject IPersonService PersonService
 @inject ISnackbar Snackbar
 
-<MudPaper Elevation="2" Class="pa-4">
-    <MudText Typo="Typo.h6" Class="mb-2">Verknüpfte Person / Risiko</MudText>
+<section class="noose-karte">
+    <SectionHeader Title="Person und Risiko" Icon="@Icons.Material.Filled.PersonSearch" />
 
     @if (_linked is not null)
     {
@@ -71,7 +71,7 @@
             }
         }
     }
-</MudPaper>
+</section>
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;

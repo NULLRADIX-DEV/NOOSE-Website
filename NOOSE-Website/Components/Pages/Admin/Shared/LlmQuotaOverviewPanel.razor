@@ -105,14 +105,14 @@
             <span class="noose-mobil-aus">
                 @if (_mayManage)
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Tune" Size="Size.Small" Title="Kontingent anpassen"
+                    <MudIconButton Icon="@Icons.Material.Filled.Tune" Size="Size.Small" title="Kontingent anpassen" aria-label="Kontingent anpassen"
                                    OnClick="() => OverrideAsync(context)" />
-                    <MudIconButton Icon="@Icons.Material.Filled.AddCard" Size="Size.Small" Title="Aufstocken"
+                    <MudIconButton Icon="@Icons.Material.Filled.AddCard" Size="Size.Small" title="Aufstocken" aria-label="Aufstocken"
                                    OnClick="() => TopUpAsync(context)" />
-                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" Title="Woche zurücksetzen"
+                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" title="Woche zurücksetzen" aria-label="Woche zurücksetzen"
                                    OnClick="() => ResetAsync(context)" />
                 }
-                <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Title="Personalakte"
+                <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" title="Personalakte" aria-label="Personalakte"
                                Href="@($"/personal/{context.AgentId}")" />
             </span>
             @* phones: the same actions behind the same _mayManage in a ⋮ menu *@

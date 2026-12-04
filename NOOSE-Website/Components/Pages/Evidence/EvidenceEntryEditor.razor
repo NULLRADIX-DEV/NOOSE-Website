@@ -104,7 +104,7 @@ else
                                          CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
                                          MinCharacters="0" Immediate="true" Class="flex-grow-1" />
                         <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Label="Menge" Variant="Variant.Outlined"
-                                         Dense="true" Style="max-width:120px" />
+                                         Margin="Margin.Dense" Style="max-width:120px" />
                         <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
                                        OnClick="@(() => RemoveLine(line))" aria-label="Position entfernen" />
                     </MudStack>

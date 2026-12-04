@@ -6,8 +6,11 @@
 @inject IServiceProvider Services
 @inject ISnackbar Snackbar
 
-<MudText Typo="Typo.h5" Class="mt-10 mb-2">Discord-Bot</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-10 mb-2">
+    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" />
+    <MudText Typo="Typo.h5">Discord-Bot</MudText>
+</MudStack>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
     Der FIB-Bot bringt Akten, Dienstverordnung, FIBI, die eigene Schicht und Erfassung als Slash-Befehle nach Discord
     (<code>/fib</code>, <code>/akte</code>, <code>/alarm</code> …). Er antwortet nur verknüpften, aktiven Agenten und immer mit
     deren Rechten. Antworten sieht nur, wer fragt; mit <em>teilen</em> geht die Karte in den Kanal.
@@ -20,31 +23,31 @@
 else
 {
     <MudStack Spacing="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Stand</MudText>
-            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Wifi"
-                         Color="@(BotStatus.Connected ? Color.Success : Color.Warning)">
+        <dl class="noose-kennzahlen">
+            <div>
+                <dt>Verbindung</dt>
+                <dd class="@(BotStatus.Connected ? "mud-success-text" : "mud-warning-text")">
                     @(BotStatus.Connected ? $"verbunden als {BotStatus.BotName}" : "nicht verbunden")
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Terminal">
-                    @(BotStatus.RegisteredAt is { } at ? $"{BotStatus.RegisteredCommands} Befehle, registriert {at.ToLocalTime():dd.MM. HH:mm}" : "Befehle nicht registriert")
-                </MudChip>
-                @if (BotStatus.LastError is { } error)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
-                             Icon="@Icons.Material.Filled.ErrorOutline">letzter Fehler: @error</MudChip>
-                }
-            </MudStack>
-            @if (!BotStatus.Connected)
-            {
-                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text" Class="mt-3">
-                    Ohne Bot-Token auf dem Server startet der Bot nicht. Nach dem Eintragen den Container neu erstellen.
-                </MudAlert>
-            }
-        </MudPaper>
+                </dd>
+            </div>
+            <div>
+                <dt>Befehle</dt>
+                <dd>@(BotStatus.RegisteredAt is { } at ? $"{BotStatus.RegisteredCommands}, registriert {at.ToLocalTime():dd.MM. HH:mm}" : "nicht registriert")</dd>
+            </div>
+            <div>
+                <dt>Letzter Fehler</dt>
+                <dd class="@(BotStatus.LastError is null ? null : "mud-error-text")">@(BotStatus.LastError ?? "keiner")</dd>
+            </div>
+        </dl>
+        @if (!BotStatus.Connected)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+                Ohne Bot-Token auf dem Server startet der Bot nicht. Nach dem Eintragen den Container neu erstellen.
+            </MudAlert>
+        }
 
-        <MudPaper Class="pa-4" Elevation="2">
+        <section class="noose-karte noose-karte-akzent">
+            <SectionHeader Title="Schalter" Icon="@Icons.Material.Filled.ToggleOn" Class="mb-2" />
             <MudSwitch T="bool" @bind-Value="_enabled" Disabled="@(!_mayEdit)" Color="Color.Primary" Label="Bot aktiv" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
                 Aus: Befehle antworten nur „abgeschaltet“, Tafeln und Status ruhen.
@@ -56,10 +59,10 @@ else
                 Postet ein Agent einen Link auf eine Personen- oder Fraktionsakte, antwortet der Bot mit der Karte, so wie der
                 Poster sie sehen darf. Braucht im Discord-Entwicklerportal den Schalter <em>Message Content Intent</em>; ist er dort aus, muss auf dem Server <code>Discord__MessageContent=false</code> stehen, sonst verbindet sich der Bot nicht.
             </MudText>
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Kanäle</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Kanäle" Icon="@Icons.Material.Filled.Tag" Class="mb-3" />
             <MudTextField T="string" @bind-Value="_alarmChannel" Label="Alarmkanal (leer = Kanal des Alarm-Webhooks)" Variant="Variant.Outlined"
                           Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
@@ -96,7 +99,7 @@ else
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
                 Kanal-IDs durch Komma getrennt. Leer heißt: in jedem Kanal des FIB-Servers. Eine geteilte Karte sieht jeder im Kanal.
             </MudText>
-        </MudPaper>
+        </section>
 
         @if (_mayEdit)
         {

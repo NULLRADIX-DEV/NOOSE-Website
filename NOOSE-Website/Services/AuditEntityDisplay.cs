@@ -1,4 +1,4 @@
-﻿using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
@@ -239,7 +239,8 @@ public static class AuditEntityDisplay
         "Absence" => "/abmeldungen/uebersicht",
         // a report has no detail page; the overview lists it
         "FirearmUse" => "/schusswaffengebrauch",
-        "AdministrationWorkspace" or "AdministrationMessage" => "/administration",
+        "AdministrationWorkspace" => "/administration",
+        "AdministrationMessage" => "/administration/chat",
         "DisciplinaryProceeding" => $"/administration/disziplinar/{id}",
         "TransferRequest" or "DivisionTransfer" => "/administration/versetzungen",
         "ServiceReference" => "/administration/dienstzeugnisse",

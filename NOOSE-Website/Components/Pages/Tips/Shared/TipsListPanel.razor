@@ -1,7 +1,6 @@
 ﻿@using NOOSE_Website.Models.Navigation
 @inject ITipService Tips
 @inject TipsBroadcaster Broadcaster
-@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -13,8 +12,6 @@
     @* phones: the switches fold behind "Filter (n)"; from 600px up the button is gone and they stand as before *@
     <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
                Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilters)</MudButton>
-    <MobileColumnPicker ListKey="hinweise" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                        VisibleChanged="@(v => _phoneColumns = v)" />
     <div class="@($"d-contents{(_filtersOpen ? "" : " noose-filter-zu")}")">
         <MudSwitch T="bool" @bind-Value="_onlyMine" Color="Color.Primary" Label="Nur meine"
                    @bind-Value:after="ReloadAsync" />
@@ -35,79 +32,63 @@ else if (_rows.Count == 0)
 }
 else
 {
-    <MudTable Items="Displayed" Hover="true" Dense="true" Style="cursor:pointer;" Breakpoint="Breakpoint.None"
-              OnRowClick="@((TableRowClickEventArgs<TipRow> e) => Open(e.Item))">
-        <HeaderContent>
-            <MudTh Class="@Col("prio")">Prio</MudTh>
-            <MudTh Class="@Col("aktenzeichen")">Aktenzeichen</MudTh>
-            <MudTh Class="@Col("hinweisgeber")">Hinweisgeber</MudTh>
-            <MudTh Class="@Col("bezug")">Bezug</MudTh>
-            <MudTh Class="@Col("status")">Status</MudTh>
-            <MudTh Class="@Col("bearbeiter")">Bearbeiter</MudTh>
-            <MudTh Class="@Col("eingegangen")">Eingegangen</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Prio" Class="@Col("prio")">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                         Color="@PriorityColour(context.Priority)">@context.Priority</MudChip>
-            </MudTd>
-            <MudTd DataLabel="Aktenzeichen" Class="@Col("aktenzeichen")">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                    @context.CaseNumber
-                    @if (context.Kind == TipKind.Ergreifung)
+    <div class="noose-hinweisliste">
+        @foreach (var row in Displayed)
+        {
+            <a href="@($"/hinweise/{row.Id}")" class="@($"noose-karte noose-hinweis {StatusStripe(row.Status)}")">
+                <span class="@($"noose-prio {PriorityClass(row.Priority)}")" title="Priorität @row.Priority">@row.Priority</span>
+                <span class="noose-hinweis-inhalt">
+                    <span class="noose-hinweis-zeile">
+                        <b class="noose-hinweis-az">@row.CaseNumber</b>
+                        @if (row.Kind == TipKind.Ergreifung)
+                        {
+                            <span class="noose-pille noose-pille-fehler">
+                                <MudIcon Icon="@TipKindDisplay.Icon(TipKind.Ergreifung)" Size="Size.Small" />
+                                @(row.Handover is { } state ? TipHandoverDisplay.ShortName(state) : TipKindDisplay.Name(TipKind.Ergreifung))
+                            </span>
+                        }
+                        @if (row.AwaitingAnswer)
+                        {
+                            <span class="noose-pille noose-pille-warnung"><MudIcon Icon="@Icons.Material.Filled.MarkEmailUnread" Size="Size.Small" />Antwort offen</span>
+                        }
+                        @if (row.DuplicateCount > 1)
+                        {
+                            <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" />Dublette ×@row.DuplicateCount</span>
+                        }
+                        @if (row.HasAttachment)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small" Color="Color.Default" title="Mit Anhang" />
+                        }
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(row.Excerpt))
                     {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Error"
-                                 Icon="@TipKindDisplay.Icon(TipKind.Ergreifung)">
-                            @(context.Handover is { } state
-                                ? TipHandoverDisplay.ShortName(state)
-                                : TipKindDisplay.Name(TipKind.Ergreifung))
-                        </MudChip>
+                        <span class="noose-hinweis-text">@row.Excerpt</span>
                     }
-                    @if (context.HasAttachment)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small" Color="Color.Default" />
-                    }
-                    @if (context.AwaitingAnswer)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.MarkEmailUnread" Size="Size.Small" Color="Color.Warning" />
-                    }
-                    @if (context.DuplicateCount > 1)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
-                                 Icon="@Icons.Material.Filled.ContentCopy">Dublette ×@context.DuplicateCount</MudChip>
-                    }
-                    @if (context.WantedCaseNumber is not null)
-                    {
-                        @* a chip, not the plain text column: which tips belong to a notice is the first thing the
-                           desk sorts by eye *@
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Error"
-                                 Icon="@Icons.Material.Filled.PersonSearch">@context.WantedCaseNumber</MudChip>
-                    }
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Hinweisgeber" Class="@Col("hinweisgeber")">
-                @if (context.IsAnonymous)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
-                             Icon="@Icons.Material.Filled.VisibilityOff">anonym</MudChip>
-                }
-                else
-                {
-                    @(context.CitizenName ?? "—")
-                }
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                         Class="ml-1">@TipTrust.Label(context.TrustTier)</MudChip>
-            </MudTd>
-            <MudTd DataLabel="Bezug" Class="@Col("bezug")">@(context.WantedCaseNumber is null ? "—" : $"{context.WantedDisplayName} ({context.WantedCaseNumber})")</MudTd>
-            <MudTd DataLabel="Status" Class="@Col("status")">
-                <MudChip T="string" Size="Size.Small" Color="@StatusColour(context.Status)">
-                    @TipStatusDisplay.Name(context.Status)
-                </MudChip>
-            </MudTd>
-            <MudTd DataLabel="Bearbeiter" Class="@Col("bearbeiter")">@(string.IsNullOrWhiteSpace(context.HandlerCodename) ? "—" : context.HandlerCodename)</MudTd>
-            <MudTd DataLabel="Eingegangen" Class="@Col("eingegangen")">@context.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
-        </RowTemplate>
-    </MudTable>
+                    <span class="noose-hinweis-meta">
+                        @if (row.IsAnonymous)
+                        {
+                            <span><MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small" />anonym</span>
+                        }
+                        else
+                        {
+                            <span><MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />@(row.CitizenName ?? "—")</span>
+                        }
+                        <span>@TipTrust.Label(row.TrustTier)</span>
+                        @if (row.WantedCaseNumber is not null)
+                        {
+                            @* notice by eye *@
+                            <span class="noose-hinweis-bezug"><MudIcon Icon="@Icons.Material.Filled.PersonSearch" Size="Size.Small" />@row.WantedDisplayName (@row.WantedCaseNumber)</span>
+                        }
+                    </span>
+                </span>
+                <span class="noose-hinweis-stand">
+                    <MudChip T="string" Size="Size.Small" Color="@StatusColour(row.Status)">@TipStatusDisplay.Name(row.Status)</MudChip>
+                    <span>@(string.IsNullOrWhiteSpace(row.HandlerCodename) ? "ohne Bearbeiter" : row.HandlerCodename)</span>
+                    <span>@row.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy, HH:mm")</span>
+                </span>
+            </a>
+        }
+    </div>
 }
 
 @code {
@@ -129,21 +110,6 @@ else
     private bool _filtersOpen;
 
     private int ActiveFilters => (_onlyMine ? 1 : 0) + (_collapse ? 1 : 0) + (_onlyCaptures ? 1 : 0);
-
-    /// <summary>The table's columns for the phone column picker, in table order.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("prio", "Prio"), ("aktenzeichen", "Aktenzeichen"), ("hinweisgeber", "Hinweisgeber"), ("bezug", "Bezug"),
-        ("status", "Status"), ("bearbeiter", "Bearbeiter"), ("eingegangen", "Eingegangen"),
-    ];
-
-    /// <summary>What a phone shows until the agent chooses: the case number with its chips, and the status.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["aktenzeichen", "status"];
-
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
 
     // collapsing is client-side over the rows already fetched: the group is a display decision, and the service
     // order (priority, then age) already decides which row speaks for its group
@@ -184,25 +150,25 @@ else
         }
     }
 
-    private void Open(TipRow? row)
-    {
-        if (row is not null)
-        {
-            Nav.NavigateTo($"/hinweise/{row.Id}");
-        }
-    }
-
     private void OnModified(string tipId, string caseNumber, TipMessageAudience? audience)
         => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
 
     public void Dispose() => Broadcaster.Modified -= OnModified;
 
-    private static Color PriorityColour(int priority) => priority switch
+    private static string PriorityClass(int priority) => priority switch
     {
-        >= 45 => Color.Error,
-        >= 20 => Color.Warning,
-        >= 8 => Color.Primary,
-        _ => Color.Default,
+        >= 45 => "noose-prio-hoch",
+        >= 20 => "noose-prio-erhoeht",
+        >= 8 => "noose-prio-mittel",
+        _ => string.Empty,
+    };
+
+    private static string StatusStripe(TipStatus status) => status switch
+    {
+        TipStatus.Neu => "noose-karte-akzent",
+        TipStatus.Rueckfrage => "noose-karte-warnung",
+        TipStatus.Bestaetigt or TipStatus.FuehrteZurErgreifung => "noose-karte-erfolg",
+        _ => string.Empty,
     };
 
     private static Color StatusColour(TipStatus status) => status switch

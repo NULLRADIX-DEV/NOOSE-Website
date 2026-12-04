@@ -1,0 +1,27 @@
+@* Freshness cell of a record head: light, last update and the aging switch. *@
+
+<RecordFact Label="Aktualität" Icon="@Icons.Material.Filled.Update">
+    <span class="noose-aktenkopf-zeile">
+        <RecencyIndicator Level="@(NeverAges ? RecencyLevel.Fresh : (RecencyLevel?)null)"
+                          RecordsType="@RecordsType" ReferenceDateUtc="@ReferenceUtc" />
+        @ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy, HH:mm")
+    </span>
+    <AuthorizeView Policy="@SwitchPolicy">
+        <MudSwitch T="bool" Value="AgingDisabled" ValueChanged="AgingChanged"
+                   Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
+    </AuthorizeView>
+</RecordFact>
+
+@code {
+    [Parameter, EditorRequired] public string RecordsType { get; set; } = string.Empty;
+    [Parameter] public DateTime ReferenceUtc { get; set; }
+
+    /// <summary>Exempt or archived: always fresh.</summary>
+    [Parameter] public bool NeverAges { get; set; }
+
+    [Parameter] public bool AgingDisabled { get; set; }
+    [Parameter] public EventCallback<bool> AgingChanged { get; set; }
+
+    /// <summary>Who may flip the switch.</summary>
+    [Parameter] public string SwitchPolicy { get; set; } = Policies.Leadership;
+}

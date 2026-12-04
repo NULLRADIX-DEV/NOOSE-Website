@@ -1,9 +1,7 @@
 @page "/personal/{AgentId}"
 @inject IAgentManagementService AgentService
 @inject IAgentHandoverService HandoverService
-@inject NavigationManager Nav
 @inject INavPreferencesService NavPrefs
-@inject IJSRuntime JS
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -19,57 +17,64 @@ else if (_agent is null)
 }
 else
 {
-    @* The h5 title row stays hand-built: PageHeader would draw an h4 and change the desktop. Below 960px it wraps and
-       the buttons give way to a ⋮ menu holding the same actions behind the same checks (HeaderMenu). *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/personal" aria-label="Zurück" />
-        <MudText Typo="Typo.h5">Personalakte</MudText>
-        @* the card has its own gate: the agent's own, leadership and the Administration Division *@
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            @if (MayServiceId)
+    <AgentProfileCard Agent="_agent" RealNames="_realNames">
+        <ExtraMarkers>
+            @if (_onboardingTotal > 0)
             {
-                <MudTooltip Text="Dienstausweis drucken">
-                    <MudIconButton Icon="@Icons.Material.Filled.Badge" Color="Color.Default"
-                                   Href="@($"/personal/{AgentId}/ausweis")" Target="_blank"
-                                   aria-label="Dienstausweis öffnen" />
-                </MudTooltip>
+                <span class="@(_onboardingDone == _onboardingTotal ? "noose-pille noose-pille-erfolg" : "noose-pille")"
+                      title="Einarbeitungs-Checkliste des Agenten">
+                    <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" />Einarbeitung @_onboardingDone/@_onboardingTotal
+                </span>
             }
-            @* Personnel files count as leadership and Administration content. *@
-            @if (_mayPersonnelRead)
-            {
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                               Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")" Target="_blank"
-                               aria-label="Druckansicht öffnen" />
-            </MudTooltip>
-                <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
-                <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
-                @if (_mayHandOver)
+            <CompromisedBadge EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
+        </ExtraMarkers>
+        <Actions>
+            <div class="d-contents noose-schmal-aus">
+                @if (MayServiceId)
                 {
-                    <MudButton StartIcon="@Icons.Material.Filled.MoveDown" Color="Color.Primary"
-                               Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">
-                        Arbeit übergeben
-                    </MudButton>
+                    <MudTooltip Text="Dienstausweis drucken">
+                        <MudIconButton Icon="@Icons.Material.Filled.Badge" Color="Color.Default"
+                                       Href="@($"/personal/{AgentId}/ausweis")" Target="_blank"
+                                       aria-label="Dienstausweis öffnen" />
+                    </MudTooltip>
                 }
-                @if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)
+                @if (_mayPersonnelRead)
                 {
-                    <MudButton StartIcon="@Icons.Material.Filled.RestoreFromTrash" Color="Color.Success"
-                               Variant="Variant.Outlined" Size="Size.Small" OnClick="TerminationRevoke">
-                        Kündigung zurücknehmen
-                    </MudButton>
+                    <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
+                        <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
+                                       Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")" Target="_blank"
+                                       aria-label="Druckansicht öffnen" />
+                    </MudTooltip>
+                    <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
+                    <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
+                    @if (_mayHandOver)
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.MoveDown" Color="Color.Primary"
+                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">
+                            Arbeit übergeben
+                        </MudButton>
+                    }
+                    @if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.RestoreFromTrash" Color="Color.Success"
+                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="TerminationRevoke">
+                            Kündigung zurücknehmen
+                        </MudButton>
+                    }
+                    else if (_mayTerminate)
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.PersonRemove" Color="Color.Error"
+                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="Terminate">
+                            Kündigen
+                        </MudButton>
+                    }
                 }
-                else if (_mayTerminate)
+                @if (MayAvatarRemove)
                 {
-                    <MudButton StartIcon="@Icons.Material.Filled.PersonRemove" Color="Color.Error"
-                               Variant="Variant.Outlined" Size="Size.Small" OnClick="Terminate">
-                        Kündigen
-                    </MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.HideImage" Color="Color.Error"
+                               Variant="Variant.Text" Size="Size.Small" OnClick="AvatarRemove">Profilbild entfernen</MudButton>
                 }
-            }
-        </div>
-        @if (MayServiceId || _mayPersonnelRead)
-        {
+            </div>
             <HeaderMenu>
                 @if (MayServiceId)
                 {
@@ -80,9 +85,6 @@ else
                 {
                     <MudMenuItem Icon="@Icons.Material.Filled.Print" Target="_blank"
                                  Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")">Akte drucken</MudMenuItem>
-                }
-                @if (_isLeadership)
-                {
                     <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" AsMenuItem="true" />
                     <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" AsMenuItem="true" />
                 }
@@ -106,135 +108,112 @@ else
                                      OnClick="Terminate">Kündigen</MudMenuItem>
                     }
                 }
+                @if (MayAvatarRemove)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Filled.HideImage" IconColor="Color.Error"
+                                 OnClick="AvatarRemove">Profilbild entfernen</MudMenuItem>
+                }
             </HeaderMenu>
-        }
-    </MudStack>
+        </Actions>
+    </AgentProfileCard>
 
     @if (_agent.Status == AgentStatus.Terminated)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.PersonOff" Class="mb-4">
-            <MudText Typo="Typo.subtitle2">
-                Gekündigt am @(_agent.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—")
-                @(string.IsNullOrWhiteSpace(_agent.TerminatedByName) ? "" : $" durch {_agent.TerminatedByName}")
-            </MudText>
+        <section class="noose-karte noose-karte-fehler mb-4" role="status">
+            <SectionHeader Icon="@Icons.Material.Filled.PersonOff" IconColour="Color.Error"
+                           Title="@($"Gekündigt am {_agent.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") ?? "—"}")" />
+            @if (!string.IsNullOrWhiteSpace(_agent.TerminatedByName))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">durch @_agent.TerminatedByName</MudText>
+            }
             @if (_mayPersonnelRead && !string.IsNullOrWhiteSpace(_agent.TerminationReason))
             {
-                <MudText Typo="Typo.body2" Class="mt-1">@_agent.TerminationReason</MudText>
+                <div class="noose-textblock mt-2">@_agent.TerminationReason</div>
             }
-        </MudAlert>
+        </section>
     }
 
-    <div class="mb-3">
-        <CompromisedBadge EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
-    </div>
-
-    @* outside the tab strip: another URL-synced control would collide on ?tab= *@
-    @if (_onboardingTotal > 0)
-    {
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-            <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small"
-                     Color="@(_onboardingDone == _onboardingTotal ? Color.Success : Color.Default)" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Einarbeitung: @_onboardingDone von @_onboardingTotal Schritten
-            </MudText>
-            <MudProgressLinear Value="@(_onboardingDone * 100.0 / _onboardingTotal)" Size="Size.Small"
-                               Color="@(_onboardingDone == _onboardingTotal ? Color.Success : Color.Primary)"
-                               Style="max-width:180px;" />
-        </MudStack>
-    }
-
-
-    <MudGrid>
-        <MudItem xs="12" md="4" lg="3">
-            <div class="akte-steckkarte">
-                <AgentProfileCard Agent="_agent" RealNames="_realNames"
-                                  MayRemove="@(_isLeadership && _user.MayWrite())" OnRemove="AvatarRemove" />
-            </div>
-        </MudItem>
-
-        <MudItem xs="12" md="8" lg="9">
-            <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4" Class="noose-reiter-handy"
-                     @bind-ActivePanelIndex="_activeTab"
-                     @bind-ActivePanelIndex:after="@(() => TabUrlState.WriteAsync(JS, Nav, _tabs, _activeTab))">
-                @if (_maySupervise)
-                {
-                    <MudTabPanel Text="Dienstaufsicht" Icon="@Icons.Material.Filled.FactCheck">
-                        <SupervisionSheetPanel AgentId="@_agent.Id" @bind-Days="_supervisionDays" />
-                    </MudTabPanel>
-                }
-                <MudTabPanel Text="Dienstgrad-Verlauf" Icon="@Icons.Material.Filled.TrendingUp">
-                    <RankHistoryPanel AgentId="@_agent.Id" @key="_reloadKey" />
-                </MudTabPanel>
-                @* the agent's own file and the Administration workspace only *@
-                @if (_mayAdministration)
-                {
-                    <MudTabPanel Text="Administration" Icon="@Icons.Material.Filled.AssuredWorkload">
-                        <NOOSE_Website.Components.Pages.Administration.Shared.PersonnelAdministrationPanel AgentId="@_agent.Id" User="_user"
-                            TransfersOnly="@(!_administrationFull)" />
-                    </MudTabPanel>
-                }
-                <MudTabPanel Text="Vermerke" Icon="@Icons.Material.Filled.Description">
-                    <NotesPanel AgentId="@_agent.Id" />
-                </MudTabPanel>
-                @* the agent's own file and the personnel side only, never every colleague *@
-                @if (_mayEvaluations)
-                {
-                    <MudTabPanel Text="Beurteilungen" Icon="@Icons.Material.Filled.Grading">
-                        <EvaluationsPanel AgentId="@_agent.Id" />
-                    </MudTabPanel>
-                }
-                <MudTabPanel Text="Beförderungen" Icon="@Icons.Material.Filled.MilitaryTech">
-                    <PromotionPanel Agent="_agent" Changed="TargetDecisionAsync" />
-                </MudTabPanel>
-                <MudTabPanel Text="Finanzierung" Icon="@Icons.Material.Filled.RequestQuote">
-                    <FinancingAgentPanel Agent="_agent" @key="_reloadKey" />
-                </MudTabPanel>
-                <MudTabPanel Text="Verpflegung" Icon="@Icons.Material.Filled.Restaurant">
-                    <FoodAgentPanel Agent="_agent" @key="_reloadKey" />
-                </MudTabPanel>
-                <MudTabPanel Text="KI-Kontingent" Icon="@Icons.Material.Filled.Token">
-                    <LlmQuotaAgentPanel Agent="_agent" @key="_reloadKey" />
-                </MudTabPanel>
-                <MudTabPanel Text="Module" Icon="@Icons.Material.Filled.School">
-                    <ProbationPanel @ref="_probation" AgentId="@_agent.Id" MayStart="@AgentSelection.IsSelectable(_agent)" @key="_agent.Id" />
-                    <ModulesPanel AgentId="@_agent.Id" MayMark="@AgentSelection.IsSelectable(_agent)"
-                                  Changed="@(() => _probation?.ReloadAsync() ?? Task.CompletedTask)" />
-                    @if (_isHrbOrLeadership)
-                    {
-                        <SectionHeader Icon="@Icons.Material.Filled.Quiz" Title="Interne Tests" Class="mt-6 mb-2" />
-                        <AgentTestHistoryPanel AgentId="@_agent.Id" />
-                    }
-                </MudTabPanel>
-                <MudTabPanel Text="Auszeichnungen" Icon="@Icons.Material.Filled.EmojiEvents">
-                    <DecorationsPanel Agent="_agent" />
-                    @if (AgentSelection.IsSelectable(_agent))
-                    {
-                        <div class="mt-4">
-                            <NOOSE_Website.Components.Pages.Administration.Shared.DecorationProposeForm User="_user" AgentId="@_agent.Id" />
-                        </div>
-                    }
-                    <SectionHeader Icon="@Icons.Material.Filled.EmojiEvents" Title="Abzeichen" Class="mt-6 mb-2" />
-                    <AgentBadgesPanel AgentId="@_agent.Id" />
-                </MudTabPanel>
-                <MudTabPanel Text="Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-                    <AbductionsPanel VictimAgentId="@_agent.Id" />
-                </MudTabPanel>
-                @* the file is open to every internal agent, this section only to its owner and the leadership read *@
-                @if (_mayFirearmUse)
-                {
-                    <MudTabPanel Text="Schusswaffengebrauch" Icon="@Icons.Material.Filled.GpsFixed">
-                        <FirearmUsePanel AgentId="@_agent.Id" />
-                    </MudTabPanel>
-                }
-                @if (_mayPersonnelRead)
-                {
-                    <MudTabPanel Text="Kommentare" Icon="@Icons.Material.Filled.Comment">
-                        <CommentPanel EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
-                    </MudTabPanel>
-                }
-            </MudTabs>
-        </MudItem>
-    </MudGrid>
+    @* old tab slugs *@
+    <RecordSectionRail @key="_agent.Id">
+        @if (_maySupervise)
+        {
+            <RecordSection Group="Dienst" Slug="dienstaufsicht" Label="Dienstaufsicht" Icon="@Icons.Material.Filled.FactCheck">
+                <SupervisionSheetPanel AgentId="@_agent.Id" @bind-Days="_supervisionDays" />
+            </RecordSection>
+        }
+        <RecordSection Group="Dienst" Slug="verlauf" Label="Dienstgrad-Verlauf" Icon="@Icons.Material.Filled.TrendingUp">
+            <RankHistoryPanel AgentId="@_agent.Id" @key="_reloadKey" />
+        </RecordSection>
+        <RecordSection Group="Dienst" Slug="befoerderungen" Label="Beförderungen" Icon="@Icons.Material.Filled.MilitaryTech">
+            <PromotionPanel Agent="_agent" Changed="TargetDecisionAsync" />
+        </RecordSection>
+        @* own or Administration *@
+        @if (_mayAdministration)
+        {
+            <RecordSection Group="Dienst" Slug="administration" Label="Administration" Icon="@Icons.Material.Filled.AssuredWorkload">
+                <NOOSE_Website.Components.Pages.Administration.Shared.PersonnelAdministrationPanel AgentId="@_agent.Id" User="_user"
+                    TransfersOnly="@(!_administrationFull)" />
+            </RecordSection>
+        }
+        <RecordSection Group="Ausbildung" Slug="module" Label="Module" Icon="@Icons.Material.Filled.School">
+            <ProbationPanel @ref="_probation" AgentId="@_agent.Id" MayStart="@AgentSelection.IsSelectable(_agent)" @key="_agent.Id" />
+            <ModulesPanel AgentId="@_agent.Id" MayMark="@AgentSelection.IsSelectable(_agent)"
+                          Changed="@(() => _probation?.ReloadAsync() ?? Task.CompletedTask)" />
+        </RecordSection>
+        @if (_isHrbOrLeadership)
+        {
+            <RecordSection Group="Ausbildung" Slug="tests" Label="Interne Tests" Icon="@Icons.Material.Filled.Quiz">
+                <AgentTestHistoryPanel AgentId="@_agent.Id" />
+            </RecordSection>
+        }
+        <RecordSection Group="Personal" Slug="vermerke" Label="Vermerke" Icon="@Icons.Material.Filled.Description">
+            <NotesPanel AgentId="@_agent.Id" />
+        </RecordSection>
+        @* own or personnel *@
+        @if (_mayEvaluations)
+        {
+            <RecordSection Group="Personal" Slug="beurteilungen" Label="Beurteilungen" Icon="@Icons.Material.Filled.Grading">
+                <EvaluationsPanel AgentId="@_agent.Id" />
+            </RecordSection>
+        }
+        <RecordSection Group="Personal" Slug="auszeichnungen" Label="Auszeichnungen" Icon="@Icons.Material.Filled.EmojiEvents">
+            <DecorationsPanel Agent="_agent" />
+            @if (AgentSelection.IsSelectable(_agent))
+            {
+                <div class="mt-4">
+                    <NOOSE_Website.Components.Pages.Administration.Shared.DecorationProposeForm User="_user" AgentId="@_agent.Id" />
+                </div>
+            }
+        </RecordSection>
+        <RecordSection Group="Personal" Slug="abzeichen" Label="Abzeichen" Icon="@Icons.Material.Filled.WorkspacePremium">
+            <AgentBadgesPanel AgentId="@_agent.Id" />
+        </RecordSection>
+        @* owner, leadership *@
+        @if (_mayFirearmUse)
+        {
+            <RecordSection Group="Personal" Slug="schusswaffengebrauch" Label="Schusswaffengebrauch" Icon="@Icons.Material.Filled.GpsFixed">
+                <FirearmUsePanel AgentId="@_agent.Id" />
+            </RecordSection>
+        }
+        <RecordSection Group="Personal" Slug="entfuehrungen" Label="Entführungen" Icon="@Icons.Material.Filled.PersonOff">
+            <AbductionsPanel VictimAgentId="@_agent.Id" />
+        </RecordSection>
+        <RecordSection Group="Versorgung" Slug="finanzierung" Label="Finanzierung" Icon="@Icons.Material.Filled.RequestQuote">
+            <FinancingAgentPanel Agent="_agent" @key="_reloadKey" />
+        </RecordSection>
+        <RecordSection Group="Versorgung" Slug="verpflegung" Label="Verpflegung" Icon="@Icons.Material.Filled.Restaurant">
+            <FoodAgentPanel Agent="_agent" @key="_reloadKey" />
+        </RecordSection>
+        <RecordSection Group="Versorgung" Slug="ki-kontingent" Label="KI-Kontingent" Icon="@Icons.Material.Filled.Token">
+            <LlmQuotaAgentPanel Agent="_agent" @key="_reloadKey" />
+        </RecordSection>
+        @if (_mayPersonnelRead)
+        {
+            <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+                <CommentPanel EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
+            </RecordSection>
+        }
+    </RecordSectionRail>
 }
 
 @code {
@@ -260,10 +239,6 @@ else
     private bool _maySupervise;
     private int _supervisionDays = SupervisionWindow.Default;
 
-    private int _activeTab;
-    // Order must match the MudTabPanels; the supervision sheet leads for leadership, comments are leadership-only
-    private string[] _tabs = Array.Empty<string>();
-
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
@@ -274,7 +249,7 @@ else
         _mayPersonnelWrite = _user.MayPersonnelWrite();
         _maySupervise = _user.MayPersonnelRead();
         _mayPersonnelRead = _user.MayPersonnelRead();
-        BuildTabs();
+        BuildSections();
     }
 
     private bool _mayFirearmUse;
@@ -283,10 +258,12 @@ else
     private bool _administrationFull;
 
     // the service ID card has its own gate: the agent's own, leadership and the Administration Division
+    private bool MayAvatarRemove => _isLeadership && _user.MayWrite() && AgentAvatar.Url(_agent?.AvatarFileName) is not null;
+
     private bool MayServiceId => _agent is not null && ServiceIdRules.IsHolder(_agent) && ServiceIdRules.MayPrint(_user, _agent.Id);
 
-    // own-ness depends on the file shown, so this runs again when the page is reused for another agent
-    private void BuildTabs()
+    // per agent
+    private void BuildSections()
     {
         _mayFirearmUse = FirearmUseRules.MayRead(_user, AgentId);
         _mayEvaluations = EvaluationRules.MayRead(_user, AgentId);
@@ -294,18 +271,6 @@ else
             && (_user.MayAdministrationRead() || string.Equals(_user.GetAgentId(), AgentId, StringComparison.OrdinalIgnoreCase));
         // leadership may file a transfer for anyone, so it gets that part of the tab
         _mayAdministration = _administrationFull || NOOSE_Website.Services.Administration.TransferRules.MayRequest(_user, AgentId);
-        _tabs =
-        [
-            .. _maySupervise ? new[] { "dienstaufsicht" } : [],
-            "verlauf",
-            .. _mayAdministration ? new[] { "administration" } : [],
-            "vermerke",
-            .. _mayEvaluations ? new[] { "beurteilungen" } : [],
-            "befoerderungen", "finanzierung", "verpflegung", "ki-kontingent", "module", "auszeichnungen",
-            "entfuehrungen",
-            .. _mayFirearmUse ? new[] { "schusswaffengebrauch" } : [],
-            .. _mayPersonnelRead ? new[] { "kommentare" } : [],
-        ];
     }
 
     // Component is reused across /personal/{A}→{B}; react to AgentId change since OnInitialized won't rerun
@@ -318,8 +283,7 @@ else
         _loadedId = AgentId;
         _load = true;
         _agent = null;
-        BuildTabs();
-        _activeTab = TabUrlState.Read(Nav, _tabs);
+        BuildSections();
         _agent = await AgentService.FindAsync(AgentId);
         await LoadOnboardingAsync();
         _load = false;

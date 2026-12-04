@@ -1,24 +1,25 @@
-<div>
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
-        <MudIcon Icon="@Icons.Material.Filled.LocalPolice" Color="Color.Warning" Size="Size.Small" />
-        <MudText Typo="Typo.subtitle2">Ermittlungsleiter</MudText>
-    </MudStack>
+@* Investigation lead cell of a record head. *@
+
+<RecordFact Label="@Label" Icon="@Icons.Material.Filled.LocalPolice" IconColour="Color.Warning">
     @if (Names.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">— nicht zugewiesen</MudText>
+        <span class="mud-text-secondary">— nicht zugewiesen</span>
     }
     else
     {
         <MudStack Row="true" Spacing="1" Class="flex-wrap">
             @foreach (var name in Names)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
                          Icon="@Icons.Material.Filled.LocalPolice">@name</MudChip>
             }
         </MudStack>
     }
-</div>
+</RecordFact>
 
 @code {
     [Parameter] public IReadOnlyList<string> Names { get; set; } = Array.Empty<string>();
+
+    /// <summary>Cell label; cases say "Fallführer".</summary>
+    [Parameter] public string Label { get; set; } = "Ermittlungsleiter";
 }

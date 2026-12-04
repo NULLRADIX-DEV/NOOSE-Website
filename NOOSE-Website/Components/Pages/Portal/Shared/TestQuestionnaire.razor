@@ -82,6 +82,18 @@
     }
 </style>
 
+@if (Questions.Count > 1)
+{
+    @* guard clips overflow *@
+    <nav class="noose-pruefung-navi" aria-label="Fragen">
+        @foreach (var (q, index) in Questions.Select((q, i) => (q, i + 1)))
+        {
+            <button type="button" class="@(IsAnswered(q) ? "ist-beantwortet" : null)" title="@NaviTitle(q, index)"
+                    onclick="@ScrollScript(index)">@index</button>
+        }
+    </nav>
+}
+
 <div id="@ContainerId" class="noose-pruefung"
      @oncopy:preventDefault="true" @oncut:preventDefault="true"
      @oncontextmenu:preventDefault="true" @ondragstart:preventDefault="true">
@@ -91,61 +103,72 @@
             <span>@Watermark</span>
         }
     </div>
-    @foreach (var (q, index) in Questions.Select((q, i) => (q, i + 1)))
-    {
-        <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.subtitle2" Class="mb-2">
-                @index. @q.Prompt @(q.Required ? "*" : "")
-            </MudText>
-
-            @switch (q.Type)
-            {
-                case TestQuestionType.MultipleChoice:
-                    if (q.AllowMultiple)
+    <div class="noose-pruefung-fragen">
+        @foreach (var (q, index) in Questions.Select((q, i) => (q, i + 1)))
+        {
+            <section id="@AnchorId(index)" class="@(IsAnswered(q) ? "noose-pruefung-frage ist-beantwortet" : "noose-pruefung-frage")">
+                <div class="noose-pruefung-fragekopf">
+                    <span class="noose-tq-nummer">@index</span>
+                    <div>@q.Prompt</div>
+                    @if (q.Required)
                     {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-                            Mehrere Antworten möglich.
-                        </MudText>
-                        foreach (var o in q.Options)
+                        <span class="noose-pille">Pflicht</span>
+                    }
+                </div>
+
+                @switch (q.Type)
+                {
+                    case TestQuestionType.MultipleChoice:
+                        if (q.AllowMultiple)
                         {
-                            var optionId = o.OptionId;
-                            <MudCheckBox T="bool" Dense="true" Label="@o.Label" Disabled="Disabled"
-                                         Value="@Ticked(q.QuestionId).Contains(optionId)"
-                                         ValueChanged="@(v => Tick(q.QuestionId, optionId, v))" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                                Mehrere Antworten möglich.
+                            </MudText>
+                            <div class="noose-pruefung-optionen">
+                                @foreach (var o in q.Options)
+                                {
+                                    var optionId = o.OptionId;
+                                    <MudCheckBox T="bool" Dense="true" Label="@o.Label" Disabled="Disabled"
+                                                 Value="@Ticked(q.QuestionId).Contains(optionId)"
+                                                 ValueChanged="@(v => Tick(q.QuestionId, optionId, v))" />
+                                }
+                            </div>
                         }
-                    }
-                    else
-                    {
-                        <MudRadioGroup T="string" Value="@_choice.GetValueOrDefault(q.QuestionId)"
-                                       ValueChanged="@(v => Set(_choice, q.QuestionId, v))">
-                            @foreach (var o in q.Options)
-                            {
-                                <MudRadio T="string" Value="@o.OptionId" Disabled="Disabled">@o.Label</MudRadio>
-                            }
+                        else
+                        {
+                            <MudRadioGroup T="string" Value="@_choice.GetValueOrDefault(q.QuestionId)"
+                                           ValueChanged="@(v => Set(_choice, q.QuestionId, v))">
+                                <div class="noose-pruefung-optionen">
+                                    @foreach (var o in q.Options)
+                                    {
+                                        <MudRadio T="string" Value="@o.OptionId" Dense="true" Disabled="Disabled">@o.Label</MudRadio>
+                                    }
+                                </div>
+                            </MudRadioGroup>
+                        }
+                        break;
+
+                    case TestQuestionType.YesNo:
+                        <MudRadioGroup T="string" Value="@_text.GetValueOrDefault(q.QuestionId)"
+                                       ValueChanged="@(v => Set(_text, q.QuestionId, v))">
+                            <div class="noose-pruefung-optionen noose-pruefung-janein">
+                                <MudRadio T="string" Value="@("Ja")" Dense="true" Disabled="Disabled">Ja</MudRadio>
+                                <MudRadio T="string" Value="@("Nein")" Dense="true" Disabled="Disabled">Nein</MudRadio>
+                            </div>
                         </MudRadioGroup>
-                    }
-                    break;
+                        break;
 
-                case TestQuestionType.YesNo:
-                    <MudRadioGroup T="string" Value="@_text.GetValueOrDefault(q.QuestionId)"
-                                   ValueChanged="@(v => Set(_text, q.QuestionId, v))">
-                        <MudRadio T="string" Value="@("Ja")" Disabled="Disabled">Ja</MudRadio>
-                        <MudRadio T="string" Value="@("Nein")" Disabled="Disabled">Nein</MudRadio>
-                    </MudRadioGroup>
-                    break;
-
-                default:
-                    @* Immediate with a debounce, and the debounce is load-bearing: without Immediate
-                       the field only updates on blur, so text typed and never left would be lost at
-                       the deadline. Without the interval it would write on every keystroke. *@
-                    <MudTextField T="string" Value="@_text.GetValueOrDefault(q.QuestionId)"
-                                  ValueChanged="@(v => Set(_text, q.QuestionId, v))"
-                                  Immediate="true" DebounceInterval="1500" Disabled="Disabled"
-                                  Variant="Variant.Outlined" Lines="3" />
-                    break;
-            }
-        </MudPaper>
-    }
+                    default:
+                        @* debounce saves typing *@
+                        <MudTextField T="string" Value="@_text.GetValueOrDefault(q.QuestionId)"
+                                      ValueChanged="@(v => Set(_text, q.QuestionId, v))"
+                                      Immediate="true" DebounceInterval="1500" Disabled="Disabled"
+                                      Variant="Variant.Outlined" Lines="3" Placeholder="Deine Antwort" />
+                        break;
+                }
+            </section>
+        }
+    </div>
 </div>
 
 @code {
@@ -159,6 +182,9 @@
 
     /// <summary>Element id the copy guard in pruefung.js attaches to.</summary>
     [Parameter] public string ContainerId { get; set; } = "noose-pruefung-bogen";
+
+    /// <summary>Raised after every answer change, for the page's progress line.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
 
     private IReadOnlyList<TestQuestionView>? _loaded;
     private bool _dirty;
@@ -206,10 +232,26 @@
     public void MarkDirty() => _dirty = true;
 
     /// <summary>The page's own safety net before a manual hand-in; the automatic one never asks.</summary>
-    public bool AllRequiredAnswered()
-        => Questions.Where(q => q.Required).All(q => q.Type == TestQuestionType.MultipleChoice
-            ? (q.AllowMultiple ? Ticked(q.QuestionId).Count > 0 : _choice.ContainsKey(q.QuestionId))
-            : !string.IsNullOrWhiteSpace(_text.GetValueOrDefault(q.QuestionId)));
+    public bool AllRequiredAnswered() => OpenRequiredCount == 0;
+
+    /// <summary>Questions with any answer.</summary>
+    public int AnsweredCount => Questions.Count(IsAnswered);
+
+    /// <summary>Required questions still without an answer.</summary>
+    public int OpenRequiredCount => Questions.Count(q => q.Required && !IsAnswered(q));
+
+    private bool IsAnswered(TestQuestionView q) => q.Type == TestQuestionType.MultipleChoice
+        ? (q.AllowMultiple ? Ticked(q.QuestionId).Count > 0 : _choice.ContainsKey(q.QuestionId))
+        : !string.IsNullOrWhiteSpace(_text.GetValueOrDefault(q.QuestionId));
+
+    private string AnchorId(int index) => $"{ContainerId}-frage-{index}";
+
+    private string NaviTitle(TestQuestionView q, int index)
+        => $"Frage {index}" + (IsAnswered(q) ? ", beantwortet" : q.Required ? ", Pflicht, offen" : ", offen");
+
+    // own ids only
+    private string ScrollScript(int index)
+        => $"document.getElementById('{AnchorId(index)}')?.scrollIntoView({{behavior:'smooth',block:'start'}})";
 
     /// <summary>The typed answers in the shape the services accept.</summary>
     public List<TestAnswerInput> Collect()
@@ -240,6 +282,7 @@
     {
         target[questionId] = value;
         _dirty = true;
+        _ = Changed.InvokeAsync();
     }
 
     private void Tick(string questionId, string optionId, bool on)
@@ -258,5 +301,6 @@
             set.Remove(optionId);
         }
         _dirty = true;
+        _ = Changed.InvokeAsync();
     }
 }

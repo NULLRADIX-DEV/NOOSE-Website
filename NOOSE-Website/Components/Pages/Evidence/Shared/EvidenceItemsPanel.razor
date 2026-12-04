@@ -89,18 +89,17 @@
     }
     else
     {
-        <div class="d-flex flex-wrap gap-3">
+        <div class="asservat-raster">
             @foreach (var r in _rows)
             {
                 var picked = _selectMode && _picked.Contains(r.Item.Id);
-                <MudPaper Elevation="2" Style="width:184px;cursor:pointer"
-                          Class="@($"pa-2 asservat-kachel{(picked ? " asservat-kachel-gewaehlt" : string.Empty)}")"
-                          role="@(_selectMode ? "checkbox" : "link")"
-                          aria-checked="@(_selectMode ? (picked ? "true" : "false") : null)"
-                          aria-label="@TileLabel(r)"
-                          tabindex="0"
-                          @onclick="@(() => ActivateTile(r))"
-                          @onkeydown="@(e => TileKeyDown(e, r))">
+                <article class="@($"noose-karte asservat-kachel{(picked ? " asservat-kachel-gewaehlt" : string.Empty)}")"
+                         role="@(_selectMode ? "checkbox" : "link")"
+                         aria-checked="@(_selectMode ? (picked ? "true" : "false") : null)"
+                         aria-label="@TileLabel(r)"
+                         tabindex="0"
+                         @onclick="@(() => ActivateTile(r))"
+                         @onkeydown="@(e => TileKeyDown(e, r))">
                     @if (_selectMode)
                     {
                         <div class="asservat-kachel-haken">
@@ -108,40 +107,26 @@
                                      Icon="@(picked ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)" />
                         </div>
                     }
-                    @if (r.HasImage)
-                    {
-                        @* contain, not cover: these are item icons with their own margins, and cropping
-                           them to fill the tile cuts the barrel off a rifle *@
-                        <MudImage Src="@($"/dateien/asservate/{r.Item.Id}")" Alt="@r.Item.Name"
-                                  Height="120" Width="168" ObjectFit="ObjectFit.Contain" Class="rounded" />
-                    }
-                    else
-                    {
-                        <div class="d-flex align-center justify-center rounded"
-                             style="height:120px;width:168px;background:var(--mud-palette-background-gray)">
-                            <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Large" Color="Color.Default" />
-                        </div>
-                    }
-                    <MudText Typo="Typo.body2" Class="mt-1"
-                             Style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@r.Item.Name</MudText>
-                    <MudStack Row="true" Spacing="1" Wrap="Wrap.NoWrap" AlignItems="AlignItems.Center"
-                              Class="asservat-kachel-chips">
-                        <MudChip T="string" Size="Size.Small"
-                                 Color="@(r.OnHand < 0 ? Color.Error : r.OnHand == 0 ? Color.Default : Color.Success)">
-                            Bestand: @r.OnHand
-                        </MudChip>
+                    <div class="asservat-kachel-bild">
+                        @if (r.HasImage)
+                        {
+                            @* rifles keep barrels *@
+                            <img src="@($"/dateien/asservate/{r.Item.Id}")" alt="@r.Item.Name" loading="lazy" />
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@EvidenceCategories.Icon(r.Item.Category)" Class="asservat-kachel-symbol" />
+                        }
+                    </div>
+                    <div class="asservat-kachel-name" title="@r.Item.Name">@r.Item.Name</div>
+                    <div class="asservat-kachel-fuss">
+                        <span class="@StockPill(r.OnHand)">@r.OnHand Stk.</span>
                         @if (!string.IsNullOrWhiteSpace(r.Item.Category))
                         {
-                            @* full text on purpose: the chip ellipsises by width in CSS, so it shows
-                               as much as fits instead of always cutting at a fixed character count *@
-                            <MudTooltip Text="@r.Item.Category">
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                                    @r.Item.Category
-                                </MudChip>
-                            </MudTooltip>
+                            <span class="asservat-kachel-kategorie" title="@r.Item.Category">@r.Item.Category</span>
                         }
-                    </MudStack>
-                </MudPaper>
+                    </div>
+                </article>
             }
         </div>
     }
@@ -314,6 +299,13 @@
     }
 
     private void PickNone() => _picked.Clear();
+
+    private static string StockPill(int onHand) => onHand switch
+    {
+        < 0 => "noose-pille noose-pille-fehler",
+        0 => "noose-pille",
+        _ => "noose-pille noose-pille-erfolg",
+    };
 
     private static string TileLabel(EvidenceItemDisplay r)
         => string.IsNullOrWhiteSpace(r.Item.Category)

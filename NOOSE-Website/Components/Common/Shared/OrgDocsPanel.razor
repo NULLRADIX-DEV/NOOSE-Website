@@ -2,7 +2,11 @@
 @inject IDialogService DialogService
 
 <MudStack Spacing="3">
-    <MudText Typo="Typo.subtitle1">Verknüpfte Doks (@_docs.Count)</MudText>
+    <span class="noose-unterkopf ma-0">
+        <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" />
+        Verknüpfte Doks
+        <span class="noose-pille">@_docs.Count</span>
+    </span>
 
     @if (_load)
     {

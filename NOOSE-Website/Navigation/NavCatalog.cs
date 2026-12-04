@@ -172,7 +172,7 @@ public static class NavCatalog
         new NavEntry("feedback", "/feedback", Icons.Material.Filled.Feedback, "Feedback", NavSection.MeinDienst, NavArea.Hilfe, Description: "Feedback zur Website"),
     }.Concat(AdministrationSections.All.Select(s => new NavEntry(AdministrationSections.Key(s), AdministrationSections.Route(s),
         s.Slug.Length == 0 ? Icons.Material.Filled.AssuredWorkload : s.Icon,
-        // the start is the chat, but in drawer and search it stands for the whole workspace
+        // start means workspace
         s.Slug.Length == 0 ? "Administration" : s.Label, NavSection.Administration, NavArea.Leitung,
         // the start route is a prefix of every section, so it matches exactly
         s.Slug.Length == 0 ? NavLinkMatch.All : NavLinkMatch.Prefix,

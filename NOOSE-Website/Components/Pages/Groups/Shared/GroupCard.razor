@@ -1,97 +1,49 @@
-@* Below 960px the card shrinks to a compact head (noose-steckbrief-* in app.css): 64px picture beside the name,
-   the markers in one wrapping row, the capture progress, and the rest behind "Details". The wrappers repeat MudStack's
-   gap-3 column, so from 960px up the card renders as before. *@
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
-        <MudStack AlignItems="AlignItems.Center" Class="py-2 noose-steckbrief-bild">
-            @if (!string.IsNullOrEmpty(TitleImagePhotoId))
-            {
-                <div @onclick="OpenLightboxAsync" style="cursor:pointer;">
-                    <MudAvatar Rounded="true" Style="height:120px;width:120px;">
-                        <MudImage Src="@RecordAvatar.Url(nameof(PersonGroup), TitleImagePhotoId)" Alt="Titelbild"
-                                  ObjectFit="ObjectFit.Cover" Style="height:120px;width:120px;" />
-                    </MudAvatar>
-                </div>
-            }
-            else
-            {
-                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:120px;width:120px;">
-                    <MudIcon Icon="@Icons.Material.Filled.Diversity3" Style="font-size:3rem;" />
-                </MudAvatar>
-            }
-        </MudStack>
-
-        <div class="noose-steckbrief-name">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-steckbrief-kennzeichen">
-                <MudText Typo="Typo.h5">@Group.Name</MudText>
-                @if (Group.IsClassified)
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(Group.SecrecyLevel)" />
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DocumentClassificationDisplay.ChipLabel(Group.SecrecyLevel)</MudChip>
-                }
-            </MudStack>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Group.CaseNumber</MudText>
-        </div>
-        </div>
-
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kennzeichen">
-
-        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Filled"
-                 Icon="@KindIcon(Group.Kind)" Class="align-self-start">
-            @GroupsKindDisplay.Name(Group.Kind)
-        </MudChip>
-
+@* Person group record head: kind, lead, capture progress and freshness. *@
+<RecordHead Kind="Personengruppe" Title="@Group.Name" CaseNumber="@Group.CaseNumber"
+            Stripe="@RecordHead.StripeFor(Group.Classification)" Actions="Actions" Footer="Footer">
+    <Picture>
+        @if (!string.IsNullOrEmpty(TitleImagePhotoId))
+        {
+            <img src="@RecordAvatar.Url(nameof(PersonGroup), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
+                 @onclick="OpenLightboxAsync" />
+        }
+        else
+        {
+            <MudIcon Icon="@Icons.Material.Filled.Diversity3" />
+        }
+    </Picture>
+    <TitleMarkers>
+        @if (Group.IsClassified)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Group.SecrecyLevel)">
+                @DocumentClassificationDisplay.ChipLabel(Group.SecrecyLevel)
+            </MudChip>
+        }
+    </TitleMarkers>
+    <Markers>
+        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Filled" Class="ma-0"
+                 Icon="@KindIcon(Group.Kind)">@GroupsKindDisplay.Name(Group.Kind)</MudChip>
         <ClassificationBadge Value="Group.Classification" />
-        </div>
-
-        <div class="@RestClass">
+    </Markers>
+    <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" />
-
-        <MudDivider />
-        </div>
-
-        <div>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                <MudText Typo="Typo.subtitle2">Erfassungsfortschritt</MudText>
-                <MudText Typo="Typo.body2">@Progress.Captured / @(Progress.Estimated?.ToString() ?? "?")</MudText>
-            </MudStack>
+        <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
             @if (Progress.Estimated is > 0)
             {
-                <MudProgressLinear Color="Color.Primary" Value="@Percent()" Class="mt-1" Rounded="true" Size="Size.Medium" />
+                <span>@Progress.Captured von @Progress.Estimated erfasst</span>
+                <MudProgressLinear Color="Color.Primary" Value="@Percent()" Rounded="true" Size="Size.Medium" />
             }
             else
             {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @Progress.Captured Mitglied(er) erfasst – keine geschätzte Gesamtgröße hinterlegt.
-                </MudText>
+                <span>@Progress.Captured erfasst, keine geschätzte Gesamtgröße</span>
             }
-        </div>
-
-        <div class="@RestClass">
-        <MudDivider />
-
-        <MudStack Spacing="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <RecencyIndicator Level="@(RecencyAssessment.NeverAges(Group.AgingDisabled, Group.IsArchived) ? RecencyLevel.Fresh : (RecencyLevel?)null)"
-                                  RecordsType="@nameof(PersonGroup)" ReferenceDateUtc="@(Group.ModifiedAt ?? Group.CreatedAt)" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Zuletzt aktualisiert: @((Group.ModifiedAt ?? Group.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-                </MudText>
-            </MudStack>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudSwitch T="bool" Value="Group.AgingDisabled" ValueChanged="ToggleAgingAsync"
-                           Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
-            </AuthorizeView>
-        </MudStack>
-        </div>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                   EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
-            @(_details ? "Weniger" : "Details")
-        </MudButton>
-    </MudStack>
-</MudPaper>
+        </RecordFact>
+        <RecordRecencyFact RecordsType="@nameof(PersonGroup)" ReferenceUtc="@(Group.ModifiedAt ?? Group.CreatedAt)"
+                           NeverAges="@RecencyAssessment.NeverAges(Group.AgingDisabled, Group.IsArchived)"
+                           AgingDisabled="Group.AgingDisabled" AgingChanged="ToggleAgingAsync" />
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public PersonGroup Group { get; set; } = default!;
@@ -105,14 +57,14 @@
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Record toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Line under the head, e.g. tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
     [Inject] private IRecencyService Recency { get; set; } = default!;
 
-    // below 960px the lead and freshness lines start folded; the class does nothing from 960px up
-    private bool _details;
-
-    private string RestClass => _details
-        ? "d-flex flex-column gap-3 noose-steckbrief-rest"
-        : "d-flex flex-column gap-3 noose-steckbrief-rest noose-steckbrief-zu";
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
 

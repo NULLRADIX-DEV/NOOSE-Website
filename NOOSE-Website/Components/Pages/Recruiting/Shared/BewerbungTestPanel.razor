@@ -3,8 +3,15 @@
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-<MudPaper Elevation="2" Class="pa-4">
-    <MudText Typo="Typo.h6" Class="mb-2">Eignungstests</MudText>
+<section class="noose-karte">
+    <SectionHeader Title="Eignungstests" Icon="@Icons.Material.Filled.Quiz">
+        <TitleContent>
+            @if (!_first && _assignments.Count > 0)
+            {
+                <span class="noose-pille">@_assignments.Count</span>
+            }
+        </TitleContent>
+    </SectionHeader>
 
     @if (_first)
     {
@@ -52,7 +59,7 @@
             }
         }
     }
-</MudPaper>
+</section>
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;

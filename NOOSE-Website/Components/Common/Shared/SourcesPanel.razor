@@ -8,7 +8,11 @@
 
 <MudStack Spacing="3">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.subtitle1">Quellen &amp; Anhänge (@_sources.Count)</MudText>
+        <span class="noose-unterkopf ma-0">
+            <MudIcon Icon="@Icons.Material.Filled.AttachFile" Size="Size.Small" />
+            Quellen &amp; Anhänge
+            <span class="noose-pille">@_sources.Count</span>
+        </span>
         @if (_mayWrite)
         {
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-kopf-umbruch">
@@ -16,13 +20,14 @@
                                Accept="image/*" MaximumFileCount="20">
                     <CustomContent>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Image"
-                                   OnClick="@context.OpenFilePickerAsync" Disabled="_load">
+                                   Size="Size.Small" OnClick="@context.OpenFilePickerAsync" Disabled="_load">
                             Bilder hochladen
                         </MudButton>
                     </CustomContent>
                     <SelectedTemplate />
                 </MudFileUpload>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAsync">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small"
+                           OnClick="NewAsync">
                     Quelle hinzufügen
                 </MudButton>
             </MudStack>
@@ -30,7 +35,8 @@
         else if (_isPartner)
         {
             @* partners contribute documents on records released to them; created doc opens in the library *@
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Article" OnClick="NewDocumentAsync">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Article" Size="Size.Small"
+                       OnClick="NewDocumentAsync">
                 Dokument erstellen
             </MudButton>
         }

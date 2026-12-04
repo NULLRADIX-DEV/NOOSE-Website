@@ -5,10 +5,14 @@
 
 <MudStack Spacing="3">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.subtitle1">Verknüpfte Akten (@(_list.Count + _fileLinks))</MudText>
+        <span class="noose-unterkopf ma-0">
+            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+            Verknüpfte Akten
+            <span class="noose-pille">@(_list.Count + _fileLinks)</span>
+        </span>
         @if (_mayWrite)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLink" OnClick="AddAsync">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLink" Size="Size.Small" OnClick="AddAsync">
                 Akte verknüpfen
             </MudButton>
         }

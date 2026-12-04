@@ -3,11 +3,12 @@
 
 @if (_recent.Count > 0)
 {
-    <MudPaper Class="pa-4 mt-6" Elevation="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-            <MudIcon Icon="@Icons.Material.Filled.MilitaryTech" Color="Color.Warning" />
-            <MudText Typo="Typo.h6">Neueste Ehrungen</MudText>
-        </MudStack>
+    <section class="noose-karte noose-karte-warnung mb-6">
+        <SectionHeader Title="Neueste Ehrungen" Icon="@Icons.Material.Filled.MilitaryTech" IconColour="Color.Warning" Class="mb-2">
+            <TitleContent>
+                <span class="noose-pille">@_recent.Count</span>
+            </TitleContent>
+        </SectionHeader>
         <MudList T="string" Dense="true">
             @foreach (var r in _recent)
             {
@@ -22,7 +23,7 @@
                 </MudListItem>
             }
         </MudList>
-    </MudPaper>
+    </section>
 }
 
 @code {

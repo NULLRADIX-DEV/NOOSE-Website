@@ -4,6 +4,7 @@
 @attribute [Authorize(Policy = Policies.AdministrationWorkspace)]
 @using NOOSE_Website.Components.Pages.Administration.Shared
 @using NOOSE_Website.Navigation
+@using NOOSE_Website.Services.Administration
 
 <PageTitle>@(_section?.Label ?? "Administration") · FIB</PageTitle>
 
@@ -20,6 +21,9 @@ else if (_user is not null)
     @switch (_section.Slug)
     {
         case "":
+            <AdministrationOverviewPanel User="_user" @key="_section.Slug" />
+            break;
+        case AdministrationChatRules.Slug:
             <AdministrationChatPanel User="_user" @key="_section.Slug" />
             break;
         case "informationen":

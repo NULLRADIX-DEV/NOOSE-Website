@@ -1,0 +1,105 @@
+@* Record head card: picture, name, markers and actions, then facts and counts. *@
+
+<section class="@($"noose-karte noose-aktenkopf {Stripe}")" aria-label="@Kind">
+    <div class="noose-aktenkopf-bild">@Picture</div>
+    <div class="noose-aktenkopf-text">
+        <span class="noose-aktenkopf-art">@Kind</span>
+        <div class="noose-aktenkopf-titel">
+            <h1>@Title</h1>
+            @TitleMarkers
+        </div>
+        <span class="noose-aktenkopf-az">
+            @CaseNumber
+            @if (!string.IsNullOrWhiteSpace(Subline))
+            {
+                <span> · @Subline</span>
+            }
+        </span>
+        @if (Markers is not null)
+        {
+            <div class="noose-aktenkopf-marken">@Markers</div>
+        }
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="noose-aktenkopf-aktionen">@Actions</div>
+    }
+    @if (Facts is not null || Metrics.Count > 0)
+    {
+        <div class="noose-aktenkopf-unten">
+            @if (Facts is not null)
+            {
+                <div class="@FactsClass">@Facts</div>
+            }
+            @if (Metrics.Count > 0)
+            {
+                <dl class="noose-aktenkopf-zahlen">
+                    @foreach (var (value, label) in Metrics)
+                    {
+                        <div>
+                            <dt>@label</dt>
+                            <dd>@value</dd>
+                        </div>
+                    }
+                </dl>
+            }
+        </div>
+        @if (Facts is not null)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal noose-aktenkopf-mehr"
+                       EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                       OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
+                @(_details ? "Weniger" : "Details")
+            </MudButton>
+        }
+    }
+    @if (Footer is not null)
+    {
+        <div class="noose-aktenkopf-fuss">@Footer</div>
+    }
+</section>
+
+@code {
+    /// <summary>Record type above the name, e.g. "Personenakte".</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? CaseNumber { get; set; }
+
+    /// <summary>Short text after the case number.</summary>
+    [Parameter] public string? Subline { get; set; }
+
+    [Parameter] public RenderFragment? Picture { get; set; }
+
+    /// <summary>Chips beside the name, e.g. secrecy or informant.</summary>
+    [Parameter] public RenderFragment? TitleMarkers { get; set; }
+
+    /// <summary>Status badges under the case number.</summary>
+    [Parameter] public RenderFragment? Markers { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>RecordFact cells; folded behind "Details" below 960px.</summary>
+    [Parameter] public RenderFragment? Facts { get; set; }
+
+    [Parameter] public IReadOnlyList<(int Value, string Label)> Metrics { get; set; } = [];
+
+    /// <summary>Line under everything, e.g. the tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>Card stripe class, e.g. noose-karte-fehler.</summary>
+    [Parameter] public string? Stripe { get; set; }
+
+    private bool _details;
+
+    /// <summary>Stripe colour for a classification.</summary>
+    public static string StripeFor(Classification classification) => classification switch
+    {
+        Classification.SecuredStateThreatening => "noose-karte-fehler",
+        Classification.SuspicionCase => "noose-karte-warnung",
+        Classification.ReviewCase => "noose-karte-akzent",
+        _ => string.Empty,
+    };
+
+    private string FactsClass => _details ? "noose-aktenkopf-angaben" : "noose-aktenkopf-angaben noose-steckbrief-zu";
+}

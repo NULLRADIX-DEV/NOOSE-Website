@@ -21,9 +21,11 @@ public static class AdministrationSections
 
     public static readonly IReadOnlyList<Section> All =
     [
+        new("", "Übersicht", Icons.Material.Filled.SpaceDashboard, General, "administration",
+            "Was in der Administration gerade offen ist"),
         new("informationen", "Informationen", Icons.Material.Filled.Info, General, "administration",
             "Zuständigkeiten, Abläufe und Ansprechpartner der Administration"),
-        new("", "Chat", Icons.Material.Filled.Forum, General, "administration",
+        new("chat", "Chat", Icons.Material.Filled.Forum, General, "administration",
             "Interner Chat der Administration Division"),
         new("agents", "Zugeteilte Agents", Icons.Material.Filled.ManageAccounts, General, "administration",
             "Wer zur Administration Division und zum Board gehört"),

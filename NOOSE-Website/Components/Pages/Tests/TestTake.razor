@@ -29,35 +29,48 @@ else if (Completed)
     }
     else
     {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" role="status">
-            @(TimedOut
-                ? "Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde automatisch abgegeben."
-                : "Du hast diesen Test abgegeben.")
-            Die Korrektur steht noch aus; du bekommst eine Benachrichtigung, sobald sie abgeschlossen ist.
-        </MudAlert>
+        <section class="noose-karte noose-karte-akzent" role="status">
+            <SectionHeader Title="Abgegeben" Icon="@Icons.Material.Filled.TaskAlt" />
+            <MudText Typo="Typo.body1">
+                @(TimedOut
+                    ? "Deine Bearbeitungszeit ist abgelaufen. Was du bis dahin eingetragen hattest, wurde automatisch abgegeben."
+                    : "Du hast diesen Test abgegeben.")
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
+                Die Korrektur steht noch aus. Du bekommst eine Benachrichtigung, sobald sie abgeschlossen ist.
+            </MudText>
+        </section>
     }
-    <MudButton Variant="Variant.Outlined" Href="/tests" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-3">Zurück</MudButton>
+    <MudButton Variant="Variant.Outlined" Href="/tests" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mt-4">Zu meinen Tests</MudButton>
 }
 else if (_test is null && _status is { StartedAt: null, TimeLimitMinutes: int limit })
 {
     @* the start gate: the clock starts with the click, not with a curious look at the page *@
-    <MudPaper Elevation="2" Class="pa-4">
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3">
-            Bearbeitungszeit: <b>@limit Minuten</b>. Die Uhr startet, sobald du auf „Test jetzt starten“ klickst,
-            und läuft dann durchgehend weiter — auch wenn du das Fenster schließt. Bei Ablauf wird automatisch
-            abgegeben, was du bis dahin eingetragen hast.
-        </MudAlert>
+    <section class="noose-karte noose-karte-akzent">
+        <SectionHeader Title="Bereit zum Start" Icon="@Icons.Material.Filled.PlayCircle" />
+        <dl class="noose-kennzahlen mb-4">
+            <div><dt>Bearbeitungszeit</dt><dd>@limit Minuten</dd></div>
+            @if (_status.DueAt is { } due)
+            {
+                <div><dt>Fällig bis</dt><dd>@due.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr</dd></div>
+            }
+            @if (_status.LockedPages is { Count: > 0 } locked)
+            {
+                <div><dt>Gesperrt während des Tests</dt><dd>@locked.Count @(locked.Count == 1 ? "Seite" : "Seiten")</dd></div>
+            }
+        </dl>
+        <MudText Typo="Typo.body2" Class="mb-3">
+            Die Uhr startet, sobald du auf <b>Test jetzt starten</b> klickst, und läuft dann durchgehend weiter, auch wenn
+            du das Fenster schließt. Bei Ablauf wird automatisch abgegeben, was du bis dahin eingetragen hast.
+        </MudText>
         @LockHint
-        @if (_status.DueAt is { } due)
-        {
-            <MudText Typo="Typo.body2" Class="mb-3">Fällig bis @due.ToLocalTime().ToString("dd.MM.yyyy HH:mm") Uhr.</MudText>
-        }
-        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <div class="d-flex flex-wrap align-center gap-2">
             <MudButton Variant="Variant.Text" Href="/tests" StartIcon="@Icons.Material.Filled.ArrowBack">Zurück</MudButton>
+            <MudSpacer />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
                        OnClick="StartAsync" Disabled="_busy">Test jetzt starten</MudButton>
-        </MudStack>
-    </MudPaper>
+        </div>
+    </section>
 }
 else if (_test is null)
 {
@@ -69,36 +82,47 @@ else
 {
     @* every way off the page keeps what was typed: the back arrow, the sidebar, a link in the bell *@
     <NavigationLock OnBeforeInternalNavigation="FlushBeforeLeaveAsync" />
-    <MudStack Spacing="3">
-        <MudText Typo="Typo.body2" Class="noose-pruefung-druckhinweis">
-            Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.
-        </MudText>
-        @LockHint
+    <MudText Typo="Typo.body2" Class="noose-pruefung-druckhinweis">
+        Der Fragebogen wird nicht gedruckt. Bitte beantworte den Test online.
+    </MudText>
+    @LockHint
 
-        @* rendered without a deadline too: this bar owns the autosave *@
-        <div class="noose-pruefung-leiste">
-            <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
-                               OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
-        </div>
+    @* bar owns autosave *@
+    <div class="noose-pruefung-leiste mb-4">
+        <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
+        <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
+                           OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
+        <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:{ProgressPercent}%")"></span></div>
+    </div>
 
-        <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
-                           Disabled="_expiring" ContainerId="@ContainerId" />
+    <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
+                       Disabled="_expiring" ContainerId="@ContainerId" Changed="StateHasChanged" />
 
-        @if (_expiring)
+    @if (_expiring)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Dense="true" role="status" Class="mt-3">
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            Die Zeit ist abgelaufen. Deine Antworten werden abgegeben …
+        </MudAlert>
+    }
+
+    <div class="noose-tg-abschluss">
+        @if (OpenRequired > 0)
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Dense="true" role="status">
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                Die Zeit ist abgelaufen. Deine Antworten werden abgegeben …
-            </MudAlert>
+            <MudIcon Icon="@Icons.Material.Filled.PendingActions" Color="Color.Warning" />
+            <MudText Typo="Typo.body2">@OpenRequired @(OpenRequired == 1 ? "Pflichtfrage ist" : "Pflichtfragen sind") noch offen.</MudText>
         }
-
-        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-            <MudButton Variant="Variant.Text" OnClick="LeaveAsync" StartIcon="@Icons.Material.Filled.ArrowBack"
-                       Disabled="_expiring">Zurück</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                       OnClick="@(() => SubmitAsync(false))" Disabled="@(_busy || _expiring)">Test abgeben</MudButton>
-        </MudStack>
-    </MudStack>
+        else
+        {
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+            <MudText Typo="Typo.body2">Alle Pflichtfragen sind beantwortet.</MudText>
+        }
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" OnClick="LeaveAsync" StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Disabled="_expiring">Zurück</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
+                   OnClick="@(() => SubmitAsync(false))" Disabled="@(_busy || _expiring)">Test abgeben</MudButton>
+    </div>
 }
 
 @code {
@@ -130,6 +154,15 @@ else
     private string Watermark => $"{_user.GetCodename()} · {DateTime.Now:dd.MM.yyyy HH:mm}";
 
     private bool IsDirty() => _questionnaire?.IsDirty() ?? false;
+
+    // draft before ref
+    private int Answered => _questionnaire?.AnsweredCount
+        ?? _test?.Questions.Count(q => q.SavedOptionIds.Count > 0 || !string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+
+    private int OpenRequired => _questionnaire?.OpenRequiredCount
+        ?? _test?.Questions.Count(q => q.Required && q.SavedOptionIds.Count == 0 && string.IsNullOrWhiteSpace(q.SavedFreeText)) ?? 0;
+
+    private int ProgressPercent => _test is { Questions.Count: > 0 } t ? (int)Math.Round(100.0 * Answered / t.Questions.Count) : 0;
 
     private RenderFragment? LockHint => _status?.LockedPages is { Count: > 0 } pages
         ? @<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@Icons.Material.Filled.Lock">

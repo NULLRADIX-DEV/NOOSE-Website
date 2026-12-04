@@ -5,7 +5,11 @@
 @inject IPartnerShareService PartnerShareService
 
 <MudStack Spacing="3">
-    <MudText Typo="Typo.subtitle1">Kommentare (@_entries.Count)</MudText>
+    <span class="noose-unterkopf ma-0">
+        <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" />
+        Kommentare
+        <span class="noose-pille">@_entries.Count</span>
+    </span>
 
     @if (_mayWrite)
     {

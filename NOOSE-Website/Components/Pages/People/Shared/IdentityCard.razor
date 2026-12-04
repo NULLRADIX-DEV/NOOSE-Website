@@ -1,113 +1,69 @@
-@* Person identity card: mugshot and core data at a glance.
-   Below 960px it shrinks to a compact head (noose-steckbrief-* in app.css): 64px picture beside the name, the markers
-   in one wrapping row, the counts, and the rest behind "Details". The wrappers repeat MudStack's gap-3 column, so
-   from 960px up the card renders as before. *@
+@* Person record head: mugshot, name, markers, keeper and freshness. *@
 @using NOOSE_Website.Models.Informants
 @{
     var photo = Person.Photos.OrderByDescending(f => f.CreatedAt).FirstOrDefault();
 }
-<MudPaper Class="pa-4 noose-steckbrief" Elevation="2">
-    <MudStack Spacing="3">
-        <div class="d-flex flex-column gap-3 noose-steckbrief-kopf">
+<RecordHead Kind="Personenakte" Title="@Person.Name" CaseNumber="@Person.CaseNumber"
+            Stripe="@RecordHead.StripeFor(Person.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+    <Picture>
         @if (photo is not null)
         {
-            <div class="noose-steckbrief-bild" @onclick="@(() => OpenLightboxAsync(photo))" style="cursor:pointer;">
-                <MudImage Src="@($"/dateien/personen/foto/{photo.Id}")" Alt="@Person.Name"
-                          Height="220" ObjectFit="ObjectFit.Cover" Class="rounded"
-                          Style="@($"width:100%; object-position:{photo.FocalPointX}% {photo.FocalPointY}%")" />
-            </div>
+            <img src="@($"/dateien/personen/foto/{photo.Id}")" alt="@Person.Name" class="noose-aktenkopf-klickbar"
+                 style="@($"object-position:{photo.FocalPointX}% {photo.FocalPointY}%")"
+                 @onclick="@(() => OpenLightboxAsync(photo))" />
         }
         else
         {
-            <MudStack AlignItems="AlignItems.Center" Class="py-4 noose-steckbrief-bild">
-                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:140px;width:140px;font-size:3rem;">
-                    @Initials(Person.Name)
-                </MudAvatar>
-            </MudStack>
+            <span class="noose-aktenkopf-initialen">@Initials(Person.Name)</span>
         }
-
-        <div class="noose-steckbrief-name">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudText Typo="Typo.h5">@Person.Name</MudText>
-                @if (Person.IsClassified)
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(Person.SecrecyLevel)" />
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DocumentClassificationDisplay.ChipLabel(Person.SecrecyLevel)</MudChip>
-                }
-                @if (_informant is not null)
-                {
-                    <MudTooltip Text="@($"Als Informant geführt · {InformantEnumDisplay.Status(_informant.Status)} · {_informant.CaseNumber}")">
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled"
-                                 Icon="@Icons.Material.Filled.VisibilityOff"
-                                 Href="@($"/informanten/{_informant.InformantId}")">Informant</MudChip>
-                    </MudTooltip>
-                }
-            </MudStack>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Person.CaseNumber</MudText>
-        </div>
-        </div>
-
-        <MudStack Spacing="1" Class="noose-steckbrief-kennzeichen">
-            <LifeStatusBadge Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" />
-            <ClassificationBadge Value="Person.Classification" />
-        </MudStack>
-
-        <div class="@RestClass">
+    </Picture>
+    <TitleMarkers>
+        @if (Person.IsClassified)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Person.SecrecyLevel)">
+                @DocumentClassificationDisplay.ChipLabel(Person.SecrecyLevel)
+            </MudChip>
+        }
+        @if (_informant is not null)
+        {
+            <MudTooltip Text="@($"Als Informant geführt · {InformantEnumDisplay.Status(_informant.Status)} · {_informant.CaseNumber}")">
+                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled" Class="ma-0"
+                         Icon="@Icons.Material.Filled.VisibilityOff"
+                         Href="@($"/informanten/{_informant.InformantId}")">Informant</MudChip>
+            </MudTooltip>
+        }
+    </TitleMarkers>
+    <Markers>
+        <LifeStatusBadge Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" />
+        <ClassificationBadge Value="Person.Classification" />
+    </Markers>
+    <Facts>
         @if (Affiliations.Count > 0)
         {
-            <div>
-                <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-1">Zugehörigkeit</MudText>
+            <RecordFact Label="Zugehörigkeit" Icon="@Icons.Material.Filled.Groups">
                 <MudStack Row="true" Spacing="1" Class="flex-wrap">
                     @foreach (var z in Affiliations)
                     {
                         <MudTooltip Text="@Title(z)">
-                            <MudChip T="string" Size="Size.Small"
+                            <MudChip T="string" Size="Size.Small" Class="ma-0"
                                      Variant="@(z.IsLead ? Variant.Filled : Variant.Outlined)"
                                      Color="@(z.IsLead ? Color.Warning : Color.Default)"
                                      Icon="@TypeIcon(z.Type)" Href="@Route(z)">@z.Name</MudChip>
                         </MudTooltip>
                     }
                 </MudStack>
-            </div>
+            </RecordFact>
         }
-
         @if (User is not null)
         {
             <PersonKeeperBlock PersonId="@Person.Id" User="User" />
         }
-
-        <MudDivider />
-
-        <MudStack Spacing="1">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <RecencyIndicator Level="@(RecencyAssessment.NeverAges(Person.AgingDisabled, Person.IsArchived) ? RecencyLevel.Fresh : (RecencyLevel?)null)"
-                                  RecordsType="@nameof(Person)" ReferenceDateUtc="@(Person.ModifiedAt ?? Person.CreatedAt)" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Zuletzt aktualisiert: @((Person.ModifiedAt ?? Person.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-                </MudText>
-            </MudStack>
-            <AuthorizeView Policy="@Policies.Leadership">
-                <MudSwitch T="bool" Value="Person.AgingDisabled" ValueChanged="ToggleAgingAsync"
-                           Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
-            </AuthorizeView>
-        </MudStack>
-        </div>
-        <MudStack Row="true" Spacing="4" Class="flex-wrap">
-            @foreach (var (value, label) in Metrics())
-            {
-                <MudStack Spacing="0" AlignItems="AlignItems.Center">
-                    <MudText Typo="Typo.h6">@value</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@label</MudText>
-                </MudStack>
-            }
-        </MudStack>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="noose-nur-schmal align-self-start"
-                   EndIcon="@(_details ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _details = !_details)" aria-expanded="@(_details ? "true" : "false")">
-            @(_details ? "Weniger" : "Details")
-        </MudButton>
-    </MudStack>
-</MudPaper>
+        <RecordRecencyFact RecordsType="@nameof(Person)" ReferenceUtc="@(Person.ModifiedAt ?? Person.CreatedAt)"
+                           NeverAges="@RecencyAssessment.NeverAges(Person.AgingDisabled, Person.IsArchived)"
+                           AgingDisabled="Person.AgingDisabled" AgingChanged="ToggleAgingAsync" />
+    </Facts>
+</RecordHead>
 
 @code {
     [Parameter, EditorRequired] public Person Person { get; set; } = default!;
@@ -117,6 +73,12 @@
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Record toolbar, passed to the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Line under the head, e.g. tags.</summary>
+    [Parameter] public RenderFragment? Footer { get; set; }
+
     [Inject] private IRecencyService Recency { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
@@ -124,12 +86,6 @@
 
     private InformantPersonMarker? _informant;
 
-    // below 960px the affiliations, aging and recency lines start folded; the class does nothing from 960px up
-    private bool _details;
-
-    private string RestClass => _details
-        ? "d-flex flex-column gap-3 noose-steckbrief-rest"
-        : "d-flex flex-column gap-3 noose-steckbrief-rest noose-steckbrief-zu";
     private string _markerFor = string.Empty;
 
     protected override async Task OnParametersSetAsync()
@@ -166,12 +122,12 @@
         }
     }
 
-    private IEnumerable<(int Value, string Label)> Metrics()
-    {
-        yield return (Person.Photos.Count, "Fotos");
-        yield return (Person.Aliases.Count, "Aliase");
-        yield return (Person.PhoneNumbers.Count, "Telefon");
-    }
+    private IReadOnlyList<(int Value, string Label)> Metrics() =>
+    [
+        (Person.Photos.Count, "Fotos"),
+        (Person.Aliases.Count, "Aliase"),
+        (Person.PhoneNumbers.Count, "Telefon"),
+    ];
 
     private static string Route(PersonAffiliation z)
         => z.Type == nameof(PersonGroup) ? $"/personengruppen/{z.Id}" : $"/fraktionen/{z.Id}";

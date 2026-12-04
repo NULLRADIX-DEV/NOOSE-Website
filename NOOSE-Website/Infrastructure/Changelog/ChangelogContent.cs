@@ -906,6 +906,32 @@ public static class ChangelogContent
                 "Personal"),
             Besser("3.1.37-board-ohne-department", "Das Board braucht kein Department. Ein Mitglied des Boards darf seines "
                 + "behalten oder es in der Agenten-Verwaltung entfernen.", "Personal"),
+            Besser("3.1.38-abschnittsleiste", "Seiten mit Abschnittsleiste wie Einstellungen, Kasse oder die Akten scrollen "
+                + "jetzt als Ganzes. Die Leiste bleibt dabei sichtbar, und nichts überlappt sich mehr.", "Bedienung"),
+            Fix("3.1.39-deutsche-tabellen", "Listen, Kalender und Auswahlfelder sprechen durchgehend Deutsch, auch "
+                + "beim Blättern durch lange Listen.", "Bedienung"),
+            Fix("3.1.40-steckbrief-deutsch", "Der Steckbrief einer Person nennt Aliasse, Telefonnummern, Fahrzeuge und "
+                + "Waffen auf Deutsch.", "Akten"),
+            Besser("3.1.41-bewerbung-neu", "Die Bewerbung ist neu gestaltet: Eine Leiste zeigt, wo das Verfahren steht, "
+                + "der nächste Schritt steht ganz oben, und die Nachrichten an Bewerber und intern liegen in Reitern "
+                + "nebeneinander.", "Bewerbungen"),
+            Besser("3.1.42-aktenkoepfe", "Akten, Vorgänge, Operationen, Taskforces und die Personalakte haben einen "
+                + "neuen Kopf: Name, Kennzeichen und die wichtigsten Angaben stehen gebündelt oben, auf dem Handy "
+                + "aufklappbar.", "Akten"),
+            Besser("3.1.43-lagezentrum", "Das Lagezentrum ist neu geordnet: Karten in zwei Spalten, jede Liste mit "
+                + "gleicher Höhe und einem Link zu allen Einträgen.", "Lagezentrum"),
+            Besser("3.1.44-meine-schicht", "Meine Schicht zeigt jeden Block als Karte mit Zähler. Was überfällig ist, "
+                + "ist rot markiert, und leere Blöcke sagen kurz, dass nichts ansteht.", "Dienstbetrieb"),
+            Neu("3.1.45-administration-uebersicht", "Die Administration startet mit einer Übersicht: Je Bereich eine "
+                + "Karte mit allem, was offen oder dringend ist. Der Chat hat einen eigenen Abschnitt.", "Personal"),
+            Besser("3.1.46-discord-einstellungen", "Die Discord-Einstellungen zeigen oben auf einen Blick, was "
+                + "eingerichtet ist und wo es hakt. Die Erklärung lässt sich aufklappen.", "Discord"),
+            Besser("3.1.47-oeffentliches-menue", "Das Menü der öffentlichen Seiten ist nach Themen gruppiert und "
+                + "zeigt, in welchem Bereich du gerade bist.", "Öffentlich"),
+            Fix("3.1.48-excel-import", "Der Knopf zum Hochladen einer Excel-Datei beim Import einer Ermittlung "
+                + "öffnet wieder die Dateiauswahl.", "Akten"),
+            Besser("3.1.49-verfahren-neu", "Disziplinarverfahren, Parlamentsanfragen und Kassenbuchungen haben "
+                + "denselben neuen Kopf wie die Akten. Fristen und Beträge stehen gleich oben.", "Personal"),
         ]),
     ];
 }

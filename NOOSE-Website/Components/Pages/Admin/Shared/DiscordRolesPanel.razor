@@ -33,8 +33,8 @@ else if (_loadError is not null)
 else
 {
     <MudStack Spacing="4">
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Stand</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Stand" Icon="@Icons.Material.Filled.Insights" Class="mb-2" />
             <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Key"
                          Color="@(_status.TokenConfigured ? Color.Success : Color.Warning)">
@@ -63,9 +63,9 @@ else
                     Auf dem Server ist kein Bot-Token hinterlegt, der Abgleich bleibt aus.
                 </MudAlert>
             }
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
+        <section class="noose-karte">
             <MudSwitch T="bool" @bind-Value="_enabled" Disabled="@(!_mayEdit)" Color="Color.Primary"
                        Label="Rollenabgleich aktiv" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary">
@@ -74,10 +74,10 @@ else
             <MudTextField @bind-Value="_guildId" Label="Server-Id" Variant="Variant.Outlined" Class="mt-3"
                           ReadOnly="@(!_mayEdit)" Placeholder="17 bis 20 Ziffern"
                           HelperText="Die Rollenliste unten gehört zur gespeicherten Server-Id, nach dem Speichern wird sie neu geladen." />
-        </MudPaper>
+        </section>
 
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-2">Zuordnung</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Zuordnung" Icon="@Icons.Material.Filled.Link" Class="mb-2" />
             @if (_roles is null)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Text" Class="mb-2">
@@ -129,7 +129,7 @@ else
                     }
                 </MudGrid>
             }
-        </MudPaper>
+        </section>
 
         @if (_mayEdit)
         {
@@ -149,8 +149,8 @@ else
 
         @if (_preview is not null)
         {
-            <MudPaper Class="pa-4" Elevation="2">
-                <MudText Typo="Typo.h6" Class="mb-1">Probelauf</MudText>
+            <section class="noose-karte">
+                <SectionHeader Title="Probelauf" Icon="@Icons.Material.Filled.PlayCircleOutline" Class="mb-1" />
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                     Das würde ein Abgleich jetzt ändern; Agenten ohne Abweichung fehlen in der Liste. Nach Discord wurde nichts geschrieben.
                 </MudText>
@@ -172,14 +172,14 @@ else
                         <EmptyState Icon="@Icons.Material.Filled.CheckCircle" Text="Alle Agenten stehen schon richtig." />
                     </NoRecordsContent>
                     <PagerContent>
-                        <MudTablePager Class="noose-pager-handy" PageSizeOptions="new[] { 25, 50, 100 }" />
+                        <TablePager PageSizeOptions="new[] { 25, 50, 100 }" />
                     </PagerContent>
                 </MudTable>
-            </MudPaper>
+            </section>
         }
 
-        <MudPaper Class="pa-4" Elevation="2">
-            <MudText Typo="Typo.h6" Class="mb-1">Fehler und fehlende Mitglieder</MudText>
+        <section class="noose-karte">
+            <SectionHeader Title="Fehler und fehlende Mitglieder" Icon="@Icons.Material.Filled.ErrorOutline" Class="mb-1" />
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                 Agenten, bei denen der letzte Abgleich scheiterte oder die nicht auf dem Server sind. Nur Codenamen.
             </MudText>
@@ -202,10 +202,10 @@ else
                     <EmptyState Icon="@Icons.Material.Filled.CheckCircle" Text="Keine Fehler, alle Agenten sind abgeglichen." />
                 </NoRecordsContent>
                 <PagerContent>
-                    <MudTablePager Class="noose-pager-handy" PageSizeOptions="new[] { 25, 50, 100 }" />
+                    <TablePager PageSizeOptions="new[] { 25, 50, 100 }" />
                 </PagerContent>
             </MudTable>
-        </MudPaper>
+        </section>
     </MudStack>
 }
 
