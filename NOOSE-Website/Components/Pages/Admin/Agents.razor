@@ -194,6 +194,7 @@ else
                     <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="dept">
                         <Authorized>
                             <MudSelect T="Department?" Value="context.Department" ValueChanged="@(d => DepartmentSet(context, d))"
+                                       Clearable="@(!DepartmentRules.IsRequired(context.Rank))"
                                        Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Style="min-width:110px;">
                                 @foreach (var d in DepartmentDisplay.All)
                                 {
@@ -554,20 +555,23 @@ else
     private static bool DepartmentEditable(Agent agent)
         => agent.Status == AgentStatus.Active && agent.PartnerAgency is null && DepartmentRules.MayHold(agent.Rank);
 
-    /// <summary>Selectable staff from Special Agent up without a department.</summary>
+    /// <summary>Selectable staff below the Board from Special Agent up without a department.</summary>
     private static bool DepartmentPending(Agent agent) => AgentSelection.IsSelectable(agent) && DepartmentRules.IsPending(agent);
 
     private async Task DepartmentSet(Agent agent, Department? department)
     {
-        if (department is not { } value || agent.Department == value)
+        // board may clear
+        if (agent.Department == department || (department is null && DepartmentRules.IsRequired(agent.Rank)))
         {
             return;
         }
         var user = (await AuthStateTask).User;
         try
         {
-            await AgentService.DepartmentSetAsync(agent.Id, value, user);
-            Snackbar.Add($"{DisplayName(agent)}: Department {DepartmentDisplay.Short(value)} gesetzt.", Severity.Success);
+            await AgentService.DepartmentSetAsync(agent.Id, department, user);
+            Snackbar.Add(department is { } value
+                ? $"{DisplayName(agent)}: Department {DepartmentDisplay.Short(value)} gesetzt."
+                : $"{DisplayName(agent)}: Department entfernt.", Severity.Success);
         }
         catch (Exception ex)
         {

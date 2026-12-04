@@ -31,7 +31,7 @@
             </AuthorizeView>
             @if (DepartmentOpen)
             {
-                <DepartmentSelect @bind-Value="_department" Required="true" Dense="true" Style="min-width:200px;" />
+                <DepartmentSelect @bind-Value="_department" Required="@DepartmentRequired" Clearable="@(!DepartmentRequired)" Dense="true" Style="min-width:200px;" />
             }
             <MudTooltip Text="@AdministrationMembershipRules.Hint" Disabled="AdministrationOpen">
                 <MudCheckBox T="bool" @bind-Value="_hrb" Label="@AdministrationMembershipRules.ColumnLabel" Disabled="@(!AdministrationOpen)" />
@@ -44,7 +44,7 @@
                 }
             </MudSelect>
             <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.MilitaryTech"
-                       OnClick="PromoteAsync" Disabled="@(_busy || (DepartmentOpen && _department is null))">Hochstufen</MudButton>
+                       OnClick="PromoteAsync" Disabled="@(_busy || (DepartmentRequired && _department is null))">Hochstufen</MudButton>
         </MudStack>
     </MudPaper>
 }
@@ -88,6 +88,9 @@
 
     /// <summary>Mirrors DepartmentRules.MayHold for the department select.</summary>
     private bool DepartmentOpen => DepartmentRules.MayHold(_rank);
+
+    /// <summary>Mirrors DepartmentRules.IsRequired, the Board may stay without one.</summary>
+    private bool DepartmentRequired => DepartmentRules.IsRequired(_rank);
 
     private void RankChanged(Rank rank)
     {

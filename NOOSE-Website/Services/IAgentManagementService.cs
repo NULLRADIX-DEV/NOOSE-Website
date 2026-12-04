@@ -99,8 +99,8 @@ public interface IAgentManagementService
     Task DivisionSetAsync(string agentId, Division division, bool confirmOverLimit, ClaimsPrincipal actor,
         string? transferRequestId = null);
 
-    /// <summary>Set the department of an active internal agent from Special Agent up.</summary>
-    Task DepartmentSetAsync(string agentId, Department department, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Set the department of an active internal agent from Special Agent up, null only for the Board.</summary>
+    Task DepartmentSetAsync(string agentId, Department? department, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Set the Administration Division flag.</summary>
     Task HrbSetAsync(string agentId, bool isHRB, ClaimsPrincipal actor);

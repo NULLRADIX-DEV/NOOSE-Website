@@ -904,6 +904,8 @@ public static class ChangelogContent
             Besser("3.1.36-test-korrektur", "Die Korrektur von Tests ist übersichtlicher: Ergebnis oben, jede Frage mit "
                 + "angekreuzten und richtigen Antworten, Richtig und Falsch per Knopf und ein Filter für offene Fragen.",
                 "Personal"),
+            Besser("3.1.37-board-ohne-department", "Das Board braucht kein Department. Ein Mitglied des Boards darf seines "
+                + "behalten oder es in der Agenten-Verwaltung entfernen.", "Personal"),
         ]),
     ];
 }

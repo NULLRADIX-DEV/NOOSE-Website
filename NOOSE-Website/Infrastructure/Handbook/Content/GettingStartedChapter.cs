@@ -186,7 +186,7 @@ internal static class GettingStartedChapter
                 <strong>Division</strong>: ID oder HRT, und ab Assistant Director das Board of Directors.
                 Drittens deine <strong>Kennzeichen</strong>: Admin und Administration Division.</p>
                 <p>Dazu kommt dein <strong>Department</strong> (DOA, GIU oder CIU), das jeder Agent ab Special Agent
-                hat. Es sagt, wo du arbeitest, und schaltet selbst keine Rechte frei.</p>
+                hat; nur im Board ist es freiwillig. Es sagt, wo du arbeitest, und schaltet selbst keine Rechte frei.</p>
                 <p>Ein Kennzeichen ist <strong>technisch</strong> nichts anderes als ein eigenes Feld am Konto;
                 es entsteht nicht aus deinem Dienstgrad. Die Administration Division steht jedem Dienstgrad offen,
                 auch dem Trainee. Nur das <strong>HRT und ein Department gibt es erst ab Special Agent</strong>,

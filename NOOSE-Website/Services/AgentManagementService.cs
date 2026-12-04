@@ -779,7 +779,7 @@ public class AgentManagementService(
         }
     }
 
-    /// <summary>Department a rank write stores, required from Special Agent up.</summary>
+    /// <summary>Department a rank write stores, required from Special Agent up except the Board.</summary>
     private static Department? DepartmentAfter(Agent agent, Rank rank, Department? requested)
     {
         if (DepartmentRules.IsEntry(agent.Rank, rank))
@@ -854,7 +854,7 @@ public class AgentManagementService(
         await Save(agent, newStamp: true);
     }
 
-    public async Task DepartmentSetAsync(string agentId, Department department, ClaimsPrincipal actor,
+    public async Task DepartmentSetAsync(string agentId, Department? department, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
         Permission.RequireHrbOrLeadershipWrite(actor);
@@ -872,6 +872,10 @@ public class AgentManagementService(
         {
             throw new InvalidOperationException(
                 $"Ein Department gibt es erst ab dem Dienstgrad {RankDisplay.DefaultName(DepartmentRules.MinimumRank)}.");
+        }
+        if (department is null && DepartmentRules.IsRequired(agent.Rank))
+        {
+            throw new InvalidOperationException(DepartmentRules.RequiredMessage);
         }
 
         var before = agent.Department;
