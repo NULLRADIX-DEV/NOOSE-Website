@@ -118,7 +118,8 @@ public static class TestGrading
         return null;
     }
 
-    private static List<string> SplitKeywords(string? raw)
+    /// <summary>Keyword list as the grader reads it.</summary>
+    public static List<string> SplitKeywords(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {

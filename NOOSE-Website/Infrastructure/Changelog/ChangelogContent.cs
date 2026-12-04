@@ -896,6 +896,14 @@ public static class ChangelogContent
                 "Discord"),
             Neu("3.1.33-neu-anmelden", "Nach der Umstellung musst du dich einmal neu anmelden, damit Division, Department "
                 + "und Dienstgrad stimmen.", "Personal"),
+            Besser("3.1.34-test-editor", "Der Test-Editor ist neu: Die Fragen stehen so da, wie sie im Test erscheinen, "
+                + "richtige Antworten markiert. Bearbeitet wird in einem Fenster, das erst beim Speichern übernimmt, und "
+                + "mit Speichern und nächste legst du viele Fragen am Stück an.", "Personal"),
+            Neu("3.1.35-zufallstest", "Ein interner Test kann jedem Versuch einfach eine feste Zahl zufälliger Fragen "
+                + "geben, ganz ohne Kategorien.", "Personal"),
+            Besser("3.1.36-test-korrektur", "Die Korrektur von Tests ist übersichtlicher: Ergebnis oben, jede Frage mit "
+                + "angekreuzten und richtigen Antworten, Richtig und Falsch per Knopf und ein Filter für offene Fragen.",
+                "Personal"),
         ]),
     ];
 }

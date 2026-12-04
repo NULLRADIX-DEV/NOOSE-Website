@@ -1,0 +1,172 @@
+@* One answered question in the grading view, with its points control. *@
+
+<div class="noose-tg-frage noose-tg-@State">
+    <div class="noose-tq-kopf">
+        <span class="noose-tq-nummer">@Number</span>
+        <MudIcon Icon="@StateIcon" Size="Size.Small" Color="@StateColour" />
+        @if (!string.IsNullOrWhiteSpace(Item.Category))
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@Item.Category</MudChip>
+        }
+        <MudSpacer />
+        @if (Item.ManualPoints is not null)
+        {
+            <MudTooltip Text="Von Hand bewertet">
+                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="mud-text-secondary" />
+            </MudTooltip>
+        }
+        <MudText Typo="Typo.body2" Class="noose-tq-punkte"><b>@Item.AwardedPoints</b> / @Item.Points P.</MudText>
+    </div>
+
+    <div class="noose-tq-frage">@Item.Prompt</div>
+
+    @if (Item is { Type: TestQuestionType.MultipleChoice, Options: { Count: > 0 } options })
+    {
+        <ul class="noose-tq-optionen noose-tg-optionen">
+            @foreach (var o in options)
+            {
+                <li class="@OptionClass(o)">
+                    <MudIcon Icon="@(o.Ticked ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)" Size="Size.Small" />
+                    <span class="flex-grow-1">@o.Label</span>
+                    @if (o.Ticked && o.IsCorrect)
+                    {
+                        <span class="noose-tg-marke">richtig</span>
+                    }
+                    else if (o.Ticked)
+                    {
+                        <span class="noose-tg-marke">falsch</span>
+                    }
+                    else if (o.IsCorrect)
+                    {
+                        <span class="noose-tg-marke">fehlt</span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!options.Any(o => o.Ticked))
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1"><i>Nichts angekreuzt.</i></MudText>
+        }
+    }
+    else if (Item.Type == TestQuestionType.YesNo)
+    {
+        <div class="d-flex gap-4 flex-wrap">
+            <MudText Typo="Typo.body2">Antwort: <b>@(string.IsNullOrWhiteSpace(Item.AnswerText) ? "keine" : Item.AnswerText)</b></MudText>
+            @if (Item.CorrectAnswer is not null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Lösung: @Item.CorrectAnswer</MudText>
+            }
+        </div>
+    }
+    else
+    {
+        @if (string.IsNullOrWhiteSpace(Item.AnswerText))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary"><i>Keine Antwort.</i></MudText>
+        }
+        else
+        {
+            <div class="noose-tg-antwort">@Item.AnswerText</div>
+        }
+        @if (Item.Type == TestQuestionType.MultipleChoice && Item.CorrectAnswer is not null)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">Lösung: @Item.CorrectAnswer</MudText>
+        }
+        @if (Item.MatchedKeywords.Count > 0 || Item.MissedKeywords.Count > 0)
+        {
+            <div class="d-flex flex-wrap gap-1 mt-2">
+                @foreach (var k in Item.MatchedKeywords)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Check" Class="ma-0">@k</MudChip>
+                }
+                @foreach (var k in Item.MissedKeywords)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Close" Class="ma-0">@k</MudChip>
+                }
+            </div>
+        }
+        else if (Item.Type == TestQuestionType.FreeText && Item.Points > 0)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">Ohne Schlagwörter: bitte von Hand bewerten.</MudText>
+        }
+    }
+
+    @if (Editable && Item.Points > 0)
+    {
+        <div class="noose-tg-wertung">
+            <MudButton Size="Size.Small" Variant="@(IsWrong ? Variant.Filled : Variant.Outlined)" Color="Color.Error"
+                       StartIcon="@Icons.Material.Filled.Close" Disabled="Busy" OnClick="@(() => SetAsync(0))">Falsch</MudButton>
+            <MudButton Size="Size.Small" Variant="@(IsRight ? Variant.Filled : Variant.Outlined)" Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.Check" Disabled="Busy" OnClick="@(() => SetAsync(Item.Points))">Richtig</MudButton>
+            @if (Item.Points > 1)
+            {
+                <MudNumericField T="int?" Value="@Item.ManualPoints" ValueChanged="@(v => SetAsync(v))" Immediate="false"
+                                 Placeholder="Punkte" Min="0" Max="@Item.Points" HideSpinButtons="false" Disabled="Busy"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-tg-zahl" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">von @Item.Points</MudText>
+            }
+            @if (Item.ManualPoints is not null)
+            {
+                <MudTooltip Text="@(Item.AutoCorrect is null ? "Bewertung von Hand zurücknehmen" : "Automatische Bewertung wiederherstellen")">
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Undo" Disabled="Busy"
+                               OnClick="@(() => SetAsync(null))">Zurücknehmen</MudButton>
+                </MudTooltip>
+            }
+            @if (!Item.IsGraded)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0">offen</MudChip>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    /// <summary>Filter key and colour of the card.</summary>
+    public static string StateOf(TestEvaluationItem item) => item switch
+    {
+        { IsGraded: false } => "offen",
+        { Points: 0 } => "neutral",
+        _ when item.AwardedPoints >= item.Points => "richtig",
+        _ when item.AwardedPoints > 0 => "teilweise",
+        _ => "falsch",
+    };
+
+    private string State => StateOf(Item);
+
+    private bool IsRight => Item.IsGraded && Item.Points > 0 && Item.AwardedPoints >= Item.Points;
+    private bool IsWrong => Item.IsGraded && Item.Points > 0 && Item.AwardedPoints == 0;
+
+    private string StateIcon => State switch
+    {
+        "richtig" => Icons.Material.Filled.CheckCircle,
+        "teilweise" => Icons.Material.Filled.Adjust,
+        "falsch" => Icons.Material.Filled.Cancel,
+        "offen" => Icons.Material.Filled.HelpOutline,
+        _ => Icons.Material.Filled.RemoveCircleOutline,
+    };
+
+    private Color StateColour => State switch
+    {
+        "richtig" => Color.Success,
+        "teilweise" => Color.Warning,
+        "falsch" => Color.Error,
+        "offen" => Color.Warning,
+        _ => Color.Default,
+    };
+
+    private static string OptionClass(TestEvaluationOption o) => (o.Ticked, o.IsCorrect) switch
+    {
+        (true, true) => "noose-tg-treffer",
+        (true, false) => "noose-tg-fehler",
+        (false, true) => "noose-tg-fehlt",
+        _ => string.Empty,
+    };
+
+    private Task SetAsync(int? points) => OnSetPoints.InvokeAsync((Item.QuestionId, points));
+}

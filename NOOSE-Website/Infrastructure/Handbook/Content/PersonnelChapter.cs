@@ -296,7 +296,7 @@ internal static class PersonnelChapter
                 Tab. Die Suche findet dort nichts, der Discord-Bot antwortet nicht dazu, und FIBI ist in dieser Zeit
                 ganz gesperrt. Welche Seiten betroffen sind, steht vor dem Start auf der Testseite.</p>
                 <p>Manche Tests sind ein <strong>Fragenpool</strong>, etwa die interne Aufstiegsprüfung. Dann
-                bekommst du nicht alle Fragen, sondern je Kategorie eine feste Zahl zufällig gezogener. Fragen, die
+                bekommst du nicht alle Fragen, sondern eine feste Zahl zufällig gezogener, auf Wunsch je Kategorie. Fragen, die
                 du in einem früheren Versuch schon hattest, kommen deutlich seltener wieder. Bei Fragen mit Kästchen
                 sind mehrere Antworten richtig: Jede richtig angekreuzte bringt Punkte, jede falsch angekreuzte
                 zieht welche ab, nie unter null.</p>
@@ -309,10 +309,18 @@ internal static class PersonnelChapter
                 bestandenen Test kannst du ihn <em>erneut zuweisen</em>; der alte Versuch bleibt sichtbar.
                 Den Katalog teilen sich interne Tests und Eignungstests - die <em>Verwendung</em> am Test legt
                 fest, wohin er vergeben werden darf.</p>
-                <p>Im Test-Editor fügt die Administration Division ganze Fragenkataloge als Text ein: „1.“ vor
-                jeder Frage, „a.“ vor jeder Antwort und „- Richtig“ hinter den richtigen. Unter
-                <em>Fragenpool</em> legt sie fest, wie viele Fragen je Kategorie ein Versuch zieht. Das geht nur bei
-                Tests, die ausschließlich intern verwendet werden.</p>
+                <p>Im <strong>Test-Editor</strong> stehen links die Fragen so, wie sie im Test erscheinen, die
+                richtigen Antworten grün markiert. Ein Klick auf eine Frage öffnet sie zum Bearbeiten; erst
+                <em>Speichern</em> übernimmt die Änderungen, <em>Abbrechen</em> verwirft sie. Mit
+                <em>Speichern und nächste</em> legst du viele Fragen hintereinander an. Fragen ohne Lösung sind gelb
+                markiert: sie müssen von Hand korrigiert werden. Rechts stehen die Einstellungen des Tests.</p>
+                <p>Unter <em>Fragen je Versuch</em> legst du fest, ob jeder Versuch alle Fragen bekommt, eine feste
+                Zahl zufälliger Fragen oder je Kategorie eine feste Zahl. Das geht nur bei Tests, die ausschließlich
+                intern verwendet werden.</p>
+                <p>In der <strong>Korrektur</strong> steht oben das Ergebnis, darunter jede Frage mit den angekreuzten
+                und den richtigen Antworten. Mit <em>Richtig</em> und <em>Falsch</em> bewertest du eine Frage von
+                Hand, bei mehreren Punkten auch mit einer Zahl. Der Filter zeigt zum Beispiel nur die offenen
+                Fragen. <em>Korrektur abschließen</em> geht, sobald keine Frage mehr offen ist.</p>
                 """,
                 NavKey: "tests"),
 

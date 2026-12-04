@@ -332,7 +332,7 @@ public class RecruitingTestVisibilityTests
         string[] attemptWriteMembers = ["ExtendAttemptAsync", "ResetAttemptAsync"];
         // newer than the rest of the catalogue writes, so it carries the write check of its own
         string[] catalogWriteMembers =
-            ["UpdateUsageAsync", "SaveDrawRulesAsync", "UpdateQuestionPoolAsync", "ImportQuestionsAsync"];
+            ["UpdateUsageAsync", "SaveDrawRulesAsync", "SaveQuestionAsync", "MoveQuestionAsync", "DuplicateQuestionAsync"];
         var members = typeof(IBewerbungTestService).GetMethods()
             .Select(m => m.Name).Distinct(StringComparer.Ordinal).ToArray();
         Assert.True(members.Length >= 17, $"Unerwartet wenige Schnittstellen-Methoden: {members.Length}");

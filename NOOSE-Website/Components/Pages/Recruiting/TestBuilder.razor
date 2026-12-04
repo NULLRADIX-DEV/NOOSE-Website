@@ -2,209 +2,183 @@
 @attribute [Authorize(Policy = Policies.HrbOrLeadership)]
 @inject IBewerbungTestService TestService
 @inject ITrainingModuleService TrainingModules
-@inject NavigationManager Nav
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Bewerbungs-Tests · FIB</PageTitle>
+<PageTitle>Test bearbeiten · FIB</PageTitle>
 
-@if (_model is not null)
+@if (_model is null)
 {
-    <MudButton Href="@BackHref" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-2">Alle Tests</MudButton>
-
-    <MudPaper Elevation="2" Class="pa-4 mb-4">
-        <MudText Typo="Typo.h6" Class="mb-2">Test bearbeiten</MudText>
-        <MudTextField @bind-Value="_model.Test.Title" Immediate="true" Label="Titel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
-        <MudTextField @bind-Value="_model.Test.Description" Immediate="true" Label="Beschreibung" Variant="Variant.Outlined" Lines="2" Class="mb-2" />
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-            <MudCheckBox T="bool" @bind-Value="_model.Test.IsActive" Label="Aktiv" />
-            <MudNumericField T="int?" @bind-Value="_model.Test.PassPercent" Label="Bestehensgrenze % (leer = keine)" Min="0" Max="100"
-                             Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:240px;" />
-            <MudNumericField T="int?" @bind-Value="_model.Test.TimeLimitMinutes" Label="Bearbeitungszeit Min. (leer = unbegrenzt)" Min="1" Max="@TestDeadline.MaxMinutes"
-                             Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:270px;" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveTestAsync">Speichern</MudButton>
-        </MudStack>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap" Class="mt-2">
-            <MudSelect T="TestUsage" @bind-Value="_model.Test.Usage" Label="Verwendung" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:260px;">
-                @foreach (var u in TestUsageDisplay.All)
-                {
-                    <MudSelectItem T="TestUsage" Value="@u">@TestUsageDisplay.Name(u)</MudSelectItem>
-                }
-            </MudSelect>
-            @if (TestUsageDisplay.ForAgents(_model.Test.Usage))
-            {
-                <MudSelect T="string" @bind-Value="_model.Test.TrainingModuleId" Label="Ausbildungsmodul bei Bestehen"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="noose-breite-frei" Style="min-width:280px;"
-                           HelperText="Wird für den Agenten abgehakt, sobald die Korrektur ihn als bestanden abschließt.">
-                    @foreach (var m in _modules)
-                    {
-                        <MudSelectItem T="string" Value="@m.Id">@m.Name@(m.IsActive ? "" : " (inaktiv)")</MudSelectItem>
-                    }
-                </MudSelect>
-            }
-        </MudStack>
-        @if (TestUsageDisplay.ForAgents(_model.Test.Usage))
-        {
-            <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_blockedPages" Label="Während des Tests gesperrte Seiten"
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="mt-3 noose-breite-frei" Style="max-width:560px;"
-                       MultiSelectionTextFunc="@(keys => string.Join(", ", TestLockRules.Labels(keys.OfType<string>())))"
-                       HelperText="Vom Start bis zur Abgabe kommt der Agent an diese Seiten nicht heran, auch nicht im zweiten Tab, über die Suche oder den Discord-Bot. FIBI ist dann ganz gesperrt.">
-                @foreach (var entry in TestLockRules.Lockable)
-                {
-                    <MudSelectItem T="string" Value="@entry.Key">@entry.Label</MudSelectItem>
-                }
-            </MudSelect>
-        }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-            Die Uhr startet, sobald der Bewerber den Test startet, und läuft durchgehend weiter — auch wenn er das
-            Fenster schließt. Bei Ablauf wird automatisch abgegeben, was er bis dahin eingetragen hat, und die
-            Zuweisung als „Zeit abgelaufen“ markiert. Eine Änderung hier wirkt erst auf Versuche, die danach
-            gestartet werden. Solange ein Bewerber den Test bearbeitet, sind Fragen und Antwortoptionen gesperrt.
-        </MudText>
-    </MudPaper>
-
-    @if (_model.Test.Usage == TestUsage.Intern)
+    @if (_loaded)
     {
-        <TestPoolRulesPanel TestId="@_model.Test.Id" Rules="@_model.DrawRules" Questions="@_model.Questions" User="@_user" OnSaved="LoadModelAsync" />
+        <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Test nicht gefunden" />
     }
-    <TestPoolImportPanel TestId="@_model.Test.Id" Categories="@Categories" User="@_user" OnImported="LoadModelAsync" />
-
-    @if (_model.Questions.Count > PageSize || Categories.Count > 0)
+    else
     {
-        <MudPaper Elevation="0" Outlined="true" Class="pa-3 mb-3">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                <MudSelect T="string" @bind-Value="_filterCategory" @bind-Value:after="ResetPage" Label="Kategorie" Clearable="true"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:220px;">
-                    @foreach (var c in Categories)
-                    {
-                        <MudSelectItem T="string" Value="@c">@c</MudSelectItem>
-                    }
-                    <MudSelectItem T="string" Value="@NoCategory">ohne Kategorie</MudSelectItem>
-                </MudSelect>
-                @if (Sections.Count > 0)
-                {
-                    <MudSelect T="string" @bind-Value="_filterSection" @bind-Value:after="ResetPage" Label="Bereich" Clearable="true"
-                               Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:240px;">
-                        @foreach (var s in Sections)
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <PageHeader Icon="@Icons.Material.Filled.Quiz" Title="@_savedTitle" Subtitle="@Subtitle" BackHref="@BackHref" BackText="Alle Tests" />
+
+    @if (!_canWrite)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">Nur lesen: Du kannst diesen Test ansehen, aber nicht ändern.</MudAlert>
+    }
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="1" Class="pa-4">
+                <SectionHeader Title="@($"Fragen ({_model.Questions.Count})")" Icon="@Icons.Material.Filled.FormatListNumbered">
+                    <Actions>
+                        @if (_canWrite)
                         {
-                            <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
+                                       OnClick="@(() => AddAsync())" Disabled="_busy">Frage</MudButton>
+                        }
+                    </Actions>
+                </SectionHeader>
+
+                @if (_model.Questions.Count > 0)
+                {
+                    <div class="noose-tq-filter">
+                        <MudTextField T="string" @bind-Value="_search" @bind-Value:after="ResetPage" Immediate="true" DebounceInterval="250"
+                                      Placeholder="Suche in Fragen und Antworten" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        @if (Categories.Count > 0)
+                        {
+                            <MudSelect T="string" @bind-Value="_filterCategory" @bind-Value:after="ResetPage" Placeholder="Alle Kategorien"
+                                       Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                @foreach (var c in Categories)
+                                {
+                                    <MudSelectItem T="string" Value="@c">@c (@CountIn(c))</MudSelectItem>
+                                }
+                                <MudSelectItem T="string" Value="@NoCategory">ohne Kategorie (@CountIn(null))</MudSelectItem>
+                            </MudSelect>
+                        }
+                        @if (ProblemCount > 0)
+                        {
+                            <MudButton Variant="@(_onlyProblems ? Variant.Filled : Variant.Outlined)" Color="Color.Warning" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.WarningAmber" OnClick="@(() => { _onlyProblems = !_onlyProblems; ResetPage(); })">
+                                @ProblemCount unvollständig
+                            </MudButton>
+                        }
+                    </div>
+                    @if (IsFiltered)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">@Filtered.Count von @_model.Questions.Count Fragen</MudText>
+                    }
+                }
+
+                @if (_model.Questions.Count == 0)
+                {
+                    <EmptyState Icon="@Icons.Material.Filled.QuestionAnswer" Title="Noch keine Fragen"
+                                Text="Lege die erste Frage an. Mit „Speichern und nächste“ geht die nächste gleich weiter." />
+                }
+                else if (Filtered.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary my-4">Keine Frage passt zum Filter.</MudText>
+                }
+
+                <div class="noose-tq-liste">
+                    @foreach (var (question, number) in PageItems)
+                    {
+                        <TestQuestionCard @key="question.Question.Id" Question="question" Number="number" CanWrite="_canWrite" Busy="_busy"
+                                          IsFirst="@(number == 1)" IsLast="@(number == _model.Questions.Count)"
+                                          OnEdit="@(() => EditAsync(question, number))"
+                                          OnDuplicate="@(() => DuplicateAsync(question, number))"
+                                          OnMove="@(step => RunAsync(() => TestService.MoveQuestionAsync(question.Question.Id, step, _user)))"
+                                          OnDelete="@(() => DeleteAsync(question, number))" />
+                    }
+                </div>
+
+                @if (PageCount > 1)
+                {
+                    <div class="d-flex justify-center mt-3">
+                        <MudPagination Count="@PageCount" Selected="@_page" SelectedChanged="@((int p) => _page = p)" />
+                    </div>
+                }
+
+                @if (_canWrite && _model.Questions.Count > 0)
+                {
+                    <MudMenu Label="Frage hinzufügen" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary"
+                             Size="Size.Small" Class="mt-3" Disabled="_busy">
+                        @foreach (var t in Enum.GetValues<TestQuestionType>())
+                        {
+                            <MudMenuItem Icon="@TestQuestionCard.TypeIcon(t)" OnClick="@(() => AddAsync(t))">@TestQuestionTypeDisplay.Name(t)</MudMenuItem>
+                        }
+                    </MudMenu>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="1" Class="pa-4 mb-4">
+                <SectionHeader Title="Einstellungen" Icon="@Icons.Material.Filled.Tune" />
+                <div class="noose-tq-einstellungen">
+                    <MudTextField @bind-Value="_test.Title" @bind-Value:after="MarkDirty" Immediate="true" Label="Titel" ReadOnly="@(!_canWrite)"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="200" />
+                    <MudTextField @bind-Value="_test.Description" @bind-Value:after="MarkDirty" Immediate="true" Label="Beschreibung" ReadOnly="@(!_canWrite)"
+                                  HelperText="Sieht, wer den Test ablegt." Variant="Variant.Outlined" Lines="2" AutoGrow="true" MaxLines="6" />
+                    <MudSelect T="TestUsage" @bind-Value="_test.Usage" @bind-Value:after="MarkDirty" Label="Verwendung" ReadOnly="@(!_canWrite)"
+                               Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var u in TestUsageDisplay.All)
+                        {
+                            <MudSelectItem T="TestUsage" Value="@u">@TestUsageDisplay.Name(u)</MudSelectItem>
                         }
                     </MudSelect>
-                }
-                <MudTextField T="string" @bind-Value="_search" @bind-Value:after="ResetPage" Immediate="true" DebounceInterval="300"
-                              Label="Suche in Fragen und Antworten" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                              Class="noose-breite-frei" Style="max-width:280px;" />
-                <MudText Typo="Typo.body2">@Filtered.Count von @_model.Questions.Count Fragen</MudText>
-            </MudStack>
-        </MudPaper>
-    }
-
-    @foreach (var (qe, qi) in PageItems)
-    {
-        <MudPaper Elevation="1" Outlined="true" Class="pa-4 mb-3">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                <MudText Typo="Typo.subtitle2">Frage @qi · @TestQuestionTypeDisplay.Name(qe.Question.Type)</MudText>
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteQuestionAsync(qe.Question.Id))" />
-            </MudStack>
-            <MudTextField @bind-Value="qe.Question.Prompt" Immediate="true" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Fragetext" Variant="Variant.Outlined" Lines="2" Class="mb-2" />
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                <MudCheckBox T="bool" @bind-Value="qe.Question.Required" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Pflichtfrage" />
-                <MudNumericField T="int" @bind-Value="qe.Question.Points" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Punkte" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:110px;" />
-                @if (qe.Question.Type == TestQuestionType.YesNo)
+                    <div class="noose-tq-paar">
+                        <MudNumericField T="int?" @bind-Value="_test.PassPercent" @bind-Value:after="MarkDirty" Immediate="true" Label="Bestehen ab %" Min="0" Max="100"
+                                         Clearable="true" HelperText="leer = ohne" ReadOnly="@(!_canWrite)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <MudNumericField T="int?" @bind-Value="_test.TimeLimitMinutes" @bind-Value:after="MarkDirty" Immediate="true" Label="Zeit in Minuten" Min="1"
+                                         Max="@TestDeadline.MaxMinutes" Clearable="true" HelperText="leer = unbegrenzt" ReadOnly="@(!_canWrite)"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </div>
+                    @if (TestUsageDisplay.ForAgents(_test.Usage))
+                    {
+                        <MudSelect T="string" @bind-Value="_test.TrainingModuleId" @bind-Value:after="MarkDirty" Label="Ausbildungsmodul bei Bestehen"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" ReadOnly="@(!_canWrite)"
+                                   HelperText="Wird abgehakt, sobald die Korrektur bestanden abschließt.">
+                            @foreach (var m in _modules)
+                            {
+                                <MudSelectItem T="string" Value="@m.Id">@m.Name@(m.IsActive ? "" : " (inaktiv)")</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_blockedPages" @bind-SelectedValues:after="MarkDirty"
+                                   Label="Gesperrte Seiten während des Tests" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
+                                   ReadOnly="@(!_canWrite)" MultiSelectionTextFunc="@(keys => string.Join(", ", TestLockRules.Labels(keys.OfType<string>())))"
+                                   HelperText="Auch im zweiten Tab, in der Suche und im Discord-Bot. FIBI ist dann ganz gesperrt.">
+                            @foreach (var entry in TestLockRules.Lockable)
+                            {
+                                <MudSelectItem T="string" Value="@entry.Key">@entry.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    <MudSwitch T="bool" @bind-Value="_test.IsActive" @bind-Value:after="MarkDirty" Color="Color.Success" ReadOnly="@(!_canWrite)"
+                               Label="@(_test.IsActive ? "Aktiv: kann vergeben werden" : "Inaktiv: wird nicht mehr vergeben")" />
+                </div>
+                @if (_canWrite)
                 {
-                    <MudSelect T="bool?" @bind-Value="qe.Question.CorrectYesNo" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Richtige Antwort" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:170px;">
-                        <MudSelectItem T="bool?" Value="@((bool?)null)">— keine —</MudSelectItem>
-                        <MudSelectItem T="bool?" Value="@((bool?)true)">Ja</MudSelectItem>
-                        <MudSelectItem T="bool?" Value="@((bool?)false)">Nein</MudSelectItem>
-                    </MudSelect>
+                    <div class="d-flex align-center gap-2 mt-3">
+                        <MudButton Variant="@(_settingsDirty ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Save" OnClick="SaveSettingsAsync" Disabled="@(_busy || !_settingsDirty)">Speichern</MudButton>
+                        @if (_settingsDirty)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">Nicht gespeichert</MudText>
+                        }
+                    </div>
                 }
-                <MudTextField T="string" @bind-Value="qe.Question.Category" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Immediate="true"
-                              Label="Kategorie" MaxLength="100" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:200px;" />
-                <MudTextField T="string" @bind-Value="qe.Question.Section" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Immediate="true"
-                              Label="Bereich" MaxLength="100" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="max-width:220px;" />
-            </MudStack>
-
-            @if (qe.Question.Type == TestQuestionType.FreeText)
-            {
-                <MudTextField @bind-Value="qe.Question.Keywords" Immediate="true" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Schlagwörter (eine pro Zeile oder mit Komma)"
-                              Variant="Variant.Outlined" Lines="2" Class="mt-2"
-                              HelperText="Treffer mit Tippfehler-Toleranz wie in der Suche." HelperTextOnFocus="true" />
-                <MudNumericField T="int?" @bind-Value="qe.Question.MinKeywordHits" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Mindesttreffer (leer = alle)"
-                                 Min="1" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" Style="max-width:200px;" />
-            }
-
-            @if (qe.Question.Type == TestQuestionType.MultipleChoice)
-            {
-                <MudDivider Class="my-2" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Antwortoptionen (richtige markieren)</MudText>
-                <MudCheckBox T="bool" @bind-Value="qe.Question.AllowMultiple" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))"
-                             Label="Mehrfachauswahl erlauben"
-                             Dense="true" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-                    Der Bewerber darf dann mehrere Optionen ankreuzen. Ohne Teilpunkte ist die automatische Wertung
-                    alles-oder-nichts: die angekreuzte Menge muss der markierten Menge exakt entsprechen.
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+                    Die Uhr läuft ab dem Start durch, auch bei geschlossenem Fenster; bei Ablauf wird abgegeben, was eingetragen ist.
+                    Während jemand den Test bearbeitet, sind die Fragen gesperrt.
                 </MudText>
-                <MudCheckBox T="bool" @bind-Value="qe.Question.PartialCredit" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))"
-                             Label="Teilpunkte"
-                             Dense="true" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-                    Jede richtig angekreuzte Antwort bringt ihren Anteil der Punkte, jede falsch angekreuzte zieht einen
-                    Anteil ab, nie unter null. Am besten so viele Punkte wie richtige Antworten vergeben.
-                </MudText>
-                <MudCheckBox T="bool" @bind-Value="qe.Question.KeepOptionOrder" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))"
-                             Label="Reihenfolge festhalten"
-                             Dense="true" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
-                    Standard: der Bewerber sieht die Optionen gemischt, damit die Eingabereihenfolge nicht die
-                    richtige Antwort verrät. Nur festhalten, wenn die Optionen sachlich geordnet sind (z.&nbsp;B. Zahlen).
-                </MudText>
-                @foreach (var o in qe.Options)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-1">
-                        @* below 600px the 240px minimum gives way, so field, checkbox and delete fit one phone row *@
-                        <MudTextField @bind-Value="o.Label" Immediate="true" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-min-breite-frei" Style="min-width:240px;" />
-                        <MudCheckBox T="bool" @bind-Value="o.IsCorrect" @bind-Value:after="@(() => MarkDirty(qe.Question.Id))" Label="Richtig" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteOptionAsync(qe.Question.Id, o.Id))" />
-                    </MudStack>
-                }
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-2">
-                    <MudTextField Value="@_newOption.GetValueOrDefault(qe.Question.Id, string.Empty)" ValueChanged="@(v => _newOption[qe.Question.Id] = v)"
-                                  T="string" Placeholder="Neue Option" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-min-breite-frei" Style="min-width:240px;" />
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => AddOptionAsync(qe.Question.Id))">Option</MudButton>
-                </MudStack>
-            }
+            </MudPaper>
 
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="@(() => SaveQuestionAsync(qe))">Frage speichern</MudButton>
-                @if (_dirty.Contains(qe.Question.Id))
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Edit">Nicht gespeichert</MudChip>
-                }
-                else if (_saved.Contains(qe.Question.Id))
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.CheckCircle">Gespeichert</MudChip>
-                }
-            </MudStack>
-        </MudPaper>
-    }
-
-    @if (PageCount > 1)
-    {
-        <MudPagination Count="@PageCount" Selected="@_page" SelectedChanged="@((int p) => _page = p)" Class="mb-3" />
-    }
-
-    <MudPaper Elevation="2" Class="pa-4">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <MudSelect T="TestQuestionType" @bind-Value="_newType" Label="Fragetyp" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="min-width:200px;">
-                @foreach (var t in Enum.GetValues<TestQuestionType>())
-                {
-                    <MudSelectItem T="TestQuestionType" Value="@t">@TestQuestionTypeDisplay.Name(t)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddQuestionAsync">Frage hinzufügen</MudButton>
-        </MudStack>
-    </MudPaper>
+            <TestDrawPanel TestId="@_model.Test.Id" Rules="@_model.DrawRules" Questions="@_model.Questions" Categories="@Categories"
+                           Internal="@(_model.Test.Usage == TestUsage.Intern)" CanWrite="_canWrite" User="@_user" OnSaved="LoadModelAsync" />
+        </MudItem>
+    </MudGrid>
 }
 
 @code {
@@ -214,45 +188,105 @@
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
+    private bool _canWrite;
     private TestEditModel? _model;
+    private BewerbungTest _test = new();
+    private string _savedTitle = string.Empty;
     private List<TrainingModule> _modules = [];
+    private IReadOnlyCollection<string> _blockedPages = [];
+    private bool _loaded;
+    private bool _busy;
+    private bool _settingsDirty;
+    private string? _loadedId;
+
+    private const int PageSize = 30;
+    private const string NoCategory = "__ohne__";
+    private string? _filterCategory;
+    private string? _search;
+    private bool _onlyProblems;
+    private int _page = 1;
 
     /// <summary>Back to the catalog the test belongs to; an internal-only test lives on the test page.</summary>
     private string BackHref => _model?.Test.Usage == TestUsage.Intern ? "/tests?tab=katalog" : "/bewerbungen?tab=tests";
-    private TestQuestionType _newType = TestQuestionType.MultipleChoice;
-    private readonly Dictionary<string, string> _newOption = new();
-    private readonly HashSet<string> _dirty = new();
-    private readonly HashSet<string> _saved = new();
 
-    private void MarkDirty(string questionId)
+    private string Subtitle
     {
-        _dirty.Add(questionId);
-        _saved.Remove(questionId);
+        get
+        {
+            var m = _model!;
+            var parts = new List<string>
+            {
+                TestUsageDisplay.Name(m.Test.Usage),
+                $"{m.Questions.Count} Fragen",
+                $"{m.Questions.Sum(q => q.Question.Points)} Punkte",
+            };
+            if (m.IsPool)
+            {
+                parts.Add("Zufallsauswahl");
+            }
+            if (!m.Test.IsActive)
+            {
+                parts.Add("inaktiv");
+            }
+            return string.Join(" · ", parts);
+        }
     }
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        // mirrors RequireHrbOrLeadershipWrite
+        _canWrite = _user.MayWrite() && _user.IsHrbOrLeadership();
         _modules = await TrainingModules.GetAllAsync();
     }
 
-    protected override Task OnParametersSetAsync() => LoadModelAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _settingsDirty = false;
+        await LoadModelAsync();
+    }
 
-    private IReadOnlyCollection<string> _blockedPages = [];
+    private async Task LoadModelAsync()
+    {
+        _model = await TestService.GetEditModelAsync(Id!, _user);
+        _loaded = true;
+        if (_model is null)
+        {
+            return;
+        }
+        _savedTitle = _model.Test.Title;
+        // keep unsaved settings
+        if (!_settingsDirty)
+        {
+            _test = Copy(_model.Test);
+            _blockedPages = TestLockRules.Parse(_model.Test.BlockedPages).ToHashSet();
+        }
+    }
 
-    private const int PageSize = 25;
-    private const string NoCategory = "__ohne__";
-    private string? _filterCategory;
-    private string? _filterSection;
-    private string? _search;
-    private int _page = 1;
+    private static BewerbungTest Copy(BewerbungTest t) => new()
+    {
+        Id = t.Id, Title = t.Title, Description = t.Description, IsActive = t.IsActive, PassPercent = t.PassPercent,
+        TimeLimitMinutes = t.TimeLimitMinutes, Usage = t.Usage, TrainingModuleId = t.TrainingModuleId, BlockedPages = t.BlockedPages,
+    };
 
-    private IReadOnlyList<string> Categories => DistinctOf(q => q.Category);
-    private IReadOnlyList<string> Sections => DistinctOf(q => q.Section);
+    private void MarkDirty() => _settingsDirty = true;
 
-    private IReadOnlyList<string> DistinctOf(Func<BewerbungTestQuestion, string?> pick) => (_model?.Questions ?? [])
-        .Select(q => pick(q.Question)?.Trim()).OfType<string>().Where(v => v.Length > 0)
+    private IReadOnlyList<string> Categories => (_model?.Questions ?? [])
+        .Select(q => q.Question.Category?.Trim()).OfType<string>().Where(v => v.Length > 0)
         .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private int CountIn(string? category) => (_model?.Questions ?? []).Count(q => category is null
+        ? string.IsNullOrWhiteSpace(q.Question.Category)
+        : string.Equals(q.Question.Category?.Trim(), category, StringComparison.OrdinalIgnoreCase));
+
+    private int ProblemCount => (_model?.Questions ?? []).Count(q => TestQuestionChecks.Problem(q) is not null);
+
+    private bool IsFiltered => _filterCategory is not null || !string.IsNullOrWhiteSpace(_search) || _onlyProblems;
 
     private List<(TestQuestionEdit Question, int Number)> Filtered => (_model?.Questions ?? [])
         .Select((q, i) => (q, i + 1))
@@ -260,8 +294,7 @@
             || (_filterCategory == NoCategory
                 ? string.IsNullOrWhiteSpace(x.q.Question.Category)
                 : string.Equals(x.q.Question.Category?.Trim(), _filterCategory, StringComparison.OrdinalIgnoreCase)))
-        .Where(x => _filterSection is null
-            || string.Equals(x.q.Question.Section?.Trim(), _filterSection, StringComparison.OrdinalIgnoreCase))
+        .Where(x => !_onlyProblems || TestQuestionChecks.Problem(x.q) is not null)
         .Where(x => string.IsNullOrWhiteSpace(_search)
             || x.q.Question.Prompt.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
             || x.q.Options.Any(o => o.Label.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -274,75 +307,85 @@
 
     private void ResetPage() => _page = 1;
 
-    private async Task LoadModelAsync()
+    private async Task SaveSettingsAsync()
     {
-        _model = await TestService.GetEditModelAsync(Id!, _user);
-        _blockedPages = TestLockRules.Parse(_model?.Test.BlockedPages).ToHashSet();
-    }
-
-    private async Task SaveTestAsync()
-    {
-        try
+        await RunAsync(async () =>
         {
-            await TestService.UpdateTestAsync(_model!.Test.Id, _model.Test.Title, _model.Test.Description, _model.Test.IsActive,
-                _model.Test.PassPercent, _model.Test.TimeLimitMinutes, _user);
-            await TestService.UpdateUsageAsync(_model.Test.Id, _model.Test.Usage, _model.Test.TrainingModuleId, _blockedPages, _user);
-            Snackbar.Add("Gespeichert.", Severity.Success);
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+            await TestService.UpdateTestAsync(_test.Id, _test.Title, _test.Description, _test.IsActive,
+                _test.PassPercent, _test.TimeLimitMinutes, _user);
+            await TestService.UpdateUsageAsync(_test.Id, _test.Usage, _test.TrainingModuleId, _blockedPages, _user);
+            _settingsDirty = false;
+            Snackbar.Add("Einstellungen gespeichert.", Severity.Success);
+        });
     }
 
-    private async Task AddQuestionAsync()
+    private async Task AddAsync(TestQuestionType type = TestQuestionType.MultipleChoice)
     {
-        try { await TestService.AddQuestionAsync(Id!, _newType, "", true, _user); await LoadModelAsync(); Snackbar.Add("Frage hinzugefügt.", Severity.Success); }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        var preset = new TestQuestionInput { Type = type, Category = _filterCategory is null or NoCategory ? null : _filterCategory };
+        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, null, _model.Questions.Count + 1, Categories, _user, preset);
+        await LoadModelAsync();
+        // newest last
+        _page = PageCount;
     }
 
-    private async Task SaveQuestionAsync(TestQuestionEdit qe)
+    private async Task EditAsync(TestQuestionEdit question, int number)
     {
-        try
-        {
-            var q = qe.Question;
-            await TestService.UpdateQuestionAsync(q.Id, q.Prompt, q.Required, q.Points, q.CorrectYesNo, q.Keywords, q.MinKeywordHits, q.KeepOptionOrder, q.AllowMultiple, _user);
-            await TestService.UpdateQuestionPoolAsync(q.Id, q.Category, q.Section, q.PartialCredit, _user);
-            foreach (var o in qe.Options)
-            {
-                await TestService.UpdateOptionAsync(o.Id, o.Label, o.IsCorrect, _user);
-            }
-            _dirty.Remove(q.Id);
-            _saved.Add(q.Id);
-            Snackbar.Add("Frage gespeichert.", Severity.Success);
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-    }
-
-    private async Task DeleteQuestionAsync(string questionId)
-    {
-        try
-        {
-            await TestService.DeleteQuestionAsync(questionId, _user);
-            _dirty.Remove(questionId);
-            _saved.Remove(questionId);
-            await LoadModelAsync();
-            Snackbar.Add("Frage gelöscht.", Severity.Success);
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-    }
-
-    private async Task AddOptionAsync(string questionId)
-    {
-        var label = _newOption.GetValueOrDefault(questionId);
-        if (string.IsNullOrWhiteSpace(label))
+        if (!_canWrite)
         {
             return;
         }
-        try { await TestService.AddOptionAsync(questionId, label, false, _user); _newOption[questionId] = ""; await LoadModelAsync(); }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, question, number, Categories, _user);
+        await LoadModelAsync();
     }
 
-    private async Task DeleteOptionAsync(string questionId, string optionId)
+    private async Task DuplicateAsync(TestQuestionEdit question, int number)
     {
-        try { await TestService.DeleteOptionAsync(optionId, _user); await LoadModelAsync(); }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        string? copyId = null;
+        await RunAsync(async () => copyId = await TestService.DuplicateQuestionAsync(question.Question.Id, _user));
+        if (copyId is null)
+        {
+            return;
+        }
+        var copy = _model!.Questions.FirstOrDefault(q => q.Question.Id == copyId);
+        if (copy is not null)
+        {
+            Snackbar.Add($"Frage {number} kopiert. Die Kopie steht direkt dahinter.", Severity.Success);
+            await EditAsync(copy, number + 1);
+        }
+    }
+
+    private async Task DeleteAsync(TestQuestionEdit question, int number)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync($"Frage {number} löschen?",
+            "Die Frage wird aus dem Test entfernt und zählt auch in Korrekturen, die noch nicht abgeschlossen sind, nicht mehr mit.",
+            yesText: "Löschen", cancelText: "Abbrechen");
+        if (confirmed != true)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await TestService.DeleteQuestionAsync(question.Question.Id, _user);
+            Snackbar.Add("Frage gelöscht.", Severity.Success);
+        });
+    }
+
+    /// <summary>Runs a write, then reloads either way.</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await LoadModelAsync();
     }
 }

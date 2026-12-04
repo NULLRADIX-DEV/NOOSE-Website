@@ -18,7 +18,9 @@ public class BewerbungTestService(
 {
     private const int MaxCategoryLength = 100;
     private const int MaxDrawRules = 20;
-    private const int MaxImportLength = 500_000;
+    private const int MaxOptionLength = 500;
+    private const int MaxOptions = 20;
+    private const int MaxPoints = 100;
 
     public async Task<List<BewerbungTest>> GetTestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -27,6 +29,28 @@ public class BewerbungTestService(
         return await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<TestCatalogRow>> GetCatalogAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadership(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var tests = await db.BewerbungTests.AsNoTracking()
+            .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
+            .ToListAsync(cancellationToken);
+        var questions = await db.BewerbungTestQuestions.AsNoTracking()
+            .GroupBy(q => q.TestId)
+            .Select(g => new { g.Key, Count = g.Count(), Points = g.Sum(q => q.Points) })
+            .ToDictionaryAsync(g => g.Key, cancellationToken);
+        var draws = await db.BewerbungTestDrawRules.AsNoTracking()
+            .GroupBy(r => r.TestId)
+            .Select(g => new { g.Key, Count = g.Sum(r => r.DrawCount) })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+        return tests.Select(t => new TestCatalogRow(t,
+                questions.GetValueOrDefault(t.Id)?.Count ?? 0,
+                questions.GetValueOrDefault(t.Id)?.Points ?? 0,
+                draws.TryGetValue(t.Id, out var drawn) ? drawn : null))
+            .ToList();
     }
 
     public async Task<BewerbungTest> CreateTestAsync(string title, string? description, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -147,9 +171,9 @@ public class BewerbungTestService(
         CancellationToken cancellationToken = default)
     {
         Permission.RequireHrbOrLeadershipWrite(actor);
+        // empty category: all questions
         var clean = rules
             .Select(r => new DrawRuleInput((r.Category ?? string.Empty).Trim(), r.Count))
-            .Where(r => r.Category.Length > 0)
             .ToList();
         if (clean.Any(r => r.Category.Length > MaxCategoryLength))
         {
@@ -157,11 +181,11 @@ public class BewerbungTestService(
         }
         if (clean.Any(r => r.Count is < 1 or > TestQuestionDraw.MaxPerRule))
         {
-            throw new InvalidOperationException($"Je Kategorie werden 1 bis {TestQuestionDraw.MaxPerRule} Fragen gezogen.");
+            throw new InvalidOperationException($"Je Regel werden 1 bis {TestQuestionDraw.MaxPerRule} Fragen gezogen.");
         }
         if (clean.Select(r => TestQuestionDraw.Normalize(r.Category)).Distinct(StringComparer.Ordinal).Count() != clean.Count)
         {
-            throw new InvalidOperationException("Jede Kategorie darf nur eine Regel haben.");
+            throw new InvalidOperationException("Jede Kategorie darf nur eine Regel haben, die Auswahl aus allen Fragen nur eine.");
         }
         if (clean.Count > MaxDrawRules)
         {
@@ -193,41 +217,28 @@ public class BewerbungTestService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateQuestionPoolAsync(string questionId, string? category, string? section, bool partialCredit,
+    public async Task<string> SaveQuestionAsync(string testId, string? questionId, TestQuestionInput input,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireHrbOrLeadershipWrite(actor);
-        if (Trim(category) is { Length: > MaxCategoryLength } || Trim(section) is { Length: > MaxCategoryLength })
+        var prompt = Trim(input.Prompt) ?? throw new InvalidOperationException("Bitte einen Fragetext eingeben.");
+        var category = Trim(input.Category);
+        var section = Trim(input.Section);
+        if (category is { Length: > MaxCategoryLength } || section is { Length: > MaxCategoryLength })
         {
             throw new InvalidOperationException($"Kategorie und Bereich haben höchstens {MaxCategoryLength} Zeichen.");
         }
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var question = await db.BewerbungTestQuestions.FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken)
-            ?? throw new InvalidOperationException("Frage nicht gefunden.");
-        await RequireNoLiveAttemptAsync(db, question.TestId, cancellationToken);
-        question.Category = Trim(category);
-        question.Section = Trim(section);
-        question.PartialCredit = question.Type == TestQuestionType.MultipleChoice && partialCredit;
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task<int> ImportQuestionsAsync(string testId, string category, string? section, string text,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-    {
-        Permission.RequireHrbOrLeadershipWrite(actor);
-        var cat = Trim(category) ?? throw new InvalidOperationException("Bitte eine Kategorie angeben.");
-        if (cat.Length > MaxCategoryLength || Trim(section) is { Length: > MaxCategoryLength })
+        var options = input.Options
+            .Select(o => (o.Id, Label: Trim(o.Label), o.IsCorrect))
+            .Where(o => o.Label is not null)
+            .ToList();
+        if (options.Any(o => o.Label!.Length > MaxOptionLength))
         {
-            throw new InvalidOperationException($"Kategorie und Bereich haben höchstens {MaxCategoryLength} Zeichen.");
+            throw new InvalidOperationException($"Eine Antwort hat höchstens {MaxOptionLength} Zeichen.");
         }
-        if ((text ?? string.Empty).Length > MaxImportLength)
+        if (options.Count > MaxOptions)
         {
-            throw new InvalidOperationException("Der Text ist zu lang. Bitte in mehreren Teilen einfügen.");
-        }
-        var parsed = TestCatalogParser.Parse(text).Importable;
-        if (parsed.Count == 0)
-        {
-            throw new InvalidOperationException("Im Text wurde keine vollständige Frage mit markierter Antwort gefunden.");
+            throw new InvalidOperationException($"Höchstens {MaxOptions} Antworten je Frage.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -236,36 +247,161 @@ public class BewerbungTestService(
             throw new InvalidOperationException("Test nicht gefunden.");
         }
         await RequireNoLiveAttemptAsync(db, testId, cancellationToken);
-        var sorting = await db.BewerbungTestQuestions.Where(q => q.TestId == testId)
-            .MaxAsync(q => (int?)q.Sorting, cancellationToken) ?? 0;
-        foreach (var item in parsed)
+
+        BewerbungTestQuestion question;
+        if (questionId is null)
         {
-            var question = new BewerbungTestQuestion
-            {
-                TestId = testId,
-                Type = TestQuestionType.MultipleChoice,
-                Prompt = item.Prompt,
-                Points = item.Points,
-                AllowMultiple = item.AllowMultiple,
-                PartialCredit = item.AllowMultiple,
-                Category = cat,
-                Section = Trim(section),
-                Sorting = ++sorting,
-            };
+            var max = await db.BewerbungTestQuestions.Where(q => q.TestId == testId)
+                .MaxAsync(q => (int?)q.Sorting, cancellationToken) ?? 0;
+            question = new BewerbungTestQuestion { TestId = testId, Type = input.Type, Sorting = max + 1 };
             db.BewerbungTestQuestions.Add(question);
-            for (var i = 0; i < item.Options.Count; i++)
+        }
+        else
+        {
+            question = await db.BewerbungTestQuestions
+                .FirstOrDefaultAsync(q => q.Id == questionId && q.TestId == testId, cancellationToken)
+                ?? throw new InvalidOperationException("Frage nicht gefunden.");
+        }
+
+        // type stays fixed
+        var choice = question.Type == TestQuestionType.MultipleChoice;
+        if (choice && options.Count < 2)
+        {
+            throw new InvalidOperationException("Eine Auswahlfrage braucht mindestens zwei Antworten.");
+        }
+        question.Prompt = prompt;
+        question.Required = input.Required;
+        question.Points = Math.Clamp(input.Points, 0, MaxPoints);
+        question.CorrectYesNo = question.Type == TestQuestionType.YesNo ? input.CorrectYesNo : null;
+        question.Keywords = question.Type == TestQuestionType.FreeText ? Trim(input.Keywords) : null;
+        question.MinKeywordHits = question.Type == TestQuestionType.FreeText && input.MinKeywordHits is > 0
+            ? input.MinKeywordHits : null;
+        question.KeepOptionOrder = choice && input.KeepOptionOrder;
+        question.AllowMultiple = choice && input.AllowMultiple;
+        question.PartialCredit = choice && input.AllowMultiple && input.PartialCredit;
+        question.Category = category;
+        question.Section = section;
+
+        List<BewerbungTestOption> existing = questionId is null
+            ? []
+            : await db.BewerbungTestOptions.Where(o => o.QuestionId == question.Id).ToListAsync(cancellationToken);
+        var byId = existing.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        var kept = new HashSet<string>(StringComparer.Ordinal);
+        if (choice)
+        {
+            for (var i = 0; i < options.Count; i++)
             {
+                var (id, label, isCorrect) = options[i];
+                // foreign ids: new
+                if (id is not null && byId.TryGetValue(id, out var row) && kept.Add(id))
+                {
+                    row.Label = label!;
+                    row.IsCorrect = isCorrect;
+                    row.Sorting = i + 1;
+                    continue;
+                }
                 db.BewerbungTestOptions.Add(new BewerbungTestOption
                 {
                     QuestionId = question.Id,
-                    Label = item.Options[i].Label,
-                    IsCorrect = item.Options[i].IsCorrect,
+                    Label = label!,
+                    IsCorrect = isCorrect,
                     Sorting = i + 1,
                 });
             }
         }
+        db.BewerbungTestOptions.RemoveRange(existing.Where(o => !kept.Contains(o.Id)));
         await db.SaveChangesAsync(cancellationToken);
-        return parsed.Count;
+        return question.Id;
+    }
+
+    public async Task MoveQuestionAsync(string questionId, int direction, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+        var step = Math.Sign(direction);
+        if (step == 0)
+        {
+            return;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var testId = await db.BewerbungTestQuestions.AsNoTracking()
+            .Where(q => q.Id == questionId).Select(q => q.TestId).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Frage nicht gefunden.");
+        await RequireNoLiveAttemptAsync(db, testId, cancellationToken);
+        var all = await OrderedQuestionsAsync(db, testId, cancellationToken);
+        var index = all.FindIndex(q => q.Id == questionId);
+        var target = index + step;
+        if (index < 0 || target < 0 || target >= all.Count)
+        {
+            return;
+        }
+        (all[index], all[target]) = (all[target], all[index]);
+        Renumber(all);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<string> DuplicateQuestionAsync(string questionId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireHrbOrLeadershipWrite(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var source = await db.BewerbungTestQuestions.AsNoTracking()
+            .FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken)
+            ?? throw new InvalidOperationException("Frage nicht gefunden.");
+        await RequireNoLiveAttemptAsync(db, source.TestId, cancellationToken);
+        var options = await db.BewerbungTestOptions.AsNoTracking()
+            .Where(o => o.QuestionId == questionId).OrderBy(o => o.Sorting).ToListAsync(cancellationToken);
+
+        var copy = new BewerbungTestQuestion
+        {
+            TestId = source.TestId,
+            Type = source.Type,
+            Prompt = source.Prompt,
+            Required = source.Required,
+            Points = source.Points,
+            CorrectYesNo = source.CorrectYesNo,
+            Keywords = source.Keywords,
+            MinKeywordHits = source.MinKeywordHits,
+            KeepOptionOrder = source.KeepOptionOrder,
+            AllowMultiple = source.AllowMultiple,
+            PartialCredit = source.PartialCredit,
+            Category = source.Category,
+            Section = source.Section,
+        };
+        var all = await OrderedQuestionsAsync(db, source.TestId, cancellationToken);
+        all.Insert(all.FindIndex(q => q.Id == questionId) + 1, copy);
+        db.BewerbungTestQuestions.Add(copy);
+        Renumber(all);
+        for (var i = 0; i < options.Count; i++)
+        {
+            db.BewerbungTestOptions.Add(new BewerbungTestOption
+            {
+                QuestionId = copy.Id,
+                Label = options[i].Label,
+                IsCorrect = options[i].IsCorrect,
+                Sorting = i + 1,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return copy.Id;
+    }
+
+    /// <summary>Tracked questions of a test in display order.</summary>
+    private static Task<List<BewerbungTestQuestion>> OrderedQuestionsAsync(AppDbContext db, string testId,
+        CancellationToken cancellationToken)
+        => db.BewerbungTestQuestions.Where(q => q.TestId == testId)
+            .OrderBy(q => q.Sorting).ThenBy(q => q.CreatedAt).ThenBy(q => q.Id)
+            .ToListAsync(cancellationToken);
+
+    private static void Renumber(List<BewerbungTestQuestion> questions)
+    {
+        for (var i = 0; i < questions.Count; i++)
+        {
+            if (questions[i].Sorting != i + 1)
+            {
+                questions[i].Sorting = i + 1;
+            }
+        }
     }
 
     public async Task<BewerbungTestQuestion> AddQuestionAsync(string testId, TestQuestionType type, string prompt, bool required, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

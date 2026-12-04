@@ -6,8 +6,12 @@ namespace NOOSE_Website.Services;
 /// <param name="Drawable">False for a choice question without a flagged answer.</param>
 public sealed record DrawCandidate(string Id, string? Category, bool Drawable);
 
-/// <summary>One rule of a pool test: draw this many questions of this category.</summary>
-public sealed record DrawRuleSpec(string Category, int Count);
+/// <summary>One rule of a pool test: draw this many questions of this category, or of all when empty.</summary>
+public sealed record DrawRuleSpec(string Category, int Count)
+{
+    /// <summary>Draws from every question, category or not.</summary>
+    public bool IsAny => string.IsNullOrWhiteSpace(Category);
+}
 
 /// <summary>Draws one pool attempt, weighted against questions seen before.</summary>
 public static class TestQuestionDraw
@@ -21,21 +25,38 @@ public static class TestQuestionDraw
     /// <summary>Same comparison everywhere a category is matched.</summary>
     public static string Normalize(string? category) => (category ?? string.Empty).Trim().ToUpperInvariant();
 
+    /// <summary>How many questions a rule can hand out at most.</summary>
+    public static int Available(IEnumerable<DrawCandidate> pool, string? category)
+        => string.IsNullOrWhiteSpace(category)
+            ? pool.Count(q => q.Drawable)
+            : pool.Count(q => q.Drawable && !string.IsNullOrWhiteSpace(q.Category) && Normalize(q.Category) == Normalize(category));
+
     /// <summary>Question ids in display order: rule by rule, shuffled within a rule.</summary>
+    /// <remarks>Category rules go first; an all-questions rule fills up the rest.</remarks>
     public static IReadOnlyList<string> Draw(IEnumerable<DrawCandidate> pool, IEnumerable<DrawRuleSpec> rules,
         IReadOnlyDictionary<string, int> seen, Random random)
     {
-        var byCategory = pool
-            .Where(q => q.Drawable && !string.IsNullOrWhiteSpace(q.Category))
+        var drawable = pool.Where(q => q.Drawable).ToList();
+        var byCategory = drawable
+            .Where(q => !string.IsNullOrWhiteSpace(q.Category))
             .GroupBy(q => Normalize(q.Category))
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         var taken = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<string>();
 
-        foreach (var rule in rules)
+        foreach (var rule in rules.OrderBy(r => r.IsAny))
         {
             var count = Math.Clamp(rule.Count, 0, MaxPerRule);
-            if (count == 0 || !byCategory.TryGetValue(Normalize(rule.Category), out var candidates))
+            List<DrawCandidate>? candidates;
+            if (rule.IsAny)
+            {
+                candidates = drawable;
+            }
+            else if (!byCategory.TryGetValue(Normalize(rule.Category), out candidates))
+            {
+                continue;
+            }
+            if (count == 0)
             {
                 continue;
             }
