@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Pool tests: draw, history, partial credit, rules and import.</summary>
+/// <summary>Pool tests: draw, history, partial credit and rules.</summary>
 public sealed class AgentTestPoolTests
 {
     private static readonly DateTime Ts = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -222,38 +222,5 @@ public sealed class AgentTestPoolTests
         using var check = ctx.NewContext();
         var rule = Assert.Single(check.BewerbungTestDrawRules, r => r.TestId == "p1");
         Assert.Equal(("Logik", 3), (rule.Category, rule.DrawCount));
-    }
-
-    [Fact]
-    public async Task Import_adds_only_complete_questions_with_category_and_section()
-    {
-        using var ctx = new SqliteTestContext();
-        SeedAgents(ctx);
-        SeedPool(ctx);
-        var catalog = BuildCatalog(ctx);
-        const string text = """
-            1. Erfundene Frage eins
-               a. Falsch
-               b. Wahr - Richtig
-            2. Erfundene Frage zwei
-               a. Wahr - Richtig
-               b. Auch wahr - Richtig
-               c. Falsch
-            3. Ohne Lösung
-               a. Eins
-               b. Zwei
-            """;
-
-        var added = await catalog.ImportQuestionsAsync("p1", "Neu", "Sachkunde", text, Hrb());
-
-        Assert.Equal(2, added);
-        using var db = ctx.NewContext();
-        var imported = db.BewerbungTestQuestions
-            .Where(q => q.TestId == "p1" && q.Category == "Neu").OrderBy(q => q.Sorting).ToList();
-        Assert.Equal(2, imported.Count);
-        Assert.All(imported, q => Assert.Equal("Sachkunde", q.Section));
-        Assert.False(imported[0].AllowMultiple);
-        Assert.Equal((true, true, 2), (imported[1].AllowMultiple, imported[1].PartialCredit, imported[1].Points));
-        Assert.Equal(2, db.BewerbungTestOptions.Count(o => o.QuestionId == imported[1].Id && o.IsCorrect));
     }
 }

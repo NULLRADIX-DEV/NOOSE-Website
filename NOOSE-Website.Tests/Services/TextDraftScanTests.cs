@@ -30,7 +30,6 @@ public sealed class TextDraftScanTests
         ["Pages/Ki/Shared/NooseiChatPanel.razor#_input"] = "the answer is what counts, not the question",
         ["Pages/Personnel/Shared/TerminationDialog.razor#_reason"] = "decision reason",
         ["Pages/Recruiting/Shared/BewerbungMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
-        ["Pages/Recruiting/Shared/TestPoolImportPanel.razor#_text"] = "pasted catalog, pasted again in a second",
         ["Pages/Tickets/Shared/InternalTicketOpenDialog.razor#_text"] = "also opened from the citizen portal, which keeps nothing in the browser",
         ["Pages/Tickets/Shared/TicketCloseDialog.razor#_note"] = "decision note",
         ["Pages/Tickets/Shared/TicketMessagePanel.razor#_editText"] = "correction of a sent message that stays in the thread",
