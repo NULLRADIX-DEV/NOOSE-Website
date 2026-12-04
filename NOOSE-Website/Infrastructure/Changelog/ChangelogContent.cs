@@ -906,6 +906,8 @@ public static class ChangelogContent
                 "Personal"),
             Besser("3.1.37-board-ohne-department", "Das Board braucht kein Department. Ein Mitglied des Boards darf seines "
                 + "behalten oder es in der Agenten-Verwaltung entfernen.", "Personal"),
+            Besser("3.1.38-dienst-beobachtet", "Mein Dienst zeigt alle Akten, denen du folgst. Akten mit einer ungelesenen "
+                + "Änderung stehen fett oben.", "Dienstbetrieb"),
         ]),
     ];
 }
