@@ -42,7 +42,7 @@
   <ItemGroup>
     <!-- UI -->
     <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="HtmlSanitizer" Version="11.0.26" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.75" />
     <PackageReference Include="MudBlazor" Version="9.14.0" />
 
     <!-- Import: liest Seitenzahl und Titel importierter Google-Slides-PDFs (gerendert wird im Browser mit pdf.js) -->
@@ -65,8 +65,8 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="9.0.23" />
 
     <!-- Discord bot: gateway, interactions, components v2 -->
-    <PackageReference Include="NetCord" Version="1.0.0-beta.30" />
-    <PackageReference Include="NetCord.Hosting" Version="1.0.0-beta.30" />
+    <PackageReference Include="NetCord" Version="1.0.0-beta.31" />
+    <PackageReference Include="NetCord.Hosting" Version="1.0.0-beta.31" />
   </ItemGroup>
 
 </Project>
