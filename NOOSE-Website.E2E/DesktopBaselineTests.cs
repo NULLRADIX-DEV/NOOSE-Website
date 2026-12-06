@@ -42,7 +42,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         // the keys are random per database, so the chip rows (ProfileList) and those print cells are masked
         ["/personen/{id}"] = new(SeedList: "/personen", SeedPrefix: "/personen/", SortBy: "Aktenzeichen",
             Masks: [".d-flex.flex-wrap > .d-flex.flex-wrap:has(> .mud-chip-container)"]),
-        ["/fraktionen"] = new("/fraktionen", SortBy: "Aktenzeichen"),
+        // the threat score and its trend come from the same background job as on /personen: the sixth column is masked
+        ["/fraktionen"] = new("/fraktionen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(6)"]),
         ["/einstellungen"] = new("/einstellungen"),
         ["/aufgaben"] = new("/aufgaben"),
         ["/kasse"] = new("/kasse"),
