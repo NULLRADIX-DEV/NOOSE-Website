@@ -93,10 +93,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     private sealed record Shot(string? Path, byte[]? Png);
 
     /// <summary>
-    /// Wanted additions that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
-    /// Empty this once master carries them.
+    /// Wanted changes that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
+    /// Empty this once master carries them. Now: the demo Director lost its department in the header rank line.
     /// </summary>
-    private const string HiddenSinceMaster = "";
+    private const string HiddenSinceMaster = ".noose-avatar-knopf .mud-typography-caption { display: none !important; }";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)
