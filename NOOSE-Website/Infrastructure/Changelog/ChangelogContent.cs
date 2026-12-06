@@ -936,6 +936,8 @@ public static class ChangelogContent
                 + "denselben neuen Kopf wie die Akten. Fristen und Beträge stehen gleich oben.", "Personal"),
             Besser("3.1.51-oeffentliches-menue-zeilen", "Das öffentliche Menü steht in zwei Zeilen, die links und rechts "
                 + "bündig abschließen. Dein Bereich steht in der zweiten Zeile.", "Öffentlich"),
+            Fix("3.1.52-loeschen-nach-freigabe", "Wer einen gerade freigeschalteten Agenten löscht, kann danach "
+                + "weiter Agenten hochstufen und befördern, ohne die Seite neu zu laden.", "Personal"),
         ]),
     ];
 }
