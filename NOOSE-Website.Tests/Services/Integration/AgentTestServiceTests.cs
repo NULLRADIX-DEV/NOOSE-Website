@@ -441,6 +441,35 @@ public sealed class AgentTestServiceTests
     }
 
     [Fact]
+    public async Task The_overview_carries_the_deadline_of_a_running_attempt_and_its_extension()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedTest(ctx);
+        SetTimeLimit(ctx, 30);
+        var (svc, _) = Build(ctx);
+        var id = await AssignOneAsync(svc, ctx, "a1");
+
+        var before = Assert.Single(await svc.GetOverviewAsync(AgentTestFilter.Offen, Hrb()));
+        Assert.Null(before.DeadlineAt);
+        Assert.False(before.HasClock);
+
+        await svc.OpenAsync(id, Taker("a1"));
+        DateTime deadline;
+        using (var db = ctx.NewContext())
+        {
+            deadline = db.AgentTestAssignments.Single(a => a.Id == id).DeadlineAt!.Value;
+        }
+        var running = Assert.Single(await svc.GetOverviewAsync(AgentTestFilter.Offen, Hrb()));
+        Assert.Equal(deadline, running.DeadlineAt);
+        Assert.True(running.HasClock);
+
+        await svc.ExtendAsync(id, 10, Hrb());
+        var extended = Assert.Single(await svc.GetOverviewAsync(AgentTestFilter.Offen, Hrb()));
+        Assert.Equal(deadline.AddMinutes(10), extended.DeadlineAt);
+    }
+
+    [Fact]
     public async Task A_reopened_grading_still_counts_as_graded_for_reset_withdraw_and_extend()
     {
         using var ctx = new SqliteTestContext();

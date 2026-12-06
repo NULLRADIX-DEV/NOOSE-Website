@@ -55,4 +55,16 @@ public static class TestAttemptLogic
     /// <summary>Minutes left, rounded up; null without a limit or once it ran out.</summary>
     public static int? RemainingMinutes(DateTime? deadlineAt, DateTime now)
         => deadlineAt is { } due && due > now ? (int)Math.Ceiling((due - now).TotalMinutes) : null;
+
+    /// <summary>Countdown text, mm:ss below an hour and h:mm:ss from there; never negative.</summary>
+    public static string Clock(TimeSpan left)
+    {
+        if (left < TimeSpan.Zero)
+        {
+            left = TimeSpan.Zero;
+        }
+        return left >= TimeSpan.FromHours(1)
+            ? $"{(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00}"
+            : $"{(int)left.TotalMinutes:00}:{left.Seconds:00}";
+    }
 }

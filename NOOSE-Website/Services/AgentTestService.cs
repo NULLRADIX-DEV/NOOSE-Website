@@ -1038,7 +1038,7 @@ public class AgentTestService(
         return rows.Select(a => new AgentTestRow(
             a.Id, a.AgentId, agents.GetValueOrDefault(a.AgentId) ?? "—",
             a.TestId, tests.GetValueOrDefault(a.TestId)?.Title ?? "Test",
-            a.CreatedAt, a.AssignedByName, a.DueAt, a.StartedAt, a.CompletedAt, a.TimedOut,
+            a.CreatedAt, a.AssignedByName, a.DueAt, a.StartedAt, a.DeadlineAt, a.CompletedAt, a.TimedOut,
             TestDeadline.AllowedMinutes(a, tests.GetValueOrDefault(a.TestId)?.TimeLimitMinutes), a.GradedAt,
             a.GradedAt is null ? null : a.FinalPoints,
             a.GradedAt is null ? null : a.FinalMaxPoints,

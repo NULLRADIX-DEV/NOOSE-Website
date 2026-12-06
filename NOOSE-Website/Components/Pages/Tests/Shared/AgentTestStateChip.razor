@@ -1,4 +1,4 @@
-@* Where an assignment stands, as one chip; overdue wins over "open" so a late test stands out. *@
+@* Assignment state; overdue wins over "open". *@
 
 @if (Row.IsOverdue(Now))
 {
@@ -21,6 +21,10 @@ else
             <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.FactCheck">korrigiert</MudChip>
             break;
     }
+}
+@if (Row.HasClock)
+{
+    <AgentTestRestzeit DeadlineAt="Row.DeadlineAt!.Value" />
 }
 
 @code {
