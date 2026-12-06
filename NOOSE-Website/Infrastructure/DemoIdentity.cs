@@ -24,7 +24,6 @@ public static class DemoIdentity
         identity.AddClaim(new Claim(AgentClaimTypes.Status, AgentStatus.Active.ToString()));
         identity.AddClaim(new Claim(AgentClaimTypes.Rank, ((int)Rank.Director).ToString()));
         identity.AddClaim(new Claim(AgentClaimTypes.Division, ((int)Division.Id).ToString()));
-        identity.AddClaim(new Claim(AgentClaimTypes.Department, ((int)Department.Ciu).ToString()));
         identity.AddClaim(new Claim(AgentClaimTypes.IsTRU, "false"));
         identity.AddClaim(new Claim(AgentClaimTypes.IsHRB, "true"));
         identity.AddClaim(new Claim(AgentClaimTypes.IsAdmin, "false"));

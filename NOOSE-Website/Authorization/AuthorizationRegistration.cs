@@ -85,6 +85,12 @@ public static class AuthorizationRegistration
             .AddPolicy(Policies.HrbOrLeadershipWrite, p => p
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx => ctx.User.MayWrite() && ctx.User.IsHrbOrLeadership()))
+            .AddPolicy(Policies.Staffing, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx => ctx.User.MayStaffing()))
+            .AddPolicy(Policies.StaffingWrite, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx => ctx.User.MayStaffingWrite()))
             .AddPolicy(Policies.TicketDesk, p => p
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx => ctx.User.MayTicketRead()))

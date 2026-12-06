@@ -51,7 +51,7 @@ public class ProbationService(IDbContextFactory<AppDbContext> dbFactory, INotifi
 
     public async Task StartAsync(string agentId, string? mentorId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var codename = await SelectableCodenameAsync(db, agentId, cancellationToken);
         if (await db.AgentProbations.AnyAsync(p => p.AgentId == agentId && p.ClosedAt == null, cancellationToken))
@@ -66,7 +66,7 @@ public class ProbationService(IDbContextFactory<AppDbContext> dbFactory, INotifi
 
     public async Task SetMentorAsync(string agentId, string? mentorId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var codename = await SelectableCodenameAsync(db, agentId, cancellationToken);
         var plan = await OpenPlanAsync(db, agentId, cancellationToken);
@@ -82,7 +82,7 @@ public class ProbationService(IDbContextFactory<AppDbContext> dbFactory, INotifi
 
     public async Task ExtendAsync(string agentId, DateTime endsAtUtc, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var plan = await OpenPlanAsync(db, agentId, cancellationToken);
         var now = DateTime.UtcNow;

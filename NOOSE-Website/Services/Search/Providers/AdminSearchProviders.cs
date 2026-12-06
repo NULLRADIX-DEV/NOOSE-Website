@@ -98,7 +98,7 @@ public sealed class SituationReportSearchProvider(IDbContextFactory<AppDbContext
     }
 }
 
-/// <summary>Applications. HRB or leadership, never the read-only supervision.</summary>
+/// <summary>Applications. Administration members, never the read-only supervision.</summary>
 public sealed class BewerbungSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Bewerbung);

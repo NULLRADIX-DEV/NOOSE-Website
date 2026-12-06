@@ -191,7 +191,7 @@ else
             <MudTd DataLabel="Department" Class="@Col("department")">
                 @if (DepartmentEditable(context))
                 {
-                    <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="dept">
+                    <AuthorizeView Policy="@Policies.StaffingWrite" Context="dept">
                         <Authorized>
                             <MudSelect T="Department?" Value="context.Department" ValueChanged="@(d => DepartmentSet(context, d))"
                                        Clearable="@(!DepartmentRules.IsRequired(context.Rank))"
@@ -488,14 +488,14 @@ else
         {
             return;
         }
+        var user = (await AuthStateTask).User;
         // needs department
-        var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, degree);
+        var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, degree, user);
         if (!proceed)
         {
             await LoadAsync();
             return;
         }
-        var user = (await AuthStateTask).User;
         try
         {
             if (await DivisionLimitConfirm.RunAsync(DialogService,
@@ -560,7 +560,6 @@ else
 
     private async Task DepartmentSet(Agent agent, Department? department)
     {
-        // board may clear
         if (agent.Department == department || (department is null && DepartmentRules.IsRequired(agent.Rank)))
         {
             return;

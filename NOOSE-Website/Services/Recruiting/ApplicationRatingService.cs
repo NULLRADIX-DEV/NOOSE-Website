@@ -19,7 +19,7 @@ public class ApplicationRatingService(
     public async Task<ApplicationRatingView> GetAsync(string bewerbungId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var status = await db.Bewerbungen.AsNoTracking()
             .Where(b => b.Id == bewerbungId)
@@ -39,7 +39,7 @@ public class ApplicationRatingService(
         var closed = BewerbungStatusDisplay.IsTerminal(status);
         // decided: no copying
         var revealed = mine is not null || actor.IsOnlyReader() || closed;
-        var mayRate = actor.MayWrite() && actor.IsHrbOrLeadership() && !closed;
+        var mayRate = actor.MayStaffingWrite() && !closed;
         return new ApplicationRatingView(list, sheets.Count, revealed, mayRate, mine,
             revealed ? RatingRules.Summarize(sheets.Select(s => s.Scores).ToList(), list) : null,
             revealed ? sheets : null);
@@ -48,7 +48,7 @@ public class ApplicationRatingService(
     public async Task SaveAsync(string bewerbungId, IReadOnlyDictionary<string, int> scores, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         var me = actor.GetAgentId() ?? throw new InvalidOperationException("Kein Benutzerkontext.");
         var valid = RatingRules.RequireValid(scores, await categories.GetAsync(cancellationToken));
 
@@ -79,7 +79,7 @@ public class ApplicationRatingService(
     public async Task<IReadOnlyDictionary<string, ApplicationScoreCell>> ScoresAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Bewertungsboegen.AsNoTracking()
             .Select(s => new { s.BewerbungId, s.RaterId, s.ScoresJson, Status = s.Bewerbung!.Status })

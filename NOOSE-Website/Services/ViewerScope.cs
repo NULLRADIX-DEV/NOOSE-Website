@@ -27,8 +27,8 @@ public readonly record struct ViewerScope(
     /// <summary>External partner viewer.</summary>
     public bool IsPartner => PartnerAgency is not null;
 
-    /// <summary>May see recruiting (applications): HRB or leadership, never read-only supervision (which must not see real names).</summary>
-    public bool MayRecruiting => IsLeadership || IsHrb;
+    /// <summary>May find applications: Administration members, never read-only supervision or the rest of leadership.</summary>
+    public bool MayRecruiting => IsAdministrationMember;
 
     /// <summary>Build from the current principal.</summary>
     public static ViewerScope From(ClaimsPrincipal user)

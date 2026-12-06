@@ -1,6 +1,6 @@
 @page "/bewerbungs-vorlagen/neu"
 @page "/bewerbungs-vorlagen/{Id}/bearbeiten"
-@attribute [Authorize(Policy = Policies.HrbOrLeadership)]
+@attribute [Authorize(Policy = Policies.Staffing)]
 @inject IBewerbungTemplateService TemplateService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar

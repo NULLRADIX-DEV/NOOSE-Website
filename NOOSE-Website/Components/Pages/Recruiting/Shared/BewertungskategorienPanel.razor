@@ -72,7 +72,7 @@
     {
         _user = (await AuthStateTask).User;
         // service guard twin
-        _mayEdit = _user.MayWrite() && _user.IsHrbOrLeadership();
+        _mayEdit = _user.MayStaffingWrite();
         await LoadAsync();
     }
 

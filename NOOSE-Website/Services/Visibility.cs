@@ -61,7 +61,7 @@ public static class Visibility
         {
             return scope.MayClassifiedRead || scope.IsAdministrationMember;
         }
-        // applications: HRB or leadership, mirrors the page policy
+        // applications: wider than the pages, they add the Administration gate
         // (bool-shim callers like mention-notification fanout can only carry the leadership flag, so keep MayClassifiedRead here)
         if (entityType == nameof(Bewerbung))
         {
@@ -181,7 +181,7 @@ public static class Visibility
             // a request is as visible as the record it is about, plus always to its own requester
             case nameof(Request):
                 return await RequestVisibleAsync(db, entityId, scope, cancellationToken);
-            // recruiting material: HRB or leadership, same audience as the application itself
+            // recruiting material: same audience as the application itself
             case nameof(BewerbungMessage):
                 return scope.MayRecruiting
                     && await db.BewerbungMessages.AnyAsync(m => m.Id == entityId, cancellationToken);

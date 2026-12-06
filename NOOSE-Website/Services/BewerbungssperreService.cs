@@ -28,7 +28,7 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
 
     public async Task<List<BewerbungssperreInfo>> ListActiveAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var now = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Bewerbungssperren.AsNoTracking()
@@ -41,7 +41,7 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
     public async Task BanAsync(string agentId, string? bewerbungId, string? applicantName, string? reason,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         Permission.RequireWriteAccess(actor);
         if (string.IsNullOrEmpty(agentId))
         {
@@ -88,7 +88,7 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
     public async Task BlacklistAsync(string agentId, string? bewerbungId, string? applicantName, string? reason,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         Permission.RequireWriteAccess(actor);
         if (string.IsNullOrEmpty(agentId))
         {
@@ -128,7 +128,7 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
 
     public async Task ShortenAsync(string sperreId, DateTime newUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var sperre = await GetOrThrow(db, sperreId, cancellationToken);
@@ -142,7 +142,7 @@ public class BewerbungssperreService(IDbContextFactory<AppDbContext> dbFactory) 
 
     public async Task LiftAsync(string sperreId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         Permission.RequireWriteAccess(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var sperre = await GetOrThrow(db, sperreId, cancellationToken);

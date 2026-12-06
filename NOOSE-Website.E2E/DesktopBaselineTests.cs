@@ -42,7 +42,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         // the keys are random per database, so the chip rows (ProfileList) and those print cells are masked
         ["/personen/{id}"] = new(SeedList: "/personen", SeedPrefix: "/personen/", SortBy: "Aktenzeichen",
             Masks: [".d-flex.flex-wrap > .d-flex.flex-wrap:has(> .mud-chip-container)"]),
-        ["/fraktionen"] = new("/fraktionen", SortBy: "Aktenzeichen"),
+        // the threat score and its trend come from the same background job as on /personen: the sixth column is masked
+        ["/fraktionen"] = new("/fraktionen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(6)"]),
         ["/einstellungen"] = new("/einstellungen"),
         ["/aufgaben"] = new("/aufgaben"),
         ["/kasse"] = new("/kasse"),
@@ -93,10 +94,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     private sealed record Shot(string? Path, byte[]? Png);
 
     /// <summary>
-    /// Wanted additions that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
-    /// Empty this once master carries them.
+    /// Wanted changes that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
+    /// Empty this once master carries them. Now: the demo Director lost its department in the header rank line.
     /// </summary>
-    private const string HiddenSinceMaster = "";
+    private const string HiddenSinceMaster = ".noose-avatar-knopf .mud-typography-caption { display: none !important; }";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)

@@ -122,6 +122,17 @@ public sealed class BewerbungssperreServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ListActiveAsync(Unauthorized()));
     }
 
+    [Fact]
+    public async Task ListActiveAsync_Throws_ForASectionChiefWithoutHrb()
+    {
+        using var ctx = new SqliteTestContext();
+        var service = CreateService(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ListActiveAsync(chief));
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+    }
+
     // ---- BanAsync ----
 
     [Fact]

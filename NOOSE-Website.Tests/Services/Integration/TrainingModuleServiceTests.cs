@@ -448,7 +448,7 @@ public sealed class TrainingModuleServiceTests
             NewService(ctx).UnmarkCompletedAsync("c1", NonLeader()));
     }
 
-    // ---- who may tick: HRB or leadership, and nobody else ----
+    // ---- who may tick: the Administration Division and the Board, nobody else ----
 
     /// <summary>The point of the change: the HRB flag carries no rank, and it does not need one here.</summary>
     [Fact]
@@ -500,6 +500,27 @@ public sealed class TrainingModuleServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             NewService(ctx).MarkCompletedAsync("a1", "m1", null,
                 ClaimsPrincipalBuilder.Agent("plain").WithRank(Rank.SeniorSpecialAgent).Build()));
+    }
+
+    /// <summary>A lead without the flag may not tick a module.</summary>
+    [Fact]
+    public async Task MarkCompletedAsync_AsSectionChiefWithoutHrb_ThrowsUnauthorized()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1"));
+            db.TrainingModules.Add(Mod("m1", "Alpha"));
+            db.SaveChanges();
+        }
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            NewService(ctx).MarkCompletedAsync("a1", "m1", null,
+                ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build()));
+
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+        using var check = ctx.NewContext();
+        Assert.Empty(check.AgentModuleCompletions.ToList());
     }
 
     /// <summary>Write check before rank check: the supervision is leadership by rank and still refused.</summary>

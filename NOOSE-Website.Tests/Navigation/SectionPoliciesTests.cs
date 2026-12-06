@@ -255,6 +255,17 @@ public sealed class SectionPoliciesTests
         Assert.Equal(pages.Count, pages.Distinct().Count());
     }
 
+    /// <summary>Grading and the catalogue belong to the Administration.</summary>
+    [Theory]
+    [InlineData("korrektur")]
+    [InlineData("katalog")]
+    public void The_test_staff_tabs_use_the_staffing_policy(string section)
+        => Assert.Equal(Policies.Staffing, SectionPolicies.For("/tests", section));
+
+    [Fact]
+    public void The_recruiting_nav_section_uses_the_staffing_policy()
+        => Assert.Equal(Policies.Staffing, NavSectionPolicy.For(NavSection.VerwaltungBewerbungen));
+
     [Fact]
     public void The_editor_address_next_to_the_detail_pattern_is_not_the_detail_page()
     {

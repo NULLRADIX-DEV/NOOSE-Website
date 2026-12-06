@@ -1,5 +1,5 @@
 @page "/tests/korrektur/{AssignmentId}"
-@attribute [Authorize(Policy = Policies.HrbOrLeadership)]
+@attribute [Authorize(Policy = Policies.Staffing)]
 @implements IDisposable
 @inject IAgentTestService AgentTests
 @inject AgentTestBroadcaster Broadcaster
@@ -105,8 +105,8 @@ else
         }
         _loadedId = AssignmentId;
         _user = (await AuthStateTask).User;
-        // mirrors RequireHrbOrLeadershipWrite; the page policy only checks access
-        _canWrite = _user.MayWrite() && _user.IsHrbOrLeadership();
+        // mirrors RequireStaffingWrite; the page policy only checks access
+        _canWrite = _user.MayStaffingWrite();
         await LoadAsync();
     }
 

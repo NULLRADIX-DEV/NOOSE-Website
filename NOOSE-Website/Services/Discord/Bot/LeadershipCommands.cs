@@ -189,7 +189,7 @@ public sealed class LeadershipCommands(
             await Add("🛡️", "Taskforce-Anträge", "/admin/freigaben", async () => (await taskforces.GetRequestedAsync(call.Ct)).Count);
             await Add("🆕", "Freigaben neuer Konten", "/admin/freigaben", async () => (await agentManagement.GetPendingAsync(call.Ct)).Count);
         }
-        if (user.IsHrbOrLeadership())
+        if (user.MayStaffing())
         {
             await Add("📨", "Bewerbungen in Arbeit", "/bewerbungen", async () => (await applications.ListAsync(user, call.Ct))
                 .Count(b => b.Status is BewerbungStatus.Eingereicht or BewerbungStatus.InSicherheitspruefung or BewerbungStatus.ImTest

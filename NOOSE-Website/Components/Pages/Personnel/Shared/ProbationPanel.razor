@@ -131,7 +131,7 @@
     {
         _user = (await AuthStateTask).User;
         // mirror the service guards
-        _mayManage = _user.MayWrite() && _user.IsHrbOrLeadership();
+        _mayManage = _user.MayStaffingWrite();
         _mayClose = _user.MayWrite() && _user.IsLeadership();
         await ReloadAsync();
     }
