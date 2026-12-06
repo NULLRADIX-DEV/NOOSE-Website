@@ -22,6 +22,7 @@ using NOOSE_Website.Data.Entities.Informants;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Storage;
@@ -252,6 +253,36 @@ public sealed class AgentDeletePartnerTests : IDisposable
         Assert.Null(Assert.Single(await check.FinancingRequests.IgnoreQueryFilters().ToListAsync()).AgentId);
         Assert.Null(Assert.Single(await check.FinancingBudgetPeriods.ToListAsync()).AgentId);
         Assert.Null(Assert.Single(await check.FoodRequests.IgnoreQueryFilters().ToListAsync()).AgentId);
+    }
+
+    /// <summary>
+    /// A release and a delete in the same circuit: the release leaves its rank history and probation tracked, and the
+    /// delete used to null their keys, fail, and leave every later save of that circuit failing on them.
+    /// </summary>
+    [Fact]
+    public async Task DeleteAccountAsync_AfterTrackedReleaseRows_SucceedsAndLeavesContextClean()
+    {
+        const string agentId = "released-1";
+        using (var seed = NewContext())
+        {
+            seed.Users.Add(Seed.Agent("lead", Rank.Director));
+            seed.Users.Add(Seed.Agent(agentId, Rank.SpecialAgent));
+            seed.SaveChanges();
+        }
+
+        using var db = NewContext();
+        db.AgentRankHistories.Add(new AgentRankHistory { AgentId = agentId, New = Rank.SpecialAgent, Timestamp = DateTime.UtcNow });
+        db.AgentProbations.Add(new AgentProbation
+        {
+            AgentId = agentId, StartedAt = DateTime.UtcNow, EndsAt = DateTime.UtcNow.AddDays(14),
+        });
+        await db.SaveChangesAsync();
+
+        await BuildService(db).DeleteAccountAsync(agentId, Leader());
+
+        using var check = NewContext();
+        Assert.Null(await check.Users.FindAsync(agentId));
+        Assert.DoesNotContain(db.ChangeTracker.Entries(), e => e.State != EntityState.Unchanged);
     }
 
     /// <summary>The forensic trail is the whole point of a hard delete, so it has to survive the user row.</summary>

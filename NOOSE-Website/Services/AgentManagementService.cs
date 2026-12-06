@@ -1341,10 +1341,16 @@ public class AgentManagementService(
         await db.Bewerbungen.IgnoreQueryFilters().Where(x => x.AssignedAgentId == agentId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.AssignedAgentId, (string?)null), cancellationToken);
 
+        // the bulk SQL above left rows tracked from earlier writes in this circuit (a release's rank history and
+        // probation); deleting the agent would null their keys, update rows already gone and fail the delete
+        db.ChangeTracker.Clear();
+
         // drop the user; Identity cascades AspNetUserLogins/Claims/Tokens/Roles -> Discord link severed
         var result = await userManager.DeleteAsync(agent);
         if (!result.Succeeded)
         {
+            // a refused delete must not leave the agent marked deleted for the next save of this circuit
+            db.ChangeTracker.Clear();
             throw new InvalidOperationException(
                 "Löschen fehlgeschlagen: " + string.Join("; ", result.Errors.Select(e => e.Description)));
         }
