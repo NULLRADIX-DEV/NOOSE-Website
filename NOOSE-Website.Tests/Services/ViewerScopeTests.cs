@@ -17,8 +17,10 @@ public sealed class ViewerScopeTests
         bool isTru = false,
         bool isHrb = false,
         bool isLeadership = false,
-        bool mayAgenda = false)
-        => new(mayClassifiedRead, mayAllTaskforces, meId, partnerAgency, isTru, isHrb, isLeadership, mayAgenda);
+        bool mayAgenda = false,
+        bool isAdministrationMember = false)
+        => new(mayClassifiedRead, mayAllTaskforces, meId, partnerAgency, isTru, isHrb, isLeadership, mayAgenda,
+            IsAdministrationMember: isAdministrationMember);
 
     // ---- CanSee: None arm ----
 
@@ -107,16 +109,19 @@ public sealed class ViewerScopeTests
         Assert.True(scope.IsPartner);
     }
 
-    // ---- MayRecruiting derived property (IsLeadership || IsHrb) ----
+    // ---- MayRecruiting derived property: IsAdministrationMember ----
 
     [Theory]
-    [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
-    [InlineData(true, true, true)]
-    [InlineData(false, false, false)]
-    public void MayRecruiting_LeadershipOrHrb(bool isLeadership, bool isHrb, bool expected)
+    [InlineData(false, false, true, true)]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, false, false)]
+    public void MayRecruiting_AdministrationMemberOnly(bool isLeadership, bool isHrb, bool isAdministrationMember,
+        bool expected)
     {
-        var scope = Scope(isLeadership: isLeadership, isHrb: isHrb);
+        var scope = Scope(isLeadership: isLeadership, isHrb: isHrb, isAdministrationMember: isAdministrationMember);
         Assert.Equal(expected, scope.MayRecruiting);
     }
 
@@ -173,7 +178,19 @@ public sealed class ViewerScopeTests
         Assert.False(scope.IsTru);
         Assert.False(scope.IsHrb);
         Assert.False(scope.IsPartner);
+        // no HRB flag
+        Assert.False(scope.MayRecruiting);
     }
+
+    [Theory]
+    [InlineData(Rank.AssistantDirector)]
+    [InlineData(Rank.Director)]
+    public void From_Board_MayRecruitWithoutHrb(Rank rank)
+        => Assert.True(ViewerScope.From(ClaimsPrincipalBuilder.Agent().WithRank(rank)).MayRecruiting);
+
+    [Fact]
+    public void From_Admin_MayRecruit()
+        => Assert.True(ViewerScope.From(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin()).MayRecruiting);
 
     [Fact]
     public void From_Admin_SetsLeadershipAndClassified()
@@ -198,6 +215,7 @@ public sealed class ViewerScopeTests
         Assert.True(scope.MayAgenda);
         Assert.False(scope.IsTru);
         Assert.False(scope.IsHrb);
+        Assert.False(scope.MayRecruiting);
     }
 
     [Fact]

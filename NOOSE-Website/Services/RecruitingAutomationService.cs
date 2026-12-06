@@ -54,7 +54,7 @@ public class RecruitingAutomationService(
 
     public async Task SaveAsync(RecruitingAutomationConfig input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffingWrite(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await SetAsync(db, EnabledKey, input.AutoCaseEnabled ? "true" : "false", cancellationToken);

@@ -160,7 +160,7 @@ else
             <ModulesPanel AgentId="@_agent.Id" MayMark="@AgentSelection.IsSelectable(_agent)"
                           Changed="@(() => _probation?.ReloadAsync() ?? Task.CompletedTask)" />
         </RecordSection>
-        @if (_isHrbOrLeadership)
+        @if (_mayStaffing)
         {
             <RecordSection Group="Ausbildung" Slug="tests" Label="Interne Tests" Icon="@Icons.Material.Filled.Quiz">
                 <AgentTestHistoryPanel AgentId="@_agent.Id" />
@@ -223,7 +223,7 @@ else
     private bool _load = true;
     private ProbationPanel? _probation;
     private bool _isLeadership;
-    private bool _isHrbOrLeadership;
+    private bool _mayStaffing;
     private bool _mayPersonnelRead;
     private int _onboardingDone;
     private int _onboardingTotal;
@@ -243,7 +243,7 @@ else
     {
         _user = (await AuthStateTask).User;
         _isLeadership = _user.IsLeadership();
-        _isHrbOrLeadership = _user.IsHrbOrLeadership();
+        _mayStaffing = _user.MayStaffing();
         _realNames = RealNameScope.For(_user);
         _mayWrite = _user.MayWrite();
         _mayPersonnelWrite = _user.MayPersonnelWrite();
@@ -300,7 +300,7 @@ else
         _onboardingDone = 0;
         _onboardingTotal = 0;
         // internal, active accounts only: a partner or a departed account has no first steps to take
-        if (!_isHrbOrLeadership || _agent is null || !AgentSelection.IsSelectable(_agent))
+        if (!_mayStaffing || _agent is null || !AgentSelection.IsSelectable(_agent))
         {
             return;
         }

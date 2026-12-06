@@ -704,7 +704,7 @@ public sealed class PermissionTests
 
     // ------------------------------------------------------- RequireHrbOrLeadershipWrite
 
-    // The write variant behind the handbook and behind ticking off a training module. It differs from
+    // The write variant behind the handbook and the evaluations. It differs from
     // RequireHrbOrLeadership in one load-bearing way: the write check stands first, so the read-only
     // supervision and the demo principal are refused despite carrying the rank and the flag.
 
@@ -751,6 +751,133 @@ public sealed class PermissionTests
         ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent()
             .AsPartner(PartnerAgency.LSPD, PartnerRank.Member).AsHrb();
         AssertDenied(() => Permission.RequireHrbOrLeadershipWrite(actor));
+    }
+
+    // ---------------------------------------------------------------- RequireStaffing
+
+    [Fact]
+    public void RequireStaffing_hrbTrainee_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsHrb();
+        AssertAllowed(() => Permission.RequireStaffing(actor));
+    }
+
+    [Fact]
+    public void RequireStaffing_board_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.AssistantDirector);
+        AssertAllowed(() => Permission.RequireStaffing(actor));
+    }
+
+    [Fact]
+    public void RequireStaffing_admin_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin();
+        AssertAllowed(() => Permission.RequireStaffing(actor));
+    }
+
+    [Fact]
+    public void RequireStaffing_readOnlySupervision_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().AsTeamLead();
+        AssertAllowed(() => Permission.RequireStaffing(actor));
+    }
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void RequireStaffing_leadershipWithoutHrb_throws(Rank rank)
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(rank);
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireStaffing(actor));
+
+        Assert.Equal("Diese Aktion ist der Administration Division und dem Board vorbehalten.", ex.Message);
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+    }
+
+    [Fact]
+    public void RequireStaffing_partnerWithHrbFlag_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent()
+            .AsPartner(PartnerAgency.LSPD, PartnerRank.Member).AsHrb();
+        AssertDenied(() => Permission.RequireStaffing(actor));
+    }
+
+    // ------------------------------------------------------------ RequireStaffingWrite
+
+    [Fact]
+    public void RequireStaffingWrite_hrbTrainee_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsHrb();
+        AssertAllowed(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireStaffingWrite_board_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director);
+        AssertAllowed(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireStaffingWrite_admin_passes()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin();
+        AssertAllowed(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireStaffingWrite_sectionChiefWithoutHrb_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief);
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireStaffingWrite(actor));
+
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+    }
+
+    // reads, never writes
+    [Fact]
+    public void RequireStaffingWrite_readOnlySupervision_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsTeamLead();
+        AssertDenied(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireStaffingWrite_demo_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsHrb().AsDemo();
+        AssertDenied(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireStaffingWrite_partnerWithHrbFlag_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent()
+            .AsPartner(PartnerAgency.LSPD, PartnerRank.Member).AsHrb();
+        AssertDenied(() => Permission.RequireStaffingWrite(actor));
+    }
+
+    [Fact]
+    public void RequireRecruitingDecision_sectionChiefWithoutHrb_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief);
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireRecruitingDecision(actor));
+
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+    }
+
+    [Fact]
+    public void RequireTestAttemptWrite_sectionChiefWithoutHrb_throws()
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief);
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() => Permission.RequireTestAttemptWrite(actor));
+
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
     }
 
     // ---------------------------------------------------------------- RequireApplicant

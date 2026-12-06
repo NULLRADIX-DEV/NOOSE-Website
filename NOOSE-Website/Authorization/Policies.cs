@@ -86,10 +86,16 @@ public static class Policies
     /// <summary>Applicant portal access: signed in with status Applicant.</summary>
     public const string ApplicantPortal = "BewerberPortal";
 
-    /// <summary>Recruiting management access: HRB member or leadership.</summary>
+    /// <summary>HRB member or leadership.</summary>
     public const string HrbOrLeadership = "HrbOderFuehrung";
 
-    /// <summary>The write half of <see cref="HrbOrLeadership"/>: the handbook, and ticking off a module.</summary>
+    /// <summary>Recruiting, tests and onboarding: Administration members and the supervision reading.</summary>
+    public const string Staffing = "Personalwesen";
+
+    /// <summary>The write half of <see cref="Staffing"/>, mirrors <c>Permission.RequireStaffingWrite</c>.</summary>
+    public const string StaffingWrite = "PersonalwesenSchreiben";
+
+    /// <summary>The write half of <see cref="HrbOrLeadership"/>: the handbook and evaluations.</summary>
     /// <remarks>
     /// Mirrors <c>Permission.RequireHrbOrLeadershipWrite</c>. The plain policy has no write check, so it opens
     /// the editorial controls for the read-only supervision and for the demo principal - which carries HRB and

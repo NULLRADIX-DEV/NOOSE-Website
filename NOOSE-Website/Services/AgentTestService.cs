@@ -25,7 +25,7 @@ public class AgentTestService(
     public async Task<List<BewerbungTest>> GetAssignableTestsAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.BewerbungTests.AsNoTracking()
             .Where(t => t.IsActive && t.Usage != TestUsage.Bewerbung)
@@ -36,7 +36,7 @@ public class AgentTestService(
     public async Task<AgentTestAssignResult> AssignAsync(string testId, AgentTestTargets targets, DateTime? dueAt,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         var now = DateTime.UtcNow;
         if (dueAt is { } due && due <= now)
         {
@@ -129,7 +129,7 @@ public class AgentTestService(
     public async Task<List<AgentTestRow>> GetOverviewAsync(AgentTestFilter filter, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var now = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
@@ -151,7 +151,7 @@ public class AgentTestService(
     public async Task<List<AgentTestRow>> GetForAgentAsync(string agentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var query = db.AgentTestAssignments.AsNoTracking()
             .Where(a => a.AgentId == agentId)
@@ -163,7 +163,7 @@ public class AgentTestService(
     public async Task<AgentTestAssignment?> GetAssignmentAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.AgentTestAssignments.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
@@ -172,7 +172,7 @@ public class AgentTestService(
     public async Task<AgentTestRow?> GetRowAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await ToRowsAsync(db,
             db.AgentTestAssignments.AsNoTracking().Where(a => a.Id == assignmentId), cancellationToken);
@@ -182,7 +182,7 @@ public class AgentTestService(
     public async Task<TestEvaluation?> GetEvaluationAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var assignment = await db.AgentTestAssignments.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
@@ -195,7 +195,7 @@ public class AgentTestService(
     public async Task SetAwardedPointsAsync(string assignmentId, string questionId, int? points, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var assignment = await db.AgentTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
@@ -235,7 +235,7 @@ public class AgentTestService(
     public async Task CompleteGradingAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var assignment = await db.AgentTestAssignments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
@@ -310,7 +310,7 @@ public class AgentTestService(
     public async Task ReopenGradingAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var assignment = await db.AgentTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
@@ -345,7 +345,7 @@ public class AgentTestService(
     public async Task ExtendAsync(string assignmentId, int minutes, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         var now = DateTime.UtcNow;
         var granted = TestDeadline.Clamp(minutes)
             ?? throw new InvalidOperationException("Bitte gib die zusätzliche Zeit in Minuten an.");
@@ -418,7 +418,7 @@ public class AgentTestService(
     public async Task ResetAsync(string assignmentId, string? reason, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var assignment = await db.AgentTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
@@ -476,7 +476,7 @@ public class AgentTestService(
     public async Task WithdrawAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var assignment = await db.AgentTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
         if (assignment is null)
@@ -890,7 +890,7 @@ public class AgentTestService(
         CancellationToken cancellationToken)
     {
         var graders = db.Users.OnlySelectable()
-            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
+            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= DivisionRules.BoardFloor)
             .Where(u => u.Id != assignment.AgentId);
         if (!string.IsNullOrEmpty(assignment.AssignedById)
             && await graders.AnyAsync(u => u.Id == assignment.AssignedById, cancellationToken))

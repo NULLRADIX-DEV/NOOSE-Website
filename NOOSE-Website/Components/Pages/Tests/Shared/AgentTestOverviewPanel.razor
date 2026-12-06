@@ -107,8 +107,8 @@ else
     protected override async Task OnInitializedAsync()
     {
         User = (await AuthStateTask).User;
-        // mirrors RequireHrbOrLeadershipWrite; the page section itself only checks access
-        _canWrite = User.MayWrite() && User.IsHrbOrLeadership();
+        // mirrors RequireStaffingWrite; the page section itself only checks access
+        _canWrite = User.MayStaffingWrite();
         Broadcaster.Modified += OnModified;
         await LoadAsync();
     }

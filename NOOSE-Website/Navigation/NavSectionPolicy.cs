@@ -9,7 +9,7 @@ public static class NavSectionPolicy
     public static string For(NavSection section) => section switch
     {
         NavSection.VerwaltungFreigaben => Policies.HighestClassificationPage,
-        NavSection.VerwaltungBewerbungen => Policies.HrbOrLeadership,
+        NavSection.VerwaltungBewerbungen => Policies.Staffing,
         NavSection.VerwaltungFuehrung => Policies.LeadershipPage,
         NavSection.VerwaltungAdmin => Policies.AdminPage,
         NavSection.Administration => Policies.AdministrationWorkspace,

@@ -13,8 +13,11 @@ public sealed class ProbationServiceTests
 {
     private static readonly DateTime Now = DateTime.UtcNow;
 
-    private static ClaimsPrincipal Leader(string id = "lead")
-        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename("Lead").Build();
+    private static ClaimsPrincipal Board(string id = "board")
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.AssistantDirector).WithCodename("Lead").Build();
+
+    private static ClaimsPrincipal SectionChief(string id = "sc")
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename("Chief").Build();
 
     private static ClaimsPrincipal JuniorHrb(string id = "hrb")
         => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).WithCodename("Hrb").AsHrb().Build();
@@ -126,7 +129,7 @@ public sealed class ProbationServiceTests
     public async Task StartAsync_UsesConfiguredDaysAndNotifiesTheMentor()
     {
         using var f = Make(Agent("t"), Agent("m", Rank.SeniorSpecialAgent));
-        await f.Svc.SetDaysAsync(21, Leader());
+        await f.Svc.SetDaysAsync(21, Board());
 
         await f.Svc.StartAsync("t", "m", JuniorHrb());
 
@@ -141,8 +144,8 @@ public sealed class ProbationServiceTests
     public async Task StartAsync_RefusesASecondOpenPlan()
     {
         using var f = Make(Agent("t"));
-        await f.Svc.StartAsync("t", null, Leader());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("t", null, Leader()));
+        await f.Svc.StartAsync("t", null, Board());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("t", null, Board()));
     }
 
     [Fact]
@@ -150,8 +153,8 @@ public sealed class ProbationServiceTests
     {
         using var f = Make(Agent("gone", status: AgentStatus.Terminated),
             Seed.Agent("partner", configure: a => a.PartnerAgency = PartnerAgency.LSPD));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("gone", null, Leader()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("partner", null, Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("gone", null, Board()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.StartAsync("partner", null, Board()));
     }
 
     [Fact]
@@ -160,20 +163,34 @@ public sealed class ProbationServiceTests
         using var f = Make(Agent("t"));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.StartAsync("t", null, Plain()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.StartAsync("t", null, OnlyReader()));
-        await f.Svc.StartAsync("t", null, Leader());
+        await f.Svc.StartAsync("t", null, Board());
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => f.Svc.CloseAsync("t", ProbationOutcome.Passed, null, JuniorHrb()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.SetDaysAsync(30, JuniorHrb()));
+    }
+
+    /// <summary>Onboarding belongs to the Administration, not to a division lead.</summary>
+    [Fact]
+    public async Task StartMentorExtend_AreRefusedForASectionChiefWithoutHrb()
+    {
+        using var f = Make(Agent("t"), Agent("m", Rank.SeniorSpecialAgent));
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.StartAsync("t", null, SectionChief()));
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+
+        await f.Svc.StartAsync("t", null, Board());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.SetMentorAsync("t", "m", SectionChief()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.ExtendAsync("t", Now.AddDays(7), SectionChief()));
     }
 
     [Fact]
     public async Task SetMentorAsync_RefusesTheAgentItselfAndInactiveAccounts()
     {
         using var f = Make(Agent("t"), Agent("gone", status: AgentStatus.Terminated));
-        await f.Svc.StartAsync("t", null, Leader());
+        await f.Svc.StartAsync("t", null, Board());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.SetMentorAsync("t", "t", Leader()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.SetMentorAsync("t", "gone", Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.SetMentorAsync("t", "t", Board()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.SetMentorAsync("t", "gone", Board()));
     }
 
     [Fact]
@@ -184,11 +201,11 @@ public sealed class ProbationServiceTests
         plan.ReminderStage = ProbationReminderStage.Due;
         Add(f, plan);
 
-        await f.Svc.ExtendAsync("t", Now.AddDays(7), Leader());
+        await f.Svc.ExtendAsync("t", Now.AddDays(7), Board());
 
         var after = Reload(f, "t");
         Assert.Equal(ProbationReminderStage.None, after.ReminderStage);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.ExtendAsync("t", Now.AddDays(-1), Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.ExtendAsync("t", Now.AddDays(-1), Board()));
     }
 
     // ---- close ----
@@ -197,9 +214,9 @@ public sealed class ProbationServiceTests
     public async Task CloseAsync_FilesATrainingNoteAndEndsThePlan()
     {
         using var f = Make(Agent("t"));
-        await f.Svc.StartAsync("t", null, Leader());
+        await f.Svc.StartAsync("t", null, Board());
 
-        await f.Svc.CloseAsync("t", ProbationOutcome.Passed, "Sauber <b>gearbeitet</b>", Leader());
+        await f.Svc.CloseAsync("t", ProbationOutcome.Passed, "Sauber <b>gearbeitet</b>", Board());
 
         var plan = Reload(f, "t");
         Assert.Equal(ProbationOutcome.Passed, plan.Outcome);
@@ -210,7 +227,7 @@ public sealed class ProbationServiceTests
         Assert.Contains("Probezeit bestanden.", note.Text);
         Assert.Contains("&lt;b&gt;", note.Text);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => f.Svc.CloseAsync("t", ProbationOutcome.Passed, null, Leader()));
+            () => f.Svc.CloseAsync("t", ProbationOutcome.Passed, null, Board()));
     }
 
     // ---- reminders ----

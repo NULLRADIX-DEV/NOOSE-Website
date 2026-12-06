@@ -43,8 +43,8 @@ public class AgentTestVisibilityTests
         foreach (var name in members)
         {
             var expected = takerMembers.Contains(name, StringComparer.Ordinal) ? "Permission.RequireTestTaker("
-                : readMembers.Contains(name, StringComparer.Ordinal) ? "Permission.RequireHrbOrLeadership("
-                : "Permission.RequireHrbOrLeadershipWrite(";
+                : readMembers.Contains(name, StringComparer.Ordinal) ? "Permission.RequireStaffing("
+                : "Permission.RequireStaffingWrite(";
 
             var regions = new List<string>();
             for (var i = 0; i < starts.Length - 1; i++)
@@ -80,7 +80,7 @@ public class AgentTestVisibilityTests
 
         Assert.True(offenders.Count == 0,
             "Jede Methode der internen Tests trägt genau einen Wächter vor dem ersten await: Ablegen dem Agenten, "
-            + "Lesen dem HRB/der Führung, Schreiben zusätzlich mit Schreibrecht.\n"
+            + "Lesen der Administration Division und dem Board, Schreiben zusätzlich mit Schreibrecht.\n"
             + string.Join("\n", offenders.Order(StringComparer.Ordinal)));
     }
 

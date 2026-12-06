@@ -20,7 +20,7 @@ public static class SectionPolicies
             ["/fahndung"] = Sections(Group(Policies.InternalAgent, "oeffentlich", "organisationen", "einsprueche")),
             ["/personal"] = Sections(Group(Policies.InternalAgent, "bestenliste")),
             ["/abmeldungen"] = Sections(Group(Policies.LeadershipPage, "uebersicht", "papierkorb")),
-            ["/tests"] = Sections(Group(Policies.HrbOrLeadership, "korrektur", "katalog")),
+            ["/tests"] = Sections(Group(Policies.Staffing, "korrektur", "katalog")),
             ["/tickets"] = Sections(
                 Group(Policies.TicketDesk, "offen", "bearbeitung", "wartet", "geschlossen"),
                 Group(Policies.InternalAgent, "beteiligt")),

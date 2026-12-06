@@ -21,18 +21,29 @@ public class DepartmentRulesTests
     public void MinimumRank_IsSpecialAgent()
         => Assert.Equal(Rank.SpecialAgent, DepartmentRules.MinimumRank);
 
+    [Fact]
+    public void CeilingRank_IsTheLeadershipFloor()
+    {
+        Assert.Equal(Rank.DeputySectionChief, DepartmentRules.CeilingRank);
+        Assert.Equal(RankRules.LeadershipFloor, DepartmentRules.CeilingRank);
+    }
+
     [Theory]
     [InlineData(Rank.SpecialAgent)]
     [InlineData(Rank.SeniorSpecialAgent)]
     [InlineData(Rank.AssistantSpecialAgentInCharge)]
     [InlineData(Rank.SpecialAgentInCharge)]
+    public void MayHold_FromSpecialAgentUpToSpecialAgentInCharge(Rank rank)
+        => Assert.True(DepartmentRules.MayHold(rank));
+
+    [Theory]
     [InlineData(Rank.DeputySectionChief)]
     [InlineData(Rank.SectionChief)]
     [InlineData(Rank.AssistantDirector)]
     [InlineData(Rank.DeputyDirector)]
     [InlineData(Rank.Director)]
-    public void MayHold_FromSpecialAgentUp(Rank rank)
-        => Assert.True(DepartmentRules.MayHold(rank));
+    public void MayHold_NotForTheLeadership(Rank rank)
+        => Assert.False(DepartmentRules.MayHold(rank));
 
     [Fact]
     public void MayHold_NotATraineeNorAnAccountWithoutRank()
@@ -46,16 +57,16 @@ public class DepartmentRulesTests
     [InlineData(Rank.SeniorSpecialAgent)]
     [InlineData(Rank.AssistantSpecialAgentInCharge)]
     [InlineData(Rank.SpecialAgentInCharge)]
-    [InlineData(Rank.DeputySectionChief)]
-    [InlineData(Rank.SectionChief)]
-    public void IsRequired_FromSpecialAgentUpToSectionChief(Rank rank)
+    public void IsRequired_FromSpecialAgentUpToSpecialAgentInCharge(Rank rank)
         => Assert.True(DepartmentRules.IsRequired(rank));
 
     [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
     [InlineData(Rank.AssistantDirector)]
     [InlineData(Rank.DeputyDirector)]
     [InlineData(Rank.Director)]
-    public void IsRequired_NotForTheBoard(Rank rank)
+    public void IsRequired_NotForTheLeadership(Rank rank)
         => Assert.False(DepartmentRules.IsRequired(rank));
 
     [Fact]
@@ -68,9 +79,17 @@ public class DepartmentRulesTests
     [Theory]
     [InlineData(Rank.SpecialAgent, Department.Doa)]
     [InlineData(Rank.SeniorSpecialAgent, Department.Giu)]
-    [InlineData(Rank.Director, Department.Ciu)]
-    public void Normalize_KeepsTheRequestFromSpecialAgentUp(Rank rank, Department requested)
+    [InlineData(Rank.SpecialAgentInCharge, Department.Ciu)]
+    public void Normalize_KeepsTheRequestFromSpecialAgentToSpecialAgentInCharge(Rank rank, Department requested)
         => Assert.Equal(requested, DepartmentRules.Normalize(rank, requested));
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    [InlineData(Rank.AssistantDirector)]
+    [InlineData(Rank.Director)]
+    public void Normalize_NoneForTheLeadershipWhateverIsRequested(Rank rank)
+        => Assert.Null(DepartmentRules.Normalize(rank, Department.Giu));
 
     [Fact]
     public void Normalize_NoneBelowSpecialAgentWhateverIsRequested()
@@ -91,14 +110,16 @@ public class DepartmentRulesTests
         => Assert.True(DepartmentRules.IsPending(Row(Rank.SpecialAgent)));
 
     [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
     [InlineData(Rank.AssistantDirector)]
     [InlineData(Rank.Director)]
-    public void IsPending_NotABoardMemberWithoutDepartment(Rank rank)
+    public void IsPending_NotTheLeadershipWithoutDepartment(Rank rank)
         => Assert.False(DepartmentRules.IsPending(Row(rank)));
 
     [Fact]
-    public void IsPending_SectionChiefWithoutDepartment()
-        => Assert.True(DepartmentRules.IsPending(Row(Rank.SectionChief)));
+    public void IsPending_SpecialAgentInChargeWithoutDepartment()
+        => Assert.True(DepartmentRules.IsPending(Row(Rank.SpecialAgentInCharge)));
 
     [Fact]
     public void IsPending_NotOnceTheDepartmentIsSet()
@@ -131,8 +152,11 @@ public class DepartmentRulesTests
     [InlineData(Rank.Trainee, Rank.Director, false)]
     [InlineData(Rank.SpecialAgent, Rank.SeniorSpecialAgent, false)]
     [InlineData(Rank.Director, Rank.SpecialAgent, true)]
-    [InlineData(Rank.AssistantDirector, Rank.SectionChief, true)]
+    [InlineData(Rank.DeputySectionChief, Rank.SpecialAgentInCharge, true)]
+    [InlineData(Rank.SectionChief, Rank.SeniorSpecialAgent, true)]
+    [InlineData(Rank.AssistantDirector, Rank.SectionChief, false)]
     [InlineData(Rank.SectionChief, Rank.AssistantDirector, false)]
+    [InlineData(Rank.SpecialAgentInCharge, Rank.DeputySectionChief, false)]
     [InlineData(Rank.SpecialAgent, Rank.Trainee, false)]
     [InlineData(Rank.Trainee, Rank.Trainee, false)]
     public void IsEntry_OnlyFromBelowSpecialAgentUpToIt(Rank before, Rank after, bool expected)
@@ -151,7 +175,9 @@ public class DepartmentRulesTests
         var ex = Assert.Throws<InvalidOperationException>(
             () => DepartmentRules.RequireForRank(Rank.SpecialAgent, null, null));
 
-        Assert.Equal("Ab Special Agent muss ein Department gewählt werden, nur das Board braucht keins.", ex.Message);
+        Assert.Equal(
+            "Ab Special Agent bis Special Agent in Charge muss ein Department gewählt werden, die Führung hat keins.",
+            ex.Message);
         Assert.Equal(DepartmentRules.RequiredMessage, ex.Message);
     }
 
@@ -171,15 +197,17 @@ public class DepartmentRulesTests
     }
 
     [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
     [InlineData(Rank.AssistantDirector)]
     [InlineData(Rank.DeputyDirector)]
     [InlineData(Rank.Director)]
-    public void RequireForRank_PassesForTheBoardWithoutAnyDepartment(Rank rank)
+    public void RequireForRank_PassesForTheLeadershipWithoutAnyDepartment(Rank rank)
         => DepartmentRules.RequireForRank(rank, null, null);
 
     [Fact]
-    public void Normalize_TheBoardMayStayWithoutDepartment()
-        => Assert.Null(DepartmentRules.Normalize(Rank.Director, null));
+    public void Normalize_TheLeadershipStaysWithoutDepartment()
+        => Assert.Null(DepartmentRules.Normalize(Rank.DeputySectionChief, null));
 
     /// <summary>A legacy agent is not blocked on unrelated rank writes.</summary>
     [Fact]
@@ -206,6 +234,16 @@ public class DepartmentRulesTests
     [Fact]
     public void PendingLabel_IsTheChipText()
         => Assert.Equal("Department offen", DepartmentRules.PendingLabel);
+
+    [Fact]
+    public void Hint_NamesTheRangeAndTheLeadership()
+        => Assert.Equal(
+            "Von Special Agent bis Special Agent in Charge gehört jeder Agent zu einem Department, die Führung ab Deputy Section Chief hat keins.",
+            DepartmentRules.Hint);
+
+    [Fact]
+    public void AssignDenied_NamesTheAdministrationDivision()
+        => Assert.Equal("Departments ordnet die Administration Division zu.", DepartmentRules.AssignDenied);
 
     // ---- display ----
 

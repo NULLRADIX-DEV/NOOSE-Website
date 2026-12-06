@@ -23,8 +23,8 @@ public sealed class ApplicationRatingServiceTests
     private static ClaimsPrincipal Hrb(string id = "hrb", string codename = "Falcon")
         => ClaimsPrincipalBuilder.Agent(id).AsHrb().WithRank(Rank.Trainee).WithCodename(codename).Build();
 
-    private static ClaimsPrincipal Leader(string id = "lead")
-        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename("Chief").Build();
+    private static ClaimsPrincipal Board(string id = "board")
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.AssistantDirector).WithCodename("Chief").Build();
 
     private static ClaimsPrincipal Reader()
         => ClaimsPrincipalBuilder.Agent("reader").WithRank(Rank.Director).AsTeamLead().Build();
@@ -55,7 +55,7 @@ public sealed class ApplicationRatingServiceTests
         var (svc, reported) = Build(ctx);
 
         await svc.SaveAsync("b1", All(8), Hrb());
-        await svc.SaveAsync("b1", All(6), Leader());
+        await svc.SaveAsync("b1", All(6), Board());
         var view = await svc.GetAsync("b1", Hrb());
 
         Assert.True(view.Revealed);
@@ -74,7 +74,7 @@ public sealed class ApplicationRatingServiceTests
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx);
         var (svc, _) = Build(ctx);
-        await svc.SaveAsync("b1", All(9), Leader());
+        await svc.SaveAsync("b1", All(9), Board());
 
         var view = await svc.GetAsync("b1", Hrb());
 
@@ -146,6 +146,19 @@ public sealed class ApplicationRatingServiceTests
     }
 
     [Fact]
+    public async Task Save_and_get_refused_for_section_chief_without_hrb()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedApplication(ctx);
+        var (svc, _) = Build(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SaveAsync("b1", All(5), chief));
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetAsync("b1", chief));
+    }
+
+    [Fact]
     public async Task Save_refuses_out_of_scale_and_missing_category()
     {
         using var ctx = new SqliteTestContext();
@@ -165,8 +178,8 @@ public sealed class ApplicationRatingServiceTests
         SeedApplication(ctx, "b1");
         SeedApplication(ctx, "b2");
         var (svc, _) = Build(ctx);
-        await svc.SaveAsync("b1", All(8), Leader());
-        await svc.SaveAsync("b2", All(4), Leader());
+        await svc.SaveAsync("b1", All(8), Board());
+        await svc.SaveAsync("b2", All(4), Board());
         await svc.SaveAsync("b2", All(6), Hrb());
 
         var scores = await svc.ScoresAsync(Hrb());
@@ -184,7 +197,7 @@ public sealed class ApplicationRatingServiceTests
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, "b1");
         var (svc, _) = Build(ctx);
-        await svc.SaveAsync("b1", All(8), Leader());
+        await svc.SaveAsync("b1", All(8), Board());
         await using (var db = ctx.NewContext())
         {
             await db.Bewerbungen.Where(b => b.Id == "b1")

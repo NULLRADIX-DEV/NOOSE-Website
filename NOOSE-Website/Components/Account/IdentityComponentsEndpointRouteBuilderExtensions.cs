@@ -252,7 +252,6 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
             Status = isBootstrapAdmin ? AgentStatus.Active : intendedStatus,
             Rank = isBootstrapAdmin ? Rank.Director : null,
             Division = isBootstrapAdmin ? Division.Id : null,
-            Department = isBootstrapAdmin ? Department.Ciu : null,
             IsAdmin = isBootstrapAdmin,
             ReleasedAt = isBootstrapAdmin ? DateTime.UtcNow : null,
         };

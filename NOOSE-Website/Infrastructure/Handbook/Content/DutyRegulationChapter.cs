@@ -25,7 +25,7 @@ internal static class DutyRegulationChapter
                 Urkunden -, trägt den Dienstgrad ohne HRT-Titel.</p>
                 <p>An einige Dienstgrade knüpft die Seite selbst Rechte:</p>
                 <ul>
-                <li><strong>Special Agent</strong> (Operator): ab hier gehört jeder Agent unterhalb des Boards zu einem Department,
+                <li><strong>Special Agent</strong> (Operator): ab hier bis zum Special Agent in Charge gehört jeder Agent zu einem Department,
                 das HRT lässt sich setzen, und die Klarnamen aller Kollegen werden sichtbar.</li>
                 <li><strong>Senior Special Agent</strong> (Senior Operator): die höchste Einstufung vergeben,
                 selbst veröffentlichen und aus der Kasse auszahlen.</li>
@@ -37,7 +37,7 @@ internal static class DutyRegulationChapter
                 Operator, Commanding Operator): Beginn der Führung, beide leiten eine Division und haben dieselben
                 Rechte. Verschlusssachen werden sichtbar, sie stellen Beförderungsanträge, entscheiden in der eigenen
                 Division über Beförderungen bis zum Special Agent in Charge und unterschreiben die Urkunden ihrer
-                Division.</li>
+                Division. Ein Department haben sie nicht mehr, sie sind für alle zuständig.</li>
                 <li><strong>Assistant Director</strong> und darüber: das Board of Directors. Es entscheidet über
                 Beförderungen in allen Divisions.</li>
                 </ul>
@@ -60,29 +60,34 @@ internal static class DutyRegulationChapter
                 wird jemand später wieder unter den Assistant Director gestuft, kehrt er dorthin zurück.</p>
                 <p>Quer zu den Divisions gibt es drei <strong>Departments</strong>: die <strong>Drug Observation
                 Administration (DOA)</strong>, die <strong>Gang Investigation Unit (GIU)</strong> und die
-                <strong>Criminal Investigation Unit (CIU)</strong>. Ab Special Agent gehört jeder Agent zu genau
-                einem Department, gleich ob er in der ID oder im HRT dient. Ein Trainee hat keines, und das Board
-                braucht keines: ein Mitglied des Boards darf sein Department behalten oder ohne sein. Die Special
+                <strong>Criminal Investigation Unit (CIU)</strong>. Von Special Agent bis Special Agent in Charge
+                gehört jeder Agent zu genau einem Department, gleich ob er in der ID oder im HRT dient. Ein Trainee
+                hat keines, und die Führung ab Deputy Section Chief auch nicht: sie ist für alle Departments
+                zuständig. Wer dorthin aufsteigt, verliert sein Department. Die Special
                 Agents in Charge und die Assistant Special Agents in Charge leiten ihr Department. Aufgaben, die zu
                 keinem Department gehören, sind <strong>innerbehördliche Aufgaben</strong> und stehen allen
                 offen.</p>
-                <p>Wer vom Trainee zum Special Agent befördert wird, wählt bei der Entscheidung ein Department: die
-                Seite fragt danach und lässt sich ohne Auswahl nicht bestätigen. Die früheren Mitglieder der CTD sind
-                der CIU zugeordnet. Wer vorher in der CID war, steht mit <em>Department offen</em> da, bis die
-                Führung, das Board oder die Administration Division ihm eines gibt. Diese Agenten listet die
+                <p>Wer vom Trainee zum Special Agent befördert wird, bekommt ein Department, sobald die
+                Administration Division oder das Board entscheidet: die Seite fragt danach und lässt sich ohne
+                Auswahl nicht bestätigen. Entscheidet sonst jemand aus der Führung, steht der Agent mit
+                <em>Department offen</em> da. Die früheren Mitglieder der CTD sind der CIU zugeordnet. Wer vorher in
+                der CID war, steht ebenfalls mit <em>Department offen</em> da, bis die Administration Division oder
+                das Board ihm eines gibt. Diese Agenten listet die
                 Administration unter <em>Zugeteilte Agents</em>; die <em>Agenten-Verwaltung</em> hat dazu die Spalte
                 <em>Department</em> und den Filter <em>Nur Department offen</em>.</p>
                 <p>Die <strong>Administration Division</strong> ist weder Division noch Department, sondern ein
                 zusätzliches Kennzeichen am Konto, das es schon ab Trainee gibt. Wer es trägt, behält Division und
                 Department. Auf der Seite darf er Bewerbungen bearbeiten, Tests zuweisen, Ausbildungsmodule
-                abhaken und das Handbuch pflegen.</p>
+                abhaken, Departments zuordnen und das Handbuch pflegen. Bewerbungen, Tests, Einarbeitung und
+                Departments teilt sich die Administration Division nur mit dem Board; die übrige Führung, etwa die
+                Leitung des HRT, hat darauf keinen Zugriff.</p>
                 <p>Die Plätze je Einheit sind ein <strong>weiches Limit</strong>: Board 4, ID 27, HRT 9; die
                 Administration Division und die Departments haben kein festes Limit. Die Seite zählt mit und zeigt
                 im Organigramm je Einheit „besetzt / Limit“. Ist eine Division voll, fragt sie ausdrücklich nach,
                 bevor jemand einen Platz darüber hinaus bekommt, und prüft diese Bestätigung selbst. Möglich ist das
                 also, aber nie aus Versehen.</p>
                 <p>Die Division eines bestehenden Agenten ändern nur <strong>das Board und Admins</strong>, in der
-                Agenten-Verwaltung. Das Department setzen die Führung, das Board und die Administration Division.
+                Agenten-Verwaltung. Das Department setzen die Administration Division und das Board.
                 Ein neues Konto gibt das Board oder ein Admin in jede Division frei, ein Section Chief oder
                 Deputy Section Chief nur in die eigene. Wird jemand unter Special Agent herabgestuft, wechselt er
                 aus dem HRT in die ID und verliert sein Department.</p>

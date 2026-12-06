@@ -24,7 +24,7 @@ public class BewerbungTestService(
 
     public async Task<List<BewerbungTest>> GetTestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
@@ -33,7 +33,7 @@ public class BewerbungTestService(
 
     public async Task<List<TestCatalogRow>> GetCatalogAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var tests = await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
@@ -55,7 +55,7 @@ public class BewerbungTestService(
 
     public async Task<BewerbungTest> CreateTestAsync(string title, string? description, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         if (string.IsNullOrWhiteSpace(title))
         {
             throw new InvalidOperationException("Der Titel darf nicht leer sein.");
@@ -70,7 +70,7 @@ public class BewerbungTestService(
 
     public async Task UpdateTestAsync(string id, string title, string? description, bool isActive, int? passPercent, int? timeLimitMinutes, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         if (string.IsNullOrWhiteSpace(title))
         {
             throw new InvalidOperationException("Der Titel darf nicht leer sein.");
@@ -90,7 +90,7 @@ public class BewerbungTestService(
     public async Task UpdateUsageAsync(string id, TestUsage usage, string? trainingModuleId, IReadOnlyCollection<string>? blockedPages,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var test = await db.BewerbungTests.FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Test nicht gefunden.");
@@ -122,7 +122,7 @@ public class BewerbungTestService(
 
     public async Task DeleteTestAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var test = await db.BewerbungTests.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
         if (test is null)
@@ -146,7 +146,7 @@ public class BewerbungTestService(
 
     public async Task<TestEditModel?> GetEditModelAsync(string testId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var test = await db.BewerbungTests.AsNoTracking().FirstOrDefaultAsync(t => t.Id == testId, cancellationToken);
         if (test is null)
@@ -170,7 +170,7 @@ public class BewerbungTestService(
     public async Task SaveDrawRulesAsync(string testId, IReadOnlyList<DrawRuleInput> rules, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         // empty category: all questions
         var clean = rules
             .Select(r => new DrawRuleInput((r.Category ?? string.Empty).Trim(), r.Count))
@@ -220,7 +220,7 @@ public class BewerbungTestService(
     public async Task<string> SaveQuestionAsync(string testId, string? questionId, TestQuestionInput input,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         var prompt = Trim(input.Prompt) ?? throw new InvalidOperationException("Bitte einen Fragetext eingeben.");
         var category = Trim(input.Category);
         var section = Trim(input.Section);
@@ -317,7 +317,7 @@ public class BewerbungTestService(
     public async Task MoveQuestionAsync(string questionId, int direction, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         var step = Math.Sign(direction);
         if (step == 0)
         {
@@ -343,7 +343,7 @@ public class BewerbungTestService(
     public async Task<string> DuplicateQuestionAsync(string questionId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var source = await db.BewerbungTestQuestions.AsNoTracking()
             .FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken)
@@ -406,7 +406,7 @@ public class BewerbungTestService(
 
     public async Task<BewerbungTestQuestion> AddQuestionAsync(string testId, TestQuestionType type, string prompt, bool required, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await RequireNoLiveAttemptAsync(db, testId, cancellationToken);
         var max = await db.BewerbungTestQuestions.Where(q => q.TestId == testId)
@@ -426,7 +426,7 @@ public class BewerbungTestService(
 
     public async Task UpdateQuestionAsync(string questionId, string prompt, bool required, int points, bool? correctYesNo, string? keywords, int? minKeywordHits, bool keepOptionOrder, bool allowMultiple, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var question = await db.BewerbungTestQuestions.FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken)
             ?? throw new InvalidOperationException("Frage nicht gefunden.");
@@ -444,7 +444,7 @@ public class BewerbungTestService(
 
     public async Task DeleteQuestionAsync(string questionId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var question = await db.BewerbungTestQuestions.FirstOrDefaultAsync(q => q.Id == questionId, cancellationToken);
         if (question is null)
@@ -458,7 +458,7 @@ public class BewerbungTestService(
 
     public async Task<BewerbungTestOption> AddOptionAsync(string questionId, string label, bool isCorrect, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await RequireNoLiveAttemptForQuestionAsync(db, questionId, cancellationToken);
         var max = await db.BewerbungTestOptions.Where(o => o.QuestionId == questionId)
@@ -477,7 +477,7 @@ public class BewerbungTestService(
 
     public async Task UpdateOptionAsync(string optionId, string label, bool isCorrect, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var option = await db.BewerbungTestOptions.FirstOrDefaultAsync(o => o.Id == optionId, cancellationToken)
             ?? throw new InvalidOperationException("Antwortoption nicht gefunden.");
@@ -489,7 +489,7 @@ public class BewerbungTestService(
 
     public async Task DeleteOptionAsync(string optionId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var option = await db.BewerbungTestOptions.FirstOrDefaultAsync(o => o.Id == optionId, cancellationToken);
         if (option is null)
@@ -503,7 +503,7 @@ public class BewerbungTestService(
 
     public async Task<List<BewerbungTestAssignment>> GetAssignmentsAsync(string bewerbungId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
             .Where(a => a.BewerbungId == bewerbungId)
@@ -515,7 +515,7 @@ public class BewerbungTestService(
 
     public async Task<Dictionary<string, List<BewerbungTestAssignment>>> GetAssignmentsByApplicationAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.BewerbungTestAssignments.AsNoTracking().ToListAsync(cancellationToken);
         await AttachTestsAsync(db, rows, cancellationToken);
@@ -544,7 +544,7 @@ public class BewerbungTestService(
 
     public async Task AssignAsync(string bewerbungId, string testId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var bewerbung = await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
@@ -586,7 +586,7 @@ public class BewerbungTestService(
 
     public async Task<TestEvaluation?> GetEvaluationAsync(string assignmentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var assignment = await db.BewerbungTestAssignments.AsNoTracking()
@@ -611,7 +611,7 @@ public class BewerbungTestService(
     public async Task SetAwardedPointsAsync(string assignmentId, string questionId, int? points,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var assignment = await db.BewerbungTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
@@ -650,7 +650,7 @@ public class BewerbungTestService(
     public async Task CompleteGradingAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var evaluation = await GetEvaluationInternalAsync(assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Kein Test zugewiesen.");
         if (evaluation.Assignment.CompletedAt is null)
@@ -693,7 +693,7 @@ public class BewerbungTestService(
     public async Task ReopenGradingAsync(string assignmentId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var assignment = await db.BewerbungTestAssignments
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
@@ -715,7 +715,7 @@ public class BewerbungTestService(
 
     public async Task<List<BlindSubmission>> GetBlindQueueAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
@@ -740,7 +740,7 @@ public class BewerbungTestService(
 
     public async Task<BewerbungTestAssignment?> GetAssignmentByIdAsync(string assignmentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.BewerbungTestAssignments.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);

@@ -193,8 +193,15 @@ public static class AgentPrincipalExtensions
     public static bool MayApply(this ClaimsPrincipal user)
         => user.IsApplicant() || (user.IsPartner() && !user.IsOnlyReader() && !user.IsDemo());
 
-    /// <summary>May access recruiting management = HRB member or leadership.</summary>
+    /// <summary>HRB member or leadership: handbook editing, evaluations and career requirements.</summary>
     public static bool IsHrbOrLeadership(this ClaimsPrincipal user) => user.IsHRB() || user.IsLeadership();
+
+    /// <summary>Recruiting, tests, onboarding and departments = Administration members, plus the supervision reading.</summary>
+    /// <remarks>Division leads without the flag stay out, this is the Administration's job.</remarks>
+    public static bool MayStaffing(this ClaimsPrincipal user) => user.IsAdministrationMember() || user.IsOnlyReader();
+
+    /// <summary>The write half of <see cref="MayStaffing"/>, also the right to assign departments.</summary>
+    public static bool MayStaffingWrite(this ClaimsPrincipal user) => user.MayWrite() && user.IsAdministrationMember();
 
     /// <summary>Works in the Administration Division workspace = the division, the Board or an admin; never a partner. Sole source of this rule.</summary>
     /// <remarks>A Section Chief without the flag stays out on purpose: proceedings against Administration staff belong to the Board.</remarks>

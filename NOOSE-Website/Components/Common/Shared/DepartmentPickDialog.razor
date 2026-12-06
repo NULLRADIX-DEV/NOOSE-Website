@@ -29,10 +29,11 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    /// <summary>Asks for a department when a rank write needs one.</summary>
-    public static async Task<(bool Proceed, Department? Department)> AskIfNeededAsync(IDialogService dialog, Agent? agent, Rank target)
+    /// <summary>Asks for a department when a rank write needs one; outside the Administration it stays open.</summary>
+    public static async Task<(bool Proceed, Department? Department)> AskIfNeededAsync(IDialogService dialog, Agent? agent, Rank target,
+        ClaimsPrincipal actor)
     {
-        if (agent is null || agent.Department is not null || !DepartmentRules.IsEntry(agent.Rank, target))
+        if (agent is null || agent.Department is not null || !DepartmentRules.IsEntry(agent.Rank, target) || !actor.MayStaffingWrite())
         {
             return (true, null);
         }
@@ -45,7 +46,7 @@
     {
         var parameters = new DialogParameters<DepartmentPickDialog>
         {
-            { x => x.Text, $"{codename} wird {RankDisplay.Name(target)}. Unterhalb des Boards gehört ab {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} jeder Agent zu einem Department, bitte eines wählen." },
+            { x => x.Text, $"{codename} wird {RankDisplay.Name(target)}. Unterhalb der Führung gehört ab {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} jeder Agent zu einem Department, bitte eines wählen." },
         };
         var reference = await dialog.ShowAsync<DepartmentPickDialog>("Department wählen", parameters);
         var result = await reference.Result;

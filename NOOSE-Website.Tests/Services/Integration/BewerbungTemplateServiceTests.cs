@@ -85,6 +85,17 @@ public sealed class BewerbungTemplateServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ListAsync(Outsider()));
     }
 
+    [Fact]
+    public async Task ListAsync_Throws_ForASectionChiefWithoutHrb()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = NewService(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ListAsync(chief));
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
+    }
+
     // ---- GetAsync ----------------------------------------------------------
 
     [Fact]

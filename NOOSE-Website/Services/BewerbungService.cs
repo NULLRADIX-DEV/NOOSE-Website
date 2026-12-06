@@ -187,7 +187,7 @@ public class BewerbungService(
 
     public async Task<List<Bewerbung>> ListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Bewerbungen.AsNoTracking()
             .OrderByDescending(b => b.SubmittedAt)
@@ -196,7 +196,7 @@ public class BewerbungService(
 
     public async Task<Bewerbung?> GetForHrbAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Bewerbungen.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
     }
@@ -210,12 +210,12 @@ public class BewerbungService(
             return null;
         }
         var isOwner = bewerbung.ApplicantUserId == actor.GetAgentId();
-        return isOwner || actor.IsHrbOrLeadership() ? bewerbung : null;
+        return isOwner || actor.MayStaffing() ? bewerbung : null;
     }
 
     public async Task AssignSelfAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
         bewerbung.AssignedAgentId = actor.GetAgentId();
@@ -458,7 +458,7 @@ public class BewerbungService(
 
     public async Task LinkPersonAsync(string id, string? personId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var bewerbung = await GetOrThrow(db, id, cancellationToken);
 
@@ -480,7 +480,7 @@ public class BewerbungService(
 
     public async Task<LinkedPersonInfo?> GetLinkedPersonAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var personId = await db.Bewerbungen.AsNoTracking()
             .Where(b => b.Id == id).Select(b => b.LinkedPersonId).FirstOrDefaultAsync(cancellationToken);
@@ -512,7 +512,7 @@ public class BewerbungService(
             .ToListAsync(cancellationToken);
 
         // the applicant never learns which agent answered
-        if (audience == BewerbungMessageAudience.Bewerber && !actor.IsHrbOrLeadership())
+        if (audience == BewerbungMessageAudience.Bewerber && !actor.MayStaffing())
         {
             foreach (var m in messages)
             {
@@ -524,7 +524,7 @@ public class BewerbungService(
 
     public async Task<BewerbungMessage> PostInternalAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var content = (text ?? string.Empty).Trim();
         if (content.Length == 0)
         {
@@ -558,7 +558,7 @@ public class BewerbungService(
 
     public async Task<BewerbungMessage> EditInternalMessageAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var content = (text ?? string.Empty).Trim();
         if (content.Length == 0)
         {
@@ -585,7 +585,7 @@ public class BewerbungService(
 
     public async Task<BewerbungMessage> PostToApplicantAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         var content = (text ?? string.Empty).Trim();
         if (content.Length == 0)
         {
@@ -684,11 +684,11 @@ public class BewerbungService(
     {
         if (audience == BewerbungMessageAudience.Intern)
         {
-            Permission.RequireHrbOrLeadership(actor);
+            Permission.RequireStaffing(actor);
             return;
         }
         // Bewerber audience: owner or HRB/leadership
-        if (actor.IsHrbOrLeadership())
+        if (actor.MayStaffing())
         {
             return;
         }
@@ -706,7 +706,7 @@ public class BewerbungService(
 
     private static Task<List<string>> HrbRecipientIdsAsync(AppDbContext db, CancellationToken cancellationToken)
         => db.Users.OnlySelectable()
-            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
+            .Where(u => u.IsHRB || u.IsAdmin || u.Rank >= DivisionRules.BoardFloor)
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 

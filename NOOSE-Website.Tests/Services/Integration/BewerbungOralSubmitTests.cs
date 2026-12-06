@@ -104,4 +104,17 @@ public sealed class BewerbungOralSubmitTests
         Assert.Equal("tpl-oral", fresh.OralTemplateId);
         Assert.Equal("tpl-a", fresh.TemplateId);
     }
+
+    [Fact]
+    public async Task Automation_save_is_refused_for_a_section_chief_without_hrb()
+    {
+        using var ctx = new SqliteTestContext();
+        var automation = new RecruitingAutomationService(ctx.Factory, new MemoryCache(new MemoryCacheOptions()));
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => automation.SaveAsync(new RecruitingAutomationConfig(true, "tpl-a", true, "tpl-oral"), chief));
+
+        Assert.False((await automation.GetAsync()).OralEnabled);
+    }
 }

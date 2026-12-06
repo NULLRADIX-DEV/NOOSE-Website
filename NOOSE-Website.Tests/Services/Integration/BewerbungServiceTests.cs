@@ -37,7 +37,7 @@ public sealed class BewerbungServiceTests
         return (svc, storage, sperren, notifications, broadcaster, reported);
     }
 
-    // HRB member (flag), junior rank => IsHrbOrLeadership() true, MayClassifiedRead() false.
+    // HRB flag on a junior rank: staffing yes, classified reading no.
     private static ClaimsPrincipal Hrb(string id = "hrb", string codename = "Falcon")
         => ClaimsPrincipalBuilder.Agent(id).AsHrb().WithRank(Rank.Trainee).WithCodename(codename).Build();
 
@@ -146,6 +146,32 @@ public sealed class BewerbungServiceTests
         Assert.Equal("Max Mustermann", stored.Name);
         Assert.Equal("Mein Anschreiben", stored.CoverLetter);
         Assert.True(stored.StreamConsent);
+    }
+
+    /// <summary>A new application reaches the Administration and the Board only.</summary>
+    [Fact]
+    public async Task SubmitAsync_NotifiesTheAdministrationAndTheBoardOnly()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _, notifications, _, _) = Build(ctx);
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(
+                Seed.Agent("hrb", Rank.Trainee, configure: a => a.IsHRB = true),
+                Seed.Agent("ad", Rank.AssistantDirector),
+                Seed.Agent("adm", Rank.SpecialAgent, configure: a => a.IsAdmin = true),
+                Seed.Agent("sc", Rank.SectionChief),
+                Seed.Agent("dsc", Rank.DeputySectionChief),
+                Seed.Agent("sa", Rank.SpecialAgent));
+            db.SaveChanges();
+        }
+        var model = new BewerbungSubmitModel { Reliability = ReliabilityAnswers.AllNo(), References = TestReferences.One(), StreamConsent = true, Name = "Max Mustermann" };
+
+        await svc.SubmitAsync(model, null, null, null, Applicant("u1"));
+
+        await notifications.Received(1).NotifyManyAsync(
+            Arg.Is<IReadOnlyCollection<string>>(ids => ids.Order().SequenceEqual(new[] { "ad", "adm", "hrb" })),
+            NotificationType.Recruiting, Arg.Any<string>(), Arg.Any<string?>(), "u1", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -387,6 +413,17 @@ public sealed class BewerbungServiceTests
         var (svc, _, _, _, _, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ListAsync(Junior("me")));
+    }
+
+    [Fact]
+    public async Task ListAsync_SectionChiefWithoutHrb_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _, _, _, _) = Build(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ListAsync(chief));
+        Assert.Equal(Permission.StaffingDenied, ex.Message);
     }
 
     // ---------- GetForHrbAsync ----------

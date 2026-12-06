@@ -3,29 +3,37 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Department membership from Special Agent up, optional for the Board, shared by guards and pickers.</summary>
-/// <remarks>Legacy agents stay pending until someone sets a department.</remarks>
+/// <summary>Department membership from Special Agent up to below the leadership, shared by guards and pickers.</summary>
+/// <remarks>Leadership answers for every department, so it holds none. Legacy agents stay pending until set.</remarks>
 public static class DepartmentRules
 {
     /// <summary>Lowest rank with a department.</summary>
     public const Rank MinimumRank = Rank.SpecialAgent;
 
+    /// <summary>First rank without a department again.</summary>
+    public const Rank CeilingRank = RankRules.LeadershipFloor;
+
     /// <summary>Chip text for an agent still missing a department.</summary>
     public const string PendingLabel = "Department offen";
 
     /// <summary>Message of <see cref="RequireForRank"/>.</summary>
-    public const string RequiredMessage = "Ab Special Agent muss ein Department gewählt werden, nur das Board braucht keins.";
+    public const string RequiredMessage =
+        "Ab Special Agent bis Special Agent in Charge muss ein Department gewählt werden, die Führung hat keins.";
 
     /// <summary>Helper text of the department pickers.</summary>
-    public const string Hint = "Ab Special Agent gehört jeder Agent zu einem Department, das Board braucht keins.";
+    public const string Hint =
+        "Von Special Agent bis Special Agent in Charge gehört jeder Agent zu einem Department, die Führung ab Deputy Section Chief hat keins.";
 
-    /// <summary>True when the rank may belong to a department.</summary>
-    public static bool MayHold(Rank? rank) => rank is { } r && r >= MinimumRank;
+    /// <summary>Message when someone outside the Administration Division sends a department.</summary>
+    public const string AssignDenied = "Departments ordnet die Administration Division zu.";
 
-    /// <summary>True when the rank must belong to a department.</summary>
-    public static bool IsRequired(Rank? rank) => MayHold(rank) && !DivisionRules.IsBoard(rank);
+    /// <summary>True when the rank belongs to a department.</summary>
+    public static bool MayHold(Rank? rank) => rank is { } r && r >= MinimumRank && r < CeilingRank;
 
-    /// <summary>Department the rank may hold, null below Special Agent.</summary>
+    /// <summary>True when the rank must belong to a department, the same ranks as <see cref="MayHold"/>.</summary>
+    public static bool IsRequired(Rank? rank) => MayHold(rank);
+
+    /// <summary>Department the rank may hold, null below Special Agent and from the leadership up.</summary>
     public static Department? Normalize(Rank? rank, Department? requested)
         => MayHold(rank) ? requested : null;
 

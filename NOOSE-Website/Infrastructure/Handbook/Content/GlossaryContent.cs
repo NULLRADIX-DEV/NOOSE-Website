@@ -40,7 +40,7 @@ internal static class GlossaryContent
             ExplanationHtml: """
                 <p>Das <strong>Hostage Rescue Team</strong> ist neben der Investigation Division (ID) eine der
                 beiden Divisions des FIB. Wer ihm angehört, gehört nicht zugleich der ID an. Es hat neun Plätze und
-                beginnt erst ab dem Dienstgrad Special Agent. Wie in der ID gehört jeder zu einem Department.</p>
+                beginnt erst ab dem Dienstgrad Special Agent. Wie in der ID gehört jeder bis zum Leading Operator zu einem Department.</p>
                 <p>Statt Special Agent, Senior Special Agent, Assistant Special Agent in Charge, Special Agent in
                 Charge, Deputy Section Chief und Section Chief heißen die Dienstgrade im HRT
                 <strong>Operator</strong>, <strong>Senior Operator</strong>, <strong>Assistant Leading
@@ -67,7 +67,7 @@ internal static class GlossaryContent
             "Criminal Investigation Unit - eines der drei Departments des FIB. Die früheren Mitglieder der CTD sind hier eingeordnet.",
             Synonyms: "Criminal Investigation Unit", ArticleKey: "art-dvo-abteilungen"),
         new("beg-administration-division", "Administration Division",
-            "Die Verwaltungsfunktion des FIB. Weder Division noch Department, sondern ein Kennzeichen, schon ab Trainee; auf der Seite bearbeitet sie Bewerbungen, Tests und Ausbildungsmodule.",
+            "Die Verwaltungsfunktion des FIB. Weder Division noch Department, sondern ein Kennzeichen, schon ab Trainee; auf der Seite bearbeitet sie mit dem Board Bewerbungen, Tests, Ausbildungsmodule und Departments.",
             ArticleKey: "art-dvo-abteilungen"),
         new("beg-board", "Board of Directors",
             "Director, Deputy Director und die Assistant Directors. Vier Plätze; wer Assistant Director oder höher ist, gehört dazu.",

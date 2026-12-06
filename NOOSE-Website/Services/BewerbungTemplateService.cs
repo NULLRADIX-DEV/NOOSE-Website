@@ -13,7 +13,7 @@ public class BewerbungTemplateService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task<List<DocumentTemplate>> ListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.DocumentTemplates
             .Where(v => v.Category == Category)
@@ -23,14 +23,14 @@ public class BewerbungTemplateService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task<DocumentTemplate?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.DocumentTemplates.FirstOrDefaultAsync(v => v.Id == id && v.Category == Category, cancellationToken);
     }
 
     public async Task<DocumentTemplate> CreateAsync(string name, string? description, string contentHtml, bool isActive, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         name = (name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -60,7 +60,7 @@ public class BewerbungTemplateService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task UpdateAsync(string id, string name, string? description, string contentHtml, bool isActive, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         name = (name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -82,7 +82,7 @@ public class BewerbungTemplateService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadership(actor);
+        Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var template = await db.DocumentTemplates.FirstOrDefaultAsync(v => v.Id == id && v.Category == Category, cancellationToken);
         if (template is null)

@@ -236,7 +236,7 @@ else
                     </AuthorizeView>
                 </MudTd>
                 <MudTd DataLabel="Department">
-                    @if (Selection(context.Id).Partner is null)
+                    @if (Selection(context.Id).Partner is null && _mayAssignDepartment)
                     {
                         <MudTooltip Text="@DepartmentRules.Hint" Disabled="Selection(context.Id).DepartmentOpen">
                             <DepartmentSelect @bind-Value="Selection(context.Id).Department" Dense="true" UseShortName="true"
@@ -287,7 +287,7 @@ else
                 <MudTd DataLabel="Aktion" Style="text-align:right;">
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
                                StartIcon="@Icons.Material.Filled.Check" Class="mr-2"
-                               Disabled="@Selection(context.Id).MissesDepartment"
+                               Disabled="@(_mayAssignDepartment && Selection(context.Id).MissesDepartment)"
                                OnClick="() => Release(context)">Freigeben</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
                                StartIcon="@Icons.Material.Filled.Close"
@@ -625,6 +625,7 @@ else
     private ClaimsPrincipal _user = default!;
     private PromotionStanding _standing;
     private bool _mayPickDivision;
+    private bool _mayAssignDepartment;
     private readonly Dictionary<string, SelectionState> _selection = new();
     private List<Agent> _mentors = new();
 
@@ -666,10 +667,10 @@ else
         /// <summary>Mirrors DepartmentRules.MayHold for the department select.</summary>
         public bool DepartmentOpen => DepartmentRules.MayHold(_degree);
 
-        /// <summary>Mirrors DepartmentRules.IsRequired, the Board may stay without one.</summary>
+        /// <summary>Mirrors DepartmentRules.IsRequired.</summary>
         public bool DepartmentRequired => DepartmentRules.IsRequired(_degree);
 
-        /// <summary>An internal release below the Board from Special Agent up needs a department.</summary>
+        /// <summary>An internal release from Special Agent up to below the leadership needs a department.</summary>
         public bool MissesDepartment => Partner is null && DepartmentRequired && Department is null;
 
         public Division Home { get; set; }
@@ -703,6 +704,7 @@ else
         _user = (await AuthStateTask).User;
         _standing = PromotionStanding.Of(_user);
         _mayPickDivision = _user.MayWrite() && _user.MayDivisionSet();
+        _mayAssignDepartment = _user.MayStaffingWrite();
         await LoadAsync();
     }
 
@@ -1022,7 +1024,7 @@ else
         if (approved)
         {
             var (proceed, picked) = await DepartmentPickDialog.AskIfNeededAsync(DialogService,
-                _agents.GetValueOrDefault(request.AgentId), request.TargetRank);
+                _agents.GetValueOrDefault(request.AgentId), request.TargetRank, _user);
             if (!proceed)
             {
                 return;
