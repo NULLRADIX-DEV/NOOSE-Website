@@ -938,7 +938,7 @@ public static class ChangelogContent
                 + "bündig abschließen. Dein Bereich steht in der zweiten Zeile.", "Öffentlich"),
             Fix("3.1.52-loeschen-nach-freigabe", "Wer einen gerade freigeschalteten Agenten löscht, kann danach "
                 + "weiter Agenten hochstufen und befördern, ohne die Seite neu zu laden.", "Personal"),
-            Besser("3.1.54-personalwesen-ad", "Bewerbungen, Tests, Einarbeitung und Departments liegen allein bei "
+            Besser("3.1.53-personalwesen-ad", "Bewerbungen, Tests, Einarbeitung und Departments liegen allein bei "
                 + "der Administration Division und dem Board. Ab Deputy Section Chief hat niemand mehr ein Department.",
                 "Personal"),
         ]),
