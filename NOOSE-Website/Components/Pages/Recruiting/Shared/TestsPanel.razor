@@ -20,11 +20,10 @@
 
 <MudPaper Elevation="1" Class="pa-3 mb-4">
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-        <MudTextField @bind-Value="_newTitle" Label="Titel des neuen Tests" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      Class="noose-breite-frei" Style="min-width:260px;" OnKeyDown="@(e => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask)"
-                      Immediate="true" />
+        <MudTextField @bind-Value="_newTitle" Immediate="true" OnKeyDown="CreateOnEnterAsync" Label="Titel des neuen Tests"
+                      Placeholder="Titel eingeben" Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="min-width:260px;" />
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync"
-                   Disabled="@string.IsNullOrWhiteSpace(_newTitle)">Test anlegen</MudButton>
+                   Disabled="@(_creating || string.IsNullOrWhiteSpace(_newTitle))">Test anlegen</MudButton>
     </MudStack>
 </MudPaper>
 
@@ -115,6 +114,7 @@ else
     private bool _load = true;
     private List<TestCatalogRow> _tests = new();
     private string? _newTitle;
+    private bool _creating;
 
     protected override async Task OnInitializedAsync()
     {
@@ -132,12 +132,21 @@ else
         _load = false;
     }
 
+    private async Task CreateOnEnterAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await CreateAsync();
+        }
+    }
+
     private async Task CreateAsync()
     {
-        if (string.IsNullOrWhiteSpace(_newTitle))
+        if (_creating || string.IsNullOrWhiteSpace(_newTitle))
         {
             return;
         }
+        _creating = true;
         try
         {
             var t = await TestService.CreateTestAsync(_newTitle, null, _user);
@@ -148,6 +157,7 @@ else
             Nav.NavigateTo($"/bewerbungs-tests/{t.Id}");
         }
         catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        finally { _creating = false; }
     }
 
     private async Task AssignAsync(string testId)
