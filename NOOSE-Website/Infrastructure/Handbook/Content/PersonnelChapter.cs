@@ -372,7 +372,8 @@ internal static class PersonnelChapter
                 <em>Angenommen</em>, ganz ohne Test. Das Dokument zur Sicherheitsüberprüfung entsteht erst, wenn du sie
                 startest; für mündliche Bewerbungen kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage
                 wählen. Angenommen werden kann sie erst, wenn die Sicherheitsüberprüfung bestanden ist. Ob die Karriereseite
-                den Knopf <em>Mündliche Bewerbung</em> zeigt, schaltest du ebenfalls unter <em>Automatik</em>; ausgeschaltet
+                beim Klick auf <em>Bewerben</em> die Wahl zwischen schriftlich und mündlich anbietet, schaltest du ebenfalls
+                unter <em>Automatik</em>; ausgeschaltet
                 laufen begonnene mündliche Bewerbungen normal weiter. In der Übersicht trägt sie den Hinweis
                 <em>Mündlich</em>.</p>
                 <p>Im Gespräch bewertet jeder, der dabei war, den Bewerber im Abschnitt <strong>Bewertung</strong> der

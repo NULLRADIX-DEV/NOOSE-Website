@@ -1,0 +1,58 @@
+/* The summary looks like the filled button it replaces; the two choices fold out below it and push the page down. */
+.bewerben-auswahl > summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.bewerben-auswahl > summary::-webkit-details-marker {
+    display: none;
+}
+
+.bewerben-auswahl > summary:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.bewerben-auswahl ::deep .bewerben-auswahl-pfeil {
+    margin-left: 4px;
+    transition: transform 0.15s;
+}
+
+.bewerben-auswahl[open] ::deep .bewerben-auswahl-pfeil {
+    transform: rotate(180deg);
+}
+
+.bewerben-auswahl-liste {
+    margin-top: 8px;
+}
+
+.bewerben-auswahl-optionen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 8px;
+    max-width: 640px;
+}
+
+.bewerben-auswahl-optionen ::deep .bewerben-auswahl-option {
+    justify-content: flex-start;
+    text-align: left;
+    text-transform: none;
+    padding: 10px 14px;
+}
+
+.bewerben-auswahl-optionen ::deep .bewerben-auswahl-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.bewerben-auswahl-optionen ::deep .bewerben-auswahl-titel {
+    font-weight: 600;
+}
+
+.bewerben-auswahl-optionen ::deep .bewerben-auswahl-hinweis {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+}
