@@ -943,6 +943,8 @@ public static class ChangelogContent
                 "Personal"),
             Besser("3.1.54-test-restzeit", "Bei laufenden Tests siehst du in der Liste, wie viel Zeit noch bleibt. "
                 + "Die Anzeige zählt mit, und ist die Zeit um, steht dort „Zeit abgelaufen“.", "Personal"),
+            Besser("3.1.57-handy-dichter", "Auf dem Handy passt mehr auf den ersten Blick: Kopfzeile ohne Dienstgrad, "
+                + "Zahlenkacheln in einer Zeile, engere Listen und knappere Seitentexte.", "Bedienung"),
         ]),
     ];
 }

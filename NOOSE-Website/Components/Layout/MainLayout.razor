@@ -66,7 +66,9 @@
                         <ActivatorContent>
                             <MudButton OnClick="@context.ToggleAsync" Color="Color.Inherit" Variant="Variant.Text"
                                        Class="pa-1 noose-avatar-knopf" aria-label="Profilmenü" title="Profilmenü">
-                                <MudStack Spacing="0" AlignItems="AlignItems.End" Class="d-none d-sm-flex mr-3">
+                                @* noose-mobil-aus, not d-none d-sm-flex: MudStack's own d-flex beat d-none, so phones showed the
+                                   three-line rank beside the avatar; the menu below repeats it there *@
+                                <MudStack Spacing="0" AlignItems="AlignItems.End" Class="noose-mobil-aus mr-3">
                                     <MudText Typo="Typo.body2" Style="line-height:1.2;text-transform:none;">@DisplayName(auth.User)</MudText>
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="line-height:1.2;text-transform:none;">
                                         @RankRow(auth.User)
@@ -129,14 +131,14 @@
             @* first thing under the app bar: a call-in outranks every notice *@
             <EmergencyAlarmBanner />
             <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4 noose-layout-hinweis">
                     Nur-Lese-Modus (Aufsicht): Sie können alle Inhalte einsehen, aber keine Änderungen speichern.
                 </MudAlert>
             </AuthorizeView>
 
             @if (_isDemo)
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4 no-print">
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4 no-print noose-layout-hinweis">
                     Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.
                 </MudAlert>
             }
@@ -144,7 +146,7 @@
             @* Announcement banner, maintained by leadership/admins under /einstellungen?tab=system. *@
             @if (!string.IsNullOrWhiteSpace(_configuration?.BannerText))
             {
-                <MudAlert Severity="@BannerSeverity" Dense="true" Class="mb-4 no-print">@_configuration!.BannerText</MudAlert>
+                <MudAlert Severity="@BannerSeverity" Dense="true" Class="mb-4 no-print noose-layout-hinweis">@_configuration!.BannerText</MudAlert>
             }
 
             @if (_configuration?.MaintenanceModeActive == true && _isAdmin)

@@ -21,7 +21,7 @@
     <MudIcon Icon="@Icons.Material.Filled.Shield" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
     <MudText Typo="Typo.h4">Lagezentrum</MudText>
 </MudStack>
-<MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">
+<MudText Typo="Typo.body1" Class="mud-text-secondary mb-6 noose-kopf-text">
     <AuthorizeView>
         <Authorized Context="auth">Willkommen zurück, <b>@Codename(auth.User)</b>. </Authorized>
     </AuthorizeView>
@@ -113,7 +113,8 @@ else
     @if (_isLeadership)
     {
         <MudItem xs="6" sm="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.Lock" Colour="Color.Error" Label="Verschlusssachen" Value="@Number(k => k.Classified)"
+            @* soft hyphen: on a phone the word breaks as Verschluss-sachen, invisible on one line *@
+            <StatTile Icon="@Icons.Material.Filled.Lock" Colour="Color.Error" Label="@("Verschluss­sachen")" Value="@Number(k => k.Classified)"
                       Hint="Als Verschlusssache eingestufte Akten" />
         </MudItem>
     }

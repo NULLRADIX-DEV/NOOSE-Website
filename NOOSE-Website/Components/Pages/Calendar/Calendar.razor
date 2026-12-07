@@ -13,14 +13,14 @@
        the ⋮ menu behind the same check; below 600px the large icon goes and the two calendars are a select *@
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
         <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <div class="noose-eintrag-titel">
+        <div class="noose-eintrag-titel noose-kalender-titel">
             <MudText Typo="Typo.h5">Kalender</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@SubtitleText</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary noose-kopf-text">@SubtitleText</MudText>
         </div>
 
         @* the wrapper is the row item: MudSelect puts Class on its inner control, so the outer .mud-select
            (flex-grow 1) would stay in the desktop row and push the button group away from the title *@
-        <div class="noose-nur-handy noose-filter-feld">
+        <div class="noose-nur-handy noose-kalender-ansicht">
             <MudSelect T="CalendarMode" Value="_mode" ValueChanged="ModeSetAsync" Label="Ansicht" Dense="true"
                        Variant="Variant.Outlined" Margin="Margin.Dense">
                 <MudSelectItem T="CalendarMode" Value="CalendarMode.My">Mein Kalender</MudSelectItem>

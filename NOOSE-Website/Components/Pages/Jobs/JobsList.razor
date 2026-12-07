@@ -54,9 +54,10 @@ else
     </MudStack>
 
     <MudGrid Class="mb-4">
+        @* below 960px the status switch under the filters carries the same counts, so only "Überfällig" stays *@
         @foreach (var s in JobStatusDisplay.All)
         {
-            <MudItem xs="6" md="3">
+            <MudItem xs="6" md="3" Class="noose-schmal-aus">
                 <MudPaper Class="pa-3" Elevation="2">
                     <MudText Typo="Typo.h5">@Count(s)</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@JobStatusDisplay.Name(s)</MudText>
