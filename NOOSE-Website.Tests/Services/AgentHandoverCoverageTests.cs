@@ -99,6 +99,7 @@ public class AgentHandoverCoverageTests
         ["Pressemitteilung.PublishedById"] = History,
         ["RegulationAcknowledgment.AgentId"] = Own,
         ["SavedSearch.AgentId"] = Own,
+        ["PushDevice.AgentId"] = Own,
         ["TextSnippet.AgentId"] = Own,
         ["Ticket.HandlerId"] = CitizenContact,
         ["Ticket.OpenedByAgentId"] = History,

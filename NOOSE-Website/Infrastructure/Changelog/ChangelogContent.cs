@@ -946,6 +946,9 @@ public static class ChangelogContent
             Neu("3.1.55-handy-app", "FIB lässt sich als App aufs Handy holen: eigenes Symbol, Vollbild, und beim "
                 + "Öffnen landest du direkt auf deiner Startseite. Wie es geht, steht im Profil unter Handy-App.",
                 "Bedienung"),
+            Neu("3.1.56-handy-push", "Die FIB-App meldet sich auf dem Sperrbildschirm, wann immer Discord dich sofort "
+                + "anpingen würde, auch ohne Discord. Einschalten kannst du es im Profil unter Handy-App.",
+                "Bedienung"),
         ]),
     ];
 }

@@ -3,6 +3,7 @@ using AspNet.Security.OAuth.Discord;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
@@ -186,9 +187,22 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
         // above issued. Limiting it too spent two permits per sign-in and halved the real ceiling.
 
         group.MapPost("/Logout", async (
+            HttpContext http,
             [FromServices] SignInManager<Agent> signInManager,
+            [FromServices] NOOSE_Website.Services.WebPush.IWebPushService pushes,
             [FromForm] string? returnUrl) =>
         {
+            // drops this device
+            try
+            {
+                await pushes.RemoveOnSignOutAsync(http.User.GetAgentId(),
+                    http.Request.Cookies[NOOSE_Website.Services.WebPush.WebPushService.DeviceCookie]);
+            }
+            catch
+            {
+                /* best effort */
+            }
+            http.Response.Cookies.Delete(NOOSE_Website.Services.WebPush.WebPushService.DeviceCookie);
             await signInManager.SignOutAsync();
             return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) ? "/Account/Login" : returnUrl);
         });

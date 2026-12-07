@@ -1,0 +1,44 @@
+@* Start-up check of this browser's push subscription against the signed-in account; renders nothing. *@
+@implements IDisposable
+@inject IWebPushService Pushes
+@inject IJSRuntime JS
+@inject Microsoft.Extensions.Options.IOptions<WebPushOptions> PushOptions
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private DotNetObjectReference<PushReconcile>? _self;
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || AuthState is null)
+        {
+            return;
+        }
+        try
+        {
+            _user = (await AuthState).User;
+            if (_user.Identity?.IsAuthenticated != true || _user.IsDemo() || !await Pushes.ActiveAsync())
+            {
+                return;
+            }
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/push.js?v=1");
+            _self = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("reconcile", _self, WebPushService.OwnerTag(_user.GetAgentId() ?? string.Empty),
+                PushOptions.Value.PublicKey);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    [JSInvokable]
+    public async Task<string> Reconcile(PushSubscriptionInput input, bool ownedHere)
+        => _user is null
+            ? nameof(PushReconcileResult.Kept)
+            : (await Pushes.ReconcileAsync(_user, input, ownedHere)).ToString();
+
+    public void Dispose() => _self?.Dispose();
+}

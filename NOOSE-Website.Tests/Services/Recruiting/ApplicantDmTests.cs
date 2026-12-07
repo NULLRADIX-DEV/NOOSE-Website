@@ -10,6 +10,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Services;
 using NSubstitute;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Recruiting;
 
@@ -96,6 +97,8 @@ public sealed class ApplicantDmTests
 
         public DiscordDmQueue Queue { get; } = new();
 
+        public RecordingPushQueue Pushes { get; } = new();
+
         public ApplicantDmNotifier Notifier { get; }
 
         public Notifying(bool on = true)
@@ -104,7 +107,7 @@ public sealed class ApplicantDmTests
             Webhook.GetConfigAsync(Arg.Any<CancellationToken>()).Returns(new DiscordWebhookConfig(true, BaseUrl,
                 new Dictionary<NotificationType, string?>(), new Dictionary<NotificationType, string?>(),
                 IncludeHeadline: true));
-            Notifier = new ApplicantDmNotifier(Ctx.Factory, Switches, Webhook, Queue,
+            Notifier = new ApplicantDmNotifier(Ctx.Factory, Switches, Webhook, Queue, Pushes,
                 Substitute.For<ILogger<ApplicantDmNotifier>>());
         }
 

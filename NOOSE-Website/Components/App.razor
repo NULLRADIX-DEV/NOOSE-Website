@@ -71,6 +71,18 @@
             try { indexedDB.deleteDatabase('noose-rte'); } catch (e) { /* ignore */ }
             return true;
         };
+
+        // server drops device
+        window.noosePushAbmelden = function () {
+            try { localStorage.removeItem('noose-push-owner'); } catch (e) { /* ignore */ }
+            try {
+                navigator.serviceWorker.getRegistration('/')
+                    .then(function (r) { return r && r.pushManager.getSubscription(); })
+                    .then(function (s) { return s && s.unsubscribe(); })
+                    .catch(function () { /* ignore */ });
+            } catch (e) { /* ignore */ }
+            return true;
+        };
     </script>
 </body>
 

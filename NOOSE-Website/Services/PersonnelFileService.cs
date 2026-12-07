@@ -6,11 +6,13 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Administration;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IPersonalakteService" />
-public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDiscordWebhookService discord)
+public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDiscordWebhookService discord,
+    IWebPushQueue pushes)
     : IPersonnelFileService
 {
     public async Task<List<AgentRankHistory>> GetRankHistoryAsync(string agentId, CancellationToken cancellationToken = default)
@@ -85,6 +87,9 @@ public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDi
             .ToList();
         await discord.PushPersonnelEntryAsync(agentId, subjectDisplay, artLabel, entryDate,
             PlainText(content), executorDisplays, $"/personal/{agentId}", cancellationToken);
+        // kind only, never reason
+        pushes.Enqueue(PushRules.ForBell(agentId, NotificationType.PersonnelEntry,
+            PushRules.PersonnelEntryText(artLabel), $"/personal/{agentId}"));
 
         return note;
     }

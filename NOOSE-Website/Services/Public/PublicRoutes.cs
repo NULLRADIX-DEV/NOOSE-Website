@@ -45,6 +45,7 @@ public static class PublicRoutes
         "/manifest.webmanifest",
         "/icon-192.png",
         "/icon-maskable-512.png",
+        "/sw.js",
     ];
 
     /// <summary>Every public path prefix: module nav routes plus the extras. Assets are not part of this.</summary>

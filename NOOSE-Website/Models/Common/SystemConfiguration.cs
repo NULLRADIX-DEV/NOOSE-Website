@@ -77,6 +77,9 @@ public static class SystemSettingKeys
     /// <summary>Switch for citizen DMs on tickets, tips and objections; default off.</summary>
     public const string DiscordDmCitizens = "DiscordDmBuerger";
 
+    /// <summary>Switch for phone pushes; default on, so a missing row counts as on.</summary>
+    public const string WebPushActive = "WebPushAktiv";
+
     /// <summary>Invite link to the Discord server shown to applicants who are not on it; unset means the built-in default.</summary>
     public const string DiscordInviteLink = "DiscordEinladungslink";
 

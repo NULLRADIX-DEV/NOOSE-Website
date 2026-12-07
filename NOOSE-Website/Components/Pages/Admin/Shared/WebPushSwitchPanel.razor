@@ -1,0 +1,68 @@
+@* Admin switch for phone pushes; on by default, only there to switch them off. *@
+@inject IWebPushService Pushes
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+    Wer die FIB-App aufs Handy holt, kann im Profil Benachrichtigungen auf dem Gerät einschalten. Sie kommen genau dann,
+    wenn Discord pingen würde, auch ohne Discord. Ausgeschaltet zeigt keine Seite mehr den Knopf und nichts wird
+    gesendet. Die angemeldeten Geräte bleiben stehen und bekommen wieder Meldungen, sobald der Schalter an ist.
+</MudText>
+
+@if (_load)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="pa-4" Elevation="1" Style="max-width:640px;">
+        <MudStack Spacing="2">
+            @if (!Pushes.Configured)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                    Auf diesem Server sind keine Push-Schlüssel eingetragen. Bis dahin bleibt alles unsichtbar.
+                </MudAlert>
+            }
+            <MudSwitch T="bool" Value="_on" ValueChanged="SaveAsync" Color="Color.Primary"
+                       Disabled="@(!_mayWrite || _saves)" Label="Handy-Benachrichtigungen" />
+            @if (!_mayWrite)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Ändern können nur Admins.</MudText>
+            }
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private bool _load = true;
+    private bool _saves;
+    private bool _mayWrite;
+    private bool _on = true;
+    private ClaimsPrincipal _user = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        // mirrors the service guard
+        _mayWrite = _user.MayWrite() && _user.IsAdmin();
+        _on = await Pushes.SwitchOnAsync();
+        _load = false;
+    }
+
+    private async Task SaveAsync(bool on)
+    {
+        _saves = true;
+        try
+        {
+            await Pushes.SaveSwitchAsync(on, _user);
+            _on = on;
+            Snackbar.Add(on ? "Handy-Benachrichtigungen an." : "Handy-Benachrichtigungen aus.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _saves = false;
+    }
+}

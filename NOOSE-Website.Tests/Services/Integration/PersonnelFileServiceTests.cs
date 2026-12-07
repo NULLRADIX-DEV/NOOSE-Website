@@ -4,6 +4,7 @@ using NSubstitute;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -11,7 +12,8 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class PersonnelFileServiceTests
 {
     private static PersonnelFileService NewService(SqliteTestContext ctx, IDiscordWebhookService? discord = null)
-        => new(ctx.Factory, discord ?? Substitute.For<IDiscordWebhookService>());
+        => new(ctx.Factory, discord ?? Substitute.For<IDiscordWebhookService>(),
+            Substitute.For<IWebPushQueue>());
 
     private static ClaimsPrincipal Leadership(string id = "lead-1", string codename = "Falcon")
         => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename(codename).Build();

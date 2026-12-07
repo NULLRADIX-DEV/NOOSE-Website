@@ -71,6 +71,9 @@ public class RecruitingTestVisibilityTests
         // the questionnaire of a running attempt, shared with the internal test page: prompts, options and the
         // taker's own typed answers, never a key or a verdict. Declared so it is scanned like the page was.
         Path.Combine("Pages", "Portal", "Shared", "TestQuestionnaire.razor"),
+        // phone push: device list and start-up check, no record text
+        Path.Combine("Pages", "Account", "Shared", "PushDevicePanel.razor"),
+        Path.Combine("Layout", "PushReconcile.razor"),
     ];
 
     /// <summary>Framework and inert tags that need no decision.</summary>

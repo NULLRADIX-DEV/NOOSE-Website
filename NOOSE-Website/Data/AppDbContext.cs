@@ -235,6 +235,7 @@ public class AppDbContext : IdentityDbContext<Agent>
 
     // in-app notifications
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
     // watchlist (followed records)
     public DbSet<WatchlistEntry> Watchlists => Set<WatchlistEntry>();
@@ -1981,6 +1982,21 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(a => new { a.Type, a.Status });
             b.HasIndex(a => new { a.TargetType, a.TargetId });
             b.HasIndex(a => a.CreatedById);
+        });
+
+        modelBuilder.Entity<PushDevice>(b =>
+        {
+            b.Property(d => d.AgentId).HasMaxLength(64);
+            b.Property(d => d.Endpoint).HasMaxLength(1024).IsRequired();
+            // too long to index
+            b.Property(d => d.EndpointHash).HasMaxLength(64).IsRequired();
+            b.Property(d => d.P256dh).HasMaxLength(100).IsRequired();
+            b.Property(d => d.Auth).HasMaxLength(32).IsRequired();
+            b.Property(d => d.DeviceName).HasMaxLength(60).IsRequired();
+            // devices leave too
+            b.HasOne<Agent>().WithMany().HasForeignKey(d => d.AgentId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(d => d.EndpointHash).IsUnique();
+            b.HasIndex(d => d.AgentId);
         });
 
         modelBuilder.Entity<Notification>(b =>

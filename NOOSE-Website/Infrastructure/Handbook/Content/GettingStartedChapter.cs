@@ -196,6 +196,13 @@ internal static class GettingStartedChapter
                 auf <em>Zum Home-Bildschirm</em>. Einen Knopf dafür gibt es auf dem iPhone nicht.</p>
                 <p>Als Bewerber findest du dieselbe Anleitung auf deiner Statusseite unter <em>Details</em>. Die
                 App öffnet dann direkt deine Bewerbung.</p>
+                <p><strong>Benachrichtigungen:</strong> Unter <em>Handy-App</em> schaltest du mit <em>Auf diesem Gerät
+                einschalten</em> Meldungen auf dem Sperrbildschirm ein. Sie kommen genau dann, wenn Discord dich
+                sofort anpingen würde, auch ohne Discord: dieselbe Wahl je Art, derselbe Tagesüberblick um 18 Uhr,
+                und der Einsatzalarm kommt immer. Auf dem Sperrbildschirm stehen nur die Art und der kurze Titel der
+                Meldung. Beim iPhone geht das nur in der installierten App, nicht in Safari. Darunter siehst du
+                jedes angemeldete Gerät, kannst ihm eine Testnachricht schicken oder es entfernen. Meldest du dich
+                ab, ist das Gerät abgeschaltet; nach der nächsten Anmeldung schaltest du es wieder ein.</p>
                 """),
 
             new Article("art-rechte", "wer-darf-was", "Wer darf was",
