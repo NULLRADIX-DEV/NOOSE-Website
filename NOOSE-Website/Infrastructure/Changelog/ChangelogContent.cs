@@ -943,6 +943,9 @@ public static class ChangelogContent
                 "Personal"),
             Besser("3.1.54-test-restzeit", "Bei laufenden Tests siehst du in der Liste, wie viel Zeit noch bleibt. "
                 + "Die Anzeige zählt mit, und ist die Zeit um, steht dort „Zeit abgelaufen“.", "Personal"),
+            Neu("3.1.55-handy-app", "FIB lässt sich als App aufs Handy holen: eigenes Symbol, Vollbild, und beim "
+                + "Öffnen landest du direkt auf deiner Startseite. Wie es geht, steht im Profil unter Handy-App.",
+                "Bedienung"),
         ]),
     ];
 }

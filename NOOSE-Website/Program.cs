@@ -681,6 +681,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.MapNooseAccountEndpoints();
+app.MapNooseAppEntryEndpoint();
 app.MapNoosePeopleFileEndpoints();
 app.MapNooseAgentFileEndpoints();
 app.MapNooseSourcesFileEndpoints();

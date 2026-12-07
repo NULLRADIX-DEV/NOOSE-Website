@@ -15,6 +15,12 @@
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#202020" />
+    @* no black-translucent: app bar under the clock *@
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FIB" />
     <HeadOutlet @rendermode="@PageRenderMode" />
 </head>
 
@@ -31,6 +37,17 @@
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script>
+        // stash for handy.js
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.nooseInstallPrompt = e;
+            window.dispatchEvent(new Event('noose-installable'));
+        });
+        window.addEventListener('appinstalled', function () {
+            window.nooseInstallPrompt = null;
+            window.dispatchEvent(new Event('noose-installable'));
+        });
+
         // Update the address bar without a Blazor navigation (no LocationChanged → no re-render).
         window.nooseReplaceState = function (url) { history.replaceState(history.state, '', url); };
 

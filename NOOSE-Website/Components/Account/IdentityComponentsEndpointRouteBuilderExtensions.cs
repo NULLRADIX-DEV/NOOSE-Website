@@ -196,6 +196,22 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
         return group;
     }
 
+    /// <summary>Start URL of the installed app: forwards to the account's own home, never renders.</summary>
+    public static IEndpointConventionBuilder MapNooseAppEntryEndpoint(this IEndpointRouteBuilder endpoints)
+    {
+        return endpoints.MapGet(AppEntry.Route, async (
+            HttpContext http,
+            [FromServices] UserManager<Agent> userManager) =>
+        {
+            var agent = http.User.Identity?.IsAuthenticated == true
+                ? await userManager.GetUserAsync(http.User)
+                : null;
+            var start = agent is not null && TryGetStartRoute(agent, out var route) ? route : null;
+            return Results.LocalRedirect(AppEntry.RouteFor(agent?.Status, start));
+        })
+        .AllowAnonymous();
+    }
+
     private static IResult RedirectToLoginPage(string error)
         => Results.Redirect($"/Account/Login?fehler={Uri.EscapeDataString(error)}");
 
