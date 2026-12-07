@@ -119,7 +119,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _mayAssign = _user.MayWrite() && _user.IsHrbOrLeadership();
+        _mayAssign = _user.MayStaffingWrite();
         await LoadAsync();
     }
 

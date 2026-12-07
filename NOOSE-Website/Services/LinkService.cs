@@ -234,7 +234,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             targets[(nameof(Law), x.Id)] = ($"{x.Paragraph} {x.Title} ({x.LawBook})", false, $"/gesetze/{x.Id}");
         }
 
-        // applications: HRB or leadership only (never read-only supervision); others see nothing (kept unresolved -> hidden below)
+        // applications: Administration members only, others see nothing and the link stays hidden
         if (scope.MayRecruiting && scope.PartnerAgency is null)
         {
             var bewerbungIds = pairs.Where(p => p.OtherType == nameof(Bewerbung)).Select(p => p.OtherId).Distinct().ToList();

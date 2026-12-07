@@ -116,7 +116,7 @@ public class AgentManagementService(
 
         var agent = await GetOrThrow(agentId);
         await RequireMayAssignAsync(actor, DivisionRules.Normalize(rank, division), agent.Rank, rank);
-        var departmentAfter = DepartmentAfter(agent, rank, department);
+        var departmentAfter = DepartmentAfter(agent, rank, department, actor);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead && agent.PartnerAgency is null, confirmOverLimit);
         var mentor = await ProbationRules.RequireMentorAsync(db, agent.Id, mentorId);
@@ -201,7 +201,7 @@ public class AgentManagementService(
         {
             throw new InvalidOperationException("Nur Bewerber können hochgestuft werden.");
         }
-        var departmentAfter = DepartmentAfter(agent, rank, department);
+        var departmentAfter = DepartmentAfter(agent, rank, department, actor);
         var mentor = await ProbationRules.RequireMentorAsync(db, agent.Id, mentorId);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead, confirmOverLimit);
@@ -533,7 +533,7 @@ public class AgentManagementService(
         await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id);
         await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, alt, rank);
         var departmentBefore = agent.Department;
-        var departmentAfter = DepartmentAfter(agent, rank, department);
+        var departmentAfter = DepartmentAfter(agent, rank, department, actor);
         await RequireRankSeatAsync(agent, before, rank, confirmOverLimit);
         agent.Rank = rank;
         DivisionRules.Apply(agent, home);
@@ -653,7 +653,7 @@ public class AgentManagementService(
         {
             throw new InvalidOperationException("Dieser Account ist bereits ein interner FIB-Agent.");
         }
-        var departmentAfter = DepartmentAfter(agent, rank, department);
+        var departmentAfter = DepartmentAfter(agent, rank, department, actor);
         var after = new OrgUnit(DivisionRules.Normalize(rank, division), DivisionRules.IsBoard(rank));
         await RequireSeatAsync(agent, after, counts: !agent.IsTeamLead, confirmOverLimit);
 
@@ -704,7 +704,7 @@ public class AgentManagementService(
         if (approved)
         {
             await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, agent.Rank, request.TargetRank);
-            departmentAfter = DepartmentAfter(agent, request.TargetRank, department);
+            departmentAfter = DepartmentAfter(agent, request.TargetRank, department, actor);
             await RequireRankSeatAsync(agent, before, request.TargetRank, confirmOverLimit);
         }
 
@@ -779,10 +779,15 @@ public class AgentManagementService(
         }
     }
 
-    /// <summary>Department a rank write stores, required from Special Agent up except the Board.</summary>
-    private static Department? DepartmentAfter(Agent agent, Rank rank, Department? requested)
+    /// <summary>Department a rank write stores; outside the Administration Division it stays open on entry.</summary>
+    private static Department? DepartmentAfter(Agent agent, Rank rank, Department? requested, ClaimsPrincipal actor)
     {
-        if (DepartmentRules.IsEntry(agent.Rank, rank))
+        var mayAssign = actor.MayStaffingWrite();
+        if (requested is not null && !mayAssign)
+        {
+            throw new UnauthorizedAccessException(DepartmentRules.AssignDenied);
+        }
+        if (mayAssign && DepartmentRules.IsEntry(agent.Rank, rank))
         {
             DepartmentRules.RequireForRank(rank, agent.Department, requested);
         }
@@ -857,7 +862,7 @@ public class AgentManagementService(
     public async Task DepartmentSetAsync(string agentId, Department? department, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
-        Permission.RequireHrbOrLeadershipWrite(actor);
+        Permission.RequireStaffingWrite(actor);
 
         var agent = await GetOrThrow(agentId, cancellationToken);
         if (agent.PartnerAgency is not null)
@@ -871,7 +876,7 @@ public class AgentManagementService(
         if (!DepartmentRules.MayHold(agent.Rank))
         {
             throw new InvalidOperationException(
-                $"Ein Department gibt es erst ab dem Dienstgrad {RankDisplay.DefaultName(DepartmentRules.MinimumRank)}.");
+                $"Ein Department gibt es nur von {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} bis unter {RankDisplay.DefaultName(DepartmentRules.CeilingRank)}.");
         }
         if (department is null && DepartmentRules.IsRequired(agent.Rank))
         {

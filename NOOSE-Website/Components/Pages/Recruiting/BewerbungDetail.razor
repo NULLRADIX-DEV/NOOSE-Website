@@ -1,5 +1,5 @@
 @page "/bewerbungen/{Id}"
-@attribute [Authorize(Policy = Policies.HrbOrLeadership)]
+@attribute [Authorize(Policy = Policies.Staffing)]
 @inject IBewerbungService BewerbungService
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar

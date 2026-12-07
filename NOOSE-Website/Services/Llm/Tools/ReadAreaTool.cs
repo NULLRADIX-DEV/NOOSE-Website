@@ -506,7 +506,7 @@ public sealed class ReadAreaTool(
 
     private async Task RecruitingAsync(StringBuilder sb, int max, ClaimsPrincipal actor, CancellationToken ct)
     {
-        // every read here is RequireHrbOrLeadership; a plain agent trips the throw and the area reads as empty
+        // every read here is RequireStaffing; a plain agent trips the throw and the area reads as empty
         var tests = await bewerbungTests.GetTestsAsync(actor, ct);
         var bans = await bewerbungssperren.ListActiveAsync(actor, ct);
         var templates = await bewerbungTemplates.ListAsync(actor, ct);

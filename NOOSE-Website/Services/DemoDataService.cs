@@ -131,10 +131,10 @@ public partial class DemoDataService(
         if (await userManager.FindByIdAsync(DemoIdentity.AgentId) is { } existing)
         {
             // legacy row
-            if (existing.Division is null || existing.IsTRU || existing.Department is null)
+            if (existing.Division is null || existing.IsTRU || existing.Department is not null)
             {
                 DivisionRules.Apply(existing, Division.Id);
-                existing.Department ??= Department.Ciu;
+                existing.Department = null;
                 await userManager.UpdateAsync(existing);
             }
             return 0;
@@ -148,7 +148,6 @@ public partial class DemoDataService(
             Status = AgentStatus.Active,
             Rank = Rank.Director,
             Division = Division.Id,
-            Department = Department.Ciu,
             IsTRU = false,
             IsHRB = true,
             RegisteredAt = DateTime.UtcNow,

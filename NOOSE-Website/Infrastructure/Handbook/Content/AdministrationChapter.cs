@@ -28,7 +28,7 @@ internal static class AdministrationChapter
                 Suchfeld. Neue Nachrichten im Chat zeigt
                 der Eintrag <em>Administration</em> im Menü als Zahl, und die Glocke meldet sich einmal, bis du den Chat wieder gelesen hast.</p>
                 <p>Unter <em>Zugeteilte Agents</em> steht außerdem der Abschnitt <em>Department-Zuordnung
-                ausstehend</em>: die Agenten ab Special Agent unterhalb des Boards, die noch kein Department haben, vor allem die
+                ausstehend</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
                 früheren Mitglieder der CID. Die Administration wählt dort je Zeile das Department aus.</p>
                 <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Wiedervorlagen</em> und
                 <em>Kommentare</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,

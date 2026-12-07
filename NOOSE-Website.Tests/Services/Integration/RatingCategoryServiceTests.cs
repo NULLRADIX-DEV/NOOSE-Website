@@ -91,8 +91,10 @@ public sealed class RatingCategoryServiceTests
         var svc = Build(ctx);
         var plain = ClaimsPrincipalBuilder.Agent("a-1").WithRank(Rank.SpecialAgent).Build();
         var reader = ClaimsPrincipalBuilder.Agent("r-1").WithRank(Rank.Director).AsTeamLead().Build();
+        var chief = ClaimsPrincipalBuilder.Agent("sc-1").WithRank(Rank.SectionChief).Build();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SaveAsync(RatingRules.Defaults, plain));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SaveAsync(RatingRules.Defaults, reader));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SaveAsync(RatingRules.Defaults, chief));
     }
 }

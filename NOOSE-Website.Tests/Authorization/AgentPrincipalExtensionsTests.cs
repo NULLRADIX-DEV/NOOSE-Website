@@ -925,4 +925,80 @@ public class AgentPrincipalExtensionsTests
         ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).Build();
         Assert.False(user.IsHrbOrLeadership());
     }
+
+    // ---------- MayStaffing: AdministrationMember || OnlyReader ----------
+
+    [Fact]
+    public void MayStaffing_hrbTrainee_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().AsHrb().WithRank(Rank.Trainee).Build().MayStaffing());
+
+    [Theory]
+    [InlineData(Rank.AssistantDirector)]
+    [InlineData(Rank.Director)]
+    public void MayStaffing_boardWithoutHrb_returnsTrue(Rank rank)
+        => Assert.True(ClaimsPrincipalBuilder.Agent().WithRank(rank).Build().MayStaffing());
+
+    [Fact]
+    public void MayStaffing_admin_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin().Build().MayStaffing());
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void MayStaffing_leadershipWithoutHrb_returnsFalse(Rank rank)
+        => Assert.False(ClaimsPrincipalBuilder.Agent().WithRank(rank).Build().MayStaffing());
+
+    [Fact]
+    public void MayStaffing_onlyReader_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().AsTeamLead().Build().MayStaffing());
+
+    [Fact]
+    public void MayStaffing_partnerWithHrbAndBoardRank_returnsFalse()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsHrb()
+            .AsPartner(PartnerAgency.DoJ, PartnerRank.Chief).Build();
+        Assert.False(user.MayStaffing());
+    }
+
+    // ---------- MayStaffingWrite: MayWrite && AdministrationMember ----------
+
+    [Fact]
+    public void MayStaffingWrite_hrbTrainee_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().AsHrb().WithRank(Rank.Trainee).Build().MayStaffingWrite());
+
+    [Fact]
+    public void MayStaffingWrite_board_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().WithRank(Rank.AssistantDirector).Build().MayStaffingWrite());
+
+    [Fact]
+    public void MayStaffingWrite_admin_returnsTrue()
+        => Assert.True(ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee).AsAdmin().Build().MayStaffingWrite());
+
+    [Theory]
+    [InlineData(Rank.DeputySectionChief)]
+    [InlineData(Rank.SectionChief)]
+    public void MayStaffingWrite_leadershipWithoutHrb_returnsFalse(Rank rank)
+        => Assert.False(ClaimsPrincipalBuilder.Agent().WithRank(rank).Build().MayStaffingWrite());
+
+    [Fact]
+    public void MayStaffingWrite_onlyReaderWithHrbAndBoardRank_returnsFalse()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsHrb().AsTeamLead().Build();
+        Assert.False(user.MayStaffingWrite());
+    }
+
+    [Fact]
+    public void MayStaffingWrite_demoWithHrbAndBoardRank_returnsFalse()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsHrb().AsDemo().Build();
+        Assert.False(user.MayStaffingWrite());
+    }
+
+    [Fact]
+    public void MayStaffingWrite_partner_returnsFalse()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsHrb()
+            .AsPartner(PartnerAgency.DoJ, PartnerRank.Chief).Build();
+        Assert.False(user.MayStaffingWrite());
+    }
 }

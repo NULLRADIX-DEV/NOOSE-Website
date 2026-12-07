@@ -1,6 +1,6 @@
 @page "/bewerbungen/korrektur"
 @page "/bewerbungen/korrektur/{AssignmentId}"
-@attribute [Authorize(Policy = Policies.HrbOrLeadership)]
+@attribute [Authorize(Policy = Policies.Staffing)]
 @implements IDisposable
 @inject IBewerbungTestService TestService
 @inject BewerbungBroadcaster Broadcaster

@@ -180,8 +180,11 @@ internal static class PersonnelChapter
                 <p>Wer genehmigt, schreibt einen <strong>Beförderungsgrund</strong> dazu; wer ablehnt, kann einen
                 Grund angeben. Der Grund steht danach am Antrag in der Personalakte. Mit der Entscheidung wird der
                 Dienstgrad gesetzt und im Verlauf festgehalten. Wird jemand vom Trainee zum Special Agent
-                befördert, wählt der Entscheider dabei auch das <strong>Department</strong>; ohne Auswahl lässt
-                sich die Beförderung nicht bestätigen. Der Betroffene wird einmal abgemeldet und muss sich neu
+                befördert und entscheidet die Administration Division oder das Board, wählt der Entscheider dabei
+                auch das <strong>Department</strong>; ohne Auswahl lässt sich die Beförderung nicht bestätigen.
+                Entscheidet ein Section Chief oder Deputy Section Chief, bleibt das Department offen, bis die
+                Administration Division es zuordnet. Wer zum Deputy Section Chief oder höher aufsteigt, verliert
+                sein Department. Der Betroffene wird einmal abgemeldet und muss sich neu
                 anmelden, damit die neuen Rechte greifen.</p>
                 <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
                 pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
@@ -240,7 +243,7 @@ internal static class PersonnelChapter
                 <p>In der Personalakte steht eine Liste von <strong>Ausbildungsmodulen</strong> - Schulungen,
                 Unterweisungen, Nachweise, die jeder Agent durchlaufen soll. Jedes Modul wird einzeln
                 abgehakt, mit Datum und dem Namen dessen, der es abgenommen hat.</p>
-                <p>Abhaken dürfen die <strong>Führung</strong> und die <strong>Administration Division</strong>.
+                <p>Abhaken dürfen die <strong>Administration Division</strong> und das <strong>Board</strong>.
                 Das Kennzeichen setzt keinen Führungsrang voraus - ein Special Agent mit diesem Kennzeichen darf
                 es also auch.
                 Wer ein Modul irrtümlich abgehakt hat, kann den Haken wieder entfernen; der Vorgang steht im
@@ -267,7 +270,7 @@ internal static class PersonnelChapter
                 <p>In der Personalakte, Reiter <em>Module</em>, zeigt eine <strong>Ampel</strong>, wie es steht:
                 grün, solange die erledigten Pflichtmodule mit der verstrichenen Zeit Schritt halten, gelb, wenn
                 der Agent hinterherhängt, rot, wenn die Probezeit vorbei ist und noch Module offen sind.
-                Pate und Frist ändern die Führung und die Administration Division.</p>
+                Pate und Frist ändern die Administration Division und das Board.</p>
                 <p>Drei Tage vor dem Ende und noch einmal am Ende erinnert die Glocke den Paten, die Section
                 Chiefs und Deputy Section Chiefs der Division und das Board. Abschließen darf nur die Führung:
                 <em>Bestanden</em> oder
@@ -304,7 +307,7 @@ internal static class PersonnelChapter
                 bestanden hast - nicht, welche Frage falsch war. Das Ergebnis steht als Vermerk in deiner
                 Personalakte. Ist mit dem Test ein <strong>Ausbildungsmodul</strong> verknüpft, wird es beim
                 Bestehen automatisch abgehakt.</p>
-                <p>Administration Division und Führung weisen Tests einzelnen Agenten oder einer Gruppe zu (HRT,
+                <p>Administration Division und Board weisen Tests einzelnen Agenten oder einer Gruppe zu (HRT,
                 Administration Division, eine Taskforce oder ab einem Dienstgrad). Wer den Test schon offen hat, wird übersprungen. Nach einem nicht
                 bestandenen Test kannst du ihn <em>erneut zuweisen</em>; der alte Versuch bleibt sichtbar.
                 Den Katalog teilen sich interne Tests und Eignungstests - die <em>Verwendung</em> am Test legt
@@ -329,7 +332,8 @@ internal static class PersonnelChapter
                 """
                 <p>Unter <em>Agenten-Verwaltung</em> werden neue Konten freigegeben. Ein frisch angemeldetes
                 Konto steht auf <strong>ausstehend</strong> und sieht nichts, bis jemand es freigibt und dabei
-                Dienstgrad und Division setzt. Ab Special Agent fragt die Seite dabei auch nach dem Department.</p>
+                Dienstgrad und Division setzt. Geben die Administration Division oder das Board frei, fragt die
+                Seite von Special Agent bis Special Agent in Charge auch nach dem Department; sonst bleibt es offen.</p>
                 <p>Wer freigeben darf, hängt vom Dienstgrad ab: das Board und Admins geben jeden Dienstgrad in
                 jede Division frei, ein Section Chief oder Deputy Section Chief nur in die eigene Division und
                 nur unterhalb von Deputy Section Chief.</p>
@@ -337,14 +341,15 @@ internal static class PersonnelChapter
                 <strong>Kennzeichen</strong> vergeben; in der Liste heißt die Spalte der Division noch
                 <em>Abteilung</em>. Die Division - ID oder HRT - ändern bei einem bestehenden Agenten nur das
                 Board und Admins; das Board selbst ergibt sich aus dem Dienstgrad. Das Department - DOA, GIU oder
-                CIU - setzen auch die Führung und die Administration Division, in der Spalte <em>Department</em>.
+                CIU - setzen die Administration Division und das Board, in der Spalte <em>Department</em>.
                 Der Filter <em>Nur Department offen</em> zeigt, wer noch keines hat. Kennzeichen sind Admin, die
                 Administration Division und die Nur-Lese-Aufsicht. Sie sind keine Dienstgrade - ein Deputy
                 Director muss nicht in der Administration Division sein, und ein Special Agent kann es sein.</p>
                 <p>Für das <strong>HRT</strong> und ein <strong>Department</strong> gilt dabei eine Schwelle: beides
                 lässt sich erst ab dem Dienstgrad <strong>Special Agent</strong> setzen. Bei einem Trainee ist die
                 Auswahl deshalb gesperrt. Wird jemand unter diese Schwelle herabgestuft, wechselt er aus dem HRT in
-                die ID und verliert sein Department; das kommt ins Protokoll. Die
+                die ID und verliert sein Department; das kommt ins Protokoll. Ebenso endet das Department mit dem
+                Aufstieg zum Deputy Section Chief: die Führung ist für alle Departments zuständig und hat keines. Die
                 <strong>Administration Division</strong> steht dagegen jedem Dienstgrad offen, auch dem Trainee, und
                 bleibt bei einer Herabstufung erhalten.</p>
                 <p>Die Divisions haben <strong>Platzgrenzen</strong>: Board 4, ID 27, HRT 9. Die Departments haben
@@ -379,13 +384,13 @@ internal static class PersonnelChapter
                 <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
                 im Formular den Einladungslink, den Admins unter <em>Einstellungen → Discord-Direktnachrichten</em>
                 pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>
-                <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und der Führung. Es gibt einen
+                <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und dem Board. Es gibt einen
                 Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt -
                 die Anschreiben sind so gebaut, dass der Name automatisch geschwärzt wird.</p>
                 <p>Oben auf der Bewerbung zeigt eine Leiste, in welcher Stufe sie steht. Darunter steht der
                 <strong>nächste Schritt</strong> mit den passenden Knöpfen, der Notiz und <em>Ablehnen</em> oder
                 <em>Schließen</em>. Rechts liegen die Nachrichten in zwei Reitern: <em>Bewerber</em> für den
-                Schriftwechsel und <em>Intern</em> für Administration Division und Führung.</p>
+                Schriftwechsel und <em>Intern</em> für Administration Division und Board.</p>
                 <p>Der Bewerber sieht außerdem einen <strong>vergröberten Status</strong>: Test und
                 Vorstellungsgespräch erscheinen ihm als eine Stufe. Sonst wüsste er nach dem Weiterrücken,
                 dass er den Test bestanden hat, bevor die Entscheidung gefallen ist.</p>
@@ -609,7 +614,7 @@ internal static class PersonnelChapter
                 zurückgenommen und trägt die Nummer inzwischen jemand anderes, wählt der Zurückgekehrte eine neue.</p>
                 <p>Kommt jemand zurück, meldet er sich mit demselben Discord-Konto an und findet seine
                 Personalakte vor. Eine Kündigung sperrt nicht für neue Bewerbungen, eine Wiedereinstellung bleibt
-                also möglich. Soll jemand nie wieder eingestellt werden, setzt die Führung im Bewerbungswesen von Hand
+                also möglich. Soll jemand nie wieder eingestellt werden, setzen die Administration Division oder das Board im Bewerbungswesen von Hand
                 eine Sperre.</p>
                 """,
                 Steps:

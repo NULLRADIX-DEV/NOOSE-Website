@@ -479,16 +479,11 @@ public static class Permission
         }
     }
 
-    /// <summary>Require HRB or leadership AND the right to write: the handbook, and ticking off a module.</summary>
+    /// <summary>Require HRB or leadership AND the right to write: the handbook and evaluations.</summary>
     /// <remarks>
-    /// The write variant of <see cref="RequireHrbOrLeadership"/>, which gates access to the recruiting desk and
-    /// deliberately says nothing about writing. Here the write check stands first: the flag alone lets the read-only
-    /// supervision and the demo principal through — the demo principal carries HRB and Director — and they would then
-    /// get as far as validating a slug before the ReadOnlyBarrierInterceptor refuses the save.
-    /// <para>
-    /// One predicate for the handbook and for ticking off a training module, because it is one question: who looks
-    /// after new agents. HRB is rank-independent, so this admits a Trainee carrying the flag, on purpose.
-    /// </para>
+    /// The write check stands first: the flag alone lets the read-only supervision and the demo principal through —
+    /// the demo principal carries HRB and Director — and they would then get as far as validating a slug before the
+    /// ReadOnlyBarrierInterceptor refuses the save.
     /// </remarks>
     public static void RequireHrbOrLeadershipWrite(ClaimsPrincipal actor)
     {
@@ -498,6 +493,27 @@ public static class Permission
                 "Diese Aktion ist der Administration Division und der Führung vorbehalten.");
         }
     }
+
+    /// <summary>Require access to recruiting, tests and onboarding, see <c>MayStaffing</c>.</summary>
+    public static void RequireStaffing(ClaimsPrincipal actor)
+    {
+        if (!actor.MayStaffing())
+        {
+            throw new UnauthorizedAccessException(StaffingDenied);
+        }
+    }
+
+    /// <summary>Require the write half of <see cref="RequireStaffing"/>, also for assigning departments.</summary>
+    public static void RequireStaffingWrite(ClaimsPrincipal actor)
+    {
+        if (!actor.MayStaffingWrite())
+        {
+            throw new UnauthorizedAccessException(StaffingDenied);
+        }
+    }
+
+    /// <summary>Message of the staffing guards.</summary>
+    public const string StaffingDenied = "Diese Aktion ist der Administration Division und dem Board vorbehalten.";
 
     /// <summary>Require read access to the Administration workspace.</summary>
     public static void RequirePersonnelRead(ClaimsPrincipal actor)
@@ -788,7 +804,7 @@ public static class Permission
         }
     }
 
-    /// <summary>Require recruiting management access (HRB or leadership).</summary>
+    /// <summary>Require HRB or leadership, used by the career requirements.</summary>
     public static void RequireHrbOrLeadership(ClaimsPrincipal actor)
     {
         if (!actor.IsHrbOrLeadership())
@@ -800,32 +816,30 @@ public static class Permission
 
     /// <summary>Require the right to change a running test attempt (extend, reset).</summary>
     /// <remarks>
-    /// The write check stands before the rank one: RequireHrbOrLeadership alone lets the read-only supervision
+    /// The write check matters: RequireStaffing alone lets the read-only supervision
     /// and the demo principal through — the demo principal carries HRB and Director — and these paths write via
     /// ExecuteUpdateAsync, which the ReadOnlyBarrierInterceptor never sees. One call, because every member of
     /// IBewerbungTestService may carry exactly one guard.
     /// </remarks>
     public static void RequireTestAttemptWrite(ClaimsPrincipal actor)
     {
-        if (!actor.MayWrite() || !actor.IsHrbOrLeadership())
+        if (!actor.MayStaffingWrite())
         {
-            throw new UnauthorizedAccessException(
-                "Diese Aktion ist der Administration Division und der Führung vorbehalten.");
+            throw new UnauthorizedAccessException(StaffingDenied);
         }
     }
 
     /// <summary>Require the right to decide an application (accept, reject, close, security verdict).</summary>
     /// <remarks>
-    /// The write check stands before the rank one: RequireHrbOrLeadership alone lets the read-only supervision
+    /// The write check matters: RequireStaffing alone lets the read-only supervision
     /// and the demo principal through — the demo principal carries HRB and Director — and such a decision then
     /// imposes the recruitment ban as a follow-up write, which fails on its own and leaves a rejection unbanned.
     /// </remarks>
     public static void RequireRecruitingDecision(ClaimsPrincipal actor)
     {
-        if (!actor.MayWrite() || !actor.IsHrbOrLeadership())
+        if (!actor.MayStaffingWrite())
         {
-            throw new UnauthorizedAccessException(
-                "Diese Aktion ist der Administration Division und der Führung vorbehalten.");
+            throw new UnauthorizedAccessException(StaffingDenied);
         }
     }
 

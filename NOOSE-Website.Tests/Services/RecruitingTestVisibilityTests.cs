@@ -23,7 +23,7 @@ public class RecruitingTestVisibilityTests
         "sein — das Testurteil nicht.\n" +
         "Diese Symbole tragen das Urteil oder den Schlüssel. Auf der Bewerber-Oberfläche stehen sie " +
         "baulich nicht zur Verfügung: TestView/TestQuestionView/TestOptionView können sie nicht liefern, " +
-        "TestEvaluation entsteht nur hinter Permission.RequireHrbOrLeadership.\n" +
+        "TestEvaluation entsteht nur hinter Permission.RequireStaffing.\n" +
         "Willst du dem Bewerber etwas Neues zeigen, projiziere es durch ein eigenes, geschwärztes DTO — " +
         "binde nicht die Rohentität und nicht BewerbungssperreInfo.Reason.\n" +
         "Betrifft es BewerbungMessagePanel (mit der HRB-Seite geteilt): Komponente aufteilen, nicht diese " +
@@ -348,8 +348,8 @@ public class RecruitingTestVisibilityTests
                 : attemptWriteMembers.Contains(name, StringComparer.Ordinal)
                     ? "Permission.RequireTestAttemptWrite("
                     : catalogWriteMembers.Contains(name, StringComparer.Ordinal)
-                        ? "Permission.RequireHrbOrLeadershipWrite("
-                        : "Permission.RequireHrbOrLeadership(";
+                        ? "Permission.RequireStaffingWrite("
+                        : "Permission.RequireStaffing(";
 
             var regions = new List<string>();
             for (var i = 0; i < starts.Length - 1; i++)

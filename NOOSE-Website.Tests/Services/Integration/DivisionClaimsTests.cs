@@ -205,8 +205,8 @@ public class DivisionClaimsTests
     public void GetDepartment_NoClaimReadsAsNull()
         => Assert.Null(new ClaimsPrincipal(new ClaimsIdentity("test")).GetDepartment());
 
-    /// <summary>The demo visitor is a Director with a department.</summary>
+    /// <summary>The demo visitor is a Director, and leadership holds no department.</summary>
     [Fact]
-    public void DemoPrincipal_CarriesTheCriminalInvestigationUnit()
-        => Assert.Equal(Department.Ciu, DemoIdentity.BuildPrincipal().GetDepartment());
+    public void DemoPrincipal_HoldsNoDepartment()
+        => Assert.Null(DemoIdentity.BuildPrincipal().GetDepartment());
 }

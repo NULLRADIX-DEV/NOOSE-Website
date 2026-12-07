@@ -35,7 +35,7 @@
                     <MudTd><MudLink Href="@($"/personal/{r.Id}")">@r.Codename</MudLink></MudTd>
                     <MudTd>@RankDisplay.Name(r.Rank, r.Division)</MudTd>
                     <MudTd>
-                        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="write">
+                        <AuthorizeView Policy="@Policies.StaffingWrite" Context="write">
                             <Authorized>
                                 <DepartmentSelect Value="null" ValueChanged="@(d => DepartmentSet(r, d))" Dense="true"
                                                   UseShortName="true" Label="Wählen" Style="min-width:110px;" />

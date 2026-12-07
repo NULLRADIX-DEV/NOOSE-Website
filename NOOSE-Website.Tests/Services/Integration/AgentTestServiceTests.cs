@@ -142,7 +142,7 @@ public sealed class AgentTestServiceTests
     }
 
     [Fact]
-    public async Task Assign_needs_write_access_and_hrb_or_leadership()
+    public async Task Assign_needs_write_access_and_the_administration()
     {
         using var ctx = new SqliteTestContext();
         SeedAgents(ctx);
@@ -153,6 +153,8 @@ public sealed class AgentTestServiceTests
         ClaimsPrincipal[] refused =
         [
             ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build(),
+            // lead without HRB
+            ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build(),
             // the demo principal carries HRB and Director, the read-only supervision reads everything
             ClaimsPrincipalBuilder.Agent("demo").WithRank(Rank.Director).AsHrb().AsDemo().Build(),
             ClaimsPrincipalBuilder.Agent("tl").WithRank(Rank.Director).AsHrb().AsTeamLead().Build(),
@@ -635,6 +637,28 @@ public sealed class AgentTestServiceTests
         await notifications.Received(1).NotifyManyAsync(
             Arg.Is<IReadOnlyCollection<string>>(ids => ids.SequenceEqual(new[] { "hrb2" })), NotificationType.TestSubmitted,
             Arg.Any<string>(), $"/tests/korrektur/{id}", Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A lead without the flag is no grader, a Board assigner is.</summary>
+    [Theory]
+    [InlineData("sc", new[] { "hrb1" })]
+    [InlineData("dsc", new[] { "hrb1" })]
+    [InlineData("ad", new[] { "ad" })]
+    public async Task Grader_recipients_skip_leads_without_the_administration_flag(string assignedBy, string[] expected)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        await using var db = ctx.NewContext();
+        db.Users.AddRange(
+            Seed.Agent("sc", Rank.SectionChief),
+            Seed.Agent("dsc", Rank.DeputySectionChief),
+            Seed.Agent("ad", Rank.AssistantDirector));
+        await db.SaveChangesAsync();
+
+        var graders = await AgentTestService.GraderRecipientsAsync(db,
+            new AgentTestAssignment { AgentId = "a1", TestId = "t1", AssignedById = assignedBy }, CancellationToken.None);
+
+        Assert.Equal(expected, graders);
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 @page "/bewerbungs-tests/{Id}"
-@attribute [Authorize(Policy = Policies.HrbOrLeadership)]
+@attribute [Authorize(Policy = Policies.Staffing)]
 @inject IBewerbungTestService TestService
 @inject ITrainingModuleService TrainingModules
 @inject IDialogService DialogService
@@ -235,8 +235,8 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        // mirrors RequireHrbOrLeadershipWrite
-        _canWrite = _user.MayWrite() && _user.IsHrbOrLeadership();
+        // mirrors RequireStaffingWrite
+        _canWrite = _user.MayStaffingWrite();
         _modules = await TrainingModules.GetAllAsync();
     }
 
