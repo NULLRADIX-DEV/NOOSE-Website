@@ -135,11 +135,13 @@ export async function reconcile(dotnet, ownerTag, publicKey) {
     let sub = null;
     try { sub = await current(); } catch (e) { /* ignore */ }
     if (!sub) { return; }
+    let replaced = null;
     if (publicKey && !sameKey(sub, publicKey)) {
+        replaced = await hash(sub.endpoint);
         sub = await renew(sub, ownerTag, publicKey);
         if (!sub) { return; }
     }
-    const result = await dotnet.invokeMethodAsync('Reconcile', input(sub), localStorage.getItem(OWNER) === ownerTag);
+    const result = await dotnet.invokeMethodAsync('Reconcile', input(sub), localStorage.getItem(OWNER) === ownerTag, replaced);
     if (result === 'Dropped') {
         localStorage.removeItem(OWNER);
         clearCookie();

@@ -60,8 +60,9 @@ public interface IWebPushService
     /// <summary>False when the last test is less than a minute old.</summary>
     Task<bool> SendTestAsync(ClaimsPrincipal actor, string deviceId, CancellationToken cancellationToken = default);
 
+    /// <summary>Checks this browser's subscription; <paramref name="replacedHash"/> is the endpoint a key change retired.</summary>
     Task<PushReconcileResult> ReconcileAsync(ClaimsPrincipal actor, PushSubscriptionInput input, bool ownedHere,
-        CancellationToken cancellationToken = default);
+        string? replacedHash = null, CancellationToken cancellationToken = default);
 
     /// <summary>Drops the signed-out device, only if it is this account's.</summary>
     Task RemoveOnSignOutAsync(string? agentId, string? endpointHash, CancellationToken cancellationToken = default);
@@ -200,14 +201,20 @@ public sealed class WebPushService(
     }
 
     public async Task<PushReconcileResult> ReconcileAsync(ClaimsPrincipal actor, PushSubscriptionInput input, bool ownedHere,
-        CancellationToken cancellationToken = default)
+        string? replacedHash = null, CancellationToken cancellationToken = default)
     {
         var agentId = actor.GetAgentId() ?? string.Empty;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (PushRules.IsHash(replacedHash) && agentId.Length > 0)
+        {
+            // retired by key change
+            await db.PushDevices.Where(d => d.EndpointHash == replacedHash && d.AgentId == agentId)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
         if (!IsValid(input))
         {
             return PushReconcileResult.Dropped;
         }
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var hash = PushRules.Hash(input.Endpoint);
         var row = await db.PushDevices.FirstOrDefaultAsync(d => d.EndpointHash == hash, cancellationToken);
         if (row is not null && row.AgentId != agentId)
@@ -289,7 +296,17 @@ public sealed class WebPushService(
                 continue;
             }
             var target = new WebPushTarget(device.Endpoint, device.P256dh, device.Auth);
-            var result = await SendOnceAsync(target, Payload(job), job, cancellationToken);
+            WebPushResult result;
+            try
+            {
+                result = await SendOnceAsync(target, Payload(job), job, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // others still go
+                logger.LogWarning("Push for agent {AgentId} failed ({Error}).", job.AgentId, ex.GetType().Name);
+                continue;
+            }
             if (result.StatusCode == (int)HttpStatusCode.RequestEntityTooLarge)
             {
                 result = await SendOnceAsync(target, Payload(job, PushRules.Body(job.Body[..Math.Min(job.Body.Length, 80)])),

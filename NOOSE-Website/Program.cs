@@ -459,10 +459,11 @@ builder.Services.AddHostedService<DiscordDmWorker>();
 // phone pushes; unset keys hide them
 builder.Services.Configure<NOOSE_Website.Services.WebPush.WebPushOptions>(
     builder.Configuration.GetSection(NOOSE_Website.Services.WebPush.WebPushOptions.Section));
-// no redirects, no cookies
+// endpoint is the secret
 builder.Services.AddHttpClient(NOOSE_Website.Services.WebPush.WebPushSender.ClientName,
         client => client.Timeout = NOOSE_Website.Services.WebPush.WebPushService.SendTimeout)
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .RemoveAllLoggers();
 builder.Services.AddSingleton<NOOSE_Website.Services.WebPush.IWebPushQueue, NOOSE_Website.Services.WebPush.WebPushQueue>();
 builder.Services.AddSingleton<NOOSE_Website.Services.WebPush.IWebPushSender, NOOSE_Website.Services.WebPush.WebPushSender>();
 builder.Services.AddScoped<NOOSE_Website.Services.WebPush.IWebPushService, NOOSE_Website.Services.WebPush.WebPushService>();

@@ -21,9 +21,15 @@ public class WebPushServiceTests
 
         public List<(string Endpoint, string Payload, WebPushUrgency Urgency)> Sent { get; } = [];
 
+        public HashSet<string> Broken { get; } = [];
+
         public Task<WebPushResult> SendAsync(WebPushTarget target, string payload, WebPushUrgency urgency,
             TimeSpan timeToLive, CancellationToken cancellationToken)
         {
+            if (Broken.Contains(target.Endpoint))
+            {
+                throw new System.Security.Cryptography.CryptographicException("kaputter Schlüssel");
+            }
             Sent.Add((target.Endpoint, payload, urgency));
             return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : new WebPushResult(201));
         }
@@ -165,6 +171,46 @@ public class WebPushServiceTests
         Assert.Equal(expected, result);
         using var db = ctx.NewContext();
         Assert.Equal(rows, db.PushDevices.Count());
+    }
+
+    [Fact]
+    public async Task A_key_change_retires_the_old_endpoint_of_this_account_only()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a1");
+        SeedAgent(ctx, "a2");
+        SeedDevice(ctx, "a1", "https://fcm.googleapis.com/fcm/send/alt");
+        SeedDevice(ctx, "a2", "https://fcm.googleapis.com/fcm/send/fremd");
+
+        var result = await NewService(ctx).ReconcileAsync(ClaimsPrincipalBuilder.Agent("a1"),
+            Input("https://fcm.googleapis.com/fcm/send/neu"), ownedHere: true,
+            replacedHash: PushRules.Hash("https://fcm.googleapis.com/fcm/send/alt"));
+        await NewService(ctx).ReconcileAsync(ClaimsPrincipalBuilder.Agent("a1"),
+            Input("https://fcm.googleapis.com/fcm/send/neu"), ownedHere: true,
+            replacedHash: PushRules.Hash("https://fcm.googleapis.com/fcm/send/fremd"));
+
+        Assert.Equal(PushReconcileResult.Registered, result);
+        using var db = ctx.NewContext();
+        Assert.Equal(["https://fcm.googleapis.com/fcm/send/fremd", "https://fcm.googleapis.com/fcm/send/neu"],
+            db.PushDevices.Select(d => d.Endpoint).OrderBy(e => e).ToList());
+    }
+
+    [Fact]
+    public async Task A_broken_device_never_stops_the_others()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "a1");
+        SeedDevice(ctx, "a1", "https://fcm.googleapis.com/fcm/send/kaputt");
+        SeedDevice(ctx, "a1", "https://fcm.googleapis.com/fcm/send/heil");
+        var sender = new FakeSender();
+        sender.Broken.Add("https://fcm.googleapis.com/fcm/send/kaputt");
+
+        await NewService(ctx, sender).DeliverAsync(PushRules.ForBell("a1", NotificationType.Mention, "Neue Nachricht", "/chat/1"));
+
+        Assert.Equal(["https://fcm.googleapis.com/fcm/send/heil"], sender.Sent.Select(s => s.Endpoint).ToList());
+        using var db = ctx.NewContext();
+        Assert.NotNull(db.PushDevices.Single(d => d.Endpoint.EndsWith("heil")).LastDeliveredAt);
+        Assert.Equal(2, db.PushDevices.Count());
     }
 
     [Fact]

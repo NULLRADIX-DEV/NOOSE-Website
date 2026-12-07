@@ -18,7 +18,7 @@ public enum WebPushUrgency
 /// <summary>One push to every device of one account; the text is already final.</summary>
 public sealed record WebPushJob(
     string AgentId, string Title, string Body, string? Href, string Tag, WebPushUrgency Urgency, TimeSpan TimeToLive,
-    bool Renotify = false)
+    bool Renotify = true)
 {
     // keeps text out
     public override string ToString() => $"WebPushJob {{ AgentId = {AgentId} }}";

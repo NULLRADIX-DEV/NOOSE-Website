@@ -29,6 +29,8 @@ public class ReadOnlyBarrierInterceptor(ICurrentUserService currentUserService) 
         typeof(AuditLog),
         typeof(AccessLog),
         typeof(Notification),
+        // own phone only
+        typeof(PushDevice),
     ];
 
     // Agency content a partner may author; create only — modify/delete of existing rows stays blocked. The
