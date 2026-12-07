@@ -4534,7 +4534,7 @@ button.noose-zeile {
 
 /* Building blocks for the page migrations (Tasks 12 to 16). Add the class in the markup; nothing here applies from
    960px up, so a page that takes one on keeps its desktop look. One line per class:
-   noose-kachel              StatTile paper (StatTile sets it): denser below 600px; wrap tiles in MudItem xs="6" sm="6" md="3"
+   noose-kachel              StatTile paper (StatTile sets it): one line below 600px; wrap tiles in MudItem xs="6" sm="6" md="3"
    noose-kachel-kopf         StatTile icon and label row (StatTile sets it): label may wrap below 600px
    noose-kachel-wert         StatTile number (StatTile sets it): h5 size below 600px
    record-rail-anker         RecordSectionRail sets it: the spot a section switch scrolls to below 960px
@@ -4695,25 +4695,41 @@ button.noose-zeile {
         top: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 8);
     }
 
+    /* one line per tile: icon and label on the left, the number on the right (about 44px instead of 78px) */
     .mud-paper.noose-kachel {
-        padding: 12px !important;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px !important;
     }
 
     .noose-kachel .noose-kachel-kopf {
-        gap: 4px;
+        flex: 1 1 auto;
+        gap: 6px;
         min-width: 0;
     }
 
+    .noose-kachel .noose-kachel-kopf .mud-icon-root {
+        font-size: 1.25rem;
+    }
+
+    /* a long word is hyphenated (the page is lang="de") rather than cut anywhere */
     .noose-kachel .noose-kachel-kopf .mud-typography-overline {
         min-width: 0;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
+        line-height: 1.3;
+        letter-spacing: .02em;
+        overflow-wrap: break-word;
+        -webkit-hyphens: auto;
+        hyphens: auto;
     }
 
     .noose-kachel .noose-kachel-wert {
-        margin-top: 4px !important;
+        flex: none;
+        margin-top: 0 !important;
         font-size: var(--mud-typography-h5-size);
-        line-height: var(--mud-typography-h5-lineheight);
+        font-weight: 600;
+        line-height: 1.2;
     }
 
     /* every dialog fits the screen with 8px to spare; MudBlazor fullscreen dialogs and the palette keep their own */
@@ -4926,6 +4942,17 @@ button.noose-zeile {
         gap: 14px;
     }
 
+    /* the picture as on a record head below 960px, beats the avatar's inline 96px */
+    .noose-profilkopf-bild .mud-avatar {
+        width: 64px !important;
+        height: 64px !important;
+        font-size: 1.5rem !important;
+    }
+
+    .noose-profilkopf-name {
+        font-size: 1.25rem;
+    }
+
     .noose-profilkopf-aktionen {
         grid-column: 1 / -1;
         flex-direction: row;
@@ -4969,12 +4996,31 @@ button.noose-zeile {
     }
 }
 
+/* below 960px the actions sit beside "Details" */
 @media screen and (max-width: 959.98px) {
     .noose-aktenkopf {
-        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr) auto;
         column-gap: 14px;
         row-gap: 12px;
         padding: 14px 16px;
+    }
+
+    .noose-aktenkopf-text {
+        grid-column: 2 / -1;
+    }
+
+    .noose-aktenkopf-unten {
+        order: 1;
+    }
+
+    .noose-aktenkopf-mehr {
+        order: 2;
+        grid-column: 1 / 3;
+        align-self: center;
+    }
+
+    .noose-aktenkopf-fuss {
+        order: 4;
     }
 
     .noose-aktenkopf-bild {
@@ -4997,7 +5043,9 @@ button.noose-zeile {
     }
 
     .noose-aktenkopf-aktionen {
-        grid-column: 1 / -1;
+        order: 3;
+        grid-column: 3;
+        align-self: center;
         justify-content: flex-end;
         max-width: none;
     }
@@ -5013,9 +5061,99 @@ button.noose-zeile {
 }
 
 @media screen and (max-width: 599.98px) {
+    /* a count reads "3 Aliase" on one line */
     .noose-aktenkopf-zahlen > div {
         flex: 1 1 0;
+        flex-direction: row-reverse;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        column-gap: 4px;
         min-width: 0;
-        padding: 6px 8px;
+        padding: 4px 6px;
+    }
+
+    .noose-aktenkopf-zahlen dd {
+        font-size: 1rem;
+    }
+}
+
+/* Denser phone view: more of every page on the first screen without hiding anything.
+   noose-pfad          NavBreadcrumbs row: smaller line, less room below
+   noose-kopf-text     explanatory line under a page title (PageHeader sets it): smaller type, less room below
+   noose-layout-hinweis  notice above every page (read-only, demo, banner; MainLayout sets it): smaller type
+   noose-kalender-titel / noose-kalender-ansicht  Kalender title block and its phone-only view select */
+@media screen and (max-width: 599.98px) {
+    .noose-pfad {
+        margin-bottom: 4px !important;
+    }
+
+    .noose-pfad .mud-breadcrumbs {
+        font-size: .8125rem;
+        line-height: 1.5;
+    }
+
+    .noose-pfad .mud-breadcrumb-separator {
+        padding-inline: 4px;
+    }
+
+    .noose-kopf-text {
+        font-size: .8125rem !important;
+        line-height: 1.4 !important;
+    }
+
+    .noose-kopf-text.mb-6 {
+        margin-bottom: 12px !important;
+    }
+
+    /* Kalender: the title takes its own line, the view select shares the next one with "Neuer Termin" and ⋮ */
+    .noose-kalender-titel {
+        flex: 1 0 100%;
+    }
+
+    .noose-kalender-ansicht {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    /* the MudSpacer after it would take half of the free room */
+    .noose-kalender-ansicht ~ .flex-grow-1 {
+        flex-grow: 0 !important;
+    }
+
+    .mud-alert.noose-layout-hinweis {
+        margin-bottom: 8px !important;
+    }
+
+    .noose-layout-hinweis .mud-alert-message {
+        font-size: .8125rem;
+        line-height: 1.4;
+    }
+
+    .noose-layout-hinweis .mud-alert-icon .mud-icon-root {
+        font-size: 1.125rem;
+    }
+
+    /* onboarding card on the dashboard: tighter steps */
+    .noose-einarbeitung {
+        gap: 10px;
+    }
+
+    .noose-schritte {
+        gap: 6px;
+    }
+
+    .noose-schritt {
+        gap: 8px;
+        padding: 6px 10px;
+    }
+
+    /* list cells: 8px instead of 16px around the text, so a row is one line taller on screen less often */
+    .mud-main-content .mud-table-root .mud-table-cell {
+        padding: 8px;
+    }
+
+    .mud-main-content .mud-table-root .mud-table-cell:first-child {
+        padding-inline-start: 12px;
     }
 }
