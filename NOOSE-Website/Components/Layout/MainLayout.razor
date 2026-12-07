@@ -98,7 +98,7 @@
                             </AuthorizeView>
                             <MudDivider />
                             <MudMenuItem Icon="@Icons.Material.Filled.Tune" OnClick="CustomizeNavAsync">Navigation anpassen</MudMenuItem>
-                            <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); }">
+                            <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
                                 <AntiforgeryToken />
                                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit"
                                            FullWidth="true" StartIcon="@Icons.Material.Filled.Logout"
@@ -223,6 +223,7 @@
             <RecentsTracker />
             <PresenceStamp />
             <UsageStamp />
+            <PushReconcile />
         </Authorized>
     </AuthorizeView>
 </MudLayout>

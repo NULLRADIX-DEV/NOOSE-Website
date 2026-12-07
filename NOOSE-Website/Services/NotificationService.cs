@@ -7,16 +7,19 @@ using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Notifications;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Notifications;
+using NOOSE_Website.Services.Discord.Bot;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="INotificationService" />
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
-    IDiscordDmService directMessages, IDiscordDmQueue directQueue)
+    IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes)
     : INotificationService
 {
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
@@ -35,7 +38,7 @@ public class NotificationService(
 
         broadcaster.Report(recipientId);
         // direct message only
-        await DirectOnlyAsync(db, type, href, [recipientId], cancellationToken);
+        await DirectOnlyAsync(db, type, title, href, [recipientId], cancellationToken);
     }
 
     public async Task NotifyOnceAsync(string? recipientId, NotificationType type, string title, string? href,
@@ -59,7 +62,7 @@ public class NotificationService(
         // fold already announced
         if (!folded)
         {
-            await DirectOnlyAsync(db, type, href, [recipientId], cancellationToken);
+            await DirectOnlyAsync(db, type, title, href, [recipientId], cancellationToken);
         }
     }
 
@@ -263,7 +266,7 @@ public class NotificationService(
         }
 
         // one channel post per mention event; pings the mentioned recipients directly
-        await PushAsync(db, NotificationType.Mention, href, notified, headline: null, cancellationToken);
+        await PushAsync(db, NotificationType.Mention, href, notified, headline: null, title, cancellationToken);
     }
 
     public Task NotifyManyAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
@@ -304,11 +307,11 @@ public class NotificationService(
         // the in-app title is forwarded as an optional headline (used only for header-eligible categories when enabled)
         if (toChannel)
         {
-            await PushAsync(db, type, href, targets, title, cancellationToken);
+            await PushAsync(db, type, href, targets, title, title, cancellationToken);
         }
         else
         {
-            await DirectOnlyAsync(db, type, href, targets, cancellationToken);
+            await DirectOnlyAsync(db, type, title, href, targets, cancellationToken);
         }
     }
 
@@ -349,14 +352,15 @@ public class NotificationService(
         // a fold is a refresh of something already announced; only a genuinely new notice reaches the channel
         if (fresh.Count > 0)
         {
-            await PushAsync(db, type, href, fresh, title, cancellationToken);
+            await PushAsync(db, type, href, fresh, title, title, cancellationToken);
         }
     }
 
-    /// <summary>Channel post plus pings for who wants them now, as DM or in the channel.</summary>
+    /// <summary>Channel post plus pings for who wants them now, as DM or in the channel, and as phone push.</summary>
     /// <remarks>Without <paramref name="toChannel"/> only DMs go out, never a channel.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
-        IReadOnlyCollection<string> recipientIds, string? headline, CancellationToken cancellationToken, bool toChannel = true)
+        IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
+        bool toChannel = true)
     {
         var personalChannel = toChannel && DiscordPings.HasChannel(type);
         // role, fixed categories
@@ -366,6 +370,11 @@ public class NotificationService(
         }
         if (!DiscordPings.IsChoosable(type))
         {
+            // alarm, nudge: always
+            if (toChannel && DiscordRouting.PingsRecipients(type))
+            {
+                await QueuePushAsync(db, type, bellTitle, href, recipientIds, cancellationToken);
+            }
             return;
         }
 
@@ -374,6 +383,8 @@ public class NotificationService(
         {
             return;
         }
+        // independent of Discord
+        await QueuePushAsync(db, type, bellTitle, href, instant, cancellationToken);
 
         IReadOnlyCollection<string> queued = [];
         if (await directMessages.PersonalActiveAsync(cancellationToken))
@@ -391,13 +402,51 @@ public class NotificationService(
         }
     }
 
+    /// <summary>Phone pushes for these recipients; best effort, a caller's write never fails on them.</summary>
+    private async Task QueuePushAsync(AppDbContext db, NotificationType type, string bellTitle, string? href,
+        IReadOnlyCollection<string> recipientIds, CancellationToken cancellationToken)
+    {
+        if (!pushes.Configured || recipientIds.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            var alarmTtl = type == NotificationType.EmergencyAlarm
+                ? PushRules.AlarmTimeToLive(await AlarmExpiryAsync(db, href, cancellationToken), DateTime.UtcNow)
+                : (TimeSpan?)null;
+            foreach (var id in recipientIds.Distinct())
+            {
+                pushes.Enqueue(alarmTtl is { } ttl
+                    ? PushRules.ForAlarm(id, bellTitle, href, ttl)
+                    : PushRules.ForBell(id, type, bellTitle, href));
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            /* best effort */
+        }
+    }
+
+    private static async Task<DateTime?> AlarmExpiryAsync(AppDbContext db, string? href, CancellationToken cancellationToken)
+    {
+        if (NotificationCards.RecordId(NotificationType.EmergencyAlarm, href) is not { } alarmId)
+        {
+            return null;
+        }
+        return await db.EmergencyAlarms.AsNoTracking()
+            .Where(a => a.Id == alarmId)
+            .Select(a => (DateTime?)a.Expiry)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     /// <summary>DMs only and best effort; the caller's write must not fail on Discord.</summary>
-    private async Task DirectOnlyAsync(AppDbContext db, NotificationType type, string? href,
+    private async Task DirectOnlyAsync(AppDbContext db, NotificationType type, string bellTitle, string? href,
         IReadOnlyCollection<string> recipientIds, CancellationToken cancellationToken)
     {
         try
         {
-            await PushAsync(db, type, href, recipientIds, headline: null, cancellationToken, toChannel: false);
+            await PushAsync(db, type, href, recipientIds, headline: null, bellTitle, cancellationToken, toChannel: false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

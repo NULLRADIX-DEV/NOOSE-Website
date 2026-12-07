@@ -9017,6 +9017,62 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("Benachrichtigungen");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Notifications.PushDevice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("Geraet");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("Endpunkt");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("EndpunktHash");
+
+                    b.Property<DateTime?>("LastDeliveredAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ZuletztZugestelltAm");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentId");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.ToTable("PushAbos");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Operations.EmergencyAlarm", b =>
                 {
                     b.Property<string>("Id")
@@ -16411,6 +16467,15 @@ namespace NOOSE_Website.Data.Migrations
                     b.Navigation("Agent");
 
                     b.Navigation("Meeting");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Notifications.PushDevice", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Operations.EmergencyAlarm", b =>

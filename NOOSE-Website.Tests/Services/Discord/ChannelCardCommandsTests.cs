@@ -11,6 +11,7 @@ using NOOSE_Website.Services;
 using NOOSE_Website.Services.Discord.Bot;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Discord;
 
@@ -246,7 +247,7 @@ public sealed class ChannelCardCommandsTests
             var records = new BotRecords(Substitute.For<ISearchService>(), webhook, Substitute.For<IAccessLogService>(), Ctx.Factory);
             var jobs = new JobService(Ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<INotificationService>());
             var notifications = new NotificationService(Ctx.Factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(),
-                Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+                Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
             var cards = new ChannelCardCommands(records, jobs, Announcements, Tips, Tickets, Applications, notifications);
             var personal = new PersonalCommands(records, jobs, Substitute.For<IFollowupService>(), Announcements,
                 Substitute.For<IRegulationService>(), Calendar, Substitute.For<IAbsenceService>(), Substitute.For<IEmergencyAlarmService>(),

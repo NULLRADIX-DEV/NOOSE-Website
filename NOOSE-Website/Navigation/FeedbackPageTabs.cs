@@ -12,6 +12,7 @@ public static class FeedbackPageTabs
         new("discord", "Discord-Benachrichtigungen"),
         new("discord-rollen", "Discord-Rollen"),
         new("discord-direktnachrichten", "Discord-Direktnachrichten"),
+        new("handy-push", "Handy-Benachrichtigungen"),
         new("einsatzalarm", "Einsatzalarm"),
         new("bester-agent", "Bester Agent"),
         new("neuerungen", "Neuerungen"),

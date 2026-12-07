@@ -45,3 +45,7 @@ Allow: /app.css
 Allow: /FibIcon.png
 Allow: /favicon.png
 Allow: /apple-touch-icon.png
+Allow: /manifest.webmanifest
+Allow: /icon-192.png
+Allow: /icon-maskable-512.png
+Allow: /sw.js

@@ -16,6 +16,7 @@ using NOOSE_Website.Services;
 using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -37,7 +38,7 @@ public sealed class FindingWatchTests : IDisposable
         _prefs = new NavPreferencesService(_ctx.Factory, new MemoryCache(new MemoryCacheOptions()));
         _rules = new CounterIntelRuleService(_ctx.Factory);
         _watch = Watch(new NotificationService(_ctx.Factory, new NotificationBroadcaster(),
-            Substitute.For<IDiscordWebhookService>(), Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>()));
+            Substitute.For<IDiscordWebhookService>(), Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>()));
         SeedRoster();
     }
 

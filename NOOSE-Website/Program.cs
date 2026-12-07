@@ -62,6 +62,13 @@ if (args is [NOOSE_Website.Services.Import.PdfInspectorProcess.Switch, var pdfPa
     return;
 }
 
+// prints VAPID keys, exits
+if (args is [NOOSE_Website.Services.WebPush.VapidKeyTool.Switch])
+{
+    Environment.Exit(NOOSE_Website.Services.WebPush.VapidKeyTool.Run());
+    return;
+}
+
 var germanCulture = new CultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentCulture = germanCulture;
 CultureInfo.DefaultThreadCurrentUICulture = germanCulture;
@@ -449,6 +456,18 @@ builder.Services.AddScoped<IDiscordMembershipCheck, DiscordMembershipCheck>();
 builder.Services.AddScoped<IApplicantDmNotifier, ApplicantDmNotifier>();
 builder.Services.AddSingleton<IDiscordDmQueue, DiscordDmQueue>();
 builder.Services.AddHostedService<DiscordDmWorker>();
+// phone pushes; unset keys hide them
+builder.Services.Configure<NOOSE_Website.Services.WebPush.WebPushOptions>(
+    builder.Configuration.GetSection(NOOSE_Website.Services.WebPush.WebPushOptions.Section));
+// endpoint is the secret
+builder.Services.AddHttpClient(NOOSE_Website.Services.WebPush.WebPushSender.ClientName,
+        client => client.Timeout = NOOSE_Website.Services.WebPush.WebPushService.SendTimeout)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .RemoveAllLoggers();
+builder.Services.AddSingleton<NOOSE_Website.Services.WebPush.IWebPushQueue, NOOSE_Website.Services.WebPush.WebPushQueue>();
+builder.Services.AddSingleton<NOOSE_Website.Services.WebPush.IWebPushSender, NOOSE_Website.Services.WebPush.WebPushSender>();
+builder.Services.AddScoped<NOOSE_Website.Services.WebPush.IWebPushService, NOOSE_Website.Services.WebPush.WebPushService>();
+builder.Services.AddHostedService<NOOSE_Website.Services.WebPush.WebPushWorker>();
 // webhook to channel
 builder.Services.AddSingleton<IDiscordBotRoutes, DiscordBotRoutes>();
 // bot post queue
@@ -681,6 +700,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.MapNooseAccountEndpoints();
+app.MapNooseAppEntryEndpoint();
 app.MapNoosePeopleFileEndpoints();
 app.MapNooseAgentFileEndpoints();
 app.MapNooseSourcesFileEndpoints();

@@ -11,6 +11,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Decorations;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services.Decorations;
 
@@ -20,6 +21,7 @@ public class DecorationService(
     IAnnouncementService announcements,
     INotificationService notifications,
     IDiscordWebhookService discord,
+    IWebPushQueue pushes,
     ILogger<DecorationService> logger) : IDecorationService
 {
     private const int MaxNameLength = 80;
@@ -322,6 +324,9 @@ public class DecorationService(
         {
             await discord.PushDecorationAsync(agent.Id, codename, decoration.Name, day, citation,
                 award.AwardedByName, href, CancellationToken.None);
+            // same tag as bell
+            pushes.Enqueue(PushRules.ForBell(agent.Id, NotificationType.DecorationAwarded,
+                DecorationRules.BellTitle(decoration.Name), href));
         }
         return award.Id;
     }

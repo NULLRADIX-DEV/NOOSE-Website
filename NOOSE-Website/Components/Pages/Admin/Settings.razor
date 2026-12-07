@@ -35,6 +35,13 @@
         <DiscordDmPanel />
     </RecordSection>
 
+    <AuthorizeView Policy="@Policies.AdminPage" Context="pushSection">
+        <RecordSection Group="Betrieb" Slug="handy-push" Label="Handy-Benachrichtigungen"
+                       Icon="@Icons.Material.Filled.PhonelinkRing">
+            <WebPushSwitchPanel />
+        </RecordSection>
+    </AuthorizeView>
+
     <RecordSection Group="Betrieb" Slug="einsatzalarm" Label="Einsatzalarm"
                    Icon="@Icons.Material.Filled.NotificationsActive">
         <EmergencyAlarmDurationPanel />

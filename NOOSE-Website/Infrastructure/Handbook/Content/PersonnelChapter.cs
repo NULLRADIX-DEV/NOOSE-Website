@@ -409,7 +409,8 @@ internal static class PersonnelChapter
                 einen Dienstgrad, ein Ergebnis oder einen Grund, und der neue Stand sagt nicht, welcher es ist.
                 Der Schritt vom Test zum Vorstellungsgespräch löst keine Nachricht aus, denn der Bewerber sieht beide
                 als eine Stufe. Hat er Direktnachrichten gesperrt, bleibt ihm die Glocke im Portal; im Kanal taucht
-                nichts dafür auf.</p>
+                nichts dafür auf. Hat der Bewerber auf seiner Statusseite Benachrichtigungen fürs Handy eingeschaltet,
+                kommt derselbe feste Satz auch dorthin, unabhängig vom Discord-Schalter.</p>
                 """,
                 DiagramKey: "bewerbung-ablauf",
                 NavKey: "bewerbungen",

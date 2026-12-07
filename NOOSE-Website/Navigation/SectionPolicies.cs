@@ -9,7 +9,7 @@ public static class SectionPolicies
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
         {
             ["/einstellungen"] = Sections(
-                Group(Policies.AdminPage, "system", "status", "partner", "oeffentliche-module"),
+                Group(Policies.AdminPage, "system", "handy-push", "status", "partner", "oeffentliche-module"),
                 Group(Policies.CounterIntel, "ki-anfragen", "oeffentliche-fuehrung")),
             ["/nachweis"] = Sections(
                 Group(Policies.LeadershipPage, "aenderungen", "zugriffe"),
