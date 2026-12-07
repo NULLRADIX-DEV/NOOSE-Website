@@ -96,7 +96,7 @@ public static class MergedPageSections
 
     public static readonly string[] Profile =
     [
-        "stammdaten", "leistung", "antraege", "benachrichtigungen", "textbausteine", "kalender", "mitarbeiterliste", "nutzung",
+        "stammdaten", "leistung", "antraege", "benachrichtigungen", "textbausteine", "kalender", "handy-app", "mitarbeiterliste", "nutzung",
     ];
 
     /// <summary>Section slugs of a fixed rail page, keyed by its route.</summary>

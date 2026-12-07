@@ -59,7 +59,7 @@ public sealed class WebPushRoutingTests
         db.Users.Add(Seed.Agent(id, status: status, configure: a =>
         {
             a.NavPreferencesJson = JsonSerializer.Serialize(p);
-            a.DiscordId = discordId ?? string.Empty;
+            a.DiscordId = discordId ?? $"unverknuepft-{id}";
         }));
         db.SaveChanges();
     }
