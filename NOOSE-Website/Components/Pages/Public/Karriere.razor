@@ -65,27 +65,7 @@
                     Melde dich mit Discord an, um eine Bewerbung einzureichen und ihren Status zu verfolgen.
                 </MudAlert>
                 <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <form method="post" action="/Account/PerformExternalLogin">
-                        <AntiforgeryToken />
-                        <input type="hidden" name="returnUrl" value="/portal" />
-                        <input type="hidden" name="source" value="bewerbung" />
-                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Login">
-                            Mit Discord bewerben
-                        </MudButton>
-                    </form>
-                    @if (_oral)
-                    {
-                        <form method="post" action="/Account/PerformExternalLogin">
-                            <AntiforgeryToken />
-                            <input type="hidden" name="returnUrl" value="/portal?art=muendlich" />
-                            <input type="hidden" name="source" value="bewerbung" />
-                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
-                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
-                                Mündliche Bewerbung
-                            </MudButton>
-                        </form>
-                    }
+                    <BewerbenAuswahl Label="Mit Discord bewerben" Icon="@Icons.Material.Filled.Login" Oral="_oral" ViaLogin="true" />
                 </MudStack>
             </NotAuthorized>
             <Authorized Context="authCtx">
@@ -117,27 +97,7 @@
                         Bürgerkonto, deine Hinweise und Tickets bleiben erhalten.
                     </MudAlert>
                     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                        <form method="post" action="/Account/PerformExternalLogin">
-                            <AntiforgeryToken />
-                            <input type="hidden" name="returnUrl" value="/portal" />
-                            <input type="hidden" name="source" value="bewerbung" />
-                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.Badge">
-                                Jetzt bewerben
-                            </MudButton>
-                        </form>
-                        @if (_oral)
-                        {
-                            <form method="post" action="/Account/PerformExternalLogin">
-                                <AntiforgeryToken />
-                                <input type="hidden" name="returnUrl" value="/portal?art=muendlich" />
-                                <input type="hidden" name="source" value="bewerbung" />
-                                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
-                                           Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
-                                    Mündliche Bewerbung
-                                </MudButton>
-                            </form>
-                        }
+                        <BewerbenAuswahl Label="Jetzt bewerben" Icon="@Icons.Material.Filled.Badge" Oral="_oral" ViaLogin="true" />
                         <MudButton Href="/buerger" Variant="Variant.Outlined" Color="Color.Default"
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Person">
                             Zum Bürgerbereich
@@ -153,17 +113,7 @@
                         Partnerzugang bleibt während des Verfahrens unverändert bestehen.
                     </MudAlert>
                     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                        <MudButton Href="/portal" Variant="Variant.Filled" Color="Color.Primary"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Badge">
-                            Jetzt bewerben
-                        </MudButton>
-                        @if (_oral)
-                        {
-                            <MudButton Href="/portal?art=muendlich" Variant="Variant.Outlined" Color="Color.Primary"
-                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
-                                Mündliche Bewerbung
-                            </MudButton>
-                        }
+                        <BewerbenAuswahl Label="Jetzt bewerben" Icon="@Icons.Material.Filled.Badge" Oral="_oral" />
                         <MudButton Href="/dashboard" Variant="Variant.Outlined" Color="Color.Default"
                                    Size="Size.Large" StartIcon="@Icons.Material.Filled.Shield">
                             Zum Agent-Portal

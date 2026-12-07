@@ -949,7 +949,10 @@ public static class ChangelogContent
             Neu("3.1.56-handy-push", "Die FIB-App meldet sich auf dem Sperrbildschirm, wann immer Discord dich sofort "
                 + "anpingen würde, auch ohne Discord. Einschalten kannst du es im Profil unter Handy-App.",
                 "Bedienung"),
-            Besser("3.1.57-handy-dichter", "Auf dem Handy passt mehr auf den ersten Blick: Kopfzeile ohne Dienstgrad, "
+            Besser("3.1.57-bewerben-auswahl", "Auf der Karriereseite gibt es nur noch einen Knopf zum Bewerben. Sind "
+                + "mündliche Bewerbungen offen, wählst du beim Klick, ob du dich schriftlich oder mündlich bewirbst.",
+                "Bewerbungen"),
+            Besser("3.1.58-handy-dichter", "Auf dem Handy passt mehr auf den ersten Blick: Kopfzeile ohne Dienstgrad, "
                 + "Zahlenkacheln in einer Zeile, engere Listen und knappere Seitentexte.", "Bedienung"),
         ]),
     ];
