@@ -66,8 +66,7 @@
                         <ActivatorContent>
                             <MudButton OnClick="@context.ToggleAsync" Color="Color.Inherit" Variant="Variant.Text"
                                        Class="pa-1 noose-avatar-knopf" aria-label="Profilmenü" title="Profilmenü">
-                                @* noose-mobil-aus, not d-none d-sm-flex: MudStack's own d-flex beat d-none, so phones showed the
-                                   three-line rank beside the avatar; the menu below repeats it there *@
+                                @* MudStack's d-flex beats d-none *@
                                 <MudStack Spacing="0" AlignItems="AlignItems.End" Class="noose-mobil-aus mr-3">
                                     <MudText Typo="Typo.body2" Style="line-height:1.2;text-transform:none;">@DisplayName(auth.User)</MudText>
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="line-height:1.2;text-transform:none;">

@@ -4996,8 +4996,7 @@ button.noose-zeile {
     }
 }
 
-/* Below 960px the actions leave their own row and sit at the right of the "Details" button, under the counts:
-   picture and text | counts and facts | Details … actions | footer. Without a Details button they take that row alone. */
+/* below 960px the actions sit beside "Details" */
 @media screen and (max-width: 959.98px) {
     .noose-aktenkopf {
         grid-template-columns: auto minmax(0, 1fr) auto;
