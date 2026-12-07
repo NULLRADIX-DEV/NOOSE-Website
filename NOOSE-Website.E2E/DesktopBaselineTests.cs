@@ -95,9 +95,9 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
 
     /// <summary>
     /// Wanted changes that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
-    /// Empty this once master carries them. Now: the demo Director lost its department in the header rank line.
+    /// Empty this once master carries them.
     /// </summary>
-    private const string HiddenSinceMaster = ".noose-avatar-knopf .mud-typography-caption { display: none !important; }";
+    private const string HiddenSinceMaster = "";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)
