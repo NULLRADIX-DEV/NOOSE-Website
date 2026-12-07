@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <!-- UI -->
+    <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="HtmlSanitizer" Version="11.0.75" />
     <PackageReference Include="MudBlazor" Version="9.14.0" />

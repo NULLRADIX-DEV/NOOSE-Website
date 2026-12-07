@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Audit;
@@ -169,6 +170,28 @@ public sealed class ReadOnlyBarrierInterceptorTests
         var theirs = await other.NooseiConversations.SingleAsync(c => c.Id == "theirs");
         theirs.Title = "übernommen";
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => other.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task A_partner_may_sign_up_its_own_phone()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var seed = ctx.NewContext())
+        {
+            seed.Users.Add(Seed.Agent(PartnerId));
+            seed.SaveChanges();
+        }
+        await using var db = Guarded(ctx, Partner());
+
+        db.PushDevices.Add(new PushDevice
+        {
+            AgentId = PartnerId, Endpoint = "https://fcm.googleapis.com/fcm/send/p", EndpointHash = new string('a', 64),
+            P256dh = "x", Auth = "y", DeviceName = "Android · Chrome", CreatedAt = DateTime.UtcNow,
+        });
+
+        await db.SaveChangesAsync();
+        await using var check = ctx.NewContext();
+        Assert.Equal(1, await check.PushDevices.CountAsync());
     }
 
     [Fact]

@@ -16,6 +16,7 @@ using NOOSE_Website.Services.Decorations;
 using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -40,9 +41,9 @@ public sealed class DecorationServiceTests : IDisposable
         var cache = new MemoryCache(new MemoryCacheOptions());
         _prefs = new NavPreferencesService(_ctx.Factory, cache);
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _bellChannel,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
         _service = new DecorationService(_ctx.Factory, _announcements, notifications, _discord,
-            NullLogger<DecorationService>.Instance);
+            Substitute.For<IWebPushQueue>(), NullLogger<DecorationService>.Instance);
         SeedRoster();
     }
 

@@ -353,6 +353,11 @@ internal static class DutyChapter
                 Servers Direktnachrichten gesperrt, fallen nur die Pings mit eigenem Kanal für dich dorthin zurück,
                 und dein Profil sagt dir, dass Discord keine Direktnachrichten zulässt. Erlaubst du sie wieder, kommt
                 der nächste Ping wieder privat.</p>
+                <p>Hast du die FIB-App auf dem <strong>Handy</strong> und dort Benachrichtigungen eingeschaltet, kommt
+                jeder Ping, den Discord dir privat schicken würde, zusätzlich als Meldung aufs Handy - auch wenn
+                Discord aus ist oder dein Konto nicht verknüpft. Es gilt dieselbe Wahl je Art, und der
+                Tagesüberblick kommt ebenfalls. Wie du das einschaltest, steht unter <em>Die FIB-App aufs Handy
+                holen</em>.</p>
                 """,
                 NavKey: "benachrichtigungen",
                 Steps:

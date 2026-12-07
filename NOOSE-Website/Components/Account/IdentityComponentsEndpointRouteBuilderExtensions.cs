@@ -3,6 +3,7 @@ using AspNet.Security.OAuth.Discord;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
@@ -186,14 +187,43 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
         // above issued. Limiting it too spent two permits per sign-in and halved the real ceiling.
 
         group.MapPost("/Logout", async (
+            HttpContext http,
             [FromServices] SignInManager<Agent> signInManager,
+            [FromServices] NOOSE_Website.Services.WebPush.IWebPushService pushes,
             [FromForm] string? returnUrl) =>
         {
+            // drops this device
+            try
+            {
+                await pushes.RemoveOnSignOutAsync(http.User.GetAgentId(),
+                    http.Request.Cookies[NOOSE_Website.Services.WebPush.WebPushService.DeviceCookie]);
+            }
+            catch
+            {
+                /* best effort */
+            }
+            http.Response.Cookies.Delete(NOOSE_Website.Services.WebPush.WebPushService.DeviceCookie);
             await signInManager.SignOutAsync();
             return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) ? "/Account/Login" : returnUrl);
         });
 
         return group;
+    }
+
+    /// <summary>Start URL of the installed app: forwards to the account's own home, never renders.</summary>
+    public static IEndpointConventionBuilder MapNooseAppEntryEndpoint(this IEndpointRouteBuilder endpoints)
+    {
+        return endpoints.MapGet(AppEntry.Route, async (
+            HttpContext http,
+            [FromServices] UserManager<Agent> userManager) =>
+        {
+            var agent = http.User.Identity?.IsAuthenticated == true
+                ? await userManager.GetUserAsync(http.User)
+                : null;
+            var start = agent is not null && TryGetStartRoute(agent, out var route) ? route : null;
+            return Results.LocalRedirect(AppEntry.RouteFor(agent?.Status, start));
+        })
+        .AllowAnonymous();
     }
 
     private static IResult RedirectToLoginPage(string error)

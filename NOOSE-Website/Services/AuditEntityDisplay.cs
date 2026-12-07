@@ -385,6 +385,7 @@ public static class AuditEntityDisplay
                 or SystemSettingKeys.DiscordRoleMapping => "/einstellungen?tab=discord-rollen",
             SystemSettingKeys.DiscordDmPersonal or SystemSettingKeys.DiscordDmApplicants
                 or SystemSettingKeys.DiscordDmCitizens or SystemSettingKeys.DiscordInviteLink => "/einstellungen?tab=discord-direktnachrichten",
+            SystemSettingKeys.WebPushActive => "/einstellungen?tab=handy-push",
             SystemSettingKeys.BestAgentEnabled or SystemSettingKeys.BestAgentIntervalDays
                 or SystemSettingKeys.BestAgentCreateNote => "/einstellungen?tab=bester-agent",
             SystemSettingKeys.CertificateSignatoryId or SystemSettingKeys.CertificateSignatoryCid

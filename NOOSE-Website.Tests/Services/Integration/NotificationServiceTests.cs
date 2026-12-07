@@ -7,6 +7,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Notifications;
 using NOOSE_Website.Services;
 using NSubstitute;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -23,7 +24,7 @@ public class NotificationServiceTests
 
     private static NotificationService NewService(
         SqliteTestContext ctx, NotificationBroadcaster broadcaster, IDiscordWebhookService discord)
-        => new(ctx.Factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+        => new(ctx.Factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
 
     private static string MentionToken(string agentId) => $"@{{Agent:{agentId}}}";
 

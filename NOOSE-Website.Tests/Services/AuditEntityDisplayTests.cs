@@ -233,6 +233,7 @@ public class AuditEntityDisplayTests
         { SystemSettingKeys.DiscordGuildId, "/einstellungen?tab=discord-rollen" },
         { SystemSettingKeys.DiscordRoleMapping, "/einstellungen?tab=discord-rollen" },
         { SystemSettingKeys.DiscordInviteLink, "/einstellungen?tab=discord-direktnachrichten" },
+        { SystemSettingKeys.WebPushActive, "/einstellungen?tab=handy-push" },
         { SystemSettingKeys.BestAgentIntervalDays, "/einstellungen?tab=bester-agent" },
         { SystemSettingKeys.CertificatePlace, "/einstellungen?tab=ehrenzeichen" },
         { SystemSettingKeys.CertificateSignatoryHrt, "/einstellungen?tab=ehrenzeichen" },

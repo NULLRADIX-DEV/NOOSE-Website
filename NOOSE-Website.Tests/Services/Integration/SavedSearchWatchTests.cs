@@ -17,6 +17,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NSubstitute;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -35,7 +36,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     public SavedSearchWatchTests()
     {
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
         _watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         _saved = new SavedSearchService(_ctx.Factory);
@@ -157,7 +158,7 @@ public sealed class SavedSearchWatchTests : IDisposable
             .AddInterceptors(new AuditSaveChangesInterceptor(new SystemUser()))
             .Options;
         var notifications = new NotificationService(new TestDbContextFactory(audited), new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
         var watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();

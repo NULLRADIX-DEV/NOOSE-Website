@@ -245,6 +245,10 @@ else
             </RecordSection>
         }
 
+        <RecordSection Group="Einstellungen" Slug="handy-app" Label="Handy-App" Icon="@Icons.Material.Filled.InstallMobile">
+            <HandyAppPanel />
+        </RecordSection>
+
         @* roster-nameable only *@
         @if (!_isPartner && !_user.IsTeamLead())
         {
