@@ -1,19 +1,21 @@
 namespace NOOSE_Website.Services.WebPush;
 
-/// <summary>Works off the push queue one job at a time.</summary>
+/// <summary>Works off the push queue, a few jobs at once so one slow push service never holds up an alarm.</summary>
 public sealed class WebPushWorker(
     IWebPushQueue queue,
     IServiceScopeFactory scopeFactory,
     ILogger<WebPushWorker> logger) : BackgroundService
 {
+    /// <summary>Jobs sent at the same time.</summary>
+    public const int Parallelism = 8;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
-            await foreach (var job in queue.Reader.ReadAllAsync(stoppingToken))
-            {
-                await RunAsync(job, stoppingToken);
-            }
+            var parallel = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stoppingToken };
+            await Parallel.ForEachAsync(queue.Reader.ReadAllAsync(stoppingToken), parallel,
+                async (job, ct) => await RunAsync(job, ct));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
