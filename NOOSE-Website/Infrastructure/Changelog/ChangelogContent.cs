@@ -941,6 +941,8 @@ public static class ChangelogContent
             Besser("3.1.53-personalwesen-ad", "Bewerbungen, Tests, Einarbeitung und Departments liegen allein bei "
                 + "der Administration Division und dem Board. Ab Deputy Section Chief hat niemand mehr ein Department.",
                 "Personal"),
+            Besser("3.1.54-test-restzeit", "Bei laufenden Tests siehst du in der Liste, wie viel Zeit noch bleibt. "
+                + "Die Anzeige zählt mit, und ist die Zeit um, steht dort „Zeit abgelaufen“.", "Personal"),
         ]),
     ];
 }

@@ -70,9 +70,7 @@
         }
     }
 
-    private string Clock => Remaining >= TimeSpan.FromHours(1)
-        ? Remaining.ToString(@"h\:mm\:ss")
-        : $"{(int)Remaining.TotalMinutes:00}:{Remaining.Seconds:00}";
+    private string Clock => TestAttemptLogic.Clock(Remaining);
 
     private bool Critical => Remaining <= TimeSpan.FromMinutes(1);
 

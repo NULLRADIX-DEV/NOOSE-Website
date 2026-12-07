@@ -53,6 +53,7 @@ public sealed record AgentTestRow(
     string? AssignedByName,
     DateTime? DueAt,
     DateTime? StartedAt,
+    DateTime? DeadlineAt,
     DateTime? CompletedAt,
     bool TimedOut,
     int? TimeLimitMinutes,
@@ -67,6 +68,9 @@ public sealed record AgentTestRow(
         : AgentTestState.Offen;
 
     public bool IsOverdue(DateTime nowUtc) => CompletedAt is null && DueAt is { } due && due <= nowUtc;
+
+    /// <summary>Whether a running attempt has a clock the list can count down.</summary>
+    public bool HasClock => State == AgentTestState.Laeuft && DeadlineAt is not null;
 
     public int? Percent => Points is int p && MaxPoints is > 0 ? (int)Math.Round(100.0 * p / MaxPoints.Value) : null;
 }

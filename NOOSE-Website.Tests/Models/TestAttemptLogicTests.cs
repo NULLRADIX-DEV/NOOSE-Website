@@ -66,4 +66,17 @@ public sealed class TestAttemptLogicTests
         Assert.Equal(1, TestAttemptLogic.RemainingMinutes(Now.AddSeconds(30), Now));
         Assert.Equal(13, TestAttemptLogic.RemainingMinutes(Now.AddMinutes(12).AddSeconds(10), Now));
     }
+
+    [Theory]
+    [InlineData(0, "00:00")]
+    [InlineData(65, "01:05")]
+    [InlineData(59 * 60 + 59, "59:59")]
+    [InlineData(3600, "1:00:00")]
+    [InlineData(10 * 3600 + 61, "10:01:01")]
+    public void Clock_showsHoursOnlyFromOneHourOn(int seconds, string expected)
+        => Assert.Equal(expected, TestAttemptLogic.Clock(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public void Clock_neverGoesNegative()
+        => Assert.Equal("00:00", TestAttemptLogic.Clock(TimeSpan.FromSeconds(-30)));
 }
