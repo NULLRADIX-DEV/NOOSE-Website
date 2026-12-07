@@ -5,7 +5,7 @@ public static class MergedPageSections
 {
     public static readonly string[] Settings =
     [
-        "system", "discord", "discord-rollen", "discord-direktnachrichten", "einsatzalarm", "status", "neuerungen",
+        "system", "discord", "discord-rollen", "discord-direktnachrichten", "handy-push", "einsatzalarm", "status", "neuerungen",
         "custom-felder", "tags", "aktualitaet", "bedrohungs-score",
         "vorlagen-dok", "vorlagen-dokument", "vorlagen-aktivitaet", "vorlagen-personal",
         "module", "einladungen", "ehrenzeichen", "inaktivitaet", "bester-agent",
@@ -96,7 +96,7 @@ public static class MergedPageSections
 
     public static readonly string[] Profile =
     [
-        "stammdaten", "leistung", "antraege", "benachrichtigungen", "textbausteine", "kalender", "mitarbeiterliste", "nutzung",
+        "stammdaten", "leistung", "antraege", "benachrichtigungen", "textbausteine", "kalender", "handy-app", "mitarbeiterliste", "nutzung",
     ];
 
     /// <summary>Section slugs of a fixed rail page, keyed by its route.</summary>

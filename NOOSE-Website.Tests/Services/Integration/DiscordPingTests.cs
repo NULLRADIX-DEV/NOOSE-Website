@@ -48,11 +48,13 @@ public sealed class DiscordPingTests
 
     private static NotificationService NewService(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)
-        => new(ctx.Factory, new NotificationBroadcaster(), discord, Dm(direct), queue ?? new RecordingQueue());
+        => new(ctx.Factory, new NotificationBroadcaster(), discord, Dm(direct), queue ?? new RecordingQueue(),
+            new RecordingPushQueue(configured: false));
 
     private static PingDigestService NewDigest(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)
-        => new(ctx.Factory, discord, Dm(direct), queue ?? new RecordingQueue(), NullLogger<PingDigestService>.Instance);
+        => new(ctx.Factory, discord, Dm(direct), queue ?? new RecordingQueue(), new RecordingPushQueue(configured: false),
+            NullLogger<PingDigestService>.Instance);
 
     private static void SeedAgent(SqliteTestContext ctx, string id, string? discordId = null,
         Action<NavPreferences>? prefs = null)

@@ -239,6 +239,9 @@ internal static class ToolsChapter
                 demselben Discord-Server sein wie Agenten, Bewerber und Bürger. Wer Direktnachrichten gesperrt hat,
                 bekommt keine: Agenten erhalten Pings mit eigenem Kanal dann dort; Bewerber und Bürger behalten die
                 Glocke im Portal. Die Schalter ändert nur ein Admin, die Führung sieht den Stand.</p>
+                <p>Unter <em>Handy-Benachrichtigungen</em> schaltet ein Admin die Meldungen aufs Handy für alle an oder
+                aus. Ohne die Schlüssel auf dem Server bleibt der Abschnitt ein Hinweis, und niemand sieht den Knopf
+                zum Einschalten.</p>
                 <p>Die Einstellungen sind der Führung vorbehalten.</p>
                 """,
                 NavKey: "einstellungen"),

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
 
@@ -11,14 +12,29 @@ public sealed class ApplicantDmNotifier(
     IDiscordDmService directMessages,
     IDiscordWebhookService webhook,
     IDiscordDmQueue queue,
+    IWebPushQueue pushes,
     ILogger<ApplicantDmNotifier> logger) : IApplicantDmNotifier
 {
     public async Task NotifyAsync(string applicantAgentId, ApplicantDmEvent applicantEvent,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrEmpty(applicantAgentId))
+        {
+            return;
+        }
+        // before Discord's checks
         try
         {
-            if (string.IsNullOrEmpty(applicantAgentId) || !await directMessages.ApplicantsActiveAsync(cancellationToken))
+            pushes.Enqueue(PushRules.ForApplicant(applicantAgentId, applicantEvent));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("Applicant push for agent {AgentId} not queued ({Error}).", applicantAgentId, ex.GetType().Name);
+        }
+
+        try
+        {
+            if (!await directMessages.ApplicantsActiveAsync(cancellationToken))
             {
                 return;
             }

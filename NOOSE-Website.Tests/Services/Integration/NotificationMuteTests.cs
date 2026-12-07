@@ -8,6 +8,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Services;
 using NSubstitute;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -16,7 +17,7 @@ public sealed class NotificationMuteTests
 {
     private static NotificationService NewService(SqliteTestContext ctx)
         => new(ctx.Factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(),
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
 
     private static void SeedAgent(SqliteTestContext ctx, string id, Action<NavPreferences>? prefs = null)
     {

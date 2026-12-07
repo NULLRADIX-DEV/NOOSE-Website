@@ -9,6 +9,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Notifications;
+using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
 
@@ -25,6 +26,7 @@ public sealed class PingDigestService(
     IDiscordWebhookService discord,
     IDiscordDmService directMessages,
     IDiscordDmQueue directQueue,
+    IWebPushQueue pushes,
     ILogger<PingDigestService> logger) : IPingDigestService
 {
     // Discord takes 2000 characters and 100 mentions per message; the heading and the link need room
@@ -47,7 +49,8 @@ public sealed class PingDigestService(
         var config = await discord.GetConfigAsync(cancellationToken);
         var direct = await directMessages.PersonalActiveAsync(cancellationToken);
         var channel = ChannelLive(config);
-        if (direct || channel)
+        var push = pushes.Configured;
+        if (direct || channel || push)
         {
             // a day at most, so an outage never sends a stale pile; never what the last digest already counted
             var since = nowUtc.AddDays(-1);
@@ -56,18 +59,31 @@ public sealed class PingDigestService(
                 since = last;
             }
 
-            var entries = await CollectAsync(db, since, nowUtc, cancellationToken);
-            // channel when wanted
-            var inChannel = entries.Where(e => !direct || (channel && e.WantsChannel)).ToList();
-            if (direct)
+            var entries = await CollectAsync(db, since, nowUtc, includeUnlinked: push, cancellationToken);
+            if (direct || channel)
             {
-                // DM-only stays private
-                var privately = entries.Except(inChannel).Concat(inChannel.Select(ForDirectOnly).OfType<PingDigestEntry>());
-                QueueDirect(privately.ToList(), config.SiteBaseUrl);
+                // only linked accounts
+                var linked = entries.Where(e => DiscordWebhookService.IsSnowflake(e.DiscordId)).ToList();
+                // channel when wanted
+                var inChannel = linked.Where(e => !direct || (channel && e.WantsChannel)).ToList();
+                if (direct)
+                {
+                    // DM-only stays private
+                    var privately = linked.Except(inChannel).Concat(inChannel.Select(ForDirectOnly).OfType<PingDigestEntry>());
+                    QueueDirect(privately.ToList(), config.SiteBaseUrl);
+                }
+                if (inChannel.Count > 0)
+                {
+                    await PostAsync(inChannel.Select(ForChannel).OfType<PingDigestEntry>().ToList(), cancellationToken);
+                }
             }
-            if (inChannel.Count > 0)
+            if (push)
             {
-                await PostAsync(inChannel.Select(ForChannel).OfType<PingDigestEntry>().ToList(), cancellationToken);
+                foreach (var entry in entries)
+                {
+                    // counts only
+                    pushes.Enqueue(PushRules.ForDigest(entry.AgentId, Counts(entry), InboxRoute));
+                }
             }
             listed = entries.Count;
         }
@@ -175,7 +191,7 @@ public sealed class PingDigestService(
 
     /// <summary>Unread notices per agent in the categories that agent collects, created inside the window.</summary>
     private static async Task<List<PingDigestEntry>> CollectAsync(AppDbContext db, DateTime sinceUtc, DateTime nowUtc,
-        CancellationToken cancellationToken)
+        bool includeUnlinked, CancellationToken cancellationToken)
     {
         var agents = await db.Users.AsNoTracking()
             .Where(u => u.Status == AgentStatus.Active && u.NavPreferencesJson != null)
@@ -185,8 +201,8 @@ public sealed class PingDigestService(
         var collecting = new Dictionary<string, (string DiscordId, string Codename, HashSet<NotificationType> Types, bool Channel)>();
         foreach (var agent in agents)
         {
-            // the shared demo account keeps its choices in the visitor's session; an unlinked account cannot be pinged
-            if (agent.Id == DemoIdentity.AgentId || !DiscordWebhookService.IsSnowflake(agent.DiscordId))
+            // the shared demo account keeps its choices in the visitor's session; an unlinked account only gets the push
+            if (agent.Id == DemoIdentity.AgentId || (!includeUnlinked && !DiscordWebhookService.IsSnowflake(agent.DiscordId)))
             {
                 continue;
             }

@@ -264,6 +264,7 @@ public static class PublicVisibility
             // --- internal operations ---
             ["Request"] = "Antrag im Haus; nach außen nie.",
             ["Notification"] = "Benachrichtigung an einen Agenten; nach außen nie.",
+        ["PushDevice"] = "Handy eines Agenten oder Bewerbers für Push; nach außen nie.",
             ["Job"] = "Aufgabe im Haus; nach außen nie.",
             ["JobAssignment"] = Assignment,
             ["Appointment"] = "Termin im Haus; nach außen nie.",

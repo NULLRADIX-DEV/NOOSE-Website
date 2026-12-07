@@ -174,11 +174,36 @@ internal static class GettingStartedChapter
                 <li><em>Meine Benachrichtigungen</em> - was die Glocke klingeln lässt und wann Discord dich
                 anpingt, im Kanal oder privat.</li>
                 <li><em>Kalender-Abo</em> - deine Termine als privater Link für das Handy.</li>
+                <li><em>Handy-App</em> - wie du FIB als App auf dein Handy holst.</li>
                 <li><em>Öffentliche Mitarbeiterliste</em> - ob du mit Klarnamen auf der öffentlichen Seite
                 <em>Mitarbeiter</em> stehst. Anfangs bist du dort nicht.</li>
                 </ul>
                 """,
                 NavKey: "profil"),
+
+            new Article("art-handy-app", "handy-app", "Die FIB-App aufs Handy holen",
+                "Ein eigenes Symbol auf dem Startbildschirm, Vollbild, und du landest direkt auf deiner Startseite.",
+                """
+                <p>FIB lässt sich wie eine <strong>App</strong> auf dein Handy holen. Du bekommst ein eigenes
+                Symbol auf dem Startbildschirm, die Seite läuft im Vollbild ohne Adressleiste, und beim Öffnen
+                landest du direkt auf deiner Startseite. Es ist dieselbe Seite wie im Browser: kein App-Store,
+                nichts zu aktualisieren, und du bleibst angemeldet.</p>
+                <p><strong>Android:</strong> Öffne die Seite in Chrome und geh in dein <em>Profil</em> zum
+                Abschnitt <em>Handy-App</em>. Dort steht der Knopf <em>App installieren</em>. Fehlt er, tippe oben
+                rechts auf das Menü und dann auf <em>App installieren</em> oder <em>Zum Startbildschirm
+                hinzufügen</em>.</p>
+                <p><strong>iPhone:</strong> Öffne die Seite in Safari, tippe unten auf <em>Teilen</em> und dann
+                auf <em>Zum Home-Bildschirm</em>. Einen Knopf dafür gibt es auf dem iPhone nicht.</p>
+                <p>Als Bewerber findest du dieselbe Anleitung auf deiner Statusseite unter <em>Details</em>. Die
+                App öffnet dann direkt deine Bewerbung.</p>
+                <p><strong>Benachrichtigungen:</strong> Unter <em>Handy-App</em> schaltest du mit <em>Auf diesem Gerät
+                einschalten</em> Meldungen auf dem Sperrbildschirm ein. Sie kommen genau dann, wenn Discord dich
+                sofort anpingen würde, auch ohne Discord: dieselbe Wahl je Art, derselbe Tagesüberblick um 18 Uhr,
+                und der Einsatzalarm kommt immer. Auf dem Sperrbildschirm stehen nur die Art und der kurze Titel der
+                Meldung. Beim iPhone geht das nur in der installierten App, nicht in Safari. Darunter siehst du
+                jedes angemeldete Gerät, kannst ihm eine Testnachricht schicken oder es entfernen. Meldest du dich
+                ab, ist das Gerät abgeschaltet; nach der nächsten Anmeldung schaltest du es wieder ein.</p>
+                """),
 
             new Article("art-rechte", "wer-darf-was", "Wer darf was",
                 "Dienstgrad, Division, Department, Kennzeichen und warum alles zusammen zählt.",

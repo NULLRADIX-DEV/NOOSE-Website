@@ -2,6 +2,7 @@
 @inject INavPreferencesService NavPrefs
 @inject IDiscordWebhookService Discord
 @inject IDiscordDmService DirectMessages
+@inject IWebPushService Pushes
 @using NOOSE_Website.Models.Navigation
 @inject ISnackbar Snackbar
 
@@ -65,12 +66,17 @@
         </MudStack>
 
         <MudDivider Class="my-5" />
-        <MudText Typo="Typo.subtitle1" Class="mb-1">Pings auf Discord</MudText>
+        <MudText Typo="Typo.subtitle1" Class="mb-1">@(_push ? "Pings auf Discord und Handy" : "Pings auf Discord")</MudText>
         <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
             Lege für jede Art von Meldung fest, ob Discord dich anpingt. Bei <b>Gesammelt</b> kommt statt vieler
             Einzelpings einmal am Tag um @DiscordPings.DigestHour Uhr ein Tagesüberblick mit der Zahl deiner noch
             ungelesenen Meldungen. Bei <b>Nie</b> pingt Discord dich dafür gar nicht. In der Glocke kommt alles weiter
             an. Die Nachricht nennt nur die Art der Meldung und einen Link, nie den Inhalt.
+            @if (_push)
+            {
+                <text>Ist die Handy-App mit Benachrichtigungen eingeschaltet, kommt dieselbe Wahl auch aufs Handy, dort mit dem
+                kurzen Titel der Meldung.</text>
+            }
         </MudText>
 
         @if (_direct)
@@ -129,7 +135,7 @@
                         @foreach (var type in group.Types)
                         {
                             var mode = DiscordPings.ModeFor(_prefs, type);
-                            var reachable = _direct || DiscordPings.HasChannel(type);
+                            var reachable = _direct || _push || DiscordPings.HasChannel(type);
                             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap"
                                       Spacing="2" Class="py-1">
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
@@ -186,6 +192,8 @@
     private bool _digestLive = true;
     // unknown counts as off, so a failed read shows the channel wording
     private bool _direct;
+    // phone push on
+    private bool _push;
 
     protected override async Task OnInitializedAsync()
     {
@@ -216,7 +224,7 @@
         => SaveAsync(() => NavPrefs.SetChannelPingsAsync(_agentId, inChannel: !direct));
 
     private bool DigestReachable(NotificationType type)
-        => _direct || (_digestLive && DiscordPings.HasChannel(type));
+        => _direct || _push || (_digestLive && DiscordPings.HasChannel(type));
 
     private string ActiveLabel(NotificationMutes.Group group)
     {
@@ -242,6 +250,15 @@
         {
             // the demo account is never messaged privately
             _direct = !_isDemo && await DirectMessages.PersonalActiveAsync();
+        }
+        catch
+        {
+            /* best effort */
+        }
+
+        try
+        {
+            _push = !_isDemo && await Pushes.ActiveAsync();
         }
         catch
         {
