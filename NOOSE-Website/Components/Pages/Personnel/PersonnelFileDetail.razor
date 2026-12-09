@@ -63,6 +63,13 @@ else
                     }
                     else if (_mayTerminate)
                     {
+                        @if (_mayEndPartnerAccess)
+                        {
+                            <MudButton StartIcon="@Icons.Material.Filled.PersonOutline" Color="Color.Warning"
+                                       Variant="Variant.Outlined" Size="Size.Small" OnClick="EndPartnerAccess">
+                                Partnerzugang beenden
+                            </MudButton>
+                        }
                         <MudButton StartIcon="@Icons.Material.Filled.PersonRemove" Color="Color.Error"
                                    Variant="Variant.Outlined" Size="Size.Small" OnClick="Terminate">
                             Kündigen
@@ -104,6 +111,11 @@ else
                     else if (_mayTerminate)
                     {
                         <MudDivider Class="my-1" />
+                        @if (_mayEndPartnerAccess)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Filled.PersonOutline" IconColor="Color.Warning"
+                                         OnClick="EndPartnerAccess">Partnerzugang beenden</MudMenuItem>
+                        }
                         <MudMenuItem Icon="@Icons.Material.Filled.PersonRemove" IconColor="Color.Error"
                                      OnClick="Terminate">Kündigen</MudMenuItem>
                     }
@@ -329,6 +341,10 @@ else
                                   && _agent is { Status: not (AgentStatus.Applicant or AgentStatus.Terminated) }
                                   && _agent.Id != _user.GetAgentId();
 
+    // a partner who leaves goes back to being a citizen; the termination stays for misconduct
+    private bool _mayEndPartnerAccess => _mayTerminate
+                                         && _agent is { Status: AgentStatus.Active, PartnerAgency: not null };
+
     // also after the termination and during an absence; applicants have nothing to hand over
     private bool _mayHandOver => _mayPersonnelWrite
                                  && _agent is { Status: not AgentStatus.Applicant }
@@ -367,6 +383,33 @@ else
             await ReloadAsync();
             // saved first, so breaking the handover off never takes the termination with it
             await HandOverAsync(quietWhenEmpty: true);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EndPartnerAccess()
+    {
+        if (_agent is null)
+        {
+            return;
+        }
+        var display = Display(_agent);
+        var reason = await ReasonDialog.ShowAsync(DialogService, "Partnerzugang beenden?",
+            $"{display} wird wieder Bürger: Der Bürgerbereich und eine neue Bewerbung bleiben offen, "
+            + "der Zugriff als Partner endet sofort. Das ist keine Kündigung.",
+            "Beenden", "Grund", mandatoryReason: true, colour: Color.Warning);
+        if (reason is null)
+        {
+            return;
+        }
+        try
+        {
+            await AgentService.EndPartnerAccessAsync(_agent.Id, reason, _user);
+            Snackbar.Add($"Der Partnerzugang von {display} ist beendet.", Severity.Success);
+            await ReloadAsync();
         }
         catch (Exception ex)
         {

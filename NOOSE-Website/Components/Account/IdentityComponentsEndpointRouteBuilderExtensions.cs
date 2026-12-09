@@ -179,6 +179,9 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
                     return Results.LocalRedirect("/buerger");
                 case AgentStatus.Pending:
                     return Results.Redirect("/Account/Ausstehend");
+                case AgentStatus.Terminated:
+                    // its own wording: a termination is not a block by leadership
+                    return Results.Redirect("/Account/Gesperrt?grund=gekuendigt");
                 default:
                     return Results.Redirect("/Account/Gesperrt");
             }

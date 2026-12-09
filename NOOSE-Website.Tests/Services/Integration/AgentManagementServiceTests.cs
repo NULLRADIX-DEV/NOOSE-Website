@@ -2175,6 +2175,99 @@ public class AgentManagementServiceTests
             () => f.Svc.DeleteAccountAsync("only", Admin("other")));
     }
 
+    // ---- end partner access ----
+
+    private static Agent NewPartner(string id = "p")
+        => NewAgent(id, AgentStatus.Active, cfg: a =>
+        {
+            a.PartnerAgency = PartnerAgency.LSPD;
+            a.PartnerRank = PartnerRank.Member;
+            a.PartnerUnitId = PartnerUnits.ForLegacy(PartnerAgency.LSPD, PartnerRank.Member);
+            a.IsPartnerUnitLead = true;
+        });
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_MakesACitizenAndClearsThePartnerFields()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner());
+        var before = Reload(f, "p").SecurityStamp;
+
+        await f.Svc.EndPartnerAccessAsync("p", "  Ausscheiden aus dem Parlament  ", Admin());
+
+        var a = Reload(f, "p");
+        Assert.Equal(AgentStatus.Civilian, a.Status);
+        Assert.Null(a.PartnerAgency);
+        Assert.Null(a.PartnerRank);
+        Assert.Null(a.PartnerUnitId);
+        Assert.False(a.IsPartnerUnitLead);
+        Assert.Null(a.TerminatedAt);
+        Assert.NotEqual(before, a.SecurityStamp);
+        Assert.True(AgentStatusRules.MayHoldSession(a.Status));
+        using var db = f.Ctx.NewContext();
+        Assert.True(db.AuditLogs.Any(l => l.EntityId == "p" && l.ChangesJson!.Contains("Ausscheiden aus dem Parlament")));
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_AdministrationMayEndIt()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner(), NewAgent("ad", AgentStatus.Active));
+
+        await f.Svc.EndPartnerAccessAsync("p", "weg", Administration());
+
+        Assert.Equal(AgentStatus.Civilian, Reload(f, "p").Status);
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_InternalAgentThrows()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active, Rank.SpecialAgent));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.EndPartnerAccessAsync("t", "weg", Admin()));
+        Assert.Equal(AgentStatus.Active, Reload(f, "t").Status);
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_TerminatedPartnerThrows()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner());
+        await f.Svc.TerminateAsync("p", "weg", createNote: false, postDiscord: false, Admin());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.EndPartnerAccessAsync("p", "weg", Admin()));
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_NeedsAReason()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.EndPartnerAccessAsync("p", "  ", Admin()));
+        Assert.Equal(AgentStatus.Active, Reload(f, "p").Status);
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_ReadOnlyActorThrows()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.EndPartnerAccessAsync("p", "weg", OnlyReader()));
+        Assert.Equal(AgentStatus.Active, Reload(f, "p").Status);
+    }
+
+    [Fact]
+    public async Task EndPartnerAccessAsync_SelfThrows()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewPartner("admin"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Svc.EndPartnerAccessAsync("admin", "weg", Admin()));
+    }
+
     // ---- terminate ----
 
     [Fact]
