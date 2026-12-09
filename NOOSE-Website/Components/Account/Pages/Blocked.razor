@@ -3,17 +3,36 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 
-<PageTitle>Konto gesperrt · FIB</PageTitle>
+<PageTitle>@Heading · FIB</PageTitle>
 
 <MudPaper Elevation="4" Class="pa-8" Style="max-width:460px;width:100%;">
     <MudStack AlignItems="AlignItems.Center" Spacing="4">
-        <MudIcon Icon="@Icons.Material.Filled.Block" Color="Color.Error" Size="Size.Large" />
-        <MudText Typo="Typo.h5" Align="Align.Center">Konto gesperrt</MudText>
+        <MudIcon Icon="@(IsTerminated ? Icons.Material.Filled.PersonOff : Icons.Material.Filled.Block)"
+                 Color="Color.Error" Size="Size.Large" />
+        <MudText Typo="Typo.h5" Align="Align.Center">@Heading</MudText>
         <MudText Typo="Typo.body2" Align="Align.Center" Class="mud-text-secondary">
-            Dein Zugang wurde durch die Führung gesperrt. Falls du das für einen Irrtum hältst,
-            wende dich bitte an die FIB-Administration.
+            @if (IsTerminated)
+            {
+                @:Dein Dienstverhältnis beim FIB wurde beendet, deshalb ist eine Anmeldung nicht mehr möglich.
+                @:Falls du das für einen Irrtum hältst, wende dich bitte an die FIB-Administration.
+            }
+            else
+            {
+                @:Dein Zugang wurde durch die Führung gesperrt. Falls du das für einen Irrtum hältst,
+                @:wende dich bitte an die FIB-Administration.
+            }
         </MudText>
         <MudButton Href="/Account/Login" Variant="Variant.Outlined" Color="Color.Default"
                    StartIcon="@Icons.Material.Filled.ArrowBack">Zurück zur Anmeldung</MudButton>
     </MudStack>
 </MudPaper>
+
+@code {
+    // set by the login callback; only picks the wording, the status itself was checked there
+    [SupplyParameterFromQuery(Name = "grund")]
+    public string? Reason { get; set; }
+
+    private bool IsTerminated => string.Equals(Reason, "gekuendigt", StringComparison.OrdinalIgnoreCase);
+
+    private string Heading => IsTerminated ? "Konto gekündigt" : "Konto gesperrt";
+}

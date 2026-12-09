@@ -126,6 +126,11 @@ public interface IAgentManagementService
     /// the personnel-file entry and the audit trail are kept. Same gate as <see cref="TerminateAsync"/>.</summary>
     Task TerminationRevokeAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>End an active partner's access without a termination: status Civilian, partner unit, agency and
+    /// flags cleared, sessions end at the next revalidation. The person keeps the citizen area and may apply again.
+    /// Same gate as <see cref="TerminateAsync"/>; a reason is required and goes into the audit trail.</summary>
+    Task EndPartnerAccessAsync(string agentId, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>Hard-delete an agent: purge personnel/junction rows and drop the user (severs the Discord
     /// login, so a re-login creates a fresh Pending account). Keeps authored content and audit logs.
     /// Leadership only; blocked for self, the last admin, bootstrap admins, and anyone on the blacklist.</summary>

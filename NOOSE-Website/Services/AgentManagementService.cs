@@ -1129,6 +1129,51 @@ public class AgentManagementService(
         await Save(agent, newStamp: true);
     }
 
+    public async Task EndPartnerAccessAsync(string agentId, string reason, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        // the same gate as a termination: whoever may terminate a partner today may end the access instead
+        Permission.RequirePersonnelWrite(actor);
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new InvalidOperationException("Eine Begründung ist erforderlich.");
+        }
+        if (actor.GetAgentId() == agentId)
+        {
+            throw new InvalidOperationException("Du kannst deinen eigenen Partnerzugang nicht beenden.");
+        }
+
+        var agent = await GetOrThrow(agentId);
+        await RequireMayTerminateAsync(agent, actor, cancellationToken);
+        if (agent.Status != AgentStatus.Active || agent.PartnerAgency is null)
+        {
+            throw new InvalidOperationException("Nur aktive Partner-Zugänge können beendet werden.");
+        }
+
+        var trimmed = reason.Trim();
+        var former = agent.PartnerUnitId is { } unitId
+            && await db.PartnerUnits.FirstOrDefaultAsync(u => u.Id == unitId, cancellationToken) is { } unit
+                ? PartnerUnitDisplay.Full(unit.Agency, unit.Name)
+                : agent.PartnerAgency.Value.ToString();
+
+        // back to a plain citizen: the citizen area and a new application stay open, unlike a termination.
+        // The partner claims come from these fields whatever the status says, so all of them go.
+        agent.Status = AgentStatus.Civilian;
+        agent.PartnerAgency = null;
+        agent.PartnerRank = null;
+        agent.PartnerUnitId = null;
+        agent.IsPartnerUnitLead = false;
+        agent.Rank = null;
+        DivisionRules.Clear(agent);
+        agent.IsHRB = false;
+        agent.IsTeamLead = false;
+        agent.IsAdmin = false;
+
+        Audit(agent, AuditAction.Modified, actor, $"Partnerzugang beendet ({former}), jetzt Bürger: {trimmed}");
+        await Save(agent, newStamp: true);
+    }
+
     public async Task<HashSet<string>> GetBlacklistedAgentIdsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
