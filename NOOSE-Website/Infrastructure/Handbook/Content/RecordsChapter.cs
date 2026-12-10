@@ -26,7 +26,10 @@ internal static class RecordsChapter
                 die deine Rechte reichen.</p>
                 <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
                 <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
-                du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.</p>
+                du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.
+                Das geht genauso in den Galerien von Fraktionen, Personengruppen, Parteien und Drogenrouten und bei
+                den Bildern unter <em>Quellen &amp; Anhänge</em>. Sind auf einer Seite mehrere davon zu sehen, nimmt
+                Strg+V die, in die du zuletzt geklickt hast, sonst die oberste.</p>
                 <p>Lege lieber <strong>eine</strong> Akte gut an als drei halbe. Wenn du unsicher bist, ob es
                 die Person schon gibt, such zuerst - die Suche findet auch ähnlich klingende Schreibweisen.</p>
                 <p>Die Seite passt beim Anlegen zusätzlich auf. Gibt es schon eine Akte mit

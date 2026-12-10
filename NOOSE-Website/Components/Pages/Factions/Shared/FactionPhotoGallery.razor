@@ -4,20 +4,24 @@
 @inject ISnackbar Snackbar
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3">
+<MudStack Spacing="3" data-einfuegen-zone="1">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
         <MudText Typo="Typo.subtitle1">Foto-Galerie (@_photos.Count)</MudText>
         @if (_mayWrite)
         {
-            <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadAsync" Accept="image/*" MaximumFileCount="20">
-                <CustomContent>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload"
-                               OnClick="@context.OpenFilePickerAsync" Disabled="_load">
-                        Fotos hochladen
-                    </MudButton>
-                </CustomContent>
-                <SelectedTemplate />
-            </MudFileUpload>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <PasteImageButton OnPasted="AddPastedAsync" MaxBytes="FileStorage.MaxBytes" IsAllowedType="FileStorage.IsAllowedType"
+                                  Disabled="_load" />
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadAsync" Accept="image/*" MaximumFileCount="20">
+                    <CustomContent>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload"
+                                   OnClick="@context.OpenFilePickerAsync" Disabled="_load">
+                            Fotos hochladen
+                        </MudButton>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+            </MudStack>
         }
     </MudStack>
 
@@ -104,6 +108,28 @@
             .ToList();
         var start = _photos.IndexOf(photo);
         await ImageLightbox.ShowAsync(DialogService, images, Math.Max(0, start));
+    }
+
+    /// <summary>Stores a picture pasted from the clipboard as a gallery photo.</summary>
+    private async Task AddPastedAsync(PasteImageButton.Pasted image)
+    {
+        _load = true;
+        try
+        {
+            await using var stream = new MemoryStream(image.Bytes);
+            await FactionService.PhotoAddAsync(FactionId, stream, image.FileName, image.ContentType, image.Bytes.Length, User);
+            Snackbar.Add("Foto aus der Zwischenablage eingefügt.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Einfügen fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _load = false;
+        }
     }
 
     private async Task UploadAsync(IReadOnlyList<IBrowserFile> files)
