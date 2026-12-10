@@ -967,6 +967,9 @@ public static class ChangelogContent
                 + "Fraktionen einschleust. Es ist dieselbe Akte, die Art wählst du auf dem Deckblatt.", "Akten"),
             Besser("3.1.64-muendlich-sue-zuerst", "Mündliche Bewerbungen beginnen jetzt mit der Sicherheitsüberprüfung, "
                 + "erst danach folgt das Gespräch. Die Überprüfung entsteht schon beim Übernehmen.", "Bewerbungen"),
+            Besser("3.1.65-fotos-einfuegen-ueberall", "Bilder aus der Zwischenablage gehen jetzt überall, wo Akten "
+                + "Bilder haben: Galerien von Fraktionen, Personengruppen, Parteien und Drogenrouten sowie Quellen & "
+                + "Anhänge, mit dem Knopf „Einfügen“ oder Strg+V.", "Akten"),
         ]),
     ];
 }

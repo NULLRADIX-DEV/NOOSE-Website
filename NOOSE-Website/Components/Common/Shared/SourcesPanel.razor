@@ -6,7 +6,7 @@
 @inject IJSRuntime JS
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3">
+<MudStack Spacing="3" data-einfuegen-zone="1">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
         <span class="noose-unterkopf ma-0">
             <MudIcon Icon="@Icons.Material.Filled.AttachFile" Size="Size.Small" />
@@ -16,6 +16,8 @@
         @if (_mayWrite)
         {
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-kopf-umbruch">
+                <PasteImageButton OnPasted="AddPastedAsync" MaxBytes="SourcesStorage.MaxBytes" IsAllowedType="IsAllowedImage"
+                                  Disabled="_load" Size="Size.Small" />
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadImagesAsync"
                                Accept="image/*" MaximumFileCount="20">
                     <CustomContent>
@@ -225,6 +227,37 @@
             .ToList();
         var start = imgs.FindIndex(s => s.Id == clicked.Id);
         await ImageLightbox.ShowAsync(DialogService, list, Math.Max(0, start));
+    }
+
+    private bool IsAllowedImage(string contentType) => IsImage(contentType) && SourcesStorage.IsAllowedType(contentType);
+
+    /// <summary>Stores a picture pasted from the clipboard as an upload source.</summary>
+    private async Task AddPastedAsync(PasteImageButton.Pasted image)
+    {
+        _load = true;
+        try
+        {
+            var input = new SourceInput
+            {
+                Type = SourceType.Upload,
+                Title = image.FileName,
+                FileContent = image.Bytes,
+                OriginalName = image.FileName,
+                ContentType = image.ContentType,
+                SizeBytes = image.Bytes.Length,
+            };
+            await SourceService.CreateAsync(EntityType, EntityId, input, User);
+            Snackbar.Add("Bild aus der Zwischenablage eingefügt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Einfügen fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _load = false;
+        }
     }
 
     private async Task UploadImagesAsync(IReadOnlyList<IBrowserFile> files)
