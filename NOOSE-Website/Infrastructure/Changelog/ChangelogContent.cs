@@ -965,6 +965,8 @@ public static class ChangelogContent
                 + "Knopf „Einfügen“ oder mit Strg+V.", "Akten"),
             Neu("3.1.63-infiltrationen", "Ermittlungen haben einen eigenen Tab für Infiltrationen, mit denen ihr Leute in "
                 + "Fraktionen einschleust. Es ist dieselbe Akte, die Art wählst du auf dem Deckblatt.", "Akten"),
+            Besser("3.1.64-muendlich-sue-zuerst", "Mündliche Bewerbungen beginnen jetzt mit der Sicherheitsüberprüfung, "
+                + "erst danach folgt das Gespräch. Die Überprüfung entsteht schon beim Übernehmen.", "Bewerbungen"),
         ]),
     ];
 }

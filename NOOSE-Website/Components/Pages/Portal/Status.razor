@@ -167,7 +167,7 @@
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     // interview equals test
-    private IReadOnlyList<BewerbungStatus> Steps => BewerbungStatusDisplay.ApplicantSteps(_bewerbung.Kind);
+    private IReadOnlyList<BewerbungStatus> Steps => BewerbungStatusDisplay.ApplicantSteps;
 
     private ClaimsPrincipal _user = default!;
     private bool _ready;

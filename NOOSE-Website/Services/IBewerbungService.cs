@@ -25,7 +25,7 @@ public interface IBewerbungService
     /// <summary>The application if the actor may access its attachment (owner or HRB/leadership), else null.</summary>
     Task<Bewerbung?> GetForFileAccessAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Assign the calling agent as the handler. HRB/leadership only.</summary>
+    /// <summary>Assign the calling agent as the handler and open the security check. HRB/leadership only.</summary>
     Task AssignSelfAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Move the application to a new status (validated transition). HRB/leadership only.</summary>
@@ -34,7 +34,7 @@ public interface IBewerbungService
     /// <summary>Put an accepted or rejected application back into an open stage. HRB/leadership with write access only.</summary>
     Task ReopenAsync(string id, BewerbungStatus target, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Record the security-check result; a failed check rejects the application. HRB/leadership only.</summary>
+    /// <summary>Record the security-check result: passed moves on, failed rejects. HRB/leadership only.</summary>
     Task SetSecurityResultAsync(string id, bool passed, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Link or unlink an existing Person file. HRB/leadership only.</summary>

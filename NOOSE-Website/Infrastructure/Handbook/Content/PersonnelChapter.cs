@@ -369,10 +369,12 @@ internal static class PersonnelChapter
                 feste Stufen: <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Test</em> →
                 <em>Vorstellungsgespräch</em> → <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
                 <p>Daneben gibt es die <strong>mündliche Bewerbung</strong>: dasselbe Formular ohne Anschreiben und ohne
-                Anhang. Sie läuft <em>Eingereicht</em> → <em>Vorstellungsgespräch</em> → <em>Sicherheitsüberprüfung</em> →
-                <em>Angenommen</em>, ganz ohne Test. Das Dokument zur Sicherheitsüberprüfung entsteht erst, wenn du sie
-                startest; für mündliche Bewerbungen kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage
-                wählen. Angenommen werden kann sie erst, wenn die Sicherheitsüberprüfung bestanden ist. Ob die Karriereseite
+                Anhang. Sie läuft <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Vorstellungsgespräch</em> →
+                <em>Angenommen</em>, ganz ohne Test. Wie bei der schriftlichen entsteht das Dokument zur
+                Sicherheitsüberprüfung, sobald du sie übernimmst oder die Überprüfung startest; für mündliche Bewerbungen
+                kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage wählen. Ist sie bestanden, geht es
+                zum Gespräch, und erst dann kann sie angenommen werden. Ältere mündliche Bewerbungen, die schon im
+                Gespräch ohne Überprüfung stehen, schickst du von dort in die Sicherheitsüberprüfung. Ob die Karriereseite
                 beim Klick auf <em>Bewerben</em> die Wahl zwischen schriftlich und mündlich anbietet, schaltest du ebenfalls
                 unter <em>Automatik</em>; ausgeschaltet
                 laufen begonnene mündliche Bewerbungen normal weiter. In der Übersicht trägt sie den Hinweis

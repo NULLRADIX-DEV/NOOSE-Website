@@ -16,10 +16,10 @@ public class BewerbungStepsTests
     }
 
     [Fact]
-    public void Oral_order_has_the_interview_before_the_check()
+    public void Oral_order_has_the_check_before_the_interview()
     {
         Assert.Equal(
-            [BewerbungStatus.Eingereicht, BewerbungStatus.ImVorstellungsgespraech, BewerbungStatus.InSicherheitspruefung,
+            [BewerbungStatus.Eingereicht, BewerbungStatus.InSicherheitspruefung, BewerbungStatus.ImVorstellungsgespraech,
              BewerbungStatus.Angenommen],
             BewerbungSteps.Order(BewerbungKind.Muendlich));
     }
@@ -83,9 +83,11 @@ public class BewerbungStepsTests
     [Fact]
     public void Next_step_follows_the_kind_and_ends_with_the_decision()
     {
-        Assert.Contains("Vorstellungsgespräch", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.Eingereicht, null));
+        Assert.Contains("Sicherheitsüberprüfung", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.Eingereicht, null));
         Assert.Contains("Sicherheitsüberprüfung", BewerbungSteps.NextStep(BewerbungKind.Schriftlich, BewerbungStatus.Eingereicht, null));
-        Assert.Contains("angenommen", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.InSicherheitspruefung, true));
+        Assert.Contains("Vorstellungsgespräch", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.InSicherheitspruefung, true));
+        Assert.Contains("Sicherheitsüberprüfung", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, null));
+        Assert.Contains("annehmen", BewerbungSteps.NextStep(BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, true));
         Assert.Null(BewerbungSteps.NextStep(BewerbungKind.Schriftlich, BewerbungStatus.Angenommen, true));
         Assert.Null(BewerbungSteps.NextStep(BewerbungKind.Schriftlich, BewerbungStatus.Abgelehnt, null));
     }

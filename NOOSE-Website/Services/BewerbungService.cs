@@ -222,10 +222,7 @@ public class BewerbungService(
         bewerbung.AssignedAgentName = actor.GetCodename();
         await db.SaveChangesAsync(cancellationToken);
 
-        if (BewerbungFlow.CreatesCheckOnAssign(bewerbung.Kind))
-        {
-            await EnsureSecurityCheckAsync(id, actor, cancellationToken);
-        }
+        await EnsureSecurityCheckAsync(id, actor, cancellationToken);
         broadcaster.Report(id);
     }
 
@@ -333,7 +330,7 @@ public class BewerbungService(
         }
 
         bewerbung.Status = target;
-        if (BewerbungFlow.ResetsSecurity(bewerbung.Kind, target))
+        if (BewerbungFlow.ResetsSecurity(target))
         {
             bewerbung.SecurityCheckPassed = null; // the check runs again
         }
@@ -369,7 +366,7 @@ public class BewerbungService(
         });
         await db.SaveChangesAsync(cancellationToken);
 
-        if (bewerbung.Kind == BewerbungKind.Muendlich && target == BewerbungStatus.InSicherheitspruefung)
+        if (target == BewerbungStatus.InSicherheitspruefung)
         {
             await EnsureSecurityCheckAsync(id, actor, cancellationToken);
         }
@@ -422,9 +419,10 @@ public class BewerbungService(
 
         var previous = bewerbung.Status;
         bewerbung.SecurityCheckPassed = passed;
-        if (passed && bewerbung.Kind == BewerbungKind.Schriftlich)
+        if (passed)
         {
-            bewerbung.Status = BewerbungStatus.ImTest; // security cleared → advance to the test stage
+            // next stage
+            bewerbung.Status = bewerbung.Kind == BewerbungKind.Muendlich ? BewerbungStatus.ImVorstellungsgespraech : BewerbungStatus.ImTest;
         }
         else if (!passed)
         {

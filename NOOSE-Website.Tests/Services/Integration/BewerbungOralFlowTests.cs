@@ -9,7 +9,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>The oral application flow through the service: assign, security verdict, accept and reopen.</summary>
+/// <summary>The oral application flow through the service: assign, check first, interview, accept and reopen.</summary>
 public sealed class BewerbungOralFlowTests
 {
     private static (BewerbungService Svc, IApplicationCaseService Cases) Build(SqliteTestContext ctx)
@@ -46,7 +46,7 @@ public sealed class BewerbungOralFlowTests
     private static Bewerbung Stored(SqliteTestContext ctx) => ctx.NewContext().Bewerbungen.Single();
 
     [Fact]
-    public async Task Oral_assign_creates_no_security_document()
+    public async Task Oral_assign_creates_the_security_document()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Eingereicht);
@@ -54,7 +54,7 @@ public sealed class BewerbungOralFlowTests
 
         await svc.AssignSelfAsync("b1", Hrb());
 
-        await cases.DidNotReceive().EnsureSecurityCheckCaseAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await cases.Received(1).EnsureSecurityCheckCaseAsync("b1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -70,32 +70,32 @@ public sealed class BewerbungOralFlowTests
     }
 
     [Fact]
-    public async Task Oral_goes_interview_then_security_and_creates_the_document_there()
+    public async Task Oral_goes_security_then_interview_and_creates_the_document_on_entering_the_check()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Eingereicht);
         var (svc, cases) = Build(ctx);
 
-        await svc.SetStatusAsync("b1", BewerbungStatus.ImVorstellungsgespraech, null, Hrb());
         await svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb());
-
-        Assert.Equal(BewerbungStatus.InSicherheitspruefung, Stored(ctx).Status);
         await cases.Received(1).EnsureSecurityCheckCaseAsync("b1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await svc.SetSecurityResultAsync("b1", true, Hrb());
+
+        Assert.Equal(BewerbungStatus.ImVorstellungsgespraech, Stored(ctx).Status);
     }
 
     [Fact]
-    public async Task Oral_cannot_start_security_from_submitted()
+    public async Task Oral_cannot_skip_the_check_into_the_interview()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Eingereicht);
         var (svc, _) = Build(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb()));
+            () => svc.SetStatusAsync("b1", BewerbungStatus.ImVorstellungsgespraech, null, Hrb()));
     }
 
     [Fact]
-    public async Task Oral_security_passed_keeps_status_and_sets_flag()
+    public async Task Oral_security_passed_moves_to_the_interview_and_sets_flag()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.InSicherheitspruefung);
@@ -104,7 +104,7 @@ public sealed class BewerbungOralFlowTests
         await svc.SetSecurityResultAsync("b1", true, Hrb());
 
         var stored = Stored(ctx);
-        Assert.Equal(BewerbungStatus.InSicherheitspruefung, stored.Status);
+        Assert.Equal(BewerbungStatus.ImVorstellungsgespraech, stored.Status);
         Assert.True(stored.SecurityCheckPassed);
     }
 
@@ -124,11 +124,12 @@ public sealed class BewerbungOralFlowTests
     public async Task Oral_accept_refused_until_security_passed()
     {
         using var ctx = new SqliteTestContext();
-        SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.InSicherheitspruefung);
+        SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech);
         var (svc, _) = Build(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.SetStatusAsync("b1", BewerbungStatus.Angenommen, null, Hrb()));
+        await svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb());
         await svc.SetSecurityResultAsync("b1", true, Hrb());
         await svc.SetStatusAsync("b1", BewerbungStatus.Angenommen, null, Hrb());
 
@@ -149,17 +150,15 @@ public sealed class BewerbungOralFlowTests
     }
 
     [Fact]
-    public async Task Oral_entering_the_check_clears_an_old_verdict()
+    public async Task Oral_interview_after_a_passed_check_does_not_go_back()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.ImVorstellungsgespraech, passed: true);
         var (svc, _) = Build(ctx);
 
-        await svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb());
-
-        Assert.Null(Stored(ctx).SecurityCheckPassed);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => svc.SetStatusAsync("b1", BewerbungStatus.Angenommen, null, Hrb()));
+            () => svc.SetStatusAsync("b1", BewerbungStatus.InSicherheitspruefung, null, Hrb()));
+        Assert.True(Stored(ctx).SecurityCheckPassed);
     }
 
     [Fact]
@@ -186,7 +185,7 @@ public sealed class BewerbungOralFlowTests
     }
 
     [Fact]
-    public async Task Oral_reopen_refuses_test_stage_and_resets_security_before_the_check()
+    public async Task Oral_reopen_refuses_test_stage_and_keeps_a_passed_check_for_the_interview()
     {
         using var ctx = new SqliteTestContext();
         SeedApplication(ctx, BewerbungKind.Muendlich, BewerbungStatus.Angenommen, passed: true);
@@ -198,6 +197,6 @@ public sealed class BewerbungOralFlowTests
 
         var stored = Stored(ctx);
         Assert.Equal(BewerbungStatus.ImVorstellungsgespraech, stored.Status);
-        Assert.Null(stored.SecurityCheckPassed);
+        Assert.True(stored.SecurityCheckPassed);
     }
 }
