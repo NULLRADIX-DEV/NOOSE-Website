@@ -16,8 +16,8 @@ public static class BewerbungFlow
     private static readonly IReadOnlyList<BewerbungStatus> OralReopen =
     [
         BewerbungStatus.Eingereicht,
-        BewerbungStatus.ImVorstellungsgespraech,
         BewerbungStatus.InSicherheitspruefung,
+        BewerbungStatus.ImVorstellungsgespraech,
     ];
 
     /// <summary>Whether an application of this kind may move from current to target.</summary>
@@ -43,9 +43,11 @@ public static class BewerbungFlow
         return kind == BewerbungKind.Muendlich
             ? (current, target) switch
             {
-                (BewerbungStatus.Eingereicht, BewerbungStatus.ImVorstellungsgespraech) => true,
-                (BewerbungStatus.ImVorstellungsgespraech, BewerbungStatus.InSicherheitspruefung) => true,
-                (BewerbungStatus.InSicherheitspruefung, BewerbungStatus.Angenommen) => securityPassed == true,
+                (BewerbungStatus.Eingereicht, BewerbungStatus.InSicherheitspruefung) => true,
+                (BewerbungStatus.InSicherheitspruefung, BewerbungStatus.ImVorstellungsgespraech) => securityPassed == true,
+                (BewerbungStatus.ImVorstellungsgespraech, BewerbungStatus.Angenommen) => securityPassed == true,
+                // interview before 10.12.2026
+                (BewerbungStatus.ImVorstellungsgespraech, BewerbungStatus.InSicherheitspruefung) => securityPassed != true,
                 _ => false,
             }
             : (current, target) switch
@@ -64,11 +66,6 @@ public static class BewerbungFlow
         => kind == BewerbungKind.Muendlich ? OralReopen : WrittenReopen;
 
     /// <summary>Whether reopening into target means the security check runs again.</summary>
-    public static bool ResetsSecurity(BewerbungKind kind, BewerbungStatus target)
-        => kind == BewerbungKind.Muendlich
-            ? OralReopen.Contains(target)
-            : target is BewerbungStatus.Eingereicht or BewerbungStatus.InSicherheitspruefung;
-
-    /// <summary>Written applications get their security document as soon as someone takes them.</summary>
-    public static bool CreatesCheckOnAssign(BewerbungKind kind) => kind == BewerbungKind.Schriftlich;
+    public static bool ResetsSecurity(BewerbungStatus target)
+        => target is BewerbungStatus.Eingereicht or BewerbungStatus.InSicherheitspruefung;
 }

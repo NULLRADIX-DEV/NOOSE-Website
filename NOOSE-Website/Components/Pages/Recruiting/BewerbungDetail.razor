@@ -67,12 +67,9 @@ else
                         <div class="noose-bw-aktionen mt-4">
                             @if (_b.Kind == BewerbungKind.Muendlich)
                             {
-                                @if (_b.Status == BewerbungStatus.Eingereicht)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
+                                @* legacy interview too *@
+                                @if (_b.Status == BewerbungStatus.Eingereicht
+                                     || (_b.Status == BewerbungStatus.ImVorstellungsgespraech && _b.SecurityCheckPassed != true))
                                 {
                                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Shield"
                                                OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
@@ -85,6 +82,11 @@ else
                                                OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
                                 }
                                 @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed == true)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
+                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
+                                }
+                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech && _b.SecurityCheckPassed == true)
                                 {
                                     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
                                                OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
@@ -435,7 +437,7 @@ else
             Snackbar.Add(!passed
                 ? "Sicherheitsüberprüfung nicht bestanden, Bewerbung abgelehnt."
                 : _b?.Kind == BewerbungKind.Muendlich
-                    ? "Sicherheitsüberprüfung bestanden, die Bewerbung kann angenommen werden."
+                    ? "Sicherheitsüberprüfung bestanden, weiter zum Gespräch."
                     : "Sicherheitsüberprüfung bestanden, Bewerbung im Test.",
                 passed ? Severity.Success : Severity.Info);
         }
