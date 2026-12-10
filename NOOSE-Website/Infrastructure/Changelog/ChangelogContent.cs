@@ -954,6 +954,17 @@ public static class ChangelogContent
                 "Bewerbungen"),
             Besser("3.1.58-handy-dichter", "Auf dem Handy passt mehr auf den ersten Blick: Kopfzeile ohne Dienstgrad, "
                 + "Zahlenkacheln in einer Zeile, engere Listen und knappere Seitentexte.", "Bedienung"),
+            Besser("3.1.59-sue-titel-datum", "Eine neue Sicherheitsüberprüfung heißt „Name | Sicherheitsüberprüfung vom "
+                + "Datum“. So siehst du gleich, wen sie betrifft und von wann sie ist.", "Bewerbungen"),
+            Besser("3.1.60-module-ab-asac", "Module tragen jetzt auch Agents ab Assistant Special Agent in Charge, im HRT "
+                + "Assistant Leading Operator, in der Personalakte ein. Die eigenen Module bleiben bei der Administration "
+                + "Division.", "Personal"),
+            Besser("3.1.61-drogenrouten-substanz", "Die Liste der Drogenrouten fasst die Routen nach Substanz zusammen, "
+                + "etwa alle Bufo-Routen unter „Bufo“.", "Akten"),
+            Besser("3.1.62-fotos-einfuegen", "In der Personenakte kommen Fotos auch direkt aus der Zwischenablage, über den "
+                + "Knopf „Einfügen“ oder mit Strg+V.", "Akten"),
+            Neu("3.1.63-infiltrationen", "Ermittlungen haben einen eigenen Tab für Infiltrationen, mit denen ihr Leute in "
+                + "Fraktionen einschleust. Es ist dieselbe Akte, die Art wählst du auf dem Deckblatt.", "Akten"),
         ]),
     ];
 }

@@ -224,6 +224,9 @@ internal static class InvestigationChapter
                 <em>Tathergang</em>, <em>Personen</em> (Zeugen und Beschuldigte mit Status), <em>Beweismittel</em>
                 (laufend nummeriert, mit Bildern), <em>Vernehmungen</em> (Frage und Antwort), <em>Aufgaben</em>, <em>Notizen</em>,
                 <em>Anordnungen</em>, <em>Beteiligte</em> und <em>Verlauf</em>.</p>
+                <p>Soll jemand in eine Fraktion <strong>eingeschleust</strong> werden, legst du die Akte mit der Art
+                <em>Infiltration</em> an. Sie ist dieselbe Akte mit denselben Tabs und Rechten, steht aber auf der Liste im
+                eigenen Tab <em>Infiltrationen</em>. Die Art lässt sich auf dem Deckblatt jederzeit ändern.</p>
                 <p><strong>Sehen darf sie nur, wer eingetragen ist.</strong> Dazu kommen die Leitung der Taskforce und die
                 Führung (beide bearbeiten alles) sowie die Aufsicht (liest). Wer eingetragen ist, bekommt je Tab
                 <em>Keine</em>, <em>Lesen</em> oder <em>Bearbeiten</em>. Ohne eigene Einstellung gilt die Vorgabe der

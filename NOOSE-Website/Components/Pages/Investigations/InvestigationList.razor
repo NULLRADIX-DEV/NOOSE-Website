@@ -29,7 +29,8 @@
     <Actions>
         @if (_mayCreate)
         {
-            <MudButton Href="/ermittlungen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Ermittlung</MudButton>
+            <MudButton Href="@($"/ermittlungen/neu{InvestigationKindQuery.Suffix(_kind)}")" Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add">Neue @InvestigationDisplay.Name(_kind)</MudButton>
         }
     </Actions>
 </PageHeader>
@@ -40,6 +41,15 @@
 }
 else
 {
+    @* one tab per kind *@
+    <MudTabs Elevation="0" Rounded="true" Class="mb-3 noose-reiter-handy"
+             ActivePanelIndex="@((int)_kind)" ActivePanelIndexChanged="SetKind">
+        @foreach (var kind in InvestigationDisplay.Kinds)
+        {
+            <MudTabPanel Icon="@(kind == InvestigationKind.Infiltration ? Icons.Material.Filled.TheaterComedy : Icons.Material.Filled.Gavel)"
+                         Text="@($"{InvestigationDisplay.Plural(kind)} ({_rows.Count(r => r.Kind == kind)})")" />
+        }
+    </MudTabs>
     <MudDataGrid T="InvestigationListItem" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
@@ -81,10 +91,10 @@ else
             </TemplateColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_rows.Count > 0)
+            @if (_rows.Any(r => r.Kind == _kind))
             {
                 <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer"
-                            Text="Für diese Filter gibt es keine Ermittlung.">
+                            Text="@($"Für diese Filter gibt es keine {InvestigationDisplay.Name(_kind)}.")">
                     <Actions>
                         <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="ResetFilters">Filter zurücksetzen</MudButton>
                     </Actions>
@@ -92,8 +102,8 @@ else
             }
             else
             {
-                <EmptyState Icon="@Icons.Material.Filled.Gavel" Title="Keine Ermittlungen"
-                            Text="Du bist an keiner Ermittlung beteiligt. Beteiligte trägt die Ermittlungsleitung im Tab „Beteiligte & Zugriff“ ein." />
+                <EmptyState Icon="@Icons.Material.Filled.Gavel" Title="@($"Keine {InvestigationDisplay.Plural(_kind)}")"
+                            Text="@($"Du bist an keiner {InvestigationDisplay.Name(_kind)} beteiligt. Beteiligte trägt die Ermittlungsleitung im Tab „Beteiligte & Zugriff“ ein.")" />
             }
         </NoRecordsContent>
         <PagerContent>
@@ -124,10 +134,12 @@ else
     private bool _mayCreate;
     private string _search = string.Empty;
     private string _status = Open_;
+    private InvestigationKind _kind;
     private List<InvestigationListItem> _rows = new();
 
     private bool Filter(InvestigationListItem r)
-        => (_status switch
+        => r.Kind == _kind
+            && (_status switch
             {
                 Open_ => InvestigationDisplay.IsOpen(r.Status),
                 All => true,
@@ -145,6 +157,7 @@ else
         var query = new Uri(Nav.Uri).Query;
         _search = QueryState.Read(query, "q") ?? string.Empty;
         _status = QueryState.Read(query, "status") ?? Open_;
+        _kind = InvestigationKindQuery.Parse(QueryState.Read(query, "art"));
         var user = (await AuthStateTask).User;
         _rows = await Investigations.GetListAsync(user);
         _mayCreate = await Investigations.MayCreateAsync(user);
@@ -156,6 +169,12 @@ else
     private void SetSearch(string value)
     {
         _search = value ?? string.Empty;
+        WriteUrl();
+    }
+
+    private void SetKind(int index)
+    {
+        _kind = (InvestigationKind)index;
         WriteUrl();
     }
 
@@ -178,6 +197,7 @@ else
         {
             ["q"] = string.IsNullOrWhiteSpace(_search) ? null : _search,
             ["status"] = _status == Open_ ? null : _status,
+            ["art"] = _kind == InvestigationKind.Infiltration ? InvestigationKindQuery.Infiltration : null,
         });
         Nav.NavigateTo(uri, new NavigationOptions { ReplaceHistoryEntry = true });
     }

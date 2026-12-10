@@ -135,8 +135,8 @@ public class TrainingModuleService(IDbContextFactory<AppDbContext> dbFactory) : 
 
     public async Task<AgentModuleCompletion> MarkCompletedAsync(string agentId, string moduleId, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        // ticking off is HRB work, unlike creating or deleting a module, which stays with leadership
-        Permission.RequireStaffingWrite(actor);
+        // catalogue stays leadership
+        Permission.RequireModuleMark(actor, agentId);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // the training catalogue is NOOSE-internal; partners carry a partner unit, not a FIB Rank
@@ -168,7 +168,10 @@ public class TrainingModuleService(IDbContextFactory<AppDbContext> dbFactory) : 
 
     public async Task UnmarkCompletedAsync(string completionId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        Permission.RequireStaffingWrite(actor);
+        if (!actor.MayModuleMark())
+        {
+            throw new UnauthorizedAccessException(Permission.ModuleDenied);
+        }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var completion = await db.AgentModuleCompletions.FirstOrDefaultAsync(c => c.Id == completionId, cancellationToken);
@@ -176,6 +179,7 @@ public class TrainingModuleService(IDbContextFactory<AppDbContext> dbFactory) : 
         {
             return;
         }
+        Permission.RequireModuleMark(actor, completion.AgentId);
         db.AgentModuleCompletions.Remove(completion); // soft delete via interceptor
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -24,6 +24,9 @@ internal static class RecordsChapter
                 Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
                 <em>Verlauf</em> (Kommentare, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
                 die deine Rechte reichen.</p>
+                <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
+                <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
+                du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.</p>
                 <p>Lege lieber <strong>eine</strong> Akte gut an als drei halbe. Wenn du unsicher bist, ob es
                 die Person schon gibt, such zuerst - die Suche findet auch ähnlich klingende Schreibweisen.</p>
                 <p>Die Seite passt beim Anlegen zusätzlich auf. Gibt es schon eine Akte mit
@@ -225,6 +228,9 @@ internal static class RecordsChapter
                 <p>Jede Route gibt es nur einmal. Groß- und Kleinschreibung zählen dabei nicht, „Kokain Nord“
                 und „kokain nord“ sind dieselbe Route. Eine archivierte Route gibt ihren Namen frei; holst du
                 sie zurück, während eine andere Akte den Namen trägt, lehnt die Seite das ab.</p>
+                <p>Die Liste fasst die Routen nach ihrer <strong>Substanz</strong> zusammen: Unter „Bufo“ stehen
+                alle Bufo-Routen, Routen ohne Substanz unter „Ohne Substanz“. Auch hier zählt die Schreibweise
+                nicht, die Überschrift nimmt die, die die meisten Routen tragen.</p>
                 """,
                 NavKey: "drogenrouten"),
 

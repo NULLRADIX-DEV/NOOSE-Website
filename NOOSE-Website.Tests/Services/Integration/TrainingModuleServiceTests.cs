@@ -502,9 +502,11 @@ public sealed class TrainingModuleServiceTests
                 ClaimsPrincipalBuilder.Agent("plain").WithRank(Rank.SeniorSpecialAgent).Build()));
     }
 
-    /// <summary>A lead without the flag may not tick a module.</summary>
-    [Fact]
-    public async Task MarkCompletedAsync_AsSectionChiefWithoutHrb_ThrowsUnauthorized()
+    /// <summary>From Assistant Special Agent in Charge up, a lead without the flag ticks modules too.</summary>
+    [Theory]
+    [InlineData(Rank.AssistantSpecialAgentInCharge)]
+    [InlineData(Rank.SectionChief)]
+    public async Task MarkCompletedAsync_FromAssistantSpecialAgentInCharge_Succeeds(Rank rank)
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -514,13 +516,49 @@ public sealed class TrainingModuleServiceTests
             db.SaveChanges();
         }
 
-        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            NewService(ctx).MarkCompletedAsync("a1", "m1", null,
-                ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build()));
+        await NewService(ctx).MarkCompletedAsync("a1", "m1", null,
+            ClaimsPrincipalBuilder.Agent("lead").WithRank(rank).WithCodename("Kestrel").Build());
 
-        Assert.Equal(Permission.StaffingDenied, ex.Message);
+        using var check = ctx.NewContext();
+        Assert.Equal("Kestrel", check.AgentModuleCompletions.Single().CompleterName);
+    }
+
+    /// <summary>The rank alone never ticks the own modules.</summary>
+    [Fact]
+    public async Task MarkCompletedAsync_OwnModule_ByRankAlone_ThrowsUnauthorized()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("lead"));
+            db.TrainingModules.Add(Mod("m1", "Alpha"));
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            NewService(ctx).MarkCompletedAsync("lead", "m1", null,
+                ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SpecialAgentInCharge).Build()));
+
         using var check = ctx.NewContext();
         Assert.Empty(check.AgentModuleCompletions.ToList());
+    }
+
+    [Fact]
+    public async Task UnmarkCompletedAsync_OwnModule_ByRankAlone_ThrowsUnauthorized()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.AgentModuleCompletions.Add(Comp("c1", "lead", "m1"));
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            NewService(ctx).UnmarkCompletedAsync("c1",
+                ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.AssistantSpecialAgentInCharge).Build()));
+
+        using var check = ctx.NewContext();
+        Assert.Single(check.AgentModuleCompletions.ToList());
     }
 
     /// <summary>Write check before rank check: the supervision is leadership by rank and still refused.</summary>

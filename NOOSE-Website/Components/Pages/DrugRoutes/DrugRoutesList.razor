@@ -35,7 +35,7 @@ else
 {
     <MudDataGrid @ref="_grid" T="RouteRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
+                 Breakpoint="Breakpoint.None" Class="noose-filterleiste" Groupable="true" GroupExpanded="true">
         <ToolBarContent>
             <MudTextField @bind-Value="_search" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Substanz, Fraktion)…" Immediate="true"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
@@ -73,7 +73,19 @@ else
                 </CellTemplate>
             </TemplateColumn>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <PropertyColumn Property="x => x.Substance" Title="Substanz" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")" />
+            @* one folder per substance *@
+            <PropertyColumn Property="x => x.Substance" Title="Substanz" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")"
+                            Grouping="true" GroupBy="@(x => x.Group)">
+                <GroupTemplate>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" Color="Color.Primary" />
+                        <MudText Typo="Typo.subtitle2">@context.Grouping.Key</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @(context.Grouping.Count() == 1 ? "1 Route" : $"{context.Grouping.Count()} Routen")
+                        </MudText>
+                    </MudStack>
+                </GroupTemplate>
+            </PropertyColumn>
             <TemplateColumn Sortable="true" Title="Fraktion" HeaderClass="@Col("fraktion")" CellClass="@Col("fraktion")" SortBy="x => x.FactionName">
                 <CellTemplate>
                     @if (context.Item.FactionName is { } name)
@@ -173,6 +185,7 @@ else
         var scope = ViewerScope.From(user);
         var isPartner = user.IsPartner();
         var routes = await RouteService.GetListAsync(scope, _archive);
+        var group = DrugRouteRules.SubstanceGroups(routes.Select(r => r.Substance));
         _rows = routes.Select(r =>
         {
             var referenceUtc = r.ModifiedAt ?? r.CreatedAt;
@@ -185,6 +198,7 @@ else
                 CaseNumber = r.CaseNumber,
                 Designation = r.Designation,
                 Substance = r.Substance,
+                Group = group(r.Substance),
                 FactionId = r.FactionId,
                 FactionName = factionVisible ? r.Faction!.Name : null,
                 StationCount = r.Stations.Count,
@@ -227,6 +241,7 @@ else
         public string CaseNumber { get; set; } = string.Empty;
         public string Designation { get; set; } = string.Empty;
         public string? Substance { get; set; }
+        public string Group { get; set; } = string.Empty;
         public string? FactionId { get; set; }
         public string? FactionName { get; set; }
         public int StationCount { get; set; }

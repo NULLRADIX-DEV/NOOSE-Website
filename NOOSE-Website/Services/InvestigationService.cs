@@ -57,7 +57,7 @@ public partial class InvestigationService(
         }
         var rows = await query
             .OrderByDescending(i => i.OpenedAt)
-            .Select(i => new { i.Id, i.CaseNumber, i.Title, i.Status, i.TaskforceId, i.SidCaseNumber, i.OpenedAt })
+            .Select(i => new { i.Id, i.CaseNumber, i.Title, i.Status, i.TaskforceId, i.SidCaseNumber, i.OpenedAt, i.Kind })
             .ToListAsync(cancellationToken);
         if (personId is not null && rows.Count > 0)
         {
@@ -95,7 +95,7 @@ public partial class InvestigationService(
                 r.Id, r.CaseNumber, r.Title, r.Status, r.TaskforceId, taskforces.GetValueOrDefault(r.TaskforceId), r.SidCaseNumber, r.OpenedAt,
                 participants.Where(p => p.InvestigationId == r.Id && p.Role == InvestigationRole.Prosecutor && p.AgentId != null)
                     .Select(p => names.GetValueOrDefault(p.AgentId!) ?? "—").ToList(),
-                participants.Count(p => p.InvestigationId == r.Id)))
+                participants.Count(p => p.InvestigationId == r.Id), r.Kind))
             .ToList();
     }
 
@@ -153,6 +153,7 @@ public partial class InvestigationService(
             CaseNumber = inv.CaseNumber,
             Title = inv.Title,
             Status = inv.Status,
+            Kind = inv.Kind,
             TaskforceId = inv.TaskforceId,
             TaskforceName = taskforce?.Name,
             TaskforceCaseNumber = taskforce?.CaseNumber,
@@ -478,6 +479,7 @@ public partial class InvestigationService(
         inv.SidCaseNumber = Clip(input.SidCaseNumber, 64);
         inv.FiveNetCaseNumber = Clip(input.FiveNetCaseNumber, 64);
         inv.Status = input.Status;
+        inv.Kind = input.Kind;
         inv.OpenedAt = input.OpenedAt == default ? DateTime.UtcNow : input.OpenedAt;
         inv.Indictment = ClipReferences(input.Indictment, IndictmentMaxLength);
     }

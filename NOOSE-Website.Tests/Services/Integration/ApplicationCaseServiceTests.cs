@@ -28,19 +28,23 @@ public sealed class ApplicationCaseServiceTests
         => new(ctx.Factory, c.Automation, c.Documents, c.Templates, c.Sources, c.Placeholders,
                Substitute.For<ILogger<ApplicationCaseService>>());
 
-    private static Task FiledOnApplication(Collaborators c, int times, string documentId)
+    private const string LegacyTitle = "Sicherheitsüberprüfung | Max Mustermann";
+
+    private static string TodayTitle() => ApplicationCaseService.Title("Max Mustermann", DateTime.UtcNow);
+
+    private static Task FiledOnApplication(Collaborators c, int times, string documentId, string? title = null)
         => c.Sources.Received(times).CreateAsync(nameof(Bewerbung), "b1",
             Arg.Is<SourceInput>(i => i.Type == SourceType.Document
                 && i.TargetType == nameof(Document)
                 && i.TargetId == documentId
-                && i.Title == "Sicherheitsüberprüfung | Max Mustermann"),
+                && i.Title == (title ?? TodayTitle())),
             Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
 
     private static Task NoDocumentCreated(Collaborators c)
         => c.Documents.DidNotReceive().CreateAsync(Arg.Any<DocumentInput>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
 
     private static void SeedFiledSecurityCheck(SqliteTestContext ctx, string entityId = "existing", string documentId = "old-doc",
-        string entityType = nameof(Case))
+        string entityType = nameof(Case), string title = LegacyTitle)
     {
         using var db = ctx.NewContext();
         db.Sources.Add(new Source
@@ -48,7 +52,7 @@ public sealed class ApplicationCaseServiceTests
             EntityType = entityType,
             EntityId = entityId,
             Type = SourceType.Document,
-            Title = "Sicherheitsüberprüfung | Max Mustermann",
+            Title = title,
             TargetType = nameof(Document),
             TargetId = documentId,
         });
@@ -119,7 +123,7 @@ public sealed class ApplicationCaseServiceTests
             Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
 
         await c.Documents.Received(1).CreateAsync(
-            Arg.Is<DocumentInput>(i => i.Title == "Sicherheitsüberprüfung | Max Mustermann"
+            Arg.Is<DocumentInput>(i => i.Title == TodayTitle()
                 && i.ContentHtml == "<p>expanded</p>"
                 && i.Classification == DocumentClassification.Hrb),
             Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
@@ -157,7 +161,31 @@ public sealed class ApplicationCaseServiceTests
         await Build(ctx, c).EnsureSecurityCheckCaseAsync("b1", Hrb());
 
         await NoDocumentCreated(c);
-        await FiledOnApplication(c, 0, "old-doc");
+        await FiledOnApplication(c, 0, "old-doc", LegacyTitle);
+    }
+
+    [Fact]
+    public void Title_puts_the_name_first_and_the_local_day_behind()
+    {
+        var created = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+
+        var title = ApplicationCaseService.Title("Max Mustermann", created);
+
+        Assert.Equal($"Max Mustermann | Sicherheitsüberprüfung vom {created.ToLocalTime():dd.MM.yyyy}", title);
+    }
+
+    [Fact]
+    public async Task Idempotent_when_a_dated_document_is_already_on_the_application()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedBewerbung(ctx);
+        SeedFiledSecurityCheck(ctx, entityId: "b1", entityType: nameof(Bewerbung),
+            title: "Max Mustermann | Sicherheitsüberprüfung vom 01.12.2026");
+        var c = EnabledCollaborators();
+
+        await Build(ctx, c).EnsureSecurityCheckCaseAsync("b1", Hrb());
+
+        await NoDocumentCreated(c);
     }
 
     [Fact]
@@ -191,7 +219,7 @@ public sealed class ApplicationCaseServiceTests
         await Build(ctx, c).EnsureSecurityCheckCaseAsync("b1", Hrb());
 
         await NoDocumentCreated(c);
-        await FiledOnApplication(c, 1, "old-doc");
+        await FiledOnApplication(c, 1, "old-doc", LegacyTitle);
     }
 
     [Fact]
@@ -206,7 +234,7 @@ public sealed class ApplicationCaseServiceTests
         await Build(ctx, c).EnsureSecurityCheckCaseAsync("b1", Hrb());
 
         await NoDocumentCreated(c);
-        await FiledOnApplication(c, 0, "old-doc");
+        await FiledOnApplication(c, 0, "old-doc", LegacyTitle);
     }
 
     [Fact]

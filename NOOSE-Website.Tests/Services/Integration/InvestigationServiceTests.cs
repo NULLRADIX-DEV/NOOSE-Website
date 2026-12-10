@@ -230,6 +230,30 @@ public sealed class InvestigationServiceTests : IDisposable
         Assert.Null(InvestigationService.MatchPerson("Max Mustor", people));
     }
 
+    [Fact]
+    public async Task The_kind_follows_the_cover_sheet_into_list_and_file()
+    {
+        var lead = Internal("lead");
+
+        await _svc.UpdateAsync(Inv, new InvestigationInput("Akte", Tf, null, null, InvestigationStatus.Investigating,
+            DateTime.UtcNow, null, InvestigationKind.Infiltration), lead);
+
+        Assert.Equal(InvestigationKind.Infiltration, (await _svc.GetListAsync(lead)).Single(r => r.Id == Inv).Kind);
+        Assert.Equal(InvestigationKind.Infiltration, (await _svc.GetAsync(Inv, lead))!.Kind);
+    }
+
+    [Fact]
+    public async Task An_existing_file_stays_an_investigation()
+        => Assert.Equal(InvestigationKind.Investigation, (await _svc.GetListAsync(Internal("lead"))).Single(r => r.Id == Inv).Kind);
+
+    [Theory]
+    [InlineData("infiltration", InvestigationKind.Infiltration)]
+    [InlineData("Infiltration", InvestigationKind.Infiltration)]
+    [InlineData(null, InvestigationKind.Investigation)]
+    [InlineData("quatsch", InvestigationKind.Investigation)]
+    public void The_list_query_picks_the_tab(string? value, InvestigationKind expected)
+        => Assert.Equal(expected, InvestigationKindQuery.Parse(value));
+
     private static string EvidenceToken() => MentionParser.Token(nameof(InvestigationEvidence), Guid.NewGuid().ToString());
 
     [Fact]

@@ -5,11 +5,11 @@
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<PageTitle>@(Id is null ? "Neue Ermittlung" : "Deckblatt bearbeiten") · FIB</PageTitle>
+<PageTitle>@(Id is null ? $"Neue {KindName}" : "Deckblatt bearbeiten") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@(Id is null ? "Neue Ermittlung" : "Deckblatt bearbeiten")"
-            BackHref="@(Id is null ? "/ermittlungen" : $"/ermittlungen/{Id}")"
-            Subtitle="@(Id is null ? "Wer die Ermittlung anlegt, leitet sie und trägt danach die Beteiligten ein." : null)" />
+<PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@(Id is null ? $"Neue {KindName}" : "Deckblatt bearbeiten")"
+            BackHref="@(Id is null ? ListHref : $"/ermittlungen/{Id}")"
+            Subtitle="@(Id is null ? $"Wer die {KindName} anlegt, leitet sie und trägt danach die Beteiligten ein." : null)" />
 
 @if (_load)
 {
@@ -39,6 +39,15 @@ else
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" md="6">
+                    <MudSelect T="InvestigationKind" @bind-Value="_kind" Label="Art" Variant="Variant.Outlined"
+                               HelperText="Infiltration: jemanden in eine Fraktion einschleusen. Eigener Tab auf der Liste.">
+                        @foreach (var k in InvestigationDisplay.Kinds)
+                        {
+                            <MudSelectItem T="InvestigationKind" Value="k">@InvestigationDisplay.Name(k)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="6">
                     <MudSelect T="InvestigationStatus" @bind-Value="_status" Label="Status" Variant="Variant.Outlined">
                         @foreach (var s in InvestigationDisplay.Statuses)
                         {
@@ -64,7 +73,7 @@ else
                 </MudItem>
             </MudGrid>
             <FormActions>
-                <MudButton Href="@(Id is null ? "/ermittlungen" : $"/ermittlungen/{Id}")">Abbrechen</MudButton>
+                <MudButton Href="@(Id is null ? ListHref : $"/ermittlungen/{Id}")">Abbrechen</MudButton>
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
                            StartIcon="@Icons.Material.Filled.Save">@(Id is null ? "Anlegen" : "Speichern")</MudButton>
             </FormActions>
@@ -75,6 +84,7 @@ else
 @code {
     [Parameter] public string? Id { get; set; }
     [SupplyParameterFromQuery(Name = "taskforce")] public string? PreTaskforceId { get; set; }
+    [SupplyParameterFromQuery(Name = "art")] public string? PreKind { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
@@ -87,6 +97,7 @@ else
     private string _title = string.Empty;
     private string? _taskforceId;
     private InvestigationStatus _status;
+    private InvestigationKind _kind;
     private string? _sid;
     private string? _fiveNet;
     private DateTime? _opened = DateTime.Today;
@@ -111,6 +122,7 @@ else
                 _denied = "Du darfst an keiner Taskforce eine Ermittlung anlegen. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
             }
             _taskforceId = _taskforces.Any(t => t.Id == PreTaskforceId) ? PreTaskforceId : _taskforces.FirstOrDefault().Id;
+            _kind = InvestigationKindQuery.Parse(PreKind);
         }
         else
         {
@@ -128,6 +140,7 @@ else
                     _taskforces.Insert(0, (detail.TaskforceId, detail.TaskforceName ?? "Taskforce"));
                 }
                 _status = detail.Status;
+                _kind = detail.Kind;
                 _sid = detail.SidCaseNumber;
                 _fiveNet = detail.FiveNetCaseNumber;
                 _opened = detail.OpenedAt.ToLocalTime().Date;
@@ -136,6 +149,10 @@ else
         }
         _load = false;
     }
+
+    private string KindName => InvestigationDisplay.Name(_kind);
+
+    private string ListHref => $"/ermittlungen{InvestigationKindQuery.Suffix(_kind)}";
 
     private async Task SaveAsync()
     {
@@ -148,11 +165,11 @@ else
         try
         {
             var opened = (_opened ?? DateTime.Today).ToUniversalTime();
-            var input = new InvestigationInput(_title, _taskforceId, _sid, _fiveNet, _status, opened, _indictment);
+            var input = new InvestigationInput(_title, _taskforceId, _sid, _fiveNet, _status, opened, _indictment, _kind);
             if (Id is null)
             {
                 var id = await Investigations.CreateAsync(input, _user);
-                Snackbar.Add("Ermittlung angelegt. Trage jetzt die Beteiligten ein.", Severity.Success);
+                Snackbar.Add($"{KindName} angelegt. Trage jetzt die Beteiligten ein.", Severity.Success);
                 Nav.NavigateTo($"/ermittlungen/{id}?tab={InvestigationTabs.Participants}");
             }
             else

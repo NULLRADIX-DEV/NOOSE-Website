@@ -22,9 +22,14 @@ else
 {
     var d = _detail;
     var a = d.Access;
-    <PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@($"{d.CaseNumber} · {d.Title}")" BackHref="/ermittlungen">
+    <PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@($"{d.CaseNumber} · {d.Title}")"
+                BackHref="@($"/ermittlungen{InvestigationKindQuery.Suffix(d.Kind)}")">
         <SubtitleContent>
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                @if (d.Kind == InvestigationKind.Infiltration)
+                {
+                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.TheaterComedy" Size="Size.Small" />Infiltration</span>
+                }
                 <InvestigationStatusChip Status="d.Status" />
                 @if (!string.IsNullOrWhiteSpace(d.SidCaseNumber))
                 {
@@ -218,7 +223,7 @@ else
 
     private async Task DeleteAsync()
     {
-        var ok = await DialogService.ShowMessageBoxAsync("Ermittlung löschen",
+        var ok = await DialogService.ShowMessageBoxAsync($"{InvestigationDisplay.Name(_detail!.Kind)} löschen",
             $"{_detail!.CaseNumber} kommt in den Papierkorb; wiederherstellen kann die Führung.", yesText: "Löschen", cancelText: "Abbrechen");
         if (ok != true)
         {
@@ -227,8 +232,8 @@ else
         try
         {
             await Investigations.DeleteAsync(Id, _user);
-            Snackbar.Add("Ermittlung gelöscht.", Severity.Success);
-            Nav.NavigateTo("/ermittlungen");
+            Snackbar.Add($"{InvestigationDisplay.Name(_detail!.Kind)} gelöscht.", Severity.Success);
+            Nav.NavigateTo($"/ermittlungen{InvestigationKindQuery.Suffix(_detail.Kind)}");
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException)
         {

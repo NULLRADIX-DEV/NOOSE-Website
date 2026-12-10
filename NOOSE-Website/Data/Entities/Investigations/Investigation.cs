@@ -30,6 +30,10 @@ public class Investigation : IAuditable, ISoftDelete
 
     public InvestigationStatus Status { get; set; } = InvestigationStatus.Investigating;
 
+    /// <summary>Investigation or infiltration; same file, own tab on the list.</summary>
+    [Column("Art")]
+    public InvestigationKind Kind { get; set; } = InvestigationKind.Investigation;
+
     [Column("EroeffnetAm")]
     public DateTime OpenedAt { get; set; }
 

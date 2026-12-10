@@ -10,6 +10,13 @@ public enum InvestigationStatus
     Closed = 4,
 }
 
+/// <summary>What the file is for: a plain investigation or getting someone into a faction.</summary>
+public enum InvestigationKind
+{
+    Investigation = 0,
+    Infiltration = 1,
+}
+
 /// <summary>Role of an account in an investigation; a whole unit carries none.</summary>
 public enum InvestigationRole
 {
@@ -47,6 +54,21 @@ public enum InvestigationEvidenceStatus
     Destroyed = 4,
 }
 
+/// <summary>The kind as the ?art= value of the list and the editor.</summary>
+public static class InvestigationKindQuery
+{
+    public const string Infiltration = "infiltration";
+
+    public static InvestigationKind Parse(string? value)
+        => string.Equals(value, Infiltration, StringComparison.OrdinalIgnoreCase)
+            ? InvestigationKind.Infiltration
+            : InvestigationKind.Investigation;
+
+    /// <summary>Query part for links, empty for a plain investigation.</summary>
+    public static string Suffix(InvestigationKind kind)
+        => kind == InvestigationKind.Infiltration ? $"?art={Infiltration}" : string.Empty;
+}
+
 /// <summary>Display labels for the investigation enums.</summary>
 public static class InvestigationDisplay
 {
@@ -58,6 +80,11 @@ public static class InvestigationDisplay
         InvestigationStatus.Closed => "Abgeschlossen",
         _ => "Ermittlung",
     };
+
+    public static string Name(InvestigationKind kind) => kind == InvestigationKind.Infiltration ? "Infiltration" : "Ermittlung";
+
+    /// <summary>Plural for tabs and headings.</summary>
+    public static string Plural(InvestigationKind kind) => kind == InvestigationKind.Infiltration ? "Infiltrationen" : "Ermittlungen";
 
     public static bool IsOpen(InvestigationStatus status) => status is InvestigationStatus.Investigating
         or InvestigationStatus.Indicted or InvestigationStatus.Trial;
@@ -95,6 +122,7 @@ public static class InvestigationDisplay
         _ => "Sichergestellt",
     };
 
+    public static readonly IReadOnlyList<InvestigationKind> Kinds = Enum.GetValues<InvestigationKind>();
     public static readonly IReadOnlyList<InvestigationStatus> Statuses = Enum.GetValues<InvestigationStatus>();
     public static readonly IReadOnlyList<InvestigationRole> Roles = Enum.GetValues<InvestigationRole>();
     public static readonly IReadOnlyList<InvestigationChargeCheck> Checks = Enum.GetValues<InvestigationChargeCheck>();
