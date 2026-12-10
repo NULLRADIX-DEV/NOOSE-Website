@@ -203,6 +203,11 @@ public static class AgentPrincipalExtensions
     /// <summary>The write half of <see cref="MayStaffing"/>, also the right to assign departments.</summary>
     public static bool MayStaffingWrite(this ClaimsPrincipal user) => user.MayWrite() && user.IsAdministrationMember();
 
+    /// <summary>May tick modules = staffing writers or internal writers from Assistant Special Agent in Charge.</summary>
+    public static bool MayModuleMark(this ClaimsPrincipal user)
+        => user.MayStaffingWrite()
+           || (user.MayWrite() && user.IsInternalAgent() && user.GetRank() is >= Rank.AssistantSpecialAgentInCharge);
+
     /// <summary>Works in the Administration Division workspace = the division, the Board or an admin; never a partner. Sole source of this rule.</summary>
     /// <remarks>A Section Chief without the flag stays out on purpose: proceedings against Administration staff belong to the Board.</remarks>
     public static bool IsAdministrationMember(this ClaimsPrincipal user)

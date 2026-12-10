@@ -243,9 +243,10 @@ internal static class PersonnelChapter
                 <p>In der Personalakte steht eine Liste von <strong>Ausbildungsmodulen</strong> - Schulungen,
                 Unterweisungen, Nachweise, die jeder Agent durchlaufen soll. Jedes Modul wird einzeln
                 abgehakt, mit Datum und dem Namen dessen, der es abgenommen hat.</p>
-                <p>Abhaken dürfen die <strong>Administration Division</strong> und das <strong>Board</strong>.
-                Das Kennzeichen setzt keinen Führungsrang voraus - ein Special Agent mit diesem Kennzeichen darf
-                es also auch.
+                <p>Abhaken dürfen die <strong>Administration Division</strong>, das <strong>Board</strong> und
+                jeder Agent ab <strong>Assistant Special Agent in Charge</strong> (im HRT Assistant Leading
+                Operator). Die Administration Division braucht dafür keinen Rang, ein Special Agent mit ihrem
+                Kennzeichen darf es also auch. Die eigenen Module trägt nur die Administration Division ein.
                 Wer ein Modul irrtümlich abgehakt hat, kann den Haken wieder entfernen; der Vorgang steht im
                 Protokoll.</p>
                 <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder

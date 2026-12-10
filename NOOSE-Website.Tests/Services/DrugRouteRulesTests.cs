@@ -18,6 +18,18 @@ public sealed class DrugRouteRulesTests
         => Assert.NotEqual(DrugRouteRules.Key("Kokain-Nord"), DrugRouteRules.Key("Kokain Nord"));
 
     [Fact]
+    public void Substances_group_under_the_most_common_spelling()
+    {
+        var group = DrugRouteRules.SubstanceGroups(["Bufo", "bufo ", "Bufo", "Meth", null, "  "]);
+
+        Assert.Equal("Bufo", group("BUFO"));
+        Assert.Equal("Bufo", group(" bufo"));
+        Assert.Equal("Meth", group("meth"));
+        Assert.Equal(DrugRouteRules.NoSubstance, group(null));
+        Assert.Equal(DrugRouteRules.NoSubstance, group("   "));
+    }
+
+    [Fact]
     public void Empty_is_no_route()
     {
         Assert.Equal(string.Empty, DrugRouteRules.Key(null));

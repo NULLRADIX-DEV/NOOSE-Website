@@ -512,6 +512,23 @@ public static class Permission
         }
     }
 
+    /// <summary>Require the right to tick training modules; only staffing ticks its own.</summary>
+    public static void RequireModuleMark(ClaimsPrincipal actor, string agentId)
+    {
+        if (!actor.MayModuleMark())
+        {
+            throw new UnauthorizedAccessException(ModuleDenied);
+        }
+        if (!actor.MayStaffingWrite() && agentId == actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Deine eigenen Module trägt die Administration Division ein.");
+        }
+    }
+
+    /// <summary>Message of the module guard.</summary>
+    public const string ModuleDenied = "Module tragen die Administration Division und Agents ab Assistant Special Agent in Charge "
+        + "oder Assistant Leading Operator ein.";
+
     /// <summary>Message of the staffing guards.</summary>
     public const string StaffingDenied = "Diese Aktion ist der Administration Division und dem Board vorbehalten.";
 

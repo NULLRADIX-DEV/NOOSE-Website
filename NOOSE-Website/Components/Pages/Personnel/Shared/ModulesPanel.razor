@@ -96,9 +96,8 @@
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        // mirrors Permission.RequireStaffingWrite exactly: the flag alone would hand the read-only
-        // supervision and the demo principal an enabled box that the service then refuses
-        _mayTick = _user.MayStaffingWrite();
+        // mirrors Permission.RequireModuleMark
+        _mayTick = _user.MayModuleMark() && (_user.MayStaffingWrite() || AgentId != _user.GetAgentId());
         await LoadAsync();
     }
 

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -23,7 +23,9 @@ public class ApplicationCaseService(
     IPlaceholderService placeholders,
     ILogger<ApplicationCaseService> logger) : IApplicationCaseService
 {
-    private const string SecurityCheckTitlePrefix = "Sicherheitsüberprüfung | ";
+    // older titles
+    private const string LegacyTitlePrefix = "Sicherheitsüberprüfung | ";
+    private const string TitleMarker = " | Sicherheitsüberprüfung vom ";
 
     // assigning and starting the check can fire close together; one app instance, so a process gate keeps it to one SÜ
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -62,7 +64,7 @@ public class ApplicationCaseService(
             var template = await templates.GetAsync(config.TemplateFor(bewerbung.Kind), cancellationToken);
             var body = template?.ContentHtml ?? ApplicationTemplates.SecurityCheckBody;
             var html = await placeholders.ApplyAsync(FillApplicationTokens(body, bewerbung), null, null, actor, cancellationToken);
-            var docTitle = $"{SecurityCheckTitlePrefix}{bewerbung.Name}";
+            var docTitle = Title(bewerbung.Name, DateTime.UtcNow);
             var document = await documents.CreateAsync(new DocumentInput
             {
                 Title = docTitle,
@@ -87,10 +89,14 @@ public class ApplicationCaseService(
         .Replace("{{Name}}", WebUtility.HtmlEncode(bewerbung.Name), StringComparison.OrdinalIgnoreCase)
         .Replace("{{Aktenzeichen}}", WebUtility.HtmlEncode(bewerbung.CaseNumber), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Document title: applicant, then the day the check was opened.</summary>
+    public static string Title(string name, DateTime createdUtc)
+        => $"{name}{TitleMarker}{createdUtc.ToLocalTime():dd.MM.yyyy}";
+
     private static Task<bool> HasSecurityCheckAsync(AppDbContext db, string bewerbungId, CancellationToken cancellationToken)
         => db.Sources.AsNoTracking().AnyAsync(s => s.EntityType == nameof(Bewerbung) && s.EntityId == bewerbungId
             && s.Type == SourceType.Document && s.TargetType == nameof(Document)
-            && s.Title.StartsWith(SecurityCheckTitlePrefix), cancellationToken);
+            && (s.Title.StartsWith(LegacyTitlePrefix) || s.Title.Contains(TitleMarker)), cancellationToken);
 
     private static SourceInput SecurityCheckSource(string title, string documentId) => new()
     {
@@ -106,7 +112,7 @@ public class ApplicationCaseService(
         var filed = await db.Sources.AsNoTracking()
             .Where(s => s.EntityType == nameof(Case) && s.EntityId == caseId
                 && s.Type == SourceType.Document && s.TargetType == nameof(Document)
-                && s.Title.StartsWith(SecurityCheckTitlePrefix))
+                && (s.Title.StartsWith(LegacyTitlePrefix) || s.Title.Contains(TitleMarker)))
             .OrderBy(s => s.CreatedAt)
             .Select(s => new { s.Title, s.TargetId })
             .FirstOrDefaultAsync(cancellationToken);
