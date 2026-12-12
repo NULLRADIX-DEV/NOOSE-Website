@@ -10,8 +10,13 @@
 <PageTitle>Einsatzalarme · FIB</PageTitle>
 
 <PageHeader Icon="@Icons.Material.Filled.NotificationsActive" Title="Einsatzalarme"
-            Subtitle="Kurzfristig Agenten zusammenrufen: wer gerufen wurde, wer kommt, wer absagt. Die Liste läuft live mit.">
+            Subtitle="Kurzfristig Agenten zusammenrufen oder für einen Termin anpingen: wer gerufen wurde, wer kommt, wer absagt. Die Liste läuft live mit.">
     <Actions>
+        @if (_mayPing)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventAvailable"
+                       OnClick="PingAsync" Disabled="_triggers">Ping senden</MudButton>
+        }
         @if (_mayTrigger)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsActive"
@@ -43,9 +48,18 @@ else
         <RowTemplate>
             <MudTd DataLabel="Ausgelöst" Class="@Col("ausgeloest")">@context.TriggeredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
             <MudTd DataLabel="Lage" Class="@Col("lage")">
+                @if (context.Kind == EmergencyAlarmKind.Ping)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EventAvailable"
+                             Class="mr-1">Ping@(context.ScheduledAt is { } at ? $" · {at.ToLocalTime():dd.MM. HH:mm}" : "")</MudChip>
+                }
+                @if (context.IsClassified)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock" Class="mr-1">VS</MudChip>
+                }
                 <MudLink Href="@($"/einsatzalarme/{context.Id}")" @onclick:stopPropagation="true">@context.Situation</MudLink>
             </MudTd>
-            <MudTd DataLabel="Ziel" Class="@Col("ziel")">@EmergencyAlarmDisplay.Target(context.Target)</MudTd>
+            <MudTd DataLabel="Ziel" Class="@Col("ziel")">@EmergencyAlarmDisplay.Target(context.Target, context.IsClassified)</MudTd>
             <MudTd DataLabel="Auslöser" Class="@Col("ausloeser")">
                 @context.TriggeredByName
                 @if (context.IsEmergency)
@@ -94,6 +108,7 @@ else
     private ClaimsPrincipal _user = new();
     private bool _load = true;
     private bool _mayTrigger;
+    private bool _mayPing;
     private bool _triggers;
     private List<EmergencyAlarmSummary> _rows = new();
 
@@ -117,6 +132,7 @@ else
     {
         _user = (await AuthStateTask).User;
         _mayTrigger = EmergencyAlarmRules.MayTrigger(_user);
+        _mayPing = EmergencyAlarmRules.MayPing(_user);
         Broadcaster.Modified += OnModified;
         await LoadAsync();
     }
@@ -139,6 +155,27 @@ else
         try
         {
             var id = await EmergencyAlarmDialog.ShowAsync(DialogService, _user);
+            if (id is not null)
+            {
+                Nav.NavigateTo($"/einsatzalarme/{id}");
+            }
+        }
+        finally
+        {
+            _triggers = false;
+        }
+    }
+
+    private async Task PingAsync()
+    {
+        if (_triggers)
+        {
+            return;
+        }
+        _triggers = true;
+        try
+        {
+            var id = await PingDialog.ShowAsync(DialogService, _user);
             if (id is not null)
             {
                 Nav.NavigateTo($"/einsatzalarme/{id}");

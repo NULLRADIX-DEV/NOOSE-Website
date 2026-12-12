@@ -1,24 +1,45 @@
-@* Quick report of a firearm use: one short reason; agent and time are stamped by the service. *@
+@* Quick report of a firearm use: one short reason and optional co-agents; agent and time are stamped by the service. *@
+@inject IFirearmUseService FirearmUses
 
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:340px;">
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                 In der ID muss jeder Agent unterhalb von @RankDisplay.DefaultName(RankRules.DepartmentLeadFloor)
-                einen Schusswaffengebrauch melden. Die Führung deiner Abteilung, die Leitung deines Departments und das Board
-                werden benachrichtigt; die Begründung lesen nur du und die Führung.
+                einen Schusswaffengebrauch melden. Haben weitere Agenten geschossen, wähle sie unten aus: Jeder von ihnen
+                bekommt einen eigenen Eintrag mit derselben Begründung und demselben Zeitpunkt. Die Führung der betroffenen
+                Abteilungen, die Leitung der Departments und das Board werden benachrichtigt; die Begründung lesen nur die
+                Beteiligten und die Führung.
             </MudAlert>
             <TextDraft DraftKey='@DraftKeys.In(DraftScope, "begruendung")' OnRestore="@(t => _reason = t)">
                 <MudTextField @bind-Value="_reason" Label="Kurze Begründung" Variant="Variant.Outlined" Lines="4"
                               Immediate="true" AutoFocus="true" MaxLength="@FirearmUseRules.MaxReasonLength"
                               HelperText="Was war der Anlass, und wie ging es aus? Der Zeitpunkt wird beim Melden gesetzt." />
             </TextDraft>
+            <MudSelect T="string" Label="Weitere beteiligte Agenten (optional)" MultiSelection="true" Variant="Variant.Outlined"
+                       SelectedValues="_coAgentIds" SelectedValuesChanged="OnCoAgentsChanged"
+                       MultiSelectionTextFunc="@DisplaySelection"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts"
+                       Disabled="@(_options.Count == 0)"
+                       HelperText="@($"Nur wer selbst geschossen hat; höchstens {FirearmUseRules.MaxCoAgents}.")">
+                @foreach (var a in _options)
+                {
+                    <MudSelectItem T="string" Value="@a.Id">@a.Codename</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_coAgentIds.Count > FirearmUseRules.MaxCoAgents)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                    Eine Meldung umfasst höchstens @FirearmUseRules.MaxCoAgents weitere Agenten.
+                </MudAlert>
+            }
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Abbrechen</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.GpsFixed"
-                   OnClick="Submit" Disabled="@string.IsNullOrWhiteSpace(_reason)">Melden</MudButton>
+                   OnClick="Submit"
+                   Disabled="@(string.IsNullOrWhiteSpace(_reason) || _coAgentIds.Count > FirearmUseRules.MaxCoAgents)">Melden</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -28,24 +49,44 @@
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
+    /// <summary>The reporter; the co-agent options leave them out.</summary>
+    [Parameter] public ClaimsPrincipal User { get; set; } = default!;
+
     private string? _reason;
+    private HashSet<string> _coAgentIds = [];
+    private List<(string Id, string Codename)> _options = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _options = await FirearmUses.GetCoAgentOptionsAsync(User);
+        }
+        catch { /* best effort */ }
+    }
+
+    private void OnCoAgentsChanged(IEnumerable<string> values) => _coAgentIds = values.ToHashSet();
+
+    private string DisplaySelection(IReadOnlyList<string> ids)
+        => string.Join(", ", _options.Where(a => ids.Contains(a.Id)).Select(a => a.Codename));
 
     private void Submit()
     {
         if (!string.IsNullOrWhiteSpace(_reason))
         {
-            MudDialog.Close(DialogResult.Ok(_reason.Trim()));
+            MudDialog.Close(DialogResult.Ok(new FirearmUseReportInput(_reason.Trim(), _coAgentIds.ToList())));
         }
     }
 
     private void Cancel() => MudDialog.Cancel();
 
-    /// <summary>Shows the dialog; the reason, or null on cancel.</summary>
-    public static async Task<string?> ShowAsync(IDialogService dialog)
+    /// <summary>Shows the dialog; the reason and the co-agents, or null on cancel.</summary>
+    public static async Task<FirearmUseReportInput?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
     {
-        var reference = await dialog.ShowAsync<FirearmUseDialog>("Schusswaffengebrauch melden",
+        var parameters = new DialogParameters<FirearmUseDialog> { { x => x.User, user } };
+        var reference = await dialog.ShowAsync<FirearmUseDialog>("Schusswaffengebrauch melden", parameters,
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
         var result = await reference.Result;
-        return result is { Canceled: false, Data: string reason } ? reason : null;
+        return result is { Canceled: false, Data: FirearmUseReportInput input } ? input : null;
     }
 }

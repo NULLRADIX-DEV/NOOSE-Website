@@ -30,19 +30,28 @@
 
     private async Task ReportAsync()
     {
-        var reason = await FirearmUseDialog.ShowAsync(DialogService);
-        if (reason is null || AuthStateTask is null)
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+        var user = (await AuthStateTask).User;
+        var input = await FirearmUseDialog.ShowAsync(DialogService, user);
+        if (input is null)
         {
             return;
         }
 
-        var user = (await AuthStateTask).User;
         try
         {
-            await FirearmUses.ReportAsync(reason, user);
+            await FirearmUses.ReportAsync(input.Reason, user, input.CoAgentIds);
             // the dialog closed before the save, so the draft is dropped here, and only once it went through
             await TextDraft.DiscardScopeAsync(JS, user.GetAgentId(), FirearmUseDialog.DraftScope);
-            Snackbar.Add("Schusswaffengebrauch gemeldet.", Severity.Success);
+            Snackbar.Add(input.CoAgentIds.Count == 0
+                ? "Schusswaffengebrauch gemeldet."
+                : input.CoAgentIds.Count == 1
+                    ? "Schusswaffengebrauch für dich und einen weiteren Agenten gemeldet."
+                    : $"Schusswaffengebrauch für dich und {input.CoAgentIds.Count} weitere Agenten gemeldet.",
+                Severity.Success);
         }
         catch (Exception ex)
         {

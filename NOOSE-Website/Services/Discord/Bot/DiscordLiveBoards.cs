@@ -74,15 +74,19 @@ public sealed class DiscordLiveBoards(
         string Names(List<string> names) => names.Count == 0 ? "—" : string.Join(", ", names.Take(30).Select(n => DiscordCards.Inline(n, 30)))
             + (names.Count > 30 ? $" (+{names.Count - 30})" : "");
 
+        var isPing = alarm.Kind == EmergencyAlarmKind.Ping;
         var state = open
-            ? $"⏱️ läuft ab {DiscordCards.When(alarm.Expiry)}"
+            ? isPing ? $"⏱️ Antworten bis {DiscordCards.When(alarm.Expiry)}" : $"⏱️ läuft ab {DiscordCards.When(alarm.Expiry)}"
             : alarm.EndedAt is { } ended ? $"⏹️ beendet {DiscordCards.When(ended)}" : $"⌛ abgelaufen {DiscordCards.When(alarm.Expiry)}";
+        var target = alarm.IsClassified ? "HRT und Führung" : alarm.Target is { } t ? DivisionDisplay.Name(t) : "alle Abteilungen";
         var parts = new List<IComponentContainerComponentProperties?>
         {
-            DiscordCards.Text($"# 🚨 EINSATZALARM\n**{DiscordCards.Inline(alarm.Situation, 200)}**"
+            DiscordCards.Text((isPing ? "# 📅 PING" : "# 🚨 EINSATZALARM") + (alarm.IsClassified ? " · 🔒 VS" : "")
+                + $"\n**{DiscordCards.Inline(alarm.Situation, 200)}**"
+                + (isPing && alarm.ScheduledAt is { } scheduled ? $"\n🗓️ {DiscordCards.When(scheduled, 'F')} ({DiscordCards.When(scheduled)})" : "")
                 + (string.IsNullOrWhiteSpace(alarm.Location) ? "" : $"\n📍 {DiscordCards.Inline(alarm.Location, 150)}")),
-            DiscordCards.Text($"-# ausgelöst von {DiscordCards.Inline(alarm.TriggeredByName, 40)} {DiscordCards.When(alarm.TriggeredAt)}"
-                + $" · {(alarm.Target is { } t ? DivisionDisplay.Name(t) : "alle Abteilungen")}"
+            DiscordCards.Text($"-# {(isPing ? "gesendet" : "ausgelöst")} von {DiscordCards.Inline(alarm.TriggeredByName, 40)} {DiscordCards.When(alarm.TriggeredAt)}"
+                + $" · {target}"
                 + (alarm.IsEmergency ? " · ⚠️ Gefahr im Verzug" : "") + $" · {state}"),
             alarmed.Count == 0 ? null : DiscordCards.Text(AlarmedLine(alarmed)),
             DiscordCards.Line(),
@@ -91,7 +95,7 @@ public sealed class DiscordLiveBoards(
             DiscordCards.Row(
                 DiscordCards.Button(BotIds.Make("al", alarm.Id, "1"), "Komme", "✅", ButtonStyle.Success).WithDisabled(!open),
                 DiscordCards.Button(BotIds.Make("al", alarm.Id, "2"), "Komme nicht", "❌", ButtonStyle.Danger).WithDisabled(!open),
-                DiscordCards.Open($"{baseUrl}/einsatzalarme/{alarm.Id}", "Alarm öffnen")),
+                DiscordCards.Open($"{baseUrl}/einsatzalarme/{alarm.Id}", isPing ? "Ping öffnen" : "Alarm öffnen")),
         };
         var card = DiscordCards.Card(open ? DiscordCards.Danger : DiscordCards.Steel, parts);
         var hash = Hash($"{alarm.Id}|{open}|{alarm.EndedAt}|{string.Join(",", coming)}|{string.Join(",", notComing)}|{waiting}|{alarm.Situation}|{alarm.Location}|{string.Join(",", alarmed)}");

@@ -100,7 +100,7 @@ public class FirearmUseServiceTests
     [Fact]
     public async Task ReportAsync_TakesNoAgentFromTheCaller()
     {
-        // the interface has no agent parameter at all: nobody reports for somebody else
+        // actor, never input
         using var ctx = new SqliteTestContext();
         SeedAgent(ctx, "a1", Rank.Trainee);
         SeedAgent(ctx, "a2", Rank.Trainee);
@@ -303,6 +303,155 @@ public class FirearmUseServiceTests
         await new FirearmUseService(ctx.Factory, notifications).ReportAsync(Secret, Trainee("rep").Build());
 
         Assert.Equal(1, Count(ctx));
+    }
+
+    // ---------- several agents ----------
+
+    [Fact]
+    public async Task ReportAsync_WithCoAgents_WritesOneRowEach_WithTheSameStampAndReason()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id);
+        SeedAgent(ctx, "co2", Rank.SeniorSpecialAgent, Division.Hrt);
+        var (svc, _) = Build(ctx);
+
+        var own = await svc.ReportAsync(Secret, Trainee("rep").Build(), ["co1", "co2"]);
+
+        Assert.Equal("rep", own.AgentId);
+        using var db = ctx.NewContext();
+        var rows = db.FirearmUses.ToList();
+        Assert.Equal(["co1", "co2", "rep"], rows.Select(r => r.AgentId).Order(StringComparer.Ordinal));
+        Assert.All(rows, r =>
+        {
+            Assert.Equal(own.Timestamp, r.Timestamp);
+            Assert.Equal(Secret, r.Reason);
+            Assert.Equal("rep", r.CreatedById);
+        });
+    }
+
+    [Fact]
+    public async Task ReportAsync_TheReporterAndDuplicatesAreNotWrittenTwice()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id);
+        var (svc, _) = Build(ctx);
+
+        await svc.ReportAsync(Secret, Trainee("rep").Build(), ["rep", "co1", "co1", " "]);
+
+        using var db = ctx.NewContext();
+        Assert.Equal(["co1", "rep"], db.FirearmUses.Select(r => r.AgentId).ToList().Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("tl")]
+    [InlineData("partner")]
+    [InlineData("blocked")]
+    [InlineData("left")]
+    [InlineData("norank")]
+    [InlineData("gibtsnicht")]
+    public async Task ReportAsync_RefusesACoAgentWhoIsNotSelectableStaffWithARank(string coAgent)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id);
+        SeedAgent(ctx, "tl", Rank.SectionChief, Division.Id, a => a.IsTeamLead = true);
+        SeedAgent(ctx, "partner", Rank.SpecialAgent, Division.Id, a => a.PartnerAgency = PartnerAgency.LSPD);
+        SeedAgent(ctx, "blocked", Rank.SpecialAgent, Division.Id, a => a.Status = AgentStatus.Blocked);
+        SeedAgent(ctx, "left", Rank.SpecialAgent, Division.Id, a => a.Status = AgentStatus.Terminated);
+        SeedAgent(ctx, "norank", Rank.Trainee, Division.Id, a => a.Rank = null);
+        var (svc, sent) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => svc.ReportAsync(Secret, Trainee("rep").Build(), ["co1", coAgent]));
+
+        Assert.Equal(0, Count(ctx));
+        Assert.Empty(sent);
+    }
+
+    [Fact]
+    public async Task ReportAsync_RefusesMoreCoAgentsThanTheCap()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        var ids = Enumerable.Range(1, FirearmUseRules.MaxCoAgents + 1).Select(i => $"co{i}").ToList();
+        foreach (var id in ids)
+        {
+            SeedAgent(ctx, id, Rank.SpecialAgent, Division.Id);
+        }
+        var (svc, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.ReportAsync(Secret, Trainee("rep").Build(), ids));
+        await svc.ReportAsync(Secret, Trainee("rep").Build(), ids.Take(FirearmUseRules.MaxCoAgents).ToList());
+
+        Assert.Equal(FirearmUseRules.MaxCoAgents + 1, Count(ctx));
+    }
+
+    [Fact]
+    public async Task ReportAsync_WithCoAgents_RingsOnceForEveryInvolvedHome_AndNeverAnInvolvedAgent()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id, a => a.Codename = "Falke");
+        // involved leader silent
+        SeedAgent(ctx, "co-chief", Rank.SectionChief, Division.Hrt, a => a.Codename = "Adler");
+        SeedAgent(ctx, "co-giu", Rank.SpecialAgent, Division.Id, a => { a.Codename = "Bär"; a.Department = Department.Giu; });
+        SeedAgent(ctx, "chief-id", Rank.SectionChief, Division.Id);
+        SeedAgent(ctx, "chief-hrt", Rank.SectionChief, Division.Hrt);
+        SeedAgent(ctx, "sac-giu", Rank.SpecialAgentInCharge, Division.Hrt, a => a.Department = Department.Giu);
+        SeedAgent(ctx, "sac-doa", Rank.SpecialAgentInCharge, Division.Hrt, a => a.Department = Department.Doa);
+        SeedAgent(ctx, "director", Rank.Director, Division.Hrt);
+        var (svc, sent) = Build(ctx);
+
+        await svc.ReportAsync(Secret, Trainee("rep").Build(), ["co-giu", "co-chief"]);
+
+        var notice = Assert.Single(sent);
+        Assert.Equal(["chief-hrt", "chief-id", "director", "sac-giu"], notice.Recipients.Order(StringComparer.Ordinal));
+        Assert.StartsWith("Schusswaffengebrauch: Falke, Adler und Bär am ", notice.Title, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, notice.Title, StringComparison.Ordinal);
+        Assert.Equal("rep", notice.TriggerId);
+    }
+
+    [Fact]
+    public async Task Rows_ShowTheOtherAgentsOfTheSameReport_ByCodenameOnly()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id, a => a.Codename = "Falke");
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id, a => a.Codename = "Adler");
+        SeedAgent(ctx, "co2", Rank.SpecialAgent, Division.Hrt, a => a.Codename = "Bär");
+        SeedAgent(ctx, "solo", Rank.SpecialAgent, Division.Id);
+        var (svc, _) = Build(ctx);
+
+        var own = await svc.ReportAsync(Secret, Trainee("rep").Build(), ["co1", "co2"]);
+        // other author: separate
+        SeedUse(ctx, "solo", own.Timestamp, configure: r => r.CreatedById = "solo");
+        SeedUse(ctx, "solo", own.Timestamp);
+
+        var list = await svc.GetListAsync(new FirearmUseFilter(), Leader().Build());
+        var file = await svc.GetForAgentAsync("co1", ClaimsPrincipalBuilder.Agent("co1").WithRank(Rank.SpecialAgent).Build());
+
+        Assert.Equal(["Adler", "Bär"], Assert.Single(list, r => r.AgentId == "rep").CoAgents);
+        Assert.Equal(["Bär", "Falke"], Assert.Single(list, r => r.AgentId == "co1").CoAgents);
+        Assert.Equal(["Adler", "Falke"], Assert.Single(list, r => r.AgentId == "co2").CoAgents);
+        Assert.All(list.Where(r => r.AgentId == "solo"), r => Assert.Empty(r.CoAgents));
+        Assert.Equal(["Bär", "Falke"], Assert.Single(file).CoAgents);
+    }
+
+    [Fact]
+    public async Task GetCoAgentOptionsAsync_OffersSelectableStaffWithARank_WithoutTheReporter()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id);
+        SeedAgent(ctx, "tl", Rank.SectionChief, Division.Id, a => a.IsTeamLead = true);
+        SeedAgent(ctx, "partner", Rank.SpecialAgent, Division.Id, a => a.PartnerAgency = PartnerAgency.LSPD);
+        SeedAgent(ctx, "norank", Rank.Trainee, Division.Id, a => a.Rank = null);
+        var (svc, _) = Build(ctx);
+
+        var options = await svc.GetCoAgentOptionsAsync(Trainee("rep").Build());
+
+        Assert.Equal("co1", Assert.Single(options).Id);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetCoAgentOptionsAsync(OnlyReader()));
     }
 
     // ---------- reading ----------

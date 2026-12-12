@@ -970,6 +970,21 @@ public static class ChangelogContent
             Besser("3.1.65-fotos-einfuegen-ueberall", "Bilder aus der Zwischenablage gehen jetzt überall, wo Akten "
                 + "Bilder haben: Galerien von Fraktionen, Personengruppen, Parteien und Drogenrouten sowie Quellen & "
                 + "Anhänge, mit dem Knopf „Einfügen“ oder Strg+V.", "Akten"),
+            Besser("3.1.66-schusswaffe-mehrere", "Beim Melden eines Schusswaffengebrauchs wählst du weitere beteiligte "
+                + "Agenten gleich mit aus. Jeder bekommt einen eigenen Eintrag mit derselben Begründung, und die Listen "
+                + "zeigen „gemeinsam mit …“.", "Schusswaffengebrauch"),
+            Besser("3.1.67-operationen-agenten", "Die Operationsübersicht zeigt die beteiligten Agents, die "
+                + "Ermittlungsleitung zuerst und mit Stern. Den Klarnamen siehst du, wenn du Klarnamen sehen darfst, und "
+                + "die Suche findet Operationen auch über die Agents.", "Akten"),
+            Neu("3.1.68-modul-dokumente", "An Ausbildungsmodule lassen sich Dokumente aus der Bibliothek hängen. Die "
+                + "Führung pflegt sie in der Modulverwaltung, und jeder sieht sie in der Personalakte beim Modul, soweit er "
+                + "das Dokument lesen darf.", "Personal"),
+            Neu("3.1.69-pings", "Neben dem Einsatzalarm gibt es den Ping für geplante Termine wie Übungen: mit Datum, "
+                + "Uhrzeit und Ort, beantwortet mit Komme oder Komme nicht bis zum Termin. Pings sendet die Führung.",
+                "Dienstbetrieb"),
+            Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
+                + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
+                + "nicht.", "Discord"),
         ]),
     ];
 }

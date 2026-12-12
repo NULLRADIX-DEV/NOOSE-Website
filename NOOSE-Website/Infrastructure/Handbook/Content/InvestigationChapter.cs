@@ -118,12 +118,22 @@ internal static class InvestigationChapter
                 anlegen</em> eine laufende Operation oder hängen ihn mit <em>An Operation hängen</em> an eine
                 bestehende. Alle, die <em>Komme</em> gesagt haben, werden dort als Beteiligte eingetragen.
                 Anhängen darfst du nur, wenn du zur Führung gehörst oder Ermittlungsleiter dieser Operation bist.</p>
+                <p>HRT und Führung können einen Alarm als <strong>Verschlusssache</strong> auslösen. Er erreicht dann
+                nur das HRT und die Führung, und andere Agenten sehen ihn auch in der Liste nicht. Wird daraus eine
+                Operation, ist sie ebenfalls eingestuft. Alarme für das HRT und Verschlusssachen gehen im Discord in
+                einen eigenen Kanal, wenn ein Admin ihn eingerichtet hat; eine Verschlusssache ohne diesen Kanal
+                bleibt dem Discord ganz fern.</p>
+                <p>Für geplante Termine wie Übungen sendet die Führung statt eines Alarms einen <strong>Ping</strong>:
+                mit Datum, Uhrzeit und auf Wunsch einem Ort, höchstens 30 Tage im Voraus. Geantwortet wird genauso mit
+                <em>Komme</em> oder <em>Komme nicht</em>, und zwar bis zum Termin. Ein Ping wird keine Operation.</p>
                 """,
                 NavKey: "einsatzalarme",
                 Steps:
                 [
                     new Step("NotificationsActive", "Alarm auslösen",
                         "Einsatzalarme → Alarm auslösen. Lage, Ort, Ziel und Dauer angeben, bei Gefahr im Verzug die Begründung."),
+                    new Step("Event", "Ping senden",
+                        "Einsatzalarme → Ping senden. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
                     new Step("CheckCircle", "Antworten",
                         "Im roten Balken oder auf der Alarmseite Komme oder Komme nicht wählen."),
                     new Step("Radar", "In eine Operation überführen",

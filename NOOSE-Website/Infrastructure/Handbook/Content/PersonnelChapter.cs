@@ -251,6 +251,10 @@ internal static class PersonnelChapter
                 Protokoll.</p>
                 <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder
                 zu löschen bleibt der Führung vorbehalten. Ein gelöschtes Modul nimmt die Haken aller Agenten mit.</p>
+                <p>Die Führung kann an ein Modul <strong>Dokumente</strong> aus der Bibliothek hängen, etwa
+                Ausbildungsunterlagen oder Prüfbögen, über das Dokument-Symbol in der Modulliste der Einstellungen.
+                In der Personalakte erscheinen sie beim Modul als Link, jeweils nur für Agenten, die das Dokument
+                lesen dürfen.</p>
                 <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
                 Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (Menü
                 <em>Wissen</em>). Dort steht auch, welche Ausbildung Voraussetzung wofür ist.</p>

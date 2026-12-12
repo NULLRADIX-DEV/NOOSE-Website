@@ -15,6 +15,13 @@ public interface ITrainingModuleService
     Task UpdateAsync(string moduleId, ModuleInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task DeleteAsync(string moduleId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Course documents per module, only those the viewer may see.</summary>
+    Task<Dictionary<string, List<ModuleDocumentRow>>> GetDocumentsAsync(IReadOnlyCollection<string> moduleIds, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
+    /// <summary>Attaches a visible library document to a module; leadership only.</summary>
+    Task AddDocumentAsync(string moduleId, string documentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Detaches a document from its module; leadership only.</summary>
+    Task RemoveDocumentAsync(string moduleDocumentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>Modules relevant to a personnel file with the agent's completion status (active plus already completed).</summary>
     Task<List<AgentModuleStatus>> GetStatusForAgentAsync(string agentId, CancellationToken cancellationToken = default);
     /// <summary>Marks a module completed for an agent, once; rule in <see cref="Permission.RequireModuleMark"/>.</summary>

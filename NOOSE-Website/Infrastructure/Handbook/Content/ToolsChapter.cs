@@ -280,8 +280,8 @@ internal static class ToolsChapter
                 und <em>Apps → An Akte hängen</em> übernimmst du sie samt Bildern als Kommentar in eine Akte; per Rechtsklick
                 auf einen Nutzer zeigt <em>Agentenprofil</em>, wer das ist.</p>
                 <p>Antworten sieht nur, wer fragt. Mit der Option <em>teilen</em> geht die Karte für alle in den Kanal -
-                überleg vorher, wer dort mitliest. Einsatzalarme erscheinen im Alarm-Kanal als Tafel, auf der du mit einem
-                Klick zusagst; die angepinnte Fahndungstafel aktualisiert sich selbst.</p>
+                überleg vorher, wer dort mitliest. Einsatzalarme und Pings erscheinen im Alarm-Kanal als Tafel, auf der du mit
+                einem Klick zusagst, die für das HRT und Verschlusssachen im eigenen HRT-Kanal; die angepinnte Fahndungstafel aktualisiert sich selbst.</p>
                 """,
                 Steps:
                 [

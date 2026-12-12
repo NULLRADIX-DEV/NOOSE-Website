@@ -1,0 +1,136 @@
+@* Course documents of one training module: list, attach from the library, detach. *@
+@using NOOSE_Website.Data.Entities.Common
+@using NOOSE_Website.Services.Search
+@inject ITrainingModuleService ModuleService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Dokumente aus der Bibliothek, die zu diesem Modul gehören. Agenten sehen sie in ihrer Personalakte beim
+                Modul, aber nur die, die sie ohnehin lesen dürfen.
+            </MudText>
+            @if (_load)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_rows.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Dokumente angehängt.</MudText>
+            }
+            else
+            {
+                <MudList T="string" Dense="true">
+                    @foreach (var row in _rows)
+                    {
+                        <MudListItem T="string" Icon="@Icons.Material.Filled.Article">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudLink Href="@($"/dokumente/{row.DocumentId}")" Target="_blank">@row.Title</MudLink>
+                                <MudSpacer />
+                                @if (_mayEdit)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.LinkOff" Size="Size.Small" Color="Color.Error"
+                                                   Disabled="_busy" OnClick="@(() => RemoveAsync(row))" aria-label="Dokument entfernen" />
+                                }
+                            </MudStack>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+            @if (_mayEdit)
+            {
+                <QuickRecordPicker Allowed="DocumentOnly" Exclude="Attached" Value="_pick" ValueChanged="AddAsync"
+                                   Label="Dokument anhängen" Placeholder="Titel suchen …" Disabled="_busy" />
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly IReadOnlySet<string> DocumentOnly = new HashSet<string>(StringComparer.Ordinal) { nameof(Document) };
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ModuleId { get; set; } = default!;
+
+    private ClaimsPrincipal _user = default!;
+    private List<ModuleDocumentRow> _rows = new();
+    private QuickHit? _pick;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayEdit;
+    private bool _changed;
+
+    private IReadOnlySet<(string Type, string Id)> Attached =>
+        _rows.Select(r => (nameof(Document), r.DocumentId)).ToHashSet();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        // mirrors service guard
+        _mayEdit = _user.MayWrite() && _user.IsLeadership();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _load = true;
+        var all = await ModuleService.GetDocumentsAsync([ModuleId], _user);
+        _rows = all.TryGetValue(ModuleId, out var rows) ? rows : new();
+        _load = false;
+    }
+
+    private async Task AddAsync(QuickHit? hit)
+    {
+        if (hit is null || _busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await ModuleService.AddDocumentAsync(ModuleId, hit.TargetId, _user);
+            _changed = true;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _pick = null;
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(ModuleDocumentRow row)
+    {
+        _busy = true;
+        try
+        {
+            await ModuleService.RemoveDocumentAsync(row.Id, _user);
+            _changed = true;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _busy = false;
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(_changed));
+
+    /// <summary>Shows the dialog; true when documents changed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string moduleId, string moduleName)
+    {
+        var parameters = new DialogParameters<ModuleDocumentsDialog> { { x => x.ModuleId, moduleId } };
+        var reference = await dialog.ShowAsync<ModuleDocumentsDialog>($"Dokumente: {moduleName}", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: true };
+    }
+}

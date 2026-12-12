@@ -914,6 +914,128 @@ public sealed class EmergencyAlarmServiceTests
         Assert.Equal(own, Stored(ctx, id).OperationId);
     }
 
+    // ---------- ping and classified ----------
+
+    private static PingInput Ping(DateTime scheduledUtc, Division? target = null, bool classified = false)
+        => new("Übung am Flughafen", "LSIA", target, scheduledUtc, classified);
+
+    [Fact]
+    public async Task Ping_Leader_StoresDateAndTakesAnswersUntilThen()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"));
+        var (svc, notifications, _) = Build(ctx);
+        var when = DateTime.UtcNow.AddDays(2);
+
+        var id = await svc.PingAsync(Ping(when), Leader());
+
+        var ping = Stored(ctx, id);
+        Assert.Equal(EmergencyAlarmKind.Ping, ping.Kind);
+        Assert.Equal(when, ping.ScheduledAt!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(when, ping.Expiry, TimeSpan.FromSeconds(1));
+        Assert.True(Same(Rows(ctx, id).Select(r => r.AgentId).ToList(), "lead", "a1"));
+        await notifications.Received(1).NotifyManyAsync(
+            Arg.Is<IReadOnlyCollection<string>>(ids => Same(ids, "a1")), NotificationType.EmergencyAlarm,
+            Arg.Is<string>(t => t.StartsWith("Ping für ", StringComparison.Ordinal) && t.Contains("Übung am Flughafen")),
+            $"/einsatzalarme/{id}", "lead", Arg.Any<CancellationToken>());
+        var summary = Assert.Single(await svc.GetListAsync(Junior("a1")));
+        Assert.Equal(EmergencyAlarmKind.Ping, summary.Kind);
+    }
+
+    [Fact]
+    public async Task Ping_BelowLeadership_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("junior"));
+        var (svc, _, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PingAsync(Ping(DateTime.UtcNow.AddDays(1)), Junior()));
+
+        using var db = ctx.NewContext();
+        Assert.Empty(db.EmergencyAlarms);
+    }
+
+    [Fact]
+    public async Task Ping_PastOrTooFarAhead_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief));
+        var (svc, _, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.PingAsync(Ping(DateTime.UtcNow.AddHours(-1)), Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc.PingAsync(Ping(DateTime.UtcNow.AddDays(EmergencyAlarmRules.MaxPingDays + 1)), Leader()));
+    }
+
+    [Fact]
+    public async Task Ping_NeverBecomesAnOperation()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"));
+        var (svc, _, _) = Build(ctx);
+        var id = await svc.PingAsync(Ping(DateTime.UtcNow.AddDays(1)), Leader());
+        await svc.EndAsync(id, Leader());
+
+        Assert.False((await svc.GetDetailAsync(id, Leader()))!.MayConvert);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.ConvertToOperationAsync(id, Leader()));
+        Assert.Equal(0, OperationCount(ctx));
+    }
+
+    [Fact]
+    public async Task Trigger_Classified_ReachesHrtAndLeadershipOnly()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("hrt1", division: Division.Hrt), Agent("cid1"),
+            Agent("ad", Rank.AssistantDirector), Agent("admin", configure: a => a.IsAdmin = true));
+        var (svc, _, _) = Build(ctx);
+
+        var id = await svc.TriggerAsync(Input(Division.Id) with { IsClassified = true }, Leader());
+
+        Assert.True(Same(Rows(ctx, id).Select(r => r.AgentId).ToList(), "lead", "hrt1", "ad", "admin"));
+        var alarm = Stored(ctx, id);
+        Assert.True(alarm.IsClassified);
+        Assert.Equal(Division.Hrt, alarm.Target);
+    }
+
+    [Fact]
+    public async Task Trigger_Classified_OutsideHrtBelowLeadership_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("junior"));
+        var (svc, _, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.TriggerAsync(Input(reason: "Schüsse") with { IsClassified = true }, Junior()));
+    }
+
+    [Fact]
+    public async Task Classified_HiddenFromAgentsOutsideTheList()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("hrt1", division: Division.Hrt), Agent("cid1"));
+        var (svc, _, _) = Build(ctx);
+        var id = await svc.TriggerAsync(Input() with { IsClassified = true }, Leader());
+
+        Assert.Empty(await svc.GetListAsync(Junior("cid1")));
+        Assert.Null(await svc.GetDetailAsync(id, Junior("cid1")));
+        Assert.Single(await svc.GetListAsync(Junior("hrt1")));
+        Assert.NotNull(await svc.GetDetailAsync(id, Supervision()));
+    }
+
+    [Fact]
+    public async Task Convert_Classified_OperationIsClassified()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("hrt1", division: Division.Hrt));
+        var (svc, _, _) = Build(ctx);
+        var id = await EndedAlarmAsync(svc, Leader(), Input() with { IsClassified = true },
+            ("hrt1", EmergencyAlarmAnswer.Coming));
+
+        var operationId = await svc.ConvertToOperationAsync(id, Leader());
+
+        Assert.Equal(DocumentClassification.Tru, StoredOperation(ctx, operationId).SecrecyLevel);
+    }
+
     // ---------- races ----------
 
     [Fact]

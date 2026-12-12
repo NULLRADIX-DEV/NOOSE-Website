@@ -1,0 +1,99 @@
+@* Sends a ping for a set date; agents answer "Komme" or "Komme nicht" until it starts. *@
+@inject IEmergencyAlarmService AlarmService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
+            <TextDraft DraftKey='@DraftKeys.In(DraftScope, "text")' OnRestore="@(t => _subject = t)">
+                <MudTextField @bind-Value="_subject" Label="Worum geht es?" Variant="Variant.Outlined" Lines="3"
+                              Immediate="true" AutoFocus="true" Required="true"
+                              MaxLength="@EmergencyAlarmRules.MaxSituation" Counter="@EmergencyAlarmRules.MaxSituation"
+                              HelperText="Zum Beispiel: Übung am Fort Zancudo, bitte in Ausrüstung erscheinen." />
+            </TextDraft>
+            <MudStack Row="true" Spacing="2">
+                <MudDatePicker @bind-Date="_date" Label="Datum" Variant="Variant.Outlined" Editable="true"
+                               DateFormat="dd.MM.yyyy" MinDate="DateTime.Today" Required="true" />
+                <MudTimePicker @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" Required="true" />
+            </MudStack>
+            <MudTextField @bind-Value="_location" Label="Ort (optional)" Variant="Variant.Outlined"
+                          Immediate="true" MaxLength="@EmergencyAlarmRules.MaxLocation" Counter="@EmergencyAlarmRules.MaxLocation" />
+            @if (_mayClassify)
+            {
+                <MudCheckBox T="bool" @bind-Value="_classified" Color="Color.Warning" Dense="true"
+                             Label="Verschlusssache: nur HRT und Führung, eigener Discord-Kanal" />
+            }
+            <MudSelect T="Division?" @bind-Value="_target" Label="Ziel" Variant="Variant.Outlined" Disabled="_classified"
+                       HelperText="Wer heute abgemeldet ist, wird nicht angepingt. Antworten geht bis zum Termin.">
+                <MudSelectItem T="Division?" Value="@((Division?)null)">@EmergencyAlarmDisplay.Target(null)</MudSelectItem>
+                @foreach (var d in DivisionDisplay.All)
+                {
+                    <MudSelectItem T="Division?" Value="@((Division?)d)">@DivisionDisplay.Name(d)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_sends">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.EventAvailable"
+                   OnClick="SubmitAsync" Disabled="@(_sends || !Complete)">Ping senden</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    // self-saving dialog
+    private const string DraftScope = "ping:senden";
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private bool _sends;
+    private bool _mayClassify;
+    private bool _classified;
+    private string? _subject;
+    private string? _location;
+    private Division? _target;
+    private DateTime? _date = DateTime.Today;
+    private TimeSpan? _time;
+
+    private bool Complete => !string.IsNullOrWhiteSpace(_subject) && _date is not null && _time is not null;
+
+    protected override void OnInitialized() => _mayClassify = EmergencyAlarmRules.MayClassify(User);
+
+    private async Task SubmitAsync()
+    {
+        if (_sends || !Complete)
+        {
+            return;
+        }
+        _sends = true;
+        try
+        {
+            var scheduled = MeetingTime.ToUtc(_date!.Value.Date + _time!.Value);
+            var id = await AlarmService.PingAsync(
+                new PingInput(_subject!, _location, _target, scheduled, _mayClassify && _classified), User);
+            // after sending
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
+            MudDialog.Close(DialogResult.Ok(id));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            _sends = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    /// <summary>Shows the dialog; the new ping's id, or null on cancel.</summary>
+    public static async Task<string?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<PingDialog> { { d => d.User, user } };
+        var reference = await dialog.ShowAsync<PingDialog>("Ping senden", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: string id } ? id : null;
+    }
+}

@@ -39,11 +39,11 @@ public partial class DiscordWebhookService
 
     /// <summary>Queues the alarm card, webhook post as fallback.</summary>
     private async Task EnqueueAlarmAsync(AlarmRoute alarm, DiscordWebhookConfig config, string? href,
-        IReadOnlyCollection<string>? recipientAgentIds, string? headline, CancellationToken cancellationToken)
+        IReadOnlyCollection<string>? recipientAgentIds, string? headline, bool openWebhook, CancellationToken cancellationToken)
     {
         const NotificationType type = NotificationType.EmergencyAlarm;
         var (shown, pings, payloads) = await TextPostAsync(type, config, href, recipientAgentIds, headline, cancellationToken);
-        var url = config.Enabled ? config.Webhooks.GetValueOrDefault(type) : null;
+        var url = config.Enabled && openWebhook ? config.Webhooks.GetValueOrDefault(type) : null;
         Enqueue(type, alarm.Channel, string.IsNullOrWhiteSpace(url) ? null : new WebhookFallback(url, payloads), pings,
             ping => NotificationCards.Generic(type, config.SiteBaseUrl, href, shown, ping), alarm);
     }
@@ -66,26 +66,52 @@ public partial class DiscordWebhookService
             fallback, alarm?.AlarmId, alarm?.IsReping ?? false));
     }
 
-    /// <summary>Alarm card channel and re-ping flag; null keeps the webhook.</summary>
-    private async Task<AlarmRoute?> AlarmRouteAsync(string? href, CancellationToken cancellationToken)
+    /// <summary>Alarm card route, and whether the open alarm webhook may carry it.</summary>
+    private async Task<(AlarmRoute? Route, bool OpenWebhook)> AlarmPlanAsync(string? href, CancellationToken cancellationToken)
     {
         if (NotificationCards.RecordId(NotificationType.EmergencyAlarm, href) is not { } alarmId)
         {
-            return null;
+            return (null, true);
+        }
+        bool classified, secret;
+        try
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+            var scope = await db.EmergencyAlarms.AsNoTracking()
+                .Where(a => a.Id == alarmId)
+                .Select(a => new { a.IsClassified, a.Target })
+                .FirstOrDefaultAsync(cancellationToken);
+            classified = scope?.IsClassified ?? false;
+            secret = classified || scope?.Target == Division.Hrt;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // fail closed
+            logger.LogWarning("Discord alarm scope failed ({Error}).", ex.GetType().Name);
+            return (null, false);
         }
         try
         {
+            if (secret && await routes.SecretAlarmChannelAsync(cancellationToken) is { } secretChannel)
+            {
+                return (new AlarmRoute(alarmId, secretChannel,
+                    await DiscordLiveBoards.HasAlarmBoardAsync(dbFactory, alarmId, cancellationToken)), false);
+            }
+            if (classified)
+            {
+                return (null, false);
+            }
             if (await routes.AlarmChannelAsync(cancellationToken) is not { } channel)
             {
-                return null;
+                return (null, true);
             }
-            return new AlarmRoute(alarmId, channel, await DiscordLiveBoards.HasAlarmBoardAsync(dbFactory, alarmId, cancellationToken));
+            return (new AlarmRoute(alarmId, channel, await DiscordLiveBoards.HasAlarmBoardAsync(dbFactory, alarmId, cancellationToken)), true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             /* best effort */
             logger.LogWarning("Discord alarm route failed ({Error}).", ex.GetType().Name);
-            return null;
+            return (null, !classified);
         }
     }
 
