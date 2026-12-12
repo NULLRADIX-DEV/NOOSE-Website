@@ -27,6 +27,10 @@ else
             <MudTd DataLabel="Zeitpunkt">@context.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
             <MudTd DataLabel="Begründung">
                 <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@context.Reason</MudText>
+                @if (context.CoAgents.Count > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">gemeinsam mit @FirearmUseRules.NameList(context.CoAgents)</MudText>
+                }
             </MudTd>
             <MudTd DataLabel="Aktion" Style="text-align:right;">
                 @if (context.MayDelete)

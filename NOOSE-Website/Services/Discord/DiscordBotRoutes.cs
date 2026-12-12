@@ -105,6 +105,9 @@ public interface IDiscordBotRoutes
     /// <summary>Channel of the alarm card, or null when the webhook posts.</summary>
     Task<ulong?> AlarmChannelAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Channel for classified and HRT cards; null when the bot is off or none is set.</summary>
+    Task<ulong?> SecretAlarmChannelAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Channel of the threat board, or null when the webhook posts.</summary>
     Task<ulong?> FactionBoardChannelAsync(CancellationToken cancellationToken = default);
 }
@@ -159,6 +162,12 @@ public sealed class DiscordBotRoutes(
             return null;
         }
         return settings.AlarmChannelId ?? await WebhookChannelAsync(NotificationType.EmergencyAlarm, cancellationToken);
+    }
+
+    public async Task<ulong?> SecretAlarmChannelAsync(CancellationToken cancellationToken = default)
+    {
+        var (configured, settings) = await BotAsync(cancellationToken);
+        return configured && settings.Enabled ? settings.SecretAlarmChannelId : null;
     }
 
     public async Task<ulong?> FactionBoardChannelAsync(CancellationToken cancellationToken = default)

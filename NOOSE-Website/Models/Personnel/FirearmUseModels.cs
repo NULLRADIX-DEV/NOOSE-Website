@@ -13,9 +13,13 @@ public sealed record FirearmUseFilter(
     DateTime? FromUtc = null,
     DateTime? ToUtc = null);
 
+/// <summary>What the report dialog hands back: the reason and the further agents who fired too.</summary>
+public sealed record FirearmUseReportInput(string Reason, IReadOnlyList<string> CoAgentIds);
+
 /// <summary>One report as shown in a list.</summary>
 /// <param name="Home">Home division the agent sits in today; null for an account without a rank.</param>
 /// <param name="MayDelete">Whether the viewer may delete this very row; never true for the viewer's own report.</param>
+/// <param name="CoAgents">Codenames of the other agents in the same report.</param>
 public sealed record FirearmUseRow(
     string Id,
     string AgentId,
@@ -25,4 +29,5 @@ public sealed record FirearmUseRow(
     bool IsBoard,
     DateTime Timestamp,
     string Reason,
-    bool MayDelete);
+    bool MayDelete,
+    IReadOnlyList<string> CoAgents);

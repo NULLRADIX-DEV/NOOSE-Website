@@ -8,11 +8,17 @@
 @foreach (var alarm in Shown)
 {
     var busy = _busy.Contains(alarm.Id);
-    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3 no-print"
-              Icon="@Icons.Material.Filled.NotificationsActive">
+    var isPing = alarm.Kind == EmergencyAlarmKind.Ping;
+    <MudAlert Severity="@(isPing ? Severity.Info : Severity.Error)" Variant="Variant.Filled" Dense="true" Class="mb-3 no-print"
+              Icon="@(isPing ? Icons.Material.Filled.EventAvailable : Icons.Material.Filled.NotificationsActive)">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
             <span>
-                <b>Einsatzalarm</b> (@EmergencyAlarmDisplay.Target(alarm.Target), @alarm.TriggeredByName):
+                <b>@EmergencyAlarmDisplay.Kind(alarm.Kind)</b>
+                @if (alarm.ScheduledAt is { } scheduled)
+                {
+                    <text> für @scheduled.ToLocalTime().ToString("dd.MM.yyyy HH:mm") Uhr</text>
+                }
+                (@EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified), @alarm.TriggeredByName):
                 @alarm.Situation
             </span>
             <MudStack Row="true" Spacing="1">

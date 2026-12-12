@@ -66,7 +66,12 @@ else
             <MudTextField T="string" @bind-Value="_alarmChannel" Label="Alarmkanal (leer = Kanal des Alarm-Webhooks)" Variant="Variant.Outlined"
                           Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Jeder Einsatzalarm erscheint dort als eine Karte mit „Komme“/„Komme nicht“, die die Gerufenen anpingt und sich bei jeder Antwort aktualisiert.
+                Jeder Einsatzalarm und jeder Ping erscheint dort als eine Karte mit „Komme“/„Komme nicht“, die die Gerufenen anpingt und sich bei jeder Antwort aktualisiert.
+            </MudText>
+            <MudTextField T="string" @bind-Value="_secretAlarmChannel" Label="Alarmkanal für HRT und Verschlusssachen" Variant="Variant.Outlined"
+                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
+                Alarme und Pings mit Ziel HRT oder mit dem Haken „Verschlusssache“ gehen hierhin statt in den Alarmkanal. Leer heißt: HRT-Alarme bleiben im Alarmkanal, Verschlusssachen gehen gar nicht nach Discord.
             </MudText>
             <MudTextField T="string" @bind-Value="_wantedChannel" Label="Kanal-ID der Fahndungstafel" Variant="Variant.Outlined"
                           Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
@@ -129,6 +134,7 @@ else
     private string? _commandsChannel;
     private string? _factionChannel;
     private string? _dvoChannel;
+    private string? _secretAlarmChannel;
 
     protected override async Task OnInitializedAsync()
     {
@@ -151,6 +157,7 @@ else
             _commandsChannel = settings.CommandsChannelId?.ToString();
             _factionChannel = settings.FactionChannelId?.ToString();
             _dvoChannel = settings.DvoChannelId?.ToString();
+        _secretAlarmChannel = settings.SecretAlarmChannelId?.ToString();
         }
         catch (Exception ex)
         {
@@ -175,7 +182,7 @@ else
                 DiscordBotSettingsService.ParseId(_alarmChannel), DiscordBotSettingsService.ParseId(_wantedChannel),
                 DiscordBotSettingsService.ParseIds(_shareChannels), _linkPreview,
                 DiscordBotSettingsService.ParseId(_commandsChannel), DiscordBotSettingsService.ParseId(_factionChannel),
-                DiscordBotSettingsService.ParseId(_dvoChannel)), _user);
+                DiscordBotSettingsService.ParseId(_dvoChannel), DiscordBotSettingsService.ParseId(_secretAlarmChannel)), _user);
             Snackbar.Add("Gespeichert.", Severity.Success);
             await LoadAsync();
         }

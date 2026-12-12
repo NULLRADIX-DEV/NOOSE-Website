@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Personnel;
@@ -19,21 +20,65 @@ public class FirearmUseService(
     /// <summary>Rows one list returns; a filter narrows further.</summary>
     public const int MaxRows = 500;
 
-    public async Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor,
+    public Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
+        => ReportAsync(reason, actor, [], cancellationToken);
+
+    public async Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor,
+        IReadOnlyCollection<string> coAgentIds, CancellationToken cancellationToken = default)
     {
         Permission.RequireFirearmUseReport(actor);
         var text = FirearmUseRules.CleanReason(reason);
         var agentId = actor.GetAgentId()
             ?? throw new UnauthorizedAccessException("Ohne Agenten-Kontext ist keine Meldung möglich.");
 
+        // reporter once
+        var others = coAgentIds
+            .Where(id => !string.IsNullOrWhiteSpace(id) && !string.Equals(id, agentId, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (others.Count > FirearmUseRules.MaxCoAgents)
+        {
+            throw new InvalidOperationException(
+                $"Eine Meldung umfasst höchstens {FirearmUseRules.MaxCoAgents} weitere Agenten.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var row = new FirearmUse { AgentId = agentId, Timestamp = DateTime.UtcNow, Reason = text };
-        db.FirearmUses.Add(row);
+        if (others.Count > 0)
+        {
+            var allowed = await CoAgentPool(db, agentId).Where(a => others.Contains(a.Id))
+                .Select(a => a.Id).ToListAsync(cancellationToken);
+            if (allowed.Count != others.Count)
+            {
+                throw new InvalidOperationException(
+                    "Mindestens ein gewählter Agent kann nicht mitgemeldet werden. Bitte die Auswahl prüfen.");
+            }
+        }
+
+        // shared stamp groups
+        var now = DateTime.UtcNow;
+        var rows = new[] { agentId }.Concat(others)
+            .Select(id => new FirearmUse { AgentId = id, Timestamp = now, Reason = text, CreatedById = agentId })
+            .ToList();
+        db.FirearmUses.AddRange(rows);
         await db.SaveChangesAsync(cancellationToken);
 
-        await NotifyLeadershipAsync(db, row, cancellationToken);
-        return row;
+        await NotifyLeadershipAsync(db, rows[0], [agentId, .. others], cancellationToken);
+        return rows[0];
+    }
+
+    public async Task<List<(string Id, string Codename)>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireFirearmUseReport(actor);
+        var agentId = actor.GetAgentId()
+            ?? throw new UnauthorizedAccessException("Ohne Agenten-Kontext ist keine Meldung möglich.");
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var options = await CoAgentPool(db, agentId).OrderBy(a => a.Codename)
+            .Select(a => new { a.Id, a.Codename })
+            .ToListAsync(cancellationToken);
+        return options.Select(a => (a.Id, a.Codename)).ToList();
     }
 
     public async Task<List<FirearmUseRow>> GetListAsync(FirearmUseFilter filter, ClaimsPrincipal viewer,
@@ -60,7 +105,7 @@ public class FirearmUseService(
             var members = await MembersOfAsync(db, division, cancellationToken);
             query = query.Where(x => members.Contains(x.AgentId));
         }
-        return await RowsAsync(query, viewer, cancellationToken);
+        return await RowsAsync(db, query, viewer, cancellationToken);
     }
 
     public async Task<List<FirearmUseRow>> GetForAgentAsync(string agentId, ClaimsPrincipal viewer,
@@ -73,7 +118,7 @@ public class FirearmUseService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await RowsAsync(db.FirearmUses.AsNoTracking().Where(x => x.AgentId == agentId), viewer,
+        return await RowsAsync(db, db.FirearmUses.AsNoTracking().Where(x => x.AgentId == agentId), viewer,
             cancellationToken);
     }
 
@@ -144,8 +189,12 @@ public class FirearmUseService(
             .ToList();
     }
 
-    private static async Task<List<FirearmUseRow>> RowsAsync(IQueryable<FirearmUse> query, ClaimsPrincipal viewer,
-        CancellationToken cancellationToken)
+    /// <summary>Who may be named next to the reporter; the picker and the write check share it.</summary>
+    private static IQueryable<Agent> CoAgentPool(AppDbContext db, string reporterId)
+        => db.Users.AsNoTracking().OnlySelectable().Where(a => a.Rank != null && a.Id != reporterId);
+
+    private static async Task<List<FirearmUseRow>> RowsAsync(AppDbContext db, IQueryable<FirearmUse> query,
+        ClaimsPrincipal viewer, CancellationToken cancellationToken)
     {
         var rows = await query.OrderByDescending(x => x.Timestamp).Take(MaxRows)
             .Select(x => new
@@ -162,34 +211,78 @@ public class FirearmUseService(
             })
             .ToListAsync(cancellationToken);
 
+        var coAgents = await CoAgentsAsync(db, rows.Select(r => r.Id).ToList(), cancellationToken);
+
         return rows.Select(r =>
         {
             var unit = DivisionRules.Of(r.Rank, r.Division, r.IsTru, r.Partner is null);
             return new FirearmUseRow(r.Id, r.AgentId, r.Codename, r.Rank, unit.Home, unit.IsBoard, r.Timestamp,
-                r.Reason, FirearmUseRules.MayDelete(viewer, r.AgentId));
+                r.Reason, FirearmUseRules.MayDelete(viewer, r.AgentId),
+                coAgents.TryGetValue(r.Id, out var names) ? names : Array.Empty<string>());
         }).ToList();
     }
 
+    /// <summary>Codenames of the other rows of the same report, per row id.</summary>
+    private static async Task<Dictionary<string, IReadOnlyList<string>>> CoAgentsAsync(AppDbContext db,
+        List<string> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<string, IReadOnlyList<string>>();
+        }
+
+        // codenames only
+        var pairs = await (
+                from x in db.FirearmUses.AsNoTracking()
+                where ids.Contains(x.Id) && x.CreatedById != null
+                join o in db.FirearmUses.AsNoTracking()
+                    on new { x.CreatedById, x.Timestamp } equals new { o.CreatedById, o.Timestamp }
+                where o.Id != x.Id
+                select new { x.Id, Codename = o.Agent!.Codename })
+            .ToListAsync(cancellationToken);
+
+        return pairs
+            .GroupBy(p => p.Id)
+            .ToDictionary(g => g.Key,
+                g => (IReadOnlyList<string>)g.Select(p => p.Codename).Order(StringComparer.CurrentCulture).ToList());
+    }
+
     /// <summary>Best effort; the reason never goes into the title, the overview carries it.</summary>
-    private async Task NotifyLeadershipAsync(AppDbContext db, FirearmUse row, CancellationToken cancellationToken)
+    /// <remarks>One bell for the whole report; nobody who fired hears about it.</remarks>
+    private async Task NotifyLeadershipAsync(AppDbContext db, FirearmUse row, IReadOnlyList<string> involvedIds,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var reporter = await db.Users.AsNoTracking().Where(u => u.Id == row.AgentId)
-                .Select(u => new { u.Codename, u.Rank, u.Division, u.IsTRU, u.PartnerAgency, u.Department })
-                .FirstOrDefaultAsync(cancellationToken);
-            var home = reporter is null
-                ? null
-                : DivisionRules.Of(reporter.Rank, reporter.Division, reporter.IsTRU, reporter.PartnerAgency is null).Home;
+            var ids = involvedIds.ToList();
+            var found = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+                .Select(u => new { u.Id, u.Codename, u.Rank, u.Division, u.IsTRU, u.PartnerAgency, u.Department })
+                .ToListAsync(cancellationToken);
+            // reporter first
+            var involved = found
+                .OrderBy(u => u.Id == row.AgentId ? 0 : 1)
+                .ThenBy(u => u.Codename, StringComparer.CurrentCulture)
+                .Select(u => new
+                {
+                    u.Codename,
+                    DivisionRules.Of(u.Rank, u.Division, u.IsTRU, u.PartnerAgency is null).Home,
+                    u.Department,
+                })
+                .ToList();
 
             // selectable staff only
             var candidates = await db.Users.AsNoTracking().OnlySelectable()
-                .Where(u => u.Rank >= FirearmUseRules.NotifyFloor && u.Id != row.AgentId)
+                .Where(u => u.Rank >= FirearmUseRules.NotifyFloor && !ids.Contains(u.Id))
                 .Select(u => new { u.Id, u.Rank, u.Division, u.IsTRU, u.Department })
                 .ToListAsync(cancellationToken);
             var recipients = candidates
-                .Where(c => FirearmUseRules.Notifies(c.Rank, DivisionRules.Of(c.Rank, c.Division, c.IsTRU), c.Department,
-                    home, reporter?.Department))
+                .Where(c =>
+                {
+                    var unit = DivisionRules.Of(c.Rank, c.Division, c.IsTRU);
+                    return involved.Count == 0
+                        ? FirearmUseRules.Notifies(c.Rank, unit, c.Department, null, null)
+                        : involved.Any(i => FirearmUseRules.Notifies(c.Rank, unit, c.Department, i.Home, i.Department));
+                })
                 .Select(c => c.Id)
                 .ToList();
 
@@ -198,8 +291,9 @@ public class FirearmUseService(
                 return;
             }
 
+            var names = involved.Count == 0 ? "Unbekannt" : FirearmUseRules.NameList(involved.Select(i => i.Codename).ToList());
             var local = MeetingTime.Local(row.Timestamp);
-            var title = $"Schusswaffengebrauch: {reporter?.Codename ?? "Unbekannt"} am {local:dd.MM.yyyy} um {local:HH:mm} Uhr.";
+            var title = $"Schusswaffengebrauch: {names} am {local:dd.MM.yyyy} um {local:HH:mm} Uhr.";
 
             await notifications.NotifyManyInAppAsync(recipients, NotificationType.FirearmUseReported,
                 title.Length > 300 ? title[..297] + "…" : title, OverviewRoute, row.AgentId, cancellationToken);

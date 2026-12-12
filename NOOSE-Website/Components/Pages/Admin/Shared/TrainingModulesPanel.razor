@@ -72,6 +72,11 @@ else
                 }
             </MudTd>
             <MudTd DataLabel="Aktion" Style="text-align:right;">
+                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
+                    <MudBadge Content="@DocumentCount(context)" Visible="@(DocumentCount(context) > 0)" Color="Color.Primary" Overlap="true" Bordered="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Article" Size="Size.Small"
+                                       OnClick="@(() => DocumentsAsync(context))" aria-label="Dokumente des Moduls" />
+                    </MudBadge>
                 <AuthorizeView Policy="@Policies.Leadership" Context="adminCtx">
                     <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
@@ -80,6 +85,7 @@ else
                                        OnClick="@(() => DeleteAsync(context))" aria-label="Modul löschen" />
                     </MudStack>
                 </AuthorizeView>
+                </MudStack>
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
@@ -93,6 +99,7 @@ else
 
     private bool _load = true;
     private List<TrainingModule> _modules = new();
+    private Dictionary<string, List<ModuleDocumentRow>> _documents = new();
     private ClaimsPrincipal _user = default!;
 
     private int _probationDays = ProbationRules.DefaultDays;
@@ -127,7 +134,19 @@ else
     {
         _load = true;
         _modules = await ModuleService.GetAllAsync();
+        _documents = await ModuleService.GetDocumentsAsync(_modules.Select(m => m.Id).ToList(), _user);
         _load = false;
+    }
+
+    private int DocumentCount(TrainingModule module)
+        => _documents.TryGetValue(module.Id, out var rows) ? rows.Count : 0;
+
+    private async Task DocumentsAsync(TrainingModule module)
+    {
+        if (await ModuleDocumentsDialog.ShowAsync(DialogService, module.Id, module.Name))
+        {
+            await LoadAsync();
+        }
     }
 
     private async Task NewAsync()

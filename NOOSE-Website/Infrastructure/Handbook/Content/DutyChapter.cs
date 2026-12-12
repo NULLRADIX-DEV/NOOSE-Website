@@ -246,6 +246,10 @@ internal static class DutyChapter
                 nötig, was ist daraus geworden. Gespeichert werden dein Name, der Zeitpunkt und die Begründung.
                 Ein angefangener Text bleibt als Entwurf erhalten, falls du den Dialog schließt, und verschwindet
                 nach dem Speichern.</p>
+                <p>Haben weitere Agenten geschossen, wählst du sie im selben Dialog unter <em>Weitere beteiligte
+                Agenten</em> aus. Jeder von ihnen bekommt einen eigenen Eintrag mit derselben Begründung und
+                demselben Zeitpunkt, und die Listen zeigen dazu „gemeinsam mit …“. Wähle nur, wer selbst geschossen
+                hat.</p>
                 <p>Trag die Meldung ein, sobald die Lage vorbei ist, solange du dich noch genau erinnerst.</p>
                 <p>Wer die Meldungen sieht, ist bewusst eng gefasst:</p>
                 <ul>
@@ -254,9 +258,10 @@ internal static class DutyChapter
                 Administration Division findet dieselbe Übersicht in ihrem eigenen Bereich.</li>
                 <li>Deine eigenen Meldungen stehen in einem eigenen Abschnitt deiner Personalakte. Bei anderen
                 Agenten zeigt die Akte den Abschnitt nur der Führung und der Administration Division.</li>
-                <li>Bei einer neuen Meldung bekommen das Board, die Führung deiner Division (ab Deputy Section
-                Chief) und die Special Agents in Charge und Assistant Special Agents in Charge deines Departments
-                eine Nachricht in der Glocke, ohne den Text deiner Begründung.</li>
+                <li>Bei einer neuen Meldung bekommen das Board, die Führung der Divisionen aller Beteiligten (ab
+                Deputy Section Chief) und die Special Agents in Charge und Assistant Special Agents in Charge ihrer
+                Departments eine Nachricht in der Glocke, ohne den Text der Begründung. Wer selbst beteiligt ist,
+                bekommt keine.</li>
                 <li>Nach außen geht nichts. Partnerbehörden sehen keine Meldung, und sie erscheint auf keiner
                 öffentlichen Seite.</li>
                 </ul>
@@ -270,7 +275,7 @@ internal static class DutyChapter
                     new Step("Add", "Knopf in der Kopfzeile",
                         "Neben der Schnellerfassung auf den Knopf für den Schusswaffengebrauch klicken."),
                     new Step("Edit", "Begründung schreiben",
-                        "Lage, Anlass und Ergebnis in zwei, drei Sätzen. Der Zeitpunkt wird mit gespeichert."),
+                        "Lage, Anlass und Ergebnis in zwei, drei Sätzen, dazu die weiteren Agenten, die geschossen haben."),
                     new Step("Save", "Speichern",
                         "Die Meldung steht danach in deiner Personalakte und in der Übersicht der Führung."),
                 ]),

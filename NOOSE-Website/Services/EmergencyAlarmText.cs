@@ -13,6 +13,14 @@ public static class EmergencyAlarmText
     public static string RepingTitle(string situation, string? location)
         => Cut("Einsatzalarm (erneut): " + Where(situation, location));
 
+    /// <summary>Recipient title of a ping: subject, date, then the location when given.</summary>
+    public static string PingTitle(string subject, DateTime scheduledUtc, string? location)
+        => Cut($"Ping für {MeetingTime.Text(scheduledUtc)} Uhr: " + Where(subject, location));
+
+    /// <summary>Recipient title of a ping's one re-ping.</summary>
+    public static string PingRepingTitle(string subject, DateTime scheduledUtc, string? location)
+        => Cut($"Ping (erneut) für {MeetingTime.Text(scheduledUtc)} Uhr: " + Where(subject, location));
+
     /// <summary>Leadership title for an alarm on an agent's own word; never carries the reason.</summary>
     public static string ByAgentTitle(string triggeredByName, string situation)
         => Cut($"Gefahr im Verzug: {triggeredByName} hat einen Einsatzalarm ausgelöst – {situation}");

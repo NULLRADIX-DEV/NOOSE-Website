@@ -10,6 +10,9 @@ public interface IEmergencyAlarmService
     /// <summary>Freezes the recipients, notifies them and returns the alarm id.</summary>
     Task<string> TriggerAsync(EmergencyAlarmInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Sends a ping for a set date; agents answer until it starts. Returns its id.</summary>
+    Task<string> PingAsync(PingInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>The default runtime in minutes; 30 when none is stored or the stored value is invalid.</summary>
     Task<int> GetDefaultMinutesAsync(CancellationToken cancellationToken = default);
 

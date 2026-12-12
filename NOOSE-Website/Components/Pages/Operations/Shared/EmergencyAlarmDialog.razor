@@ -21,7 +21,12 @@
             </TextDraft>
             <MudTextField @bind-Value="_location" Label="Ort (optional)" Variant="Variant.Outlined"
                           Immediate="true" MaxLength="@EmergencyAlarmRules.MaxLocation" Counter="@EmergencyAlarmRules.MaxLocation" />
-            <MudSelect T="Division?" @bind-Value="_target" Label="Ziel" Variant="Variant.Outlined"
+            @if (_mayClassify)
+            {
+                <MudCheckBox T="bool" @bind-Value="_classified" Color="Color.Warning" Dense="true"
+                             Label="Verschlusssache: nur HRT und Führung, eigener Discord-Kanal" />
+            }
+            <MudSelect T="Division?" @bind-Value="_target" Label="Ziel" Variant="Variant.Outlined" Disabled="_classified"
                        HelperText="Wer heute abgemeldet ist, wird nicht alarmiert. Das Board nur bei „Alle Agenten“.">
                 <MudSelectItem T="Division?" Value="@((Division?)null)">@EmergencyAlarmDisplay.Target(null)</MudSelectItem>
                 @foreach (var d in DivisionDisplay.All)
@@ -58,6 +63,8 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     private bool _needsReason;
+    private bool _mayClassify;
+    private bool _classified;
     private bool _sends;
     private string? _situation;
     private string? _location;
@@ -75,6 +82,7 @@
     protected override async Task OnInitializedAsync()
     {
         _needsReason = EmergencyAlarmRules.NeedsReason(User);
+        _mayClassify = EmergencyAlarmRules.MayClassify(User);
         _minutes = await AlarmService.GetDefaultMinutesAsync();
     }
 
@@ -88,7 +96,8 @@
         try
         {
             var id = await AlarmService.TriggerAsync(
-                new EmergencyAlarmInput(_situation!, _location, _target, _needsReason ? _reason : null, _minutes), User);
+                new EmergencyAlarmInput(_situation!, _location, _target, _needsReason ? _reason : null, _minutes,
+                    _mayClassify && _classified), User);
             // only once the alarm went out
             await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
             MudDialog.Close(DialogResult.Ok(id));

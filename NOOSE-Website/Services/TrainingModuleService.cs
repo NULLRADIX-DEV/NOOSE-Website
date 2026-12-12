@@ -94,7 +94,72 @@ public class TrainingModuleService(IDbContextFactory<AppDbContext> dbFactory) : 
             .Where(c => c.ModuleId == moduleId)
             .ToListAsync(cancellationToken);
         db.AgentModuleCompletions.RemoveRange(completions);
+        var documents = await db.TrainingModuleDocuments
+            .Where(d => d.ModuleId == moduleId)
+            .ToListAsync(cancellationToken);
+        db.TrainingModuleDocuments.RemoveRange(documents);
         db.TrainingModules.Remove(module);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Dictionary<string, List<ModuleDocumentRow>>> GetDocumentsAsync(IReadOnlyCollection<string> moduleIds,
+        ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
+    {
+        var result = new Dictionary<string, List<ModuleDocumentRow>>(StringComparer.Ordinal);
+        if (moduleIds.Count == 0 || !viewer.IsInternalAgent() && !viewer.IsOnlyReader())
+        {
+            return result;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // hidden stay unnamed
+        var visible = db.Documents.OnlyVisible(db, ViewerScope.From(viewer).AsDocumentScope()).Select(d => d.Id);
+        var rows = await db.TrainingModuleDocuments.AsNoTracking()
+            .Where(d => moduleIds.Contains(d.ModuleId) && visible.Contains(d.DocumentId))
+            .Select(d => new ModuleDocumentRow(d.Id, d.ModuleId, d.DocumentId, d.Document!.Title))
+            .ToListAsync(cancellationToken);
+        foreach (var group in rows.GroupBy(r => r.ModuleId, StringComparer.Ordinal))
+        {
+            result[group.Key] = group.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        return result;
+    }
+
+    public async Task AddDocumentAsync(string moduleId, string documentId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        Permission.RequireLeadership(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await db.TrainingModules.AnyAsync(m => m.Id == moduleId, cancellationToken))
+        {
+            throw new InvalidOperationException("Dieses Modul gibt es nicht.");
+        }
+        if (!await DocumentVisibility.IsVisibleAsync(db, documentId, ViewerScope.From(actor).AsDocumentScope(), cancellationToken))
+        {
+            throw new UnauthorizedAccessException("Dieses Dokument gibt es nicht oder du darfst es nicht sehen.");
+        }
+        if (await db.TrainingModuleDocuments.AnyAsync(d => d.ModuleId == moduleId && d.DocumentId == documentId, cancellationToken))
+        {
+            throw new InvalidOperationException("Das Dokument hängt schon an diesem Modul.");
+        }
+        db.TrainingModuleDocuments.Add(new TrainingModuleDocument { ModuleId = moduleId, DocumentId = documentId });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveDocumentAsync(string moduleDocumentId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        Permission.RequireLeadership(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var row = await db.TrainingModuleDocuments.FirstOrDefaultAsync(d => d.Id == moduleDocumentId, cancellationToken);
+        if (row is null)
+        {
+            return;
+        }
+        db.TrainingModuleDocuments.Remove(row);
         await db.SaveChangesAsync(cancellationToken);
     }
 

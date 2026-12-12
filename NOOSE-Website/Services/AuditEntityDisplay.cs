@@ -161,6 +161,7 @@ public static class AuditEntityDisplay
         "PersonGroupMember" => "Personengruppe: Mitglied",
         "TaskforceAgent" => "Taskforce: Zugewiesener Agent",
         "TaskforceMessage" => "Taskforce: Nachricht",
+        "TrainingModuleDocument" => "Ausbildungsmodul: Dokument",
         // personnel file rows: the page is addressed by the agent's id, the audit row carries the entry's
         "AgentBadge" => "Meilenstein-Abzeichen",
         "AgentModuleCompletion" => "Personalakte: Ausbildungsmodul",
@@ -380,6 +381,7 @@ public static class AuditEntityDisplay
                 or SystemSettingKeys.DiscordBotWantedChannel or SystemSettingKeys.DiscordBotFactionChannel
                 or SystemSettingKeys.DiscordBotCommandsChannel or SystemSettingKeys.DiscordBotShareChannels
                 or SystemSettingKeys.DiscordBotLinkPreview or SystemSettingKeys.DiscordBotDvoChannel
+                or SystemSettingKeys.DiscordBotSecretAlarmChannel
                 => "/einstellungen?tab=discord",
             SystemSettingKeys.DiscordRoleSyncEnabled or SystemSettingKeys.DiscordGuildId
                 or SystemSettingKeys.DiscordRoleMapping => "/einstellungen?tab=discord-rollen",

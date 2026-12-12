@@ -11,6 +11,15 @@ public interface IFirearmUseService
     /// <remarks>The division's leadership and the Board hear about it on the bell, without the reason.</remarks>
     Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Reports a firearm use for the actor and co-agents; one row each, same time and reason.</summary>
+    /// <remarks>Every co-agent must be selectable staff with a rank; returns the reporter's own row.</remarks>
+    Task<FirearmUse> ReportAsync(string reason, ClaimsPrincipal actor, IReadOnlyCollection<string> coAgentIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Agents the reporter may name as co-agents.</summary>
+    Task<List<(string Id, string Codename)>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Reports of all agents, newest first; leadership and read-only supervision.</summary>
     Task<List<FirearmUseRow>> GetListAsync(FirearmUseFilter filter, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);

@@ -30,6 +30,12 @@ public sealed class FakeBotRoutes : IDiscordBotRoutes
     public Task<ulong?> AlarmChannelAsync(CancellationToken cancellationToken = default)
         => Failure is { } failure ? Task.FromException<ulong?>(failure) : Task.FromResult(AlarmChannel);
 
+    /// <summary>The classified alarm channel; null keeps classified alarms off Discord.</summary>
+    public ulong? SecretAlarmChannel { get; set; }
+
+    public Task<ulong?> SecretAlarmChannelAsync(CancellationToken cancellationToken = default)
+        => Failure is { } failure ? Task.FromException<ulong?>(failure) : Task.FromResult(SecretAlarmChannel);
+
     public Task<ulong?> FactionBoardChannelAsync(CancellationToken cancellationToken = default)
         => Failure is { } failure ? Task.FromException<ulong?>(failure) : Task.FromResult(FactionBoard);
 }

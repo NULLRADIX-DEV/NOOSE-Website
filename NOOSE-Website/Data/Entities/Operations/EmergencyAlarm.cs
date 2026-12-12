@@ -21,6 +21,18 @@ public class EmergencyAlarm : IAuditable
     [Column("Ziel")]
     public Division? Target { get; set; }
 
+    /// <summary>Emergency alarm or scheduled ping.</summary>
+    [Column("Art")]
+    public EmergencyAlarmKind Kind { get; set; } = EmergencyAlarmKind.Alarm;
+
+    /// <summary>When a ping's event starts (UTC); null for an alarm.</summary>
+    [Column("Termin")]
+    public DateTime? ScheduledAt { get; set; }
+
+    /// <summary>Classified: reaches only HRT and leadership, posts only to the secret channel.</summary>
+    [Column("Verschlusssache")]
+    public bool IsClassified { get; set; }
+
     /// <summary>Triggered without the usual sign-off because waiting would cost too much.</summary>
     [Column("GefahrImVerzug")]
     public bool IsEmergency { get; set; }
