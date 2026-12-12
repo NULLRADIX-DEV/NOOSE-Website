@@ -56,28 +56,83 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         {
             EmergencyAlarmRules.RequireValidMinutes(chosen);
         }
+        RequireMayClassify(input.IsClassified, actor);
         var isEmergency = EmergencyAlarmRules.NeedsReason(actor);
         var reason = isEmergency ? CriticalChange.RequireReason(input.Reason, "Ein Einsatzalarm bei Gefahr im Verzug") : null;
-        var meId = actor.GetAgentId()!;
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var now = DateTime.UtcNow;
         var minutes = input.DurationMinutes ?? await LoadDefaultMinutesAsync(db, cancellationToken);
-        var recipientIds = await RecipientIdsAsync(db, input.Target, now, cancellationToken);
-        var meName = await db.Users.Where(u => u.Id == meId).Select(u => u.Codename).FirstOrDefaultAsync(cancellationToken);
-
         var alarm = new EmergencyAlarm
         {
             Situation = situation,
             Location = location,
-            Target = input.Target,
+            Target = input.IsClassified ? Division.Hrt : input.Target,
+            IsClassified = input.IsClassified,
             IsEmergency = isEmergency,
             Reason = reason,
-            TriggeredById = meId,
-            TriggeredByName = string.IsNullOrWhiteSpace(meName) ? actor.GetCodename() ?? string.Empty : meName,
-            TriggeredAt = now,
             Expiry = now.AddMinutes(minutes),
         };
+        return await SendAsync(db, alarm, actor, now, EmergencyAlarmText.Title(situation, location), cancellationToken);
+    }
+
+    public async Task<string> PingAsync(PingInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        if (!EmergencyAlarmRules.MayPing(actor))
+        {
+            throw new UnauthorizedAccessException("Pings sendet nur die Führung mit Schreibrecht.");
+        }
+        var subject = input.Subject?.Trim();
+        if (string.IsNullOrEmpty(subject))
+        {
+            throw new InvalidOperationException("Bitte angeben, worum es geht.");
+        }
+        if (subject.Length > EmergencyAlarmRules.MaxSituation)
+        {
+            throw new InvalidOperationException($"Der Text darf höchstens {EmergencyAlarmRules.MaxSituation} Zeichen lang sein.");
+        }
+        var location = input.Location.TrimToNull();
+        if (location is { Length: > EmergencyAlarmRules.MaxLocation })
+        {
+            throw new InvalidOperationException($"Der Ort darf höchstens {EmergencyAlarmRules.MaxLocation} Zeichen lang sein.");
+        }
+        if (input.Target is { } target && !Enum.IsDefined(target))
+        {
+            throw new InvalidOperationException("Unbekannte Abteilung.");
+        }
+        RequireMayClassify(input.IsClassified, actor);
+        var now = DateTime.UtcNow;
+        var scheduled = DateTime.SpecifyKind(input.ScheduledAtUtc, DateTimeKind.Utc);
+        EmergencyAlarmRules.RequireValidSchedule(scheduled, now);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ping = new EmergencyAlarm
+        {
+            Kind = EmergencyAlarmKind.Ping,
+            Situation = subject,
+            Location = location,
+            Target = input.IsClassified ? Division.Hrt : input.Target,
+            IsClassified = input.IsClassified,
+            ScheduledAt = scheduled,
+            // answers until start
+            Expiry = scheduled,
+        };
+        return await SendAsync(db, ping, actor, now, EmergencyAlarmText.PingTitle(subject, scheduled, location), cancellationToken);
+    }
+
+    /// <summary>Stamps the triggerer, freezes the recipients, stores and pings.</summary>
+    private async Task<string> SendAsync(AppDbContext db, EmergencyAlarm alarm, ClaimsPrincipal actor, DateTime now,
+        string title, CancellationToken cancellationToken)
+    {
+        var meId = actor.GetAgentId()!;
+        var recipientIds = await RecipientIdsAsync(db, alarm.Target, alarm.IsClassified, now, cancellationToken);
+        var meName = await db.Users.Where(u => u.Id == meId).Select(u => u.Codename).FirstOrDefaultAsync(cancellationToken);
+        alarm.TriggeredById = meId;
+        alarm.TriggeredByName = string.IsNullOrWhiteSpace(meName) ? actor.GetCodename() ?? string.Empty : meName;
+        alarm.TriggeredAt = now;
+        var situation = alarm.Situation;
+        var isEmergency = alarm.IsEmergency;
         // triggerer stands in the list as coming, inside the target or not
         alarm.Recipients.Add(new EmergencyAlarmRecipient
         {
@@ -94,7 +149,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         try
         {
             await notifications.NotifyManyAsync(recipientIds.Where(id => id != meId).ToList(), NotificationType.EmergencyAlarm,
-                EmergencyAlarmText.Title(situation, location), href, meId, cancellationToken);
+                title, href, meId, cancellationToken);
         }
         catch { /* best effort */ }
         // own try: a failed call-out must not swallow it
@@ -229,8 +284,10 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
                 .Where(r => r.AlarmId == alarmId && r.Answer == null && r.AgentId != meId)
                 .Select(r => r.AgentId)
                 .ToListAsync(cancellationToken);
-            await notifications.NotifyManyAsync(open, NotificationType.EmergencyAlarm,
-                EmergencyAlarmText.RepingTitle(alarm.Situation, alarm.Location), Href(alarmId), meId, cancellationToken);
+            var title = alarm is { Kind: EmergencyAlarmKind.Ping, ScheduledAt: { } scheduled }
+                ? EmergencyAlarmText.PingRepingTitle(alarm.Situation, scheduled, alarm.Location)
+                : EmergencyAlarmText.RepingTitle(alarm.Situation, alarm.Location);
+            await notifications.NotifyManyAsync(open, NotificationType.EmergencyAlarm, title, Href(alarmId), meId, cancellationToken);
         }
         catch { /* best effort */ }
 
@@ -281,6 +338,8 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             Title = title.Length <= MaxOperationTitle ? title : title[..MaxOperationTitle],
             Status = OperationStatus.Running,
             Location = alarm.Location,
+            // inherit secrecy
+            SecrecyLevel = alarm.IsClassified ? DocumentClassification.Tru : DocumentClassification.None,
             // already UTC, must not shift
             Start = DateTime.SpecifyKind(alarm.TriggeredAt, DateTimeKind.Utc),
         }, actor, cancellationToken);
@@ -351,7 +410,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             return new();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await SummariesAsync(db.EmergencyAlarms.AsNoTracking()
+        return await SummariesAsync(OnlyReadable(db.EmergencyAlarms.AsNoTracking(), actor)
             .OrderByDescending(a => a.TriggeredAt)
             .Take(ListLimit), cancellationToken);
     }
@@ -380,7 +439,8 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var alarm = await db.EmergencyAlarms.AsNoTracking().FirstOrDefaultAsync(a => a.Id == alarmId, cancellationToken);
+        var alarm = await OnlyReadable(db.EmergencyAlarms.AsNoTracking(), actor)
+            .FirstOrDefaultAsync(a => a.Id == alarmId, cancellationToken);
         if (alarm is null)
         {
             return null;
@@ -408,13 +468,13 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             MyAnswer: mine?.Answer,
             MayReping: isOpen && alarm.RepingedAt is null && actor.MayWrite() && alarm.TriggeredById == meId,
             MayEnd: isOpen && mayEnd,
-            MayConvert: !isOpen && alarm.OperationId is null && mayEnd,
+            MayConvert: !isOpen && alarm.OperationId is null && alarm.Kind == EmergencyAlarmKind.Alarm && mayEnd,
             Rows: rows);
     }
 
     // selectable ∩ target − absent today
-    private static async Task<List<string>> RecipientIdsAsync(AppDbContext db, Division? target, DateTime nowUtc,
-        CancellationToken cancellationToken)
+    private static async Task<List<string>> RecipientIdsAsync(AppDbContext db, Division? target, bool isClassified,
+        DateTime nowUtc, CancellationToken cancellationToken)
     {
         var agents = await db.Users.AsNoTracking().OnlySelectable().ToListAsync(cancellationToken);
         var absent = (await db.Absences.AsNoTracking().Covering(MeetingTime.Day(nowUtc))
@@ -422,7 +482,9 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
                 .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
         return agents
-            .Where(a => target is not { } division || DivisionRules.IsMember(a, division))
+            .Where(a => target is not { } division || DivisionRules.IsMember(a, division)
+                // plus leadership
+                || isClassified && (a.IsAdmin || a.Rank >= RankRules.LeadershipFloor))
             .Where(a => !absent.Contains(a.Id))
             .Select(a => a.Id)
             .ToList();
@@ -448,7 +510,26 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
 
     private static EmergencyAlarmSummary Summary(EmergencyAlarm alarm, bool isOpen, int coming, int notComing, int open)
         => new(alarm.Id, alarm.Situation, alarm.Target, alarm.TriggeredByName, alarm.TriggeredAt, isOpen,
-            coming, notComing, open, alarm.OperationId, alarm.IsEmergency);
+            coming, notComing, open, alarm.OperationId, alarm.IsEmergency, alarm.Kind, alarm.ScheduledAt, alarm.IsClassified);
+
+    /// <summary>Drops classified call-outs the viewer neither receives nor may read.</summary>
+    private static IQueryable<EmergencyAlarm> OnlyReadable(IQueryable<EmergencyAlarm> alarms, ClaimsPrincipal actor)
+    {
+        if (EmergencyAlarmRules.MayReadClassified(actor))
+        {
+            return alarms;
+        }
+        var meId = actor.GetAgentId() ?? string.Empty;
+        return alarms.Where(a => !a.IsClassified || a.Recipients.Any(r => r.AgentId == meId));
+    }
+
+    private static void RequireMayClassify(bool isClassified, ClaimsPrincipal actor)
+    {
+        if (isClassified && !EmergencyAlarmRules.MayClassify(actor))
+        {
+            throw new UnauthorizedAccessException("Als Verschlusssache alarmieren nur HRT und Führung.");
+        }
+    }
 
     private static void RequireReader(ClaimsPrincipal actor)
     {
@@ -478,6 +559,10 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         if (alarm.OperationId is not null)
         {
             throw new InvalidOperationException(AlreadyLinked);
+        }
+        if (alarm.Kind != EmergencyAlarmKind.Alarm)
+        {
+            throw new InvalidOperationException("Ein Ping wird keine Operation.");
         }
         return alarm;
     }

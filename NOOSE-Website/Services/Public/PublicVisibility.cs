@@ -231,6 +231,7 @@ public static class PublicVisibility
             ["AgentPromotionRequest"] = Personnel,
             ["TrainingModule"] = Personnel,
             ["AgentModuleCompletion"] = Personnel,
+            ["TrainingModuleDocument"] = Personnel,
             ["AgentProbation"] = Personnel,
             ["AgentTestAssignment"] = Personnel,
             ["AgentTestAnswer"] = Personnel,

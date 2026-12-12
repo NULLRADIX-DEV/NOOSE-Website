@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
@@ -55,6 +56,34 @@ public static class EmergencyAlarmRules
 
     /// <summary>Internal agents including read-only supervision; partners see nothing.</summary>
     public static bool MayRead(ClaimsPrincipal actor) => actor.IsInternalAgent();
+
+    /// <summary>A classified call-out is read by its recipients, leadership and supervision only.</summary>
+    public static bool MayReadClassified(ClaimsPrincipal actor) => actor.MayClassifiedRead();
+
+    /// <summary>Pings are sent by leadership with write access.</summary>
+    public static bool MayPing(ClaimsPrincipal actor) => MayTrigger(actor) && actor.IsLeadership();
+
+    /// <summary>HRT members and leadership may mark a call-out classified.</summary>
+    public static bool MayClassify(ClaimsPrincipal actor) => MayTrigger(actor) && (actor.IsLeadership() || actor.IsTRU());
+
+    /// <summary>Furthest a ping's date may lie ahead.</summary>
+    public const int MaxPingDays = 30;
+
+    /// <summary>Throws a German message unless the date lies ahead, within <see cref="MaxPingDays"/>.</summary>
+    public static void RequireValidSchedule(DateTime scheduledUtc, DateTime nowUtc)
+    {
+        if (scheduledUtc <= nowUtc.AddMinutes(MinMinutes))
+        {
+            throw new InvalidOperationException("Der Termin eines Pings muss in der Zukunft liegen.");
+        }
+        if (scheduledUtc > nowUtc.AddDays(MaxPingDays))
+        {
+            throw new InvalidOperationException($"Der Termin eines Pings darf höchstens {MaxPingDays} Tage voraus liegen.");
+        }
+    }
+
+    /// <summary>Goes to the secret alarm channel: classified or aimed at the HRT.</summary>
+    public static bool UsesSecretChannel(EmergencyAlarm alarm) => alarm.IsClassified || alarm.Target == Division.Hrt;
 
     private static bool IsTriggerer(ClaimsPrincipal actor, EmergencyAlarm alarm)
         => actor.GetAgentId() is { Length: > 0 } id && string.Equals(id, alarm.TriggeredById, StringComparison.Ordinal);

@@ -17,6 +17,9 @@ public class ModuleInput
     public int Sorting { get; set; }
 }
 
+/// <summary>One course document of a module, as the viewer may see it.</summary>
+public record ModuleDocumentRow(string Id, string ModuleId, string DocumentId, string Title);
+
 /// <summary>An agent's onboarding plan as the personnel file shows it.</summary>
 public record ProbationView(
     string Id,

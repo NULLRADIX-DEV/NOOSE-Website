@@ -9,7 +9,7 @@ public class FirearmUse : IAuditable, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
-    /// <summary>The agent who fired and reported; the service stamps it from the actor, never from input.</summary>
+    /// <summary>The agent who fired: the reporter, or a co-agent the service checked.</summary>
     public string AgentId { get; set; } = string.Empty;
     public Agent? Agent { get; set; }
 

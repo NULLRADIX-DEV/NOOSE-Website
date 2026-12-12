@@ -221,6 +221,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     // training modules + per-agent completion
     public DbSet<TrainingModule> TrainingModules => Set<TrainingModule>();
     public DbSet<AgentModuleCompletion> AgentModuleCompletions => Set<AgentModuleCompletion>();
+    public DbSet<TrainingModuleDocument> TrainingModuleDocuments => Set<TrainingModuleDocument>();
     public DbSet<AgentProbation> AgentProbations => Set<AgentProbation>();
     public DbSet<AgentTestAssignment> AgentTestAssignments => Set<AgentTestAssignment>();
     public DbSet<AgentTestAnswer> AgentTestAnswers => Set<AgentTestAnswer>();
@@ -2260,6 +2261,16 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(c => c.Module).WithMany()
                 .HasForeignKey(c => c.ModuleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TrainingModuleDocument>(b =>
+        {
+            b.HasIndex(d => new { d.ModuleId, d.DocumentId });
+            b.HasIndex(d => d.DocumentId);
+            b.HasOne(d => d.Module).WithMany()
+                .HasForeignKey(d => d.ModuleId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(d => d.Document).WithMany()
+                .HasForeignKey(d => d.DocumentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AgentProbation>(b =>
