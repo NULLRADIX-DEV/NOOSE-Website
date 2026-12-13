@@ -985,6 +985,8 @@ public static class ChangelogContent
             Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
                 + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
                 + "nicht.", "Discord"),
+            Fix("3.1.71-tabellenmenue-deutsch", "Das Menü zum Bearbeiten einer Tabelle im Texteditor und das Fenster "
+                + "für eine eigene Tabellengröße sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
         ]),
     ];
 }
