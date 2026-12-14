@@ -334,6 +334,9 @@ internal static class InvestigationChapter
                 würde, gleicht eine Korrektur-Einlagerung vorher aus.</p>
                 <p>Jeder Gegenstand kann einem <strong>Besitzer</strong> zugeordnet werden - einer Person oder
                 einer Fraktion. Dort taucht er dann im Abschnitt <em>Asservate</em> auf.</p>
+                <p>Hat der Besitzer noch keine Personenakte, wählst du bei <em>Personenakte</em> die Option
+                <em>Neue Akte anlegen</em> und gibst seinen Namen ein. Beim Speichern entsteht die Akte mit
+                eigenem Aktenzeichen. Gibt es schon eine Akte mit ähnlichem Namen, fragt die Seite vorher nach.</p>
                 """,
                 NavKey: "asservatenkammer"),
 

@@ -11,6 +11,9 @@ public class EvidenceEntryInput
     public string OwnerType { get; set; } = "NOOSE";
     public string? OwnerId { get; set; }
 
+    /// <summary>Name for a new person record, created on save.</summary>
+    public string? NewOwnerName { get; set; }
+
     /// <summary>UI-only: resolved owner label shown in the picker.</summary>
     public string? OwnerDisplay { get; set; }
 
