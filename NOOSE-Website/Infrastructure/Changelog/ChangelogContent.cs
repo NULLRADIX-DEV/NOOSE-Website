@@ -988,6 +988,8 @@ public static class ChangelogContent
             Neu("3.1.71-beschuldigtenrechte", "Ein neuer Knopf oben rechts zeigt die Rechte des Beschuldigten zum "
                 + "Vorlesen bei einer Festnahme. Auf dem Handy steht er im Profilmenü.",
                 "Dienstbetrieb"),
+            Besser("3.1.72-asservat-neue-person", "Gibt es den Besitzer eines sichergestellten Gegenstands noch nicht, "
+                + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
         ]),
     ];
 }
