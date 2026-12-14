@@ -985,6 +985,9 @@ public static class ChangelogContent
             Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
                 + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
                 + "nicht.", "Discord"),
+            Neu("3.1.71-beschuldigtenrechte", "Neben dem Knopf für den Schusswaffengebrauch zeigt ein neuer Knopf die "
+                + "Rechte des Beschuldigten zum Vorlesen bei einer Festnahme. Auf dem Handy steht er im Profilmenü.",
+                "Dienstbetrieb"),
         ]),
     ];
 }
