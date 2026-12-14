@@ -1,0 +1,59 @@
+@* Caution read out to an arrested suspect, worded like the LSPD's. *@
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:340px;">
+            @foreach (var paragraph in Paragraphs)
+            {
+                <MudText Typo="Typo.body1">@paragraph</MudText>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync">Text kopieren</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>Dialog title, also the button's label.</summary>
+    public const string Title = "Rechte des Beschuldigten";
+
+    /// <summary>The caution, one entry per paragraph.</summary>
+    public static readonly IReadOnlyList<string> Paragraphs =
+    [
+        "Sie sind Beschuldigter in einem Strafverfahren.",
+        "Sie müssen sich nicht zur Sache äußern. Sie haben das Recht, in jeder Phase des Verfahrens einen Verteidiger "
+            + "hinzuzuziehen.",
+        "Ferner haben Sie das Recht, sich durch einen Mediziner untersuchen zu lassen. Sie haben das Recht, eine "
+            + "Vertrauensperson über Ihre Festnahme zu informieren.",
+        "Sie haben das Recht, Beweismittel und Strafakten unter Aufsicht zu sichten, sofern Sie keinen Verteidiger haben.",
+        "Im Falle einer Untersuchungshaft haben Sie das Recht, beim Department of Justice eine Haftprüfung zu beantragen.",
+        "Sollte das Gericht oder die Staatsanwaltschaft nicht erreichbar sein, übernimmt die Polizei das Strafverfahren. "
+            + "Haben Sie Ihre Rechte verstanden?",
+    ];
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private void Close() => MudDialog.Close();
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", string.Join("\n\n", Paragraphs));
+            Snackbar.Add("Belehrung kopiert.", Severity.Success);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    /// <summary>Opens the caution.</summary>
+    public static Task ShowAsync(IDialogService dialog)
+        => dialog.ShowAsync<DetaineeRightsDialog>(Title,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+}
