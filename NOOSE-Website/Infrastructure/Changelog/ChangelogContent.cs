@@ -985,6 +985,8 @@ public static class ChangelogContent
             Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
                 + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
                 + "nicht.", "Discord"),
+            Besser("3.1.71-asservat-neue-person", "Gibt es den Besitzer eines sichergestellten Gegenstands noch nicht, "
+                + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
         ]),
     ];
 }
