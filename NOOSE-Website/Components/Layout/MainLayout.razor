@@ -44,6 +44,7 @@
                     </AuthorizeView>
                     @* firearm-use quick report, shown to in-house writers only *@
                     <FirearmUseButton Class="noose-mobil-aus" />
+                    <DetaineeRightsButton Class="noose-mobil-aus" />
                     <MudTextField T="string" @bind-Value="_search" Placeholder="Suchen…" Immediate="true"
                                   Margin="Margin.Dense" Variant="Variant.Outlined"
                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
@@ -92,6 +93,7 @@
                                 <MudMenuItem Icon="@Icons.Material.Filled.AddCircle" OnClick="QuickAddAsync" Class="noose-nur-handy">Schnellerfassung</MudMenuItem>
                             </AuthorizeView>
                             <FirearmUseButton AsMenuItem="true" Class="noose-nur-handy" />
+                            <DetaineeRightsButton AsMenuItem="true" Class="noose-nur-handy" />
                             <AuthorizeView Policy="@Policies.InternalAgent" Context="hilfeHandy">
                                 <MudDivider Class="noose-nur-handy" />
                                 <MudText Typo="Typo.overline" Class="px-4 pt-1 mud-text-secondary noose-nur-handy">Hilfe &amp; Nachschlagen</MudText>

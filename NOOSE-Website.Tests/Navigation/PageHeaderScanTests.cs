@@ -22,7 +22,7 @@ public sealed class PageHeaderScanTests
     /// <summary>Header buttons with an <c>AsMenuItem</c> form; in the menu each needs that form.</summary>
     private static readonly string[] MenuCapableButtons =
     [
-        .. SecondaryButtons, "HandbookHelpButton", "FirearmUseButton",
+        .. SecondaryButtons, "HandbookHelpButton", "FirearmUseButton", "DetaineeRightsButton",
     ];
 
     /// <summary>Headers still to be split, by Task 6 of the phone plan; the list may only shrink.</summary>
