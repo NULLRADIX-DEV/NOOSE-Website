@@ -43,6 +43,7 @@ public sealed class InvestigationServiceTests : IDisposable
             Seed.Agent("lead", Rank.SpecialAgent),
             Seed.Agent("manager", Rank.SpecialAgent),
             Seed.Agent("other", Rank.SpecialAgent),
+            Seed.Agent("boss", Rank.DeputySectionChief),
             Seed.Agent("sid", configure: a =>
             {
                 a.PartnerAgency = PartnerAgency.DoJ;
@@ -324,5 +325,80 @@ public sealed class InvestigationServiceTests : IDisposable
         }
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.DeleteAsync(Inv, Internal("lead")));
+    }
+    private static InvestigationInput Cover(string? taskforceId, string title = "Ohne Taskforce")
+        => new(title, taskforceId, null, null, InvestigationStatus.Investigating, DateTime.UtcNow, null);
+
+    private static ClaimsPrincipal Sid() => ClaimsPrincipalBuilder.Agent("sid").AsPartnerUnit(PartnerAgency.DoJ, PartnerUnits.DojSid).Build();
+
+    private static ClaimsPrincipal Lead(string id) => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.DeputySectionChief).Build();
+
+    [Fact]
+    public async Task An_agent_opens_an_investigation_without_a_taskforce()
+    {
+        Assert.True(await _svc.MayCreateAsync(Internal("other")));
+
+        var id = await _svc.CreateAsync(Cover(null), Internal("other"));
+
+        var detail = await _svc.GetAsync(id, Internal("other"));
+        Assert.NotNull(detail);
+        Assert.Null(detail.TaskforceId);
+        Assert.Null(detail.TaskforceName);
+        Assert.False(detail.TaskforceVisible);
+        Assert.True(detail.Access.FullAccess);
+        Assert.Contains(await _svc.GetListAsync(Internal("other")), r => r.Id == id && r.TaskforceId == null);
+    }
+
+    [Fact]
+    public async Task An_investigation_without_a_taskforce_stays_with_its_participants()
+    {
+        var id = await _svc.CreateAsync(Cover(null), Internal("other"));
+
+        Assert.DoesNotContain(await _svc.GetListAsync(Internal("lead")), r => r.Id == id);
+        Assert.Null(await _svc.GetAsync(id, Internal("lead")));
+        Assert.DoesNotContain(await _svc.GetListAsync(Sid()), r => r.Id == id);
+        Assert.NotNull(await _svc.GetAsync(id, Lead("boss")));
+    }
+
+    [Fact]
+    public async Task A_partner_needs_a_taskforce_to_open_an_investigation()
+    {
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.CreateAsync(Cover(null), Sid()));
+    }
+
+    [Fact]
+    public async Task No_partner_takes_part_in_an_investigation_without_a_taskforce()
+    {
+        var id = await _svc.CreateAsync(Cover(null), Internal("other"));
+
+        Assert.DoesNotContain(await _svc.GetCandidatesAsync(id, Internal("other")), c => c.AgentId == "sid");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _svc.SaveParticipantAsync(id, new InvestigationParticipantInput(null, "sid", null, InvestigationRole.Investigator,
+                new Dictionary<string, InvestigationAccessLevel>()), Internal("other")));
+    }
+
+    [Fact]
+    public async Task Leadership_hangs_an_investigation_without_a_taskforce_on_one()
+    {
+        var id = await _svc.CreateAsync(Cover(null), Internal("other"));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.UpdateAsync(id, Cover(Tf), Internal("other")));
+        await _svc.UpdateAsync(id, Cover(Tf), Lead("boss"));
+
+        await using var db = _ctx.NewContext();
+        Assert.Equal(Tf, db.Investigations.Find(id)!.TaskforceId);
+    }
+
+    [Fact]
+    public async Task Taking_a_file_off_its_taskforce_keeps_partners_in_mind()
+    {
+        // SID would strand
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(Inv, Cover(null, "Akte"), Lead("boss")));
+
+        await _svc.RemoveParticipantAsync(Inv, "row-sid", Internal("lead"));
+        await _svc.UpdateAsync(Inv, Cover(null, "Akte"), Lead("boss"));
+
+        await using var db = _ctx.NewContext();
+        Assert.Null(db.Investigations.Find(Inv)!.TaskforceId);
     }
 }

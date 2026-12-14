@@ -20,10 +20,10 @@ public interface IInvestigationService
     /// <summary>Taskforces the viewer may open an investigation on.</summary>
     Task<List<(string Id, string Label)>> GetCreatableTaskforcesAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
-    /// <summary>Whether the viewer may open an investigation at all (any taskforce).</summary>
+    /// <summary>Whether the viewer may open an investigation at all.</summary>
     Task<bool> MayCreateAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
-    /// <summary>Opens an investigation; the creator becomes its lead. Returns the id.</summary>
+    /// <summary>Opens an investigation led by its creator; returns the id.</summary>
     Task<string> CreateAsync(InvestigationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Opens an investigation with everything an import read; one save, one case number.</summary>

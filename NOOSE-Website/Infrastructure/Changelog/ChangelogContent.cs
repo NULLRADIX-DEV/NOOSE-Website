@@ -985,6 +985,8 @@ public static class ChangelogContent
             Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
                 + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
                 + "nicht.", "Discord"),
+            Besser("3.1.71-ermittlung-ohne-taskforce", "Ermittlungen lassen sich auch ohne Taskforce anlegen. Eine "
+                + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
         ]),
     ];
 }
