@@ -29,9 +29,12 @@ else
                                   MaxLength="200" Variant="Variant.Outlined" HelperText="Kurz, z. B. „Schusswaffeneinsatz Carter“." />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudSelect T="string" @bind-Value="_taskforceId" Label="Taskforce" Required="true" Variant="Variant.Outlined"
-                               Disabled="@(Id is not null && !_user.IsLeadership())"
-                               HelperText="@(Id is null ? "Die Ermittlung hängt an dieser Taskforce." : "Umhängen darf nur die Führung.")">
+                    <MudSelect T="string" @bind-Value="_taskforceId" Label="Taskforce" Required="@(!_withoutTaskforce)" Variant="Variant.Outlined"
+                               Disabled="@(Id is not null && !_user.IsLeadership())" HelperText="@TaskforceHelp">
+                        @if (_withoutTaskforce)
+                        {
+                            <MudSelectItem T="string" Value="@NoTaskforce">Keine Taskforce</MudSelectItem>
+                        }
                         @foreach (var tf in _taskforces)
                         {
                             <MudSelectItem T="string" Value="@tf.Id">@tf.Label</MudSelectItem>
@@ -93,7 +96,9 @@ else
     private bool _saving;
     private string? _denied;
     private string? _loadedId = "\0";
+    private const string NoTaskforce = "-";
     private List<(string Id, string Label)> _taskforces = new();
+    private bool _withoutTaskforce;
     private string _title = string.Empty;
     private string? _taskforceId;
     private InvestigationStatus _status;
@@ -115,13 +120,15 @@ else
         _denied = null;
         _user = (await AuthStateTask).User;
         _taskforces = await Investigations.GetCreatableTaskforcesAsync(_user);
+        _withoutTaskforce = InvestigationService.MayCreateWithoutTaskforce(_user);
         if (Id is null)
         {
-            if (_taskforces.Count == 0)
+            if (_taskforces.Count == 0 && !_withoutTaskforce)
             {
                 _denied = "Du darfst an keiner Taskforce eine Ermittlung anlegen. Partner brauchen eine Einheit mit Anlegerecht und eine überbehördliche Taskforce mit Beteiligung ihrer Behörde.";
             }
-            _taskforceId = _taskforces.Any(t => t.Id == PreTaskforceId) ? PreTaskforceId : _taskforces.FirstOrDefault().Id;
+            _taskforceId = _taskforces.Any(t => t.Id == PreTaskforceId) ? PreTaskforceId
+                : _taskforces.Count > 0 ? _taskforces[0].Id : NoTaskforce;
             _kind = InvestigationKindQuery.Parse(PreKind);
         }
         else
@@ -134,10 +141,12 @@ else
             else
             {
                 _title = detail.Title;
-                _taskforceId = detail.TaskforceId;
-                if (_taskforces.All(t => t.Id != detail.TaskforceId))
+                _taskforceId = detail.TaskforceId ?? NoTaskforce;
+                // leadership may detach
+                _withoutTaskforce = detail.TaskforceId is null || _user.IsLeadership();
+                if (detail.TaskforceId is { } tfId && _taskforces.All(t => t.Id != tfId))
                 {
-                    _taskforces.Insert(0, (detail.TaskforceId, detail.TaskforceName ?? "Taskforce"));
+                    _taskforces.Insert(0, (tfId, detail.TaskforceName ?? "Taskforce"));
                 }
                 _status = detail.Status;
                 _kind = detail.Kind;
@@ -152,6 +161,10 @@ else
 
     private string KindName => InvestigationDisplay.Name(_kind);
 
+    private string TaskforceHelp => Id is not null ? "Umhängen darf nur die Führung."
+        : _withoutTaskforce ? "Optional. Ohne Taskforce bleibt die Akte beim FIB, Partner lassen sich dann nicht beteiligen."
+        : "Die Ermittlung hängt an dieser Taskforce.";
+
     private string ListHref => $"/ermittlungen{InvestigationKindQuery.Suffix(_kind)}";
 
     private async Task SaveAsync()
@@ -165,7 +178,8 @@ else
         try
         {
             var opened = (_opened ?? DateTime.Today).ToUniversalTime();
-            var input = new InvestigationInput(_title, _taskforceId, _sid, _fiveNet, _status, opened, _indictment, _kind);
+            var taskforceId = _taskforceId == NoTaskforce ? null : _taskforceId;
+            var input = new InvestigationInput(_title, taskforceId, _sid, _fiveNet, _status, opened, _indictment, _kind);
             if (Id is null)
             {
                 var id = await Investigations.CreateAsync(input, _user);

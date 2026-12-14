@@ -29,7 +29,11 @@
     <MudItem xs="12" sm="6">
         <MudText Typo="Typo.overline" Class="mud-text-secondary">Taskforce</MudText>
         <MudText Typo="Typo.body1">
-            @if (Detail.TaskforceVisible)
+            @if (Detail.TaskforceId is null)
+            {
+                @("— (keine, nur FIB)")
+            }
+            else if (Detail.TaskforceVisible)
             {
                 <MudLink Href="@($"/taskforces/{Detail.TaskforceId}?tab=ermittlungen")">@(Detail.TaskforceName ?? "Taskforce")</MudLink>
             }
