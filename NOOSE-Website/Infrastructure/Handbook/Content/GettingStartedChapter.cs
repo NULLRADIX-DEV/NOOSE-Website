@@ -52,8 +52,8 @@ internal static class GettingStartedChapter
                 <p>Oben rechts findest du die Schnellerfassung, den Knopf für den Schusswaffengebrauch, die
                 <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, die Suche, <em>FIBI</em>, das
                 <strong>Fragezeichen</strong> und die Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen:
-                Handbuch, Neuerungen, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf <strong>deinen Namen</strong>
-                öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Wiedervorlagen und Tickets,
+                Handbuch, Neuerungen, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf
+                <strong>deinen Namen</strong> öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Wiedervorlagen und Tickets,
                 <em>Navigation anpassen</em> und <em>Abmelden</em>.</p>
                 <p>Auf dem <strong>Handy</strong> ist das Menü eingeklappt: Der Knopf oben links klappt es auf, nach
                 einem Tipp auf eine Seite geht es wieder zu. Oben rechts bleiben Suche, Glocke und dein Profilbild.
