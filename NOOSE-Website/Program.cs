@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -149,9 +149,10 @@ builder.Services.AddIdentityCore<Agent>(options =>
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<Agent>, AgentClaimsPrincipalFactory>();
 
-// kill switch: revalidate the security stamp every 30s
+// kill switch
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
-    options.ValidationInterval = TimeSpan.FromSeconds(30));
+    options.ValidationInterval = AuthTimings.CookieValidation);
+builder.Services.AddSingleton<IAgentSessionCheck, AgentSessionCheck>();
 
 // ---- Auth ----
 var authentication = builder.Services.AddAuthentication(options =>

@@ -176,6 +176,18 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Agent_session_projection_translates()
+    {
+        var sql = _db.Users.AsNoTracking()
+            .Where(a => a.Id == "a1")
+            .Select(a => new { a.Status, a.SecurityStamp })
+            .ToQueryString();
+
+        Assert.Contains("SecurityStamp", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Codename", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheExpirySweep_Translates()
     {
         var now = new DateTime(2026, 8, 14, 12, 0, 0, DateTimeKind.Utc);
