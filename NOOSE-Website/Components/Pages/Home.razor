@@ -7,7 +7,7 @@
 
 <PageTitle>Dashboard · FIB</PageTitle>
 
-<div class="dashboard-seite" data-geladen="@(S.IsComplete ? "true" : null)">
+<div class="dashboard-seite" data-geladen="@(S.IsComplete ? "true" : "false")">
 @* Own title row instead of PageHeader: the line under it is body1, PageHeader's is body2, and the desktop comparison
    holds this page pixel for pixel. Below 600px the large icon goes, as in PageHeader. *@
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1 noose-kopf-umbruch">
