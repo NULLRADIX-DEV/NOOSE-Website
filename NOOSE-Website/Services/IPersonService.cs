@@ -3,8 +3,8 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
-using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 

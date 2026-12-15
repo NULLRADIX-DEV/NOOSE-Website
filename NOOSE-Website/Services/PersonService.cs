@@ -88,7 +88,7 @@ public class PersonService(
         }
         if (q.Recency is { } wanted)
         {
-            people = people.Where(Equals(level, wanted));
+            people = people.Where(LevelIs(level, wanted));
         }
         // partners skip it
         if (scope.PartnerAgency is null && q.Keeper is { } keeper)
@@ -106,13 +106,14 @@ public class PersonService(
         }
 
         var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];
-        return (IOrderedQueryable<Person>)map.Apply(people, sorts, p => p.Id);
+        return (IOrderedQueryable<Person>)map.Apply(people, sorts, p => p.Id, p => p.ModifiedAt ?? p.CreatedAt);
     }
 
-    private static Expression<Func<Person, bool>> Equals(Expression<Func<Person, RecencyLevel>> level, RecencyLevel wanted)
+    private static Expression<Func<Person, bool>> LevelIs(Expression<Func<Person, RecencyLevel>> level, RecencyLevel wanted)
         => Expression.Lambda<Func<Person, bool>>(Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters);
 
-    private static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
         => people.Select(p => new PersonListRaw(p.Id, p.CaseNumber, p.Name, p.IsArchived, p.LifeStatus, p.DeadUntil,
             p.Classification, p.ThreatScore, p.ThreatConfidence, p.IsClassified,
             !p.IsClassified ? DocumentClassification.None
@@ -156,7 +157,7 @@ public class PersonService(
             : r.Reference <= c.WarnBefore ? RecencyLevel.Warning
             : RecencyLevel.Fresh;
 
-    private sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
+    public sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
         LifeStatus LifeStatus, DateTime? DeadUntil, Classification Classification, int? ThreatScore,
         int? ThreatConfidence, bool IsClassified, DocumentClassification SecrecyLevel, bool AgingDisabled,
         DateTime Reference, string? KeeperId, string? DeputyId);

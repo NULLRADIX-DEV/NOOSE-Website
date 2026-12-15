@@ -18,8 +18,9 @@ public sealed class ListSortMap<T>
 
     public bool Knows(string key) => _by.ContainsKey(key);
 
-    /// <summary>Order by each sort in turn, then by the tie break ascending.</summary>
-    public IQueryable<T> Apply(IQueryable<T> source, IReadOnlyList<ListSort> sorts, Expression<Func<T, string>> tieBreak)
+    /// <summary>Order by each sort in turn, then by the optional newest-first key, then by the tie break ascending.</summary>
+    public IQueryable<T> Apply(IQueryable<T> source, IReadOnlyList<ListSort> sorts, Expression<Func<T, string>> tieBreak,
+        Expression<Func<T, DateTime>>? newestFirst = null)
     {
         var query = source;
         var first = true;
@@ -28,6 +29,12 @@ public sealed class ListSortMap<T>
             if (!_by.TryGetValue(sort.Key, out var apply))
                 throw new ArgumentException($"Unknown sort key '{sort.Key}'.", nameof(sorts));
             query = apply(query, sort.Descending, first);
+            first = false;
+        }
+
+        if (newestFirst is not null)
+        {
+            query = first ? source.OrderByDescending(newestFirst) : ((IOrderedQueryable<T>)query).ThenByDescending(newestFirst);
             first = false;
         }
 

@@ -158,10 +158,13 @@ public sealed class PersonListPageTests
 
         var stale = await svc.GetPageAsync(Q() with { Recency = RecencyLevel.Stale }, leader);
         Assert.Equal(["p1"], stale.Items.Select(r => r.Id));
+        Assert.All(stale.Items, r => Assert.Equal(RecencyLevel.Stale, r.Recency));
         var warning = await svc.GetPageAsync(Q() with { Recency = RecencyLevel.Warning }, leader);
         Assert.Equal(["p2"], warning.Items.Select(r => r.Id));
+        Assert.All(warning.Items, r => Assert.Equal(RecencyLevel.Warning, r.Recency));
         var fresh = await svc.GetPageAsync(Q() with { Recency = RecencyLevel.Fresh }, leader);
         Assert.Equal(["p3", "p4", "p5"], fresh.Items.Select(r => r.Id).Order());
+        Assert.All(fresh.Items, r => Assert.Equal(RecencyLevel.Fresh, r.Recency));
 
         var mine = await svc.GetPageAsync(Q() with { Keeper = KeeperFilter.Mine, ActingAgentId = "me" }, leader);
         Assert.Equal(["p2", "p3"], mine.Items.Select(r => r.Id).Order());
@@ -291,5 +294,44 @@ public sealed class PersonListPageTests
 
         Assert.Equal(3, export.Count);
         Assert.Equal(chained, export.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task Equal_sort_values_keep_most_recently_changed_first()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx,
+            P("z-old", "Old", "1", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-20); }),
+            P("a-new", "New", "2", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-30); p.ModifiedAt = Now.AddDays(-1); }),
+            P("m-mid", "Mid", "3", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-10); }));
+        var svc = Build(ctx);
+
+        var page = await svc.GetPageAsync(Q(), Leader());
+        var export = await svc.GetExportAsync(Q(), Leader());
+
+        Assert.Equal(["a-new", "m-mid", "z-old"], page.Items.Select(r => r.Id));
+        Assert.Equal(["a-new", "m-mid", "z-old"], export.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task Partner_keeper_filter_is_ignored()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, P("k", "Kept", "1", p => p.KeeperId = "x"), P("u", "Unkept", "2"));
+        await using (var db = ctx.NewContext())
+        {
+            db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "k", Agency = PartnerAgency.Parlament });
+            db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "u", Agency = PartnerAgency.Parlament });
+            await db.SaveChangesAsync();
+        }
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("partner").WithRank(Rank.Trainee)
+            .AsPartner(PartnerAgency.Parlament, PartnerRank.Member).Build());
+        var svc = Build(ctx);
+
+        var without = await svc.GetPageAsync(Q(), scope);
+        var unkept = await svc.GetPageAsync(Q() with { Keeper = KeeperFilter.Unkept }, scope);
+
+        Assert.Equal(2, without.Total);
+        Assert.Equal(without.Total, unkept.Total);
     }
 }

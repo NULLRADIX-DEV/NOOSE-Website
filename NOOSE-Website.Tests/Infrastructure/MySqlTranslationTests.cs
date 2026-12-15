@@ -1464,6 +1464,9 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
             Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
             Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+
+            var projected = PersonService.Project(PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25)).ToQueryString();
+            Assert.Contains("CASE", projected, StringComparison.Ordinal);
         }
 
         var partner = new ViewerScope(false, false, "pa", PartnerAgency.Parlament);
