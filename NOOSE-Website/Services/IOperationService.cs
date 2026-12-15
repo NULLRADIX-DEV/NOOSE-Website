@@ -4,6 +4,8 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Services;
@@ -17,6 +19,12 @@ public interface IOperationService
     /// <summary>The list with each row's agents, leads first; partners get none.</summary>
     Task<List<OperationListItem>> GetListWithAgentsAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the operation list with the total of the filtered query.</summary>
+    Task<ListPage<OperationListRow>> GetPageAsync(OperationListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>All rows of the filtered operation list in page order.</summary>
+    Task<IReadOnlyList<OperationListRow>> GetExportAsync(OperationListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default);

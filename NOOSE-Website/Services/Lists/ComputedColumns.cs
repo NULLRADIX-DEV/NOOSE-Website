@@ -10,6 +10,13 @@ public readonly record struct RecencyCutoffs(bool TypeExempt, DateTime WarnBefor
 {
     public static RecencyCutoffs From(RecencySettings settings, bool typeExempt, DateTime now)
         => new(typeExempt || settings.AgingDisabled, now.AddDays(-settings.WarningDays), now.AddDays(-settings.StaleDays));
+
+    /// <summary>In-memory twin of the SQL recency level.</summary>
+    public RecencyLevel LevelOf(bool recordExempt, bool isArchived, DateTime reference)
+        => TypeExempt || RecencyAssessment.NeverAges(recordExempt, isArchived) ? RecencyLevel.Fresh
+            : reference <= StaleBefore ? RecencyLevel.Stale
+            : reference <= WarnBefore ? RecencyLevel.Warning
+            : RecencyLevel.Fresh;
 }
 
 /// <summary>Computed list columns as expressions EF can turn into SQL.</summary>

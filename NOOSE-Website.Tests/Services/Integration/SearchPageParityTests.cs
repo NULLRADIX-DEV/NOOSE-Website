@@ -149,11 +149,11 @@ public class SearchPageParityTests
                 return (await parties.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Operations.Operation):
-                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify);
+                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>());
                 return (await operations.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Cases.Case):
-                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify);
+                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>());
                 return (await cases.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Taskforce):

@@ -1528,6 +1528,77 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Case_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "titel", "typ", "status", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.CaseListQuery(request, ArchiveFilter.Active, CaseStatus.Open,
+                    Classification.ReviewCase, RecencyLevel.Stale);
+                var page = CaseService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                Assert.Contains("CASE", CaseService.Project(page).ToQueryString(), StringComparison.Ordinal);
+                var count = CaseService.ListQuery(_db, q, scope, cutoffs).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    [Fact]
+    public void Operation_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null, MayRealName: true),
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale);
+                var page = OperationService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                Assert.Contains("CASE", OperationService.Project(page).ToQueryString(), StringComparison.Ordinal);
+                var count = OperationService.ListQuery(_db, q, scope, cutoffs).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("OperationAgenten", sql, StringComparison.Ordinal);
+                }
+            }
+        }
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

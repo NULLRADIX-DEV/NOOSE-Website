@@ -65,7 +65,7 @@ public sealed class TipTakeoverServiceTests
 
         var people = new PersonService(factory, Substitute.For<IFileStorageService>(), suggestion, caseNumbers,
             threat, notifications, wanted, Substitute.For<IRecencyService>());
-        var cases = new CaseService(factory, caseNumbers, suggestion, notifications);
+        var cases = new CaseService(factory, caseNumbers, suggestion, notifications, Substitute.For<IRecencyService>());
         var observations = new ObservationService(factory, threat, notifications);
         var links = new LinkService(factory, threat);
 

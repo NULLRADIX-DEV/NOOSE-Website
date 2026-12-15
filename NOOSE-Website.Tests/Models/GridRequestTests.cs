@@ -96,3 +96,53 @@ public class FactionsListSortKeyTests
         }
     }
 }
+
+public class CasesListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Cases", "CasesList.razor")))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.NotNull(dir);
+        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Cases", "CasesList.razor"));
+
+        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
+            .Select(m => m.Groups[1].Value).ToList();
+
+        Assert.NotEmpty(props);
+        foreach (var prop in props)
+        {
+            Assert.Contains($"[nameof(CaseListRow.{prop})] =", text);
+        }
+        Assert.DoesNotContain("<TemplateColumn", text);
+    }
+}
+
+public class OperationsListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Operations", "OperationsList.razor")))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.NotNull(dir);
+        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Operations", "OperationsList.razor"));
+
+        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
+            .Select(m => m.Groups[1].Value).ToList();
+
+        Assert.NotEmpty(props);
+        foreach (var prop in props)
+        {
+            Assert.Contains($"[nameof(OperationListRow.{prop})] =", text);
+        }
+        Assert.DoesNotContain("<TemplateColumn", text);
+    }
+}

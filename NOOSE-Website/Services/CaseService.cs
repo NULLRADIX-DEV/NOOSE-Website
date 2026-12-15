@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -8,12 +9,14 @@ using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Cases;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
 public class CaseService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
-    INotificationService notifications) : ICaseService
+    INotificationService notifications, IRecencyService recency) : ICaseService
 {
     private static string MentionScope(Case v) => MentionNotify.Scope(v.Description, v.Summary, v.ClosingNote);
 
@@ -26,6 +29,92 @@ public class CaseService(
             .OrderByDescending(v => v.ModifiedAt ?? v.CreatedAt)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<ListPage<CaseListRow>> GetPageAsync(CaseListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)))
+            .ToListAsync(cancellationToken);
+        return new ListPage<CaseListRow>(ToRows(rows, cutoffs), total);
+    }
+
+    public async Task<IReadOnlyList<CaseListRow>> GetExportAsync(CaseListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(ListQuery(db, query, scope, cutoffs)).ToListAsync(cancellationToken);
+        return ToRows(rows, cutoffs);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Case), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered case query of one list request.</summary>
+    public static IOrderedQueryable<Case> ListQuery(AppDbContext db, CaseListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs)
+    {
+        var level = ComputedColumns.RecencyLevelOf<Case>(cutoffs, c => c.ModifiedAt ?? c.CreatedAt,
+            c => c.AgingDisabled, c => c.IsArchived);
+        var map = new ListSortMap<Case>()
+            .Add("aktenzeichen", c => c.CaseNumber)
+            .Add("titel", c => c.Title)
+            .Add("typ", c => c.Type ?? "")
+            .Add("status", c => c.Status)
+            .Add("einstufung", c => c.Classification)
+            .Add("verschluss", c => c.IsClassified)
+            .Add("aktualitaet", level)
+            .Add("zuletzt", c => c.ModifiedAt ?? c.CreatedAt);
+
+        var cases = VisibleCases(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Status is { } status)
+        {
+            cases = cases.Where(c => c.Status == status);
+        }
+        if (q.Classification is { } classification)
+        {
+            cases = cases.Where(c => c.Classification == classification);
+        }
+        if (q.Recency is { } wanted)
+        {
+            cases = cases.Where(Expression.Lambda<Func<Case, bool>>(
+                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            cases = cases.Where(c => EF.Functions.Like(c.Title, pattern, ListSearch.Escape)
+                || EF.Functions.Like(c.CaseNumber, pattern, ListSearch.Escape)
+                || (c.Type != null && EF.Functions.Like(c.Type, pattern, ListSearch.Escape)));
+        }
+
+        return (IOrderedQueryable<Case>)map.Apply(cases, q.Request.Sorts, c => c.Id, c => c.ModifiedAt ?? c.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<CaseListRaw> Project(IQueryable<Case> cases)
+        => cases.Select(c => new CaseListRaw(c.Id, c.CaseNumber, c.Title, c.Type ?? "", c.Status, c.Classification,
+            c.IsClassified,
+            !c.IsClassified ? DocumentClassification.None
+                : c.IsTRUClassified ? DocumentClassification.Tru
+                : c.IsHRBClassified ? DocumentClassification.Hrb
+                : DocumentClassification.Leadership,
+            c.IsArchived, c.AgingDisabled, c.ModifiedAt ?? c.CreatedAt));
+
+    private static List<CaseListRow> ToRows(List<CaseListRaw> rows, RecencyCutoffs cutoffs)
+        => rows.Select(r => new CaseListRow(r.Id, r.CaseNumber, r.Title, r.Type, r.Status, r.Classification,
+            r.IsClassified, r.SecrecyLevel, r.IsArchived, cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference),
+            r.Reference)).ToList();
+
+    public sealed record CaseListRaw(string Id, string CaseNumber, string Title, string Type, CaseStatus Status,
+        Classification Classification, bool IsClassified, DocumentClassification SecrecyLevel, bool IsArchived,
+        bool AgingDisabled, DateTime Reference);
 
     public async Task<Case?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {

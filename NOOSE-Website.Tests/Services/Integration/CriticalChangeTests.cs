@@ -671,10 +671,10 @@ public sealed class CriticalChangeTests
             Substitute.For<IPartyPhotoStorageService>());
 
     private static CaseService Cases(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>());
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
 
     private static OperationService Operations(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>());
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
 
     private static TaskforceService Taskforces(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<INotificationService>());

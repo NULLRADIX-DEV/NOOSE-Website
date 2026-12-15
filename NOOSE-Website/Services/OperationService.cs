@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -8,6 +9,8 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Services;
@@ -15,7 +18,7 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IOperationService" />
 public class OperationService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
-    INotificationService notifications, IThreatScoreService? threat = null) : IOperationService
+    INotificationService notifications, IRecencyService recency, IThreatScoreService? threat = null) : IOperationService
 {
     private static string MentionScope(Operation o)
         => MentionNotify.Scope(o.Expiry, o.Result, o.Remarks, o.Legitimation, o.InvolvedAgencies, o.Evidence);
@@ -63,6 +66,132 @@ public class OperationService(
             .Select(o => new OperationListItem(o, byOperation.TryGetValue(o.Id, out var agents) ? agents : []))
             .ToList();
     }
+
+    public async Task<ListPage<OperationListRow>> GetPageAsync(OperationListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)))
+            .ToListAsync(cancellationToken);
+        return new ListPage<OperationListRow>(await ToRowsAsync(db, rows, scope, cutoffs, cancellationToken), total);
+    }
+
+    public async Task<IReadOnlyList<OperationListRow>> GetExportAsync(OperationListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(ListQuery(db, query, scope, cutoffs)).ToListAsync(cancellationToken);
+        return await ToRowsAsync(db, rows, scope, cutoffs, cancellationToken);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Operation), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered operation query of one list request.</summary>
+    public static IOrderedQueryable<Operation> ListQuery(AppDbContext db, OperationListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs)
+    {
+        var level = ComputedColumns.RecencyLevelOf<Operation>(cutoffs, o => o.ModifiedAt ?? o.CreatedAt,
+            o => o.AgingDisabled, o => o.IsArchived);
+        // agents stay internal
+        var partner = scope.IsPartner;
+        var map = new ListSortMap<Operation>()
+            .Add("aktenzeichen", o => o.CaseNumber)
+            .Add("titel", o => o.Title)
+            .Add("agenten", o => partner ? "" : db.OperationAgents.Where(a => a.OperationId == o.Id)
+                .OrderByDescending(a => a.IsInvestigationLead).ThenBy(a => a.Agent!.Codename).ThenBy(a => a.Id)
+                .Select(a => (a.Agent!.Codename ?? "?") + (a.IsInvestigationLead ? " (EL)" : ""))
+                .FirstOrDefault() ?? "")
+            .Add("typ", o => o.Type ?? "")
+            .Add("status", o => o.Status)
+            .Add("beginn", o => o.Start)
+            .Add("einstufung", o => o.Classification)
+            .Add("verschluss", o => o.IsClassified)
+            .Add("aktualitaet", level)
+            .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt);
+
+        var operations = VisibleOperations(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Status is { } status)
+        {
+            operations = operations.Where(o => o.Status == status);
+        }
+        if (q.Classification is { } classification)
+        {
+            operations = operations.Where(o => o.Classification == classification);
+        }
+        if (q.Recency is { } wanted)
+        {
+            operations = operations.Where(Expression.Lambda<Func<Operation, bool>>(
+                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            var mayRealName = scope.MayRealName;
+            operations = operations.Where(o => EF.Functions.Like(o.Title, pattern, ListSearch.Escape)
+                || EF.Functions.Like(o.CaseNumber, pattern, ListSearch.Escape)
+                || (o.Type != null && EF.Functions.Like(o.Type, pattern, ListSearch.Escape))
+                || (!partner && db.OperationAgents.Any(a => a.OperationId == o.Id
+                    && (EF.Functions.Like(a.Agent!.Codename, pattern, ListSearch.Escape)
+                        || (mayRealName && a.Agent.Rank != null && a.Agent.PartnerAgency == null && !a.Agent.IsTeamLead
+                            && a.Agent.RealName != null && EF.Functions.Like(a.Agent.RealName, pattern, ListSearch.Escape))))));
+        }
+
+        return (IOrderedQueryable<Operation>)map.Apply(operations, q.Request.Sorts, o => o.Id, o => o.ModifiedAt ?? o.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<OperationListRaw> Project(IQueryable<Operation> operations)
+        => operations.Select(o => new OperationListRaw(o.Id, o.CaseNumber, o.Title, o.Type ?? "", o.Status, o.Start,
+            o.Classification, o.IsClassified,
+            !o.IsClassified ? DocumentClassification.None
+                : o.IsTRUClassified ? DocumentClassification.Tru
+                : o.IsHRBClassified ? DocumentClassification.Hrb
+                : DocumentClassification.Leadership,
+            o.IsArchived, o.AgingDisabled, o.ModifiedAt ?? o.CreatedAt));
+
+    private static async Task<IReadOnlyList<OperationListRow>> ToRowsAsync(AppDbContext db, List<OperationListRaw> rows,
+        ViewerScope scope, RecencyCutoffs cutoffs, CancellationToken cancellationToken)
+    {
+        var agents = new Dictionary<string, List<OperationListAgent>>();
+        if (!scope.IsPartner)
+        {
+            foreach (var chunk in rows.Select(r => r.Id).Chunk(1000))
+            {
+                var found = await db.OperationAgents.AsNoTracking()
+                    .Where(a => chunk.Contains(a.OperationId))
+                    .Select(a => new { a.OperationId, a.AgentId, Codename = a.Agent != null ? a.Agent.Codename : null, a.IsInvestigationLead })
+                    .ToListAsync(cancellationToken);
+                foreach (var a in found)
+                {
+                    if (!agents.TryGetValue(a.OperationId, out var list))
+                    {
+                        agents[a.OperationId] = list = [];
+                    }
+                    list.Add(new OperationListAgent(a.AgentId,
+                        string.IsNullOrWhiteSpace(a.Codename) ? "?" : a.Codename.Trim(), a.IsInvestigationLead));
+                }
+            }
+        }
+
+        return rows.Select(r => new OperationListRow(r.Id, r.CaseNumber, r.Title,
+            agents.TryGetValue(r.Id, out var list)
+                ? list.OrderByDescending(a => a.IsInvestigationLead)
+                    .ThenBy(a => a.Codename, StringComparer.OrdinalIgnoreCase).ToList()
+                : [],
+            r.Type, r.Status, r.Start, r.Classification, r.IsClassified, r.SecrecyLevel, r.IsArchived,
+            cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
+    }
+
+    public sealed record OperationListRaw(string Id, string CaseNumber, string Title, string Type,
+        OperationStatus Status, DateTime? Start, Classification Classification, bool IsClassified,
+        DocumentClassification SecrecyLevel, bool IsArchived, bool AgingDisabled, DateTime Reference);
 
     public async Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
