@@ -1000,14 +1000,14 @@ public static class ChangelogContent
             Besser("3.1.76-beschuldigtenrechte-text", "Die Rechte des Beschuldigten sind neu formuliert und sagen jetzt "
                 + "auch, dass Aussagen vor Gericht verwendet werden können und dass ein Verteidiger gestellt wird.",
                 "Dienstbetrieb"),
-            Besser("3.1.77-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
-                + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
-                + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
-            Fix("3.1.76-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
+            Fix("3.1.77-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
                 + "Suchfeld zu klicken.", "Bedienung"),
             Besser("3.1.78-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
-            Neu("3.1.79-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
+            Besser("3.1.79-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
+                + "obenan, darunter DOA, GIU und CIU mit ihren Agenten, Trainees und Agenten ohne Department am Ende.",
+                "Personal"),
+            Neu("3.1.80-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
                 + "und können zwei Versionen der Seite vergleichen. Gemessen wird anonym, ohne Akte und ohne Namen.",
                 "Statistik"),
         ]),

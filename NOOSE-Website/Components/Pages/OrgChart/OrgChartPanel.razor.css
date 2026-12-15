@@ -91,6 +91,23 @@
     color: var(--mud-palette-text-secondary);
 }
 
+/* Department inside a division */
+.org-dept {
+    margin-top: 1rem;
+    padding: 0.6rem 0.75rem 0.85rem;
+    border: 1px dashed var(--mud-palette-lines-default);
+    border-radius: 8px;
+}
+
+.org-dept-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.org-dept--none {
+    border-style: dotted;
+}
+
 /* Stacked when narrow */
 .org-columns {
     display: grid;
@@ -210,6 +227,10 @@
 @media screen and (max-width: 599.98px) {
     .org-unit {
         padding: 0.6rem 0.6rem 0.8rem;
+    }
+
+    .org-dept {
+        padding: 0.5rem 0.5rem 0.7rem;
     }
 
     .org-tier > .org-rank {
