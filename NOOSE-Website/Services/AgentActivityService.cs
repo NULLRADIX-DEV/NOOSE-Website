@@ -112,7 +112,6 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
 
     private const string NoOwner = "—";
 
-    // visible orgs only
     /// <summary>Visible org links of the given activities.</summary>
     public static IQueryable<OrgRaw> OrgLinks(AppDbContext db, List<string> ids, ViewerScope scope)
     {

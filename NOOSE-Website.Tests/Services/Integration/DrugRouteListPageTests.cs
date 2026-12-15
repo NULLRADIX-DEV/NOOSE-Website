@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Server-side page and export of the drug route list, held against the old list pipeline.</summary>
+/// <summary>Server-side page and export of the drug route list.</summary>
 public sealed class DrugRouteListPageTests
 {
     private static readonly DateTime Now = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
@@ -69,7 +69,7 @@ public sealed class DrugRouteListPageTests
     private static DrugRoutePhoto P(string id, string routeId, bool title = false, int ageDays = 0)
         => new() { Id = id, DrugRouteId = routeId, FileNameSaved = id, CreatedAt = Now.AddDays(-ageDays), IsTitleImage = title };
 
-    /// <summary>Open, classified, TRU, archived and orphaned routes with open, classified and deleted factions.</summary>
+    /// <summary>Routes in every visibility state.</summary>
     private static async Task SeedMixed(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
@@ -107,7 +107,7 @@ public sealed class DrugRouteListPageTests
         string? FactionId, string? FactionName, int Stations, string? Title, Classification Classification,
         bool IsClassified, DocumentClassification Secrecy, DateTime Reference, bool IsArchived);
 
-    /// <summary>What the page showed before paging: the full list, masked the way the old page did.</summary>
+    /// <summary>The old full list, masked like the old page.</summary>
     private static async Task<List<Shown>> Today(DrugRouteService svc, ViewerScope scope, ArchiveFilter archive)
     {
         var routes = await svc.GetListAsync(scope, archive);

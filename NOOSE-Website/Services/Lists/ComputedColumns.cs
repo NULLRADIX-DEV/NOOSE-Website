@@ -5,7 +5,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Services.Lists;
 
-/// <summary>Time points that split records into recency levels.</summary>
+/// <summary>Recency cutoff times.</summary>
 public readonly record struct RecencyCutoffs(bool TypeExempt, DateTime WarnBefore, DateTime StaleBefore)
 {
     public static RecencyCutoffs From(RecencySettings settings, bool typeExempt, DateTime now)

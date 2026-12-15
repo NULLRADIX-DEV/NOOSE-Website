@@ -18,7 +18,7 @@ public sealed class ListSortMap<T>
 
     public bool Knows(string key) => _by.ContainsKey(key);
 
-    /// <summary>Order by each sort in turn, then by the optional newest-first key, then by the tie break ascending.</summary>
+    /// <summary>Order by the sorts, then newest first, then tie break.</summary>
     public IQueryable<T> Apply(IQueryable<T> source, IReadOnlyList<ListSort> sorts, Expression<Func<T, string>> tieBreak,
         Expression<Func<T, DateTime>>? newestFirst = null)
     {

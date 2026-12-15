@@ -48,7 +48,7 @@ public static class FactionRecency
         => Oldest(faction.CreatedAt, faction.MembersRefreshedAt, faction.StockRefreshedAt,
             faction.ActivitiesRefreshedAt, faction.DocsRefreshedAt, includeDocs);
 
-    /// <summary>The oldest facet from raw columns, for query projections that never materialize the entity.</summary>
+    /// <summary>The oldest facet from raw columns.</summary>
     public static FactionRecencyFacet Oldest(DateTime createdAt, DateTime? members, DateTime? stock,
         DateTime? activities, DateTime? docs, bool includeDocs)
     {

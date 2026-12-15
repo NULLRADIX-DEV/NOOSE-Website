@@ -10,7 +10,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Server-side page and export of the activity list, held against the old list pipeline.</summary>
+/// <summary>Server-side page and export of the activity list.</summary>
 public sealed class AgentActivityListPageTests
 {
     private static AgentActivityService Build(SqliteTestContext ctx)

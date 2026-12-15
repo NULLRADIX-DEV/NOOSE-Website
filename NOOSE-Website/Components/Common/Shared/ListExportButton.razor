@@ -22,7 +22,7 @@ else if (_mayExport)
     [Parameter, EditorRequired] public string RecordType { get; set; } = default!;
     /// <summary>The rows as the grid holds them after filter and sort, read at click time so both are current.</summary>
     [Parameter] public Func<IEnumerable<T>>? Items { get; set; }
-    /// <summary>The rows loaded at click time, for lists that page on the server; set instead of Items.</summary>
+    /// <summary>Loads export rows for server-paged lists.</summary>
     [Parameter] public Func<Task<IEnumerable<T>>>? ItemsAsync { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ExportColumn<T>> Columns { get; set; } = default!;
     [Parameter] public bool Disabled { get; set; }
