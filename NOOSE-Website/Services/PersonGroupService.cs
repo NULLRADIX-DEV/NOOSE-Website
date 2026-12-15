@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -68,14 +69,11 @@ public class PersonGroupService(
     public static IOrderedQueryable<PersonGroup> ListQuery(AppDbContext db, GroupListQuery q, ViewerScope scope,
         RecencyCutoffs cutoffs)
     {
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
         var map = new ListSortMap<PersonGroup>()
             .Add("aktenzeichen", g => g.CaseNumber)
             .Add("name", g => g.Name)
             .Add("kategorie", g => g.Kind)
-            .Add("mitglieder", g => partner ? 0
-                : db.PersonGroupMembers.Count(m => m.PersonGroupId == g.Id && visiblePeople.Any(p => p.Id == m.PersonId)))
+            .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", g => g.Classification)
             .Add("verschluss", g => g.IsClassified)
             .Add("aktualitaet", ComputedColumns.RecencyLevelOf<PersonGroup>(cutoffs, g => g.ModifiedAt ?? g.CreatedAt,
@@ -99,13 +97,21 @@ public class PersonGroupService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<GroupListRaw> Project(AppDbContext db, IQueryable<PersonGroup> groups, ViewerScope scope)
     {
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
-        return groups.Select(g => new GroupListRaw(g.Id, g.CaseNumber, g.Name, g.Kind, g.IsArchived, g.AgingDisabled,
-            partner ? 0 : db.PersonGroupMembers.Count(m => m.PersonGroupId == g.Id && visiblePeople.Any(p => p.Id == m.PersonId)),
+        return groups.Select(ComputedColumns.Splice<PersonGroup, int, GroupListRaw>((g, members) => new GroupListRaw(
+            g.Id, g.CaseNumber, g.Name, g.Kind, g.IsArchived, g.AgingDisabled,
+            members,
             g.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            g.Classification, g.IsClassified, g.IsTRUClassified, g.IsHRBClassified, g.ModifiedAt ?? g.CreatedAt));
+            g.Classification, g.IsClassified, g.IsTRUClassified, g.IsHRBClassified, g.ModifiedAt ?? g.CreatedAt),
+            MemberCountOf(db, scope)));
+    }
+
+    private static Expression<Func<PersonGroup, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return g => partner ? 0
+            : db.PersonGroupMembers.Count(m => m.PersonGroupId == g.Id && visiblePeople.Any(p => p.Id == m.PersonId));
     }
 
     private static List<GroupListRow> ToRows(List<GroupListRaw> rows, RecencyCutoffs c)

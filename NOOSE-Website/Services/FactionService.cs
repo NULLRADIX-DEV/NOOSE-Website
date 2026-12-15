@@ -71,14 +71,12 @@ public class FactionService(
         var reference = FactionRecency.ReferenceExpression(!scope.IsPartner);
         var level = ComputedColumns.RecencyLevelOf<Faction>(cutoffs, reference, f => f.IsStateFaction || f.AgingDisabled,
             f => f.IsArchived);
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
+        var memberCount = MemberCountOf(db, scope);
         var map = new ListSortMap<Faction>()
             .Add("aktenzeichen", f => f.CaseNumber)
             .Add("name", f => f.Name)
             .Add("art", f => f.Kind ?? "—")
-            .Add("mitglieder", f => partner ? 0
-                : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId)))
+            .Add("mitglieder", memberCount)
             .Add("einstufung", f => f.Classification)
             .Add("gefaehrdung", f => f.IsStateFaction ? -1 : f.ThreatScore ?? -1)
             .Add("verschluss", f => f.IsClassified)
@@ -111,16 +109,23 @@ public class FactionService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<FactionListRaw> Project(AppDbContext db, IQueryable<Faction> factions, ViewerScope scope)
     {
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
-        return factions.Select(f => new FactionListRaw(f.Id, f.CaseNumber, f.Name, f.Kind ?? "—", f.IsBadFaction,
-            f.IsArchived, f.IsStateFaction, f.AgingDisabled,
-            partner ? 0 : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId)),
+        return factions.Select(ComputedColumns.Splice<Faction, int, FactionListRaw>((f, members) => new FactionListRaw(
+            f.Id, f.CaseNumber, f.Name, f.Kind ?? "—", f.IsBadFaction, f.IsArchived, f.IsStateFaction, f.AgingDisabled,
+            members,
             f.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
             f.Classification, f.ThreatScore, f.ThreatConfidence, f.IsClassified,
             f.IsTRUClassified, f.IsHRBClassified,
-            f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt));
+            f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt),
+            MemberCountOf(db, scope)));
+    }
+
+    private static Expression<Func<Faction, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return f => partner ? 0
+            : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId));
     }
 
     private static List<FactionListRow> ToRows(List<FactionListRaw> rows, RecencyCutoffs c, ViewerScope scope)

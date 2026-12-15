@@ -15,6 +15,20 @@ public sealed class ComputedColumnsParityTests
     private static readonly DateTime Now = new(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public async Task Splice_feeds_the_argument_into_the_shape()
+    {
+        using var ctx = new SqliteTestContext();
+        await using var db = ctx.Factory.CreateDbContext();
+        db.People.Add(Seed.Person(configure: x => x.Name = "abc"));
+        await db.SaveChangesAsync();
+
+        var shape = ComputedColumns.Splice<Person, int, string>((p, n) => p.Name + n, p => p.Name.Length);
+        var rows = await db.People.Select(shape).ToListAsync();
+
+        Assert.Equal(["abc3"], rows);
+    }
+
+    [Fact]
     public async Task Recency_level_matches_assessment_for_every_case()
     {
         const int warn = 14, stale = 30;

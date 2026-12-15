@@ -89,6 +89,18 @@ public static class ComputedColumns
         return Expression.Lambda<Func<T, int>>(body, p);
     }
 
+    /// <summary>Splice an argument expression into the second parameter of a shape.</summary>
+    public static Expression<Func<T, TResult>> Splice<T, TArg, TResult>(
+        Expression<Func<T, TArg, TResult>> shape,
+        Expression<Func<T, TArg>> arg)
+    {
+        var p = Expression.Parameter(typeof(T), "x");
+        var argBody = ReplacingExpressionVisitor.Replace(arg.Parameters[0], p, arg.Body);
+        var body = new ReplacingExpressionVisitor(
+            [shape.Parameters[0], shape.Parameters[1]], [p, argBody]).Visit(shape.Body);
+        return Expression.Lambda<Func<T, TResult>>(body, p);
+    }
+
     private static MemberExpression Param(DateTime value)
         => Expression.Property(Expression.Constant(new Box(value)), nameof(Box.Value));
 

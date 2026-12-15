@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -68,13 +69,10 @@ public class PartyService(
     public static IOrderedQueryable<Party> ListQuery(AppDbContext db, PartyListQuery q, ViewerScope scope,
         RecencyCutoffs cutoffs)
     {
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
         var map = new ListSortMap<Party>()
             .Add("aktenzeichen", pt => pt.CaseNumber)
             .Add("name", pt => pt.Name)
-            .Add("mitglieder", pt => partner ? 0
-                : db.PartyMembers.Count(m => m.PartyId == pt.Id && visiblePeople.Any(p => p.Id == m.PersonId)))
+            .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", pt => pt.Classification)
             .Add("verschluss", pt => pt.IsClassified)
             .Add("aktualitaet", ComputedColumns.RecencyLevelOf<Party>(cutoffs, pt => pt.ModifiedAt ?? pt.CreatedAt,
@@ -94,13 +92,21 @@ public class PartyService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<PartyListRaw> Project(AppDbContext db, IQueryable<Party> parties, ViewerScope scope)
     {
-        var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
-        return parties.Select(pt => new PartyListRaw(pt.Id, pt.CaseNumber, pt.Name, pt.IsArchived, pt.AgingDisabled,
-            partner ? 0 : db.PartyMembers.Count(m => m.PartyId == pt.Id && visiblePeople.Any(p => p.Id == m.PersonId)),
+        return parties.Select(ComputedColumns.Splice<Party, int, PartyListRaw>((pt, members) => new PartyListRaw(
+            pt.Id, pt.CaseNumber, pt.Name, pt.IsArchived, pt.AgingDisabled,
+            members,
             pt.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            pt.Classification, pt.IsClassified, pt.IsTRUClassified, pt.IsHRBClassified, pt.ModifiedAt ?? pt.CreatedAt));
+            pt.Classification, pt.IsClassified, pt.IsTRUClassified, pt.IsHRBClassified, pt.ModifiedAt ?? pt.CreatedAt),
+            MemberCountOf(db, scope)));
+    }
+
+    private static Expression<Func<Party, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return pt => partner ? 0
+            : db.PartyMembers.Count(m => m.PartyId == pt.Id && visiblePeople.Any(p => p.Id == m.PersonId));
     }
 
     private static List<PartyListRow> ToRows(List<PartyListRaw> rows, RecencyCutoffs c)
