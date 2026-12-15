@@ -121,6 +121,21 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Sparkline_top_n_per_group_translates()
+    {
+        List<string> ids = ["f1"];
+        var scores = _db.ThreatScoreHistory.Where(h => h.EntityType == "Faction" && ids.Contains(h.EntityId) && h.Score != null);
+        var sql = scores
+            .Where(h => scores.Count(o => o.EntityId == h.EntityId
+                && (o.Timestamp > h.Timestamp || (o.Timestamp == h.Timestamp && o.Id > h.Id))) < 8)
+            .OrderBy(h => h.Timestamp).ThenBy(h => h.Id)
+            .Select(h => new { h.EntityId, Score = h.Score!.Value })
+            .ToQueryString();
+
+        Assert.Contains("COUNT(*)", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TheAssignmentNarrowing_TranslatesWithTwoContains()
     {
         List<string> requested = ["w1"];

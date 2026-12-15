@@ -33,13 +33,15 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
         }
         var idSet = ids.ToHashSet();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await db.ThreatScoreHistory
-            .Where(h => h.EntityType == entityType && idSet.Contains(h.EntityId) && h.Score != null)
-            .OrderBy(h => h.Timestamp)
+        var scores = db.ThreatScoreHistory.Where(h => h.EntityType == entityType && idSet.Contains(h.EntityId) && h.Score != null);
+        var rows = await scores
+            .Where(h => scores.Count(o => o.EntityId == h.EntityId
+                && (o.Timestamp > h.Timestamp || (o.Timestamp == h.Timestamp && o.Id > h.Id))) < points)
+            .OrderBy(h => h.Timestamp).ThenBy(h => h.Id)
             .Select(h => new { h.EntityId, Score = h.Score!.Value })
             .ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.EntityId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.TakeLast(points).Select(x => x.Score).ToList());
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.Select(x => x.Score).ToList());
     }
 
     public async Task<IReadOnlyList<ThreatRaceFrame>> GetFactionRaceAsync(
