@@ -1007,6 +1007,9 @@ public static class ChangelogContent
             Besser("3.1.79-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
                 + "obenan, darunter DOA, GIU und CIU mit ihren Agenten, Trainees und Agenten ohne Department am Ende.",
                 "Personal"),
+            Besser("3.1.80-icon-knoepfe", "Knöpfe mit Symbol zeigen nur noch das Symbol, die Beschriftung erscheint beim Darüberfahren. "
+                + "Die Abschnittsliste und der Inhalt einer Akte sind so hoch wie der Bildschirm und scrollen jeweils für "
+                + "sich.", "Bedienung"),
         ]),
     ];
 }
