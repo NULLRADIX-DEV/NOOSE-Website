@@ -84,8 +84,7 @@ public class CaseService(
         }
         if (q.Recency is { } wanted)
         {
-            cases = cases.Where(Expression.Lambda<Func<Case, bool>>(
-                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+            cases = cases.Where(ComputedColumns.Is(level, wanted));
         }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {

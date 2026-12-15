@@ -88,7 +88,7 @@ public class PersonService(
         }
         if (q.Recency is { } wanted)
         {
-            people = people.Where(LevelIs(level, wanted));
+            people = people.Where(ComputedColumns.Is(level, wanted));
         }
         // partners skip it
         if (scope.PartnerAgency is null && q.Keeper is { } keeper)
@@ -108,9 +108,6 @@ public class PersonService(
         var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];
         return (IOrderedQueryable<Person>)map.Apply(people, sorts, p => p.Id, p => p.ModifiedAt ?? p.CreatedAt);
     }
-
-    private static Expression<Func<Person, bool>> LevelIs(Expression<Func<Person, RecencyLevel>> level, RecencyLevel wanted)
-        => Expression.Lambda<Func<Person, bool>>(Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters);
 
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<PersonListRaw> Project(IQueryable<Person> people)

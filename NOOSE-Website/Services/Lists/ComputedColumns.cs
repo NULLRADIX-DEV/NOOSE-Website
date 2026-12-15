@@ -54,6 +54,10 @@ public static class ComputedColumns
         return Expression.Lambda<Func<T, RecencyLevel>>(Expression.Condition(neverAges, fresh, level), p);
     }
 
+    /// <summary>Filter on one recency level.</summary>
+    public static Expression<Func<T, bool>> Is<T>(Expression<Func<T, RecencyLevel>> level, RecencyLevel wanted)
+        => Expression.Lambda<Func<T, bool>>(Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters);
+
     /// <summary>Rank of the effective status by its display name, alphabetically.</summary>
     public static Expression<Func<T, int>> LifeStatusRank<T>(
         Expression<Func<T, LifeStatus>> saved,

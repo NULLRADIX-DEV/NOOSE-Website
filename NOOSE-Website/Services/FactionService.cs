@@ -96,8 +96,7 @@ public class FactionService(
         }
         if (q.Recency is { } wanted)
         {
-            factions = factions.Where(Expression.Lambda<Func<Faction, bool>>(
-                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+            factions = factions.Where(ComputedColumns.Is(level, wanted));
         }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {

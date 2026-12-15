@@ -141,8 +141,7 @@ public class OperationService(
         }
         if (q.Recency is { } wanted)
         {
-            operations = operations.Where(Expression.Lambda<Func<Operation, bool>>(
-                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+            operations = operations.Where(ComputedColumns.Is(level, wanted));
         }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
