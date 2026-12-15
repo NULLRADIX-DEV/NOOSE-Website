@@ -8,8 +8,8 @@
 @using NOOSE_Website.Models.Navigation
 
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Team-Ranking nach Ermittlungsarbeit und Einsätzen. Jeder Beitrag bringt Grundpunkte, ausführliche Texte bringen
-    zusätzlich Punkte nach ihrer Länge (Spalte <em>Texte</em>). Die Führungsebene zählt mit, aber außer Wertung.
+    Team-Ranking nach Ermittlungen, Operationen und Berichten. Jeder Beitrag bringt Grundpunkte, auch ein hochgeladenes
+    Foto, ausführliche Texte bringen zusätzlich Punkte nach ihrer Länge (Spalte <em>Texte</em>). Die Führungsebene zählt mit, aber außer Wertung.
 </MudText>
 
 <MudPaper Class="pa-3 mb-3" Elevation="1">
@@ -56,6 +56,7 @@ else
                     <MudTh Style="text-align:right;" Class="@Col("einstuf")">Einstuf.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("beob")">Beob.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("geloest")">Gelöst</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("fotos")">Fotos</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="#" Class="@Col("platz")">@RankBadge(context.Position)</MudTd>
@@ -75,6 +76,7 @@ else
                     <MudTd DataLabel="Einstuf." Style="text-align:right;" Class="@Col("einstuf")">@context.Classifications</MudTd>
                     <MudTd DataLabel="Beob." Style="text-align:right;" Class="@Col("beob")">@context.Observations</MudTd>
                     <MudTd DataLabel="Gelöst" Style="text-align:right;" Class="@Col("geloest")">@context.SolvedCases</MudTd>
+                    <MudTd DataLabel="Fotos" Style="text-align:right;" Class="@Col("fotos")">@context.Photos</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudPaper>
@@ -104,6 +106,7 @@ else
                     <MudTh Style="text-align:right;" Class="@Col("einstuf")">Einstuf.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("beob")">Beob.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("geloest")">Gelöst</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("fotos")">Fotos</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Agent" Class="@Col("agent")">
@@ -122,6 +125,7 @@ else
                     <MudTd DataLabel="Einstuf." Style="text-align:right;" Class="@Col("einstuf")">@context.Classifications</MudTd>
                     <MudTd DataLabel="Beob." Style="text-align:right;" Class="@Col("beob")">@context.Observations</MudTd>
                     <MudTd DataLabel="Gelöst" Style="text-align:right;" Class="@Col("geloest")">@context.SolvedCases</MudTd>
+                    <MudTd DataLabel="Fotos" Style="text-align:right;" Class="@Col("fotos")">@context.Photos</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudPaper>
@@ -142,7 +146,7 @@ else
     [
         ("platz", "Platz"), ("agent", "Agent"), ("punkte", "Punkte"), ("text", "Punkte für Texte"), ("akten", "Akten"),
         ("berichte", "Berichte"), ("einsaetze", "Einsätze"), ("doks", "Dokumente"),
-        ("verkn", "Verknüpfungen"), ("einstuf", "Einstufungen"), ("beob", "Beobachtungen"), ("geloest", "Gelöst"),
+        ("verkn", "Verknüpfungen"), ("einstuf", "Einstufungen"), ("beob", "Beobachtungen"), ("geloest", "Gelöst"), ("fotos", "Fotos"),
     ];
 
     /// <summary>Place, agent and points: what the ranking is about.</summary>

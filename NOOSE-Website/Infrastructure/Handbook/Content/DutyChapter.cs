@@ -307,8 +307,11 @@ internal static class DutyChapter
                 unbegrenzt mehr. Die Spalte <em>Texte</em> zeigt, wie viele deiner Punkte aus Texten kommen.</p>
                 <ul>
                 <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Drogenroute 5,
-                Vorgang 5, Ermittlung 6, Operation 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
-                Ergebnis und Bericht, bei Operation und Ermittlung bis zu 20.</li>
+                Vorgang 5, Operation und Ermittlung je 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
+                Ergebnis und Tathergang, bei Operation und Ermittlung bis zu 20.</li>
+                <li><strong>In einer Ermittlung</strong>: Vernehmung 6 mit Textpunkten für Zusammenfassung, Fragen und
+                Antworten; die Textpunkte einer Frage bekommt, wer sie geschrieben hat. Beweismittel 3, Notiz 2,
+                Tatvorwurf 2, beteiligte Person 1.</li>
                 <li><strong>Berichte</strong>: Einsatztagebuch-Eintrag 2, Dokument in der Bibliothek 4,
                 Treffen mit einer Quelle 3, Anordnung 3, alte Dienst-Aktivität 3, jeweils mit Textpunkten.
                 Ein Tagebucheintrag unter 15 Zeichen zählt nicht. Ein importiertes Google-Dokument bringt keine
@@ -318,12 +321,16 @@ internal static class DutyChapter
                 Ermittlungsleitung 5. Geplante Operationen zählen noch nicht.</li>
                 <li><strong>Doks</strong> 4 und <strong>Observationen</strong> 3, mit Textpunkten.</li>
                 <li><strong>Einstufung</strong> 3, <strong>gelöster Vorgang</strong> 10.</li>
+                <li><strong>Foto</strong> in einer Akte oder an einem Beweismittel hochgeladen 2, je Akte zählen
+                höchstens fünf deiner Fotos.</li>
                 <li><strong>Verknüpfung</strong> oder <strong>Mitglied eintragen</strong> 1. Die
                 Kollegen-Verknüpfungen, die beim Eintragen eines Mitglieds von selbst entstehen, zählen nicht.</li>
                 </ul>
-                <p>Gewertet wird, wer etwas angelegt hat, mit dem Text, den es heute hat. Gelöschtes zählt nicht.
-                Wer viel tut und nichts aufschreibt, steht weiter unten; ausführlich zu dokumentieren lohnt
-                sich.</p>
+                <p>Die Grundpunkte bekommt, wer etwas angelegt hat. Die Textpunkte bekommt, wer den Text
+                geschrieben hat: ergänzt du den Ablauf einer fremden Operation oder ein fremdes Dokument, zählt
+                dein Teil für dich, in der Woche, in der du ihn geschrieben hast. Löschen und neu Einfügen bringt
+                nichts extra. Gelöschte Akten zählen nicht. Wer viel tut und nichts aufschreibt, steht weiter
+                unten; ausführlich zu dokumentieren lohnt sich.</p>
                 <p>Die Führungsränge stehen in einer eigenen Wertung. Sonst würde die Liste ausschließlich
                 abbilden, wer am längsten dabei ist.</p>
                 """,
