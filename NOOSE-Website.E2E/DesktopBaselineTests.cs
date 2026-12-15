@@ -142,6 +142,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             if (target.Print)
                 await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
             await RecordLinks.OpenAsync(page, path);
+            await WaitForGridIdleAsync(page);
             // before any click: hiding chrome moves the content, and the mouse would rest on another column per side
             if (HiddenSinceMaster.Length > 0)
                 await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = HiddenSinceMaster });
@@ -170,7 +171,13 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         var header = page.Locator("th").Filter(new LocatorFilterOptions { HasText = column }).Locator(".sortable-column-header").First;
         await header.ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
         await page.WaitForTimeoutAsync(500);
+        await WaitForGridIdleAsync(page);
     }
+
+    /// <summary>Wait until no grid is loading.</summary>
+    private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => !document.querySelector('.mud-table-loading')", null,
+            new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     // Marks the elements whose own text is a time, a date, a relative time or the build version: the two apps seeded
     // their demo data at different moments and are different builds. The mask covers the element box on both sides,

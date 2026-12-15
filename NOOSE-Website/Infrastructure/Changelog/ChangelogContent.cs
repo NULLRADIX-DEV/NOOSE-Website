@@ -1021,5 +1021,11 @@ public static class ChangelogContent
             Besser("3.1.84-stationsfotos-loeschen", "Fotos einer Station auf der Drogenroute lassen sich direkt an der "
                 + "Station löschen, ohne sie erst in der Galerie zu suchen.", "Akten"),
         ]),
+        new("3.2.00", new DateTime(2026, 12, 15), "Schneller und flüssiger",
+        [
+            Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
+                + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
+                + "schneller.", "Akten"),
+        ]),
     ];
 }
