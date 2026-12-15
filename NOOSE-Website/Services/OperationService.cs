@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Operations;
 
@@ -163,12 +164,79 @@ public class OperationService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var operation = await LoadWritableAsync(db, id, actor, cancellationToken);
+        await ApplyAsync(db, operation, input, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<OperationField>> PatchFieldAsync(string id, FieldPatch<OperationField> patch,
+        string? secrecyReason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, actor, cancellationToken);
+
+    public async Task<FieldPatchResult<OperationField>> RefreshAsync(string id, OperationInput input, OperationInput loaded,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = OperationFieldFormat.All
+            .Where(f => OperationFieldFormat.Of(f, input) != OperationFieldFormat.Of(f, loaded))
+            .Select(f => new FieldPatch<OperationField>(f, OperationFieldFormat.Of(f, loaded), OperationFieldFormat.Of(f, input)))
+            .ToList();
+        return patches.Count == 0
+            ? FieldPatchResult<OperationField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, actor, cancellationToken);
+    }
+
+    // all or nothing: one stale field stops the save
+    private async Task<FieldPatchResult<OperationField>> ApplyChangesAsync(string id,
+        IReadOnlyList<FieldPatch<OperationField>> patches, string? secrecyReason, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var operation = await LoadWritableAsync(db, id, actor, cancellationToken);
+
+        var conflicts = patches
+            .Select(p => (Patch: p, Current: OperationFieldFormat.Of(p.Field, operation)))
+            .Where(x => x.Current != InlineEditingRules.Normalize(x.Patch.Expected)
+                        && x.Current != InlineEditingRules.Normalize(x.Patch.Value))
+            .Select(x => new FieldConflict<OperationField>(x.Patch.Field, x.Current))
+            .ToList();
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<OperationField>(conflicts);
+        }
+
+        var input = OperationInput.From(operation);
+        foreach (var patch in patches)
+        {
+            OperationFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        await ApplyAsync(db, operation, input, actor, cancellationToken);
+        return FieldPatchResult<OperationField>.Ok;
+    }
+
+    private static async Task<Operation> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
         var operation = await db.Operations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{id}' nicht gefunden.");
 
         // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
         Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        return operation;
+    }
 
+    private async Task ApplyAsync(AppDbContext db, Operation operation, OperationInput input, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Title))
+        {
+            throw new ArgumentException("Titel darf nicht leer sein.");
+        }
+
+        var id = operation.Id;
         var oldMentions = MentionScope(operation);
         var oldHeat = (operation.Status, operation.Type, operation.Start);
         operation.Title = input.Title.Trim();

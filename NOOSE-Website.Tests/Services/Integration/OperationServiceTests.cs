@@ -4,6 +4,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Operations;
 using NOOSE_Website.Services;
@@ -370,6 +371,225 @@ public sealed class OperationServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.RefreshAsync("op1", new OperationInput { Title = "X" }, NonLeader()));
+    }
+
+    // ---------- PatchFieldAsync / RefreshAsync with loaded state ----------
+
+    private static FieldPatch<OperationField> Patch(OperationField field, string? expected, string? value) => new(field, expected, value);
+
+    private static void SeedOp(SqliteTestContext ctx, Operation o)
+    {
+        using var db = ctx.NewContext();
+        db.Operations.Add(o);
+        db.SaveChanges();
+    }
+
+    private static async Task<Operation> Stored(SqliteTestContext ctx, string id = "op1")
+    {
+        using var db = ctx.NewContext();
+        return await db.Operations.SingleAsync(o => o.Id == id);
+    }
+
+    [Fact]
+    public async Task PatchField_Legitimation_Saves()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => o.Legitimation = "alt"));
+
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Legitimation, "alt", "  neu  "), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal("neu", (await Stored(ctx)).Legitimation);
+    }
+
+    [Fact]
+    public async Task PatchField_StaleExpected_ReturnsConflictWithCurrent_AndWritesNothing()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => o.Remarks = "von Kollege"));
+
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "meins"), null, Leader());
+
+        var conflict = Assert.Single(result.Conflicts);
+        Assert.Equal(OperationField.Remarks, conflict.Field);
+        Assert.Equal("von Kollege", conflict.Current);
+        Assert.Equal("von Kollege", (await Stored(ctx)).Remarks);
+    }
+
+    [Fact]
+    public async Task PatchField_SameValueAsForeignChange_IsNoConflict()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => o.Remarks = "gleich"));
+
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "gleich"), null, Leader());
+
+        Assert.True(result.Saved);
+    }
+
+    [Fact]
+    public async Task PatchField_WhitespaceExpectedMatchesNull()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1"));
+
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Evidence, "   ", "DOC-1"), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal("DOC-1", (await Stored(ctx)).Evidence);
+    }
+
+    [Fact]
+    public async Task PatchField_Start_SameInstant_NoConflict()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        var start = new DateTime(2026, 12, 14, 23, 30, 0, DateTimeKind.Utc);
+        SeedOp(ctx, Op("op1", configure: o => o.Start = start));
+        var loaded = await Stored(ctx);
+        var expected = OperationFieldFormat.Of(OperationField.Start, OperationInput.From(loaded));
+        var later = start.AddHours(2).ToString("o");
+
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Start, expected, later), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal(start.AddHours(2), DateTime.SpecifyKind((await Stored(ctx)).Start!.Value, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task PatchField_Status_ByName()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1"));
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.Status, nameof(OperationStatus.Planned), nameof(OperationStatus.Completed)), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal(OperationStatus.Completed, (await Stored(ctx)).Status);
+    }
+
+    [Fact]
+    public async Task PatchField_EmptyTitle_Throws_RecordUnchanged()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", "Titel"));
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => svc.PatchFieldAsync("op1", Patch(OperationField.Title, "Titel", "  "), null, Leader()));
+        Assert.Equal("Titel", (await Stored(ctx)).Title);
+    }
+
+    [Fact]
+    public async Task PatchField_OnlyReader_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1"));
+        var reader = ClaimsPrincipalBuilder.Agent("r").WithRank(Rank.Director).AsTeamLead().Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, null, "x"), null, reader));
+    }
+
+    [Fact]
+    public async Task PatchField_ClassifiedWithoutRight_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", secrecy: DocumentClassification.Leadership));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, null, "x"), null, NonLeader()));
+    }
+
+    [Fact]
+    public async Task PatchField_SecrecyLoosened_WithoutReason_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", secrecy: DocumentClassification.Leadership));
+        var patch = Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.Leadership), nameof(DocumentClassification.None));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.PatchFieldAsync("op1", patch, null, Leader()));
+        Assert.Equal(DocumentClassification.Leadership, (await Stored(ctx)).SecrecyLevel);
+
+        var result = await svc.PatchFieldAsync("op1", patch, "Fall abgeschlossen", Leader());
+        Assert.True(result.Saved);
+        Assert.Equal(DocumentClassification.None, (await Stored(ctx)).SecrecyLevel);
+    }
+
+    [Fact]
+    public async Task PatchField_Remarks_NewMention_Notifies()
+    {
+        using var ctx = new SqliteTestContext();
+        var notifications = Substitute.For<INotificationService>();
+        var svc = new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
+            Substitute.For<IProfileSuggestionService>(), notifications);
+        SeedOp(ctx, Op("op1", configure: o => o.Remarks = "alt"));
+
+        await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "neu @{Agent:a1}"), null, Leader());
+
+        await notifications.Received(1).NotifyMentionedDeltaAsync(Arg.Is<string?>(s => !s!.Contains("@{Agent:a1}")), Arg.Is<string?>(s => s!.Contains("@{Agent:a1}")),
+            Arg.Any<string>(), Arg.Any<string?>(), nameof(Operation), "op1", Arg.Any<ClaimsPrincipal>(),
+            Arg.Any<CancellationToken>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_UntouchedField_KeepsForeignChange()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => { o.Result = "alt"; o.Remarks = "alt"; }));
+        var loaded = OperationInput.From(await Stored(ctx));
+        await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "vom Kollegen"), null, Leader());
+        var input = OperationInput.From(Op("x", "Operation", configure: o => { o.Result = "meins"; o.Remarks = "alt"; }));
+
+        var result = await svc.RefreshAsync("op1", input, loaded, Leader());
+
+        Assert.True(result.Saved);
+        var stored = await Stored(ctx);
+        Assert.Equal("meins", stored.Result);
+        Assert.Equal("vom Kollegen", stored.Remarks);
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_TouchedAndForeignChanged_ConflictsAll_WritesNothing()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => { o.Result = "alt"; o.Remarks = "alt"; }));
+        var loaded = OperationInput.From(await Stored(ctx));
+        await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "vom Kollegen"), null, Leader());
+        var input = OperationInput.From(Op("x", "Operation", configure: o => { o.Result = "meins"; o.Remarks = "auch meins"; }));
+
+        var result = await svc.RefreshAsync("op1", input, loaded, Leader());
+
+        Assert.Equal(OperationField.Remarks, Assert.Single(result.Conflicts).Field);
+        var stored = await Stored(ctx);
+        Assert.Equal("alt", stored.Result);
+        Assert.Equal("vom Kollegen", stored.Remarks);
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_NothingChanged_NoSave()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedOp(ctx, Op("op1", configure: o => o.Remarks = "alt"));
+        var loaded = OperationInput.From(await Stored(ctx));
+        await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "vom Kollegen"), null, Leader());
+
+        var result = await svc.RefreshAsync("op1", OperationInput.From(Op("x", configure: o => o.Remarks = "alt")), loaded, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal("vom Kollegen", (await Stored(ctx)).Remarks);
     }
 
     // ---------- DeleteAsync ----------
