@@ -591,4 +591,141 @@ public sealed class LinkServiceTests
         using var check = ctx.NewContext();
         Assert.False(await check.Links.AnyAsync());
     }
+
+    private static (LinkService svc, QueryCounter counter) CountedService(SqliteTestContext ctx)
+    {
+        var counter = new QueryCounter();
+        return (new LinkService(counter.FactoryFor(ctx), Substitute.For<IThreatScoreService>()), counter);
+    }
+
+    private static void SeedPeopleLinks(SqliteTestContext ctx, int count, LinkKind kind = LinkKind.Default)
+    {
+        using var db = ctx.NewContext();
+        if (!db.People.Any(p => p.Id == "p0"))
+        {
+            db.People.Add(Seed.Person("p0", "Haupt"));
+        }
+        for (var i = 1; i <= count; i++)
+        {
+            db.People.Add(Seed.Person($"{kind}-{i}", $"Ziel {kind}{i}"));
+            db.Links.Add(new Link { SourceType = "Person", SourceId = "p0", TargetType = "Person", TargetId = $"{kind}-{i}", Kind = kind });
+        }
+        db.SaveChanges();
+    }
+
+    private static async Task<int> CommandsAsync(LinkService svc, QueryCounter counter)
+    {
+        counter.Reset();
+        await svc.GetForRecordAsync("Person", "p0", LeaderScope());
+        return counter.Commands;
+    }
+
+    [Fact]
+    public async Task Person_only_links_run_a_bounded_number_of_commands()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPeopleLinks(ctx, 3);
+        var (svc, counter) = CountedService(ctx);
+
+        var result = await svc.GetForRecordAsync("Person", "p0", LeaderScope());
+
+        Assert.Equal(3, result.Count);
+        Assert.True(counter.Commands <= 5, $"{counter.Commands} commands");
+    }
+
+    [Theory]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Taskforces.Taskforce))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Cases.Case))]
+    [InlineData(typeof(Job))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Public.Ticket))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Warrants.Warrant))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Recruiting.Bewerbung))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Meetings.Meeting))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Presentations.Presentation))]
+    [InlineData(typeof(NOOSE_Website.Data.Entities.Common.Document))]
+    public async Task Each_type_with_no_links_loads_nothing(Type absent)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPeopleLinks(ctx, 2);
+        var (svc, counter) = CountedService(ctx);
+        using var model = ctx.NewContext();
+        var table = model.Model.FindEntityType(absent)!.GetTableName()!;
+
+        var commands = await CommandsAsync(svc, counter);
+
+        Assert.DoesNotContain(counter.CommandTexts, sql => sql.Contains($"\"{table}\"", StringComparison.Ordinal));
+        Assert.True(commands <= 5, $"{commands} commands");
+    }
+
+    [Theory]
+    [InlineData("leader")]
+    [InlineData("junior")]
+    [InlineData("partner")]
+    public async Task ByKind_equals_two_single_calls(string viewer)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Seed.Person("p0", "Haupt"), Seed.Person("open", "Offen"),
+                Seed.Person("secret", "Geheim", p => p.IsClassified = true), Seed.Person("shared", "Frei"));
+            db.Factions.Add(Seed.Faction("f1", "Ballas"));
+            db.PartnerShares.AddRange(
+                new PartnerShare { EntityType = "Person", EntityId = "p0", Agency = PartnerAgency.LSPD, IncludesChildren = true },
+                new PartnerShare { EntityType = "Person", EntityId = "shared", Agency = PartnerAgency.LSPD, IncludesChildren = true });
+            db.Links.AddRange(
+                new Link { SourceType = "Person", SourceId = "p0", TargetType = "Person", TargetId = "open", Kind = LinkKind.Conflict },
+                new Link { SourceType = "Person", SourceId = "p0", TargetType = "Person", TargetId = "secret", Kind = LinkKind.Conflict },
+                new Link { SourceType = "Faction", SourceId = "f1", TargetType = "Person", TargetId = "p0", Kind = LinkKind.Alliance },
+                new Link { SourceType = "Person", SourceId = "p0", TargetType = "Person", TargetId = "shared", Kind = LinkKind.Alliance },
+                new Link { SourceType = "Person", SourceId = "p0", TargetType = "Person", TargetId = "shared", Kind = LinkKind.Default });
+            db.SaveChanges();
+        }
+        var scope = viewer switch
+        {
+            "leader" => LeaderScope(),
+            "junior" => JuniorScope(),
+            _ => ViewerScope.From(ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Chief).Build()),
+        };
+        var (svc, _) = NewService(ctx);
+
+        var both = await svc.GetForRecordByKindAsync("Person", "p0", scope, [LinkKind.Conflict, LinkKind.Alliance]);
+        var conflict = await svc.GetForRecordAsync("Person", "p0", scope, LinkKind.Conflict);
+        var alliance = await svc.GetForRecordAsync("Person", "p0", scope, LinkKind.Alliance);
+
+        Assert.Equal(conflict, both[LinkKind.Conflict]);
+        Assert.Equal(alliance, both[LinkKind.Alliance]);
+        Assert.Equal(2, both.Count);
+        if (viewer == "leader")
+        {
+            Assert.Equal(2, conflict.Count);
+        }
+        else
+        {
+            Assert.DoesNotContain(both.Values.SelectMany(l => l), l => l.OtherId == "secret");
+        }
+        if (viewer == "partner")
+        {
+            Assert.Empty(conflict);
+            Assert.Equal("shared", Assert.Single(alliance).OtherId);
+        }
+    }
+
+    [Fact]
+    public async Task ByKind_loads_links_once()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPeopleLinks(ctx, 2, LinkKind.Conflict);
+        SeedPeopleLinks(ctx, 2, LinkKind.Alliance);
+        var (svc, counter) = CountedService(ctx);
+
+        counter.Reset();
+        await svc.GetForRecordByKindAsync("Person", "p0", LeaderScope(), [LinkKind.Conflict]);
+        var one = counter.Commands;
+        counter.Reset();
+        var both = await svc.GetForRecordByKindAsync("Person", "p0", LeaderScope(), [LinkKind.Conflict, LinkKind.Alliance]);
+
+        Assert.True(counter.Commands <= one);
+        Assert.Equal(2, both[LinkKind.Conflict].Count);
+        Assert.Equal(2, both[LinkKind.Alliance].Count);
+    }
 }

@@ -88,9 +88,11 @@
     {
         _load = true;
         var scope = ViewerScope.From(User);
+        var byKind = await LinkService.GetForRecordByKindAsync(EntityType, EntityId, scope,
+            [LinkKind.Conflict, LinkKind.Alliance]);
         foreach (var s in Sections)
         {
-            _lists[s.Kind] = await LinkService.GetForRecordAsync(EntityType, EntityId, scope, s.Kind);
+            _lists[s.Kind] = byKind[s.Kind];
         }
         _load = false;
     }

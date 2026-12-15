@@ -1259,6 +1259,20 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Link_kinds_contains_translates()
+    {
+        IReadOnlyCollection<LinkKind> kinds = [LinkKind.Conflict, LinkKind.Alliance];
+        var sql = _db.Links.AsNoTracking()
+            .Where(v => (v.SourceType == "Faction" && v.SourceId == "f1") || (v.TargetType == "Faction" && v.TargetId == "f1"))
+            .Where(v => kinds.Contains(v.Kind))
+            .OrderByDescending(v => v.CreatedAt)
+            .ToQueryString();
+
+        Assert.Contains("IN (", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheTipLinkPicker_Translates()
     {
         // the excerpt is a conditional Substring in the projection, and SQLite accepts shapes Pomelo rejects.
