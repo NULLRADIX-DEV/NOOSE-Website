@@ -125,14 +125,14 @@ public sealed class MySqlTranslationTests : IDisposable
     {
         List<string> ids = ["f1"];
         var scores = _db.ThreatScoreHistory.Where(h => h.EntityType == "Faction" && ids.Contains(h.EntityId) && h.Score != null);
-        var sql = scores
-            .Where(h => scores.Count(o => o.EntityId == h.EntityId
-                && (o.Timestamp > h.Timestamp || (o.Timestamp == h.Timestamp && o.Id > h.Id))) < 8)
-            .OrderBy(h => h.Timestamp).ThenBy(h => h.Id)
-            .Select(h => new { h.EntityId, Score = h.Score!.Value })
+        var sql = scores.Select(h => h.EntityId).Distinct()
+            .SelectMany(id => scores.Where(h => h.EntityId == id)
+                .OrderByDescending(h => h.Timestamp).ThenByDescending(h => h.Id).Take(8))
+            .Select(h => new { h.EntityId, h.Timestamp, Score = h.Score!.Value })
             .ToQueryString();
 
-        Assert.Contains("COUNT(*)", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ROW_NUMBER", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("COUNT(*)", sql, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

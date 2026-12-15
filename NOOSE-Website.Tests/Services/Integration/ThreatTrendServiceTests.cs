@@ -1,5 +1,9 @@
 using System.Security.Claims;
+using System.Collections;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
@@ -172,7 +176,7 @@ public sealed class ThreatTrendServiceTests
             await AddSnapshotAsync(ctx, nameof(Faction), "b", 100 + i, now.AddDays(i - 30));
         }
         var counter = new RowCounter();
-        var options = new DbContextOptionsBuilder<NOOSE_Website.Data.AppDbContext>(ctx.Options).AddInterceptors(counter).Options;
+        var options = new DbContextOptionsBuilder<AppDbContext>(ctx.Options).AddInterceptors(counter).Options;
         var svc = new ThreatTrendService(new TestDbContextFactory(options));
 
         var map = await svc.GetSparklinesAsync(nameof(Faction), new[] { "a", "b" });
@@ -183,22 +187,22 @@ public sealed class ThreatTrendServiceTests
         Assert.Equal(11, counter.Rows);
     }
 
-    private sealed class RowCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    private sealed class RowCounter : DbCommandInterceptor
     {
         public int Commands { get; private set; }
         public int Rows { get; private set; }
 
-        public override ValueTask<System.Data.Common.DbDataReader> ReaderExecutedAsync(
-            System.Data.Common.DbCommand command,
-            Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData eventData,
-            System.Data.Common.DbDataReader result, CancellationToken cancellationToken = default)
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result, CancellationToken cancellationToken = default)
         {
             Commands++;
             return new(new CountingReader(result, () => Rows++));
         }
     }
 
-    private sealed class CountingReader(System.Data.Common.DbDataReader inner, Action onRow) : System.Data.Common.DbDataReader
+    private sealed class CountingReader(DbDataReader inner, Action onRow) : DbDataReader
     {
         public override bool Read() { var r = inner.Read(); if (r) onRow(); return r; }
         public override async Task<bool> ReadAsync(CancellationToken ct) { var r = await inner.ReadAsync(ct); if (r) onRow(); return r; }
@@ -218,7 +222,7 @@ public sealed class ThreatTrendServiceTests
         public override DateTime GetDateTime(int ordinal) => inner.GetDateTime(ordinal);
         public override decimal GetDecimal(int ordinal) => inner.GetDecimal(ordinal);
         public override double GetDouble(int ordinal) => inner.GetDouble(ordinal);
-        public override System.Collections.IEnumerator GetEnumerator() => inner.GetEnumerator();
+        public override IEnumerator GetEnumerator() => inner.GetEnumerator();
         public override Type GetFieldType(int ordinal) => inner.GetFieldType(ordinal);
         public override float GetFloat(int ordinal) => inner.GetFloat(ordinal);
         public override Guid GetGuid(int ordinal) => inner.GetGuid(ordinal);
