@@ -1,5 +1,6 @@
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
+        <NOOSE_Website.Components.Layout.LoadTimePageMarker RouteData="routeData" />
         <TestLockGate>
             <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
                 <NotAuthorized>

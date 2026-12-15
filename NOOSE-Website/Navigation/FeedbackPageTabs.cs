@@ -102,6 +102,7 @@ public static class FeedbackPageTabs
         new("verpflegung", "Verpflegung"),
         new("dienststelle", "Dienststelle"),
         new("nutzung", "Nutzung"),
+        new("ladezeiten", "Ladezeiten"),
         new("lageberichte", "Lageberichte"),
     ];
 
