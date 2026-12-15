@@ -1750,6 +1750,21 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Activity_org_links_translate_to_a_union()
+    {
+        foreach (var scope in new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        })
+        {
+            var sql = AgentActivityService.OrgLinks(_db, ["a1", "a2"], scope).ToQueryString();
+            Assert.Contains("UNION", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("JOIN", sql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

@@ -113,6 +113,29 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
     private const string NoOwner = "—";
 
     // visible orgs only
+    /// <summary>Visible org links of the given activities.</summary>
+    public static IQueryable<OrgRaw> OrgLinks(AppDbContext db, List<string> ids, ViewerScope scope)
+    {
+        var links = db.AgentActivityLinks.Where(l => ids.Contains(l.AgentActivityId));
+        var factions = links.Where(l => l.TargetType == nameof(Faction))
+            .Join(db.Factions.OnlyVisible(scope), l => l.TargetId, f => f.Id,
+                (l, f) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = f.Name });
+        var groups = links.Where(l => l.TargetType == nameof(PersonGroup))
+            .Join(db.PersonGroups.OnlyVisible(scope), l => l.TargetId, g => g.Id,
+                (l, g) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = g.Name });
+        return factions.Concat(groups);
+    }
+
+    /// <summary>One visible org link.</summary>
+    public sealed record OrgRaw
+    {
+        public string ActivityId { get; init; } = "";
+        public string LinkId { get; init; } = "";
+        public string TargetType { get; init; } = "";
+        public string TargetId { get; init; } = "";
+        public string Name { get; init; } = "";
+    }
+
     private static async Task<List<ActivityListRow>> WithOrgsAsync(AppDbContext db, List<ActivityListRaw> rows,
         ViewerScope scope, CancellationToken cancellationToken)
     {
@@ -121,14 +144,7 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
             return [];
         }
         var ids = rows.Select(r => r.Id).ToList();
-        var links = db.AgentActivityLinks.Where(l => ids.Contains(l.AgentActivityId));
-        var factions = links.Where(l => l.TargetType == nameof(Faction))
-            .Join(db.Factions.OnlyVisible(scope), l => l.TargetId, f => f.Id,
-                (l, f) => new { ActivityId = l.AgentActivityId, LinkId = l.Id, l.TargetType, l.TargetId, f.Name });
-        var groups = links.Where(l => l.TargetType == nameof(PersonGroup))
-            .Join(db.PersonGroups.OnlyVisible(scope), l => l.TargetId, g => g.Id,
-                (l, g) => new { ActivityId = l.AgentActivityId, LinkId = l.Id, l.TargetType, l.TargetId, g.Name });
-        var orgs = (await factions.Concat(groups).ToListAsync(cancellationToken))
+        var orgs = (await OrgLinks(db, ids, scope).ToListAsync(cancellationToken))
             .OrderBy(o => o.LinkId, StringComparer.Ordinal)
             .ToLookup(o => o.ActivityId);
         return rows.Select(r => new ActivityListRow(r.Id, r.Title, r.Kind, r.ActivityDate, r.OwnerId, r.OwnerName,

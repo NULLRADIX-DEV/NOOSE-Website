@@ -261,6 +261,56 @@ public sealed class DrugRouteListPageTests
         Assert.Equal("p3", export.Single(r => r.Id == "r2").Title);
     }
 
+    public enum Gap { RuleWithoutChildren, ShareForOtherAccount, UnitShare }
+
+    [Theory]
+    [InlineData(Gap.RuleWithoutChildren, 0)]
+    [InlineData(Gap.ShareForOtherAccount, 0)]
+    [InlineData(Gap.UnitShare, 2)]
+    public async Task Partner_child_release_gaps_match_the_old_list(Gap gap, int expectedStations)
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.DrugRoutes.Add(R("g1", "Lücke", "FIB-DR-9", r => r.CreatedAt = Now.AddDays(-1)));
+            await db.SaveChangesAsync();
+            db.DrugRouteStations.AddRange(S("gs1", "g1", 1), S("gs2", "g1", 2));
+            db.DrugRoutePhotos.Add(P("gp1", "g1", true));
+            switch (gap)
+            {
+                case Gap.RuleWithoutChildren:
+                    db.PartnerReleaseRules.Add(new PartnerReleaseRule
+                        { Agency = PartnerAgency.Parlament, EntityType = nameof(DrugRoute), Scope = PartnerRuleScope.All, IncludesChildren = false });
+                    break;
+                case Gap.ShareForOtherAccount:
+                    db.PartnerReleaseRules.Add(new PartnerReleaseRule
+                        { Agency = PartnerAgency.Parlament, EntityType = nameof(DrugRoute), Scope = PartnerRuleScope.All, IncludesChildren = false });
+                    db.PartnerShares.Add(new PartnerShare
+                        { EntityType = nameof(DrugRoute), EntityId = "g1", Agency = PartnerAgency.Parlament, PartnerAgentId = "other", IncludesChildren = true });
+                    break;
+                default:
+                    db.PartnerUnits.Add(new PartnerUnit { Id = "u1", Agency = PartnerAgency.Parlament, Name = "Einheit" });
+                    await db.SaveChangesAsync();
+                    db.PartnerUnitShares.Add(new PartnerUnitShare
+                        { EntityType = nameof(DrugRoute), EntityId = "g1", PartnerUnitId = "u1", IncludesChildren = true });
+                    db.Users.Add(new NOOSE_Website.Data.Entities.Agent
+                        { Id = "partner", UserName = "partner", Codename = "partner", PartnerAgency = PartnerAgency.Parlament, PartnerUnitId = "u1" });
+                    break;
+            }
+            await db.SaveChangesAsync();
+        }
+        var svc = Build(ctx);
+        var scope = Partner();
+
+        var today = await Today(svc, scope, ArchiveFilter.Including);
+        var export = (await svc.GetExportAsync(Q(archive: ArchiveFilter.Including), scope)).Select(Show).ToList();
+
+        Assert.Equal(today, export);
+        var row = Assert.Single(export);
+        Assert.Equal(expectedStations, row.Stations);
+        Assert.Equal(expectedStations == 0 ? null : "gp1", row.Title);
+    }
+
     [Fact]
     public async Task Search_hits_designation_number_substance_and_visible_faction()
     {

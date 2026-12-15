@@ -334,8 +334,8 @@ public sealed class AgentActivityListPageTests
             db.AgentActivities.AddRange(
                 A("m-old", "Old", Utc(3, 1), null, "Razzia"),
                 A("z-new", "New", Utc(3, 3), null, "Razzia"),
-                A("a-mid", "Mid", Utc(3, 2), null, "Razzia"),
-                A("b-tie", "Tie", Utc(3, 2), null, "Razzia"));
+                A("b-tie", "Tie", Utc(3, 2), null, "Razzia"),
+                A("a-mid", "Mid", Utc(3, 2), null, "Razzia"));
             await db.SaveChangesAsync();
         }
         var svc = Build(ctx);

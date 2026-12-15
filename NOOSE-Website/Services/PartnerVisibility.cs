@@ -346,7 +346,7 @@ public static class PartnerVisibility
             .Select(s => s.EntityId)
             .Concat(ActiveUnitShares(db, partnerAgentId).Where(s => s.EntityType == entityType && s.IncludesChildren).Select(s => s.EntityId));
 
-    /// <summary>Rule scopes of one type that release records whole.</summary>
+    /// <summary>Whole-release rule scopes of one type.</summary>
     public static IQueryable<PartnerRuleScope> WholeRuleScopes(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
         => db.PartnerReleaseRules.Where(r => r.Agency == agency && r.EntityType == entityType && r.IncludesChildren).Select(r => r.Scope)
             .Concat(UnitRules(db, partnerAgentId, entityType).Where(r => r.IncludesChildren).Select(r => r.Scope));
