@@ -1001,6 +1001,9 @@ public static class ChangelogContent
                 + "Suchfeld zu klicken.", "Bedienung"),
             Besser("3.1.77-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
+            Besser("3.1.78-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
+                + "obenan, darunter DOA, GIU und CIU mit ihren Agenten, Trainees und Agenten ohne Department am Ende.",
+                "Personal"),
         ]),
     ];
 }
