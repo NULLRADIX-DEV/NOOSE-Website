@@ -4,7 +4,7 @@ using NOOSE_Website.Data.Entities.Usage;
 
 namespace NOOSE_Website.Services.Usage;
 
-/// <summary>Writes the in-memory load timings to the database and drops expired rows. Called by the worker only.</summary>
+/// <summary>Writes the in-memory load timings and drops expired rows; worker only.</summary>
 /// <remarks>No actor, guard or audit, like the usage counters; the rows carry no agent.</remarks>
 public interface ILoadTimeStore
 {
