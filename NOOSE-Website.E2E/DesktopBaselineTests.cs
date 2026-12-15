@@ -176,7 +176,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
 
     /// <summary>Wait until no grid is loading.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
-        page.WaitForFunctionAsync("() => !document.querySelector('.mud-table-loading')", null,
+        page.WaitForFunctionAsync("() => !document.querySelector('.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row')", null,
             new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     // Marks the elements whose own text is a time, a date, a relative time or the build version: the two apps seeded
