@@ -34,6 +34,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         string? ActorName, string? ActorId, string? Href,
         IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null);
 
+    private sealed record TimelineWindow(DateTime SinceUtc);
+
     public async Task<IReadOnlyList<TimelineEntry>> GetTimelineAsync(
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
@@ -49,7 +51,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,
         CancellationToken cancellationToken = default)
     {
-        var all = await GetTimelineAsync(entityType, entityId, viewer, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var raw = new List<Raw>();
+        var actorIds = new HashSet<string>();
+        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, new TimelineWindow(sinceUtc));
+        var all = await MaterializeAsync(db, raw, actorIds, cancellationToken);
         var meId = viewer.GetAgentId();
         return all.Where(e => RecordVisits.IsNew(e, sinceUtc, meId)).ToList();
     }
@@ -72,8 +78,9 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     // appends the visible events of one record into raw/actorIds; no-op if the viewer may not see it
     private async Task BuildAsync(
         AppDbContext db, string entityType, string entityId, ClaimsPrincipal viewer,
-        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken)
+        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null)
     {
+        var since = window?.SinceUtc ?? default;
         var scope = ViewerScope.From(viewer);
         var agency = scope.PartnerAgency;
         var isPartner = agency is not null;
@@ -115,15 +122,21 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             (types, auditIds) = await AuditSourceAsync(db, entityType, entityId, cancellationToken);
         }
-        var auditRows = await db.AuditLogs
+        var auditQuery = db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && auditIds.Contains(a.EntityId)
                 && a.EntityType != nameof(Link)
                 // a written reason is for internal supervision, not for a partner agency
-                && (!isPartner || a.Action != AuditAction.Justified))
+                && (!isPartner || a.Action != AuditAction.Justified));
+        if (window is not null)
+        {
+            auditQuery = auditQuery.Where(a => a.Timestamp > since);
+        }
+        var auditRows = await auditQuery
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
         var (members, photos) = await AuditSubjectsAsync(
-            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), mayAllTf, meId, cancellationToken);
+            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), mayAllTf, meId,
+            window is null, cancellationToken);
         foreach (var log in auditRows)
         {
             var (kat, title) = TimelineDisplay.MapAudit(log.EntityType, log.Action);
@@ -137,13 +150,17 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 href = member.Href;
             }
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
-                href, AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType),
+                href, window is null ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType) : null,
                 ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 
         // ---- 2) classification history ----
-        foreach (var e in await db.ClassificationHistory
-            .Where(e => e.EntityType == entityType && e.EntityId == entityId)
+        var history = db.ClassificationHistory.Where(e => e.EntityType == entityType && e.EntityId == entityId);
+        if (window is not null)
+        {
+            history = history.Where(e => e.Timestamp > since);
+        }
+        foreach (var e in await history
             .Select(e => new { e.Value, e.Justification, e.Timestamp, e.AgentName, e.AgentId })
             .ToListAsync(cancellationToken))
         {
@@ -153,8 +170,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 3) comments ----
-        var comments = await db.Comments
-            .Where(k => k.EntityType == entityType && k.EntityId == entityId)
+        var commentQuery = db.Comments.Where(k => k.EntityType == entityType && k.EntityId == entityId);
+        if (window is not null)
+        {
+            commentQuery = commentQuery.Where(k => k.CreatedAt > since);
+        }
+        var comments = await commentQuery
             .Select(k => new { k.Id, k.Text, k.AuthorName, k.CreatedAt, k.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -168,8 +189,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 4) sources/attachments ----
-        var sources = await db.Sources
-            .Where(q => q.EntityType == entityType && q.EntityId == entityId)
+        var sourceQuery = db.Sources.Where(q => q.EntityType == entityType && q.EntityId == entityId);
+        if (window is not null)
+        {
+            sourceQuery = sourceQuery.Where(q => q.CreatedAt > since);
+        }
+        var sources = await sourceQuery
             .Select(q => new { q.Id, q.Title, q.Type, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -187,8 +212,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 5) followups ----
-        var followups = await db.Followups
-            .Where(w => w.EntityType == entityType && w.EntityId == entityId)
+        var followupQuery = db.Followups.Where(w => w.EntityType == entityType && w.EntityId == entityId);
+        if (window is not null)
+        {
+            followupQuery = followupQuery.Where(w => w.CreatedAt > since || (w.Done && w.DoneAt > since));
+        }
+        var followups = await followupQuery
             .Select(w => new { w.Id, w.DueAt, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -212,10 +241,15 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
         // ---- 6) links ----
         // cross-ref: skip for partners
-        var link = isPartner ? null : await db.Links.IgnoreQueryFilters()
+        var linkQuery = db.Links.IgnoreQueryFilters()
             .Where(v => !v.Automatic
                 && ((v.SourceType == entityType && v.SourceId == entityId)
-                 || (v.TargetType == entityType && v.TargetId == entityId)))
+                 || (v.TargetType == entityType && v.TargetId == entityId)));
+        if (window is not null)
+        {
+            linkQuery = linkQuery.Where(v => v.CreatedAt > since || (v.IsDeleted && v.DeletedAt > since));
+        }
+        var link = isPartner ? null : await linkQuery
             .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId, v.Label, v.CreatedAt, v.CreatedById, v.IsDeleted, v.DeletedAt, v.DeletedById })
             .ToListAsync(cancellationToken);
         if (link is { Count: > 0 })
@@ -265,8 +299,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         // ---- 7) person-specific ----
         if (entityType == nameof(Person))
         {
-            var observations = await db.Observations
-                .Where(o => o.PersonId == entityId)
+            var observationQuery = db.Observations.Where(o => o.PersonId == entityId);
+            if (window is not null)
+            {
+                observationQuery = observationQuery.Where(o => o.CreatedAt > since || o.Start > since);
+            }
+            var observations = await observationQuery
                 .Select(o => new { o.Id, o.Start, o.Location, o.Sighting, o.CreatedById, o.CreatedAt })
                 .ToListAsync(cancellationToken);
             if (isPartner)
@@ -285,8 +323,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             // photos now surface via the audit fan-out (Person → PersonPhoto)
 
             // cross-ref: skip for partners
-            var bez = isPartner ? null : await db.PersonRelations
-                .Where(b => b.PersonAId == entityId || b.PersonBId == entityId)
+            var relationQuery = db.PersonRelations.Where(b => b.PersonAId == entityId || b.PersonBId == entityId);
+            if (window is not null)
+            {
+                relationQuery = relationQuery.Where(b => b.CreatedAt > since);
+            }
+            var bez = isPartner ? null : await relationQuery
                 .Select(b => new { b.PersonAId, b.PersonBId, b.Type, b.Note, b.CreatedAt, b.CreatedById })
                 .ToListAsync(cancellationToken);
             if (bez is { Count: > 0 })
@@ -312,8 +354,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 .Where(l => l.TargetType == nameof(Faction) && l.TargetId == entityId)
                 .Select(l => l.AgentActivityId)
                 .ToListAsync(cancellationToken);
-            var activities = await db.AgentActivities
-                .Where(a => activityIds.Contains(a.Id))
+            var activityQuery = db.AgentActivities.Where(a => activityIds.Contains(a.Id));
+            if (window is not null)
+            {
+                activityQuery = activityQuery.Where(a => a.CreatedAt > since || a.ActivityDate > since);
+            }
+            var activities = await activityQuery
                 .Select(a => new { a.Title, a.Kind, a.ActivityDate, a.ContentHtml, a.CreatedById, a.CreatedAt })
                 .ToListAsync(cancellationToken);
             foreach (var a in activities)
@@ -481,7 +527,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids
     private static async Task<(Dictionary<(string, string), (string Name, string? Href)> Members, Dictionary<(string, string), string> Photos)>
         AuditSubjectsAsync(AppDbContext db, string recordType, IReadOnlyList<(string Type, string Id)> rows,
-            bool mayAllTf, string? meId, CancellationToken ct)
+            bool mayAllTf, string? meId, bool withPhotos, CancellationToken ct)
     {
         var members = new Dictionary<(string, string), (string Name, string? Href)>();
         var photos = new Dictionary<(string, string), string>();
@@ -529,6 +575,10 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                     photos[(type, id)] = url;
                 }
             }
+        }
+        if (!withPhotos)
+        {
+            return (members, photos);
         }
         await AddPhotos(nameof(PersonPhoto), ids => db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(FactionPhoto), ids => db.FactionPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));

@@ -1770,6 +1770,36 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Timeline_window_where_translates()
+    {
+        var since = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        string[] types = ["Person", "PersonDoc"];
+        string[] ids = ["p1", "d1"];
+
+        var queries = new[]
+        {
+            _db.AuditLogs.Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId) && a.Timestamp > since).ToQueryString(),
+            _db.ClassificationHistory.Where(e => e.EntityType == "Person" && e.EntityId == "p1" && e.Timestamp > since).ToQueryString(),
+            _db.Comments.Where(k => k.EntityType == "Person" && k.EntityId == "p1" && k.CreatedAt > since).ToQueryString(),
+            _db.Sources.Where(q => q.EntityType == "Person" && q.EntityId == "p1" && q.CreatedAt > since).ToQueryString(),
+            _db.Followups.Where(w => w.EntityType == "Person" && w.EntityId == "p1"
+                && (w.CreatedAt > since || (w.Done && w.DoneAt > since))).ToQueryString(),
+            _db.Links.IgnoreQueryFilters().Where(v => !v.Automatic && v.SourceId == "p1"
+                && (v.CreatedAt > since || (v.IsDeleted && v.DeletedAt > since))).ToQueryString(),
+            _db.Observations.Where(o => o.PersonId == "p1" && (o.CreatedAt > since || o.Start > since)).ToQueryString(),
+            _db.PersonRelations.Where(b => (b.PersonAId == "p1" || b.PersonBId == "p1") && b.CreatedAt > since).ToQueryString(),
+            _db.AgentActivities.Where(a => ids.Contains(a.Id) && (a.CreatedAt > since || a.ActivityDate > since)).ToQueryString(),
+        };
+
+        Assert.All(queries, sql =>
+        {
+            Assert.Contains("WHERE", sql, StringComparison.Ordinal);
+            Assert.Contains("@__since", sql, StringComparison.Ordinal);
+        });
+        Assert.Contains(" OR ", queries[4], StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;
