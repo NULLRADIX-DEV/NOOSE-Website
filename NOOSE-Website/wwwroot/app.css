@@ -692,7 +692,7 @@ html, body {
         text-align: left;
         opacity: 0;
         visibility: hidden;
-        transition: opacity .12s ease-in-out;
+        transition: opacity var(--noose-dauer-druck) var(--noose-kurve);
         pointer-events: none;
     }
 
@@ -1508,7 +1508,7 @@ div.vis-tooltip {
 .noose-band-plot {
     display: flex;
     gap: 0.5rem;
-    transition: opacity 0.2s;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 /* the band cannot honour a free-text filter, so it says so by fading instead of lying */
@@ -2015,7 +2015,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     font-size: 0.75rem;
     line-height: 1.4;
     opacity: 0;
-    transition: opacity .1s ease;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 .noose-tip.sichtbar {
@@ -2197,10 +2197,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
     /* fixed width, or flex would squeeze the entries to zero during the animation */
     .noose-drawer--klassisch .noose-nav-panel { flex: 0 0 236px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch { transition: none; }
 }
 
 /* Group overview tiles: the whole tile is a link */
@@ -4452,6 +4448,30 @@ button.noose-zeile {
         background: var(--mud-palette-primary-lighten);
         transition: width .2s ease;
     }
+
+/* === Bewegung === */
+@media screen {
+    :root {
+        --noose-dauer: 150ms;
+        --noose-dauer-druck: 120ms;
+        --noose-kurve: cubic-bezier(.2, 0, 0, 1);
+    }
+
+    .noose-einblenden {
+        animation: noose-einblenden var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-einblenden {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .noose-platzhalter {
+        min-height: 1rem;
+        border-radius: 4px;
+        background: var(--mud-palette-action-default-hover);
+    }
+}
 
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and
