@@ -985,8 +985,15 @@ public static class ChangelogContent
             Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
                 + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
                 + "nicht.", "Discord"),
-            Fix("3.1.71-tabellenmenue-deutsch", "Das Menü zum Bearbeiten einer Tabelle im Texteditor und das Fenster "
-                + "für eine eigene Tabellengröße sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
+            Neu("3.1.71-beschuldigtenrechte", "Ein neuer Knopf oben rechts zeigt die Rechte des Beschuldigten zum "
+                + "Vorlesen bei einer Festnahme. Auf dem Handy steht er im Profilmenü.",
+                "Dienstbetrieb"),
+            Besser("3.1.72-asservat-neue-person", "Gibt es den Besitzer eines sichergestellten Gegenstands noch nicht, "
+                + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
+            Besser("3.1.73-ermittlung-ohne-taskforce", "Ermittlungen lassen sich auch ohne Taskforce anlegen. Eine "
+                + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
+            Fix("3.1.74-tabellenmenue-deutsch", "Das Menü für Zeilen und Spalten im Texteditor und das Fenster für "
+                + "eine eigene Größe sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
         ]),
     ];
 }

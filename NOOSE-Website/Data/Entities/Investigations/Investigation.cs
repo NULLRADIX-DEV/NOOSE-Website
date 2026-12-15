@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace NOOSE_Website.Data.Entities.Investigations;
 
-/// <summary>Investigation file run with the DoJ; hangs on a taskforce and is visible to its participants only.</summary>
+/// <summary>DoJ investigation file, optionally on a taskforce; participants only.</summary>
 [Table("Ermittlungen")]
 public class Investigation : IAuditable, ISoftDelete
 {
@@ -17,7 +17,8 @@ public class Investigation : IAuditable, ISoftDelete
     [Column("Titel")]
     public string Title { get; set; } = string.Empty;
 
-    public string TaskforceId { get; set; } = string.Empty;
+    /// <summary>Null for an FIB-only file without a taskforce.</summary>
+    public string? TaskforceId { get; set; }
     public Taskforce? Taskforce { get; set; }
 
     /// <summary>The DoJ (SID) file number, e.g. IR-9-2026-001.</summary>
