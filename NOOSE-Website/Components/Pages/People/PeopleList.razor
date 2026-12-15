@@ -295,9 +295,11 @@
     {
         var generation = ++_loadGeneration;
         _load = true;
+        var query = BuildQuery(state);
+        _sorts = query.Request.Sorts;
+        await RedrawAsync();
         try
         {
-            var query = BuildQuery(state);
             var user = (await AuthStateTask).User;
             var page = await PersonService.GetPageAsync(query, ViewerScope.From(user), ct);
             // page ids only
@@ -305,8 +307,6 @@
             if (generation == _loadGeneration && !ct.IsCancellationRequested)
             {
                 _trends = trends;
-                _sorts = query.Request.Sorts;
-                _loadedOnce = true;
             }
             return new GridData<PersonListRow> { Items = page.Items, TotalItems = page.Total };
         }
@@ -315,7 +315,22 @@
             if (generation == _loadGeneration)
             {
                 _load = false;
+                _loadedOnce = true;
+                await RedrawAsync();
             }
+        }
+    }
+
+    // no event callback
+    private async Task RedrawAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            /* ignore */
         }
     }
 
