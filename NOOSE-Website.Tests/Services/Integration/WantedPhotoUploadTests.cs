@@ -64,7 +64,7 @@ public sealed class WantedPhotoUploadTests
             Substitute.For<INotificationService>(), new TipPriorityService(factory),
             Substitute.For<IDiscordWebhookService>(), Substitute.For<IPressReleaseService>(), cache);
         var people = new PersonService(factory, peopleFiles, Substitute.For<IProfileSuggestionService>(), caseNumbers,
-            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), wanted);
+            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), wanted, Substitute.For<IRecencyService>());
         return new Host(wanted, new WantedPhotoUploadService(wanted, people), peopleFiles, publicFiles);
     }
 

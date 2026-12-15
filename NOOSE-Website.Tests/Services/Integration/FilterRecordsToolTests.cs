@@ -35,7 +35,7 @@ public sealed class FilterRecordsToolTests
         var people = new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>());
+            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
         var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),

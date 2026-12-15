@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -10,7 +11,9 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services;
@@ -19,7 +22,7 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -31,6 +34,132 @@ public class PersonService(
             .OrderByDescending(p => p.ModifiedAt ?? p.CreatedAt)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<ListPage<PersonListRow>> GetPageAsync(PersonListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var cutoffs = await CutoffsAsync(now, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs, now);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)))
+            .ToListAsync(cancellationToken);
+        return new ListPage<PersonListRow>(await ToRowsAsync(db, rows, cutoffs, now, cancellationToken), total);
+    }
+
+    public async Task<IReadOnlyList<PersonListRow>> GetExportAsync(PersonListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var cutoffs = await CutoffsAsync(now, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(ListQuery(db, query, scope, cutoffs, now)).ToListAsync(cancellationToken);
+        return await ToRowsAsync(db, rows, cutoffs, now, cancellationToken);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Person), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered people query of one list request.</summary>
+    public static IOrderedQueryable<Person> ListQuery(AppDbContext db, PersonListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs, DateTime now)
+    {
+        var level = ComputedColumns.RecencyLevelOf<Person>(cutoffs, p => p.ModifiedAt ?? p.CreatedAt,
+            p => p.AgingDisabled, p => p.IsArchived);
+        var map = new ListSortMap<Person>()
+            .Add("aktenzeichen", p => p.CaseNumber)
+            .Add("name", p => p.Name)
+            .Add("aliase", p => p.Aliases.Min(a => (string?)a.AliasName))
+            .Add("lebensstatus", ComputedColumns.LifeStatusRank<Person>(p => p.LifeStatus, p => p.DeadUntil, now))
+            .Add("einstufung", p => p.Classification)
+            .Add("gefaehrdung", p => p.ThreatScore ?? -1)
+            .Add("verschluss", p => p.IsClassified)
+            .Add("aktualitaet", level)
+            .Add("zuletzt", p => p.ModifiedAt ?? p.CreatedAt);
+
+        var people = VisiblePeople(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Classification is { } classification)
+        {
+            people = people.Where(p => p.Classification == classification);
+        }
+        if (q.Recency is { } wanted)
+        {
+            people = people.Where(Equals(level, wanted));
+        }
+        // partners skip it
+        if (scope.PartnerAgency is null && q.Keeper is { } keeper)
+        {
+            var me = q.ActingAgentId;
+            people = keeper == KeeperFilter.Mine
+                ? people.Where(p => me != null && (p.KeeperId == me || p.DeputyId == me))
+                : people.Where(p => p.KeeperId == null);
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            people = people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
+        }
+
+        var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];
+        return (IOrderedQueryable<Person>)map.Apply(people, sorts, p => p.Id);
+    }
+
+    private static Expression<Func<Person, bool>> Equals(Expression<Func<Person, RecencyLevel>> level, RecencyLevel wanted)
+        => Expression.Lambda<Func<Person, bool>>(Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters);
+
+    private static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
+        => people.Select(p => new PersonListRaw(p.Id, p.CaseNumber, p.Name, p.IsArchived, p.LifeStatus, p.DeadUntil,
+            p.Classification, p.ThreatScore, p.ThreatConfidence, p.IsClassified,
+            !p.IsClassified ? DocumentClassification.None
+                : p.IsTRUClassified ? DocumentClassification.Tru
+                : p.IsHRBClassified ? DocumentClassification.Hrb
+                : DocumentClassification.Leadership,
+            p.AgingDisabled, p.ModifiedAt ?? p.CreatedAt, p.KeeperId, p.DeputyId));
+
+    private static async Task<IReadOnlyList<PersonListRow>> ToRowsAsync(AppDbContext db, List<PersonListRaw> rows,
+        RecencyCutoffs cutoffs, DateTime now, CancellationToken cancellationToken)
+    {
+        var aliases = new Dictionary<string, List<string>>();
+        var ids = rows.Select(r => r.Id).ToList();
+        foreach (var chunk in ids.Chunk(1000))
+        {
+            var found = await db.Set<PersonAlias>().AsNoTracking()
+                .Where(a => chunk.Contains(a.PersonId))
+                .OrderBy(a => a.AliasName)
+                .Select(a => new { a.PersonId, a.AliasName })
+                .ToListAsync(cancellationToken);
+            foreach (var a in found)
+            {
+                if (!aliases.TryGetValue(a.PersonId, out var list))
+                {
+                    aliases[a.PersonId] = list = [];
+                }
+                list.Add(a.AliasName);
+            }
+        }
+
+        return rows.Select(r => new PersonListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived,
+            aliases.TryGetValue(r.Id, out var names) ? names : [], r.LifeStatus, r.DeadUntil,
+            LifeStatusLogic.Effective(r.LifeStatus, r.DeadUntil, now), r.Classification, r.ThreatScore,
+            r.ThreatConfidence, r.IsClassified, r.SecrecyLevel, LevelOf(r, cutoffs), r.Reference, r.KeeperId,
+            r.DeputyId)).ToList();
+    }
+
+    private static RecencyLevel LevelOf(PersonListRaw r, RecencyCutoffs c)
+        => c.TypeExempt || RecencyAssessment.NeverAges(r.AgingDisabled, r.IsArchived) ? RecencyLevel.Fresh
+            : r.Reference <= c.StaleBefore ? RecencyLevel.Stale
+            : r.Reference <= c.WarnBefore ? RecencyLevel.Warning
+            : RecencyLevel.Fresh;
+
+    private sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
+        LifeStatus LifeStatus, DateTime? DeadUntil, Classification Classification, int? ThreatScore,
+        int? ThreatConfidence, bool IsClassified, DocumentClassification SecrecyLevel, bool AgingDisabled,
+        DateTime Reference, string? KeeperId, string? DeputyId);
 
     public async Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {

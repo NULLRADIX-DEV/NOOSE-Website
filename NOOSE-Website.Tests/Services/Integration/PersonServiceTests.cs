@@ -30,7 +30,7 @@ public sealed class PersonServiceTests
             .Returns("FIB-P-2026-0001");
         var threat = Substitute.For<IThreatScoreService>();
         var svc = new PersonService(ctx.Factory, fileStorage, suggestion, caseNo, threat,
-            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
         return (svc, fileStorage, suggestion, caseNo, threat);
     }
 

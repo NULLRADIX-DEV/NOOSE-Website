@@ -654,7 +654,7 @@ public sealed class CriticalChangeTests
     private static PersonService People(SqliteTestContext ctx)
         => new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
             CaseNo(), Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>());
+            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
 
     private static FactionService Factions(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),

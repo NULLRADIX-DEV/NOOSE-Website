@@ -115,7 +115,7 @@ public class SearchPageParityTests
     private static PersonService People(SqliteTestContext ctx)
         => new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<ICaseNumberService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
 
     private static async Task<IReadOnlyList<string>> CanonicalAsync(
         string category, SqliteTestContext ctx, ClaimsPrincipal user)

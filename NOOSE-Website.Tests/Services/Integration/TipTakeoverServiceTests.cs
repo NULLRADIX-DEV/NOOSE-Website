@@ -64,7 +64,7 @@ public sealed class TipTakeoverServiceTests
             new PublicTemplateService(factory), Substitute.For<IDiscordWebhookService>(), new TipsBroadcaster());
 
         var people = new PersonService(factory, Substitute.For<IFileStorageService>(), suggestion, caseNumbers,
-            threat, notifications, wanted);
+            threat, notifications, wanted, Substitute.For<IRecencyService>());
         var cases = new CaseService(factory, caseNumbers, suggestion, notifications);
         var observations = new ObservationService(factory, threat, notifications);
         var links = new LinkService(factory, threat);

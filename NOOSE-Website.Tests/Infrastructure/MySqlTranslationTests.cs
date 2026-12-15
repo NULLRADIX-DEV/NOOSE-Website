@@ -1444,6 +1444,35 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.DoesNotContain("LATERAL", sql, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Person_list_page_translates()
+    {
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(
+            new RecencySettings(30, 90, false), false, new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc));
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var scope = new ViewerScope(true, true, "me", null);
+        string[] keys = ["aktenzeichen", "name", "aliase", "lebensstatus", "einstufung", "gefaehrdung", "verschluss", "aktualitaet", "zuletzt"];
+
+        foreach (var key in keys)
+        {
+            var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+            var q = new NOOSE_Website.Models.Lists.PersonListQuery(request, ArchiveFilter.Active,
+                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me");
+            var sql = PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25).ToQueryString();
+
+            Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+            Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+            Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+        }
+
+        var partner = new ViewerScope(false, false, "pa", PartnerAgency.Parlament);
+        var byAlias = new NOOSE_Website.Models.Lists.PersonListQuery(
+            new NOOSE_Website.Services.Lists.ListRequest(0, 10, [new NOOSE_Website.Services.Lists.ListSort("aliase", false)], null),
+            ArchiveFilter.Only, null, null, NOOSE_Website.Models.People.KeeperFilter.Unkept, null);
+        Assert.NotEmpty(PersonService.ListQuery(_db, byAlias, partner, cutoffs, now).ToQueryString());
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

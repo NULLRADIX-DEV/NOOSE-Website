@@ -17,7 +17,7 @@ public sealed class ArchiveWritePathTests
             Substitute.For<ICaseNumberService>(),
             Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>());
+            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>());
 
     private static ClaimsPrincipal Junior(string id = "junior")
         => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.Trainee).Build();

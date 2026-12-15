@@ -16,7 +16,7 @@ public sealed class ArchiveListPathTests
             Substitute.For<ICaseNumberService>(),
             Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>());
+            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>());
 
     private static ViewerScope Leader
         => new(MayClassifiedRead: true, MayAllTaskforces: true, MeId: "lead", PartnerAgency: null,
