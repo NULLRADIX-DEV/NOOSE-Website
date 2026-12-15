@@ -102,8 +102,9 @@ builder.Services.AddDataProtection()
 
 builder.Services.Configure<FileUploadOptions>(builder.Configuration.GetSection("FileUpload"));
 
+LoggingDefaults.Apply(builder.Logging);
 using var startupLoggerFactory = LoggerFactory.Create(lb =>
-    lb.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole());
+    LoggingDefaults.Apply(lb.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole()));
 var (connectionString, serverVersion) = DatabaseConnectionResolver.Resolve(
     builder.Configuration, startupLoggerFactory.CreateLogger("NOOSE.Datenbank"));
 
