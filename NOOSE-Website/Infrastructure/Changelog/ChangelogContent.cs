@@ -1020,6 +1020,9 @@ public static class ChangelogContent
                 + "Eingaben bleiben stehen.", "Bedienung"),
             Besser("3.1.84-stationsfotos-loeschen", "Fotos einer Station auf der Drogenroute lassen sich direkt an der "
                 + "Station löschen, ohne sie erst in der Galerie zu suchen.", "Akten"),
+            Besser("3.1.85-speichern-mit-text", "Speichern und Hauptaktionen wie Neue Person stehen wieder mit Symbol "
+                + "und Beschriftung da. Bearbeiten, Löschen, Abbrechen und andere eindeutige Knöpfe zeigen nur das Symbol.",
+                "Bedienung"),
         ]),
         new("3.2.00", new DateTime(2026, 12, 15), "Schneller und flüssiger",
         [

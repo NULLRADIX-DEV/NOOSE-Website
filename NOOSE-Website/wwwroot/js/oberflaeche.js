@@ -5,16 +5,32 @@
     var BUTTON = '.mud-button-root.mud-button';
     var pending = new Set();
     var queued = false;
+    var OBVIOUS = /^(bearbeiten|abbrechen|schlie\u00dfen|l\u00f6schen|hinzuf\u00fcgen|senden|suchen|filtern|teilen|verwerfen|drucken|druck \/ pdf|zur\u00fcck)$/i;
+
+    function labelText(label) {
+        var text = '';
+        label.childNodes.forEach(function (node) {
+            if (node.nodeType === 1 && node.matches('.mud-button-icon-start, .mud-button-icon-end')) { return; }
+            text += node.textContent || '';
+        });
+        return text.replace(/\s+/g, ' ').trim();
+    }
 
     function refresh(button) {
         if (!button.isConnected) { return; }
         var label = button.querySelector(':scope > .mud-button-label');
-        var raw = label ? (label.textContent || '').replace(/\s+/g, ' ').trim() : '';
-        // counts stay visible
-        if (/\d/.test(raw)) {
+        var raw = label ? labelText(label) : '';
+        // counts, save stay
+        if (/\d|speicher/i.test(raw)) {
             if (!button.hasAttribute('data-noose-text')) { button.setAttribute('data-noose-text', ''); }
         } else if (button.hasAttribute('data-noose-text')) {
             button.removeAttribute('data-noose-text');
+        }
+        // obvious despite filled
+        if (OBVIOUS.test(raw)) {
+            if (!button.hasAttribute('data-noose-icon')) { button.setAttribute('data-noose-icon', ''); }
+        } else if (button.hasAttribute('data-noose-icon')) {
+            button.removeAttribute('data-noose-icon');
         }
         // CSS decides
         var hidden = label && getComputedStyle(label).fontSize === '0px';

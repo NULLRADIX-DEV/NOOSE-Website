@@ -1982,19 +1982,19 @@ div.vis-tooltip {
     }
 }
 
-/* icon-only buttons, text becomes tooltip (js/oberflaeche.js); opt out with .noose-mit-text, counts keep text */
-body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) {
+/* icon-only buttons, label as tooltip; filled, counts, save keep text */
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) {
     min-width: 0;
     padding-left: 6px;
     padding-right: 6px;
 }
 
-body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label {
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label {
     font-size: 0;
     letter-spacing: 0;
 }
 
-body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label > .mud-button-icon-start {
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label > .mud-button-icon-start {
     margin: 0;
 }
 
