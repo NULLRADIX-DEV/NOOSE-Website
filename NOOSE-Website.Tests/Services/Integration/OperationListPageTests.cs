@@ -5,6 +5,8 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Lists;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -14,13 +16,14 @@ public sealed class OperationListPageTests
 {
     private static readonly DateTime Now = DateTime.UtcNow;
 
-    private static OperationService Build(SqliteTestContext ctx)
+    private static OperationService Build(SqliteTestContext ctx, IMemoryCache? cache = null)
     {
         var recency = Substitute.For<IRecencyService>();
         recency.GetSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new RecencySettings(30, 90, false));
         return new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency);
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
+            cache ?? new MemoryCache(new MemoryCacheOptions()));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(
@@ -179,6 +182,48 @@ public sealed class OperationListPageTests
         var supervisor = ViewerScope.From(ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Trainee).AsTeamLead().Build());
         Assert.Empty((await svc.GetPageAsync(Q(search: "Muster"), supervisor)).Items);
         Assert.Equal("o3", Assert.Single((await svc.GetPageAsync(Q(search: "Cobra"), supervisor)).Items).Id);
+        Assert.Equal(0, (await svc.GetPageAsync(Q(search: "Muster"), Partner())).Total);
+    }
+
+    [Fact]
+    public async Task Real_name_search_ignores_accents()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, Mixed());
+        await Agents(ctx, ("o1", "a1", "Viper", false, a => a.RealName = "José Ramírez"));
+        var svc = Build(ctx);
+
+        Assert.Equal("o1", Assert.Single((await svc.GetPageAsync(Q(search: "jose"), Leader())).Items).Id);
+        Assert.Equal("o1", Assert.Single((await svc.GetPageAsync(Q(search: "ramirez"), Leader())).Items).Id);
+    }
+
+    [Fact]
+    public async Task Real_names_come_from_the_shared_cache_within_the_ttl()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, Mixed());
+        await Agents(ctx, ("o1", "a1", "Viper", false, a => a.RealName = "Hans Muster"));
+        var svc = Build(ctx, new MemoryCache(new MemoryCacheOptions()));
+
+        Assert.Single((await svc.GetPageAsync(Q(search: "Muster"), Leader())).Items);
+        await using (var db = ctx.NewContext())
+        {
+            await db.Users.Where(a => a.Id == "a1").ExecuteUpdateAsync(s => s.SetProperty(a => a.RealName, "Karl Neu"));
+        }
+        Assert.Single((await svc.GetPageAsync(Q(search: "Muster"), Leader())).Items);
+        Assert.Empty((await svc.GetPageAsync(Q(search: "Neu"), Leader())).Items);
+    }
+
+    [Fact]
+    public async Task A_warm_cache_gives_no_real_name_hits_to_viewers_without_the_right()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, Mixed());
+        await Agents(ctx, ("o1", "a1", "Viper", false, a => a.RealName = "Hans Muster"));
+        var svc = Build(ctx, new MemoryCache(new MemoryCacheOptions()));
+
+        Assert.Single((await svc.GetPageAsync(Q(search: "Muster"), Leader())).Items);
+        Assert.Empty((await svc.GetPageAsync(Q(search: "Muster"), Junior())).Items);
         Assert.Equal(0, (await svc.GetPageAsync(Q(search: "Muster"), Partner())).Total);
     }
 

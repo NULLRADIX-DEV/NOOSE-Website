@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -47,7 +48,7 @@ public sealed class EmergencyAlarmServiceTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => $"FIB-OP-{Guid.NewGuid():N}");
         return new OperationService(ctx.Factory, caseNo, Substitute.For<IProfileSuggestionService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+            Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
     }
 
     private static Operation StoredOperation(SqliteTestContext ctx, string operationId)

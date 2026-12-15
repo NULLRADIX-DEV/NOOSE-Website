@@ -674,7 +674,7 @@ public sealed class CriticalChangeTests
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
 
     private static OperationService Operations(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
 
     private static TaskforceService Taskforces(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<INotificationService>());

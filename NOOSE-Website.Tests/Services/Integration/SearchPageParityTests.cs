@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 ﻿using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -149,7 +150,7 @@ public class SearchPageParityTests
                 return (await parties.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Operations.Operation):
-                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>());
+                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
                 return (await operations.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Cases.Case):
