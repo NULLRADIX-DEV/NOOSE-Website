@@ -35,6 +35,15 @@ public sealed class MySqlTranslationTests : IDisposable
     ];
 
     [Fact]
+    public void ListSearch_like_with_escape_translates()
+    {
+        var pattern = NOOSE_Website.Services.Lists.ListSearch.Pattern("A%B");
+        var sql = _db.People.Where(p => EF.Functions.Like(p.Name, pattern!, "\\")).ToQueryString();
+
+        Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheRetractionHooksStatusSet_TranslatesToAnInClause()
     {
         // a static array in a Where is the one shape the retraction hook depends on, and it is the hook that keeps a
