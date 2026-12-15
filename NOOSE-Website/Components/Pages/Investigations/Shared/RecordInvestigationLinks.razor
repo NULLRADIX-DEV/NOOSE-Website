@@ -9,7 +9,7 @@
     @* no empty group heading: this sits in every links area, an "Ermittlungen (0)" there would only be noise *@
     <div>
         <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Gavel"
-                   OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
+                   Class="noose-mit-text" OnClick="AddAsync">Ermittlung verknüpfen</MudButton>
     </div>
 }
 else if (!_load && _list.Count > 0)

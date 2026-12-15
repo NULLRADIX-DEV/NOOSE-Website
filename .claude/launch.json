@@ -16,7 +16,9 @@
         "-e",
         "ConnectionStrings__DefaultConnection=Server=localhost;Port=3306;Database=noose_check;User=root;Password=;",
         "-e",
-        "Demo__AutoSetup=true"
+        "Demo__AutoSetup=true",
+        "-e",
+        "Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning"
       ],
       "port": 5174
     }

@@ -4,9 +4,9 @@ namespace NOOSE_Website.Models.Gamification;
 /// <remarks>Points come from <c>ScoringRules</c>: a base per contribution plus a text bonus.</remarks>
 public sealed record AgentStats(
     int Records, int Reports, int Operations, int Docs, int Links, int Classifications, int Observations,
-    int SolvedCases, int Points, int TextPoints, int Badges)
+    int SolvedCases, int Photos, int Points, int TextPoints, int Badges)
 {
-    public static readonly AgentStats Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    public static readonly AgentStats Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /// <summary>One leaderboard row: the points and the counters behind them.</summary>
@@ -14,7 +14,7 @@ public sealed record AgentStats(
 public sealed record LeaderboardEntry(
     int Position, string AgentId, string Codename, int Points, int TextPoints,
     int Records, int Reports, int Operations, int Docs, int Links, int Classifications, int Observations,
-    int SolvedCases);
+    int SolvedCases, int Photos);
 
 /// <summary>A leaderboard in two slices. Leadership is listed but never placed, so it cannot hold a medal.</summary>
 /// <remarks>Two slices instead of a flag on the row: rendering a place for leadership becomes structurally impossible.</remarks>

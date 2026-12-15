@@ -1933,20 +1933,27 @@ div.vis-tooltip {
 }
 
 @media (min-width: 960px) {
-    /* sticky rail list */
+    /* screen-high, height from js/oberflaeche.js */
+    .record-rail-shell {
+        height: var(--record-rail-hoehe, calc(100dvh - var(--mud-appbar-height, 64px) - 3rem));
+    }
+
     .record-rail {
         width: 15rem;
         border-bottom: none;
         border-right: 1px solid var(--mud-palette-divider);
     }
 
-    .record-rail-liste {
-        position: sticky;
-        top: calc(var(--mud-appbar-height, 64px) + 1rem);
-        max-height: calc(100dvh - var(--mud-appbar-height, 64px) - 2rem);
+    .record-rail-shell > .record-rail,
+    .record-rail-shell > .record-rail-content {
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
+    }
+
+    /* toolbar sticks in pane */
+    .record-rail-shell > .record-rail-content {
+        --noose-rte-toolbar-top: 0px;
     }
 
     /* long regulation titles */
@@ -1961,10 +1968,58 @@ div.vis-tooltip {
 }
 
 @media print {
-    .record-rail-liste {
-        position: static;
-        max-height: none;
+    .record-rail-shell {
+        height: auto;
     }
+
+    .record-rail-shell > .record-rail,
+    .record-rail-shell > .record-rail-content {
+        overflow: visible;
+    }
+
+    .noose-tip {
+        display: none;
+    }
+}
+
+/* icon-only buttons, text becomes tooltip (js/oberflaeche.js); opt out with .noose-mit-text, counts keep text */
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) {
+    min-width: 0;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label {
+    font-size: 0;
+    letter-spacing: 0;
+}
+
+body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) > .mud-button-label > .mud-button-icon-start {
+    margin: 0;
+}
+
+/* calm header row: only the filled main action keeps a box */
+body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.noose-mit-text):not([data-noose-text]) {
+    border-color: transparent;
+}
+
+.noose-tip {
+    position: fixed;
+    z-index: 2100;
+    pointer-events: none;
+    max-width: 18rem;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background-color: var(--mud-palette-gray-darker, #303030);
+    color: var(--mud-palette-white, #fff);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    opacity: 0;
+    transition: opacity .1s ease;
+}
+
+.noose-tip.sichtbar {
+    opacity: 1;
 }
 
 /* Drawer: one labelled column, a collapsible group per area. */
