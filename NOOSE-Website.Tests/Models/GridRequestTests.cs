@@ -3,7 +3,7 @@ using NOOSE_Website.Components.Common.Shared;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>Grid state to list request; a TemplateColumn sorts by a random Guid, so pages use PropertyColumns.</summary>
+/// <summary>Grid state to list request; a TemplateColumn sorts by a random Guid.</summary>
 public class GridRequestTests
 {
     private sealed record Row(string Name);
@@ -46,5 +46,29 @@ public class GridRequestTests
         var request = GridRequest.From(state, null, map);
 
         Assert.Equal(["aktenzeichen", "Other"], request.Sorts.Select(s => s.Key));
+    }
+}
+
+public class PeopleListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "People", "PeopleList.razor")))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.NotNull(dir);
+        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "People", "PeopleList.razor"));
+
+        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
+            .Select(m => m.Groups[1].Value).ToList();
+
+        Assert.NotEmpty(props);
+        foreach (var prop in props)
+        {
+            Assert.Contains($"[nameof(PersonListRow.{prop})] =", text);
+        }
     }
 }
