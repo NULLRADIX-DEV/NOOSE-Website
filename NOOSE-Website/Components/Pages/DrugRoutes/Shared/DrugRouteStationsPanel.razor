@@ -65,9 +65,17 @@
                         <div class="d-flex flex-wrap gap-2">
                             @foreach (var photo in photos)
                             {
-                                <div @onclick="@(() => OpenLightboxAsync(photos, photo))" style="cursor:pointer;">
-                                    <MudImage Src="@RecordAvatar.Url(nameof(DrugRoute), photo.Id)" Alt="@(photo.Caption ?? photo.OriginalName)"
-                                              Height="64" Width="64" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                                <div style="position:relative;">
+                                    <div @onclick="@(() => OpenLightboxAsync(photos, photo))" style="cursor:pointer;">
+                                        <MudImage Src="@RecordAvatar.Url(nameof(DrugRoute), photo.Id)" Alt="@(photo.Caption ?? photo.OriginalName)"
+                                                  Height="64" Width="64" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                                    </div>
+                                    @if (_mayWrite)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
+                                                       Disabled="@_busy" OnClick="@(() => PhotoRemoveAsync(photo))" aria-label="Foto löschen"
+                                                       Style="position:absolute;top:2px;right:2px;padding:2px;background:rgba(28,28,28,0.85);" />
+                                    }
                                 </div>
                             }
                         </div>
@@ -237,6 +245,31 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Upload fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PhotoRemoveAsync(DrugRoutePhoto photo)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Foto löschen?",
+            $"'{photo.OriginalName}' wird dauerhaft gelöscht.");
+        if (!ok)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await RouteService.PhotoRemoveAsync(photo.Id, User);
+            Snackbar.Add("Foto gelöscht.", Severity.Success);
+            await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
         }
         finally
         {
