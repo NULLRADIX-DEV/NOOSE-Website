@@ -44,7 +44,7 @@ public sealed class TagServiceBatchTests
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
         var factory = new CountingDbContextFactory(ctx);
-        var svc = new TagService(factory);
+        var svc = new TagService(factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var outcome = await svc.AddManyAsync([("Person", "p1"), ("Person", "p2"), ("Case", "c1")], ["t-gang", "t-waffen"], Lead());
 
@@ -63,7 +63,7 @@ public sealed class TagServiceBatchTests
     {
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.AddManyAsync([("Person", "p1"), ("Person", "p2")], ["t-gang", "t-waffen"], Lead());
 
@@ -81,7 +81,7 @@ public sealed class TagServiceBatchTests
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
         var factory = new CountingDbContextFactory(ctx);
-        var svc = new TagService(factory);
+        var svc = new TagService(factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var outcome = await svc.AddManyAsync([("Person", "p1")], ["t-gang"], Lead());
 
@@ -104,7 +104,7 @@ public sealed class TagServiceBatchTests
             db.People.Add(Seed.Person("secret", "Geheim", p => p.IsClassified = true));
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var outcome = await svc.AddManyAsync(
             [("Document", "doc1"), ("Appointment", "a1"), ("Law", "l1"), ("Person", "secret"), ("Person", "missing"), ("Person", "p2")],
@@ -120,7 +120,7 @@ public sealed class TagServiceBatchTests
     {
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var outcome = await svc.AddManyAsync([("Person", "p2")], ["t-waffen", "gibt-es-nicht"], Lead());
         Assert.Equal(new(1, 0, 0), outcome);
@@ -138,7 +138,7 @@ public sealed class TagServiceBatchTests
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
         var factory = new CountingDbContextFactory(ctx);
-        var svc = new TagService(factory);
+        var svc = new TagService(factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
         ClaimsPrincipal actor = kind switch
         {
             "reader" => ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).AsTeamLead().Build(),
@@ -158,7 +158,7 @@ public sealed class TagServiceBatchTests
     {
         using var ctx = new SqliteTestContext();
         SeedBase(ctx);
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
         var many = Enumerable.Range(0, RecordBatch.Max + 1).Select(i => ("Person", $"p{i}")).ToList();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AddManyAsync(many, ["t-waffen"], Lead()));

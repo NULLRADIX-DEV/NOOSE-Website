@@ -18,7 +18,8 @@ public partial class DemoDataService(
     IDbContextFactory<AppDbContext> dbFactory,
     ICaseNumberService caseNumbers,
     UserManager<Agent> userManager,
-    Public.IPublicSituationService situation) : IDemoDataService
+    Public.IPublicSituationService situation,
+    RareData rare) : IDemoDataService
 {
     public async Task<int> SeedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -120,6 +121,7 @@ public partial class DemoDataService(
         await ApplyTimestampsAsync(db, stamps, cancellationToken);
         await ApplyRestampsAsync(db, restamps, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        rare.Retire(RareData.Areas.Tags);
 
         // owns its own settings rows and cache, so it runs on its own context after the commit
         added += await SeedSituationLevelAsync(actor, cancellationToken);

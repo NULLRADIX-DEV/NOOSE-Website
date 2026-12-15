@@ -20,7 +20,7 @@ public partial class SystemSettingService(
     IOptions<FileUploadOptions> uploadOptions) : ISystemSettingService
 {
     private const string CacheKey = "SystemKonfiguration";
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     // served via endpoint
     private string LogoBasePath => Path.Combine(env.ContentRootPath, "App_Data", "uploads", "system");

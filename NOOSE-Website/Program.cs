@@ -265,6 +265,8 @@ builder.Services.AddScoped<IDocumentTemplateService, DocumentTemplateService>();
 builder.Services.AddScoped<IDocumentAccessService, DocumentAccessService>();
 builder.Services.AddScoped<IPlaceholderService, PlaceholderService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.RareData>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.GlossaryAnnotateCache>();
 builder.Services.AddScoped<IRecencyService, RecencyService>();
 builder.Services.AddScoped<IFollowupService, FollowupService>();
 builder.Services.AddHostedService<FollowupDueWorker>();

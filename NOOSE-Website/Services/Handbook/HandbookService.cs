@@ -19,6 +19,8 @@ public sealed class HandbookService(IDbContextFactory<AppDbContext> dbFactory, I
     // error-prone than tracking a key per nav entry, and an editor sees their change immediately.
     private long Generation => cache.TryGetValue(GenerationKey, out long g) ? g : 0;
 
+    public long GlossaryGeneration => Generation;
+
     // NeverRemove: were the counter dropped while entries keyed on an older generation survived, the key
     // would roll back to 0 and serve them again - a stale article with no way to notice
     private void Evict() => cache.Set(GenerationKey, Generation + 1,

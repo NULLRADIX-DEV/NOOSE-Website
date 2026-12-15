@@ -2,32 +2,57 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
-public class CustomFieldDefinitionService(IDbContextFactory<AppDbContext> dbFactory) : ICustomFieldDefinitionService
+public class CustomFieldDefinitionService(IDbContextFactory<AppDbContext> dbFactory, RareData rare) : ICustomFieldDefinitionService
 {
     public async Task<List<CustomFieldDefinition>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.CustomFieldDefinitions
-            .OrderBy(d => d.EntityType).ThenBy(d => d.Order).ThenBy(d => d.Name)
-            .ToListAsync(cancellationToken);
+        var all = await LoadAsync(cancellationToken);
+        return all.Select(Copy).ToList();
     }
+
+    /// <summary>Every live definition in database order; the callers filter and copy.</summary>
+    private Task<List<CustomFieldDefinition>> LoadAsync(CancellationToken cancellationToken)
+        => rare.GetAsync(RareData.Areas.CustomFields, async ct =>
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            return await db.CustomFieldDefinitions.AsNoTracking()
+                .OrderBy(d => d.EntityType).ThenBy(d => d.Order).ThenBy(d => d.Name)
+                .ToListAsync(ct);
+        }, cancellationToken);
+
+    private static CustomFieldDefinition Copy(CustomFieldDefinition d) => new()
+    {
+        Id = d.Id,
+        EntityType = d.EntityType,
+        Name = d.Name,
+        FieldType = d.FieldType,
+        Options = d.Options,
+        Mandatory = d.Mandatory,
+        Order = d.Order,
+        IsActive = d.IsActive,
+        CreatedAt = d.CreatedAt,
+        CreatedById = d.CreatedById,
+        ModifiedAt = d.ModifiedAt,
+        ModifiedById = d.ModifiedById,
+        IsDeleted = d.IsDeleted,
+        DeletedAt = d.DeletedAt,
+        DeletedById = d.DeletedById,
+    };
 
     public async Task<List<CustomFieldDefinition>> GetForTypeAsync(string entityType, bool onlyActive, CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.CustomFieldDefinitions.Where(d => d.EntityType == entityType);
-        if (onlyActive)
-        {
-            query = query.Where(d => d.IsActive);
-        }
-        return await query
-            .OrderBy(d => d.Order).ThenBy(d => d.Name)
-            .ToListAsync(cancellationToken);
+        // keeps database order
+        var all = await LoadAsync(cancellationToken);
+        return all
+            .Where(d => string.Equals(d.EntityType, entityType, StringComparison.OrdinalIgnoreCase) && (!onlyActive || d.IsActive))
+            .Select(Copy)
+            .ToList();
     }
 
     public async Task<CustomFieldDefinition> CreateAsync(CustomFieldDefinitionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -45,6 +70,7 @@ public class CustomFieldDefinitionService(IDbContextFactory<AppDbContext> dbFact
         Apply(definition, input);
         db.CustomFieldDefinitions.Add(definition);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.CustomFields);
         return definition;
     }
 
@@ -65,6 +91,7 @@ public class CustomFieldDefinitionService(IDbContextFactory<AppDbContext> dbFact
         definition.EntityType = entityType;
         Apply(definition, input);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.CustomFields);
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -80,6 +107,7 @@ public class CustomFieldDefinitionService(IDbContextFactory<AppDbContext> dbFact
         // Interceptor rewrites Remove to soft-delete; existing values stay but are filtered out as inactive.
         db.CustomFieldDefinitions.Remove(definition);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.CustomFields);
     }
 
     private static (string Name, string EntityType) Validate(CustomFieldDefinitionInput input)

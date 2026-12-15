@@ -174,7 +174,7 @@ public sealed class NooseiContentToolTests
 
         // the real readers: neither of them checks the parent, they trust the page that renders them
         var tool = Build(ctx,
-            tags: new TagService(ctx.Factory),
+            tags: new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()),
             customFields: new CustomFieldValueService(ctx.Factory, Substitute.For<INotificationService>()));
 
         var result = await tool.InvokeAsync(
@@ -196,7 +196,7 @@ public sealed class NooseiContentToolTests
             db.TagMappings.Add(new TagMapping { Id = "m1", TagId = "t1", EntityType = "Person", EntityId = SecretPerson });
             db.SaveChanges();
         }
-        var tool = Build(ctx, tags: new TagService(ctx.Factory));
+        var tool = Build(ctx, tags: new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()));
 
         var result = await tool.InvokeAsync(
             Args($$"""{"typ":"Person","id":"{{SecretPerson}}","inhalt":"stichworte"}"""),
