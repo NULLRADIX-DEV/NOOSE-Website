@@ -3829,7 +3829,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     border-radius: 6px;
     outline: 1px solid transparent;
     outline-offset: 3px;
-    transition: outline-color .15s;
+    transition: outline-color var(--noose-dauer) var(--noose-kurve);
 }
 
     .noose-inline-aktiv:hover,

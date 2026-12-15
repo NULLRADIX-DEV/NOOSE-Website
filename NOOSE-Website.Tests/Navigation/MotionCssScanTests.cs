@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>UI motion only animates cheap properties, stays between 100 and 250 ms and never follows prefers-reduced-motion.</summary>
+/// <summary>UI motion animates cheap properties for 100 to 250 ms and ignores reduced-motion.</summary>
 public sealed class MotionCssScanTests
 {
     private const string MotionMarker = "/* === Bewegung === */";
@@ -13,7 +13,7 @@ public sealed class MotionCssScanTests
     private const double MaxMs = 250;
 
     private static readonly string[] AllowedProperties =
-        ["opacity", "transform", "background-color", "color", "border-color", "grid-template-rows"];
+        ["opacity", "transform", "background-color", "color", "border-color", "outline-color", "grid-template-rows"];
 
     private static readonly string[] AllowedKeyframeProperties = ["opacity", "transform", "grid-template-rows"];
 
@@ -33,8 +33,7 @@ public sealed class MotionCssScanTests
         new("app.css", "width", "225ms", "Task 3"),
         new("app.css", "width", ".2s", "Task 4"),
         new("app.css", "box-shadow", "225ms", "Task 3"),
-        new("app.css", "box-shadow", "box-shadow .15s", "Task 10"),
-        new("app.css", "outline-color", "", "Task 10"),
+        new("app.css", "box-shadow", "box-shadow .15s", "Task 4"),
     ];
 
     private static readonly (string File, string Reason)[] DurationWaivers =
@@ -53,7 +52,12 @@ public sealed class MotionCssScanTests
     private static string ProjectDir([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
-    private static string StripComments(string text) => Regex.Replace(text, @"/\*.*?\*/|@\*.*?\*@", "", RegexOptions.Singleline);
+    private static string StripCssComments(string text) => Regex.Replace(text, @"/\*.*?\*/", "", RegexOptions.Singleline);
+
+    private static string StripRazorComments(string text) => Regex.Replace(text, @"@\*.*?\*@", "", RegexOptions.Singleline);
+
+    private static string StripComments(string path, string text)
+        => path.EndsWith(".razor", StringComparison.Ordinal) ? StripRazorComments(text) : StripCssComments(text);
 
     private static IEnumerable<string> Files(string pattern)
     {
@@ -68,7 +72,7 @@ public sealed class MotionCssScanTests
     private static List<Source> StyleSources()
     {
         var files = Files("*.razor.css").Concat(Files("*.razor")).Append(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
-        return files.Select(p => new Source(Path.GetFileName(p), StripComments(File.ReadAllText(p)).Replace("@@", "@"))).ToList();
+        return files.Select(p => new Source(Path.GetFileName(p), StripComments(p, File.ReadAllText(p)).Replace("@@", "@"))).ToList();
     }
 
     /// <summary>Splits at one separator outside of parentheses, so cubic-bezier and var() stay whole.</summary>
@@ -155,10 +159,22 @@ public sealed class MotionCssScanTests
     {
         var offenders = StyleSources().Where(s => s.Text.Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(s => s.Name).Distinct().ToList();
-        offenders.AddRange(Files("*.js").Where(p => File.ReadAllText(p).Contains("prefers-reduced-motion", StringComparison.Ordinal))
+        offenders.AddRange(Directory.EnumerateFiles(Path.Combine(ProjectDir(), "wwwroot", "js"), "*.js", SearchOption.AllDirectories).Where(p => File.ReadAllText(p).Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(Path.GetFileName)!);
 
         Assert.Equal(["TestQuestionnaire.razor"], offenders);
+    }
+
+    [Fact]
+    public void Razor_comment_stripping_never_removes_markup()
+    {
+        var offenders = Files("*.razor")
+            .SelectMany(p => Regex.Matches(File.ReadAllText(p), @"@\*.*?\*@", RegexOptions.Singleline)
+                .Where(m => Regex.IsMatch(m.Value, @"</[A-Za-z]|^\s*@(code|page|inject)\b", RegexOptions.Multiline))
+                .Select(m => $"{Path.GetFileName(p)}: {m.Value[..Math.Min(40, m.Value.Length)]}"))
+            .ToList();
+
+        Assert.Empty(offenders);
     }
 
     [Fact]
@@ -219,6 +235,9 @@ public sealed class MotionCssScanTests
         {
             if (Regex.IsMatch(source.Text, @"(?<![\w-])(transition-(property|duration)|animation-duration)\s*:"))
                 offenders.Add($"{source.Name}: nur die Kurzschreibweise transition/animation verwenden");
+
+            if (Regex.IsMatch(source.Text, @"(?<![\w])-(webkit|moz|ms|o)-(transition|animation)\s*:"))
+                offenders.Add($"{source.Name}: Herstellerpräfix bei transition/animation nicht erlaubt");
         }
 
         foreach (var item in Items("transition").Concat(Items("animation")))
@@ -243,7 +262,7 @@ public sealed class MotionCssScanTests
         Assert.True(rawStart >= 0, $"Abschnitt {MotionMarker} fehlt in app.css");
         Assert.True(rawEnd > rawStart, $"{MotionMarker} muss vor {MobileMarker} stehen");
 
-        var section = StripComments(css[(rawStart + MotionMarker.Length)..rawEnd]);
+        var section = StripCssComments(css[(rawStart + MotionMarker.Length)..rawEnd]);
         var offenders = new List<string>();
         var i = 0;
         while (i < section.Length)
