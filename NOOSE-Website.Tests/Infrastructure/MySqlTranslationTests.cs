@@ -35,6 +35,28 @@ public sealed class MySqlTranslationTests : IDisposable
     ];
 
     [Fact]
+    public void Recency_level_case_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var level = NOOSE_Website.Services.Lists.ComputedColumns.RecencyLevelOf<NOOSE_Website.Data.Entities.People.Person>(
+            NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(14, 30, false), false, now),
+            p => p.ModifiedAt ?? p.CreatedAt, p => p.AgingDisabled, p => p.IsArchived);
+        var sql = _db.People.OrderBy(level).ToQueryString();
+
+        Assert.Contains("CASE", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Life_status_rank_translates()
+    {
+        var rank = NOOSE_Website.Services.Lists.ComputedColumns.LifeStatusRank<NOOSE_Website.Data.Entities.People.Person>(
+            p => p.LifeStatus, p => p.DeadUntil, DateTime.UtcNow);
+        var sql = _db.People.OrderBy(rank).ToQueryString();
+
+        Assert.Contains("CASE", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ListSearch_like_with_escape_translates()
     {
         var pattern = NOOSE_Website.Services.Lists.ListSearch.Pattern("A%B");

@@ -1,0 +1,73 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore.Query;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
+
+namespace NOOSE_Website.Services.Lists;
+
+/// <summary>Time points that split records into recency levels.</summary>
+public readonly record struct RecencyCutoffs(bool TypeExempt, DateTime WarnBefore, DateTime StaleBefore)
+{
+    public static RecencyCutoffs From(RecencySettings settings, bool typeExempt, DateTime now)
+        => new(typeExempt, now.AddDays(-settings.WarningDays), now.AddDays(-settings.StaleDays));
+}
+
+/// <summary>Computed list columns as expressions EF can turn into SQL.</summary>
+public static class ComputedColumns
+{
+    public static Expression<Func<T, RecencyLevel>> RecencyLevelOf<T>(
+        RecencyCutoffs c,
+        Expression<Func<T, DateTime>> reference,
+        Expression<Func<T, bool>> recordExempt,
+        Expression<Func<T, bool>> isArchived)
+    {
+        var p = Expression.Parameter(typeof(T), "x");
+        var fresh = Expression.Constant(RecencyLevel.Fresh);
+        if (c.TypeExempt)
+            return Expression.Lambda<Func<T, RecencyLevel>>(fresh, p);
+
+        var refDate = ReplacingExpressionVisitor.Replace(reference.Parameters[0], p, reference.Body);
+        var neverAges = Expression.OrElse(
+            ReplacingExpressionVisitor.Replace(recordExempt.Parameters[0], p, recordExempt.Body),
+            ReplacingExpressionVisitor.Replace(isArchived.Parameters[0], p, isArchived.Body));
+        var level = Expression.Condition(
+            Expression.LessThanOrEqual(refDate, Expression.Constant(c.StaleBefore)),
+            Expression.Constant(RecencyLevel.Stale),
+            Expression.Condition(
+                Expression.LessThanOrEqual(refDate, Expression.Constant(c.WarnBefore)),
+                Expression.Constant(RecencyLevel.Warning),
+                fresh));
+        return Expression.Lambda<Func<T, RecencyLevel>>(Expression.Condition(neverAges, fresh, level), p);
+    }
+
+    /// <summary>Rank of the effective status by its display name, alphabetically.</summary>
+    public static Expression<Func<T, int>> LifeStatusRank<T>(
+        Expression<Func<T, LifeStatus>> saved,
+        Expression<Func<T, DateTime?>> deadUntil,
+        DateTime now)
+    {
+        var p = Expression.Parameter(typeof(T), "x");
+        var status = ReplacingExpressionVisitor.Replace(saved.Parameters[0], p, saved.Body);
+        var until = ReplacingExpressionVisitor.Replace(deadUntil.Parameters[0], p, deadUntil.Body);
+
+        var ranks = Enum.GetValues<LifeStatus>()
+            .OrderBy(s => LifeStatusDisplay.Name(s), StringComparer.CurrentCulture)
+            .Select((s, i) => (Status: s, Rank: i))
+            .ToDictionary(x => x.Status, x => x.Rank);
+
+        Expression chain = Expression.Constant(ranks.Count);
+        foreach (var (s, rank) in ranks.OrderByDescending(x => x.Value))
+        {
+            chain = Expression.Condition(
+                Expression.Equal(status, Expression.Constant(s)),
+                Expression.Constant(rank),
+                chain);
+        }
+
+        var expired = Expression.AndAlso(
+            Expression.Equal(status, Expression.Constant(LifeStatus.Dead)),
+            Expression.LessThanOrEqual(until, Expression.Constant(now, typeof(DateTime?))));
+        var body = Expression.Condition(expired, Expression.Constant(ranks[LifeStatus.Alive]), chain);
+        return Expression.Lambda<Func<T, int>>(body, p);
+    }
+}
