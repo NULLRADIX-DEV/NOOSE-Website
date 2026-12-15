@@ -990,7 +990,9 @@ public static class ChangelogContent
                 "Dienstbetrieb"),
             Besser("3.1.72-asservat-neue-person", "Gibt es den Besitzer eines sichergestellten Gegenstands noch nicht, "
                 + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
-            Besser("3.1.73-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
+            Besser("3.1.73-ermittlung-ohne-taskforce", "Ermittlungen lassen sich auch ohne Taskforce anlegen. Eine "
+                + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
+            Besser("3.1.74-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
                 + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
         ]),

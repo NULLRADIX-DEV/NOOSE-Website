@@ -1379,7 +1379,7 @@ public class AppDbContext : IdentityDbContext<Agent>
         {
             b.Property(x => x.CaseNumber).HasMaxLength(32).IsRequired();
             b.Property(x => x.Title).HasMaxLength(200).IsRequired();
-            b.Property(x => x.TaskforceId).HasMaxLength(64).IsRequired();
+            b.Property(x => x.TaskforceId).HasMaxLength(64);
             b.Property(x => x.SidCaseNumber).HasMaxLength(64);
             b.Property(x => x.FiveNetCaseNumber).HasMaxLength(64);
             b.Property(x => x.Indictment).HasMaxLength(1000);

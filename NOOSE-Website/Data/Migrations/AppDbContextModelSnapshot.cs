@@ -7071,7 +7071,6 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("TaskforceId")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
@@ -16248,8 +16247,7 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasOne("NOOSE_Website.Data.Entities.Taskforces.Taskforce", "Taskforce")
                         .WithMany()
                         .HasForeignKey("TaskforceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Taskforce");
                 });

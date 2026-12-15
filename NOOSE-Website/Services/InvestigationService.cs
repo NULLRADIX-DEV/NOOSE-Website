@@ -83,7 +83,7 @@ public partial class InvestigationService(
             return new();
         }
         var ids = rows.Select(r => r.Id).ToList();
-        var tfIds = rows.Select(r => r.TaskforceId).Distinct().ToList();
+        var tfIds = rows.Where(r => r.TaskforceId != null).Select(r => r.TaskforceId!).Distinct().ToList();
         var taskforces = await db.Taskforces.AsNoTracking().IgnoreQueryFilters()
             .Where(t => tfIds.Contains(t.Id)).Select(t => new { t.Id, t.Name }).ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
         var participants = await db.InvestigationParticipants.AsNoTracking()
@@ -92,7 +92,8 @@ public partial class InvestigationService(
             .ToListAsync(cancellationToken);
         var names = await NamesAsync(db, participants.Where(p => p.Role == InvestigationRole.Prosecutor).Select(p => p.AgentId!), cancellationToken);
         return rows.Select(r => new InvestigationListItem(
-                r.Id, r.CaseNumber, r.Title, r.Status, r.TaskforceId, taskforces.GetValueOrDefault(r.TaskforceId), r.SidCaseNumber, r.OpenedAt,
+                r.Id, r.CaseNumber, r.Title, r.Status, r.TaskforceId,
+                r.TaskforceId is null ? null : taskforces.GetValueOrDefault(r.TaskforceId), r.SidCaseNumber, r.OpenedAt,
                 participants.Where(p => p.InvestigationId == r.Id && p.Role == InvestigationRole.Prosecutor && p.AgentId != null)
                     .Select(p => names.GetValueOrDefault(p.AgentId!) ?? "—").ToList(),
                 participants.Count(p => p.InvestigationId == r.Id), r.Kind))
@@ -114,9 +115,10 @@ public partial class InvestigationService(
             return null;
         }
         var inv = await db.Investigations.AsNoTracking().FirstAsync(i => i.Id == id, cancellationToken);
-        var taskforce = await db.Taskforces.AsNoTracking().IgnoreQueryFilters()
+        var taskforce = inv.TaskforceId is null ? null : await db.Taskforces.AsNoTracking().IgnoreQueryFilters()
             .Where(t => t.Id == inv.TaskforceId).Select(t => new { t.Name, t.CaseNumber }).FirstOrDefaultAsync(cancellationToken);
-        var tfVisible = await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), inv.TaskforceId, ViewerScope.From(viewer), cancellationToken);
+        var tfVisible = inv.TaskforceId is not null
+            && await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), inv.TaskforceId, ViewerScope.From(viewer), cancellationToken);
 
         var restrictions = await db.InvestigationItemRestrictions.AsNoTracking()
             .Where(r => r.InvestigationId == id).ToListAsync(cancellationToken);
@@ -267,7 +269,11 @@ public partial class InvestigationService(
     // ---- creating ----
 
     public async Task<bool> MayCreateAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
-        => (await GetCreatableTaskforcesAsync(viewer, cancellationToken)).Count > 0;
+        => MayCreateWithoutTaskforce(viewer) || (await GetCreatableTaskforcesAsync(viewer, cancellationToken)).Count > 0;
+
+    /// <summary>FIB writers only; partners need a taskforce.</summary>
+    public static bool MayCreateWithoutTaskforce(ClaimsPrincipal actor)
+        => actor.GetAgentId() is not null && actor.MayWrite() && actor.IsInternalAgent();
 
     public async Task<List<(string Id, string Label)>> GetCreatableTaskforcesAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
@@ -323,11 +329,22 @@ public partial class InvestigationService(
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var creatable = await CreatableTaskforcesAsync(db, actor, cancellationToken)
-            ?? throw new UnauthorizedAccessException("Du darfst keine Ermittlung anlegen.");
-        if (!await creatable.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
+        if (input.TaskforceId is null)
         {
-            throw new UnauthorizedAccessException("An dieser Taskforce darfst du keine Ermittlung anlegen.");
+            if (!MayCreateWithoutTaskforce(actor))
+            {
+                throw new UnauthorizedAccessException(actor.IsPartner()
+                    ? "Partner legen eine Ermittlung nur an einer Taskforce an." : "Du darfst keine Ermittlung anlegen.");
+            }
+        }
+        else
+        {
+            var creatable = await CreatableTaskforcesAsync(db, actor, cancellationToken)
+                ?? throw new UnauthorizedAccessException("Du darfst keine Ermittlung anlegen.");
+            if (!await creatable.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
+            {
+                throw new UnauthorizedAccessException("An dieser Taskforce darfst du keine Ermittlung anlegen.");
+            }
         }
         var meId = actor.GetAgentId()!;
         var inv = new Investigation();
@@ -433,7 +450,7 @@ public partial class InvestigationService(
             {
                 throw new UnauthorizedAccessException("Eine Ermittlung hängt nur die Führung an eine andere Taskforce.");
             }
-            if (!await db.Taskforces.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
+            if (input.TaskforceId is not null && !await db.Taskforces.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
             {
                 throw new InvalidOperationException("Diese Taskforce gibt es nicht.");
             }
