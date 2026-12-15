@@ -3,7 +3,8 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3">
-            <MudSelect T="string" @bind-Value="_releaseId" Label="Fassung" Variant="Variant.Outlined" Required="true">
+            <MudSelect T="string" Value="_releaseId" ValueChanged="SelectRelease" Label="Fassung"
+                       Variant="Variant.Outlined" Required="true">
                 @foreach (var r in Releases)
                 {
                     <MudSelectItem T="string" Value="@r.Id">@($"{r.Version} · {r.Date:dd.MM.yyyy}")</MudSelectItem>
@@ -29,7 +30,7 @@
 
             <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center">
                 <MudNumericField T="int" @bind-Value="_sortOrder" Label="Reihenfolge" Variant="Variant.Outlined"
-                                 Style="max-width:160px;" />
+                                 Style="max-width:160px;" HelperText="Höhere Zahl steht weiter oben." />
                 <MudSwitch T="bool" @bind-Value="_isVisible" Color="Color.Primary" Label="Sichtbar" />
             </MudStack>
         </MudStack>
@@ -48,6 +49,7 @@
 
     [Parameter] public IReadOnlyList<ChangelogRelease> Releases { get; set; } = [];
     [Parameter] public ChangelogEntryInput? Preset { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, int> NextSortOrders { get; set; } = new Dictionary<string, int>();
 
     private string _releaseId = string.Empty;
     private ChangelogKind _kind = ChangelogKind.Neu;
@@ -69,7 +71,17 @@
         }
         else if (string.IsNullOrEmpty(_releaseId) && Releases.Count > 0)
         {
-            _releaseId = Releases[0].Id;
+            SelectRelease(Releases[0].Id);
+        }
+    }
+
+    private void SelectRelease(string releaseId)
+    {
+        _releaseId = releaseId;
+        // lands on top
+        if (Preset is null)
+        {
+            _sortOrder = NextSortOrders.GetValueOrDefault(releaseId);
         }
     }
 
@@ -84,12 +96,14 @@
         IDialogService dialog,
         string title,
         IReadOnlyList<ChangelogRelease> releases,
-        ChangelogEntryInput? preset = null)
+        ChangelogEntryInput? preset = null,
+        IReadOnlyDictionary<string, int>? nextSortOrders = null)
     {
         var parameters = new DialogParameters<ChangelogEntryDialog>
         {
             { x => x.Releases, releases },
             { x => x.Preset, preset },
+            { x => x.NextSortOrders, nextSortOrders ?? new Dictionary<string, int>() },
         };
         var reference = await dialog.ShowAsync<ChangelogEntryDialog>(title, parameters,
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });

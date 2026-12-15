@@ -999,6 +999,8 @@ public static class ChangelogContent
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
             Fix("3.1.76-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
                 + "Suchfeld zu klicken.", "Bedienung"),
+            Besser("3.1.77-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
+                + "jetzt oben.", "Bedienung"),
         ]),
     ];
 }
