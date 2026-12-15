@@ -1004,17 +1004,17 @@ public static class ChangelogContent
                 + "Suchfeld zu klicken.", "Bedienung"),
             Besser("3.1.78-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
-            Neu("3.1.78-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
-                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
-            Fix("3.1.79-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
-                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
-                + "Eingaben bleiben stehen.", "Bedienung"),
-            Besser("3.1.80-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
+            Besser("3.1.79-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
                 + "obenan, darunter DOA, GIU und CIU mit ihren Agenten, Trainees und Agenten ohne Department am Ende.",
                 "Personal"),
-            Besser("3.1.81-icon-knoepfe", "Knöpfe mit Symbol zeigen nur noch das Symbol, die Beschriftung erscheint beim Darüberfahren. "
+            Besser("3.1.80-icon-knoepfe", "Knöpfe mit Symbol zeigen nur noch das Symbol, die Beschriftung erscheint beim Darüberfahren. "
                 + "Die Abschnittsliste und der Inhalt einer Akte sind so hoch wie der Bildschirm und scrollen jeweils für "
                 + "sich.", "Bedienung"),
+            Neu("3.1.81-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
+                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
+            Fix("3.1.82-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
+                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
+                + "Eingaben bleiben stehen.", "Bedienung"),
         ]),
     ];
 }
