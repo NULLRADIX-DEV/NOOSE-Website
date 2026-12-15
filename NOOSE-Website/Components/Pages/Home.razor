@@ -1,20 +1,13 @@
 @page "/dashboard"
 @using NOOSE_Website.Models.Dashboard
 @using NOOSE_Website.Models.Timeline
-@inject IDashboardService Dashboard
-@inject IThreatTrendService Trends
-@inject IGlobalChronikService Chronik
-@inject IFollowupService FollowupService
-@inject IAuthorizationService Authorization
 @using NOOSE_Website.Navigation
-@inject IPartnerVisibilityPolicyService PartnerPolicy
-@inject IPartnerAgencyProfileService PartnerProfiles
-@inject IInvestigationService Investigations
-@inject IWarrantService Warrants
+@implements IDisposable
+@inject DashboardLoader Loader
 
 <PageTitle>Dashboard · FIB</PageTitle>
 
-<div class="dashboard-seite">
+<div class="dashboard-seite" data-geladen="@(S.IsComplete ? "true" : null)">
 @* Own title row instead of PageHeader: the line under it is body1, PageHeader's is body2, and the desktop comparison
    holds this page pixel for pixel. Below 600px the large icon goes, as in PageHeader. *@
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1 noose-kopf-umbruch">
@@ -35,30 +28,30 @@
 @if (_isPartner)
 {
     <div class="noose-karte-stapel">
-        @if (_toSign.Count > 0)
+        @if (S.ToSign is { Count: > 0 } toSign)
         {
             <section class="noose-karte noose-karte-warnung">
                 <SectionHeader Title="Zu zeichnen" Icon="@Icons.Material.Filled.Draw" Class="mb-2">
                     <TitleContent>
-                        <span class="noose-pille noose-pille-warnung">@_toSign.Count</span>
+                        <span class="noose-pille noose-pille-warnung">@toSign.Count</span>
                     </TitleContent>
                 </SectionHeader>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                     Anordnungen aus Ermittlungen, in denen Sie Staatsanwalt sind. Ihre Unterschrift genügt, damit sie gilt.
                 </MudText>
-                <WarrantTable Rows="_toSign" ShowPerson="true" />
+                <WarrantTable Rows="toSign" ShowPerson="true" />
             </section>
         }
-        @if (_myInvestigations.Count > 0)
+        @if (S.MyInvestigations is { Count: > 0 } myInvestigations)
         {
             <section class="noose-karte noose-karte-akzent">
                 <SectionHeader Title="Meine Ermittlungen" Icon="@Icons.Material.Filled.Gavel" Class="mb-2">
                     <TitleContent>
-                        <span class="noose-pille">@_myInvestigations.Count</span>
+                        <span class="noose-pille">@myInvestigations.Count</span>
                     </TitleContent>
                 </SectionHeader>
                 <div class="noose-zeilen">
-                    @foreach (var inv in _myInvestigations.Take(8))
+                    @foreach (var inv in myInvestigations.Take(8))
                     {
                         <a class="noose-zeile" href="@($"/ermittlungen/{inv.Id}")">
                             <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Small" Color="Color.Primary" />
@@ -78,9 +71,16 @@
                 Willkommen. Sie sehen die für Sie freigegebenen Akten und die Ermittlungen, an denen Sie beteiligt sind.
             </MudText>
             <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                @foreach (var entry in _partnerEntries)
+                @if (S.PartnerEntries is { } partnerEntries)
                 {
-                    <MudButton Href="@entry.Route" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@entry.Icon">@entry.Label</MudButton>
+                    @foreach (var entry in partnerEntries)
+                    {
+                        <MudButton Href="@entry.Route" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@entry.Icon">@entry.Label</MudButton>
+                    }
+                }
+                else
+                {
+                    @Wait(DashboardSection.PartnerEntries, "36px")
                 }
             </MudStack>
         </section>
@@ -107,7 +107,7 @@ else
     </MudItem>
     <MudItem xs="6" sm="6" md="3">
         <StatTile Icon="@Icons.Material.Filled.Inbox" Colour="Color.Warning" Label="Offene Anträge" Value="@Number(k => k.OpenRequests)"
-                  Href="@(_mayShares ? "/admin/freigaben" : null)" Hint="Anträge und Registrierungen im Posteingang" />
+                  Href="@(S.MayShares ? "/admin/freigaben" : null)" Hint="Anträge und Registrierungen im Posteingang" />
     </MudItem>
     @* Classified count is itself classified; leadership-only tile. *@
     @if (_isLeadership)
@@ -124,7 +124,7 @@ else
     </MudItem>
     <MudItem xs="6" sm="6" md="3">
         <StatTile Icon="@Icons.Material.Filled.EventRepeat" Colour="Color.Info" Label="Fällige Wiedervorlagen"
-                  Value="@(_load ? "…" : _myDue.Count.ToString())" Href="@FollowupPlanRules.Route"
+                  Value="@(S.DueFollowups is { } dueCount ? dueCount.Count.ToString() : Placeholder(DashboardSection.DueFollowups))" Href="@FollowupPlanRules.Route"
                   Hint="Deine Wiedervorlagen, die heute oder früher fällig sind" />
     </MudItem>
 </MudGrid>
@@ -135,12 +135,12 @@ else
     <RecentDecorationsCard />
 </div>
 
-@if (!_load && _myDue.Count > 0)
+@if (S.DueFollowups is { Count: > 0 } myDue)
 {
     <section class="noose-karte noose-karte-akzent mb-6">
         <SectionHeader Title="Meine fälligen Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat" IconColour="Color.Info" Class="mb-2">
             <TitleContent>
-                <span class="noose-pille noose-pille-warnung">@_myDue.Count</span>
+                <span class="noose-pille noose-pille-warnung">@myDue.Count</span>
             </TitleContent>
             <Actions>
                 <MudButton Href="@FollowupPlanRules.Route" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
@@ -148,7 +148,7 @@ else
             </Actions>
         </SectionHeader>
         <div class="noose-zeilen">
-            @foreach (var w in _myDue)
+            @foreach (var w in myDue)
             {
                 <a class="noose-zeile" href="@(w.Href ?? FollowupPlanRules.Route)">
                     <MudIcon Icon="@Icons.Material.Filled.EventBusy" Color="Color.Error" Size="Size.Small" />
@@ -172,193 +172,220 @@ else
                    EndIcon="@Icons.Material.Filled.ArrowForward">Zur Statistik</MudButton>
     </Actions>
 </SectionHeader>
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_distributions is { } v)
-{
-    <div class="dashboard-raster">
-        <section class="noose-karte">
-            <SectionHeader Title="Fälle und Maßnahmen" Icon="@Icons.Material.Filled.DonutLarge" Class="mb-2" />
+<div class="dashboard-raster">
+    <section class="noose-karte">
+        <SectionHeader Title="Fälle und Maßnahmen" Icon="@Icons.Material.Filled.DonutLarge" Class="mb-2" />
+        @if (S.Distributions is { } cases)
+        {
             <div class="dashboard-diagramme">
-                <DistributionChart Bare="true" Height="170px" Title="Fälle nach Einstufung" Segments="@v.CasesByClassification" Colours="_coloursClassification" />
-                <DistributionChart Bare="true" Height="170px" Title="Maßnahme-Ausgänge" Segments="@v.MeasureOutcomes" Colours="_coloursOutcome" />
+                <DistributionChart Bare="true" Height="170px" Title="Fälle nach Einstufung" Segments="@cases.CasesByClassification" Colours="_coloursClassification" />
+                <DistributionChart Bare="true" Height="170px" Title="Maßnahme-Ausgänge" Segments="@cases.MeasureOutcomes" Colours="_coloursOutcome" />
             </div>
-        </section>
-        <section class="noose-karte noose-karte-fehler">
-            <SectionHeader Title="Fraktionen nach Gefährdung" Icon="@Icons.Material.Filled.Groups" Class="mb-2" />
-            <HazardList Items="_factionsHazard" Trends="_factionTrends" EmptyText="Noch keine Fraktionen erfasst." />
-        </section>
-        <section class="noose-karte noose-karte-warnung">
-            <SectionHeader Title="Personen nach Gefährdung" Icon="@Icons.Material.Filled.PersonSearch" Class="mb-2" />
-            <HazardList Items="_peopleHazard" Trends="_peopleTrends" EmptyText="Noch keine bewerteten Personen." />
-        </section>
-        <section class="noose-karte">
-            <SectionHeader Title="Offene Anträge" Icon="@Icons.Material.Filled.Inbox" Class="mb-2" />
-            <DistributionChart Bare="true" Height="220px" Title="Nach Art" Segments="@v.OpenRequestsByKind" Colours="_coloursRequests" />
-        </section>
-    </div>
+        }
+        else
+        {
+            @Wait(DashboardSection.Distributions, "170px")
+        }
+    </section>
+    <section class="noose-karte noose-karte-fehler">
+        <SectionHeader Title="Fraktionen nach Gefährdung" Icon="@Icons.Material.Filled.Groups" Class="mb-2" />
+        @if (S.FactionHazards is { } factionsHazard)
+        {
+            <HazardList Items="factionsHazard" Trends="@(S.FactionTrends ?? _noTrends)" EmptyText="Noch keine Fraktionen erfasst." />
+        }
+        else
+        {
+            @Wait(DashboardSection.FactionHazards, "120px")
+        }
+    </section>
+    <section class="noose-karte noose-karte-warnung">
+        <SectionHeader Title="Personen nach Gefährdung" Icon="@Icons.Material.Filled.PersonSearch" Class="mb-2" />
+        @if (S.PeopleHazards is { } peopleHazard)
+        {
+            <HazardList Items="peopleHazard" Trends="@(S.PeopleTrends ?? _noTrends)" EmptyText="Noch keine bewerteten Personen." />
+        }
+        else
+        {
+            @Wait(DashboardSection.PeopleHazards, "120px")
+        }
+    </section>
+    <section class="noose-karte">
+        <SectionHeader Title="Offene Anträge" Icon="@Icons.Material.Filled.Inbox" Class="mb-2" />
+        @if (S.Distributions is { } requests)
+        {
+            <DistributionChart Bare="true" Height="220px" Title="Nach Art" Segments="@requests.OpenRequestsByKind" Colours="_coloursRequests" />
+        }
+        else
+        {
+            @Wait(DashboardSection.Distributions, "220px")
+        }
+    </section>
+</div>
 
-    @* narrow: five each *@
-    <div class="dashboard-raster mt-4">
-        <section class="noose-karte noose-karte-warnung dashboard-spalte">
-            <SectionHeader Title="Aktualisierungsbedarf" Icon="@Icons.Material.Filled.Timelapse" IconColour="Color.Warning" Class="mb-2">
-                <TitleContent>
-                    @if (_updateNeed.Count > 0)
+@* narrow: five each *@
+<div class="dashboard-raster mt-4">
+    <section class="noose-karte noose-karte-warnung dashboard-spalte">
+        <SectionHeader Title="Aktualisierungsbedarf" Icon="@Icons.Material.Filled.Timelapse" IconColour="Color.Warning" Class="mb-2">
+            <TitleContent>
+                @if (S.UpdateNeed is { Count: > 0 } need)
+                {
+                    <span class="noose-pille noose-pille-warnung">@(need.Count >= 30 ? "30+" : need.Count.ToString())</span>
+                }
+            </TitleContent>
+        </SectionHeader>
+        @if (S.UpdateNeed is not { } updateNeed)
+        {
+            @Wait(DashboardSection.UpdateNeed, "120px")
+        }
+        else if (updateNeed.Count == 0)
+        {
+            <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Alles aktuell" Text="Keine Akte braucht gerade eine Aktualisierung." />
+        }
+        else
+        {
+            <div class="dashboard-spalte-body noose-zeilen">
+                @foreach (var (a, i) in updateNeed.Select((a, i) => (a, i)))
+                {
+                    <a href="@a.Href" class="@(i >= NarrowCap && !_allUpdateNeed ? "noose-zeile dashboard-mehr" : "noose-zeile")">
+                        <RecencyIndicator Level="a.Level" ReferenceDateUtc="a.ReferenceUtc" />
+                        <span class="noose-zeile-text">
+                            <b>@RecordTypeDisplay.Name(a.Type.ToString())</b> »@a.Name«
+                            <span class="noose-zeile-notiz">@a.CaseNumber · zuletzt @a.ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy")</span>
+                        </span>
+                    </a>
+                }
+                @if (updateNeed.Count > NarrowCap && !_allUpdateNeed)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="noose-nur-schmal"
+                               OnClick="@(() => _allUpdateNeed = true)">Alle anzeigen (@updateNeed.Count)</MudButton>
+                }
+                @if (updateNeed.Count >= 30)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary px-2">… weitere vorhanden (älteste 30 angezeigt).</MudText>
+                }
+            </div>
+        }
+    </section>
+    <section class="noose-karte dashboard-spalte">
+        <SectionHeader Title="Letzte Änderungen" Icon="@Icons.Material.Filled.History" Class="mb-2">
+            <Actions>
+                <MudButton Href="/nachweis?tab=chronik" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           EndIcon="@Icons.Material.Filled.ArrowForward">Zur Chronik</MudButton>
+            </Actions>
+        </SectionHeader>
+        @if (S.Chronicle is not { } chronik)
+        {
+            @Wait(DashboardSection.Chronicle, "120px")
+        }
+        else if (chronik.Count == 0)
+        {
+            <EmptyState Icon="@Icons.Material.Filled.History" Title="Noch keine Änderungen erfasst." />
+        }
+        else
+        {
+            <div class="dashboard-spalte-body">
+                <MudTimeline TimelinePosition="TimelinePosition.Start" Class="mt-1">
+                    @foreach (var (x, i) in chronik.Select((x, i) => (x, i)))
                     {
-                        <span class="noose-pille noose-pille-warnung">@(_updateNeed.Count >= 30 ? "30+" : _updateNeed.Count.ToString())</span>
-                    }
-                </TitleContent>
-            </SectionHeader>
-            @if (_updateNeed.Count == 0)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Alles aktuell" Text="Keine Akte braucht gerade eine Aktualisierung." />
-            }
-            else
-            {
-                <div class="dashboard-spalte-body noose-zeilen">
-                    @foreach (var (a, i) in _updateNeed.Select((a, i) => (a, i)))
-                    {
-                        <a href="@a.Href" class="@(i >= NarrowCap && !_allUpdateNeed ? "noose-zeile dashboard-mehr" : "noose-zeile")">
-                            <RecencyIndicator Level="a.Level" ReferenceDateUtc="a.ReferenceUtc" />
-                            <span class="noose-zeile-text">
-                                <b>@RecordTypeDisplay.Name(a.Type.ToString())</b> »@a.Name«
-                                <span class="noose-zeile-notiz">@a.CaseNumber · zuletzt @a.ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy")</span>
-                            </span>
-                        </a>
-                    }
-                    @if (_updateNeed.Count > NarrowCap && !_allUpdateNeed)
-                    {
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="noose-nur-schmal"
-                                   OnClick="@(() => _allUpdateNeed = true)">Alle anzeigen (@_updateNeed.Count)</MudButton>
-                    }
-                    @if (_updateNeed.Count >= 30)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary px-2">… weitere vorhanden (älteste 30 angezeigt).</MudText>
-                    }
-                </div>
-            }
-        </section>
-        <section class="noose-karte dashboard-spalte">
-            <SectionHeader Title="Letzte Änderungen" Icon="@Icons.Material.Filled.History" Class="mb-2">
-                <Actions>
-                    <MudButton Href="/nachweis?tab=chronik" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                               EndIcon="@Icons.Material.Filled.ArrowForward">Zur Chronik</MudButton>
-                </Actions>
-            </SectionHeader>
-            @if (_chronik.Count == 0)
-            {
-                <EmptyState Icon="@Icons.Material.Filled.History" Title="Noch keine Änderungen erfasst." />
-            }
-            else
-            {
-                <div class="dashboard-spalte-body">
-                    <MudTimeline TimelinePosition="TimelinePosition.Start" Class="mt-1">
-                        @foreach (var (x, i) in _chronik.Select((x, i) => (x, i)))
-                        {
-                            <MudTimelineItem Color="@TimelineCategoryDisplay.Colour(x.Category)" Size="Size.Small"
-                                             Class="@(i >= NarrowCap ? "dashboard-mehr" : null)">
-                                <MudText Typo="Typo.body2">
-                                    <b>@RecordTypeDisplay.Name(x.EntityType)</b>
-                                    @if (x.RecordDeleted || string.IsNullOrEmpty(x.Href))
-                                    {
-                                        <span>»@x.Name«</span>
-                                        @if (x.RecordDeleted)
-                                        {
-                                            <span class="mud-text-secondary"> (im Papierkorb)</span>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <MudLink Href="@x.Href">»@x.Name«</MudLink>
-                                    }
-                                    <span class="mud-text-secondary"> · @x.Title</span>
-                                </MudText>
-                                @if (!string.IsNullOrWhiteSpace(x.Detail))
+                        <MudTimelineItem Color="@TimelineCategoryDisplay.Colour(x.Category)" Size="Size.Small"
+                                         Class="@(i >= NarrowCap ? "dashboard-mehr" : null)">
+                            <MudText Typo="Typo.body2">
+                                <b>@RecordTypeDisplay.Name(x.EntityType)</b>
+                                @if (x.RecordDeleted || string.IsNullOrEmpty(x.Href))
                                 {
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@x.Detail</MudText>
+                                    <span>»@x.Name«</span>
+                                    @if (x.RecordDeleted)
+                                    {
+                                        <span class="mud-text-secondary"> (im Papierkorb)</span>
+                                    }
                                 }
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(x.ActorName ?? "System")
-                                </MudText>
-                            </MudTimelineItem>
-                        }
-                    </MudTimeline>
-                </div>
-            }
-        </section>
-    </div>
-}
+                                else
+                                {
+                                    <MudLink Href="@x.Href">»@x.Name«</MudLink>
+                                }
+                                <span class="mud-text-secondary"> · @x.Title</span>
+                            </MudText>
+                            @if (!string.IsNullOrWhiteSpace(x.Detail))
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@x.Detail</MudText>
+                            }
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(x.ActorName ?? "System")
+                            </MudText>
+                        </MudTimelineItem>
+                    }
+                </MudTimeline>
+            </div>
+        }
+    </section>
+</div>
 }
 </div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _load = true;
-
     // below 960px the three bottom columns show this many entries each
     private const int NarrowCap = 5;
     private bool _allUpdateNeed;
     private bool _isLeadership;
     private bool _isPartner;
-    private IReadOnlyList<NavEntry> _partnerEntries = [];
-    private bool _mayShares;
-    private DashboardMetrics? _metrics;
-    private DashboardDistributions? _distributions;
-    private List<ChronikEvent> _chronik = new();
-    private List<FollowupDashboardItem> _myDue = new();
-    private List<DashboardStaleRecord> _updateNeed = new();
-    private List<DashboardFactionHazard> _factionsHazard = new();
-    private List<DashboardFactionHazard> _peopleHazard = new();
-    private IReadOnlyDictionary<string, IReadOnlyList<int>> _factionTrends = new Dictionary<string, IReadOnlyList<int>>();
-    private IReadOnlyDictionary<string, IReadOnlyList<int>> _peopleTrends = new Dictionary<string, IReadOnlyList<int>>();
+    private bool _disposed;
+    private CancellationTokenSource? _cts;
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<int>> _noTrends = new Dictionary<string, IReadOnlyList<int>>();
 
     // Colour order must match the segment order in DashboardService
     private static readonly string[] _coloursClassification = { "#A8A29A", "#8C7757", "#D29922", "#F85149" };
     private static readonly string[] _coloursOutcome = { "#8C7757", "#3FB950", "#D29922", "#F85149" };
     private static readonly string[] _coloursRequests = { "#8C7757", "#3FB950", "#9A59CF", "#D29922", "#F85149" };
 
-    private List<WarrantView> _toSign = new();
-    private List<InvestigationListItem> _myInvestigations = new();
+    private DashboardSnapshot S => Loader.Snapshot;
 
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
         _isPartner = user.IsPartner();
-        if (_isPartner)
-        {
-            // partner-safe landing
-            _partnerEntries = NavCatalog.PartnerRecordEntries(
-                await PartnerPolicy.GetAllowedTypesAsync(user), await PartnerProfiles.GetFeaturesAsync(user));
-            _toSign = await Warrants.GetToSignAsync(user);
-            _myInvestigations = (await Investigations.GetListAsync(user)).Where(i => InvestigationDisplay.IsOpen(i.Status)).ToList();
-            _load = false;
-            return;
-        }
         _isLeadership = user.IsLeadership();
-        // same gate as the page itself, so the tile never links somewhere the viewer is refused
-        _mayShares = (await Authorization.AuthorizeAsync(user, Policies.HighestClassificationPage)).Succeeded;
-        var meId = user.GetAgentId(); // for taskforce-membership visibility of metrics/lists
-        _metrics = await Dashboard.GetMetricsAsync(_isLeadership, meId);
-        _distributions = await Dashboard.GetDistributionsAsync(_isLeadership, meId);
-        // same feed the chronicle renders; wide window so a quiet week still fills the panel
-        var chronik = await Chronik.GetEventsAsync(
-            new ChronikQuery(DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddMinutes(1), MinEvents: 20), user);
-        _chronik = chronik.Events.Take(20).ToList();
-        _myDue = await FollowupService.GetMyDueAsync(user);
-        _updateNeed = await Dashboard.GetUpdateNeedAsync(_isLeadership, meId);
-        _factionsHazard = await Dashboard.GetFactionsByHazardAsync(_isLeadership);
-        _peopleHazard = await Dashboard.GetPeopleByHazardAsync(_isLeadership);
-        // the tiles are already filtered for this viewer, so the curves follow their ids
-        _factionTrends = await Trends.GetSparklinesAsync(nameof(Faction), _factionsHazard.Select(f => f.Id).ToList());
-        _peopleTrends = await Trends.GetSparklinesAsync(nameof(Person), _peopleHazard.Select(p => p.Id).ToList());
-        _load = false;
+        Loader.Reset();
+        Loader.SectionReady += OnSectionReady;
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // no double query
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        _cts = new CancellationTokenSource();
+        await Loader.LoadAsync((await AuthStateTask).User, _cts.Token);
+    }
+
+    private void OnSectionReady(DashboardSection section)
+        => _ = InvokeAsync(() =>
+        {
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        });
+
     private string Number(Func<DashboardMetrics, int> selection)
-        => _metrics is { } k ? selection(k).ToString() : "…";
+        => S.Metrics is { } k ? selection(k).ToString() : Placeholder(DashboardSection.Metrics);
+
+    private string Placeholder(DashboardSection section) => S.IsFailed(section) ? "–" : "…";
+
+    private RenderFragment Wait(DashboardSection section, string height) => @<text>
+        @if (S.IsFailed(section))
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Konnte nicht geladen werden.</MudText>
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="@height" />
+        }
+    </text>;
 
     private static string Codename(System.Security.Claims.ClaimsPrincipal user)
     {
@@ -366,4 +393,11 @@ else if (_distributions is { } v)
         return string.IsNullOrWhiteSpace(codename) ? "Unbenannter Agent" : codename;
     }
 
+    public void Dispose()
+    {
+        _disposed = true;
+        Loader.SectionReady -= OnSectionReady;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
 }

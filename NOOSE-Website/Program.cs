@@ -424,6 +424,7 @@ builder.Services.AddScoped<IRequestService, RequestService>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DashboardCache>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<DashboardLoader>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IInventoryStatisticsService, InventoryStatisticsService>();
 builder.Services.AddScoped<IThreatStatisticsService, ThreatStatisticsService>();
