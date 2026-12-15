@@ -3772,6 +3772,52 @@ div.vis-tooltip {
         margin: 0;
     }
 
+/* in-place editing of record fields */
+.noose-inline-aktiv {
+    cursor: pointer;
+    border-radius: 6px;
+    outline: 1px solid transparent;
+    outline-offset: 3px;
+    transition: outline-color .15s;
+}
+
+    .noose-inline-aktiv:hover,
+    .noose-inline-aktiv:focus-visible {
+        outline-color: var(--mud-palette-lines-default);
+    }
+
+.noose-inline-kurz {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.noose-inline-stift {
+    opacity: .4;
+    font-size: 1rem !important;
+}
+
+    .noose-inline-aktiv:hover .noose-inline-stift,
+    .noose-inline-aktiv:focus-visible .noose-inline-stift {
+        opacity: 1;
+    }
+
+.noose-inline-leer {
+    color: var(--mud-palette-text-secondary);
+    font-style: italic;
+}
+
+.noose-inline-gespeichert {
+    color: var(--mud-palette-success);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.noose-inline-offen.noose-inline-kurz {
+    flex-wrap: wrap;
+}
+
 /* profile tiles */
 .noose-profilraster {
     display: grid;
