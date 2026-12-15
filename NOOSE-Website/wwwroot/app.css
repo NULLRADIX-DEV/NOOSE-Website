@@ -2539,25 +2539,28 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     transition: transform var(--noose-dauer) var(--noose-kurve);
 }
 
-.noose-law-book-card > .mud-paper::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    box-shadow: 0 0 0 1px var(--mud-palette-primary);
-    opacity: 0;
-    transition: opacity var(--noose-dauer) var(--noose-kurve);
+@media screen {
+    .noose-law-book-card > .mud-paper::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        box-shadow: 0 0 0 1px var(--mud-palette-primary);
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-law-book-card:hover > .mud-paper::after,
+    .noose-law-book-card:focus-visible > .mud-paper::after {
+        opacity: 1;
+    }
 }
 
 .noose-law-book-card:hover > .mud-paper,
 .noose-law-book-card:focus-visible > .mud-paper {
+    box-shadow: none;
     transform: translateY(-1px);
-}
-
-.noose-law-book-card:hover > .mud-paper::after,
-.noose-law-book-card:focus-visible > .mud-paper::after {
-    opacity: 1;
 }
 
 /* ---- Decorations: plaque and landscape certificate; the certificate keeps its colours in print ---- */
