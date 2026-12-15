@@ -9,7 +9,7 @@ namespace NOOSE_Website.Services.Lists;
 public readonly record struct RecencyCutoffs(bool TypeExempt, DateTime WarnBefore, DateTime StaleBefore)
 {
     public static RecencyCutoffs From(RecencySettings settings, bool typeExempt, DateTime now)
-        => new(typeExempt, now.AddDays(-settings.WarningDays), now.AddDays(-settings.StaleDays));
+        => new(typeExempt || settings.AgingDisabled, now.AddDays(-settings.WarningDays), now.AddDays(-settings.StaleDays));
 }
 
 /// <summary>Computed list columns as expressions EF can turn into SQL.</summary>
@@ -31,10 +31,10 @@ public static class ComputedColumns
             ReplacingExpressionVisitor.Replace(recordExempt.Parameters[0], p, recordExempt.Body),
             ReplacingExpressionVisitor.Replace(isArchived.Parameters[0], p, isArchived.Body));
         var level = Expression.Condition(
-            Expression.LessThanOrEqual(refDate, Expression.Constant(c.StaleBefore)),
+            Expression.LessThanOrEqual(refDate, Param(c.StaleBefore)),
             Expression.Constant(RecencyLevel.Stale),
             Expression.Condition(
-                Expression.LessThanOrEqual(refDate, Expression.Constant(c.WarnBefore)),
+                Expression.LessThanOrEqual(refDate, Param(c.WarnBefore)),
                 Expression.Constant(RecencyLevel.Warning),
                 fresh));
         return Expression.Lambda<Func<T, RecencyLevel>>(Expression.Condition(neverAges, fresh, level), p);
@@ -66,8 +66,13 @@ public static class ComputedColumns
 
         var expired = Expression.AndAlso(
             Expression.Equal(status, Expression.Constant(LifeStatus.Dead)),
-            Expression.LessThanOrEqual(until, Expression.Constant(now, typeof(DateTime?))));
+            Expression.LessThanOrEqual(until, Expression.Convert(Param(now), typeof(DateTime?))));
         var body = Expression.Condition(expired, Expression.Constant(ranks[LifeStatus.Alive]), chain);
         return Expression.Lambda<Func<T, int>>(body, p);
     }
+
+    private static MemberExpression Param(DateTime value)
+        => Expression.Property(Expression.Constant(new Box(value)), nameof(Box.Value));
+
+    private sealed record Box(DateTime Value);
 }
