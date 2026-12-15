@@ -13,7 +13,8 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout>
+@* noose-intern: icon-only buttons in app.css *@
+<MudLayout Class="noose-intern">
     <MudAppBar Elevation="2">
         @* One button per width: only the desktop one remembers the drawer state. Below 960px the drawer starts
            closed and closes after a tap on an entry (MudBlazor's responsive drawer does both), so a phone must not
