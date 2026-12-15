@@ -1,10 +1,23 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Activities;
 using NOOSE_Website.Data.Entities.Cases;
+using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Gamification;
+using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Informants;
+using NOOSE_Website.Data.Entities.Investigations;
+using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Data.Entities.Parties;
+using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Warrants;
+using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Gamification;
@@ -28,12 +41,16 @@ public interface IGamificationService
 }
 
 /// <inheritdoc cref="IGamificationService" />
-public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactory) : IGamificationService
+public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache) : IGamificationService
 {
     // rank only
     private const Rank LeadershipFloor = RankRules.LeadershipFloor;
 
     private const string EmbeddedImage = "data:image";
+
+    // audit is immutable
+    private const string EditCacheKey = "gamification:edit:";
+    private const int EditBatch = 20;
 
     // one predicate, negated for the other slice: Rank is nullable and a >=/< pair is false on BOTH sides for null
     private static bool OutOfCompetition(Rank? rank) => rank >= LeadershipFloor;
@@ -96,7 +113,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         => new(position, id, string.IsNullOrWhiteSpace(codename) ? "(unbenannt)" : codename, points, acc.TextPoints,
             acc[ScoreColumn.Records], acc[ScoreColumn.Reports], acc[ScoreColumn.Operations], acc[ScoreColumn.Docs],
             acc[ScoreColumn.Links], acc[ScoreColumn.Classifications], acc[ScoreColumn.Observations],
-            acc[ScoreColumn.SolvedCases]);
+            acc[ScoreColumn.SolvedCases], acc[ScoreColumn.Photos]);
 
     public async Task<IReadOnlyList<BadgeView>> GetBadgesAsync(string agentId, CancellationToken cancellationToken = default)
     {
@@ -152,14 +169,14 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         _ => null,
     };
 
-    private static Task<Dictionary<string, StatAcc>> ComputeAllAsync(AppDbContext db, DateTime? since, CancellationToken ct)
+    private Task<Dictionary<string, StatAcc>> ComputeAllAsync(AppDbContext db, DateTime? since, CancellationToken ct)
         => ComputeAsync(db, since, null, ct);
 
-    private static async Task<StatAcc> ComputeForAgentAsync(AppDbContext db, string agentId, CancellationToken ct)
+    private async Task<StatAcc> ComputeForAgentAsync(AppDbContext db, string agentId, CancellationToken ct)
         => (await ComputeAsync(db, null, agentId, ct)).GetValueOrDefault(agentId) ?? new StatAcc();
 
     /// <summary>Scores every contribution row, for one agent or for all.</summary>
-    private static async Task<Dictionary<string, StatAcc>> ComputeAsync(
+    private async Task<Dictionary<string, StatAcc>> ComputeAsync(
         AppDbContext db, DateTime? since, string? agentId, CancellationToken ct)
     {
         var acc = new Dictionary<string, StatAcc>(StringComparer.OrdinalIgnoreCase);
@@ -191,29 +208,166 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
             }
         }
 
-        await Created(db.People, ScoreKind.Person, p => (p.Description ?? "").Length);
-        await Created(db.Factions, ScoreKind.Organisation, f => (f.Description ?? "").Length);
-        await Created(db.PersonGroups, ScoreKind.Organisation, g => (g.Description ?? "").Length);
-        await Created(db.Parties, ScoreKind.Organisation, p => (p.Description ?? "").Length);
-        await Created(db.DrugRoutes, ScoreKind.DrugRoute, r => (r.Description ?? "").Length);
-        await Created(db.Cases, ScoreKind.Case,
-            c => (c.Description ?? "").Length + (c.Summary ?? "").Length + (c.ClosingNote ?? "").Length);
-        await Created(db.Operations, ScoreKind.Operation,
+        void CreditText(string id, int text)
+        {
+            if (!acc.TryGetValue(id, out var s))
+            {
+                s = new StatAcc();
+                acc[id] = s;
+            }
+            s.AddText(text);
+        }
+
+        bool InWindow(DateTime at) => since == null || at >= since;
+        bool Counts(string id) => agentId is null || string.Equals(id, agentId, StringComparison.OrdinalIgnoreCase);
+
+        // credit the writer
+        async Task Written<T>(IQueryable<T> set, ScoreKind kind, Expression<Func<T, int>> chars, string[] fields,
+            Expression<Func<T, bool>>? editable = null) where T : class, IAuditable
+        {
+            var type = typeof(T).Name;
+            var edits = db.AuditLogs.Where(a => a.EntityType == type && a.Action == AuditAction.Modified
+                && a.AgentId != null && a.ChangesJson != null).Where(TouchesAny(fields));
+            if (editable is not null)
+            {
+                var editableIds = set.Where(editable).Select(RecordId<T>());
+                edits = edits.Where(a => editableIds.Contains(a.EntityId));
+            }
+            var ownEdits = edits.Where(a => since == null || a.Timestamp >= since);
+            if (agentId is not null)
+            {
+                ownEdits = ownEdits.Where(a => a.AgentId == agentId);
+            }
+            var edited = ownEdits.Select(a => a.EntityId).Distinct();
+
+            var created = set.Where(x => x.CreatedById != null && (since == null || x.CreatedAt >= since));
+            if (agentId is not null)
+            {
+                created = created.Where(x => x.CreatedById == agentId);
+            }
+            var createdIds = created.Select(RecordId<T>());
+            var scope = set.Where(x => x.CreatedById != null).Where(InSet<T>(createdIds, edited));
+
+            var rows = await scope.Select(RecordRowOf(chars)).ToListAsync(ct);
+            if (rows.Count == 0)
+            {
+                return;
+            }
+            var scopeIds = scope.Select(RecordId<T>());
+            var history = (await edits.Where(a => scopeIds.Contains(a.EntityId))
+                    .Select(a => new EditRow { Id = a.Id, RecordId = a.EntityId, AgentId = a.AgentId!, Timestamp = a.Timestamp })
+                    .ToListAsync(ct))
+                .GroupBy(e => e.RecordId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.OrderBy(e => e.Timestamp).ThenBy(e => e.Id).ToList(), StringComparer.OrdinalIgnoreCase);
+            var growth = await EditGrowthAsync(db, history.Values.SelectMany(h => h).Select(e => e.Id), fields, ct);
+
+            foreach (var r in rows)
+            {
+                var events = history.GetValueOrDefault(r.Id) ?? [];
+                var after = new int[events.Count];
+                var length = r.Chars;
+                for (var i = events.Count - 1; i >= 0; i--)
+                {
+                    after[i] = Math.Max(length, 0);
+                    length -= growth.GetValueOrDefault(events[i].Id);
+                }
+                var initial = Math.Max(length, 0);
+                if (InWindow(r.CreatedAt) && Counts(r.AgentId))
+                {
+                    Credit(r.AgentId, kind, initial);
+                }
+
+                // high-water mark
+                var high = initial;
+                for (var i = 0; i < events.Count; i++)
+                {
+                    if (after[i] <= high)
+                    {
+                        continue;
+                    }
+                    var gain = ScoringRules.Text(kind, after[i]) - ScoringRules.Text(kind, high);
+                    high = after[i];
+                    if (gain > 0 && InWindow(events[i].Timestamp) && Counts(events[i].AgentId))
+                    {
+                        CreditText(events[i].AgentId, gain);
+                    }
+                }
+            }
+        }
+
+        await Written(db.People, ScoreKind.Person, p => (p.Description ?? "").Length, [nameof(Person.Description)]);
+        await Written(db.Factions, ScoreKind.Organisation, f => (f.Description ?? "").Length, [nameof(Faction.Description)]);
+        await Written(db.PersonGroups, ScoreKind.Organisation, g => (g.Description ?? "").Length,
+            [nameof(PersonGroup.Description)]);
+        await Written(db.Parties, ScoreKind.Organisation, p => (p.Description ?? "").Length, [nameof(Party.Description)]);
+        await Written(db.DrugRoutes, ScoreKind.DrugRoute, r => (r.Description ?? "").Length, [nameof(DrugRoute.Description)]);
+        await Written(db.Cases, ScoreKind.Case,
+            c => (c.Description ?? "").Length + (c.Summary ?? "").Length + (c.ClosingNote ?? "").Length,
+            [nameof(Case.Description), nameof(Case.Summary), nameof(Case.ClosingNote)]);
+        await Written(db.Operations, ScoreKind.Operation,
             o => (o.Expiry ?? "").Length + (o.Remarks ?? "").Length + (o.Result ?? "").Length + (o.Evidence ?? "").Length
-                + (o.Legitimation ?? "").Length);
+                + (o.Legitimation ?? "").Length,
+            [nameof(Operation.Expiry), nameof(Operation.Remarks), nameof(Operation.Result), nameof(Operation.Evidence),
+                nameof(Operation.Legitimation)]);
         // images aren't text
-        await Created(db.Investigations, ScoreKind.Investigation,
-            i => (i.NarrativeHtml ?? "").Contains(EmbeddedImage) ? 0 : (i.NarrativeHtml ?? "").Length + (i.Indictment ?? "").Length);
-        await Created(db.OperationLogEntries, ScoreKind.LogEntry, e => e.Text.Length);
-        await Created(db.AgentActivities, ScoreKind.Activity,
-            a => a.ContentHtml.Contains(EmbeddedImage) ? 0 : a.ContentHtml.Length);
+        await Written(db.Investigations, ScoreKind.Investigation,
+            i => (i.NarrativeHtml ?? "").Contains(EmbeddedImage) ? 0 : (i.NarrativeHtml ?? "").Length + (i.Indictment ?? "").Length,
+            [nameof(Investigation.NarrativeHtml), nameof(Investigation.Indictment)]);
+        await Written(db.OperationLogEntries, ScoreKind.LogEntry, e => e.Text.Length, [nameof(OperationLogEntry.Text)]);
+        await Written(db.AgentActivities, ScoreKind.Activity,
+            a => a.ContentHtml.Contains(EmbeddedImage) ? 0 : a.ContentHtml.Length, [nameof(AgentActivity.ContentHtml)]);
         // imports aren't writing
-        await Created(db.Documents, ScoreKind.Document,
-            d => d.ImportedHtml != null || d.ContentHtml.Contains(EmbeddedImage) ? 0 : d.ContentHtml.Length);
-        await Created(db.InformantMeetings, ScoreKind.InformantMeeting, m => (m.Content ?? "").Length);
-        await Created(db.Warrants, ScoreKind.Warrant, w => w.Justification.Length);
-        await Created(db.PersonDocs, ScoreKind.PersonDoc,
-            d => (d.Reason ?? "").Length + (d.ReceivedInformation ?? "").Length);
+        await Written(db.Documents, ScoreKind.Document,
+            d => d.ImportedHtml != null || d.ContentHtml.Contains(EmbeddedImage) ? 0 : d.ContentHtml.Length,
+            [nameof(Document.ContentHtml)], d => d.ImportedHtml == null);
+        await Written(db.InformantMeetings, ScoreKind.InformantMeeting, m => (m.Content ?? "").Length,
+            [nameof(InformantMeeting.Content)]);
+        await Written(db.Warrants, ScoreKind.Warrant, w => w.Justification.Length, [nameof(Warrant.Justification)]);
+        await Written(db.PersonDocs, ScoreKind.PersonDoc,
+            d => (d.Reason ?? "").Length + (d.ReceivedInformation ?? "").Length,
+            [nameof(PersonDoc.Reason), nameof(PersonDoc.ReceivedInformation)]);
+        // live investigations only
+        var investigations = db.Investigations.Select(i => i.Id);
+        await Written(db.InvestigationInterrogations.Where(v => investigations.Contains(v.InvestigationId)),
+            ScoreKind.Interrogation,
+            v => (v.Summary ?? "").Length + db.InvestigationInterrogationEntries.Where(e => e.InterrogationId == v.Id)
+                .Sum(e => e.Question.Length + e.Answer.Length),
+            [nameof(InvestigationInterrogation.Summary)]);
+        await Written(db.InvestigationEvidence.Where(e => investigations.Contains(e.InvestigationId)), ScoreKind.Evidence,
+            e => (e.Description ?? "").Length, [nameof(InvestigationEvidence.Description)]);
+        await Written(db.InvestigationNotes.Where(n => investigations.Contains(n.InvestigationId)),
+            ScoreKind.InvestigationNote, n => n.Text.Length, [nameof(InvestigationNote.Text)]);
+        await Written(db.InvestigationPeople.Where(p => investigations.Contains(p.InvestigationId)),
+            ScoreKind.InvestigationPerson, p => (p.Note ?? "").Length, [nameof(InvestigationPerson.Note)]);
+        await Created(db.InvestigationCharges.Where(c => investigations.Contains(c.InvestigationId)), ScoreKind.Charge, _ => 0);
+
+        async Task Photos<T>(IQueryable<T> set, Expression<Func<T, string>> record) where T : class, IAuditable
+        {
+            var q = set.Where(x => x.CreatedById != null && (since == null || x.CreatedAt >= since));
+            if (agentId is not null)
+            {
+                q = q.Where(x => x.CreatedById == agentId);
+            }
+            // capped per record
+            foreach (var g in (await q.Select(PhotoRowOf(record)).ToListAsync(ct))
+                .GroupBy(r => (Agent: r.AgentId.ToLowerInvariant(), Record: r.RecordId.ToLowerInvariant())))
+            {
+                var agent = g.First().AgentId;
+                for (var i = 0; i < Math.Min(g.Count(), ScoringRules.PhotosPerRecord); i++)
+                {
+                    Credit(agent, ScoreKind.Photo, 0);
+                }
+            }
+        }
+
+        await Photos(db.PersonPhotos.Where(p => db.People.Any(x => x.Id == p.PersonId)), p => p.PersonId);
+        await Photos(db.FactionPhotos.Where(p => db.Factions.Any(x => x.Id == p.FactionId)), p => p.FactionId);
+        await Photos(db.PersonGroupPhotos.Where(p => db.PersonGroups.Any(x => x.Id == p.PersonGroupId)), p => p.PersonGroupId);
+        await Photos(db.PartyPhotos.Where(p => db.Parties.Any(x => x.Id == p.PartyId)), p => p.PartyId);
+        await Photos(db.DrugRoutePhotos.Where(p => db.DrugRoutes.Any(x => x.Id == p.DrugRouteId)), p => p.DrugRouteId);
+        await Photos(db.InvestigationEvidencePhotos.Where(p => db.InvestigationEvidence
+            .Any(x => x.Id == p.EvidenceId && investigations.Contains(x.InvestigationId))), p => p.EvidenceId);
+
         // skip colleague links
         await Created(db.Links.Where(l => !l.Automatic), ScoreKind.Link, _ => 0);
         await Created(db.FactionMembers, ScoreKind.Membership, _ => 0);
@@ -280,6 +434,148 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         }
 
         return acc;
+    }
+
+    /// <summary>Characters each edit added, read once per audit row.</summary>
+    private async Task<Dictionary<long, int>> EditGrowthAsync(
+        AppDbContext db, IEnumerable<long> auditIds, string[] fields, CancellationToken ct)
+    {
+        var growth = new Dictionary<long, int>();
+        var missing = new List<long>();
+        foreach (var id in auditIds.Distinct())
+        {
+            if (cache.TryGetValue(EditCacheKey + id, out int known))
+            {
+                growth[id] = known;
+            }
+            else
+            {
+                missing.Add(id);
+            }
+        }
+        foreach (var chunk in missing.Chunk(EditBatch))
+        {
+            foreach (var row in await db.AuditLogs.Where(a => chunk.Contains(a.Id))
+                .Select(a => new { a.Id, a.ChangesJson }).ToListAsync(ct))
+            {
+                var value = Growth(row.ChangesJson, fields);
+                cache.Set(EditCacheKey + row.Id, value);
+                growth[row.Id] = value;
+            }
+        }
+        return growth;
+    }
+
+    // ChangesJson is {"Field":[old,new]}
+    private static int Growth(string? changesJson, string[] fields)
+    {
+        if (string.IsNullOrEmpty(changesJson))
+        {
+            return 0;
+        }
+        try
+        {
+            using var doc = JsonDocument.Parse(changesJson);
+            var total = 0;
+            foreach (var field in fields)
+            {
+                if (doc.RootElement.TryGetProperty(field, out var el) && el.ValueKind == JsonValueKind.Array
+                    && el.GetArrayLength() >= 2)
+                {
+                    total += TextLength(el[1]) - TextLength(el[0]);
+                }
+            }
+            return total;
+        }
+        catch (JsonException)
+        {
+            return 0; /* malformed change payload */
+        }
+    }
+
+    private static int TextLength(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            return 0;
+        }
+        var text = value.GetString() ?? "";
+        return text.Contains(EmbeddedImage, StringComparison.Ordinal) ? 0 : text.Length;
+    }
+
+    private static Expression<Func<AuditLog, bool>> TouchesAny(string[] fields)
+    {
+        var a = Expression.Parameter(typeof(AuditLog), "a");
+        var json = Expression.Property(a, nameof(AuditLog.ChangesJson));
+        var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+        var body = fields
+            .Select(f => (Expression)Expression.Call(json, contains, Expression.Constant($"\"{f}\"")))
+            .Aggregate(Expression.OrElse);
+        return Expression.Lambda<Func<AuditLog, bool>>(body, a);
+    }
+
+    private static Expression<Func<T, string>> RecordId<T>()
+    {
+        var x = Expression.Parameter(typeof(T), "x");
+        return Expression.Lambda<Func<T, string>>(Expression.Property(x, "Id"), x);
+    }
+
+    private static Expression<Func<T, bool>> InSet<T>(IQueryable<string> first, IQueryable<string> second)
+    {
+        var x = Expression.Parameter(typeof(T), "x");
+        var id = Expression.Property(x, "Id");
+        var contains = typeof(Queryable).GetMethods()
+            .Single(m => m.Name == nameof(Queryable.Contains) && m.GetParameters().Length == 2)
+            .MakeGenericMethod(typeof(string));
+        var body = Expression.OrElse(
+            Expression.Call(contains, first.Expression, id),
+            Expression.Call(contains, second.Expression, id));
+        return Expression.Lambda<Func<T, bool>>(body, x);
+    }
+
+    private static Expression<Func<T, RecordRow>> RecordRowOf<T>(Expression<Func<T, int>> chars) where T : class, IAuditable
+    {
+        var item = chars.Parameters[0];
+        var body = Expression.MemberInit(Expression.New(typeof(RecordRow)),
+            Expression.Bind(typeof(RecordRow).GetProperty(nameof(RecordRow.Id))!, Expression.Property(item, "Id")),
+            Expression.Bind(typeof(RecordRow).GetProperty(nameof(RecordRow.AgentId))!,
+                Expression.Property(item, nameof(IAuditable.CreatedById))),
+            Expression.Bind(typeof(RecordRow).GetProperty(nameof(RecordRow.CreatedAt))!,
+                Expression.Property(item, nameof(IAuditable.CreatedAt))),
+            Expression.Bind(typeof(RecordRow).GetProperty(nameof(RecordRow.Chars))!, chars.Body));
+        return Expression.Lambda<Func<T, RecordRow>>(body, item);
+    }
+
+    private sealed class RecordRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string AgentId { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+        public int Chars { get; set; }
+    }
+
+    private static Expression<Func<T, PhotoRow>> PhotoRowOf<T>(Expression<Func<T, string>> record) where T : class, IAuditable
+    {
+        var item = record.Parameters[0];
+        var body = Expression.MemberInit(Expression.New(typeof(PhotoRow)),
+            Expression.Bind(typeof(PhotoRow).GetProperty(nameof(PhotoRow.AgentId))!,
+                Expression.Property(item, nameof(IAuditable.CreatedById))),
+            Expression.Bind(typeof(PhotoRow).GetProperty(nameof(PhotoRow.RecordId))!, record.Body));
+        return Expression.Lambda<Func<T, PhotoRow>>(body, item);
+    }
+
+    private sealed class PhotoRow
+    {
+        public string AgentId { get; set; } = string.Empty;
+        public string RecordId { get; set; } = string.Empty;
+    }
+
+    private sealed class EditRow
+    {
+        public long Id { get; set; }
+        public string RecordId { get; set; } = string.Empty;
+        public string AgentId { get; set; } = string.Empty;
+        public DateTime Timestamp { get; set; }
     }
 
     private static Expression<Func<T, ScoreRow>> CreatorRow<T>(Expression<Func<T, int>> chars) where T : class, IAuditable
@@ -356,9 +652,15 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
             TextPoints += text;
         }
 
+        public void AddText(int text)
+        {
+            Points += text;
+            TextPoints += text;
+        }
+
         public AgentStats ToStats(int badges) => new(
             this[ScoreColumn.Records], this[ScoreColumn.Reports], this[ScoreColumn.Operations], this[ScoreColumn.Docs],
             this[ScoreColumn.Links], this[ScoreColumn.Classifications], this[ScoreColumn.Observations],
-            this[ScoreColumn.SolvedCases], Points, TextPoints, badges);
+            this[ScoreColumn.SolvedCases], this[ScoreColumn.Photos], Points, TextPoints, badges);
     }
 }

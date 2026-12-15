@@ -994,9 +994,9 @@ public static class ChangelogContent
                 + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
             Fix("3.1.74-tabellenmenue-deutsch", "Das Menü für Zeilen und Spalten im Texteditor und das Fenster für "
                 + "eine eigene Größe sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
-            Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
-                + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
-                + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
+            Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: Operationen und Ermittlungen samt Vernehmungen "
+                + "zählen am meisten, lange Texte und Fotos bringen mehr, Ergänzungen an fremden Berichten zählen für dich, "
+                + "und ein eingetragenes Fraktionsmitglied bringt nur noch einen Punkt.", "Personal"),
         ]),
     ];
 }
