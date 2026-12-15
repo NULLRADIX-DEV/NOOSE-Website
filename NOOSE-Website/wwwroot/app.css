@@ -2171,32 +2171,75 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     .noose-nav-rail { flex-basis: 56px; }
 }
 
-/* Desktop: the classic drawer rests at rail width and the entry panel expands over the content on hover.
-   (hover: hover) excludes touch devices, which could never collapse it again. */
-@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+/* Classic drawer on desktop: the panel slides out from behind the rail, hover only so touch keeps the old drawer */
+@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {
     /* content clears the icon rail only; overriding the rule beats the container's inline width var */
     .mud-drawer-open-responsive-md-left:has(.noose-drawer--klassisch) .mud-main-content { margin-left: 64px; }
 
     /* 0-3-0 to beat .mud-drawer.mud-drawer-responsive.mud-drawer-pos-left */
     .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch {
         width: 64px;
-        transition: width 225ms cubic-bezier(0, 0, 0.2, 1),
-                    box-shadow 225ms cubic-bezier(0, 0, 0.2, 1);
+        overflow: visible;
     }
 
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover {
-        width: 300px;
+    .noose-drawer--klassisch .noose-nav-klassisch { position: relative; }
+
+    .noose-drawer--klassisch .noose-nav-rail { z-index: 2; }
+
+    /* fixed width, or flex would squeeze the entries to zero */
+    .noose-drawer--klassisch .noose-nav-panel {
+        flex: 0 0 236px;
+        z-index: 1;
+        background-color: var(--mud-palette-drawer-background);
+        transform: translateX(-236px);
+        opacity: 0;
+        visibility: hidden;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve),
+                    visibility 0s linear var(--noose-dauer);
+    }
+
+    /* own layer, the scrolling panel would clip it */
+    .noose-drawer--klassisch .noose-nav-klassisch::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 64px;
+        width: 236px;
+        z-index: 0;
+        pointer-events: none;
         box-shadow: var(--mud-elevation-8);
+        transform: translateX(-236px);
+        opacity: 0;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
     }
 
     /* keyboard focus only, and in its own rule: :focus-within would also match the link the mouse just clicked */
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) {
-        width: 300px;
-        box-shadow: var(--mud-elevation-8);
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
     }
 
-    /* fixed width, or flex would squeeze the entries to zero during the animation */
-    .noose-drawer--klassisch .noose-nav-panel { flex: 0 0 236px; }
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 /* Group overview tiles: the whole tile is a link */

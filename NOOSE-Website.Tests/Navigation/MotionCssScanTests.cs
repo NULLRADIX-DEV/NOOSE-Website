@@ -30,9 +30,7 @@ public sealed class MotionCssScanTests
         new("BarChartRace.razor", "width", "", "Task 4"),
         new("RatioMeter.razor", "width", "", "Task 4"),
         new("OrgChartPanel.razor.css", "box-shadow", "", "Task 4"),
-        new("app.css", "width", "225ms", "Task 3"),
         new("app.css", "width", ".2s", "Task 4"),
-        new("app.css", "box-shadow", "225ms", "Task 3"),
         new("app.css", "box-shadow", "box-shadow .15s", "Task 4"),
     ];
 
@@ -251,6 +249,47 @@ public sealed class MotionCssScanTests
         }
 
         Assert.Empty(offenders);
+    }
+
+    /// <summary>Rules of app.css whose selector touches the classic drawer, comments removed.</summary>
+    private static List<(string Selector, string Body)> ClassicDrawerRules()
+        => Regex.Matches(StripCssComments(AppCssText()), @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Select(m => (Selector: Regex.Replace(m.Groups["sel"].Value, @"\s+", " ").Trim(), Body: m.Groups["body"].Value))
+            .Where(r => r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
+                        || r.Selector.Contains("noose-nav-klassisch", StringComparison.Ordinal)
+                        || r.Selector.Contains("noose-nav-panel", StringComparison.Ordinal))
+            .ToList();
+
+    private static IEnumerable<string> TransitionProperties(string body)
+        => Regex.Matches(body, @"(?<![\w-])transition\s*:\s*(?<v>[^;]+)")
+            .SelectMany(m => Split(Regex.Replace(m.Groups["v"].Value, @"\s+", " ").Trim(), ',').Select(part => Split(part, ' ')[0]));
+
+    [Fact]
+    public void Classic_drawer_never_transitions_width()
+    {
+        var rules = ClassicDrawerRules();
+        Assert.NotEmpty(rules);
+
+        var offenders = rules.Where(r => TransitionProperties(r.Body).Any(p => p is "width" or "all"))
+            .Select(r => r.Selector).ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Classic_drawer_shadow_is_an_opacity_layer()
+    {
+        var rules = ClassicDrawerRules();
+
+        Assert.Empty(rules.Where(r => TransitionProperties(r.Body).Contains("box-shadow")).Select(r => r.Selector));
+
+        var layers = rules.Where(r => r.Selector.EndsWith("::after", StringComparison.Ordinal)
+                                      && r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)).ToList();
+        Assert.Contains(layers, r => TransitionProperties(r.Body).Contains("opacity"));
+        Assert.Contains(layers, r => r.Body.Contains("var(--mud-elevation-8)", StringComparison.Ordinal));
+        Assert.DoesNotContain(rules, r => r.Selector.Contains(":hover", StringComparison.Ordinal)
+                                          && r.Body.Contains("box-shadow", StringComparison.Ordinal)
+                                          && !r.Selector.Contains("::after", StringComparison.Ordinal));
     }
 
     [Fact]
