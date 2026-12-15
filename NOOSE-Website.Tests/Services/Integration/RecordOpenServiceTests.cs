@@ -75,11 +75,18 @@ public sealed class RecordOpenServiceTests : IDisposable
             _ => ("p-missing", Leader),
         };
 
-        var result = await NewRealService(Falke).OpenAsync("Person", id, scope, _ => Task.FromResult<Head?>(null));
+        using (var seedDb = _ctx.NewContext())
+        {
+            seedDb.AccessLogs.Add(new AccessLog { Timestamp = DateTime.UtcNow.AddDays(-3), AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = id });
+            seedDb.SaveChanges();
+        }
+
+        var result = await NewRealService(Falke).OpenAsync("Person", id, scope, LoadHead);
 
         Assert.Null(result.Head);
+        Assert.Null(result.PreviousVisit);
         using var check = _ctx.NewContext();
-        Assert.Empty(await check.AccessLogs.ToListAsync());
+        Assert.Single(await check.AccessLogs.ToListAsync());
     }
 
     [Fact]

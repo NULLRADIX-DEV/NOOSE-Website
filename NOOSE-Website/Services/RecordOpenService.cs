@@ -17,7 +17,9 @@ public sealed class RecordOpenService(
         var previous = Gated(() => accessLog.PreviousVisitAsync(entityType, entityId, cancellationToken), cancellationToken);
         var log = Gated(() => LogIfVisibleAsync(entityType, entityId, scope, cancellationToken), cancellationToken);
         await Task.WhenAll(head, previous, log);
-        return new RecordOpenResult<THead>(await head, await previous);
+        return await log
+            ? new RecordOpenResult<THead>(await head, await previous)
+            : new RecordOpenResult<THead>(null, null);
     }
 
     private async Task<T> Gated<T>(Func<Task<T>> step, CancellationToken cancellationToken)
