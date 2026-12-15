@@ -1,9 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using System.Data.Common;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Data;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Services;
@@ -12,7 +16,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>The configuration is cached for five minutes, so every write has to retire it and none may bypass the service.</summary>
+/// <summary>The cached configuration is retired by every write.</summary>
 public sealed class SystemSettingCacheTests : IDisposable
 {
     private static readonly string[] ConfigurationKeys =
@@ -70,6 +74,47 @@ public sealed class SystemSettingCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task A_load_that_straddles_a_save_is_not_served_afterwards()
+    {
+        using var ctx = new SqliteTestContext();
+        var gate = new HoldAfterFirstRead();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ctx.Connection).AddInterceptors(gate).Options;
+        var env = Substitute.For<IWebHostEnvironment>();
+        env.ContentRootPath.Returns(Path.GetTempPath());
+        var svc = new SystemSettingService(new TestDbContextFactory(options), new MemoryCache(new MemoryCacheOptions()), env,
+            Options.Create(new FileUploadOptions()));
+
+        // save mid-load
+        var slow = svc.GetAsync();
+        await gate.Reached.Task;
+        await svc.SaveAsync(Input("Neu"), Admin());
+        gate.Release.SetResult();
+        await slow;
+
+        Assert.Equal("Neu", (await svc.GetAsync()).BannerText);
+    }
+
+    /// <summary>Parks the first query after it has read, until released.</summary>
+    private sealed class HoldAfterFirstRead : DbCommandInterceptor
+    {
+        private int _seen;
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+            CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _seen) == 1)
+            {
+                Reached.SetResult();
+                await Release.Task;
+            }
+            return result;
+        }
+    }
+
+    [Fact]
     public async Task Logo_set_and_remove_retire_the_cache()
     {
         using var ctx = new SqliteTestContext();
@@ -98,8 +143,7 @@ public sealed class SystemSettingCacheTests : IDisposable
         var sep = Path.DirectorySeparatorChar;
         var offenders = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{sep}bin{sep}") && !f.Contains($"{sep}obj{sep}") && !f.Contains($"{sep}Migrations{sep}"))
-            .Where(f => Path.GetFileName(f) != "SystemSettingService.cs"
-                && !Path.GetFileName(f).StartsWith("DemoDataService", StringComparison.Ordinal))
+            .Where(f => Path.GetFileName(f) != "SystemSettingService.cs")
             .Select(f => (File: f, Text: File.ReadAllText(f)))
             .Where(x => rowAccess.IsMatch(x.Text) && keyPattern.IsMatch(x.Text))
             .Select(x => Path.GetRelativePath(root, x.File))

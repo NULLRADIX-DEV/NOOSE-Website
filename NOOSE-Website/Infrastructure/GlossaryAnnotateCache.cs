@@ -10,7 +10,7 @@ namespace NOOSE_Website.Infrastructure;
 public sealed class GlossaryAnnotateCache : IDisposable
 {
     public const int MaxEntries = 2000;
-    public const int MaxLength = 64 * 1024;
+    public const int MaxLength = 32 * 1024;
 
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 

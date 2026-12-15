@@ -4,7 +4,7 @@ using NOOSE_Website.Services.Handbook;
 
 namespace NOOSE_Website.Tests.Services.Handbook;
 
-/// <summary>The glossary pass is remembered per text and generation, and must equal the uncached pass.</summary>
+/// <summary>The cached glossary pass equals the uncached one.</summary>
 public sealed class GlossaryAnnotateCacheTests
 {
     private static GlossaryTermView Term(string id, string term, string definition, string? synonyms = null)

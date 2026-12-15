@@ -22,6 +22,15 @@ public partial class SystemSettingService(
     private const string CacheKey = "SystemKonfiguration";
     public static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
+    // invalidation counter
+    private static long _version;
+
+    private void Invalidate()
+    {
+        Interlocked.Increment(ref _version);
+        cache.Remove(CacheKey);
+    }
+
     // served via endpoint
     private string LogoBasePath => Path.Combine(env.ContentRootPath, "App_Data", "uploads", "system");
 
@@ -35,6 +44,8 @@ public partial class SystemSettingService(
             return configuration;
         }
 
+        // version before load
+        var version = Volatile.Read(ref _version);
         try
         {
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -69,7 +80,10 @@ public partial class SystemSettingService(
             return Default();
         }
 
-        cache.Set(CacheKey, configuration, CacheDuration);
+        if (version == Volatile.Read(ref _version))
+        {
+            cache.Set(CacheKey, configuration, CacheDuration);
+        }
         return configuration;
     }
 
@@ -117,7 +131,7 @@ public partial class SystemSettingService(
         await SetAsync(db, SystemSettingKeys.InlineEditing, InlineEditingRules.Parse(input.InlineEditing.ToString()).ToString(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
-        cache.Remove(CacheKey);
+        Invalidate();
     }
 
     public async Task LogoSetAsync(Stream content, string originalName, string contentType, long sizeBytes, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -155,7 +169,7 @@ public partial class SystemSettingService(
         await db.SaveChangesAsync(cancellationToken);
 
         AlteLogoFileDelete(altes);
-        cache.Remove(CacheKey);
+        Invalidate();
     }
 
     public async Task LogoRemoveAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -169,7 +183,7 @@ public partial class SystemSettingService(
         await db.SaveChangesAsync(cancellationToken);
 
         AlteLogoFileDelete(altes);
-        cache.Remove(CacheKey);
+        Invalidate();
     }
 
     public async Task<(Stream Content, string ContentType)?> LogoOpenAsync(CancellationToken cancellationToken = default)
