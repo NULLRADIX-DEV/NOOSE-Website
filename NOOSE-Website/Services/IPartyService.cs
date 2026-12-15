@@ -3,6 +3,8 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Parties;
 
 namespace NOOSE_Website.Services;
@@ -12,6 +14,13 @@ public interface IPartyService
 {
     Task<List<Party>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the party list, filtered and sorted in the database.</summary>
+    Task<ListPage<PartyListRow>> GetPageAsync(PartyListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered party list in page order.</summary>
+    Task<IReadOnlyList<PartyListRow>> GetExportAsync(PartyListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<Party?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Party>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Party>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);

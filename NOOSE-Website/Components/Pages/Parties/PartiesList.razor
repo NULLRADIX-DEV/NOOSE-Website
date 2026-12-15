@@ -1,8 +1,10 @@
 @page "/parteien"
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IPartyService PartyService
-@inject IRecencyService Recency
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Parteien · FIB</PageTitle>
 
@@ -10,13 +12,13 @@
 <PageHeader Icon="@Icons.Material.Filled.AccountBalance" Title="Parteien" ShowHelp="false"
             Subtitle="Politische Organisationen mit Leitung, Mitgliedern, Einstufung und zugeteilten Special Agents.">
     <MoreActions>
-        <ListExportButton T="PartyRow" RecordType="@nameof(Party)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=parteien" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="PartyRow" RecordType="@nameof(Party)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=parteien">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -34,13 +36,11 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else
-{
-    <MudDataGrid @ref="_grid" T="PartyRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
+    <MudDataGrid @ref="_grid" T="PartyListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>
-            <MudTextField @bind-Value="_search" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
             @* a single filter needs no "Filter (n)" fold: on phones it takes its own row under the search *@
@@ -55,7 +55,7 @@ else
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <TemplateColumn Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")" SortBy="x => x.Name">
+            <PropertyColumn Property="x => x.Name" Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")">
                 <CellTemplate>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                         @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
@@ -67,7 +67,7 @@ else
                         {
                             <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Small" />
                         }
-                        @* real link: enables middle/ctrl-click and keyboard access *@
+                        @* Real link so middle/ctrl-click opens in new tab and stays keyboard-reachable *@
                         <MudLink Href="@($"/parteien/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Name</MudLink>
                         @if (context.Item.IsArchived)
                         {
@@ -75,57 +75,73 @@ else
                         }
                     </MudStack>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.MemberCount" Title="Mitglieder" HeaderClass="@Col("mitglieder")" CellClass="@Col("mitglieder")" />
-            <TemplateColumn Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")" SortBy="x => x.Classification">
+            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
                 <CellTemplate>
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")" SortBy="x => x.IsClassified">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
                     @if (context.Item.IsClassified)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")" SortBy="x => x.Level">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
                 <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.RefreshedUtc" />
+                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference" />
                 </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Refreshed" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")" Format="dd.MM.yyyy HH:mm" />
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
+                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+            </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Large" />
-                <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                    <Authorized>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Partei freigegeben.</MudText>
-                    </Authorized>
-                    <NotAuthorized>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Parteien – lege die erste an.</MudText>
-                    </NotAuthorized>
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                    <MudButton Href="/parteien/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Partei</MudButton>
-                </AuthorizeView>
-            </MudStack>
+            @if (_loadedOnce)
+            {
+                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
+                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Large" />
+                    <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
+                        <Authorized>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Partei freigegeben.</MudText>
+                        </Authorized>
+                        <NotAuthorized>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Parteien – lege die erste an.</MudText>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                        <MudButton Href="/parteien/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Partei</MudButton>
+                    </AuthorizeView>
+                </MudStack>
+            }
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="PartyRow" />
+            <MudDataGridPager Class="noose-pager-handy" T="PartyListRow" />
         </PagerContent>
     </MudDataGrid>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private MudDataGrid<PartyRow>? _grid;
+    private MudDataGrid<PartyListRow>? _grid;
+
+    // property names
+    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    {
+        [nameof(PartyListRow.CaseNumber)] = "aktenzeichen",
+        [nameof(PartyListRow.Name)] = "name",
+        [nameof(PartyListRow.MemberCount)] = "mitglieder",
+        [nameof(PartyListRow.Classification)] = "einstufung",
+        [nameof(PartyListRow.IsClassified)] = "verschluss",
+        [nameof(PartyListRow.Level)] = "aktualitaet",
+        [nameof(PartyListRow.Reference)] = "zuletzt",
+    };
 
     /// <summary>The CSV export's columns: the grid's own, minus the image.</summary>
-    private static readonly IReadOnlyList<ExportColumn<PartyRow>> ExportColumns =
+    private static readonly IReadOnlyList<ExportColumn<PartyListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
         new("Name", r => r.Name),
@@ -134,14 +150,14 @@ else
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
         new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
-        new("Zuletzt", r => ExportText.Stamp(r.Refreshed)),
+        new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
     /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"), ("einstufung", "Einstufung"),
-        ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"),
+        ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
     ];
 
     /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
@@ -153,80 +169,110 @@ else
     // below 600px only; from 600px up every column shows, as before
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
 
+
     private bool _load = true;
+    private bool _loadedOnce;
+    private int _loadGeneration;
+    private IReadOnlyList<ListSort> _sorts = [];
     private ArchiveFilter _archive = ArchiveFilter.Active;
     private string _search = string.Empty;
-    private List<PartyRow> _rows = new();
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override void OnInitialized()
+    {
+        // restore from URL
+        var query = new Uri(Nav.Uri).Query;
+        _search = QueryState.Read(query, "q") ?? string.Empty;
+        _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
+    }
 
-    // the archive filter is server-side, so switching it reloads rather than filtering in place
-    private async Task LoadAsync()
+    private PartyListQuery BuildQuery(GridState<PartyListRow>? state)
+    {
+        var request = state is null
+            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            : GridRequest.From(state, _search, SortKeys);
+        return new PartyListQuery(request, _archive);
+    }
+
+    private async Task<GridData<PartyListRow>> LoadPageAsync(GridState<PartyListRow> state, CancellationToken ct)
+    {
+        var generation = ++_loadGeneration;
+        _load = true;
+        var query = BuildQuery(state);
+        _sorts = query.Request.Sorts;
+        await RedrawAsync();
+        try
+        {
+            var user = (await AuthStateTask).User;
+            var page = await PartyService.GetPageAsync(query, ViewerScope.From(user), ct);
+            return new GridData<PartyListRow> { Items = page.Items, TotalItems = page.Total };
+        }
+        finally
+        {
+            if (generation == _loadGeneration)
+            {
+                _load = false;
+                _loadedOnce = true;
+                await RedrawAsync();
+            }
+        }
+    }
+
+    // no event callback
+    private async Task RedrawAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            /* ignore */
+        }
+    }
+
+    private async Task<IEnumerable<PartyListRow>> ExportRowsAsync()
     {
         var user = (await AuthStateTask).User;
-        var mayClassifiedRead = user.MayClassifiedRead();
-        var isPartner = user.IsPartner();
-        var parties = await PartyService.GetListAsync(ViewerScope.From(user), _archive);
-        var settings = await Recency.GetSettingsAsync(nameof(Party));
-        var now = DateTime.UtcNow;
-        _rows = parties.Select(p =>
-        {
-            var referenceUtc = p.ModifiedAt ?? p.CreatedAt;
-            return new PartyRow
-            {
-                Id = p.Id,
-                CaseNumber = p.CaseNumber,
-                Name = p.Name,
-                // count only members with a visible record, matching the detail view
-                // partners: hide member count
-                MemberCount = isPartner ? 0 : p.Members.Count(m => m.Person is not null && (mayClassifiedRead || !m.Person.IsClassified)),
-                TitleImagePhotoId = RecordAvatar.ProfileId(p.Photos),
-                Classification = p.Classification,
-                IsClassified = p.IsClassified,
-                SecrecyLevel = p.SecrecyLevel,
-                RefreshedUtc = referenceUtc,
-                Refreshed = referenceUtc.ToLocalTime(),
-                IsArchived = p.IsArchived,
-                Level = RecencyAssessment.For(settings.AgingDisabled, p.AgingDisabled, p.IsArchived,
-                    settings.WarningDays, settings.StaleDays, referenceUtc, now),
-            };
-        }).ToList();
-        _load = false;
+        return await PartyService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    private bool Filter(PartyRow z)
+    // first page
+    private async Task ReloadAsync()
     {
-        if (string.IsNullOrWhiteSpace(_search))
+        if (_grid is null)
         {
-            return true;
+            return;
         }
-        var s = _search.Trim();
-        return z.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase);
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+            return;
+        }
+        await _grid.ReloadServerData();
     }
 
-    private void Open(PartyRow z) => Nav.NavigateTo($"/parteien/{z.Id}");
+    private Task SearchChangedAsync(string value)
+    {
+        _search = value ?? string.Empty;
+        return ChangedAsync();
+    }
 
-    private async Task ArchiveSelectedAsync(ArchiveFilter value)
+
+    private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
-        _load = true;
-        await LoadAsync();
+        return ChangedAsync();
     }
 
-    private sealed class PartyRow
+    private async Task ChangedAsync()
     {
-        public string Id { get; set; } = string.Empty;
-        public string CaseNumber { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public int MemberCount { get; set; }
-        public string? TitleImagePhotoId { get; set; }
-        public Classification Classification { get; set; }
-        public bool IsClassified { get; set; }
-        public DocumentClassification SecrecyLevel { get; set; }
-        public DateTime RefreshedUtc { get; set; }
-        public DateTime Refreshed { get; set; }
-        public RecencyLevel Level { get; set; }
-        public bool IsArchived { get; set; }
+        await QueryState.WriteAsync(JS, Nav,
+        [
+            ("q", _search),
+            ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
+        ]);
+        await ReloadAsync();
     }
+
+    private void Open(PartyListRow z) => Nav.NavigateTo($"/parteien/{z.Id}");
 }

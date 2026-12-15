@@ -663,12 +663,12 @@ public sealed class CriticalChangeTests
 
     private static PersonGroupService Groups(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>());
 
     private static PartyService Parties(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPartyPhotoStorageService>());
+            Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>());
 
     private static CaseService Cases(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());

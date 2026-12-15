@@ -1492,6 +1492,85 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Group_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "name", "kategorie", "mitglieder", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality);
+                var ordered = PersonGroupService.ListQuery(_db, q, scope, cutoffs);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = PersonGroupService.Project(_db, page, scope).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Party_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "name", "mitglieder", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active);
+                var ordered = PartyService.ListQuery(_db, q, scope, cutoffs);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = PartyService.Project(_db, page, scope).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void Faction_list_page_translates()
     {
         var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);

@@ -3,6 +3,8 @@ using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Groups;
 
 namespace NOOSE_Website.Services;
@@ -12,6 +14,13 @@ public interface IPersonGroupService
 {
     Task<List<PersonGroup>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the group list, filtered and sorted in the database.</summary>
+    Task<ListPage<GroupListRow>> GetPageAsync(GroupListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered group list in page order.</summary>
+    Task<IReadOnlyList<GroupListRow>> GetExportAsync(GroupListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<PersonGroup?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<PersonGroup>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<PersonGroup>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
