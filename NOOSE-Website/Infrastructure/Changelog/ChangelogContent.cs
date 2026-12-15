@@ -992,6 +992,8 @@ public static class ChangelogContent
                 + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
             Besser("3.1.73-ermittlung-ohne-taskforce", "Ermittlungen lassen sich auch ohne Taskforce anlegen. Eine "
                 + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
+            Fix("3.1.74-tabellenmenue-deutsch", "Das Menü für Zeilen und Spalten im Texteditor und das Fenster für "
+                + "eine eigene Größe sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
         ]),
     ];
 }
