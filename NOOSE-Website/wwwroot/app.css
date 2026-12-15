@@ -2171,7 +2171,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     .noose-nav-rail { flex-basis: 56px; }
 }
 
-/* Classic drawer on desktop: the panel slides out from behind the rail, hover only so touch keeps the old drawer */
+/* classic drawer slide */
 @media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {
     /* content clears the icon rail only; overriding the rule beats the container's inline width var */
     .mud-drawer-open-responsive-md-left:has(.noose-drawer--klassisch) .mud-main-content { margin-left: 64px; }
@@ -2186,7 +2186,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
     .noose-drawer--klassisch .noose-nav-rail { z-index: 2; }
 
-    /* fixed width, or flex would squeeze the entries to zero */
+    /* keeps entry width */
     .noose-drawer--klassisch .noose-nav-panel {
         flex: 0 0 236px;
         z-index: 1;
@@ -2535,13 +2535,29 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-law-book-card > .mud-paper {
-    transition: box-shadow .15s ease, transform .15s ease;
+    position: relative;
+    transition: transform var(--noose-dauer) var(--noose-kurve);
+}
+
+.noose-law-book-card > .mud-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 1px var(--mud-palette-primary);
+    opacity: 0;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 .noose-law-book-card:hover > .mud-paper,
 .noose-law-book-card:focus-visible > .mud-paper {
-    box-shadow: 0 0 0 1px var(--mud-palette-primary);
     transform: translateY(-1px);
+}
+
+.noose-law-book-card:hover > .mud-paper::after,
+.noose-law-book-card:focus-visible > .mud-paper::after {
+    opacity: 1;
 }
 
 /* ---- Decorations: plaque and landscape certificate; the certificate keeps its colours in print ---- */
@@ -4489,7 +4505,7 @@ button.noose-zeile {
         display: block;
         height: 100%;
         background: var(--mud-palette-primary-lighten);
-        transition: width .2s ease;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
     }
 
 /* === Bewegung === */

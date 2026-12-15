@@ -28,7 +28,7 @@ else
                     <MudText Typo="Typo.body2">@(e.Classified ? "🔒 " : "")@e.Name</MudText>
                 </div>
                 <div style="flex:1;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden;height:20px;">
-                    <div style="@($"width:{pct}%;height:100%;background:{Colour(e.Score)};transition:width .8s ease;")"></div>
+                    <div style="@($"width:100%;height:100%;background:{Colour(e.Score)};{ProgressStyle.ScaleX(pct)};transition:transform .8s ease;")"></div>
                 </div>
                 <div style="width:2.5rem;flex:none;text-align:right;"><b>@e.Score</b></div>
             </div>

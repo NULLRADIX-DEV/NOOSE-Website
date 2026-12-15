@@ -27,18 +27,12 @@ public sealed class MotionCssScanTests
     [
         new("ReconnectModal.razor.css", "display", "", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "overlay", "", "Reconnect dialog"),
-        new("BarChartRace.razor", "width", "", "Task 4"),
-        new("RatioMeter.razor", "width", "", "Task 4"),
-        new("OrgChartPanel.razor.css", "box-shadow", "", "Task 4"),
-        new("app.css", "width", ".2s", "Task 4"),
-        new("app.css", "box-shadow", "box-shadow .15s", "Task 4"),
     ];
 
     private static readonly (string File, string Reason)[] DurationWaivers =
     [
         ("ReconnectModal.razor.css", "Reconnect dialog"),
-        ("BarChartRace.razor", "Task 4"),
-        ("RatioMeter.razor", "Task 4"),
+        ("BarChartRace.razor", "Chart race"),
         ("TestQuestionnaire.razor", "Restzeit pulse"),
     ];
 
@@ -352,6 +346,16 @@ public sealed class MotionCssScanTests
         var offenders = Items("transition")
             .Where(i => i.File.EndsWith(".css", StringComparison.Ordinal) && i.Tokens[0] is "box-shadow" or "width" && !Waived(i, i.Tokens[0]))
             .Select(Describe);
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void No_razor_still_animates_width()
+    {
+        var offenders = Files("*.razor")
+            .Where(p => Regex.IsMatch(StripRazorComments(File.ReadAllText(p)), @"transition\s*:\s*width\b"))
+            .Select(Path.GetFileName);
 
         Assert.Empty(offenders);
     }
