@@ -258,7 +258,11 @@ else
         try
         {
             var outcome = await Save(_expected, value);
-            if (outcome.Saved)
+            if (outcome.Cancelled)
+            {
+                Cancel();
+            }
+            else if (outcome.Saved)
             {
                 _editing = false;
                 _conflict = false;
