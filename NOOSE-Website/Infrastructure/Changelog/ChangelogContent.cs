@@ -1018,6 +1018,8 @@ public static class ChangelogContent
             Fix("3.1.83-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
                 + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
                 + "Eingaben bleiben stehen.", "Bedienung"),
+            Besser("3.1.84-stationsfotos-loeschen", "Fotos einer Station auf der Drogenroute lassen sich direkt an der "
+                + "Station löschen, ohne sie erst in der Galerie zu suchen.", "Akten"),
         ]),
     ];
 }
