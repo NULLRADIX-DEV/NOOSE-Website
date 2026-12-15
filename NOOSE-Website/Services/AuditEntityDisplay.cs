@@ -372,7 +372,8 @@ public static class AuditEntityDisplay
                 // the board threshold and the attendance thresholds sit in the system panel as well
                 or SystemSettingKeys.WantedBoardMinHazard
                 or SystemSettingKeys.MeetingWindowSize or SystemSettingKeys.MeetingAnomalyYellow
-                or SystemSettingKeys.MeetingAnomalyRed => "/einstellungen?tab=system",
+                or SystemSettingKeys.MeetingAnomalyRed
+                or SystemSettingKeys.InlineEditing => "/einstellungen?tab=system",
             SystemSettingKeys.EmergencyAlarmDurationMinutes => "/einstellungen?tab=einsatzalarm",
             SystemSettingKeys.DiscordEnabled or SystemSettingKeys.SiteBaseUrl
                 or SystemSettingKeys.DiscordIncludeHeadline or SystemSettingKeys.DiscordThreatBoardThreshold

@@ -16,6 +16,9 @@ public static class SystemSettingKeys
     public const string LogoContentType = "LogoContentType";
     public const string DemoModeActive = "DemoModusAktiv";
 
+    /// <summary>Who sees in-place editing on records; stored as the mode name, missing means off.</summary>
+    public const string InlineEditing = "InlineBearbeiten";
+
     /// <summary>Min hazard level for auto-listing a person on the wanted board; manual entries always show.</summary>
     public const string WantedBoardMinHazard = "FahndungMinGefahrenstufe";
 
@@ -201,7 +204,8 @@ public sealed record SystemConfiguration(
     HazardLevel WantedBoardMinHazard,
     int MeetingWindowSize,
     int MeetingAnomalyYellow,
-    int MeetingAnomalyRed)
+    int MeetingAnomalyRed,
+    InlineEditingMode InlineEditing = InlineEditingMode.Aus)
 {
     public bool HasLogo => !string.IsNullOrWhiteSpace(LogoFileName);
 }
@@ -221,6 +225,7 @@ public class SystemConfigurationInput
     public int MeetingWindowSize { get; set; } = MeetingAnomalyDefaults.WindowSize;
     public int MeetingAnomalyYellow { get; set; } = MeetingAnomalyDefaults.Yellow;
     public int MeetingAnomalyRed { get; set; } = MeetingAnomalyDefaults.Red;
+    public InlineEditingMode InlineEditing { get; set; } = InlineEditingMode.Aus;
 }
 
 /// <summary>Code defaults for the attendance anomaly thresholds.</summary>
