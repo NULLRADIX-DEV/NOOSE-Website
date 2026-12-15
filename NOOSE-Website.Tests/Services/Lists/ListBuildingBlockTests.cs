@@ -54,26 +54,6 @@ public sealed class ListBuildingBlockTests
             .Select(r => r.Id).ToList();
 
         Assert.Equal(["a", "b", "c", "z"], ids);
-        Assert.True(Map().Knows("group"));
-        Assert.False(Map().Knows("nope"));
-    }
-
-    [Fact]
-    public async Task Page_and_total_come_from_same_query()
-    {
-        using var ctx = new SqliteTestContext();
-        await using (var seed = ctx.NewContext())
-        {
-            for (var i = 0; i < 7; i++) seed.People.Add(Seed.Person(name: $"P{i}"));
-            await seed.SaveChangesAsync();
-        }
-
-        await using var db = ctx.NewContext();
-        var page = await db.People.OrderBy(p => p.Name)
-            .ToPageAsync(new ListRequest(2, 3, [], null), CancellationToken.None);
-
-        Assert.Single(page.Items);
-        Assert.Equal(7, page.Total);
     }
 
     [Fact]

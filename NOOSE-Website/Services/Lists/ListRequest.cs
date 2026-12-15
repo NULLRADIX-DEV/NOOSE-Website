@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 namespace NOOSE_Website.Services.Lists;
 
 /// <summary>One sort column by its allowlist key.</summary>
@@ -18,15 +16,3 @@ public sealed record ListRequest(int Page, int PageSize, IReadOnlyList<ListSort>
 
 /// <summary>One page of rows plus the total of the filtered query.</summary>
 public sealed record ListPage<T>(IReadOnlyList<T> Items, int Total);
-
-public static class ListPaging
-{
-    /// <summary>Count and slice the same ordered query.</summary>
-    public static async Task<ListPage<T>> ToPageAsync<T>(this IQueryable<T> ordered, ListRequest request,
-        CancellationToken ct)
-    {
-        var total = await ordered.CountAsync(ct);
-        var items = await ordered.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToListAsync(ct);
-        return new ListPage<T>(items, total);
-    }
-}
