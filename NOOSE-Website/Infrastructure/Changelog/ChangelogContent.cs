@@ -997,7 +997,9 @@ public static class ChangelogContent
             Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
                 + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
-            Besser("3.1.76-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
+            Fix("3.1.76-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
+                + "Suchfeld zu klicken.", "Bedienung"),
+            Besser("3.1.77-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
         ]),
     ];
