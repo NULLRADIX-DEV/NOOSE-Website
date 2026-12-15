@@ -56,16 +56,16 @@ public sealed class AgentRealNames(
         {
             return None;
         }
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await LoadCachedAsync(cache, db, scope, cancellationToken);
+        return await LoadCachedAsync(cache, dbFactory, scope, cancellationToken);
     }
 
-    /// <summary>Like <see cref="LoadAsync" /> but over the shared cache entry; the scope filter runs per call.</summary>
-    public static async Task<IReadOnlyDictionary<string, string>> LoadCachedAsync(IMemoryCache cache, AppDbContext db,
-        RealNameScope scope, CancellationToken cancellationToken = default)
+    /// <summary>Real names this scope may read, from the shared cache entry.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> LoadCachedAsync(IMemoryCache cache,
+        IDbContextFactory<AppDbContext> dbFactory, RealNameScope scope, CancellationToken cancellationToken = default)
     {
         if (!cache.TryGetValue(CacheKey, out IReadOnlyList<Entry>? all) || all is null)
         {
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
             all = await LoadAllAsync(db, cancellationToken);
             cache.Set(CacheKey, all, Ttl);
         }
@@ -76,11 +76,6 @@ public sealed class AgentRealNames(
     public static bool Matches(string name, string text)
         => CultureInfo.InvariantCulture.CompareInfo.IndexOf(name, text,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
-
-    /// <summary>Real names this scope may read, by account id.</summary>
-    public static async Task<IReadOnlyDictionary<string, string>> LoadAsync(AppDbContext db, RealNameScope scope,
-        CancellationToken cancellationToken = default)
-        => Visible(await LoadAllAsync(db, cancellationToken), scope);
 
     private sealed record Entry(string Id, string RealName, OrgUnit Unit);
 

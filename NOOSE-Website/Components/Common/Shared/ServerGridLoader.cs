@@ -61,7 +61,6 @@ public sealed class ServerGridLoader<TRow>(Func<Task> redraw)
         await grid.ReloadServerData();
     }
 
-    // no event callback
     private async Task RedrawAsync()
     {
         try

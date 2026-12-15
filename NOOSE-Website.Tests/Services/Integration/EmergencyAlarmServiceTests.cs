@@ -1,7 +1,7 @@
-using Microsoft.Extensions.Caching.Memory;
 using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Common;
