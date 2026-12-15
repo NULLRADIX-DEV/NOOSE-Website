@@ -76,6 +76,11 @@ internal static class InvestigationChapter
                 aus; leere Abschnitte fallen weg.</p>
                 <p>Schnell geht es über den Plus-Knopf in der Kopfzeile, Reiter <em>Einsatz</em>: Titel, Typ,
                 Zeit, Fraktion. Läuft der Einsatz noch, landest du gleich im Einsatztagebuch.</p>
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du auf ein Feld,
+                änderst es und verlässt es wieder; gespeichert ist sofort. <em>Strg+Enter</em> speichert ebenso,
+                <em>Esc</em> verwirft. Leere Felder stehen als <em>+ hinzufügen</em> da. Hat ein Kollege dasselbe
+                Feld inzwischen geändert, wird nichts überschrieben: du siehst seinen Stand und entscheidest. Auch
+                <em>Bearbeiten</em> speichert nur, was du dort geändert hast.</p>
                 """,
                 NavKey: "operationen",
                 Steps:

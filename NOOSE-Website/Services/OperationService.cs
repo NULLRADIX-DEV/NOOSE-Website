@@ -186,7 +186,7 @@ public class OperationService(
             : await ApplyChangesAsync(id, patches, input.SecrecyReason, actor, cancellationToken);
     }
 
-    // all or nothing: one stale field stops the save
+    // all or nothing
     private async Task<FieldPatchResult<OperationField>> ApplyChangesAsync(string id,
         IReadOnlyList<FieldPatch<OperationField>> patches, string? secrecyReason, ClaimsPrincipal actor,
         CancellationToken cancellationToken)

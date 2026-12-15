@@ -16,7 +16,7 @@ public static class SystemSettingKeys
     public const string LogoContentType = "LogoContentType";
     public const string DemoModeActive = "DemoModusAktiv";
 
-    /// <summary>Who sees in-place editing on records; stored as the mode name, missing means off.</summary>
+    /// <summary>Who sees in-place editing; mode name, missing means off.</summary>
     public const string InlineEditing = "InlineBearbeiten";
 
     /// <summary>Min hazard level for auto-listing a person on the wanted board; manual entries always show.</summary>

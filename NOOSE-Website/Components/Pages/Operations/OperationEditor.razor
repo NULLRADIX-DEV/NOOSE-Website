@@ -70,7 +70,7 @@ else
 
     private MudForm _form = default!;
     private OperationInput? _input;
-    // stand at load; only fields changed since then are written
+    // state at load
     private OperationInput? _loaded;
     private string? _conflict;
     private ClaimsPrincipal _user = default!;
@@ -223,7 +223,7 @@ else
         }
     }
 
-    // keeps the input; a second save then overwrites knowingly
+    // keeps the input
     private async Task ConflictAsync(FieldPatchResult<OperationField> result)
     {
         var fields = string.Join(", ", result.Conflicts.Select(c => OperationFieldDisplay.Label(c.Field)));

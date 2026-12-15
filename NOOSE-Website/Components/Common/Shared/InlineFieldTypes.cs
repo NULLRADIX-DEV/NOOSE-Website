@@ -9,7 +9,7 @@ public enum InlineFieldKind
     DateTime,
 }
 
-/// <summary>Result of one in-place save; <see cref="Current"/> is the other agent's value on a conflict.</summary>
+/// <summary>Result of one in-place save; Current is the other agent's value.</summary>
 public sealed record InlineSaveOutcome(bool Saved, string? Current = null, bool Cancelled = false)
 {
     public static InlineSaveOutcome Ok { get; } = new(true);

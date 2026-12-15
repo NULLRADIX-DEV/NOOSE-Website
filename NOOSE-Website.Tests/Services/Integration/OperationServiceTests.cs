@@ -373,7 +373,7 @@ public sealed class OperationServiceTests
             () => svc.RefreshAsync("op1", new OperationInput { Title = "X" }, NonLeader()));
     }
 
-    // ---------- PatchFieldAsync / RefreshAsync with loaded state ----------
+    // ---------- PatchFieldAsync ----------
 
     private static FieldPatch<OperationField> Patch(OperationField field, string? expected, string? value) => new(field, expected, value);
 

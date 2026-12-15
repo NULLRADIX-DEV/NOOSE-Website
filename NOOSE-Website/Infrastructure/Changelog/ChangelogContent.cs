@@ -1001,6 +1001,11 @@ public static class ChangelogContent
                 + "Suchfeld zu klicken.", "Bedienung"),
             Besser("3.1.77-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
+            Neu("3.1.78-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
+                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
+            Fix("3.1.79-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
+                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
+                + "Eingaben bleiben stehen.", "Bedienung"),
         ]),
     ];
 }

@@ -111,7 +111,7 @@ public static class OperationFieldFormat
         }
     }
 
-    /// <summary>Moves the form onto <paramref name="fresh"/>: untouched fields take its value, own edits stay.</summary>
+    /// <summary>Untouched fields take the fresh value, own edits stay.</summary>
     public static void Rebase(OperationInput input, OperationInput loaded, OperationInput fresh)
     {
         foreach (var field in All.Where(f => Of(f, input) == Of(f, loaded)))
@@ -120,7 +120,7 @@ public static class OperationFieldFormat
         }
     }
 
-    // column holds UTC, provider may drop the kind
+    // kind may drop
     private static string? Utc(DateTime? value)
         => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc).ToString("o", CultureInfo.InvariantCulture) : null;
 
