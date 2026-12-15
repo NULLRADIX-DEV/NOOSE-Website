@@ -175,7 +175,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForGridIdleAsync(page);
     }
 
-    /// <summary>Wait until every data grid shows rows or its empty state and nothing is loading.</summary>
+    /// <summary>Wait until grids show rows and nothing loads.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
         page.WaitForFunctionAsync("""
             () => {
