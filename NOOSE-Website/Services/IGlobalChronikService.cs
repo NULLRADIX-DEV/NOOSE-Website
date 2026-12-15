@@ -9,6 +9,9 @@ public interface IGlobalChronikService
     /// <summary>One page of visible events, newest first; page boundaries are whole local days.</summary>
     Task<ChronikResult> GetEventsAsync(ChronikQuery query, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
+    /// <summary>Newest events, same as the first page of the feed, loaded in two rounds.</summary>
+    Task<IReadOnlyList<ChronikEvent>> GetRecentAsync(int count, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
+
     /// <summary>Bucketed activity for the overview band: local buckets with a per-group split, gap-filled,
     /// and visibility-filtered through the same passes as the feed so bars and day headers agree.
     /// The category filter is honoured; free text is not, because it needs names the band never loads.</summary>

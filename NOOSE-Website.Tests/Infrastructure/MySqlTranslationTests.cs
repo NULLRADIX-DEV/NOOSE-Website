@@ -122,6 +122,25 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Chronik_nth_newest_time_translates_for_each_source()
+    {
+        var from = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var to = from.AddYears(1);
+        string[] types = ["Person", "Faction"];
+        var sql = new[]
+        {
+            _db.AuditLogs.Where(a => types.Contains(a.EntityType) && a.Timestamp >= from && a.Timestamp < to)
+                .OrderByDescending(a => a.Timestamp).Skip(59).Select(a => a.Timestamp).Take(1).ToQueryString(),
+            _db.ClassificationHistory.Where(e => types.Contains(e.EntityType) && e.Timestamp >= from && e.Timestamp < to)
+                .OrderByDescending(e => e.Timestamp).Skip(59).Select(e => e.Timestamp).Take(1).ToQueryString(),
+            _db.ThreatScoreHistory.Where(h => types.Contains(h.EntityType) && h.Timestamp >= from && h.Timestamp < to)
+                .OrderByDescending(h => h.Timestamp).Skip(59).Select(h => h.Timestamp).Take(1).ToQueryString(),
+        };
+
+        Assert.All(sql, q => Assert.Contains("OFFSET 59", q, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Sparkline_top_n_per_group_translates()
     {
         List<string> ids = ["f1"];

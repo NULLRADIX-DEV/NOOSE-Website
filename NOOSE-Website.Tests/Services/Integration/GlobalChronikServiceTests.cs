@@ -707,6 +707,141 @@ public sealed class GlobalChronikServiceTests
         Assert.Empty((await svc.GetDensityAsync(Window(), Partner())).Buckets);
     }
 
+    private static ClaimsPrincipal Supervisor() => ClaimsPrincipalBuilder.Agent("sup").AsTeamLead().Build();
+
+    private static DateTime Ago(int minutes) => DateTime.UtcNow.AddMinutes(-minutes);
+
+    private static string Key(ChronikEvent e) => $"{e.EntityType}|{e.EntityId}|{e.Category}|{e.Timestamp:O}|{e.Title}";
+
+    private static ChronikQuery PagedQuery(int count)
+        => new(DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddMinutes(1), MinEvents: count);
+
+    private static void SeedMixed(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        for (var i = 0; i < 100; i++)
+        {
+            var secret = i % 3 == 0;
+            db.People.Add(Seed.Person(id: $"p{i}", name: $"Person {i}", configure: p => p.IsClassified = secret));
+            Audit(db, nameof(Person), $"p{i}", AuditAction.Created, at: Ago(i * 7 + 1));
+        }
+        for (var k = 0; k < 10; k++)
+        {
+            db.ClassificationHistory.Add(new ClassificationHistory
+            {
+                EntityType = nameof(Person), EntityId = $"p{k}", Value = Classification.SuspicionCase,
+                Timestamp = Ago(k * 7 + 3), AgentId = "a1", AgentName = "a1",
+            });
+            db.Factions.Add(Seed.Faction(id: $"f{k}", name: $"Fraktion {k}"));
+            Score(db, $"f{k}", 20, Ago(k * 7 + 5 + 6 * 24 * 60));
+            Score(db, $"f{k}", 50, Ago(k * 7 + 5));
+        }
+        db.SaveChanges();
+    }
+
+    public static TheoryData<string> Viewers => new() { "lead", "agent", "supervisor" };
+
+    private static ClaimsPrincipal ViewerFor(string kind) => kind switch
+    {
+        "lead" => Leader(),
+        "agent" => Junior(),
+        _ => Supervisor(),
+    };
+
+    [Theory]
+    [MemberData(nameof(Viewers))]
+    public async Task Recent_equals_events_take_n(string kind)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedMixed(ctx);
+        var svc = new GlobalChronikService(ctx.Factory);
+        var viewer = ViewerFor(kind);
+
+        var expected = (await svc.GetEventsAsync(PagedQuery(20), viewer)).Events.Take(20).Select(Key).ToList();
+        var actual = (await svc.GetRecentAsync(20, viewer)).Select(Key).ToList();
+
+        Assert.Equal(20, expected.Count);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [MemberData(nameof(Viewers))]
+    public async Task Recent_hides_invisible_records_and_falls_back(string kind)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                db.People.Add(Seed.Person(id: $"s{i}", name: $"Geheim {i}", configure: p => p.IsClassified = true));
+                Audit(db, nameof(Person), $"s{i}", AuditAction.Created, at: Ago(i + 1));
+            }
+            for (var d = 3; d < 10; d++)
+            {
+                for (var i = 0; i < 4; i++)
+                {
+                    var id = $"v{d}-{i}";
+                    db.People.Add(Seed.Person(id: id, name: $"Offen {id}"));
+                    Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-d).AddHours(12).AddMinutes(i));
+                }
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory);
+        var viewer = ViewerFor(kind);
+
+        var expected = (await svc.GetEventsAsync(PagedQuery(20), viewer)).Events.Take(20).Select(Key).ToList();
+        var actual = (await svc.GetRecentAsync(20, viewer)).Select(Key).ToList();
+
+        Assert.Equal(expected, actual);
+        if (kind == "agent")
+        {
+            Assert.Equal(20, actual.Count);
+            Assert.All(actual, k => Assert.StartsWith("Person|v", k, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Recent_is_empty_for_partners()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedMixed(ctx);
+        var svc = new GlobalChronikService(ctx.Factory);
+
+        Assert.Empty(await svc.GetRecentAsync(20, Partner()));
+    }
+
+    [Fact]
+    public async Task Recent_uses_few_queries()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            for (var d = 1; d <= 7; d++)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    var id = $"p{d}-{i}";
+                    db.People.Add(Seed.Person(id: id, name: $"Person {id}"));
+                    Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-d).AddHours(12).AddMinutes(i));
+                }
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory);
+
+        counter.Reset();
+        var walked = (await svc.GetEventsAsync(PagedQuery(20), Leader())).Events.Take(20).Select(Key).ToList();
+        var dayWalk = counter.Commands;
+        counter.Reset();
+        var recent = (await svc.GetRecentAsync(20, Leader())).Select(Key).ToList();
+        var twoRounds = counter.Commands;
+
+        Assert.Equal(walked, recent);
+        Assert.True(twoRounds * 3 <= dayWalk, $"recent {twoRounds} vs day-walk {dayWalk}");
+    }
+
     private static void Score(NOOSE_Website.Data.AppDbContext db, string factionId, int score, DateTime at)
         => db.ThreatScoreHistory.Add(new ThreatScoreHistory
         {

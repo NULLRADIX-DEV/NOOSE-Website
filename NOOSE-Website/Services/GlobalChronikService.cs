@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Linq.Expressions;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Cases;
@@ -36,6 +37,8 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory) : I
     private const int MaxBuckets = 200;
     // widest custom range the band honours
     private const int MaxWindowDays = 1100;
+    // probe window factor
+    private const int RecentWindowFactor = 3;
 
     /// <summary>Record types the chronicle anchors its events on.</summary>
     public static readonly string[] RecordTypes =
@@ -84,6 +87,67 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory) : I
             events.OrderByDescending(e => e.Timestamp).ToList(),
             hasMore ? cursor : null,
             hasMore);
+    }
+
+    public async Task<IReadOnlyList<ChronikEvent>> GetRecentAsync(int count, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
+    {
+        var scope = ViewerScope.From(viewer);
+        if (count <= 0 || scope.IsPartner)
+        {
+            return Array.Empty<ChronikEvent>();
+        }
+
+        var now = DateTime.UtcNow;
+        var query = new ChronikQuery(now.AddYears(-1), now.AddMinutes(1), MinEvents: count);
+        var filter = SliceFilter.From(query);
+        if (filter.RecordTypes.Length == 0)
+        {
+            return Array.Empty<ChronikEvent>();
+        }
+
+        // round one
+        var window = count * RecentWindowFactor;
+        var probes = await Task.WhenAll(
+            filter.WantsAudit
+                ? ProbeAsync(db => NthNewestAsync(AuditSlice(db, filter, query.FromUtc, query.ToUtc), a => a.Timestamp, window, cancellationToken), cancellationToken)
+                : Task.FromResult<DateTime?>(null),
+            filter.WantsClassification && filter.ClassificationTypes.Length > 0
+                ? ProbeAsync(db => NthNewestAsync(ClassificationSlice(db, filter, query.FromUtc, query.ToUtc), e => e.Timestamp, window, cancellationToken), cancellationToken)
+                : Task.FromResult<DateTime?>(null),
+            filter.WantsScore && filter.ScoreTypes.Length > 0
+                ? ProbeAsync(db => NthNewestAsync(ScoreSlice(db, filter, query.FromUtc, query.ToUtc), h => h.Timestamp, window, cancellationToken), cancellationToken)
+                : Task.FromResult<DateTime?>(null));
+
+        var threshold = probes.Where(t => t is not null).Select(t => t!.Value).DefaultIfEmpty(query.FromUtc).Max();
+
+        // round two
+        List<ChronikEvent> events;
+        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        {
+            events = await LoadSliceAsync(db, scope, query, filter, threshold, query.ToUtc, cancellationToken);
+        }
+
+        if (events.Count < count && threshold > query.FromUtc)
+        {
+            // paged fallback
+            return (await GetEventsAsync(query, viewer, cancellationToken)).Events.Take(count).ToList();
+        }
+
+        return events.OrderByDescending(e => e.Timestamp).Take(count).ToList();
+
+        async Task<DateTime?> ProbeAsync(Func<AppDbContext, Task<DateTime?>> run, CancellationToken ct)
+        {
+            await using var probeDb = await dbFactory.CreateDbContextAsync(ct);
+            return await run(probeDb);
+        }
+    }
+
+    // nth newest time
+    private static async Task<DateTime?> NthNewestAsync<T>(
+        IQueryable<T> source, Expression<Func<T, DateTime>> time, int n, CancellationToken ct) where T : class
+    {
+        var rows = await source.AsNoTracking().OrderByDescending(time).Skip(n - 1).Select(time).Take(1).ToListAsync(ct);
+        return rows.Count == 0 ? null : rows[0];
     }
 
     public async Task<ChronikDensity> GetDensityAsync(ChronikQuery query, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
