@@ -1015,6 +1015,9 @@ public static class ChangelogContent
             Fix("3.1.82-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
                 + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
                 + "Eingaben bleiben stehen.", "Bedienung"),
+            Neu("3.1.83-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
+                + "und können zwei Versionen der Seite vergleichen. Gemessen wird anonym, ohne Akte und ohne Namen.",
+                "Statistik"),
         ]),
     ];
 }

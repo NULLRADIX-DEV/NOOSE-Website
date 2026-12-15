@@ -34,6 +34,7 @@ public static class BrandSweepPlan
         ["__EFMigrationsHistory"] = "migration bookkeeping",
         ["OeffentlicheFuehrungsprofile"] = "retired table, kept only so a rollback can read it",
         ["NutzungsTage"] = "feature keys and counters, no text",
+        ["LadezeitTage"] = "route templates, builds and timings, no text",
         ["PushAbos"] = "push service addresses and keys, no text",
     };
 

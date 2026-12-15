@@ -15182,6 +15182,57 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("TaskforcePartnerbehoerden");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Usage.LoadTimeDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("Tag");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("Art");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("Schluessel");
+
+                    b.Property<string>("Build")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("Build");
+
+                    b.Property<int>("Band")
+                        .HasColumnType("int")
+                        .HasColumnName("Stufe");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint")
+                        .HasColumnName("Anzahl");
+
+                    b.Property<long>("DbMsSum")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SummeDbMs");
+
+                    b.Property<long>("FirstMsSum")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SummeErsteMs");
+
+                    b.Property<long>("QueriesSum")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SummeAbfragen");
+
+                    b.Property<long>("ReadyMsSum")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SummeFertigMs");
+
+                    b.HasKey("Day", "Kind", "Key", "Build", "Band");
+
+                    b.HasIndex("Build", "Day");
+
+                    b.ToTable("LadezeitTage");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Usage.UsageDay", b =>
                 {
                     b.Property<DateOnly>("Day")

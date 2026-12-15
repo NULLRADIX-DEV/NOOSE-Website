@@ -1,0 +1,14 @@
+@* No-render: tells the load time meter which page the router shows. *@
+@using NOOSE_Website.Infrastructure.Usage
+@inject IServiceProvider Services
+
+@code {
+    [Parameter, EditorRequired] public RouteData RouteData { get; set; } = default!;
+
+    // optional outside app
+    protected override void OnParametersSet()
+    {
+        if (Services.GetService<LoadTimeMeter>() is { } meter)
+            meter.PageType = RouteData.PageType;
+    }
+}

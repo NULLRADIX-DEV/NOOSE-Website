@@ -2,7 +2,7 @@ using NOOSE_Website.Services.Usage;
 
 namespace NOOSE_Website.Infrastructure.Usage;
 
-/// <summary>Writes the in-memory usage counters about once a minute and deletes expired rows once an hour.</summary>
+/// <summary>Writes the in-memory usage counters and load timings about once a minute, purges hourly.</summary>
 public sealed class UsageStatsWorker(IServiceScopeFactory scopeFactory, ILogger<UsageStatsWorker> logger)
     : BackgroundService
 {
@@ -41,11 +41,14 @@ public sealed class UsageStatsWorker(IServiceScopeFactory scopeFactory, ILogger<
         {
             using var scope = scopeFactory.CreateScope();
             var store = scope.ServiceProvider.GetRequiredService<IUsageStore>();
+            var timings = scope.ServiceProvider.GetRequiredService<ILoadTimeStore>();
             await store.FlushAsync(cancellationToken);
+            await timings.FlushAsync(cancellationToken);
             if (purge && DateTime.UtcNow - _lastPurge >= PurgeEvery)
             {
                 _lastPurge = DateTime.UtcNow;
-                var removed = await store.PurgeAsync(DateTime.UtcNow, cancellationToken);
+                var removed = await store.PurgeAsync(DateTime.UtcNow, cancellationToken)
+                              + await timings.PurgeAsync(DateTime.UtcNow, cancellationToken);
                 if (removed > 0)
                 {
                     logger.LogInformation("Usage statistics: {Count} expired rows deleted.", removed);

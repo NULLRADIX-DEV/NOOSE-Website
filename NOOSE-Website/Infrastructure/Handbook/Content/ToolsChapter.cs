@@ -105,6 +105,13 @@ internal static class ToolsChapter
                 <p>Mitgezählt werden nur Agenten mit Dienstgrad, die schreiben dürfen. Die Aufsicht, Partner,
                 Bürger und die öffentlichen Seiten kommen nicht vor. Wer nicht mitgezählt werden will, schaltet
                 das in seinem <em>Profil</em> bei <em>Nutzungsstatistik</em> ab.</p>
+                <p><strong>Ladezeiten:</strong> Im Abschnitt <em>Ladezeiten</em> sehen Admins außerdem, wie lange
+                Seiten und Abschnitte vom Klick bis zum fertigen Inhalt brauchen, je Version der Seite. So lässt
+                sich nachprüfen, ob eine neue Version wirklich schneller ist. Gespeichert werden nur die Seite
+                ohne Akte, der Tag und die Version, nie wer geklickt hat und nie die Uhrzeit. Hier zählen alle
+                angemeldeten Konten mit, auch Partner und die Aufsicht, weil eine Ladezeit nichts über das
+                Verhalten sagt. Wer die Nutzungsstatistik im Profil abschaltet, wird auch hier nicht gemessen.
+                Die Zahlen werden ein halbes Jahr aufbewahrt.</p>
                 """),
 
             new Article("art-lageberichte", "lageberichte", "Lageberichte",

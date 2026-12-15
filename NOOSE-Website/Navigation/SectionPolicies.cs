@@ -30,7 +30,7 @@ public static class SectionPolicies
             ["/anordnungen"] = Sections(Group(Policies.LeadershipPage, "papierkorb")),
             ["/statistik"] = Sections(
                 Group(Policies.LeadershipPage, "kasse", "finanzierung", "verpflegung", "dienststelle", "lageberichte"),
-                Group(Policies.Admin, "nutzung")),
+                Group(Policies.Admin, "nutzung", "ladezeiten")),
             // any template
             ["/dienstverordnung/absatz/{Id}"] = Sections(Group(Policies.LeadershipPage, "kenntnisnahme")),
         };

@@ -43,6 +43,7 @@ using NOOSE_Website.Data.Entities.Regulation;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Usage;
+using NOOSE_Website.Services.Usage;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
@@ -276,6 +277,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<CounterIntelRule> CounterIntelRules => Set<CounterIntelRule>();
     public DbSet<FindingReport> FindingReports => Set<FindingReport>();
     public DbSet<UsageDay> UsageDays => Set<UsageDay>();
+    public DbSet<LoadTimeDay> LoadTimeDays => Set<LoadTimeDay>();
 
     // configurable custom fields per record type
     public DbSet<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>();
@@ -720,6 +722,15 @@ public class AppDbContext : IdentityDbContext<Agent>
         {
             b.HasKey(u => new { u.Day, u.Key });
             b.Property(u => u.Key).HasMaxLength(100).IsRequired();
+        });
+
+        // anonymous load timings
+        modelBuilder.Entity<LoadTimeDay>(b =>
+        {
+            b.HasKey(t => new { t.Day, t.Kind, t.Key, t.Build, t.Band });
+            b.Property(t => t.Key).HasMaxLength(LoadTimeRules.MaxKeyLength).IsRequired();
+            b.Property(t => t.Build).HasMaxLength(20).IsRequired();
+            b.HasIndex(t => new { t.Build, t.Day });
         });
 
         modelBuilder.Entity<CustomFieldDefinition>(b =>

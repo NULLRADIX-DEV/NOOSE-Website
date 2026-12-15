@@ -1,0 +1,109 @@
+@* No-render: times page changes in the browser and counts them anonymously, by route template and build. *@
+@implements IAsyncDisposable
+@using System.Reflection
+@using NOOSE_Website.Infrastructure.Usage
+@using NOOSE_Website.Services.Usage
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject LoadTimeMeter Meter
+@inject LoadTimeCollector Collector
+@inject INavPreferencesService NavPrefs
+@inject ILogger<LoadTimeProbe> Log
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private static readonly string BuildName =
+        Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? "?";
+
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<LoadTimeProbe>? _self;
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // interactive only
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        try
+        {
+            _user = AuthStateTask is null ? null : (await AuthStateTask).User;
+            var agentId = _user?.GetAgentId();
+            if (agentId is null || !LoadTimeRules.IsCounted(_user, await NavPrefs.GetAsync(agentId)))
+            {
+                return;
+            }
+            Meter.Mark(0);
+            _self = DotNetObjectReference.Create(this);
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/ladezeit.js?v=1");
+            await _module.InvokeVoidAsync("connect", _self);
+        }
+        catch (JSDisconnectedException)
+        {
+            /* ignore */
+        }
+        catch (Exception ex)
+        {
+            Log.LogDebug(ex, "Load time probe failed to start.");
+        }
+    }
+
+    /// <summary>Remembers the query counters at the start of a measurement.</summary>
+    [JSInvokable]
+    public void Mark(int seq) => Meter.Mark(seq);
+
+    /// <summary>One finished measurement from the browser.</summary>
+    [JSInvokable]
+    public void Report(int seq, int kind, string? slug, int? firstMs, int readyMs)
+    {
+        try
+        {
+            var load = (LoadTimeKind)kind;
+            var template = LoadTimeKeys.Template(Meter.PageType, Nav.ToBaseRelativePath(Nav.Uri));
+            var queries = Meter.Since(seq);
+            if (template is null || queries is null || !Enum.IsDefined(load))
+            {
+                return;
+            }
+            string key;
+            if (load == LoadTimeKind.Section)
+            {
+                if (!LoadTimeRules.IsSlug(slug))
+                {
+                    return;
+                }
+                key = LoadTimeKeys.Section(template, slug!);
+            }
+            else
+            {
+                key = template;
+            }
+            Collector.Add(new LoadTimeSample(load, key, BuildName, readyMs, firstMs,
+                queries.Value.Commands, queries.Value.DbMs));
+        }
+        catch (Exception ex)
+        {
+            Log.LogDebug(ex, "Load time report failed.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("disconnect");
+                await _module.DisposeAsync();
+            }
+        }
+        catch
+        {
+            /* ignore */
+        }
+        _self?.Dispose();
+    }
+}

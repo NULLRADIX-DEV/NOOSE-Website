@@ -117,6 +117,7 @@ builder.Services.AddSingleton<RichTextHtmlInterceptor>();
 builder.Services.AddSingleton<AuditSaveChangesInterceptor>();
 builder.Services.AddSingleton<WatchlistChangeInterceptor>();
 builder.Services.AddSingleton<SearchIndexInterceptor>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>();
 
 // Singleton factory so created contexts don't hang off the circuit scope (avoids ObjectDisposedException on dialog/nav refresh)
 builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
@@ -127,7 +128,8 @@ builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
                sp.GetRequiredService<RichTextHtmlInterceptor>(),
                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                sp.GetRequiredService<WatchlistChangeInterceptor>(),
-               sp.GetRequiredService<SearchIndexInterceptor>()) // last: rebuilds the search side-index from final state
+               sp.GetRequiredService<SearchIndexInterceptor>(), // last: rebuilds the search side-index from final state
+               sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>())
            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
 builder.Services.AddHealthChecks()
@@ -434,6 +436,10 @@ builder.Services.AddScoped<IUsageStatisticsService, UsageStatisticsService>();
 builder.Services.AddSingleton<NOOSE_Website.Services.Usage.UsageCollector>();
 builder.Services.AddScoped<NOOSE_Website.Services.Usage.IUsageStore, NOOSE_Website.Services.Usage.UsageStore>();
 builder.Services.AddScoped<NOOSE_Website.Services.Usage.IUsageTracker, NOOSE_Website.Services.Usage.UsageTracker>();
+builder.Services.AddScoped<ILoadTimeStatisticsService, LoadTimeStatisticsService>();
+builder.Services.AddSingleton<NOOSE_Website.Services.Usage.LoadTimeCollector>();
+builder.Services.AddScoped<NOOSE_Website.Services.Usage.ILoadTimeStore, NOOSE_Website.Services.Usage.LoadTimeStore>();
+builder.Services.AddScoped<NOOSE_Website.Infrastructure.Usage.LoadTimeMeter>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Usage.UsageStatsWorker>();
 builder.Services.AddScoped<ISituationReportService, SituationReportService>();
 builder.Services.AddHostedService<SituationReportWorker>();
