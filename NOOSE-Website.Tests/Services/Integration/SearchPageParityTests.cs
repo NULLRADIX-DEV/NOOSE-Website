@@ -135,7 +135,7 @@ public class SearchPageParityTests
             case nameof(Data.Entities.Factions.Faction):
                 var factions = new FactionService(ctx.Factory, caseNo, suggest, People(ctx),
                     Substitute.For<IFactionPhotoStorageService>(), threat, notify,
-                    Substitute.For<IPublicFactionProfileService>());
+                    Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>());
                 return (await factions.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Groups.PersonGroup):

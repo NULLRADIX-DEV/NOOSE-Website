@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -9,6 +10,8 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Factions;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.People;
 using NOOSE_Website.Services.Public;
 
@@ -17,7 +20,7 @@ namespace NOOSE_Website.Services;
 public class FactionService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
     IPersonService personService, IFactionPhotoStorageService photoStorage, IThreatScoreService threat,
-    INotificationService notifications, IPublicFactionProfileService publicProfiles) : IFactionService
+    INotificationService notifications, IPublicFactionProfileService publicProfiles, IRecencyService recency) : IFactionService
 {
     private static string MentionScope(Faction f) => MentionNotify.Scope(f.Description, f.Targets, f.Estate);
 
@@ -33,6 +36,124 @@ public class FactionService(
             .OrderByDescending(f => f.ModifiedAt ?? f.CreatedAt)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<ListPage<FactionListRow>> GetPageAsync(FactionListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(db, ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)), scope)
+            .ToListAsync(cancellationToken);
+        return new ListPage<FactionListRow>(ToRows(rows, cutoffs, scope), total);
+    }
+
+    public async Task<IReadOnlyList<FactionListRow>> GetExportAsync(FactionListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(db, ListQuery(db, query, scope, cutoffs), scope).ToListAsync(cancellationToken);
+        return ToRows(rows, cutoffs, scope);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Faction), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered faction query of one list request.</summary>
+    public static IOrderedQueryable<Faction> ListQuery(AppDbContext db, FactionListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs)
+    {
+        var reference = FactionRecency.ReferenceExpression(!scope.IsPartner);
+        var level = ComputedColumns.RecencyLevelOf<Faction>(cutoffs, reference, f => f.IsStateFaction || f.AgingDisabled,
+            f => f.IsArchived);
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        var map = new ListSortMap<Faction>()
+            .Add("aktenzeichen", f => f.CaseNumber)
+            .Add("name", f => f.Name)
+            .Add("art", f => f.Kind ?? "—")
+            .Add("mitglieder", f => partner ? 0
+                : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId)))
+            .Add("einstufung", f => f.Classification)
+            .Add("gefaehrdung", f => f.IsStateFaction ? -1 : f.ThreatScore ?? -1)
+            .Add("verschluss", f => f.IsClassified)
+            .Add("aktualitaet", level)
+            .Add("aeltesterstand", reference);
+
+        var factions = VisibleFactions(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.BadFactionsOnly)
+        {
+            factions = factions.Where(f => f.IsBadFaction);
+        }
+        if (q.Classification is { } classification)
+        {
+            factions = factions.Where(f => f.Classification == classification);
+        }
+        if (q.Recency is { } wanted)
+        {
+            factions = factions.Where(Expression.Lambda<Func<Faction, bool>>(
+                Expression.Equal(level.Body, Expression.Constant(wanted)), level.Parameters));
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            factions = factions.Where(f => EF.Functions.Like(f.Name, pattern, ListSearch.Escape)
+                || EF.Functions.Like(f.CaseNumber, pattern, ListSearch.Escape)
+                || (f.Kind != null && EF.Functions.Like(f.Kind, pattern, ListSearch.Escape)));
+        }
+
+        return (IOrderedQueryable<Faction>)map.Apply(factions, q.Request.Sorts, f => f.Id, f => f.ModifiedAt ?? f.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<FactionListRaw> Project(AppDbContext db, IQueryable<Faction> factions, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return factions.Select(f => new FactionListRaw(f.Id, f.CaseNumber, f.Name, f.Kind ?? "—", f.IsBadFaction,
+            f.IsArchived, f.IsStateFaction, f.AgingDisabled,
+            partner ? 0 : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId)),
+            f.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+                .Select(p => p.Id).FirstOrDefault(),
+            f.Classification, f.ThreatScore, f.ThreatConfidence, f.IsClassified,
+            !f.IsClassified ? DocumentClassification.None
+                : f.IsTRUClassified ? DocumentClassification.Tru
+                : f.IsHRBClassified ? DocumentClassification.Hrb
+                : DocumentClassification.Leadership,
+            f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt));
+    }
+
+    private static List<FactionListRow> ToRows(List<FactionListRaw> rows, RecencyCutoffs c, ViewerScope scope)
+    {
+        var includeDocs = !scope.IsPartner;
+        return rows.Select(r =>
+        {
+            // partners skip docs
+            var docs = includeDocs ? r.DocsAt : r.MembersAt;
+            var reference = FactionRecency.Reference(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, docs);
+            return new FactionListRow(r.Id, r.CaseNumber, r.Name, r.Kind, r.IsBadFaction, r.IsArchived,
+                r.MemberCount, r.TitleImagePhotoId, r.Classification, r.IsStateFaction ? null : r.ThreatScore,
+                r.ThreatConfidence, HazardLevelLogic.From(r.ThreatScore), r.IsClassified, r.SecrecyLevel,
+                LevelOf(r, c, reference), reference,
+                FactionRecency.Oldest(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, r.DocsAt, includeDocs));
+        }).ToList();
+    }
+
+    private static RecencyLevel LevelOf(FactionListRaw r, RecencyCutoffs c, DateTime reference)
+        => c.TypeExempt || RecencyAssessment.NeverAges(r.IsStateFaction || r.AgingDisabled, r.IsArchived) ? RecencyLevel.Fresh
+            : reference <= c.StaleBefore ? RecencyLevel.Stale
+            : reference <= c.WarnBefore ? RecencyLevel.Warning
+            : RecencyLevel.Fresh;
+
+    public sealed record FactionListRaw(string Id, string CaseNumber, string Name, string Kind, bool IsBadFaction,
+        bool IsArchived, bool IsStateFaction, bool AgingDisabled, int MemberCount, string? TitleImagePhotoId,
+        Classification Classification, int? ThreatScore, int? ThreatConfidence, bool IsClassified,
+        DocumentClassification SecrecyLevel, DateTime CreatedAt, DateTime? MembersAt,
+        DateTime? StockAt, DateTime? ActivitiesAt, DateTime? DocsAt);
 
     public async Task<Faction?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {

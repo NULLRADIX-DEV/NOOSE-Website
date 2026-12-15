@@ -33,7 +33,7 @@ public sealed class FactionRecencyStampTests
             Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            Substitute.For<IPublicFactionProfileService>());
+            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>());
     }
 
     private static async Task<Faction> ReloadAsync(SqliteTestContext ctx, string id = "f1")

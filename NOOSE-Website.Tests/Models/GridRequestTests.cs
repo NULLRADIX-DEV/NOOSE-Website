@@ -72,3 +72,27 @@ public class PeopleListSortKeyTests
         }
     }
 }
+
+public class FactionsListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Factions", "FactionsList.razor")))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.NotNull(dir);
+        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Factions", "FactionsList.razor"));
+
+        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
+            .Select(m => m.Groups[1].Value).ToList();
+
+        Assert.NotEmpty(props);
+        foreach (var prop in props)
+        {
+            Assert.Contains($"[nameof(FactionListRow.{prop})] =", text);
+        }
+    }
+}

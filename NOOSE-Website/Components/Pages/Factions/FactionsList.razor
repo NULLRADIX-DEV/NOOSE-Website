@@ -1,7 +1,8 @@
 @page "/fraktionen"
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IFactionService FactionService
-@inject IRecencyService Recency
 @inject IThreatTrendService Trends
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -12,14 +13,14 @@
             Subtitle="Organisationen (Gangs, Konzerne, …) mit Mitgliedern, Beständen, Rängen und Konflikten.">
     <MoreActions>
         <SavedViewButton BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="FactionRow" RecordType="@nameof(Faction)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=fraktionen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
         <SavedViewButton AsMenuItem="true" BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="FactionRow" RecordType="@nameof(Faction)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=fraktionen">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -37,13 +38,11 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else
-{
-    <MudDataGrid @ref="_grid" T="FactionRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
+    <MudDataGrid @ref="_grid" T="FactionListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen, Art)…" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen, Art)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
                        OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilterCount)</MudButton>
@@ -79,7 +78,7 @@ else
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <TemplateColumn Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")" SortBy="x => x.Name">
+            <PropertyColumn Property="x => x.Name" Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")">
                 <CellTemplate>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                         @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
@@ -99,15 +98,16 @@ else
                         }
                     </MudStack>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.Kind" Title="Art" HeaderClass="@Col("art")" CellClass="@Col("art")" />
             <PropertyColumn Property="x => x.MemberCount" Title="Mitglieder" HeaderClass="@Col("mitglieder")" CellClass="@Col("mitglieder")" />
-            <TemplateColumn Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")" SortBy="x => x.Classification">
+            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
                 <CellTemplate>
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Gefährdung" HeaderClass="@Col("gefaehrdung")" CellClass="@Col("gefaehrdung")" SortBy="x => x.ThreatScore ?? -1" InitialDirection="SortDirection.Descending">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.ThreatScore" Sortable="true" Title="Gefährdung" InitialDirection="SortDirection.Descending"
+                            HeaderClass="@Col("gefaehrdung")" CellClass="@Col("gefaehrdung")">
                 <CellTemplate>
                     @if (context.Item.ThreatScore is { } gscore)
                     {
@@ -117,8 +117,8 @@ else
                                     @HazardLevelLogic.Name(context.Item.Hazard)
                                 </MudChip>
                             </MudTooltip>
-                            <MudTooltip Text="@ThreatTrendText.Hint(context.Item.Trend)">
-                                <ThreatSparkline Values="context.Item.Trend" />
+                            <MudTooltip Text="@ThreatTrendText.Hint(TrendOf(context.Item.Id))">
+                                <ThreatSparkline Values="TrendOf(context.Item.Id)" />
                             </MudTooltip>
                         </MudStack>
                     }
@@ -127,32 +127,34 @@ else
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
                     }
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")" SortBy="x => x.IsClassified">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
                     @if (context.Item.IsClassified)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")" SortBy="x => x.Level">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
                 <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.RefreshedUtc"
+                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference"
                                       ReferenceName="@FactionRecencyFacetDisplay.Name(context.Item.OldestFacet)" />
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             @* the light follows the longest-neglected of the four sections, so name it here *@
-            <TemplateColumn Sortable="true" Title="Ältester Stand" HeaderClass="@Col("aeltesterstand")" CellClass="@Col("aeltesterstand")" SortBy="x => x.RefreshedUtc">
+            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Ältester Stand" HeaderClass="@Col("aeltesterstand")" CellClass="@Col("aeltesterstand")">
                 <CellTemplate>
                     <MudStack Spacing="0">
-                        <MudText Typo="Typo.body2">@context.Item.Refreshed.ToString("dd.MM.yyyy HH:mm")</MudText>
+                        <MudText Typo="Typo.body2">@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@FactionRecencyFacetDisplay.Name(context.Item.OldestFacet)</MudText>
                     </MudStack>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
         </Columns>
         <NoRecordsContent>
+            @if (_loadedOnce)
+            {
             @if (HasFilter)
             {
                 <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer"
@@ -181,20 +183,34 @@ else
                     </NotAuthorized>
                 </AuthorizeView>
             }
+            }
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="FactionRow" />
+            <MudDataGridPager Class="noose-pager-handy" T="FactionListRow" />
         </PagerContent>
     </MudDataGrid>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private MudDataGrid<FactionRow>? _grid;
+    private MudDataGrid<FactionListRow>? _grid;
+
+    // property names
+    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    {
+        [nameof(FactionListRow.CaseNumber)] = "aktenzeichen",
+        [nameof(FactionListRow.Name)] = "name",
+        [nameof(FactionListRow.Kind)] = "art",
+        [nameof(FactionListRow.MemberCount)] = "mitglieder",
+        [nameof(FactionListRow.Classification)] = "einstufung",
+        [nameof(FactionListRow.ThreatScore)] = "gefaehrdung",
+        [nameof(FactionListRow.IsClassified)] = "verschluss",
+        [nameof(FactionListRow.Level)] = "aktualitaet",
+        [nameof(FactionListRow.Reference)] = "aeltesterstand",
+    };
 
     /// <summary>The CSV export's columns: the grid's own, minus image and trend curve.</summary>
-    private static readonly IReadOnlyList<ExportColumn<FactionRow>> ExportColumns =
+    private static readonly IReadOnlyList<ExportColumn<FactionListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
         new("Name", r => r.Name),
@@ -205,7 +221,7 @@ else
         new("Gefährdung", r => ExportText.Hazard(r.Hazard, r.ThreatScore)),
         new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
-        new("Ältester Stand", r => ExportText.Stamp(r.Refreshed)),
+        new("Ältester Stand", r => ExportText.Stamp(r.Reference.ToLocalTime())),
         new("Ältester Bereich", r => FactionRecencyFacetDisplay.Name(r.OldestFacet)),
     ];
 
@@ -233,23 +249,23 @@ else
         + (_archive == ArchiveFilter.Active ? 0 : 1);
 
     private bool _load = true;
+    private bool _loadedOnce;
     private int _loadGeneration;
+    private IReadOnlyList<ListSort> _sorts = [];
     private string _search = string.Empty;
     private Classification? _classification;
     private RecencyLevel? _recency;
     private ArchiveFilter _archive = ArchiveFilter.Active;
     private bool _onlyBad;
-    private List<FactionRow> _rows = new();
+    private IReadOnlyDictionary<string, IReadOnlyList<int>> _trends = new Dictionary<string, IReadOnlyList<int>>();
 
     private bool HasFilter => !string.IsNullOrWhiteSpace(_search) || _classification is not null || _recency is not null
         || _archive != ArchiveFilter.Active || _onlyBad;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
-
-        await LoadAsync();
     }
 
     private void ReadFilters(string query)
@@ -264,132 +280,119 @@ else
     // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
     private async Task ApplyViewAsync(string query)
     {
-        var archive = _archive;
         ReadFilters(query);
-        // the archive filter is the one that lives on the server
-        if (_archive == archive)
-        {
-            return;
-        }
+        await ReloadAsync();
+    }
+
+    private FactionListQuery BuildQuery(GridState<FactionListRow>? state)
+    {
+        var request = state is null
+            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            : GridRequest.From(state, _search, SortKeys);
+        return new FactionListQuery(request, _archive, _classification, _recency, _onlyBad);
+    }
+
+    private async Task<GridData<FactionListRow>> LoadPageAsync(GridState<FactionListRow> state, CancellationToken ct)
+    {
+        var generation = ++_loadGeneration;
         _load = true;
+        var query = BuildQuery(state);
+        _sorts = query.Request.Sorts;
+        await RedrawAsync();
         try
         {
-            await LoadAsync();
+            var user = (await AuthStateTask).User;
+            var page = await FactionService.GetPageAsync(query, ViewerScope.From(user), ct);
+            // scored ids only
+            var trends = await Trends.GetSparklinesAsync(nameof(Faction),
+                page.Items.Where(f => f.ThreatScore is not null).Select(f => f.Id).ToList(), cancellationToken: ct);
+            if (generation == _loadGeneration && !ct.IsCancellationRequested)
+            {
+                _trends = trends;
+            }
+            return new GridData<FactionListRow> { Items = page.Items, TotalItems = page.Total };
         }
-        catch
+        finally
         {
-            // no endless spinner; the button tells the agent the reload failed
-            _load = false;
-            throw;
+            if (generation == _loadGeneration)
+            {
+                _load = false;
+                _loadedOnce = true;
+                await RedrawAsync();
+            }
         }
     }
 
-    // the archive filter is server-side, so switching it reloads rather than filtering in place
-    private async Task LoadAsync()
+    // no event callback
+    private async Task RedrawAsync()
     {
-        // a view can land while a load still runs; only the newest may write the rows
-        var generation = ++_loadGeneration;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            /* ignore */
+        }
+    }
+
+    private async Task<IEnumerable<FactionListRow>> ExportRowsAsync()
+    {
         var user = (await AuthStateTask).User;
-        var mayClassifiedRead = user.MayClassifiedRead();
-        var isPartner = user.IsPartner();
-        var factions = await FactionService.GetListAsync(ViewerScope.From(user), _archive);
-        var settings = await Recency.GetSettingsAsync(nameof(Faction));
-        // one bundled query for the whole page, not one per row
-        var trends = await Trends.GetSparklinesAsync(nameof(Faction), factions.Select(f => f.Id).ToList());
-        var now = DateTime.UtcNow;
-        if (generation != _loadGeneration)
+        return await FactionService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
+    }
+
+    private IReadOnlyList<int> TrendOf(string id) => _trends.TryGetValue(id, out var trend) ? trend : [];
+
+    // first page
+    private async Task ReloadAsync()
+    {
+        if (_grid is null)
         {
             return;
         }
-        _rows = factions.Select(f =>
+        if (_grid.CurrentPage != 0)
         {
-            // freshness follows the oldest of members/stocks/activities/docs, not the last master-data edit
-            var referenceUtc = FactionRecency.Reference(f, !isPartner);
-            return new FactionRow
-            {
-                Id = f.Id,
-                CaseNumber = f.CaseNumber,
-                Name = f.Name,
-                Kind = f.Kind ?? "—",
-                IsBadFaction = f.IsBadFaction,
-                // count only members with a visible record
-                // partners: hide member count
-                MemberCount = isPartner ? 0 : f.Members.Count(m => m.Person is not null && (mayClassifiedRead || !m.Person.IsClassified)),
-                TitleImagePhotoId = RecordAvatar.ProfileId(f.Photos),
-                Classification = f.Classification,
-                ThreatScore = f.IsStateFaction ? null : f.ThreatScore,
-                ThreatConfidence = f.ThreatConfidence,
-                Hazard = HazardLevelLogic.From(f.ThreatScore),
-                // follows the score: a state faction carries neither
-                Trend = f.IsStateFaction || !trends.TryGetValue(f.Id, out var trend) ? [] : trend,
-                IsClassified = f.IsClassified,
-                SecrecyLevel = f.SecrecyLevel,
-                RefreshedUtc = referenceUtc,
-                Refreshed = referenceUtc.ToLocalTime(),
-                OldestFacet = FactionRecency.Oldest(f, !isPartner),
-                // state factions and exempt records never go stale
-                IsArchived = f.IsArchived,
-                Level = RecencyAssessment.For(settings.AgingDisabled, f.IsStateFaction || f.AgingDisabled, f.IsArchived,
-                    settings.WarningDays, settings.StaleDays, referenceUtc, now),
-            };
-        }).ToList();
-        _load = false;
-    }
-
-    private bool Filter(FactionRow z)
-    {
-        if (_onlyBad && !z.IsBadFaction)
-        {
-            return false;
+            _grid.NavigateTo(Page.First);
+            return;
         }
-        if (_classification is { } c && z.Classification != c)
-        {
-            return false;
-        }
-        if (_recency is { } r && z.Level != r)
-        {
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-        var s = _search.Trim();
-        return z.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.Kind.Contains(s, StringComparison.OrdinalIgnoreCase);
+        await _grid.ReloadServerData();
     }
 
     private Task SearchChangedAsync(string value)
     {
         _search = value ?? string.Empty;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task ClassificationSelectedAsync(Classification? value)
     {
         _classification = value;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task RecencySelectedAsync(RecencyLevel? value)
     {
         _recency = value;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task OnlyBadSelectedAsync(bool value)
     {
         _onlyBad = value;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
-    private async Task ArchiveSelectedAsync(ArchiveFilter value)
+    private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
+        return ChangedAsync();
+    }
+
+    private async Task ChangedAsync()
+    {
         await PersistFiltersAsync();
-        _load = true;
-        await LoadAsync();
+        await ReloadAsync();
     }
 
     private async Task ResetFiltersAsync()
@@ -398,14 +401,8 @@ else
         _classification = null;
         _recency = null;
         _onlyBad = false;
-        var reload = _archive != ArchiveFilter.Active;
         _archive = ArchiveFilter.Active;
-        await PersistFiltersAsync();
-        if (reload)
-        {
-            _load = true;
-            await LoadAsync();
-        }
+        await ChangedAsync();
     }
 
     /// <summary>The filters as query pairs: written to the address, and what a saved view keeps.</summary>
@@ -420,7 +417,7 @@ else
 
     private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
 
-    private void Open(FactionRow z) => Nav.NavigateTo($"/fraktionen/{z.Id}");
+    private void Open(FactionListRow z) => Nav.NavigateTo($"/fraktionen/{z.Id}");
 
     private static Color DangerColour(HazardLevel s) => s switch
     {
@@ -430,27 +427,4 @@ else
         HazardLevel.Low => Color.Info,
         _ => Color.Default,
     };
-
-    private sealed class FactionRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string CaseNumber { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public string Kind { get; set; } = string.Empty;
-        public bool IsBadFaction { get; set; }
-        public int MemberCount { get; set; }
-        public string? TitleImagePhotoId { get; set; }
-        public Classification Classification { get; set; }
-        public int? ThreatScore { get; set; }
-        public int? ThreatConfidence { get; set; }
-        public HazardLevel Hazard { get; set; }
-        public IReadOnlyList<int> Trend { get; set; } = [];
-        public bool IsClassified { get; set; }
-        public DocumentClassification SecrecyLevel { get; set; }
-        public DateTime RefreshedUtc { get; set; }
-        public DateTime Refreshed { get; set; }
-        public FactionRecencyFacet OldestFacet { get; set; }
-        public RecencyLevel Level { get; set; }
-        public bool IsArchived { get; set; }
-    }
 }

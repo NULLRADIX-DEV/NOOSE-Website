@@ -39,7 +39,7 @@ public sealed class FilterRecordsToolTests
         var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicFactionProfileService>());
+            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>());
         return NooseiToolHost.Filter(
             people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>()), settings: settings);
     }

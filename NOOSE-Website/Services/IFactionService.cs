@@ -4,6 +4,8 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Factions;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -12,6 +14,12 @@ public interface IFactionService
 {
     Task<List<Faction>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+    /// <summary>One page of the faction list, filtered and sorted in the database.</summary>
+    Task<ListPage<FactionListRow>> GetPageAsync(FactionListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered faction list in page order.</summary>
+    Task<IReadOnlyList<FactionListRow>> GetExportAsync(FactionListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<Faction?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Faction>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Faction>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);

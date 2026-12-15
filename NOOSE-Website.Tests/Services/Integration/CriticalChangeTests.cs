@@ -659,7 +659,7 @@ public sealed class CriticalChangeTests
     private static FactionService Factions(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
             Substitute.For<IFactionPhotoStorageService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>());
 
     private static PersonGroupService Groups(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
