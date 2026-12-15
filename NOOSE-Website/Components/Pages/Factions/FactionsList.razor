@@ -13,14 +13,14 @@
             Subtitle="Organisationen (Gangs, Konzerne, …) mit Mitgliedern, Beständen, Rängen und Konflikten.">
     <MoreActions>
         <SavedViewButton BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=fraktionen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
         <SavedViewButton AsMenuItem="true" BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=fraktionen">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -34,7 +34,7 @@
 
 <OrganisationSwitch Current="fraktionen" />
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -153,7 +153,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
             @if (HasFilter)
             {
@@ -248,10 +248,13 @@
     private int ActiveFilterCount => (_onlyBad ? 1 : 0) + (_classification is null ? 0 : 1) + (_recency is null ? 0 : 1)
         + (_archive == ArchiveFilter.Active ? 0 : 1);
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
-    private IReadOnlyList<ListSort> _sorts = [];
+    private readonly ServerGridLoader<FactionListRow> _loader;
+
+    public FactionsList()
+    {
+        _loader = new ServerGridLoader<FactionListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private string _search = string.Empty;
     private Classification? _classification;
     private RecencyLevel? _recency;
@@ -287,53 +290,27 @@
     private FactionListQuery BuildQuery(GridState<FactionListRow>? state)
     {
         var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
         return new FactionListQuery(request, _archive, _classification, _recency, _onlyBad);
     }
 
-    private async Task<GridData<FactionListRow>> LoadPageAsync(GridState<FactionListRow> state, CancellationToken ct)
+    private Task<GridData<FactionListRow>> LoadPageAsync(GridState<FactionListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        _sorts = query.Request.Sorts;
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async (ct, isNewest) =>
         {
             var user = (await AuthStateTask).User;
             var page = await FactionService.GetPageAsync(query, ViewerScope.From(user), ct);
             // scored ids only
             var trends = await Trends.GetSparklinesAsync(nameof(Faction),
                 page.Items.Where(f => f.ThreatScore is not null).Select(f => f.Id).ToList(), cancellationToken: ct);
-            if (generation == _loadGeneration && !ct.IsCancellationRequested)
+            if (isNewest())
             {
                 _trends = trends;
             }
-            return new GridData<FactionListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
-    }
-
-    // no event callback
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
+            return page;
+        }, query.Request.Sorts, ct);
     }
 
     private async Task<IEnumerable<FactionListRow>> ExportRowsAsync()
@@ -344,20 +321,7 @@
 
     private IReadOnlyList<int> TrendOf(string id) => _trends.TryGetValue(id, out var trend) ? trend : [];
 
-    // first page
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task SearchChangedAsync(string value)
     {

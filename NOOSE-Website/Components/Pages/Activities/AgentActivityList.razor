@@ -33,7 +33,7 @@
     Archiv der bisherigen Dienst-Aktivitäten. Jeder sieht alle; bearbeiten darf nur der Ersteller oder die Führung.
 </MudText>
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -98,7 +98,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
                 <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
                     <MudIcon Icon="@Icons.Material.Filled.Bolt" Color="Color.Default" Size="Size.Large" />
@@ -125,9 +125,13 @@
         [nameof(ActivityListRow.OwnerName)] = "agent",
     };
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
+    private readonly ServerGridLoader<ActivityListRow> _loader;
+
+    public AgentActivityList()
+    {
+        _loader = new ServerGridLoader<ActivityListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private string _search = string.Empty;
     private DateTime? _from;
     private DateTime? _to;
@@ -166,56 +170,17 @@
     private ActivityListQuery BuildQuery(GridState<ActivityListRow> state)
         => new(GridRequest.From(state, _search, SortKeys), _from, _to, _agentFilter, _kindFilter);
 
-    private async Task<GridData<ActivityListRow>> LoadPageAsync(GridState<ActivityListRow> state, CancellationToken ct)
+    private Task<GridData<ActivityListRow>> LoadPageAsync(GridState<ActivityListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            var page = await ActivityService.GetPageAsync(query, ViewerScope.From(user), ct);
-            return new GridData<ActivityListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
+            return await ActivityService.GetPageAsync(query, ViewerScope.From(user), ct);
+        }, null, ct);
     }
 
-    // no event callback
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
-    }
-
-    // first page
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task SearchChangedAsync(string value)
     {

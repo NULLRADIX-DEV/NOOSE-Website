@@ -12,14 +12,14 @@
             Subtitle="Einsätze und Einsatzberichte mit Zeitraum, Ablauf, Ergebnis, beteiligten Agents und Einstufung.">
     <MoreActions>
         <SavedViewButton BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=operationen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
         <SavedViewButton AsMenuItem="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=operationen">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -31,7 +31,7 @@
     </Actions>
 </PageHeader>
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -152,7 +152,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
             @if (HasFilter)
             {
@@ -264,10 +264,13 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
-    private IReadOnlyList<ListSort> _sorts = [];
+    private readonly ServerGridLoader<OperationListRow> _loader;
+
+    public OperationsList()
+    {
+        _loader = new ServerGridLoader<OperationListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private string _search = string.Empty;
     private OperationStatus? _statusFilter;
     private Classification? _classification;
@@ -304,46 +307,19 @@
     private OperationListQuery BuildQuery(GridState<OperationListRow>? state)
     {
         var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
         return new OperationListQuery(request, _archive, _statusFilter, _classification, _recency);
     }
 
-    private async Task<GridData<OperationListRow>> LoadPageAsync(GridState<OperationListRow> state, CancellationToken ct)
+    private Task<GridData<OperationListRow>> LoadPageAsync(GridState<OperationListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        _sorts = query.Request.Sorts;
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            var page = await OperationService.GetPageAsync(query, ViewerScope.From(user), ct);
-            return new GridData<OperationListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
-    }
-
-    // outside events
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
+            return await OperationService.GetPageAsync(query, ViewerScope.From(user), ct);
+        }, query.Request.Sorts, ct);
     }
 
     private async Task<IEnumerable<OperationListRow>> ExportRowsAsync()
@@ -352,19 +328,7 @@
         return await OperationService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task StatusSelectedAsync(OperationStatus? status)
     {
