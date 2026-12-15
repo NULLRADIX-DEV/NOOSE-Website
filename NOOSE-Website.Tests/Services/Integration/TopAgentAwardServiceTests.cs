@@ -19,11 +19,11 @@ public sealed class TopAgentAwardServiceTests
     private static ClaimsPrincipal Junior() => ClaimsPrincipalBuilder.Agent("low").WithRank(Rank.Trainee).Build();
 
     private static List<LeaderboardEntry> Top(params string[] ids)
-        => ids.Select((id, i) => new LeaderboardEntry(i + 1, id, $"CN-{id}", 100 - i, 5, 2, 1, 1, 1, 1)).ToList();
+        => ids.Select((id, i) => new LeaderboardEntry(i + 1, id, $"CN-{id}", 100 - i, 0, 5, 0, 0, 2, 1, 1, 1, 1)).ToList();
 
     /// <summary>Out-of-competition rows as the service returns them: no place, so Position 0.</summary>
     private static List<LeaderboardEntry> Benched(params string[] ids)
-        => ids.Select((id, i) => new LeaderboardEntry(0, id, $"CN-{id}", 100 - i, 5, 2, 1, 1, 1, 1)).ToList();
+        => ids.Select((id, i) => new LeaderboardEntry(0, id, $"CN-{id}", 100 - i, 0, 5, 0, 0, 2, 1, 1, 1, 1)).ToList();
 
     private static void SeedConfig(SqliteTestContext ctx, bool enabled, int interval, bool note, DateTime? lastRun = null)
     {
@@ -309,7 +309,7 @@ public sealed class TopAgentAwardServiceTests
     {
         using var ctx = new SqliteTestContext();
         SeedConfig(ctx, enabled: true, interval: 7, note: true);
-        var ranked = new List<LeaderboardEntry> { new(1, "a1", "Bo*nd_x", 10, 0, 0, 0, 0, 0, 0) };
+        var ranked = new List<LeaderboardEntry> { new(1, "a1", "Bo*nd_x", 10, 0, 0, 0, 0, 0, 0, 0, 0, 0) };
         var (svc, discord) = New(ctx, ranked, Benched("l1"));
 
         await svc.RunNowAsync(Leader());

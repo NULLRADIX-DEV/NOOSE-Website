@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Gamification;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
@@ -227,7 +229,179 @@ public sealed class GamificationServiceTests
         var a1 = Assert.Single(rows);
         Assert.Equal(1, a1.Classifications);
         Assert.Equal(1, a1.Observations);
-        Assert.Equal(3, a1.Points); // Classifications*2 + Observations*1, so the score reconciles with the shown columns
+        Assert.Equal(6, a1.Points); // three each
+    }
+
+    [Fact]
+    public async Task Points_IgnoreAutomaticColleagueLinks()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1", rank: Rank.SpecialAgent));
+            // spawned colleague links
+            for (var i = 0; i < 20; i++)
+            {
+                db.Links.Add(new Link
+                {
+                    SourceType = nameof(Person), SourceId = "p0", TargetType = nameof(Person), TargetId = $"p{i + 1}",
+                    Automatic = true, CreatedById = "a1", CreatedAt = DateTime.UtcNow,
+                });
+            }
+            db.Links.Add(new Link
+            {
+                SourceType = nameof(Person), SourceId = "p0", TargetType = nameof(Person), TargetId = "p99",
+                CreatedById = "a1", CreatedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var stats = await Svc(ctx).GetStatsAsync("a1");
+
+        Assert.Equal(1, stats.Links);
+        Assert.Equal(1, stats.Points);
+    }
+
+    [Fact]
+    public async Task Points_RewardLongTextsOverShortOnes()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Operations.Add(new Operation
+            {
+                CaseNumber = "FIB-O-2026-0001", Title = "Kurz", Remarks = "ok", CreatedById = "short", CreatedAt = DateTime.UtcNow,
+            });
+            db.Operations.Add(new Operation
+            {
+                CaseNumber = "FIB-O-2026-0002", Title = "Lang", Expiry = new string('x', 2500), CreatedById = "long",
+                CreatedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+        var svc = Svc(ctx);
+
+        var brief = await svc.GetStatsAsync("short");
+        var detailed = await svc.GetStatsAsync("long");
+
+        Assert.Equal(10, brief.Points);
+        Assert.Equal(0, brief.TextPoints);
+        Assert.Equal(20, detailed.Points); // plus ten
+        Assert.Equal(10, detailed.TextPoints);
+    }
+
+    [Fact]
+    public async Task Points_ImportedDocumentEarnsNoTextBonus()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(new Document
+            {
+                Title = "Import", ContentHtml = new string('x', 5000), ImportedHtml = "<p>x</p>", CreatedById = "a1",
+                CreatedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var stats = await Svc(ctx).GetStatsAsync("a1");
+
+        Assert.Equal(1, stats.Reports);
+        Assert.Equal(4, stats.Points);
+    }
+
+    [Fact]
+    public async Task Points_EmbeddedImageIsNoText()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(new Document
+            {
+                Title = "Bild", ContentHtml = "<p><img src=\"data:image/png;base64," + new string('A', 50_000) + "\"></p>",
+                CreatedById = "a1", CreatedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var stats = await Svc(ctx).GetStatsAsync("a1");
+
+        Assert.Equal(4, stats.Points);
+        Assert.Equal(0, stats.TextPoints);
+    }
+
+    [Fact]
+    public async Task Points_TooShortLogEntryDoesNotCount()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Operations.Add(new Operation { Id = "o1", CaseNumber = "FIB-O-2026-0001", Title = "Op", CreatedAt = DateTime.UtcNow });
+            db.OperationLogEntries.Add(new OperationLogEntry { OperationId = "o1", Text = "x", CreatedById = "a1", CreatedAt = DateTime.UtcNow });
+            db.OperationLogEntries.Add(new OperationLogEntry
+            {
+                OperationId = "o1", Text = "Zugriff erfolgt, zwei Personen festgenommen.", CreatedById = "a1", CreatedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var stats = await Svc(ctx).GetStatsAsync("a1");
+
+        Assert.Equal(1, stats.Reports);
+        Assert.Equal(3, stats.Points);
+    }
+
+    [Fact]
+    public async Task Points_CountDutyOnStartedOperationsOnly()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1", rank: Rank.SpecialAgent));
+            db.Users.Add(Seed.Agent("lead", rank: Rank.SpecialAgent));
+            db.Operations.Add(new Operation
+            {
+                Id = "done", CaseNumber = "FIB-O-2026-0001", Title = "Op", Status = OperationStatus.Completed, CreatedAt = DateTime.UtcNow,
+            });
+            db.Operations.Add(new Operation
+            {
+                Id = "planned", CaseNumber = "FIB-O-2026-0002", Title = "Plan", Status = OperationStatus.Planned, CreatedAt = DateTime.UtcNow,
+            });
+            db.OperationAgents.Add(new OperationAgent { OperationId = "done", AgentId = "a1" });
+            db.OperationAgents.Add(new OperationAgent { OperationId = "done", AgentId = "lead", IsInvestigationLead = true });
+            db.OperationAgents.Add(new OperationAgent { OperationId = "planned", AgentId = "a1" });
+            db.SaveChanges();
+        }
+        var svc = Svc(ctx);
+
+        var a1 = await svc.GetStatsAsync("a1");
+        var lead = await svc.GetStatsAsync("lead");
+
+        Assert.Equal((1, 3), (a1.Operations, a1.Points));
+        Assert.Equal((1, 5), (lead.Operations, lead.Points));
+    }
+
+    [Fact]
+    public async Task Points_LeaderboardAndProfileAgree()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1", rank: Rank.SpecialAgent));
+            db.People.Add(Seed.Person(id: "p1", configure: p => { p.CreatedById = "a1"; p.Description = new string('x', 400); }));
+            db.PersonDocs.Add(new PersonDoc { PersonId = "p1", Reason = new string('y', 900), CreatedById = "a1", CreatedAt = DateTime.UtcNow });
+            db.Cases.Add(Seed.Case(id: "c1", configure: c => { c.CreatedById = "a1"; c.Description = "kurz"; }));
+            db.SaveChanges();
+        }
+        var svc = Svc(ctx);
+
+        var row = Assert.Single((await svc.GetLeaderboardAsync(GamificationPeriod.AllTime)).Ranked);
+        var stats = await svc.GetStatsAsync("a1");
+        var points = await svc.GetPointsAsync(3650);
+
+        Assert.Equal(row.Points, stats.Points);
+        Assert.Equal(row.Points, points["a1"]);
+        Assert.Equal(3 + 4 + 4 + 6 + 5, stats.Points);
     }
 
     [Fact]
