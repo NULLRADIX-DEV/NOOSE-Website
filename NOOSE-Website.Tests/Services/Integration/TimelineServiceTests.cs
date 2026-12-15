@@ -978,6 +978,16 @@ public sealed class TimelineServiceTests
         {
             PersonId = "p1", Start = Utc(5), Location = "Nachtrag", Sighting = "s", CreatedAt = Utc(16), CreatedById = "other",
         });
+        db.Followups.Add(new Followup
+        {
+            EntityType = "Person", EntityId = "p1", DueAt = Utc(20), Note = "erledigt", CreatedAt = Utc(5), CreatedById = "other",
+            Done = true, DoneAt = Utc(15), DoneById = "other",
+        });
+        db.Links.Add(new Link
+        {
+            SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2",
+            Label = "entfernt", Automatic = false, CreatedAt = Utc(5), IsDeleted = true, DeletedAt = Utc(15),
+        });
         db.PersonRelations.Add(new PersonRelation
         {
             PersonAId = "p1", PersonBId = "p2", Type = RelationType.Known, CreatedAt = Utc(15), CreatedById = "other",
@@ -1022,6 +1032,22 @@ public sealed class TimelineServiceTests
                 Id = $"fp{day}", FactionId = "f1", OriginalName = "f.jpg", FileNameSaved = "a.jpg", ContentType = "image/jpeg", CreatedAt = Utc(day),
             });
             AddAudit(db, "FactionPhoto", $"fp{day}", AuditAction.Created, Utc(day));
+        }
+        db.Followups.Add(new Followup
+        {
+            EntityType = "Faction", EntityId = "f1", DueAt = Utc(20), Note = "erledigt", CreatedAt = Utc(5), CreatedById = "other",
+            Done = true, DoneAt = Utc(15), DoneById = "other",
+        });
+        db.Links.Add(new Link
+        {
+            SourceType = "Faction", SourceId = "f1", TargetType = "Person", TargetId = "p2",
+            Label = "entfernt", Automatic = false, CreatedAt = Utc(5), IsDeleted = true, DeletedAt = Utc(15),
+        });
+        // date, created
+        foreach (var (id, date, created) in new[] { ("a1", 5, 5), ("a2", 15, 15), ("a3", 5, 16) })
+        {
+            db.AgentActivities.Add(new AgentActivity { Id = id, Title = id, ActivityDate = Utc(date), CreatedAt = Utc(created), CreatedById = "other" });
+            db.AgentActivityLinks.Add(new AgentActivityLink { AgentActivityId = id, TargetType = "Faction", TargetId = "f1" });
         }
     }
 
