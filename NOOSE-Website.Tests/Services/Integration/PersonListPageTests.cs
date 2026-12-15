@@ -301,16 +301,16 @@ public sealed class PersonListPageTests
     {
         using var ctx = new SqliteTestContext();
         await Seed(ctx,
-            P("z-old", "Old", "1", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-20); }),
-            P("a-new", "New", "2", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-30); p.ModifiedAt = Now.AddDays(-1); }),
-            P("m-mid", "Mid", "3", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-10); }));
+            P("m-old", "Old", "1", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-20); }),
+            P("z-new", "New", "2", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-30); p.ModifiedAt = Now.AddDays(-1); }),
+            P("a-mid", "Mid", "3", p => { p.ThreatScore = 50; p.CreatedAt = Now.AddDays(-10); }));
         var svc = Build(ctx);
 
         var page = await svc.GetPageAsync(Q(), Leader());
         var export = await svc.GetExportAsync(Q(), Leader());
 
-        Assert.Equal(["a-new", "m-mid", "z-old"], page.Items.Select(r => r.Id));
-        Assert.Equal(["a-new", "m-mid", "z-old"], export.Select(r => r.Id));
+        Assert.Equal(["z-new", "a-mid", "m-old"], page.Items.Select(r => r.Id));
+        Assert.Equal(["z-new", "a-mid", "m-old"], export.Select(r => r.Id));
     }
 
     [Fact]

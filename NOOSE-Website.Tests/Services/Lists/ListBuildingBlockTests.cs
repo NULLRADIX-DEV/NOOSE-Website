@@ -75,4 +75,20 @@ public sealed class ListBuildingBlockTests
         Assert.Single(page.Items);
         Assert.Equal(7, page.Total);
     }
+
+    [Fact]
+    public void Newest_first_key_orders_equal_values_before_the_tie_break()
+    {
+        var day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var rows = new[] { new Dated("a", 1, day), new Dated("b", 1, day.AddDays(1)), new Dated("c", 1, day.AddDays(2)) };
+        var map = new ListSortMap<Dated>().Add("group", r => r.Group);
+
+        var sorted = map.Apply(rows.AsQueryable(), [new ListSort("group", false)], r => r.Id, r => r.At).Select(r => r.Id);
+        var unsorted = map.Apply(rows.AsQueryable(), [], r => r.Id, r => r.At).Select(r => r.Id);
+
+        Assert.Equal(["c", "b", "a"], sorted);
+        Assert.Equal(["c", "b", "a"], unsorted);
+    }
+
+    private sealed record Dated(string Id, int Group, DateTime At);
 }
