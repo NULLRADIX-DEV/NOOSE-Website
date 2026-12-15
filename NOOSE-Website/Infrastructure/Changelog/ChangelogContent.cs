@@ -997,6 +997,8 @@ public static class ChangelogContent
             Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
                 + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
+            Fix("3.1.76-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
+                + "Suchfeld zu klicken.", "Bedienung"),
         ]),
     ];
 }
