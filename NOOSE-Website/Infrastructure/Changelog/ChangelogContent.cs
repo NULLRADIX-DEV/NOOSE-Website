@@ -1007,6 +1007,9 @@ public static class ChangelogContent
                 + "Suchfeld zu klicken.", "Bedienung"),
             Besser("3.1.78-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
+            Neu("3.1.79-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
+                + "und können zwei Versionen der Seite vergleichen. Gemessen wird anonym, ohne Akte und ohne Namen.",
+                "Statistik"),
         ]),
     ];
 }

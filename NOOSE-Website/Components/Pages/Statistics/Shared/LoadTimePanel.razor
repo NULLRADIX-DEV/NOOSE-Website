@@ -1,0 +1,200 @@
+@* Anonymous page load timings per page and build, with a before/after comparison of two builds. *@
+@using NOOSE_Website.Models.Statistics
+@using NOOSE_Website.Services.Usage
+@inject ILoadTimeStatisticsService Stats
+
+<div class="dashboard-seite">
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+        <MudText Typo="Typo.body2">
+            Diesen Abschnitt sehen nur Admins. Gemessen wird, wie lange es vom Klick bis zum fertigen Inhalt dauert:
+            <strong>Erste Reaktion</strong> ist die erste sichtbare Änderung, <strong>Fertig</strong> die letzte, nach der
+            kein Ladebalken mehr läuft. Dazu kommen die Datenbank-Abfragen, die der Klick ausgelöst hat. Gespeichert werden
+            nur Seite (ohne Akte), Tag und Build, nie der Agent oder die Uhrzeit. Wer im Profil die Nutzungsstatistik
+            abschaltet, wird auch hier nicht gemessen. Aufbewahrt werden die Zahlen @LoadTimeRules.RetentionDays Tage.
+        </MudText>
+    </MudAlert>
+
+    @if (_first)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            @_data.From.ToString("dd.MM.yyyy") bis @_data.To.ToString("dd.MM.yyyy")
+            @if (_data.FirstDay is { } firstDay)
+            {
+                <text> · gemessen seit @firstDay.ToString("dd.MM.yyyy")</text>
+            }
+            else
+            {
+                <text> · noch nichts gemessen</text>
+            }
+        </MudText>
+
+        <MudGrid Spacing="2" Class="mb-3">
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" Label="Build" Value="@(_build ?? AllBuilds)" ValueChanged="OnBuildChanged"
+                           Dense="true" Variant="Variant.Outlined">
+                    <MudSelectItem Value="@AllBuilds">Alle Builds</MudSelectItem>
+                    @foreach (var b in _data.Builds)
+                    {
+                        <MudSelectItem Value="@b.Build">@BuildLabel(b)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" Label="Vergleichen mit" Value="@(_compare ?? NoCompare)"
+                           ValueChanged="OnCompareChanged" Dense="true" Variant="Variant.Outlined">
+                    <MudSelectItem Value="@NoCompare">Kein Vergleich</MudSelectItem>
+                    @foreach (var b in _data.Builds)
+                    {
+                        <MudSelectItem Value="@b.Build">@BuildLabel(b)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+
+        @if (_compare is not null)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                Links steht der gewählte Build, rechts der Vergleich. Eine negative Änderung heißt: der gewählte Build ist
+                schneller.
+            </MudText>
+        }
+
+        <MudGrid Spacing="2" Class="mb-4">
+            @foreach (var kind in Enum.GetValues<LoadTimeKind>())
+            {
+                var total = _data.Totals.TryGetValue(kind, out var t) ? t : (LoadTimeFigures.None, null);
+                <MudItem xs="12" sm="4">
+                    <MudPaper Outlined="true" Class="pa-3">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@LoadTimeRules.Label(kind)</MudText>
+                        <MudText Typo="Typo.h5">@Ms(total.Figures.MedianMs)</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                            Median · 90 %: @Ms(total.Figures.P90Ms) · @total.Figures.Count Messungen
+                        </MudText>
+                        @if (total.Compare is { } other)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block">
+                                Vergleich: @Ms(other.MedianMs) (@Change(total.Figures.MedianMs, other.MedianMs))
+                            </MudText>
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        @foreach (var group in _data.Rows.GroupBy(r => r.Kind))
+        {
+            <MudText Typo="Typo.h6" Class="mt-2 mb-1">@LoadTimeRules.Label(group.Key)</MudText>
+            <MudSimpleTable Dense="true" Hover="true" Striped="true" Class="mb-4">
+                <thead>
+                    <tr>
+                        <th>Seite</th>
+                        <th style="text-align:right;">Messungen</th>
+                        <th style="text-align:right;">Erste Reaktion Ø</th>
+                        <th style="text-align:right;">Fertig Median</th>
+                        <th style="text-align:right;">Fertig 90 %</th>
+                        <th style="text-align:right;">Abfragen Ø</th>
+                        <th style="text-align:right;">DB-Zeit Ø</th>
+                        @if (_compare is not null)
+                        {
+                            <th style="text-align:right;">Vergleich Median</th>
+                            <th style="text-align:right;">Änderung</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in group)
+                    {
+                        var f = row.Figures;
+                        <tr class="@(f.Count < FewSamples ? "mud-text-secondary" : null)">
+                            <td><code>@row.Key</code></td>
+                            <td style="text-align:right;">@f.Count</td>
+                            <td style="text-align:right;">@(f.Count == 0 ? "–" : Ms(f.AvgFirstMs))</td>
+                            <td style="text-align:right;">@Ms(f.MedianMs)</td>
+                            <td style="text-align:right;">@Ms(f.P90Ms)</td>
+                            <td style="text-align:right;">@(f.Count == 0 ? "–" : f.AvgQueries.ToString("0.#"))</td>
+                            <td style="text-align:right;">@(f.Count == 0 ? "–" : Ms(f.AvgDbMs))</td>
+                            @if (row.Compare is { } c)
+                            {
+                                <td style="text-align:right;">@Ms(c.MedianMs) <span class="mud-text-secondary">(@c.Count)</span></td>
+                                <td style="text-align:right;">@Change(f.MedianMs, c.MedianMs)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+            Grau: weniger als @FewSamples Messungen, die Werte schwanken noch stark. Median und 90-%-Wert sind aus Zeitstufen
+            geschätzt und auf wenige Millisekunden genau.
+        </MudText>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(false, StatisticsRange.Months12);
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private const string AllBuilds = "*";
+    private const string NoCompare = "-";
+    private const int FewSamples = 10;
+
+    private bool _first = true;
+    private string _loaded = string.Empty;
+    private string? _build;
+    private string? _compare;
+    private LoadTimeStatistics _data = LoadTimeStatistics.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var token = StatisticsRangeDisplay.Token(Scope.Range);
+        if (_loaded == token)
+        {
+            return;
+        }
+        _loaded = token;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var user = (await AuthStateTask).User;
+        _data = await Stats.GetAsync(user, Scope, _build, _compare);
+        _first = false;
+    }
+
+    private async Task OnBuildChanged(string value)
+    {
+        _build = value == AllBuilds ? null : value;
+        await LoadAsync();
+    }
+
+    private async Task OnCompareChanged(string value)
+    {
+        _compare = value == NoCompare ? null : value;
+        await LoadAsync();
+    }
+
+    private static string BuildLabel(LoadTimeBuild b)
+        => $"{b.Build} · {b.FirstDay:dd.MM.} bis {b.LastDay:dd.MM.} · {b.Count} Messungen";
+
+    private static string Ms(int? ms) => ms switch
+    {
+        null => "–",
+        < 1000 => $"{ms} ms",
+        _ => $"{ms / 1000.0:0.00} s",
+    };
+
+    private static string Change(int? now, int? before)
+    {
+        if (now is null || before is null || before == 0)
+        {
+            return "–";
+        }
+        var percent = (now.Value - before.Value) * 100.0 / before.Value;
+        return $"{percent:+0;-0;0} %";
+    }
+}

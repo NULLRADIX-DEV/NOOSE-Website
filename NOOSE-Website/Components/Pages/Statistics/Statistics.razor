@@ -71,6 +71,12 @@
             </RecordSection>
         </AuthorizeView>
 
+        <AuthorizeView Policy="@Policies.Admin" Context="loadTimeSection">
+            <RecordSection Slug="ladezeiten" Label="Ladezeiten" Icon="@Icons.Material.Filled.Speed">
+                <LoadTimePanel />
+            </RecordSection>
+        </AuthorizeView>
+
         <AuthorizeView Policy="@Policies.LeadershipPage" Context="reportsSection">
             <RecordSection Slug="lageberichte" Label="Lageberichte" Icon="@Icons.Material.Filled.Assessment">
                 <SituationReportsPanel />
