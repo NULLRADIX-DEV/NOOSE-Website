@@ -25,6 +25,9 @@ public sealed class CaseListPageTests
     private static ViewerScope Leader() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
 
+    private static ViewerScope Supervisor() => ViewerScope.From(
+        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+
     private static ViewerScope Junior() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.Trainee).Build());
 
@@ -134,6 +137,21 @@ public sealed class CaseListPageTests
         Assert.Equal("c5", Assert.Single((await svc.GetPageAsync(Q(search: "V-4"), Leader())).Items).Id);
         Assert.Equal("c2", Assert.Single((await svc.GetPageAsync(Q(search: "raub"), Leader())).Items).Id);
         Assert.DoesNotContain((await svc.GetPageAsync(Q(search: "Bravo"), Junior())).Items, r => r.Id == "c2");
+    }
+
+    [Fact]
+    public async Task Supervisor_sees_the_leadership_total_and_may_export()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, Mixed());
+        var svc = Build(ctx);
+
+        var leader = await svc.GetPageAsync(Q(), Leader());
+        var supervisor = await svc.GetPageAsync(Q(), Supervisor());
+        var export = await svc.GetExportAsync(Q(), Supervisor());
+
+        Assert.Equal(leader.Total, supervisor.Total);
+        Assert.Equal(leader.Total, export.Count);
     }
 
     [Fact]

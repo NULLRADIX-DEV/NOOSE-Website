@@ -77,6 +77,7 @@ public sealed class MySqlTranslationTests : IDisposable
         var sql = _db.People.Where(p => EF.Functions.Like(p.Name, pattern!, "\\")).ToQueryString();
 
         Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+        Assert.Contains("ESCAPE", sql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1479,6 +1480,8 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
             Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
             Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+            var count = PersonService.ListQuery(_db, q, scope, cutoffs, now).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+            Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
 
             var projected = PersonService.Project(PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25)).ToQueryString();
             Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
@@ -1596,6 +1599,8 @@ public sealed class MySqlTranslationTests : IDisposable
                 Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
                 Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
                 Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                var count = FactionService.ListQuery(_db, q, scope, cutoffs).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
 
                 var projected = FactionService.Project(_db, page, scope).ToQueryString();
                 Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);

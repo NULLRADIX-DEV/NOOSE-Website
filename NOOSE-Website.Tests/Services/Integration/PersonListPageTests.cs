@@ -32,6 +32,9 @@ public sealed class PersonListPageTests
     private static ViewerScope Leader() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
 
+    private static ViewerScope Supervisor() => ViewerScope.From(
+        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+
     private static ViewerScope Junior() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.Trainee).Build());
 
@@ -135,14 +138,31 @@ public sealed class PersonListPageTests
     }
 
     [Fact]
+    public async Task Supervisor_sees_the_leadership_total_and_may_export()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, Mixed());
+        var svc = Build(ctx);
+
+        var leader = await svc.GetPageAsync(Q(), Leader());
+        var supervisor = await svc.GetPageAsync(Q(), Supervisor());
+        var export = await svc.GetExportAsync(Q(), Supervisor());
+
+        Assert.Equal(leader.Total, supervisor.Total);
+        Assert.Equal(leader.Total, export.Count);
+    }
+
+    [Fact]
     public async Task Search_is_literal_for_wildcards()
     {
         using var ctx = new SqliteTestContext();
-        await Seed(ctx, P("a", "100% Real", "1"), P("b", "Other", "2"), P("c", "Under_score", "3"), P("d", "UnderXscore", "4"));
+        await Seed(ctx, P("a", "100% Real", "1"), P("b", "Other", "2"), P("c", "Under_score", "3"), P("d", "UnderXscore", "4"),
+            P("e", "Back\\slash", "5"));
         var svc = Build(ctx);
 
         Assert.Equal("a", Assert.Single((await svc.GetPageAsync(Q(search: "%"), Leader())).Items).Id);
         Assert.Equal("c", Assert.Single((await svc.GetPageAsync(Q(search: "_"), Leader())).Items).Id);
+        Assert.Equal("e", Assert.Single((await svc.GetPageAsync(Q(search: "\\"), Leader())).Items).Id);
     }
 
     [Fact]
