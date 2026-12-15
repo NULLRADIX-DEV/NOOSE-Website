@@ -299,12 +299,31 @@ internal static class DutyChapter
                 "Das Ranking - und was es wirklich misst.",
                 """
                 <p>Die <strong>Bestenliste</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
-                <em>Dienststelle</em>. Sie stellt die Agenten nach dokumentierter Ermittlungsarbeit
-                gegenüber. Gezählt werden sechs Dinge: angelegte Akten, geführte Doks, gesetzte Verknüpfungen,
-                vergebene Einstufungen, protokollierte Observationen und abgeschlossene Vorgänge - über Woche,
-                Monat oder insgesamt. Aufgaben und Dienst-Aktivitäten zählen ausdrücklich <em>nicht</em>.</p>
-                <p>Sie misst <strong>Dokumentation</strong>, nicht Verdienst. Wer viel tut und nichts
-                aufschreibt, steht unten; das ist kein Fehler der Liste, sondern ihre Aussage.</p>
+                <em>Dienststelle</em>. Sie stellt die Agenten nach Ermittlungsarbeit und Einsätzen gegenüber,
+                über Woche, Monat oder insgesamt.</p>
+                <p>Jeder Beitrag bringt <strong>Grundpunkte</strong>, und wo du schreibst, kommen
+                <strong>Textpunkte</strong> nach der Länge dazu. Der Zuwachs wird mit der Länge kleiner und hat
+                je Art eine Obergrenze: ein ausführlicher Einsatzbericht bringt viel, ein aufgeblähter nicht
+                unbegrenzt mehr. Die Spalte <em>Texte</em> zeigt, wie viele deiner Punkte aus Texten kommen.</p>
+                <ul>
+                <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Drogenroute 5,
+                Vorgang 5, Ermittlung 6, Operation 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
+                Ergebnis und Bericht, bei Operation und Ermittlung bis zu 20.</li>
+                <li><strong>Berichte</strong>: Einsatztagebuch-Eintrag 2, Dokument in der Bibliothek 4,
+                Treffen mit einer Quelle 3, Anordnung 3, alte Dienst-Aktivität 3, jeweils mit Textpunkten.
+                Ein Tagebucheintrag unter 15 Zeichen zählt nicht. Ein importiertes Google-Dokument bringt keine
+                Textpunkte, weil es nicht hier geschrieben wurde. Bei formatierten Texten zählt etwa die Hälfte
+                der Zeichen, der Rest ist Formatierung; ein eingefügtes Bild ist kein Text.</li>
+                <li><strong>Einsätze</strong>: Teilnahme an einer laufenden oder beendeten Operation 3, als
+                Ermittlungsleitung 5. Geplante Operationen zählen noch nicht.</li>
+                <li><strong>Doks</strong> 4 und <strong>Observationen</strong> 3, mit Textpunkten.</li>
+                <li><strong>Einstufung</strong> 3, <strong>gelöster Vorgang</strong> 10.</li>
+                <li><strong>Verknüpfung</strong> oder <strong>Mitglied eintragen</strong> 1. Die
+                Kollegen-Verknüpfungen, die beim Eintragen eines Mitglieds von selbst entstehen, zählen nicht.</li>
+                </ul>
+                <p>Gewertet wird, wer etwas angelegt hat, mit dem Text, den es heute hat. Gelöschtes zählt nicht.
+                Wer viel tut und nichts aufschreibt, steht weiter unten; ausführlich zu dokumentieren lohnt
+                sich.</p>
                 <p>Die Führungsränge stehen in einer eigenen Wertung. Sonst würde die Liste ausschließlich
                 abbilden, wer am längsten dabei ist.</p>
                 """,

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
@@ -10,8 +11,7 @@ using NOOSE_Website.Models.Gamification;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Read-only performance stats + milestone badges. Counts derive from IAuditable.CreatedById,
-/// classification/observation authorship and audited case-status transitions; badges are awarded by a daily sweep.</summary>
+/// <summary>Read-only performance stats, points and milestone badges; weights live in <see cref="ScoringRules"/>.</summary>
 public interface IGamificationService
 {
     Task<AgentStats> GetStatsAsync(string agentId, CancellationToken cancellationToken = default);
@@ -32,6 +32,8 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
 {
     // rank only
     private const Rank LeadershipFloor = RankRules.LeadershipFloor;
+
+    private const string EmbeddedImage = "data:image";
 
     // one predicate, negated for the other slice: Rank is nullable and a >=/< pair is false on BOTH sides for null
     private static bool OutOfCompetition(Rank? rank) => rank >= LeadershipFloor;
@@ -61,7 +63,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var all = await ComputeAllAsync(db, DateTime.UtcNow.AddDays(-windowDays), cancellationToken);
-        return all.ToDictionary(e => e.Key, e => e.Value.ToStats(0).Points, StringComparer.Ordinal);
+        return all.ToDictionary(e => e.Key, e => e.Value.Points, StringComparer.Ordinal);
     }
 
     private async Task<LeaderboardView> BuildLeaderboardAsync(
@@ -78,7 +80,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         // score and order once, then split; topN caps each slice so leadership never displaces a placed agent
         var scored = agents
             .Select(a => new { a.Id, a.Codename, a.Rank, Acc = all.GetValueOrDefault(a.Id) ?? new StatAcc() })
-            .Select(x => new { x.Id, x.Codename, x.Rank, x.Acc, Points = x.Acc.ToStats(0).Points })
+            .Select(x => new { x.Id, x.Codename, x.Rank, x.Acc, x.Acc.Points })
             .Where(x => x.Points > 0)
             .OrderByDescending(x => x.Points).ThenBy(x => x.Codename, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -91,8 +93,10 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
     }
 
     private static LeaderboardEntry Row(string id, string codename, StatAcc acc, int points, int position)
-        => new(position, id, string.IsNullOrWhiteSpace(codename) ? "(unbenannt)" : codename, points,
-            acc.Records, acc.Docs, acc.Links, acc.Classifications, acc.Observations, acc.SolvedCases);
+        => new(position, id, string.IsNullOrWhiteSpace(codename) ? "(unbenannt)" : codename, points, acc.TextPoints,
+            acc[ScoreColumn.Records], acc[ScoreColumn.Reports], acc[ScoreColumn.Operations], acc[ScoreColumn.Docs],
+            acc[ScoreColumn.Links], acc[ScoreColumn.Classifications], acc[ScoreColumn.Observations],
+            acc[ScoreColumn.SolvedCases]);
 
     public async Task<IReadOnlyList<BadgeView>> GetBadgesAsync(string agentId, CancellationToken cancellationToken = default)
     {
@@ -148,66 +152,122 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         _ => null,
     };
 
-    // one grouped pass per contribution source, keyed by the crediting agent id
-    private static async Task<Dictionary<string, StatAcc>> ComputeAllAsync(AppDbContext db, DateTime? since, CancellationToken ct)
+    private static Task<Dictionary<string, StatAcc>> ComputeAllAsync(AppDbContext db, DateTime? since, CancellationToken ct)
+        => ComputeAsync(db, since, null, ct);
+
+    private static async Task<StatAcc> ComputeForAgentAsync(AppDbContext db, string agentId, CancellationToken ct)
+        => (await ComputeAsync(db, null, agentId, ct)).GetValueOrDefault(agentId) ?? new StatAcc();
+
+    /// <summary>Scores every contribution row, for one agent or for all.</summary>
+    private static async Task<Dictionary<string, StatAcc>> ComputeAsync(
+        AppDbContext db, DateTime? since, string? agentId, CancellationToken ct)
     {
-        var acc = new Dictionary<string, StatAcc>(StringComparer.Ordinal);
-        StatAcc Get(string id)
+        var acc = new Dictionary<string, StatAcc>(StringComparer.OrdinalIgnoreCase);
+        void Credit(string id, ScoreKind kind, int chars)
         {
+            var (points, text) = ScoringRules.Score(kind, chars);
+            if (points == 0)
+            {
+                return;
+            }
             if (!acc.TryGetValue(id, out var s))
             {
                 s = new StatAcc();
                 acc[id] = s;
             }
-            return s;
+            s.Add(kind, points, text);
         }
 
-        async Task AddCreated<T>(IQueryable<T> set, Action<StatAcc, int> apply) where T : class, IAuditable
+        async Task Created<T>(IQueryable<T> set, ScoreKind kind, Expression<Func<T, int>> chars) where T : class, IAuditable
         {
-            var rows = await set
-                .Where(x => x.CreatedById != null && (since == null || x.CreatedAt >= since))
-                .GroupBy(x => x.CreatedById!)
-                .Select(g => new { Id = g.Key, Count = g.Count() })
-                .ToListAsync(ct);
-            foreach (var r in rows)
+            var q = set.Where(x => x.CreatedById != null && (since == null || x.CreatedAt >= since));
+            if (agentId is not null)
             {
-                apply(Get(r.Id), r.Count);
+                q = q.Where(x => x.CreatedById == agentId);
+            }
+            foreach (var r in await q.Select(CreatorRow(chars)).ToListAsync(ct))
+            {
+                Credit(r.AgentId, kind, r.Chars);
             }
         }
 
-        await AddCreated(db.People, (s, n) => s.Records += n);
-        await AddCreated(db.Factions, (s, n) => s.Records += n);
-        await AddCreated(db.PersonGroups, (s, n) => s.Records += n);
-        await AddCreated(db.Parties, (s, n) => s.Records += n);
-        await AddCreated(db.Operations, (s, n) => s.Records += n);
-        await AddCreated(db.Cases, (s, n) => s.Records += n);
-        await AddCreated(db.PersonDocs, (s, n) => s.Docs += n);
-        await AddCreated(db.Links, (s, n) => s.Links += n);
+        await Created(db.People, ScoreKind.Person, p => (p.Description ?? "").Length);
+        await Created(db.Factions, ScoreKind.Organisation, f => (f.Description ?? "").Length);
+        await Created(db.PersonGroups, ScoreKind.Organisation, g => (g.Description ?? "").Length);
+        await Created(db.Parties, ScoreKind.Organisation, p => (p.Description ?? "").Length);
+        await Created(db.DrugRoutes, ScoreKind.DrugRoute, r => (r.Description ?? "").Length);
+        await Created(db.Cases, ScoreKind.Case,
+            c => (c.Description ?? "").Length + (c.Summary ?? "").Length + (c.ClosingNote ?? "").Length);
+        await Created(db.Operations, ScoreKind.Operation,
+            o => (o.Expiry ?? "").Length + (o.Remarks ?? "").Length + (o.Result ?? "").Length + (o.Evidence ?? "").Length
+                + (o.Legitimation ?? "").Length);
+        // images aren't text
+        await Created(db.Investigations, ScoreKind.Investigation,
+            i => (i.NarrativeHtml ?? "").Contains(EmbeddedImage) ? 0 : (i.NarrativeHtml ?? "").Length + (i.Indictment ?? "").Length);
+        await Created(db.OperationLogEntries, ScoreKind.LogEntry, e => e.Text.Length);
+        await Created(db.AgentActivities, ScoreKind.Activity,
+            a => a.ContentHtml.Contains(EmbeddedImage) ? 0 : a.ContentHtml.Length);
+        // imports aren't writing
+        await Created(db.Documents, ScoreKind.Document,
+            d => d.ImportedHtml != null || d.ContentHtml.Contains(EmbeddedImage) ? 0 : d.ContentHtml.Length);
+        await Created(db.InformantMeetings, ScoreKind.InformantMeeting, m => (m.Content ?? "").Length);
+        await Created(db.Warrants, ScoreKind.Warrant, w => w.Justification.Length);
+        await Created(db.PersonDocs, ScoreKind.PersonDoc,
+            d => (d.Reason ?? "").Length + (d.ReceivedInformation ?? "").Length);
+        // skip colleague links
+        await Created(db.Links.Where(l => !l.Automatic), ScoreKind.Link, _ => 0);
+        await Created(db.FactionMembers, ScoreKind.Membership, _ => 0);
+        await Created(db.PersonGroupMembers, ScoreKind.Membership, _ => 0);
+        await Created(db.PartyMembers, ScoreKind.Membership, _ => 0);
 
-        // classifications credited to the deciding agent
-        foreach (var r in await db.ClassificationHistory
-            .Where(h => h.AgentId != null && (since == null || h.Timestamp >= since))
-            .GroupBy(h => h.AgentId!).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync(ct))
+        var classifications = db.ClassificationHistory
+            .Where(h => h.AgentId != null && (since == null || h.Timestamp >= since));
+        if (agentId is not null)
         {
-            Get(r.Id).Classifications += r.Count;
+            classifications = classifications.Where(h => h.AgentId == agentId);
+        }
+        foreach (var id in await classifications.Select(h => h.AgentId!).ToListAsync(ct))
+        {
+            Credit(id, ScoreKind.Classification, 0);
         }
 
-        // observations credited to the observing agent
-        foreach (var r in await db.Observations
-            .Where(o => o.ObservingAgentId != null && o.ObservingAgentId != "" && (since == null || o.CreatedAt >= since))
-            .GroupBy(o => o.ObservingAgentId!).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync(ct))
+        // observer gets credit
+        var observations = db.Observations
+            .Where(o => o.ObservingAgentId != null && o.ObservingAgentId != "" && (since == null || o.CreatedAt >= since));
+        if (agentId is not null)
         {
-            Get(r.Id).Observations += r.Count;
+            observations = observations.Where(o => o.ObservingAgentId == agentId);
+        }
+        foreach (var r in await observations
+            .Select(o => new { Id = o.ObservingAgentId!, Chars = (o.Sighting ?? "").Length + (o.Result ?? "").Length })
+            .ToListAsync(ct))
+        {
+            Credit(r.Id, ScoreKind.Observation, r.Chars);
+        }
+
+        // started operations only
+        var duties = db.OperationAgents.Where(a => db.Operations.Any(o => o.Id == a.OperationId
+            && o.Status != OperationStatus.Planned && (since == null || (o.Start ?? o.CreatedAt) >= since)));
+        if (agentId is not null)
+        {
+            duties = duties.Where(a => a.AgentId == agentId);
+        }
+        foreach (var d in await duties.Select(a => new { a.AgentId, a.IsInvestigationLead }).ToListAsync(ct))
+        {
+            Credit(d.AgentId, d.IsInvestigationLead ? ScoreKind.OperationLead : ScoreKind.OperationDuty, 0);
         }
 
         // solved cases: DISTINCT cases an agent ever transitioned to Completed (a case re-completed after reopening
         // counts once), and only cases that still exist — soft-deleted cases drop out just like the Records count
-        var solved = new HashSet<(string Agent, string Case)>();
-        foreach (var a in await db.AuditLogs
+        var transitions = db.AuditLogs
             .Where(x => x.AgentId != null && x.EntityType == nameof(Case) && x.Action == AuditAction.Modified
-                && x.ChangesJson != null && x.ChangesJson.Contains("Status") && (since == null || x.Timestamp >= since))
-            .Select(x => new { x.AgentId, x.EntityId, x.ChangesJson })
-            .ToListAsync(ct))
+                && x.ChangesJson != null && x.ChangesJson.Contains("Status") && (since == null || x.Timestamp >= since));
+        if (agentId is not null)
+        {
+            transitions = transitions.Where(x => x.AgentId == agentId);
+        }
+        var solved = new HashSet<(string Agent, string Case)>();
+        foreach (var a in await transitions.Select(x => new { x.AgentId, x.EntityId, x.ChangesJson }).ToListAsync(ct))
         {
             if (IsCompletedTransition(a.ChangesJson))
             {
@@ -216,10 +276,26 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         }
         foreach (var (agent, _) in await LiveSolvedAsync(db, solved, ct))
         {
-            Get(agent).SolvedCases++;
+            Credit(agent, ScoreKind.SolvedCase, 0);
         }
 
         return acc;
+    }
+
+    private static Expression<Func<T, ScoreRow>> CreatorRow<T>(Expression<Func<T, int>> chars) where T : class, IAuditable
+    {
+        var item = chars.Parameters[0];
+        var body = Expression.MemberInit(Expression.New(typeof(ScoreRow)),
+            Expression.Bind(typeof(ScoreRow).GetProperty(nameof(ScoreRow.AgentId))!,
+                Expression.Property(item, nameof(IAuditable.CreatedById))),
+            Expression.Bind(typeof(ScoreRow).GetProperty(nameof(ScoreRow.Chars))!, chars.Body));
+        return Expression.Lambda<Func<T, ScoreRow>>(body, item);
+    }
+
+    private sealed class ScoreRow
+    {
+        public string AgentId { get; set; } = string.Empty;
+        public int Chars { get; set; }
     }
 
     // keep only (agent, case) pairs whose case still exists (the global soft-delete filter drops deleted ones)
@@ -234,40 +310,6 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         var live = (await db.Cases.Where(c => caseIds.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
         return solved.Where(s => live.Contains(s.Case)).ToList();
-    }
-
-    // single-agent stats without materialising every agent (profile views are hot; avoid the org-wide grouped scans)
-    private static async Task<StatAcc> ComputeForAgentAsync(AppDbContext db, string agentId, CancellationToken ct)
-    {
-        var acc = new StatAcc();
-        Task<int> Created<T>(IQueryable<T> set) where T : class, IAuditable
-            => set.CountAsync(x => x.CreatedById == agentId, ct);
-
-        acc.Records += await Created(db.People);
-        acc.Records += await Created(db.Factions);
-        acc.Records += await Created(db.PersonGroups);
-        acc.Records += await Created(db.Parties);
-        acc.Records += await Created(db.Operations);
-        acc.Records += await Created(db.Cases);
-        acc.Docs = await Created(db.PersonDocs);
-        acc.Links = await Created(db.Links);
-        acc.Classifications = await db.ClassificationHistory.CountAsync(h => h.AgentId == agentId, ct);
-        acc.Observations = await db.Observations.CountAsync(o => o.ObservingAgentId == agentId, ct);
-
-        var solved = new HashSet<(string Agent, string Case)>();
-        foreach (var a in await db.AuditLogs
-            .Where(x => x.AgentId == agentId && x.EntityType == nameof(Case) && x.Action == AuditAction.Modified
-                && x.ChangesJson != null && x.ChangesJson.Contains("Status"))
-            .Select(x => new { x.EntityId, x.ChangesJson })
-            .ToListAsync(ct))
-        {
-            if (IsCompletedTransition(a.ChangesJson))
-            {
-                solved.Add((agentId, a.EntityId));
-            }
-        }
-        acc.SolvedCases = (await LiveSolvedAsync(db, solved, ct)).Count;
-        return acc;
     }
 
     // ChangesJson is {"Status":[old,new]}; new is the enum value (number or name)
@@ -301,13 +343,22 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
 
     private sealed class StatAcc
     {
-        public int Records;
-        public int Docs;
-        public int Links;
-        public int Classifications;
-        public int Observations;
-        public int SolvedCases;
+        private readonly int[] _counts = new int[Enum.GetValues<ScoreColumn>().Length];
+        public int Points;
+        public int TextPoints;
 
-        public AgentStats ToStats(int badges) => new(Records, Docs, Links, Classifications, Observations, SolvedCases, badges);
+        public int this[ScoreColumn column] => _counts[(int)column];
+
+        public void Add(ScoreKind kind, int points, int text)
+        {
+            _counts[(int)ScoringRules.Weights[kind].Column]++;
+            Points += points + text;
+            TextPoints += text;
+        }
+
+        public AgentStats ToStats(int badges) => new(
+            this[ScoreColumn.Records], this[ScoreColumn.Reports], this[ScoreColumn.Operations], this[ScoreColumn.Docs],
+            this[ScoreColumn.Links], this[ScoreColumn.Classifications], this[ScoreColumn.Observations],
+            this[ScoreColumn.SolvedCases], Points, TextPoints, badges);
     }
 }
