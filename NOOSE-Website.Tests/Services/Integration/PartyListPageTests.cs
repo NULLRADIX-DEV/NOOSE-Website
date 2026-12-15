@@ -35,7 +35,7 @@ public sealed class PartyListPageTests
         .AsPartner(PartnerAgency.Parlament, PartnerRank.Member).Build());
 
     private static ViewerScope Supervisor() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Trainee).AsTeamLead().Build());
 
     private static PartyListQuery Q(int page = 0, int size = 50, string? search = null, params ListSort[] sorts)
         => new(new ListRequest(page, size, sorts, search), ArchiveFilter.Active);

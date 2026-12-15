@@ -3,7 +3,7 @@ using NOOSE_Website.Components.Common.Shared;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>Grid state to list request; a TemplateColumn sorts by a random Guid.</summary>
+/// <summary>Grid state to list request.</summary>
 public class GridRequestTests
 {
     private sealed record Row(string Name);

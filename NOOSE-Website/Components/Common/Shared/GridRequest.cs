@@ -5,7 +5,7 @@ namespace NOOSE_Website.Components.Common.Shared;
 
 public static class GridRequest
 {
-    /// <summary>Map a grid state to a list request; sort names go through keyOf when given.</summary>
+    /// <summary>Map a grid state to a list request.</summary>
     public static ListRequest From<T>(GridState<T> state, string? search,
         IReadOnlyDictionary<string, string>? keyOf = null)
     {

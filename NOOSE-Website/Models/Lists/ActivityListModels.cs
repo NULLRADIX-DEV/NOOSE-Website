@@ -3,7 +3,7 @@ using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Models.Lists;
 
-/// <summary>Filters and paging of the activity list; the dates are local calendar days.</summary>
+/// <summary>Filters and paging of the activity list, in local days.</summary>
 public sealed record ActivityListQuery(ListRequest Request, DateTime? From, DateTime? To, string? OwnerId, string? Kind);
 
 /// <summary>One activity list row.</summary>

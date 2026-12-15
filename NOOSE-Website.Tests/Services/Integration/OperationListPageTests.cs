@@ -176,7 +176,7 @@ public sealed class OperationListPageTests
         Assert.Empty((await svc.GetPageAsync(Q(search: "Partner"), Leader())).Items);
         Assert.Equal("o3", Assert.Single((await svc.GetPageAsync(Q(search: "Cobra"), Leader())).Items).Id);
 
-        var supervisor = ViewerScope.From(ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+        var supervisor = ViewerScope.From(ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Trainee).AsTeamLead().Build());
         Assert.Empty((await svc.GetPageAsync(Q(search: "Muster"), supervisor)).Items);
         Assert.Equal("o3", Assert.Single((await svc.GetPageAsync(Q(search: "Cobra"), supervisor)).Items).Id);
         Assert.Equal(0, (await svc.GetPageAsync(Q(search: "Muster"), Partner())).Total);

@@ -31,7 +31,7 @@ public sealed class DrugRouteListPageTests
         .AsPartner(PartnerAgency.Parlament, PartnerRank.Member).Build());
 
     private static ViewerScope Supervisor() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Trainee).AsTeamLead().Build());
 
     public static TheoryData<string, ArchiveFilter> Roles()
     {

@@ -31,7 +31,7 @@ public sealed class FactionListPageTests
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
 
     private static ViewerScope Supervisor() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Director).AsTeamLead().Build());
+        ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.Trainee).AsTeamLead().Build());
 
     private static ViewerScope Junior() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.Trainee).Build());
