@@ -36,7 +36,7 @@ public static class ChangelogContent
     /// Raised to 10 when three lines of 3.0.00 closed the gap two merges had left at 3.0.22; each carries its former
     /// key as <c>LegacyKey</c>.
     /// </remarks>
-    public const int Revision = 10;
+    public const int Revision = 11;
 
     /// <param name="Key">Stable handle; renaming one orphans the old row and creates a second.</param>
     /// <param name="LegacyKey">The key this line shipped under before it moved into another release.</param>
@@ -994,12 +994,18 @@ public static class ChangelogContent
                 + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
             Fix("3.1.74-tabellenmenue-deutsch", "Das Menü für Zeilen und Spalten im Texteditor und das Fenster für "
                 + "eine eigene Größe sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
-            Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
+            Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: Operationen und Ermittlungen samt Vernehmungen "
+                + "zählen am meisten, lange Texte und Fotos bringen mehr, Ergänzungen an fremden Berichten zählen für dich, "
+                + "und ein eingetragenes Fraktionsmitglied bringt nur noch einen Punkt.", "Personal"),
+            Besser("3.1.76-beschuldigtenrechte-text", "Die Rechte des Beschuldigten sind neu formuliert und sagen jetzt "
+                + "auch, dass Aussagen vor Gericht verwendet werden können und dass ein Verteidiger gestellt wird.",
+                "Dienstbetrieb"),
+            Besser("3.1.77-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
                 + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
             Fix("3.1.76-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
                 + "Suchfeld zu klicken.", "Bedienung"),
-            Besser("3.1.77-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
+            Besser("3.1.78-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
                 + "jetzt oben.", "Bedienung"),
         ]),
     ];

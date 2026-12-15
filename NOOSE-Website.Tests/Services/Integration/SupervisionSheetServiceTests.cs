@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Cases;
@@ -31,7 +32,7 @@ public sealed class SupervisionSheetServiceTests
     {
         var rules = Substitute.For<ICounterIntelRuleService>();
         rules.GetActiveAsync(default).ReturnsForAnyArgs(Array.Empty<CounterIntelRuleView>());
-        return new SupervisionSheetService(ctx.Factory, new GamificationService(ctx.Factory),
+        return new SupervisionSheetService(ctx.Factory, new GamificationService(ctx.Factory, new MemoryCache(new MemoryCacheOptions())),
             counterIntel ?? new CounterIntelService(ctx.Factory, rules));
     }
 
