@@ -10,7 +10,7 @@
 
 @* display:contents keeps the wrapper out of layout: Class="flex-grow-1" still lands on a flex item *@
 <TextDraft @ref="_draft" DraftKey="@DraftKey" OnRestore="RestoreDraftAsync">
-<div @ref="_wrapper" style="display:contents">
+<div @ref="_wrapper" style="display:contents" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
 <MudTextField T="string" Value="@_text" ValueChanged="OnTextChanged" Immediate="true"
               Label="@Label" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
               Lines="@Lines" MaxLength="@MaxLength" Counter="@Counter" Disabled="@Disabled" Class="@Class"

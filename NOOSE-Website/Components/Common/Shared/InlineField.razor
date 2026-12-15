@@ -58,6 +58,8 @@ else if (_editing)
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
                 Inzwischen von jemand anderem geändert. Aktuell steht dort:
                 <strong>@(Show(_expected) ?? "(leer)")</strong>. Deine Eingabe ist noch da; speichern überschreibt.
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" Disabled="_saving"
+                           OnClick="CommitAsync">Trotzdem speichern</MudButton>
             </MudAlert>
         }
     </div>

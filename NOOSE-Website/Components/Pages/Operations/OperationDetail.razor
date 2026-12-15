@@ -347,7 +347,8 @@ else
         if (field == OperationField.SecrecyLevel
             && Enum.TryParse<DocumentClassification>(value, out var level))
         {
-            reason = await CriticalReasonPrompt.SecrecyAsync(DialogService, _operation.SecrecyLevel, level);
+            var before = InlineEditingRules.SecrecyBefore(expected, _operation.SecrecyLevel);
+            reason = await CriticalReasonPrompt.SecrecyAsync(DialogService, before, level);
             if (reason is null)
             {
                 return InlineSaveOutcome.Aborted;
@@ -355,12 +356,8 @@ else
         }
         var result = await OperationService.PatchFieldAsync(_operation.Id,
             new FieldPatch<OperationField>(field, expected, value), reason, _user);
-        if (!result.Saved)
-        {
-            return new InlineSaveOutcome(false, result.Conflicts[0].Current);
-        }
         await NewLoadAsync();
-        return InlineSaveOutcome.Ok;
+        return result.Saved ? InlineSaveOutcome.Ok : new InlineSaveOutcome(false, result.Conflicts[0].Current);
     }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
