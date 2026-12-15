@@ -40,6 +40,32 @@ public sealed class DashboardCacheTests
     }
 
     [Fact]
+    public async Task First_requests_on_different_threads_share_one_load()
+    {
+        var cache = Build();
+        var loads = 0;
+        var gate = new TaskCompletionSource<int>();
+        using var start = new ManualResetEventSlim();
+        Task<int> Load(CancellationToken _)
+        {
+            Interlocked.Increment(ref loads);
+            return gate.Task;
+        }
+
+        var callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+        {
+            start.Wait();
+            return cache.GetOrAddAsync("part", Lead, Load, default);
+        })).ToArray();
+        start.Set();
+        await Task.Delay(100);
+        gate.SetResult(3);
+
+        Assert.All(await Task.WhenAll(callers), v => Assert.Equal(3, v));
+        Assert.Equal(1, loads);
+    }
+
+    [Fact]
     public async Task A_failed_load_is_not_cached()
     {
         var cache = Build();

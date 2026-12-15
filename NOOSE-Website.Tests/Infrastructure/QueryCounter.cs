@@ -12,7 +12,7 @@ public sealed class QueryCounter : DbCommandInterceptor
     /// <summary>Commands since reset.</summary>
     public int Commands => Volatile.Read(ref _commands);
 
-    /// <summary>Reader reads since reset.</summary>
+    /// <summary>Rows read since reset.</summary>
     public long RowsRead => Interlocked.Read(ref _rowsRead);
 
     public void Reset()
@@ -66,7 +66,18 @@ public sealed class QueryCounter : DbCommandInterceptor
     public override InterceptionResult DataReaderClosing(DbCommand command,
         DataReaderClosingEventData eventData, InterceptionResult result)
     {
-        Interlocked.Add(ref _rowsRead, eventData.ReadCount);
+        AddRows(eventData);
         return result;
     }
+
+    public override ValueTask<InterceptionResult> DataReaderClosingAsync(DbCommand command,
+        DataReaderClosingEventData eventData, InterceptionResult result)
+    {
+        AddRows(eventData);
+        return new(result);
+    }
+
+    // final read excluded
+    private void AddRows(DataReaderClosingEventData eventData)
+        => Interlocked.Add(ref _rowsRead, Math.Max(0, eventData.ReadCount - 1));
 }

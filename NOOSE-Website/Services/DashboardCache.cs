@@ -8,6 +8,7 @@ public sealed class DashboardCache(IMemoryCache cache, TimeProvider clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
 
+    private readonly object _gate = new();
     private CancellationTokenSource _generation = new();
 
     private sealed record Entry<T>(DateTimeOffset ExpiresAt, Lazy<Task<T>> Load)
@@ -22,16 +23,20 @@ public sealed class DashboardCache(IMemoryCache cache, TimeProvider clock)
         var key = $"{part}|{audience.IsLeadership}";
         while (true)
         {
-            var entry = cache.GetOrCreate(key, e =>
+            Entry<T> entry;
+            lock (_gate)
             {
-                e.AbsoluteExpirationRelativeToNow = Lifetime;
-                e.AddExpirationToken(new CancellationChangeToken(_generation.Token));
-                return new Entry<T>(clock.GetUtcNow() + Lifetime, new Lazy<Task<T>>(() => RunAsync(load)));
-            })!;
-            if (entry.ExpiresAt <= clock.GetUtcNow() || entry.Failed)
-            {
-                cache.Remove(key);
-                continue;
+                entry = cache.GetOrCreate(key, e =>
+                {
+                    e.AbsoluteExpirationRelativeToNow = Lifetime;
+                    e.AddExpirationToken(new CancellationChangeToken(_generation.Token));
+                    return new Entry<T>(clock.GetUtcNow() + Lifetime, new Lazy<Task<T>>(() => RunAsync(load)));
+                })!;
+                if (entry.ExpiresAt <= clock.GetUtcNow() || entry.Failed)
+                {
+                    cache.Remove(key);
+                    continue;
+                }
             }
             // callers only wait
             return await entry.Load.Value.WaitAsync(ct);

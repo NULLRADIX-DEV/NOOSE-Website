@@ -538,7 +538,28 @@ public sealed class DashboardServiceTests
         }
 
         Assert.Equal(1, counter.Commands);
-        Assert.True(counter.RowsRead >= 1);
+        Assert.Equal(1, counter.RowsRead);
+    }
+
+    [Fact]
+    public async Task QueryCounter_counts_rows_of_async_queries()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Per("p1"), Per("p2"));
+            db.SaveChanges();
+        }
+        counter.Reset();
+
+        using (var db = ctx.NewContext())
+        {
+            _ = await db.People.ToListAsync();
+        }
+
+        Assert.Equal(1, counter.Commands);
+        Assert.Equal(2, counter.RowsRead);
     }
 
     [Theory]
