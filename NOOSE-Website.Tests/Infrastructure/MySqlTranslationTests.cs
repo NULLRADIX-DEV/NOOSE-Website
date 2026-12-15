@@ -1770,6 +1770,19 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Dashboard_taskforce_counters_translate()
+    {
+        var cutoff = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var requested = _db.Taskforces.OnlyVisible(_db, false, "me").OnlyActive()
+            .Where(t => t.Status == TaskforceStatus.Requested);
+        var stale = _db.Taskforces.OnlyVisible(_db, true, "me").OnlyActive()
+            .Where(t => !t.AgingDisabled && (t.ModifiedAt ?? t.CreatedAt) < cutoff);
+
+        Assert.Contains("EXISTS", requested.ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("COALESCE", stale.ToQueryString(), StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

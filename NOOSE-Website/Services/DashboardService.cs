@@ -15,9 +15,44 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IRequestService requestService,
-    IRecencyService recency) : IDashboardService
+    IRecencyService recency, DashboardCache cache) : IDashboardService
 {
+    private sealed record SharedMetrics(int People, int Organisations, int Operations, int OpenCases,
+        int OpenRequests, int Classified, int StaleRecords);
+
+    private sealed record PersonalMetrics(int RequestedTaskforces, int StaleTaskforces, int Promotions);
+
+    private sealed record UpdateNeedRows(List<DashboardStaleRecord> BeforeTaskforces, List<DashboardStaleRecord> AfterTaskforces);
+
+    private sealed record SharedDistributions(IReadOnlyList<DistributionSegment> CasesByClassification,
+        IReadOnlyList<DistributionSegment> MeasureOutcomes, IReadOnlyList<DistributionSegment> FactionsByHazard,
+        int Upgrades, int Registrations, int NameChanges);
+
     public async Task<DashboardMetrics> GetMetricsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default)
+    {
+        var shared = cache.GetOrAddAsync("dashboard.metrics", new DashboardAudience(isLeadership),
+            ct => LoadSharedMetricsAsync(isLeadership, ct), cancellationToken);
+        var personal = LoadPersonalMetricsAsync(isLeadership, meId, cancellationToken);
+        await Task.WhenAll(shared, personal);
+        var (s, p) = (await shared, await personal);
+
+        return new DashboardMetrics(s.People, s.Organisations, s.Operations, s.OpenCases,
+            s.OpenRequests + p.RequestedTaskforces + p.Promotions, s.Classified, s.StaleRecords + p.StaleTaskforces);
+    }
+
+    private async Task<SharedMetrics> LoadSharedMetricsAsync(bool isLeadership, CancellationToken cancellationToken)
+    {
+        var counts = CountRecordsAsync(isLeadership, cancellationToken);
+        var classified = isLeadership ? CountClassifiedAsync(cancellationToken) : Task.FromResult(0);
+        var stale = CountStaleAsync(isLeadership, cancellationToken);
+        var requests = CountSharedRequestsAsync(isLeadership, cancellationToken);
+        await Task.WhenAll(counts, classified, stale, requests);
+        var c = await counts;
+        return new SharedMetrics(c.People, c.Organisations, c.Operations, c.OpenCases, await requests, await classified, await stale);
+    }
+
+    private async Task<(int People, int Organisations, int Operations, int OpenCases)> CountRecordsAsync(
+        bool isLeadership, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
@@ -31,30 +66,33 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
         // Open cases = not yet completed/archived.
         var openCases = await db.Cases.OnlyActive().CountAsync(v => (isLeadership || !v.IsClassified)
             && v.Status != CaseStatus.Completed && v.Status != CaseStatus.Archived, cancellationToken);
+        return (people, factions + groups + parties, operations, openCases);
+    }
 
-        // Open requests = upgrades + pending registrations + name changes + requested taskforces + promotions.
-        var openRequests = await requestService.GetOpenCountAsync(isLeadership, cancellationToken)
+    private async Task<int> CountClassifiedAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.People.OnlyActive().CountAsync(p => p.IsClassified, cancellationToken)
+            + await db.Factions.OnlyActive().CountAsync(f => f.IsClassified, cancellationToken)
+            + await db.PersonGroups.OnlyActive().CountAsync(g => g.IsClassified, cancellationToken)
+            + await db.Parties.OnlyActive().CountAsync(p => p.IsClassified, cancellationToken)
+            + await db.DrugRoutes.OnlyActive().CountAsync(r => r.IsClassified, cancellationToken)
+            + await db.Operations.OnlyActive().CountAsync(o => o.IsClassified, cancellationToken)
+            + await db.Taskforces.OnlyActive().CountAsync(t => t.IsClassified, cancellationToken)
+            + await db.Cases.OnlyActive().CountAsync(v => v.IsClassified, cancellationToken);
+    }
+
+    private async Task<int> CountSharedRequestsAsync(bool isLeadership, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await requestService.GetOpenCountAsync(isLeadership, cancellationToken)
             + await db.Users.CountAsync(a => a.Status == AgentStatus.Pending, cancellationToken)
-            + await db.Users.CountAsync(a => a.NameChangeRequestedAt != null, cancellationToken)
-            + await db.Taskforces.OnlyVisible(db, isLeadership, meId).OnlyActive().CountAsync(t => t.Status == TaskforceStatus.Requested, cancellationToken)
-            + await PromotionRules.CountOpenAsync(db, await StandingAsync(db, meId, cancellationToken), cancellationToken);
+            + await db.Users.CountAsync(a => a.NameChangeRequestedAt != null, cancellationToken);
+    }
 
-        // The classified count is itself classified, so leadership-only.
-        var classified = 0;
-        if (isLeadership)
-        {
-            classified =
-                  await db.People.OnlyActive().CountAsync(p => p.IsClassified, cancellationToken)
-                + await db.Factions.OnlyActive().CountAsync(f => f.IsClassified, cancellationToken)
-                + await db.PersonGroups.OnlyActive().CountAsync(g => g.IsClassified, cancellationToken)
-                + await db.Parties.OnlyActive().CountAsync(p => p.IsClassified, cancellationToken)
-                + await db.DrugRoutes.OnlyActive().CountAsync(r => r.IsClassified, cancellationToken)
-                + await db.Operations.OnlyActive().CountAsync(o => o.IsClassified, cancellationToken)
-                + await db.Taskforces.OnlyActive().CountAsync(t => t.IsClassified, cancellationToken)
-                + await db.Cases.OnlyActive().CountAsync(v => v.IsClassified, cancellationToken);
-        }
-
-        // Stale records: per type past the configured red threshold, referenced by ModifiedAt ?? CreatedAt.
+    private async Task<int> CountStaleAsync(bool isLeadership, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var settings = await recency.GetAllSettingsAsync(cancellationToken);
         var now = DateTime.UtcNow;
         DateTime CutoffDate(string type) => now.AddDays(-settings[type].StaleDays);
@@ -64,11 +102,9 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
         var sPt = CutoffDate(nameof(Party));
         var sDr = CutoffDate(nameof(DrugRoute));
         var sO = CutoffDate(nameof(Operation));
-        var sT = CutoffDate(nameof(Taskforce));
         var sV = CutoffDate(nameof(Case));
         // A type with aging disabled contributes nothing; exempt records drop out per type.
-        var staleRecords =
-              (settings[nameof(Person)].AgingDisabled ? 0 : await db.People.OnlyActive().CountAsync(p => (isLeadership || !p.IsClassified) && !p.AgingDisabled && (p.ModifiedAt ?? p.CreatedAt) < sP, cancellationToken))
+        return (settings[nameof(Person)].AgingDisabled ? 0 : await db.People.OnlyActive().CountAsync(p => (isLeadership || !p.IsClassified) && !p.AgingDisabled && (p.ModifiedAt ?? p.CreatedAt) < sP, cancellationToken))
             // factions age by their four facet stamps, so the cutoff test goes through the shared filter
             + (settings[nameof(Faction)].AgingDisabled ? 0 : await db.Factions.OnlyActive()
                 .Where(f => (isLeadership || !f.IsClassified) && !f.IsStateFaction && !f.AgingDisabled)
@@ -78,15 +114,59 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             + (settings[nameof(Party)].AgingDisabled ? 0 : await db.Parties.OnlyActive().CountAsync(p => (isLeadership || !p.IsClassified) && !p.AgingDisabled && (p.ModifiedAt ?? p.CreatedAt) < sPt, cancellationToken))
             + (settings[nameof(DrugRoute)].AgingDisabled ? 0 : await db.DrugRoutes.OnlyActive().CountAsync(r => (isLeadership || !r.IsClassified) && !r.AgingDisabled && (r.ModifiedAt ?? r.CreatedAt) < sDr, cancellationToken))
             + (settings[nameof(Operation)].AgingDisabled ? 0 : await db.Operations.OnlyActive().CountAsync(o => (isLeadership || !o.IsClassified) && !o.AgingDisabled && (o.ModifiedAt ?? o.CreatedAt) < sO, cancellationToken))
-            + (settings[nameof(Taskforce)].AgingDisabled ? 0 : await db.Taskforces.OnlyVisible(db, isLeadership, meId).OnlyActive().CountAsync(t => !t.AgingDisabled && (t.ModifiedAt ?? t.CreatedAt) < sT, cancellationToken))
             + (settings[nameof(Case)].AgingDisabled ? 0 : await db.Cases.OnlyActive().CountAsync(v => (isLeadership || !v.IsClassified) && !v.AgingDisabled && (v.ModifiedAt ?? v.CreatedAt) < sV, cancellationToken));
+    }
 
-        // The org tile bundles factions, groups and parties; operations are their own tile.
-        return new DashboardMetrics(people, factions + groups + parties, operations, openCases, openRequests, classified, staleRecords);
+    private async Task<PersonalMetrics> LoadPersonalMetricsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken)
+    {
+        var requested = CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken);
+        var stale = CountStaleTaskforcesAsync(isLeadership, meId, cancellationToken);
+        var promotions = CountPromotionsAsync(meId, cancellationToken);
+        await Task.WhenAll(requested, stale, promotions);
+        return new PersonalMetrics(await requested, await stale, await promotions);
+    }
+
+    private async Task<int> CountRequestedTaskforcesAsync(bool isLeadership, string? meId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Taskforces.OnlyVisible(db, isLeadership, meId).OnlyActive()
+            .CountAsync(t => t.Status == TaskforceStatus.Requested, cancellationToken);
+    }
+
+    private async Task<int> CountStaleTaskforcesAsync(bool isLeadership, string? meId, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetAllSettingsAsync(cancellationToken);
+        if (settings[nameof(Taskforce)].AgingDisabled)
+        {
+            return 0;
+        }
+        var sT = DateTime.UtcNow.AddDays(-settings[nameof(Taskforce)].StaleDays);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Taskforces.OnlyVisible(db, isLeadership, meId).OnlyActive()
+            .CountAsync(t => !t.AgingDisabled && (t.ModifiedAt ?? t.CreatedAt) < sT, cancellationToken);
+    }
+
+    private async Task<int> CountPromotionsAsync(string? meId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await PromotionRules.CountOpenAsync(db, await StandingAsync(db, meId, cancellationToken), cancellationToken);
     }
 
     public async Task<List<DashboardStaleRecord>> GetUpdateNeedAsync(bool isLeadership, string? meId, int max = 30,
         CancellationToken cancellationToken = default)
+    {
+        var shared = cache.GetOrAddAsync($"dashboard.update-need.{max}", new DashboardAudience(isLeadership),
+            ct => LoadSharedUpdateNeedAsync(isLeadership, max, ct), cancellationToken);
+        var taskforces = LoadTaskforceUpdateNeedAsync(isLeadership, meId, max, cancellationToken);
+        await Task.WhenAll(shared, taskforces);
+        var rows = await shared;
+
+        // Taskforces join early.
+        return rows.BeforeTaskforces.Concat(await taskforces).Concat(rows.AfterTaskforces)
+            .OrderBy(e => e.ReferenceUtc).Take(max).ToList();
+    }
+
+    private async Task<UpdateNeedRows> LoadSharedUpdateNeedAsync(bool isLeadership, int max, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var settings = await recency.GetAllSettingsAsync(cancellationToken);
@@ -199,6 +279,33 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             }
         }
 
+        var afterTaskforces = new List<DashboardStaleRecord>();
+        var setV = settings[nameof(Case)];
+        if (!setV.AgingDisabled)
+        {
+            var cutV = now.AddDays(-setV.WarningDays);
+            foreach (var x in await db.Cases.OnlyActive()
+                .Where(v => (isLeadership || !v.IsClassified) && !v.AgingDisabled && (v.ModifiedAt ?? v.CreatedAt) < cutV)
+                .OrderBy(v => v.ModifiedAt ?? v.CreatedAt)
+                .Select(v => new { v.Id, Name = v.Title, v.CaseNumber, Reference = v.ModifiedAt ?? v.CreatedAt })
+                .Take(max).ToListAsync(cancellationToken))
+            {
+                afterTaskforces.Add(new DashboardStaleRecord(DashboardRecordType.Case, x.Name, x.CaseNumber, $"/vorgaenge/{x.Id}",
+                    RecencyAssessment.Level(setV.WarningDays, setV.StaleDays, x.Reference, now), x.Reference));
+            }
+        }
+
+        return new UpdateNeedRows(result, afterTaskforces);
+    }
+
+    private async Task<List<DashboardStaleRecord>> LoadTaskforceUpdateNeedAsync(bool isLeadership, string? meId, int max,
+        CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetAllSettingsAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var result = new List<DashboardStaleRecord>();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
         var setT = settings[nameof(Taskforce)];
         if (!setT.AgingDisabled)
         {
@@ -214,27 +321,15 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             }
         }
 
-        var setV = settings[nameof(Case)];
-        if (!setV.AgingDisabled)
-        {
-            var cutV = now.AddDays(-setV.WarningDays);
-            foreach (var x in await db.Cases.OnlyActive()
-                .Where(v => (isLeadership || !v.IsClassified) && !v.AgingDisabled && (v.ModifiedAt ?? v.CreatedAt) < cutV)
-                .OrderBy(v => v.ModifiedAt ?? v.CreatedAt)
-                .Select(v => new { v.Id, Name = v.Title, v.CaseNumber, Reference = v.ModifiedAt ?? v.CreatedAt })
-                .Take(max).ToListAsync(cancellationToken))
-            {
-                result.Add(new DashboardStaleRecord(DashboardRecordType.Case, x.Name, x.CaseNumber, $"/vorgaenge/{x.Id}",
-                    RecencyAssessment.Level(setV.WarningDays, setV.StaleDays, x.Reference, now), x.Reference));
-            }
-        }
-
-        // Oldest first, then globally cap.
-        return result.OrderBy(e => e.ReferenceUtc).Take(max).ToList();
+        return result;
     }
 
     public async Task<List<DashboardFactionHazard>> GetFactionsByHazardAsync(bool isLeadership,
         CancellationToken cancellationToken = default)
+        => (await cache.GetOrAddAsync("dashboard.factions-hazard", new DashboardAudience(isLeadership),
+            ct => LoadFactionsByHazardAsync(isLeadership, ct), cancellationToken)).ToList();
+
+    private async Task<List<DashboardFactionHazard>> LoadFactionsByHazardAsync(bool isLeadership, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
@@ -252,6 +347,10 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
 
     public async Task<List<DashboardFactionHazard>> GetPeopleByHazardAsync(bool isLeadership,
         CancellationToken cancellationToken = default)
+        => (await cache.GetOrAddAsync("dashboard.people-hazard", new DashboardAudience(isLeadership),
+            ct => LoadPeopleByHazardAsync(isLeadership, ct), cancellationToken)).ToList();
+
+    private async Task<List<DashboardFactionHazard>> LoadPeopleByHazardAsync(bool isLeadership, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
@@ -276,9 +375,49 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
 
     public async Task<DashboardDistributions> GetDistributionsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var shared = cache.GetOrAddAsync("dashboard.distributions", new DashboardAudience(isLeadership),
+            ct => LoadSharedDistributionsAsync(isLeadership, ct), cancellationToken);
+        var taskforces = CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken);
+        var promotions = CountPromotionsAsync(meId, cancellationToken);
+        await Task.WhenAll(shared, taskforces, promotions);
+        var s = await shared;
 
-        // All four distributions are classification-filtered like the metric tiles.
+        // Five sub-counts.
+        var openRequestsByKind = new List<DistributionSegment>
+        {
+            new("Hochstufung", s.Upgrades),
+            new("Registrierung", s.Registrations),
+            new("Namensänderung", s.NameChanges),
+            new("Taskforce", await taskforces),
+            new("Beförderung", await promotions),
+        };
+
+        return new DashboardDistributions(s.CasesByClassification, s.MeasureOutcomes, s.FactionsByHazard, openRequestsByKind);
+    }
+
+    private async Task<SharedDistributions> LoadSharedDistributionsAsync(bool isLeadership, CancellationToken cancellationToken)
+    {
+        var charts = LoadChartDistributionsAsync(isLeadership, cancellationToken);
+        var requests = CountSharedRequestParts(isLeadership, cancellationToken);
+        await Task.WhenAll(charts, requests);
+        var c = await charts;
+        var r = await requests;
+        return new SharedDistributions(c.Cases, c.Outcomes, c.Factions, r.Upgrades, r.Registrations, r.NameChanges);
+    }
+
+    private async Task<(int Upgrades, int Registrations, int NameChanges)> CountSharedRequestParts(
+        bool isLeadership, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return (await requestService.GetOpenCountAsync(isLeadership, cancellationToken),
+            await db.Users.CountAsync(a => a.Status == AgentStatus.Pending, cancellationToken),
+            await db.Users.CountAsync(a => a.NameChangeRequestedAt != null, cancellationToken));
+    }
+
+    private async Task<(List<DistributionSegment> Cases, List<DistributionSegment> Outcomes, List<DistributionSegment> Factions)>
+        LoadChartDistributionsAsync(bool isLeadership, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         // Cases by classification; all enum values filled so the legend stays stable.
         var classificationCount = (await db.Cases.OnlyActive()
@@ -314,16 +453,6 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             .Select(s => new DistributionSegment(HazardLevelLogic.Name(s), hazardCount.GetValueOrDefault(s)))
             .ToList();
 
-        // Open requests by kind; same five sub-counts as the metric tile, broken out individually.
-        var openRequestsByKind = new List<DistributionSegment>
-        {
-            new("Hochstufung", await requestService.GetOpenCountAsync(isLeadership, cancellationToken)),
-            new("Registrierung", await db.Users.CountAsync(a => a.Status == AgentStatus.Pending, cancellationToken)),
-            new("Namensänderung", await db.Users.CountAsync(a => a.NameChangeRequestedAt != null, cancellationToken)),
-            new("Taskforce", await db.Taskforces.OnlyVisible(db, isLeadership, meId).OnlyActive().CountAsync(t => t.Status == TaskforceStatus.Requested, cancellationToken)),
-            new("Beförderung", await PromotionRules.CountOpenAsync(db, await StandingAsync(db, meId, cancellationToken), cancellationToken)),
-        };
-
-        return new DashboardDistributions(casesByClassification, measureOutcomes, factionsByHazard, openRequestsByKind);
+        return (casesByClassification, measureOutcomes, factionsByHazard);
     }
 }

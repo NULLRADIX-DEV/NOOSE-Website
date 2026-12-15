@@ -10,7 +10,7 @@ public sealed class SqliteTestContext : IDisposable
 {
     private readonly SqliteConnection _connection;
 
-    public SqliteTestContext()
+    public SqliteTestContext(IEnumerable<IInterceptor>? interceptors = null)
     {
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
@@ -24,10 +24,14 @@ public sealed class SqliteTestContext : IDisposable
             pragma.ExecuteNonQuery();
         }
 
-        Options = new DbContextOptionsBuilder<AppDbContext>()
+        var builder = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
-            .ConfigureWarnings(w => w.Ignore(RelationalEventId.AmbientTransactionWarning))
-            .Options;
+            .ConfigureWarnings(w => w.Ignore(RelationalEventId.AmbientTransactionWarning));
+        if (interceptors is not null)
+        {
+            builder.AddInterceptors(interceptors);
+        }
+        Options = builder.Options;
 
         using var db = new AppDbContext(Options);
         db.Database.EnsureCreated();

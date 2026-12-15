@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
@@ -35,7 +36,8 @@ public sealed class ArchiveEvaluationTests
             [nameof(Taskforce)] = settings,
             [nameof(Case)] = settings,
         });
-        return new DashboardService(ctx.Factory, requests, recency);
+        return new DashboardService(ctx.Factory, requests, recency,
+            new DashboardCache(new MemoryCache(new MemoryCacheOptions()), TimeProvider.System));
     }
 
     private static IThreatScoreConfigService ThreatConfig()
