@@ -310,7 +310,8 @@ internal static class DutyChapter
                 Vorgang 5, Operation und Ermittlung je 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
                 Ergebnis und Tathergang, bei Operation und Ermittlung bis zu 20.</li>
                 <li><strong>In einer Ermittlung</strong>: Vernehmung 6 mit Textpunkten für Zusammenfassung, Fragen und
-                Antworten, Beweismittel 3, Notiz 2, Tatvorwurf 2, beteiligte Person 1.</li>
+                Antworten; die Textpunkte einer Frage bekommt, wer sie geschrieben hat. Beweismittel 3, Notiz 2,
+                Tatvorwurf 2, beteiligte Person 1.</li>
                 <li><strong>Berichte</strong>: Einsatztagebuch-Eintrag 2, Dokument in der Bibliothek 4,
                 Treffen mit einer Quelle 3, Anordnung 3, alte Dienst-Aktivität 3, jeweils mit Textpunkten.
                 Ein Tagebucheintrag unter 15 Zeichen zählt nicht. Ein importiertes Google-Dokument bringt keine

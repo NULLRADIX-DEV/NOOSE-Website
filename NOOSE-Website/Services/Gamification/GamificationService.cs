@@ -223,7 +223,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
 
         // credit the writer
         async Task Written<T>(IQueryable<T> set, ScoreKind kind, Expression<Func<T, int>> chars, string[] fields,
-            Expression<Func<T, bool>>? editable = null) where T : class, IAuditable
+            Expression<Func<T, bool>>? editable = null, TextParts? parts = null) where T : class, IAuditable
         {
             var type = typeof(T).Name;
             var edits = db.AuditLogs.Where(a => a.EntityType == type && a.Action == AuditAction.Modified
@@ -246,6 +246,10 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
                 created = created.Where(x => x.CreatedById == agentId);
             }
             var createdIds = created.Select(RecordId<T>());
+            if (parts is not null)
+            {
+                edited = edited.Concat(parts.Scope);
+            }
             var scope = set.Where(x => x.CreatedById != null).Where(InSet<T>(createdIds, edited));
 
             var rows = await scope.Select(RecordRowOf(chars)).ToListAsync(ct);
@@ -254,12 +258,18 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
                 return;
             }
             var scopeIds = scope.Select(RecordId<T>());
-            var history = (await edits.Where(a => scopeIds.Contains(a.EntityId))
-                    .Select(a => new EditRow { Id = a.Id, RecordId = a.EntityId, AgentId = a.AgentId!, Timestamp = a.Timestamp })
-                    .ToListAsync(ct))
-                .GroupBy(e => e.RecordId, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.OrderBy(e => e.Timestamp).ThenBy(e => e.Id).ToList(), StringComparer.OrdinalIgnoreCase);
-            var growth = await EditGrowthAsync(db, history.Values.SelectMany(h => h).Select(e => e.Id), fields, ct);
+            var own = await edits.Where(a => scopeIds.Contains(a.EntityId))
+                .Select(a => new EditRow { Id = a.Id, RecordId = a.EntityId, AgentId = a.AgentId!, Timestamp = a.Timestamp })
+                .ToListAsync(ct);
+            var growth = await EditGrowthAsync(db, own.Select(e => e.Id), fields, ct);
+            var all = own.Select(e => new TextEvent(e.RecordId, e.AgentId, e.Timestamp, e.Id, growth.GetValueOrDefault(e.Id)))
+                .ToList();
+            if (parts is not null)
+            {
+                all.AddRange(await parts.Load(rows.Select(r => r.Id).ToList()));
+            }
+            var history = all.GroupBy(e => e.RecordId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.OrderBy(e => e.At).ThenBy(e => e.Order).ToList(), StringComparer.OrdinalIgnoreCase);
 
             foreach (var r in rows)
             {
@@ -269,7 +279,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
                 for (var i = events.Count - 1; i >= 0; i--)
                 {
                     after[i] = Math.Max(length, 0);
-                    length -= growth.GetValueOrDefault(events[i].Id);
+                    length -= events[i].Growth;
                 }
                 var initial = Math.Max(length, 0);
                 if (InWindow(r.CreatedAt) && Counts(r.AgentId))
@@ -287,7 +297,7 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
                     }
                     var gain = ScoringRules.Text(kind, after[i]) - ScoringRules.Text(kind, high);
                     high = after[i];
-                    if (gain > 0 && InWindow(events[i].Timestamp) && Counts(events[i].AgentId))
+                    if (gain > 0 && InWindow(events[i].At) && Counts(events[i].AgentId))
                     {
                         CreditText(events[i].AgentId, gain);
                     }
@@ -328,11 +338,54 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
             [nameof(PersonDoc.Reason), nameof(PersonDoc.ReceivedInformation)]);
         // live investigations only
         var investigations = db.Investigations.Select(i => i.Id);
+        string[] entryFields = [nameof(InvestigationInterrogationEntry.Question), nameof(InvestigationInterrogationEntry.Answer)];
+        var entryType = nameof(InvestigationInterrogationEntry);
+        var entryEdits = db.AuditLogs.Where(a => a.EntityType == entryType && a.Action == AuditAction.Modified
+            && a.AgentId != null && a.ChangesJson != null).Where(TouchesAny(entryFields));
+        var ownEntries = db.InvestigationInterrogationEntries
+            .Where(e => e.CreatedById != null && (since == null || e.CreatedAt >= since));
+        var ownEntryEdits = entryEdits.Where(a => since == null || a.Timestamp >= since);
+        if (agentId is not null)
+        {
+            ownEntries = ownEntries.Where(e => e.CreatedById == agentId);
+            ownEntryEdits = ownEntryEdits.Where(a => a.AgentId == agentId);
+        }
+        var editedEntryIds = ownEntryEdits.Select(a => a.EntityId);
+        var entryScope = ownEntries.Select(e => e.InterrogationId)
+            .Concat(db.InvestigationInterrogationEntries.Where(e => editedEntryIds.Contains(e.Id)).Select(e => e.InterrogationId));
+
+        // credited per writer
+        async Task<List<TextEvent>> EntryEvents(List<string> interrogations)
+        {
+            var entries = await db.InvestigationInterrogationEntries.Where(e => interrogations.Contains(e.InterrogationId))
+                .Select(e => new { e.Id, e.InterrogationId, e.CreatedById, e.CreatedAt, Chars = e.Question.Length + e.Answer.Length })
+                .ToListAsync(ct);
+            var ids = entries.Select(e => e.Id).ToList();
+            var edits = await entryEdits.Where(a => ids.Contains(a.EntityId))
+                .Select(a => new EditRow { Id = a.Id, RecordId = a.EntityId, AgentId = a.AgentId!, Timestamp = a.Timestamp })
+                .ToListAsync(ct);
+            var growth = await EditGrowthAsync(db, edits.Select(e => e.Id), entryFields, ct);
+            var byEntry = edits.ToLookup(e => e.RecordId, StringComparer.OrdinalIgnoreCase);
+            var events = new List<TextEvent>();
+            foreach (var entry in entries)
+            {
+                var later = byEntry[entry.Id].ToList();
+                var initial = Math.Max(entry.Chars - later.Sum(e => growth.GetValueOrDefault(e.Id)), 0);
+                if (entry.CreatedById is not null)
+                {
+                    events.Add(new TextEvent(entry.InterrogationId, entry.CreatedById, entry.CreatedAt, 0, initial));
+                }
+                events.AddRange(later.Select(e =>
+                    new TextEvent(entry.InterrogationId, e.AgentId, e.Timestamp, e.Id, growth.GetValueOrDefault(e.Id))));
+            }
+            return events;
+        }
+
         await Written(db.InvestigationInterrogations.Where(v => investigations.Contains(v.InvestigationId)),
             ScoreKind.Interrogation,
             v => (v.Summary ?? "").Length + db.InvestigationInterrogationEntries.Where(e => e.InterrogationId == v.Id)
                 .Sum(e => e.Question.Length + e.Answer.Length),
-            [nameof(InvestigationInterrogation.Summary)]);
+            [nameof(InvestigationInterrogation.Summary)], parts: new TextParts(entryScope, EntryEvents));
         await Written(db.InvestigationEvidence.Where(e => investigations.Contains(e.InvestigationId)), ScoreKind.Evidence,
             e => (e.Description ?? "").Length, [nameof(InvestigationEvidence.Description)]);
         await Written(db.InvestigationNotes.Where(n => investigations.Contains(n.InvestigationId)),
@@ -569,6 +622,10 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         public string AgentId { get; set; } = string.Empty;
         public string RecordId { get; set; } = string.Empty;
     }
+
+    private sealed record TextEvent(string RecordId, string AgentId, DateTime At, long Order, int Growth);
+
+    private sealed record TextParts(IQueryable<string> Scope, Func<List<string>, Task<List<TextEvent>>> Load);
 
     private sealed class EditRow
     {
