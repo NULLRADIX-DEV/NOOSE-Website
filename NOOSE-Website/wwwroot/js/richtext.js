@@ -690,6 +690,55 @@ function ladeQuill() {
     return quillLadenPromise;
 }
 
+// menu ships in chinese
+const TABELLEN_MENUE = {
+    insertColumnLeft: { text: 'Spalte links einfügen' },
+    insertColumnRight: { text: 'Spalte rechts einfügen' },
+    insertRowTop: { text: 'Zeile oberhalb einfügen' },
+    insertRowBottom: { text: 'Zeile unterhalb einfügen' },
+    removeCol: { text: 'Spalte löschen' },
+    removeRow: { text: 'Zeile löschen' },
+    removeTable: { text: 'Tabelle löschen' },
+    mergeCell: { text: 'Zellen verbinden' },
+    splitCell: { text: 'Zelle teilen' },
+    setBackgroundColor: { text: 'Hintergrundfarbe setzen' },
+    clearBackgroundColor: { text: 'Hintergrundfarbe entfernen' },
+    setBorderColor: { text: 'Rahmenfarbe setzen' },
+    clearBorderColor: { text: 'Rahmenfarbe entfernen' },
+};
+
+// size dialog hardcodes english
+const TABELLEN_DIALOG_TEXTE = { row: 'Zeilen', col: 'Spalten', Confirm: 'Einfügen', Cancel: 'Abbrechen', 'Invalid number': 'Ungültige Zahl' };
+let tabellenDialogBeobachter = null;
+
+function uebersetzeTabellenDialog(wurzel) {
+    wurzel.querySelectorAll('.input_label, .create_control_btn, .error_tip').forEach(knoten => {
+        const deutsch = TABELLEN_DIALOG_TEXTE[knoten.textContent];
+        if (deutsch) {
+            knoten.textContent = deutsch;
+        }
+    });
+}
+
+function beobachteTabellenDialog() {
+    if (tabellenDialogBeobachter) {
+        return;
+    }
+    tabellenDialogBeobachter = new MutationObserver(eintraege => {
+        for (const eintrag of eintraege) {
+            for (const knoten of eintrag.addedNodes) {
+                if (knoten.nodeType !== 1 || !knoten.classList.contains('dialog') || !knoten.querySelector('.create_box')) {
+                    continue;
+                }
+                uebersetzeTabellenDialog(knoten);
+                // error tip comes later
+                new MutationObserver(() => uebersetzeTabellenDialog(knoten)).observe(knoten, { childList: true, subtree: true });
+            }
+        }
+    });
+    tabellenDialogBeobachter.observe(document.body, { childList: true });
+}
+
 // load table module
 function ladeTabellenModul() {
     if (tabellenModulPromise) {
@@ -712,6 +761,7 @@ function ladeTabellenModul() {
                 // fix list formats
                 mod.rewirteFormats();
             }
+            beobachteTabellenDialog();
             return TableHandler;
         } catch (e) {
             // fallback: no tables
@@ -2056,6 +2106,7 @@ export async function initRichText(element, dotnetRef, initialHtml, minHeight, k
         module[tableHandler.moduleName] = {
             fullWidth: false,
             customButton: 'Eigene Größe',
+            operationMenu: { modifyItems: true, items: TABELLEN_MENUE },
         };
     }
 
