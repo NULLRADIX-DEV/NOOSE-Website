@@ -82,6 +82,20 @@ else
         </MudPaper>
 
         <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-2">Bearbeiten direkt in der Akte</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                Wer Felder einer Akte mit einem Klick direkt ändern kann, ohne die Seite „Bearbeiten“ zu öffnen.
+                Zum Ausprobieren erst „Nur Admins“ wählen.
+            </MudText>
+            <MudSelect T="InlineEditingMode" @bind-Value="_input.InlineEditing" Label="Bearbeiten direkt in der Akte"
+                       Variant="Variant.Outlined" Dense="true" Style="max-width:260px;">
+                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.Aus">Aus</MudSelectItem>
+                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.NurAdmins">Nur Admins</MudSelectItem>
+                <MudSelectItem T="InlineEditingMode" Value="InlineEditingMode.Alle">Alle</MudSelectItem>
+            </MudSelect>
+        </MudPaper>
+
+        <MudPaper Class="pa-4" Elevation="2">
             <MudText Typo="Typo.h6" Class="mb-2">Fahndung</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                 Ab welcher Gefahrenstufe Personen automatisch auf der <MudLink Href="/fahndung">Fahndungs-Seite</MudLink>
@@ -238,6 +252,7 @@ else
             MeetingWindowSize = _configuration.MeetingWindowSize,
             MeetingAnomalyYellow = _configuration.MeetingAnomalyYellow,
             MeetingAnomalyRed = _configuration.MeetingAnomalyRed,
+            InlineEditing = _configuration.InlineEditing,
         };
         _load = false;
     }

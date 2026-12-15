@@ -123,6 +123,42 @@ public sealed class SystemSettingServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Get_WithoutRow_InlineEditingIsOff()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _) = Build(ctx);
+
+        Assert.Equal(InlineEditingMode.Aus, (await svc.GetAsync()).InlineEditing);
+    }
+
+    [Fact]
+    public async Task Save_InlineEditing_RoundTrips()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _) = Build(ctx);
+        var input = ValidInput();
+        input.InlineEditing = InlineEditingMode.NurAdmins;
+
+        await svc.SaveAsync(input, Admin());
+
+        Assert.Equal("NurAdmins", RowValue(ctx, SystemSettingKeys.InlineEditing));
+        Assert.Equal(InlineEditingMode.NurAdmins, (await svc.GetAsync()).InlineEditing);
+    }
+
+    [Fact]
+    public async Task Save_InlineEditing_NonAdmin_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _) = Build(ctx);
+        var input = ValidInput();
+        input.InlineEditing = InlineEditingMode.Alle;
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.SaveAsync(input, ClaimsPrincipalBuilder.Agent("dir").WithRank(Rank.Director).Build()));
+        Assert.Null(RowValue(ctx, SystemSettingKeys.InlineEditing));
+    }
+
+    [Fact]
     public async Task GetAsync_UnknownHazard_FallsBackToCritical()
     {
         using var ctx = new SqliteTestContext();

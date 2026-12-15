@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Operations;
@@ -25,4 +26,23 @@ public class OperationInput
 
     /// <summary>Why the secrecy level is loosened; required by the service when the audience widens.</summary>
     public string? SecrecyReason { get; set; }
+
+    /// <summary>Form model of a stored record, times in local time.</summary>
+    public static OperationInput From(Operation o) => new()
+    {
+        Title = o.Title,
+        Type = o.Type,
+        Status = o.Status,
+        Location = o.Location,
+        Start = o.Start?.ToLocalTime(),
+        End = o.End?.ToLocalTime(),
+        Expiry = o.Expiry,
+        Result = o.Result,
+        Remarks = o.Remarks,
+        Legitimation = o.Legitimation,
+        InvolvedAgencies = o.InvolvedAgencies,
+        Evidence = o.Evidence,
+        Classification = o.Classification,
+        SecrecyLevel = o.SecrecyLevel,
+    };
 }

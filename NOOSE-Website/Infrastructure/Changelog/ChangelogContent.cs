@@ -1013,6 +1013,11 @@ public static class ChangelogContent
             Neu("3.1.81-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
                 + "und können zwei Versionen der Seite vergleichen. Gemessen wird anonym, ohne Akte und ohne Namen.",
                 "Statistik"),
+            Neu("3.1.82-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
+                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
+            Fix("3.1.83-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
+                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
+                + "Eingaben bleiben stehen.", "Bedienung"),
         ]),
     ];
 }

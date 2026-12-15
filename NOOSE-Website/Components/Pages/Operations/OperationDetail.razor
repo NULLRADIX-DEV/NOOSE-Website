@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@inject ISystemSettingService Settings
 
 <PageTitle>@(_operation?.Title ?? "Operation") · FIB</PageTitle>
 
@@ -45,6 +46,7 @@ else
     }
 
         <OperationCard Operation="_operation" InvestigationLead="_investigationLead" User="_user" Changed="NewLoadAsync"
+                       Inline="_mayInline" Save="PatchAsync" SecrecyOptions="_secrecyOptions"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
             <CompromisedBadge EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
@@ -130,32 +132,17 @@ else
         {
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
             <MudStack Spacing="3">
-                @if (!string.IsNullOrWhiteSpace(_operation.InvolvedAgencies))
-                {
-                    <RecordTextBlock Label="Beteiligte Behörden" Icon="@Icons.Material.Filled.AccountBalance" Text="@_operation.InvolvedAgencies" />
-                }
+                <InlineField Label="Beteiligte Behörden" Icon="@Icons.Material.Filled.AccountBalance" Editable="_mayInline" Value="@_operation.InvolvedAgencies" DraftKey="@(DraftKeys.In(EditorDraftScope, "behoerden"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.InvolvedAgencies))" />
                 @* internal only *@
-                @if (!_isPartner && !string.IsNullOrWhiteSpace(_operation.Legitimation))
+                @if (!_isPartner)
                 {
-                    <RecordTextBlock Label="Legitimation" Icon="@Icons.Material.Filled.Gavel" Text="@_operation.Legitimation" />
+                    <InlineField Label="Legitimation" Icon="@Icons.Material.Filled.Gavel" Editable="_mayInline" Value="@_operation.Legitimation" DraftKey="@(DraftKeys.In(EditorDraftScope, "legitimation"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Legitimation))" />
                 }
-                @if (!string.IsNullOrWhiteSpace(_operation.Expiry))
-                {
-                    <RecordTextBlock Label="Ablauf" Icon="@Icons.Material.Filled.FormatListNumbered" Text="@_operation.Expiry" />
-                }
-                @if (!string.IsNullOrWhiteSpace(_operation.Evidence))
-                {
-                    <RecordTextBlock Label="Beweismittel" Icon="@Icons.Material.Filled.Inventory2" Text="@_operation.Evidence" />
-                }
-                @if (!string.IsNullOrWhiteSpace(_operation.Result))
-                {
-                    <RecordTextBlock Label="Ergebnis" Icon="@Icons.Material.Filled.Flag" Text="@_operation.Result" />
-                }
-                @if (!string.IsNullOrWhiteSpace(_operation.Remarks))
-                {
-                    <RecordTextBlock Label="Bemerkungen" Icon="@Icons.Material.Filled.StickyNote2" Text="@_operation.Remarks" />
-                }
-                @if (string.IsNullOrWhiteSpace(_operation.Expiry) && string.IsNullOrWhiteSpace(_operation.Result) && string.IsNullOrWhiteSpace(_operation.Remarks)
+                <InlineField Label="Ablauf" Icon="@Icons.Material.Filled.FormatListNumbered" Editable="_mayInline" Value="@_operation.Expiry" DraftKey="@(DraftKeys.In(EditorDraftScope, "ablauf"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Expiry))" />
+                <InlineField Label="Beweismittel" Icon="@Icons.Material.Filled.Inventory2" Editable="_mayInline" Value="@_operation.Evidence" DraftKey="@(DraftKeys.In(EditorDraftScope, "beweismittel"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Evidence))" />
+                <InlineField Label="Ergebnis" Icon="@Icons.Material.Filled.Flag" Editable="_mayInline" Value="@_operation.Result" DraftKey="@(DraftKeys.In(EditorDraftScope, "ergebnis"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Result))" />
+                <InlineField Label="Bemerkungen" Icon="@Icons.Material.Filled.StickyNote2" Editable="_mayInline" Value="@_operation.Remarks" DraftKey="@(DraftKeys.In(EditorDraftScope, "bemerkungen"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Remarks))" />
+                @if (!_mayInline && string.IsNullOrWhiteSpace(_operation.Expiry) && string.IsNullOrWhiteSpace(_operation.Result) && string.IsNullOrWhiteSpace(_operation.Remarks)
                      && string.IsNullOrWhiteSpace(_operation.Evidence) && string.IsNullOrWhiteSpace(_operation.InvolvedAgencies)
                      && (_isPartner || string.IsNullOrWhiteSpace(_operation.Legitimation)))
                 {
@@ -244,6 +231,10 @@ else
 
     private RenderFragment Tags => @<TagChips EntityType="@nameof(Operation)" EntityId="@_operation!.Id" User="_user" />;
     private bool _isPartner;
+    private bool _mayInline;
+    private IReadOnlyList<(string Value, string Label)> _secrecyOptions = [];
+    // editor's draft scope
+    private string EditorDraftScope => $"operation:{Id}";
     private Operation? _operation;
     private List<string> _investigationLead = new();
     private List<ClassificationHistory> _classificationHistory = new();
@@ -306,6 +297,13 @@ else
                 await InvestigationLeadLoadAsync();
             }
         }
+        if (_operation is not null)
+        {
+            var mode = (await Settings.GetAsync()).InlineEditing;
+            _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, _operation.SecrecyLevel);
+            _secrecyOptions = DocumentViewerScope.AssignableOptions(_user).Append(_operation.SecrecyLevel).Distinct()
+                .Select(c => (c.ToString(), DocumentClassificationDisplay.Label(c))).ToList();
+        }
         _visibleTabs = _isPartner && _operation is not null
             ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Operation), _operation.Id)
             : null;
@@ -334,6 +332,32 @@ else
         await LoadAsync();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
+    }
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveText(OperationField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(OperationField field, string? expected, string? value)
+    {
+        if (_operation is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        string? reason = null;
+        if (field == OperationField.SecrecyLevel
+            && Enum.TryParse<DocumentClassification>(value, out var level))
+        {
+            var before = InlineEditingRules.SecrecyBefore(expected, _operation.SecrecyLevel);
+            reason = await CriticalReasonPrompt.SecrecyAsync(DialogService, before, level);
+            if (reason is null)
+            {
+                return InlineSaveOutcome.Aborted;
+            }
+        }
+        var result = await OperationService.PatchFieldAsync(_operation.Id,
+            new FieldPatch<OperationField>(field, expected, value), reason, _user);
+        await NewLoadAsync();
+        return result.Saved ? InlineSaveOutcome.Ok : new InlineSaveOutcome(false, result.Conflicts[0].Current);
     }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)

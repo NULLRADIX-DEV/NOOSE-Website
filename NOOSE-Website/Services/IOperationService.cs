@@ -2,6 +2,7 @@ using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Operations;
 
@@ -23,6 +24,14 @@ public interface IOperationService
 
     Task<Operation> CreateAsync(OperationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, OperationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves fields changed since load; refuses all if one changed meanwhile.</summary>
+    Task<FieldPatchResult<OperationField>> RefreshAsync(string id, OperationInput input, OperationInput loaded,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets one field if it still holds the expected value.</summary>
+    Task<FieldPatchResult<OperationField>> PatchFieldAsync(string id, FieldPatch<OperationField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     /// <summary>Moves the record to the trash; the reason is required and lands on its timeline.</summary>
     Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

@@ -1,11 +1,29 @@
 @* Operation record head: status, lead, time, place and freshness. *@
 <RecordHead Kind="Operation" Title="@Operation.Title" CaseNumber="@Operation.CaseNumber" Subline="@Operation.Type"
-            Stripe="@RecordHead.StripeFor(Operation.Classification)" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Operation.Classification)" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? TitleField : null)" SublineContent="@(Inline ? TypeField : null)">
     <Picture>
         <MudIcon Icon="@Icons.Material.Filled.Radar" />
     </Picture>
     <TitleMarkers>
-        @if (Operation.IsClassified)
+        @if (Inline)
+        {
+            <InlineField Bare="true" Editable="true" Label="VS-Stufe" Kind="InlineFieldKind.Select" Options="SecrecyOptions"
+                         Value="@Of(OperationField.SecrecyLevel)" Save="@(SaveOf(OperationField.SecrecyLevel))">
+                <Display>
+                    @if (Operation.IsClassified)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
+                                 Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)</MudChip>
+                    }
+                    else
+                    {
+                        <span class="noose-inline-leer">keine VS</span>
+                    }
+                </Display>
+            </InlineField>
+        }
+        else if (Operation.IsClassified)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
                      Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Operation.SecrecyLevel)">
@@ -14,11 +32,37 @@
         }
     </TitleMarkers>
     <Markers>
-        <OperationStatusChip Status="Operation.Status" />
+        @if (Inline)
+        {
+            <InlineField Bare="true" Editable="true" Label="Status" Kind="InlineFieldKind.Select" Options="StatusOptions"
+                         Value="@Of(OperationField.Status)" Save="@(SaveOf(OperationField.Status))">
+                <Display><OperationStatusChip Status="Operation.Status" /></Display>
+            </InlineField>
+        }
+        else
+        {
+            <OperationStatusChip Status="Operation.Status" />
+        }
         <ClassificationBadge Value="Operation.Classification" />
     </Markers>
     <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" />
+        @if (Inline)
+        {
+            <RecordFact Label="Zeitraum" Icon="@Icons.Material.Filled.Schedule">
+                <InlineField Bare="true" Editable="true" Label="Beginn" Kind="InlineFieldKind.DateTime"
+                             Value="@Of(OperationField.Start)" Save="@(SaveOf(OperationField.Start))" />
+                <span>–</span>
+                <InlineField Bare="true" Editable="true" Label="Ende" Kind="InlineFieldKind.DateTime"
+                             Value="@Of(OperationField.End)" Save="@(SaveOf(OperationField.End))" />
+            </RecordFact>
+            <RecordFact Label="Ort" Icon="@Icons.Material.Filled.Place">
+                <InlineField Bare="true" Editable="true" Label="Ort" Kind="InlineFieldKind.Text"
+                             Value="@Of(OperationField.Location)" Save="@(SaveOf(OperationField.Location))" />
+            </RecordFact>
+        }
+        else
+        {
         @if (Operation.Start is not null || Operation.End is not null)
         {
             <RecordFact Label="Zeitraum" Icon="@Icons.Material.Filled.Schedule">
@@ -30,6 +74,7 @@
             <RecordFact Label="Ort" Icon="@Icons.Material.Filled.Place">
                 <span>@Operation.Location</span>
             </RecordFact>
+        }
         }
         <RecordRecencyFact RecordsType="@nameof(Operation)" ReferenceUtc="@(Operation.ModifiedAt ?? Operation.CreatedAt)"
                            NeverAges="@RecencyAssessment.NeverAges(Operation.AgingDisabled, Operation.IsArchived)"
@@ -51,6 +96,29 @@
 
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<OperationField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    [Parameter] public IReadOnlyList<(string Value, string Label)> SecrecyOptions { get; set; } = [];
+
+    private static readonly IReadOnlyList<(string Value, string Label)> StatusOptions =
+        OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
+
+    private string? Of(OperationField field) => OperationFieldFormat.Of(field, Operation);
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(OperationField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
+
+    private RenderFragment TitleField => @<InlineField Bare="true" Editable="true" Required="true" Label="Titel"
+                                                       Kind="InlineFieldKind.Text" Value="@Of(OperationField.Title)"
+                                                       Save="@(SaveOf(OperationField.Title))" />;
+
+    private RenderFragment TypeField => @<InlineField Bare="true" Editable="true" Label="Typ" Kind="InlineFieldKind.Text"
+                                                      Value="@Of(OperationField.Type)" Save="@(SaveOf(OperationField.Type))" />;
 
 
     [Inject] private IRecencyService Recency { get; set; } = default!;

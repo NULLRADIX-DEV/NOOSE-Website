@@ -43,6 +43,10 @@ else
         </MudText>
     }
 
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
@@ -66,6 +70,9 @@ else
 
     private MudForm _form = default!;
     private OperationInput? _input;
+    // state at load
+    private OperationInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -112,23 +119,8 @@ else
         var o = await OperationService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (o is not null)
         {
-            _input = new OperationInput
-            {
-                Title = o.Title,
-                Type = o.Type,
-                Status = o.Status,
-                Location = o.Location,
-                Start = o.Start?.ToLocalTime(),
-                End = o.End?.ToLocalTime(),
-                Expiry = o.Expiry,
-                Result = o.Result,
-                Remarks = o.Remarks,
-                Legitimation = o.Legitimation,
-                InvolvedAgencies = o.InvolvedAgencies,
-                Evidence = o.Evidence,
-                Classification = o.Classification,
-                SecrecyLevel = o.SecrecyLevel,
-            };
+            _input = OperationInput.From(o);
+            _loaded = OperationInput.From(o);
         }
         _loadedSecrecy = _input?.SecrecyLevel ?? DocumentClassification.None;
         _load = false;
@@ -205,7 +197,12 @@ else
         {
             if (IsEdit)
             {
-                await OperationService.RefreshAsync(Id!, _input, _user);
+                var result = await OperationService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo($"/operationen/{Id}");
@@ -224,5 +221,21 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<OperationField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => OperationFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await OperationService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = OperationInput.From(fresh);
+            OperationFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _loadedSecrecy = fresh.SecrecyLevel;
+        }
+        _saves = false;
     }
 }

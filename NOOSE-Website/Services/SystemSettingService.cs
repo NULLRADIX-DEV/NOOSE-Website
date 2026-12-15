@@ -61,7 +61,8 @@ public partial class SystemSettingService(
                 WantedBoardMinHazard: ParseHazard(values.GetValueOrDefault(SystemSettingKeys.WantedBoardMinHazard)),
                 MeetingWindowSize: window,
                 MeetingAnomalyYellow: yellow,
-                MeetingAnomalyRed: red);
+                MeetingAnomalyRed: red,
+                InlineEditing: InlineEditingRules.Parse(values.GetValueOrDefault(SystemSettingKeys.InlineEditing)));
         }
         catch (Exception)
         {
@@ -113,6 +114,7 @@ public partial class SystemSettingService(
         await SetAsync(db, SystemSettingKeys.MeetingWindowSize, window.ToString(), cancellationToken);
         await SetAsync(db, SystemSettingKeys.MeetingAnomalyYellow, yellow.ToString(), cancellationToken);
         await SetAsync(db, SystemSettingKeys.MeetingAnomalyRed, red.ToString(), cancellationToken);
+        await SetAsync(db, SystemSettingKeys.InlineEditing, InlineEditingRules.Parse(input.InlineEditing.ToString()).ToString(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         cache.Remove(CacheKey);

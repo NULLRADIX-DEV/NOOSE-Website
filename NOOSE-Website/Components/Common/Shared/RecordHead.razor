@@ -5,12 +5,16 @@
     <div class="noose-aktenkopf-text">
         <span class="noose-aktenkopf-art">@Kind</span>
         <div class="noose-aktenkopf-titel">
-            <h1>@Title</h1>
+            <h1>@(TitleContent ?? (RenderFragment)(b => b.AddContent(0, Title)))</h1>
             @TitleMarkers
         </div>
         <span class="noose-aktenkopf-az">
             @CaseNumber
-            @if (!string.IsNullOrWhiteSpace(Subline))
+            @if (SublineContent is not null)
+            {
+                <span> · @SublineContent</span>
+            }
+            else if (!string.IsNullOrWhiteSpace(Subline))
             {
                 <span> · @Subline</span>
             }
@@ -70,6 +74,12 @@
     [Parameter] public string? Subline { get; set; }
 
     [Parameter] public RenderFragment? Picture { get; set; }
+
+    /// <summary>Replaces the plain title, e.g. with an in-place field.</summary>
+    [Parameter] public RenderFragment? TitleContent { get; set; }
+
+    /// <summary>Replaces the plain subline.</summary>
+    [Parameter] public RenderFragment? SublineContent { get; set; }
 
     /// <summary>Chips beside the name, e.g. secrecy or informant.</summary>
     [Parameter] public RenderFragment? TitleMarkers { get; set; }
