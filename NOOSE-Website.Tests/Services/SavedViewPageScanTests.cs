@@ -86,6 +86,8 @@ public sealed class SavedViewPageScanTests
     public void Every_list_lets_only_its_newest_load_write_the_rows()
     {
         var offenders = ListsWithTheButton()
+            // grid cancels stale
+            .Where(l => !l.Text.Contains("ServerData=\"", StringComparison.Ordinal))
             .Where(l =>
             {
                 var load = Regex.Match(l.Text, @"private async Task LoadAsync\(\)\s*\{(.*?)\n    \}", RegexOptions.Singleline);

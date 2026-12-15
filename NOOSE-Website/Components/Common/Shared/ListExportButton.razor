@@ -21,7 +21,9 @@ else if (_mayExport)
 @code {
     [Parameter, EditorRequired] public string RecordType { get; set; } = default!;
     /// <summary>The rows as the grid holds them after filter and sort, read at click time so both are current.</summary>
-    [Parameter, EditorRequired] public Func<IEnumerable<T>> Items { get; set; } = default!;
+    [Parameter] public Func<IEnumerable<T>>? Items { get; set; }
+    /// <summary>The rows loaded at click time, for lists that page on the server; set instead of Items.</summary>
+    [Parameter] public Func<Task<IEnumerable<T>>>? ItemsAsync { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ExportColumn<T>> Columns { get; set; } = default!;
     [Parameter] public bool Disabled { get; set; }
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
@@ -32,7 +34,13 @@ else if (_mayExport)
     private bool _busy;
 
     protected override async Task OnInitializedAsync()
-        => _mayExport = (await AuthStateTask).User.IsInternalAgent();
+    {
+        if ((Items is null) == (ItemsAsync is null))
+        {
+            throw new InvalidOperationException("Set exactly one of Items and ItemsAsync.");
+        }
+        _mayExport = (await AuthStateTask).User.IsInternalAgent();
+    }
 
     private async Task ExportAsync()
     {
@@ -44,8 +52,9 @@ else if (_mayExport)
         try
         {
             var user = (await AuthStateTask).User;
+            var items = ItemsAsync is not null ? await ItemsAsync() : Items!();
             var file = await ExportService.ListAsync(RecordType, ListExport.Head(Columns),
-                ListExport.Rows(Items(), Columns), user);
+                ListExport.Rows(items, Columns), user);
             await FileDownload.SaveAsync(JS, file);
         }
         catch (Exception ex)
