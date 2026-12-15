@@ -30,7 +30,8 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         var ids = releases.Select(r => r.Id).ToList();
         var entries = await db.Aenderungseintraege.AsNoTracking()
             .Where(e => ids.Contains(e.ReleaseId) && e.IsVisible)
-            .OrderBy(e => e.SortOrder).ThenBy(e => e.Title)
+            // newest first
+            .OrderByDescending(e => e.SortOrder).ThenBy(e => e.Title)
             .ToListAsync(cancellationToken);
         var byRelease = entries.GroupBy(e => e.ReleaseId).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -62,11 +63,10 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         // Per line, not per release: a release gathers lines over several deploys, and one appended to it this
         // morning is news for somebody who last looked yesterday. CreatedAt, not the release Date, for the same
         // reason a retroactive release counts: it carries a date from the past but arrives now.
-        // latest update first, so the preview cap cuts the oldest; one seeding pass shares one stamp and keeps
-        // its authored order
+        // newest first
         var lines = await db.Aenderungseintraege.AsNoTracking()
             .Where(e => e.IsVisible && e.CreatedAt > since)
-            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.SortOrder).ThenBy(e => e.Title)
+            .OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.SortOrder).ThenBy(e => e.Title)
             .ToListAsync(cancellationToken);
         if (lines.Count == 0)
         {
@@ -108,7 +108,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Aenderungseintraege.AsNoTracking()
             .Where(e => e.ReleaseId == releaseId)
-            .OrderBy(e => e.SortOrder).ThenBy(e => e.Title)
+            .OrderByDescending(e => e.SortOrder).ThenBy(e => e.Title)
             .ToListAsync(cancellationToken);
     }
 
@@ -120,7 +120,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         var ids = releaseIds.ToList();
         var entries = await db.Aenderungseintraege.AsNoTracking()
             .Where(e => ids.Contains(e.ReleaseId))
-            .OrderBy(e => e.SortOrder).ThenBy(e => e.Title)
+            .OrderByDescending(e => e.SortOrder).ThenBy(e => e.Title)
             .ToListAsync(cancellationToken);
         return entries.GroupBy(e => e.ReleaseId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<ChangelogEntry>)g.ToList());

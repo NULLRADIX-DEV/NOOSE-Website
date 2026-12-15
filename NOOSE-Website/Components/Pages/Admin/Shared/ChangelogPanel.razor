@@ -208,7 +208,8 @@ else
         {
             return;
         }
-        var input = await ChangelogEntryDialog.ShowAsync(DialogService, "Neuer Eintrag", _releases);
+        var next = _entries.ToDictionary(g => g.Key, g => g.Value.Count == 0 ? 0 : g.Value.Max(e => e.SortOrder) + 10);
+        var input = await ChangelogEntryDialog.ShowAsync(DialogService, "Neuer Eintrag", _releases, null, next);
         if (input is null)
         {
             return;
