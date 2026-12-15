@@ -4,6 +4,8 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.DrugRoutes;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -12,6 +14,13 @@ public interface IDrugRouteService
 {
     Task<List<DrugRoute>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the drug route list, filtered and sorted in the database.</summary>
+    Task<ListPage<DrugRouteListRow>> GetPageAsync(DrugRouteListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered drug route list in page order.</summary>
+    Task<IReadOnlyList<DrugRouteListRow>> GetExportAsync(DrugRouteListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);

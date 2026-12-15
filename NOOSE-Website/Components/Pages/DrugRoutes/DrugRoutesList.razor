@@ -1,5 +1,7 @@
 @page "/drogenrouten"
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IDrugRouteService RouteService
 @inject NavigationManager Nav
 
@@ -9,13 +11,13 @@
 <PageHeader Icon="@Icons.Material.Filled.Route" Title="Drogenrouten" ShowHelp="false"
             Subtitle="Drogenrouten mit Stationen, Beweisfotos, beteiligten Personen und betreibender Fraktion.">
     <MoreActions>
-        <ListExportButton T="RouteRow" RecordType="@nameof(DrugRoute)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=drogenrouten" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="RouteRow" RecordType="@nameof(DrugRoute)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=drogenrouten">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -31,13 +33,11 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else
-{
-    <MudDataGrid @ref="_grid" T="RouteRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
+    <MudDataGrid @ref="_grid" T="DrugRouteListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste" Groupable="true" GroupExpanded="true">
         <ToolBarContent>
-            <MudTextField @bind-Value="_search" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Substanz, Fraktion)…" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Substanz, Fraktion)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
             @* single filter, no fold *@
@@ -51,7 +51,7 @@ else
                                 VisibleChanged="@(v => _phoneColumns = v)" />
         </ToolBarContent>
         <Columns>
-            <TemplateColumn Sortable="true" Title="Bezeichnung" HeaderClass="@Col("bezeichnung")" CellClass="@Col("bezeichnung")" SortBy="x => x.Designation">
+            <PropertyColumn Property="x => x.Designation" Sortable="true" Title="Bezeichnung" HeaderClass="@Col("bezeichnung")" CellClass="@Col("bezeichnung")">
                 <CellTemplate>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                         @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
@@ -71,7 +71,7 @@ else
                         }
                     </MudStack>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
             @* one folder per substance *@
             <PropertyColumn Property="x => x.Substance" Title="Substanz" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")"
@@ -86,7 +86,7 @@ else
                     </MudStack>
                 </GroupTemplate>
             </PropertyColumn>
-            <TemplateColumn Sortable="true" Title="Fraktion" HeaderClass="@Col("fraktion")" CellClass="@Col("fraktion")" SortBy="x => x.FactionName">
+            <PropertyColumn Property="x => x.FactionName" Sortable="true" Title="Fraktion" HeaderClass="@Col("fraktion")" CellClass="@Col("fraktion")">
                 <CellTemplate>
                     @if (context.Item.FactionName is { } name)
                     {
@@ -97,52 +97,69 @@ else
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.Item.FactionId is null ? "unbekannt" : "nicht einsehbar")</MudText>
                     }
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.StationCount" Title="Stationen" HeaderClass="@Col("stationen")" CellClass="@Col("stationen")" />
-            <TemplateColumn Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")" SortBy="x => x.Classification">
+            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
                 <CellTemplate>
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")" SortBy="x => x.IsClassified">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
                     @if (context.Item.IsClassified)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
                 </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Refreshed" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")" Format="dd.MM.yyyy HH:mm" />
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
+                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+            </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Large" />
-                <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                    <Authorized>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Drogenroute freigegeben.</MudText>
-                    </Authorized>
-                    <NotAuthorized>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Drogenrouten – lege die erste an.</MudText>
-                    </NotAuthorized>
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                    <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Drogenroute</MudButton>
-                </AuthorizeView>
-            </MudStack>
+            @if (_loadedOnce)
+            {
+                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
+                    <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Large" />
+                    <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
+                        <Authorized>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Drogenroute freigegeben.</MudText>
+                        </Authorized>
+                        <NotAuthorized>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Drogenrouten – lege die erste an.</MudText>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                        <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Drogenroute</MudButton>
+                    </AuthorizeView>
+                </MudStack>
+            }
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="RouteRow" />
+            <MudDataGridPager Class="noose-pager-handy" T="DrugRouteListRow" />
         </PagerContent>
     </MudDataGrid>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private MudDataGrid<RouteRow>? _grid;
+    private MudDataGrid<DrugRouteListRow>? _grid;
+
+    // property names
+    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    {
+        [nameof(DrugRouteListRow.Designation)] = "bezeichnung",
+        [nameof(DrugRouteListRow.CaseNumber)] = "aktenzeichen",
+        [nameof(DrugRouteListRow.Substance)] = "substanz",
+        [nameof(DrugRouteListRow.FactionName)] = "fraktion",
+        [nameof(DrugRouteListRow.StationCount)] = "stationen",
+        [nameof(DrugRouteListRow.Classification)] = "einstufung",
+        [nameof(DrugRouteListRow.IsClassified)] = "verschluss",
+        [nameof(DrugRouteListRow.Reference)] = "zuletzt",
+    };
 
     /// <summary>CSV export columns.</summary>
-    private static readonly IReadOnlyList<ExportColumn<RouteRow>> ExportColumns =
+    private static readonly IReadOnlyList<ExportColumn<DrugRouteListRow>> ExportColumns =
     [
         new("Bezeichnung", r => r.Designation),
         new("Aktenzeichen", r => r.CaseNumber),
@@ -152,7 +169,7 @@ else
         new("Stationen", r => r.StationCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
         new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
-        new("Zuletzt", r => ExportText.Stamp(r.Refreshed)),
+        new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
     /// <summary>Phone picker columns, in table order.</summary>
@@ -172,84 +189,89 @@ else
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
 
     private bool _load = true;
+    private bool _loadedOnce;
+    private int _loadGeneration;
+    private IReadOnlyList<ListSort> _sorts = [];
     private ArchiveFilter _archive = ArchiveFilter.Active;
     private string _search = string.Empty;
-    private List<RouteRow> _rows = new();
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private DrugRouteListQuery BuildQuery(GridState<DrugRouteListRow>? state)
+    {
+        var request = state is null
+            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            : GridRequest.From(state, _search, SortKeys);
+        return new DrugRouteListQuery(request, _archive);
+    }
 
-    // server-side filter
-    private async Task LoadAsync()
+    private async Task<GridData<DrugRouteListRow>> LoadPageAsync(GridState<DrugRouteListRow> state, CancellationToken ct)
+    {
+        var generation = ++_loadGeneration;
+        _load = true;
+        var query = BuildQuery(state);
+        _sorts = query.Request.Sorts;
+        await RedrawAsync();
+        try
+        {
+            var user = (await AuthStateTask).User;
+            var page = await RouteService.GetPageAsync(query, ViewerScope.From(user), ct);
+            return new GridData<DrugRouteListRow> { Items = page.Items, TotalItems = page.Total };
+        }
+        finally
+        {
+            if (generation == _loadGeneration)
+            {
+                _load = false;
+                _loadedOnce = true;
+                await RedrawAsync();
+            }
+        }
+    }
+
+    // no event callback
+    private async Task RedrawAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            /* ignore */
+        }
+    }
+
+    private async Task<IEnumerable<DrugRouteListRow>> ExportRowsAsync()
     {
         var user = (await AuthStateTask).User;
-        var scope = ViewerScope.From(user);
-        var isPartner = user.IsPartner();
-        var routes = await RouteService.GetListAsync(scope, _archive);
-        var group = DrugRouteRules.SubstanceGroups(routes.Select(r => r.Substance));
-        _rows = routes.Select(r =>
-        {
-            var referenceUtc = r.ModifiedAt ?? r.CreatedAt;
-            // mask hidden factions
-            var factionVisible = r.Faction is { } f && !isPartner
-                && RecordVisibility.IsVisible(scope, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified);
-            return new RouteRow
-            {
-                Id = r.Id,
-                CaseNumber = r.CaseNumber,
-                Designation = r.Designation,
-                Substance = r.Substance,
-                Group = group(r.Substance),
-                FactionId = r.FactionId,
-                FactionName = factionVisible ? r.Faction!.Name : null,
-                StationCount = r.Stations.Count,
-                TitleImagePhotoId = RecordAvatar.ProfileId(r.Photos),
-                Classification = r.Classification,
-                IsClassified = r.IsClassified,
-                SecrecyLevel = r.SecrecyLevel,
-                Refreshed = referenceUtc.ToLocalTime(),
-                IsArchived = r.IsArchived,
-            };
-        }).ToList();
-        _load = false;
+        return await RouteService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    private bool Filter(RouteRow r)
+    // first page
+    private async Task ReloadAsync()
     {
-        if (string.IsNullOrWhiteSpace(_search))
+        if (_grid is null)
         {
-            return true;
+            return;
         }
-        var s = _search.Trim();
-        return r.Designation.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || r.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || (r.Substance?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (r.FactionName?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false);
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+            return;
+        }
+        await _grid.ReloadServerData();
     }
 
-    private void Open(RouteRow r) => Nav.NavigateTo($"/drogenrouten/{r.Id}");
+    private Task SearchChangedAsync(string value)
+    {
+        _search = value ?? string.Empty;
+        return ReloadAsync();
+    }
 
-    private async Task ArchiveSelectedAsync(ArchiveFilter value)
+    private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
-        _load = true;
-        await LoadAsync();
+        return ReloadAsync();
     }
 
-    private sealed class RouteRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string CaseNumber { get; set; } = string.Empty;
-        public string Designation { get; set; } = string.Empty;
-        public string? Substance { get; set; }
-        public string Group { get; set; } = string.Empty;
-        public string? FactionId { get; set; }
-        public string? FactionName { get; set; }
-        public int StationCount { get; set; }
-        public string? TitleImagePhotoId { get; set; }
-        public Classification Classification { get; set; }
-        public bool IsClassified { get; set; }
-        public DocumentClassification SecrecyLevel { get; set; }
-        public DateTime Refreshed { get; set; }
-        public bool IsArchived { get; set; }
-    }
+    private void Open(DrugRouteListRow r) => Nav.NavigateTo($"/drogenrouten/{r.Id}");
 }

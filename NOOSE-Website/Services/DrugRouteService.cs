@@ -10,6 +10,8 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.DrugRoutes;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -54,6 +56,134 @@ public class DrugRouteService(
         await PartnerTrimChildrenAsync(db, routes, scope, cancellationToken);
         return routes;
     }
+
+    public async Task<ListPage<DrugRouteListRow>> GetPageAsync(DrugRouteListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var blocked = await BlockedAsync(db, scope, cancellationToken);
+        var ordered = ListQuery(db, query, scope, blocked);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(db, ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)), scope, blocked)
+            .ToListAsync(cancellationToken);
+        return new ListPage<DrugRouteListRow>(await ToRowsAsync(db, rows, query, scope, cancellationToken), total);
+    }
+
+    public async Task<IReadOnlyList<DrugRouteListRow>> GetExportAsync(DrugRouteListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var blocked = await BlockedAsync(db, scope, cancellationToken);
+        var rows = await Project(db, ListQuery(db, query, scope, blocked), scope, blocked).ToListAsync(cancellationToken);
+        return await ToRowsAsync(db, rows, query, scope, cancellationToken);
+    }
+
+    private static async Task<PartnerContent> BlockedAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken)
+        => scope.PartnerAgency is { } agency && (PartnerContentCatalog.ForChildType(nameof(DrugRouteStation)) != PartnerContent.None
+            || PartnerContentCatalog.ForChildType(nameof(DrugRoutePhoto)) != PartnerContent.None)
+            ? await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken)
+            : PartnerContent.None;
+
+    /// <summary>Visible, filtered, searched and ordered route query of one list request.</summary>
+    public static IOrderedQueryable<DrugRoute> ListQuery(AppDbContext db, DrugRouteListQuery q, ViewerScope scope,
+        PartnerContent blocked)
+    {
+        var partner = scope.IsPartner;
+        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var stations = VisibleStations(db, scope, blocked);
+        var map = new ListSortMap<DrugRoute>()
+            .Add("bezeichnung", r => r.Designation)
+            .Add("aktenzeichen", r => r.CaseNumber)
+            .Add("substanz", r => r.Substance)
+            .Add("fraktion", r => partner ? null
+                : visibleFactions.Where(f => f.Id == r.FactionId).Select(f => f.Name).FirstOrDefault())
+            .Add("stationen", r => stations.Count(s => s.DrugRouteId == r.Id))
+            .Add("einstufung", r => r.Classification)
+            .Add("verschluss", r => r.IsClassified)
+            .Add("zuletzt", r => r.ModifiedAt ?? r.CreatedAt);
+
+        var routes = VisibleRoutes(db, scope).Apply(q.Archive).AsNoTracking();
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            routes = routes.Where(r => EF.Functions.Like(r.Designation, pattern, ListSearch.Escape)
+                || EF.Functions.Like(r.CaseNumber, pattern, ListSearch.Escape)
+                || (r.Substance != null && EF.Functions.Like(r.Substance, pattern, ListSearch.Escape))
+                || (!partner && visibleFactions.Any(f => f.Id == r.FactionId && EF.Functions.Like(f.Name, pattern, ListSearch.Escape))));
+        }
+
+        return (IOrderedQueryable<DrugRoute>)map.Apply(routes, q.Request.Sorts, r => r.Id, r => r.ModifiedAt ?? r.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<DrugRouteListRaw> Project(AppDbContext db, IQueryable<DrugRoute> routes, ViewerScope scope,
+        PartnerContent blocked)
+    {
+        var partner = scope.IsPartner;
+        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var stations = VisibleStations(db, scope, blocked);
+        var photos = VisiblePhotos(db, scope, blocked);
+        return routes.Select(r => new DrugRouteListRaw(r.Id, r.CaseNumber, r.Designation, r.Substance, r.FactionId,
+            partner ? null : visibleFactions.Where(f => f.Id == r.FactionId).Select(f => f.Name).FirstOrDefault(),
+            stations.Count(s => s.DrugRouteId == r.Id),
+            photos.Where(p => p.DrugRouteId == r.Id && p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+                .Select(p => p.Id).FirstOrDefault(),
+            r.Classification, r.IsClassified, r.IsTRUClassified, r.IsHRBClassified, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
+    }
+
+    /// <summary>Stations the viewer may count.</summary>
+    private static IQueryable<DrugRouteStation> VisibleStations(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    {
+        if (scope.PartnerAgency is not { } agency)
+        {
+            return db.DrugRouteStations;
+        }
+        if (PartnerContentCatalog.Blocks(blocked, nameof(DrugRouteStation)))
+        {
+            return db.DrugRouteStations.Where(_ => false);
+        }
+        var whole = PartnerVisibility.WholeSharedIds(db, agency, scope.MeId, nameof(DrugRoute));
+        var rules = PartnerVisibility.WholeRuleScopes(db, agency, scope.MeId, nameof(DrugRoute));
+        var shared = PartnerVisibility.SharedIds(db, agency, scope.MeId, nameof(DrugRouteStation));
+        return db.DrugRouteStations.Where(s => rules.Any(x => x == PartnerRuleScope.All)
+            || whole.Contains(s.DrugRouteId) || shared.Contains(s.Id));
+    }
+
+    /// <summary>Photos the viewer may see.</summary>
+    private static IQueryable<DrugRoutePhoto> VisiblePhotos(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    {
+        if (scope.PartnerAgency is not { } agency)
+        {
+            return db.DrugRoutePhotos;
+        }
+        if (PartnerContentCatalog.Blocks(blocked, nameof(DrugRoutePhoto)))
+        {
+            return db.DrugRoutePhotos.Where(_ => false);
+        }
+        var whole = PartnerVisibility.WholeSharedIds(db, agency, scope.MeId, nameof(DrugRoute));
+        var rules = PartnerVisibility.WholeRuleScopes(db, agency, scope.MeId, nameof(DrugRoute));
+        var shared = PartnerVisibility.SharedIds(db, agency, scope.MeId, nameof(DrugRoutePhoto));
+        return db.DrugRoutePhotos.Where(p => rules.Any(x => x == PartnerRuleScope.All)
+            || whole.Contains(p.DrugRouteId) || shared.Contains(p.Id));
+    }
+
+    private static async Task<List<DrugRouteListRow>> ToRowsAsync(AppDbContext db, List<DrugRouteListRaw> rows,
+        DrugRouteListQuery query, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+        // whole-list headings
+        var substances = await VisibleRoutes(db, scope).Apply(query.Archive).Select(r => r.Substance).ToListAsync(cancellationToken);
+        var group = DrugRouteRules.SubstanceGroups(substances);
+        return rows.Select(r => new DrugRouteListRow(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance),
+            r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.IsClassified,
+            RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb), r.Reference, r.IsArchived)).ToList();
+    }
+
+    public sealed record DrugRouteListRaw(string Id, string CaseNumber, string Designation, string? Substance,
+        string? FactionId, string? FactionName, int StationCount, string? TitleImagePhotoId, Classification Classification,
+        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference, bool IsArchived);
 
     public async Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {

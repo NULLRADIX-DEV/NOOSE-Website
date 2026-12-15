@@ -1,6 +1,8 @@
 @* Everyone's activities, newest first; filter by text, date range, agent and kind. *@
 @page "/aktivitaeten"
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IAgentActivityService ActivityService
 @inject NavigationManager Nav
 
@@ -35,16 +37,14 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else
-{
     @* a table on phones too (Breakpoint.None): fewer columns, the agent's choice. Below 600px the search takes the
        row and the four filters fold behind "Filter (n)"; ml-sm-2 keeps the 8px gap from 600px up only, where the
        filters stand side by side *@
-    <MudDataGrid T="AgentActivityListItem" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
+    <MudDataGrid @ref="_grid" T="ActivityListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" ToolBarWrapContent="true" Class="noose-filterleiste">
         <ToolBarContent>
-            <MudTextField @bind-Value="_search" Placeholder="Suchen (Titel, Art, Agent, Inhalt)…" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Titel, Art, Agent, Inhalt)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
                        Class="noose-nur-handy" OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilters)</MudButton>
@@ -75,17 +75,17 @@ else
             </MudSelect>
         </ToolBarContent>
         <Columns>
-            <TemplateColumn Title="Datum" Sortable="true" SortBy="x => x.ActivityDate" HeaderClass="@Col("datum")" CellClass="@Col("datum")">
+            <PropertyColumn Property="x => x.ActivityDate" Sortable="true" Title="Datum" HeaderClass="@Col("datum")" CellClass="@Col("datum")">
                 <CellTemplate>@context.Item.ActivityDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Titel" SortBy="x => x.Title" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Title" Sortable="true" Title="Titel" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
                 <CellTemplate>
                     <MudLink Href="@($"/aktivitaeten/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Title</MudLink>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.Kind" Title="Art" HeaderClass="@Col("art")" CellClass="@Col("art")" />
             <PropertyColumn Property="x => x.OwnerName" Title="Agent" HeaderClass="@Col("agent")" CellClass="@Col("agent")" />
-            <TemplateColumn Sortable="false" Title="Verknüpft" HeaderClass="@Col("verknuepft")" CellClass="@Col("verknuepft")">
+            <PropertyColumn Property="x => x.Orgs" Sortable="false" Title="Verknüpft" HeaderClass="@Col("verknuepft")" CellClass="@Col("verknuepft")">
                 <CellTemplate>
                     <MudStack Row="true" Spacing="1" Class="flex-wrap">
                         @foreach (var org in context.Item.Orgs)
@@ -95,31 +95,45 @@ else
                         }
                     </MudStack>
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                <MudIcon Icon="@Icons.Material.Filled.Bolt" Color="Color.Default" Size="Size.Large" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Aktivitäten im Archiv.</MudText>
-            </MudStack>
+            @if (_loadedOnce)
+            {
+                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
+                    <MudIcon Icon="@Icons.Material.Filled.Bolt" Color="Color.Default" Size="Size.Large" />
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Aktivitäten im Archiv.</MudText>
+                </MudStack>
+            }
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="AgentActivityListItem" />
+            <MudDataGridPager Class="noose-pager-handy" T="ActivityListRow" />
         </PagerContent>
     </MudDataGrid>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private MudDataGrid<ActivityListRow>? _grid;
+
+    // property names
+    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    {
+        [nameof(ActivityListRow.ActivityDate)] = "datum",
+        [nameof(ActivityListRow.Title)] = "titel",
+        [nameof(ActivityListRow.Kind)] = "art",
+        [nameof(ActivityListRow.OwnerName)] = "agent",
+    };
+
     private bool _load = true;
+    private bool _loadedOnce;
+    private int _loadGeneration;
     private string _search = string.Empty;
     private DateTime? _from;
     private DateTime? _to;
     private string _agentFilter = string.Empty;
     private string _kindFilter = string.Empty;
 
-    private List<AgentActivityListItem> _rows = new();
     private List<(string Id, string Name)> _agents = new();
     private List<string> _kinds = new();
     private bool _filtersOpen;
@@ -145,58 +159,74 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthStateTask).User;
-        _rows = await ActivityService.GetListAsync(ViewerScope.From(user));
-        _agents = _rows
-            .Where(r => !string.IsNullOrEmpty(r.OwnerId))
-            .Select(r => (Id: r.OwnerId!, Name: r.OwnerName))
-            .DistinctBy(a => a.Id)
-            .OrderBy(a => a.Name)
-            .ToList();
-        _kinds = _rows
-            .Where(r => !string.IsNullOrWhiteSpace(r.Kind))
-            .Select(r => r.Kind!)
-            .Distinct()
-            .OrderBy(k => k)
-            .ToList();
-        _load = false;
+        _agents = await ActivityService.GetOwnersAsync();
+        _kinds = await ActivityService.GetKindsAsync();
     }
 
-    private void FromChanged(DateTime? d) { _from = d; StateHasChanged(); }
-    private void ToChanged(DateTime? d) { _to = d; StateHasChanged(); }
-    private void AgentSelected(string value) { _agentFilter = value ?? string.Empty; StateHasChanged(); }
-    private void KindSelected(string value) { _kindFilter = value ?? string.Empty; StateHasChanged(); }
+    private ActivityListQuery BuildQuery(GridState<ActivityListRow> state)
+        => new(GridRequest.From(state, _search, SortKeys), _from, _to, _agentFilter, _kindFilter);
 
-    private bool Filter(AgentActivityListItem z)
+    private async Task<GridData<ActivityListRow>> LoadPageAsync(GridState<ActivityListRow> state, CancellationToken ct)
     {
-        var local = z.ActivityDate.ToLocalTime().Date;
-        if (_from is not null && local < _from.Value.Date)
+        var generation = ++_loadGeneration;
+        _load = true;
+        var query = BuildQuery(state);
+        await RedrawAsync();
+        try
         {
-            return false;
+            var user = (await AuthStateTask).User;
+            var page = await ActivityService.GetPageAsync(query, ViewerScope.From(user), ct);
+            return new GridData<ActivityListRow> { Items = page.Items, TotalItems = page.Total };
         }
-        if (_to is not null && local > _to.Value.Date)
+        finally
         {
-            return false;
+            if (generation == _loadGeneration)
+            {
+                _load = false;
+                _loadedOnce = true;
+                await RedrawAsync();
+            }
         }
-        if (!string.IsNullOrEmpty(_agentFilter) && z.OwnerId != _agentFilter)
-        {
-            return false;
-        }
-        if (!string.IsNullOrEmpty(_kindFilter) && !string.Equals(z.Kind, _kindFilter, StringComparison.Ordinal))
-        {
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-        var s = _search.Trim();
-        return z.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || (z.Kind?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-            || z.OwnerName.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.ContentPlain.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.Orgs.Any(o => o.DisplayName.Contains(s, StringComparison.OrdinalIgnoreCase));
     }
 
-    private void Open(AgentActivityListItem z) => Nav.NavigateTo($"/aktivitaeten/{z.Id}");
+    // no event callback
+    private async Task RedrawAsync()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            /* ignore */
+        }
+    }
+
+    // first page
+    private async Task ReloadAsync()
+    {
+        if (_grid is null)
+        {
+            return;
+        }
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+            return;
+        }
+        await _grid.ReloadServerData();
+    }
+
+    private Task SearchChangedAsync(string value)
+    {
+        _search = value ?? string.Empty;
+        return ReloadAsync();
+    }
+
+    private Task FromChanged(DateTime? d) { _from = d; return ReloadAsync(); }
+    private Task ToChanged(DateTime? d) { _to = d; return ReloadAsync(); }
+    private Task AgentSelected(string value) { _agentFilter = value ?? string.Empty; return ReloadAsync(); }
+    private Task KindSelected(string value) { _kindFilter = value ?? string.Empty; return ReloadAsync(); }
+
+    private void Open(ActivityListRow z) => Nav.NavigateTo($"/aktivitaeten/{z.Id}");
 }

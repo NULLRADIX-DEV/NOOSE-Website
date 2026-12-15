@@ -61,7 +61,7 @@ internal static class SortKeyScan
         Assert.NotNull(dir);
         var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", folder, page));
 
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
+        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""(?![^>]*Sortable=""false"")")
             .Select(m => m.Groups[1].Value).ToList();
 
         Assert.NotEmpty(props);
@@ -113,4 +113,18 @@ public class PartiesListSortKeyTests
     [Fact]
     public void Every_property_column_has_a_sort_key()
         => SortKeyScan.EveryPropertyColumnHasKey("Parties", "PartiesList.razor", "PartyListRow");
+}
+
+public class DrugRoutesListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+        => SortKeyScan.EveryPropertyColumnHasKey("DrugRoutes", "DrugRoutesList.razor", "DrugRouteListRow");
+}
+
+public class AgentActivityListSortKeyTests
+{
+    [Fact]
+    public void Every_sortable_property_column_has_a_sort_key()
+        => SortKeyScan.EveryPropertyColumnHasKey("Activities", "AgentActivityList.razor", "ActivityListRow");
 }
