@@ -413,7 +413,7 @@ internal static class GlossaryContent
             "Die Bestätigung, dass du eine Ankündigung oder einen Absatz der Dienstverordnung gelesen hast. Wird als Nachweis gezählt.",
             Synonyms: "Lesebestätigung, Quittierung", ArticleKey: "art-brett"),
         new("beg-bestenliste", "Bestenliste",
-            "Das Ranking nach dokumentierter Arbeit. Es misst Dokumentation, nicht Verdienst.",
+            "Das Ranking nach Ermittlungsarbeit und Einsätzen. Ausführliche Texte bringen mehr Punkte als kurze.",
             ArticleKey: "art-bestenliste"),
         new("beg-benachrichtigung", "Benachrichtigung",
             "Eine Meldung an der Glocke über etwas, das dich persönlich betrifft.",

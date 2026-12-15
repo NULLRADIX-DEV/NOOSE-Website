@@ -8,7 +8,8 @@
 @using NOOSE_Website.Models.Navigation
 
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Team-Ranking nach dokumentierter Ermittlungsarbeit — die Führungsebene zählt mit, aber außer Wertung.
+    Team-Ranking nach Ermittlungen, Operationen und Berichten. Jeder Beitrag bringt Grundpunkte, auch ein hochgeladenes
+    Foto, ausführliche Texte bringen zusätzlich Punkte nach ihrer Länge (Spalte <em>Texte</em>). Die Führungsebene zählt mit, aber außer Wertung.
 </MudText>
 
 <MudPaper Class="pa-3 mb-3" Elevation="1">
@@ -46,12 +47,16 @@ else
                     <MudTh Style="width:3rem;" Class="@Col("platz")">#</MudTh>
                     <MudTh Class="@Col("agent")">Agent</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("punkte")">Punkte</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("text")">Texte</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("akten")">Akten</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("berichte")">Berichte</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("einsaetze")">Einsätze</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("doks")">Doks</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("verkn")">Verkn.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("einstuf")">Einstuf.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("beob")">Beob.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("geloest")">Gelöst</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("fotos")">Fotos</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="#" Class="@Col("platz")">@RankBadge(context.Position)</MudTd>
@@ -62,12 +67,16 @@ else
                         </MudStack>
                     </MudTd>
                     <MudTd DataLabel="Punkte" Style="text-align:right;" Class="@Col("punkte")"><b>@context.Points</b></MudTd>
+                    <MudTd DataLabel="Texte" Style="text-align:right;" Class="@Col("text")">@context.TextPoints</MudTd>
                     <MudTd DataLabel="Akten" Style="text-align:right;" Class="@Col("akten")">@context.Records</MudTd>
+                    <MudTd DataLabel="Berichte" Style="text-align:right;" Class="@Col("berichte")">@context.Reports</MudTd>
+                    <MudTd DataLabel="Einsätze" Style="text-align:right;" Class="@Col("einsaetze")">@context.Operations</MudTd>
                     <MudTd DataLabel="Doks" Style="text-align:right;" Class="@Col("doks")">@context.Docs</MudTd>
                     <MudTd DataLabel="Verkn." Style="text-align:right;" Class="@Col("verkn")">@context.Links</MudTd>
                     <MudTd DataLabel="Einstuf." Style="text-align:right;" Class="@Col("einstuf")">@context.Classifications</MudTd>
                     <MudTd DataLabel="Beob." Style="text-align:right;" Class="@Col("beob")">@context.Observations</MudTd>
                     <MudTd DataLabel="Gelöst" Style="text-align:right;" Class="@Col("geloest")">@context.SolvedCases</MudTd>
+                    <MudTd DataLabel="Fotos" Style="text-align:right;" Class="@Col("fotos")">@context.Photos</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudPaper>
@@ -88,12 +97,16 @@ else
                 <HeaderContent>
                     <MudTh Class="@Col("agent")">Agent</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("punkte")">Punkte</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("text")">Texte</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("akten")">Akten</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("berichte")">Berichte</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("einsaetze")">Einsätze</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("doks")">Doks</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("verkn")">Verkn.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("einstuf")">Einstuf.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("beob")">Beob.</MudTh>
                     <MudTh Style="text-align:right;" Class="@Col("geloest")">Gelöst</MudTh>
+                    <MudTh Style="text-align:right;" Class="@Col("fotos")">Fotos</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Agent" Class="@Col("agent")">
@@ -103,12 +116,16 @@ else
                         </MudStack>
                     </MudTd>
                     <MudTd DataLabel="Punkte" Style="text-align:right;" Class="@Col("punkte")"><b>@context.Points</b></MudTd>
+                    <MudTd DataLabel="Texte" Style="text-align:right;" Class="@Col("text")">@context.TextPoints</MudTd>
                     <MudTd DataLabel="Akten" Style="text-align:right;" Class="@Col("akten")">@context.Records</MudTd>
+                    <MudTd DataLabel="Berichte" Style="text-align:right;" Class="@Col("berichte")">@context.Reports</MudTd>
+                    <MudTd DataLabel="Einsätze" Style="text-align:right;" Class="@Col("einsaetze")">@context.Operations</MudTd>
                     <MudTd DataLabel="Doks" Style="text-align:right;" Class="@Col("doks")">@context.Docs</MudTd>
                     <MudTd DataLabel="Verkn." Style="text-align:right;" Class="@Col("verkn")">@context.Links</MudTd>
                     <MudTd DataLabel="Einstuf." Style="text-align:right;" Class="@Col("einstuf")">@context.Classifications</MudTd>
                     <MudTd DataLabel="Beob." Style="text-align:right;" Class="@Col("beob")">@context.Observations</MudTd>
                     <MudTd DataLabel="Gelöst" Style="text-align:right;" Class="@Col("geloest")">@context.SolvedCases</MudTd>
+                    <MudTd DataLabel="Fotos" Style="text-align:right;" Class="@Col("fotos")">@context.Photos</MudTd>
                 </RowTemplate>
             </MudTable>
         </MudPaper>
@@ -127,8 +144,9 @@ else
     /// <summary>Both tables' columns for the phone column picker, in table order.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("platz", "Platz"), ("agent", "Agent"), ("punkte", "Punkte"), ("akten", "Akten"), ("doks", "Dokumente"),
-        ("verkn", "Verknüpfungen"), ("einstuf", "Einstufungen"), ("beob", "Beobachtungen"), ("geloest", "Gelöst"),
+        ("platz", "Platz"), ("agent", "Agent"), ("punkte", "Punkte"), ("text", "Punkte für Texte"), ("akten", "Akten"),
+        ("berichte", "Berichte"), ("einsaetze", "Einsätze"), ("doks", "Dokumente"),
+        ("verkn", "Verknüpfungen"), ("einstuf", "Einstufungen"), ("beob", "Beobachtungen"), ("geloest", "Gelöst"), ("fotos", "Fotos"),
     ];
 
     /// <summary>Place, agent and points: what the ranking is about.</summary>

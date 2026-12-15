@@ -246,6 +246,10 @@ internal static class DutyChapter
                 nötig, was ist daraus geworden. Gespeichert werden dein Name, der Zeitpunkt und die Begründung.
                 Ein angefangener Text bleibt als Entwurf erhalten, falls du den Dialog schließt, und verschwindet
                 nach dem Speichern.</p>
+                <p>Haben weitere Agenten geschossen, wählst du sie im selben Dialog unter <em>Weitere beteiligte
+                Agenten</em> aus. Jeder von ihnen bekommt einen eigenen Eintrag mit derselben Begründung und
+                demselben Zeitpunkt, und die Listen zeigen dazu „gemeinsam mit …“. Wähle nur, wer selbst geschossen
+                hat.</p>
                 <p>Trag die Meldung ein, sobald die Lage vorbei ist, solange du dich noch genau erinnerst.</p>
                 <p>Wer die Meldungen sieht, ist bewusst eng gefasst:</p>
                 <ul>
@@ -254,9 +258,10 @@ internal static class DutyChapter
                 Administration Division findet dieselbe Übersicht in ihrem eigenen Bereich.</li>
                 <li>Deine eigenen Meldungen stehen in einem eigenen Abschnitt deiner Personalakte. Bei anderen
                 Agenten zeigt die Akte den Abschnitt nur der Führung und der Administration Division.</li>
-                <li>Bei einer neuen Meldung bekommen das Board, die Führung deiner Division (ab Deputy Section
-                Chief) und die Special Agents in Charge und Assistant Special Agents in Charge deines Departments
-                eine Nachricht in der Glocke, ohne den Text deiner Begründung.</li>
+                <li>Bei einer neuen Meldung bekommen das Board, die Führung der Divisionen aller Beteiligten (ab
+                Deputy Section Chief) und die Special Agents in Charge und Assistant Special Agents in Charge ihrer
+                Departments eine Nachricht in der Glocke, ohne den Text der Begründung. Wer selbst beteiligt ist,
+                bekommt keine.</li>
                 <li>Nach außen geht nichts. Partnerbehörden sehen keine Meldung, und sie erscheint auf keiner
                 öffentlichen Seite.</li>
                 </ul>
@@ -270,7 +275,7 @@ internal static class DutyChapter
                     new Step("Add", "Knopf in der Kopfzeile",
                         "Neben der Schnellerfassung auf den Knopf für den Schusswaffengebrauch klicken."),
                     new Step("Edit", "Begründung schreiben",
-                        "Lage, Anlass und Ergebnis in zwei, drei Sätzen. Der Zeitpunkt wird mit gespeichert."),
+                        "Lage, Anlass und Ergebnis in zwei, drei Sätzen, dazu die weiteren Agenten, die geschossen haben."),
                     new Step("Save", "Speichern",
                         "Die Meldung steht danach in deiner Personalakte und in der Übersicht der Führung."),
                 ]),
@@ -294,12 +299,38 @@ internal static class DutyChapter
                 "Das Ranking - und was es wirklich misst.",
                 """
                 <p>Die <strong>Bestenliste</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
-                <em>Dienststelle</em>. Sie stellt die Agenten nach dokumentierter Ermittlungsarbeit
-                gegenüber. Gezählt werden sechs Dinge: angelegte Akten, geführte Doks, gesetzte Verknüpfungen,
-                vergebene Einstufungen, protokollierte Observationen und abgeschlossene Vorgänge - über Woche,
-                Monat oder insgesamt. Aufgaben und Dienst-Aktivitäten zählen ausdrücklich <em>nicht</em>.</p>
-                <p>Sie misst <strong>Dokumentation</strong>, nicht Verdienst. Wer viel tut und nichts
-                aufschreibt, steht unten; das ist kein Fehler der Liste, sondern ihre Aussage.</p>
+                <em>Dienststelle</em>. Sie stellt die Agenten nach Ermittlungsarbeit und Einsätzen gegenüber,
+                über Woche, Monat oder insgesamt.</p>
+                <p>Jeder Beitrag bringt <strong>Grundpunkte</strong>, und wo du schreibst, kommen
+                <strong>Textpunkte</strong> nach der Länge dazu. Der Zuwachs wird mit der Länge kleiner und hat
+                je Art eine Obergrenze: ein ausführlicher Einsatzbericht bringt viel, ein aufgeblähter nicht
+                unbegrenzt mehr. Die Spalte <em>Texte</em> zeigt, wie viele deiner Punkte aus Texten kommen.</p>
+                <ul>
+                <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Drogenroute 5,
+                Vorgang 5, Operation und Ermittlung je 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
+                Ergebnis und Tathergang, bei Operation und Ermittlung bis zu 20.</li>
+                <li><strong>In einer Ermittlung</strong>: Vernehmung 6 mit Textpunkten für Zusammenfassung, Fragen und
+                Antworten; die Textpunkte einer Frage bekommt, wer sie geschrieben hat. Beweismittel 3, Notiz 2,
+                Tatvorwurf 2, beteiligte Person 1.</li>
+                <li><strong>Berichte</strong>: Einsatztagebuch-Eintrag 2, Dokument in der Bibliothek 4,
+                Treffen mit einer Quelle 3, Anordnung 3, alte Dienst-Aktivität 3, jeweils mit Textpunkten.
+                Ein Tagebucheintrag unter 15 Zeichen zählt nicht. Ein importiertes Google-Dokument bringt keine
+                Textpunkte, weil es nicht hier geschrieben wurde. Bei formatierten Texten zählt etwa die Hälfte
+                der Zeichen, der Rest ist Formatierung; ein eingefügtes Bild ist kein Text.</li>
+                <li><strong>Einsätze</strong>: Teilnahme an einer laufenden oder beendeten Operation 3, als
+                Ermittlungsleitung 5. Geplante Operationen zählen noch nicht.</li>
+                <li><strong>Doks</strong> 4 und <strong>Observationen</strong> 3, mit Textpunkten.</li>
+                <li><strong>Einstufung</strong> 3, <strong>gelöster Vorgang</strong> 10.</li>
+                <li><strong>Foto</strong> in einer Akte oder an einem Beweismittel hochgeladen 2, je Akte zählen
+                höchstens fünf deiner Fotos.</li>
+                <li><strong>Verknüpfung</strong> oder <strong>Mitglied eintragen</strong> 1. Die
+                Kollegen-Verknüpfungen, die beim Eintragen eines Mitglieds von selbst entstehen, zählen nicht.</li>
+                </ul>
+                <p>Die Grundpunkte bekommt, wer etwas angelegt hat. Die Textpunkte bekommt, wer den Text
+                geschrieben hat: ergänzt du den Ablauf einer fremden Operation oder ein fremdes Dokument, zählt
+                dein Teil für dich, in der Woche, in der du ihn geschrieben hast. Löschen und neu Einfügen bringt
+                nichts extra. Gelöschte Akten zählen nicht. Wer viel tut und nichts aufschreibt, steht weiter
+                unten; ausführlich zu dokumentieren lohnt sich.</p>
                 <p>Die Führungsränge stehen in einer eigenen Wertung. Sonst würde die Liste ausschließlich
                 abbilden, wer am längsten dabei ist.</p>
                 """,

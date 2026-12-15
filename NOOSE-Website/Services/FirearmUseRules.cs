@@ -13,6 +13,15 @@ public static class FirearmUseRules
     /// <summary>Lowest rank the bell reaches.</summary>
     public const Rank NotifyFloor = RankRules.DepartmentLeadFloor;
 
+    /// <summary>Most further agents one report may cover besides the reporter.</summary>
+    public const int MaxCoAgents = 20;
+
+    /// <summary>"A", "A und B", "A, B und C".</summary>
+    public static string NameList(IReadOnlyList<string> names)
+        => names.Count <= 1
+            ? names.FirstOrDefault() ?? string.Empty
+            : string.Join(", ", names.Take(names.Count - 1)) + " und " + names[^1];
+
     /// <summary>The report is trimmed; an empty or oversized one is refused with a message for the dialog.</summary>
     public static string CleanReason(string? reason)
     {

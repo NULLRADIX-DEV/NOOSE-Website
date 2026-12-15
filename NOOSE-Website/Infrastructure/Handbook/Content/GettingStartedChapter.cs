@@ -49,15 +49,16 @@ internal static class GettingStartedChapter
                 die Darstellung um: links eine schmale Leiste mit einem Symbol je Bereich, daneben die Seiten des
                 gewählten Bereichs. Bereiche, Seiten, Favoriten und deine Reihenfolge sind in beiden Darstellungen
                 dieselben.</p>
-                <p>Oben rechts findest du die Suche, <em>FIBI</em>, das <strong>Fragezeichen</strong> und die
-                Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen: Handbuch, Neuerungen, Gesetzbuch,
-                Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf <strong>deinen Namen</strong>
-                öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Wiedervorlagen und Tickets,
+                <p>Oben rechts findest du die Schnellerfassung, den Knopf für den Schusswaffengebrauch, die
+                <em>Rechte des Beschuldigten</em> zum Vorlesen bei einer Festnahme, die Suche, <em>FIBI</em>, das
+                <strong>Fragezeichen</strong> und die Glocke. Hinter dem Fragezeichen liegt alles zum Nachschlagen:
+                Handbuch, Neuerungen, Gesetzbuch, Dienstverordnung, Funkplan, Dokumente und Feedback. Ein Klick auf
+                <strong>deinen Namen</strong> öffnet dein Profil, deine Benachrichtigungen, beobachtete Akten, deine Wiedervorlagen und Tickets,
                 <em>Navigation anpassen</em> und <em>Abmelden</em>.</p>
                 <p>Auf dem <strong>Handy</strong> ist das Menü eingeklappt: Der Knopf oben links klappt es auf, nach
                 einem Tipp auf eine Seite geht es wieder zu. Oben rechts bleiben Suche, Glocke und dein Profilbild.
-                Ein Tipp auf das Profilbild öffnet zusätzlich die Schnellerfassung, den Schusswaffengebrauch und die
-                Seiten zum Nachschlagen.</p>
+                Ein Tipp auf das Profilbild öffnet zusätzlich die Schnellerfassung, den Schusswaffengebrauch, die
+                Rechte des Beschuldigten und die Seiten zum Nachschlagen.</p>
                 <p>Passen die Knöpfe einer Seite nicht in die Zeile, stehen sie hinter den <strong>drei Punkten</strong>
                 im Seitenkopf (<em>Weitere Aktionen</em>). Es fehlt keiner: Was nicht in der Zeile steht, steht im
                 Menü, und auch dort nur, wofür deine Rechte reichen. In Listen wählst du auf dem Handy über <em>Spalten</em>, welche Spalten

@@ -3,7 +3,7 @@
 @inject IDecorationService Decorations
 
 <MudStack Spacing="4">
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">FIB-Struktur: Board, Abteilungen, Administration Division und Taskforce-Besetzung.</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">FIB-Struktur: Board, Abteilungen mit ihren Departments, Administration Division und Taskforce-Besetzung.</MudText>
 
     @if (_load)
     {
@@ -119,10 +119,49 @@
             {
                 <p class="org-unit-empty">Keine Mitglieder.</p>
             }
-            @foreach (var tier in column.Ranks)
+            else if (column.Split is { } split)
+            {
+                @Tiers((split.Head, column.Division))
+                @foreach (var dept in split.Departments)
+                {
+                    <section class="org-dept" aria-label="@dept.Title">
+                        <header class="org-unit-head">
+                            <MudIcon Icon="@dept.Icon" Color="@dept.Colour" Size="Size.Small" />
+                            <span class="org-dept-title">@dept.Title</span>
+                            <span class="org-count">@dept.Count</span>
+                        </header>
+                        @if (dept.Count == 0)
+                        {
+                            <p class="org-unit-empty">Keine Mitglieder.</p>
+                        }
+                        @Tiers((dept.Ranks, column.Division))
+                    </section>
+                }
+                @if (split.Unassigned.Count > 0)
+                {
+                    <section class="org-dept org-dept--none" aria-label="Ohne Department">
+                        <header class="org-unit-head">
+                            <MudIcon Icon="@Icons.Material.Filled.HelpOutline" Size="Size.Small" />
+                            <span class="org-dept-title">Ohne Department</span>
+                            <span class="org-count">@split.Unassigned.Sum(t => t.Agents.Count)</span>
+                        </header>
+                        @Tiers((split.Unassigned, column.Division))
+                    </section>
+                }
+            }
+            else
+            {
+                @Tiers((column.Ranks, column.Division))
+            }
+        </section>;
+
+    /// <summary>Rank tiers with their agent cards.</summary>
+    private RenderFragment<(IReadOnlyList<RankGroup> Ranks, Division? Division)> Tiers => t =>
+        @<text>
+            @foreach (var tier in t.Ranks)
             {
                 <div class="org-tier">
-                    <div class="org-node org-rank">@RankDisplay.Name(tier.Rank, column.Division)<span class="org-count">@tier.Agents.Count</span></div>
+                    <div class="org-node org-rank">@RankDisplay.Name(tier.Rank, t.Division)<span class="org-count">@tier.Agents.Count</span></div>
                     <ul class="org-cards">
                         @foreach (var a in tier.Agents)
                         {
@@ -131,7 +170,7 @@
                     </ul>
                 </div>
             }
-        </section>;
+        </text>;
 
     private RenderFragment<Agent> Card => a =>
         @<a class="org-card" href="@($"/personal/{a.Id}")">

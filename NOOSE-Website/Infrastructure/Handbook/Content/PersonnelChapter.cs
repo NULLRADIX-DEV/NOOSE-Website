@@ -251,6 +251,10 @@ internal static class PersonnelChapter
                 Protokoll.</p>
                 <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder
                 zu löschen bleibt der Führung vorbehalten. Ein gelöschtes Modul nimmt die Haken aller Agenten mit.</p>
+                <p>Die Führung kann an ein Modul <strong>Dokumente</strong> aus der Bibliothek hängen, etwa
+                Ausbildungsunterlagen oder Prüfbögen, über das Dokument-Symbol in der Modulliste der Einstellungen.
+                In der Personalakte erscheinen sie beim Modul als Link, jeweils nur für Agenten, die das Dokument
+                lesen dürfen.</p>
                 <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
                 Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (Menü
                 <em>Wissen</em>). Dort steht auch, welche Ausbildung Voraussetzung wofür ist.</p>
@@ -511,7 +515,9 @@ internal static class PersonnelChapter
                 <p>Das <strong>Organigramm</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
                 <em>Dienststelle</em>. Es zeigt den Aufbau der Behörde: oben das <strong>Board of
                 Directors</strong> mit seinen Plätzen („besetzt / 4“), darunter die ID und das HRT als Spalten,
-                jede mit „besetzt / Limit“. Die Administration Division läuft quer durch die Divisions, die
+                jede mit „besetzt / Limit“. Die ID ist nach Departments geteilt: oben ihre Führung, darunter je
+                ein Block für DOA, GIU und CIU, ganz unten Trainees und alle, deren Department noch offen ist. Die
+                Administration Division läuft quer durch die Divisions, die
                 genehmigten Taskforces stehen darunter. Intern zeigt es alle aktiven Agenten mit ihrem
                 Codenamen; im HRT stehen die HRT-Titel wie Operator oder Commanding Operator.</p>
                 <p>Nach außen gibt es stattdessen die öffentliche Seite <strong>Mitarbeiter</strong>. Dort steht

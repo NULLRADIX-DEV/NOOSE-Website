@@ -61,7 +61,11 @@
     private MudAutocomplete<PaletteItem> _auto = default!;
     private IJSObjectReference? _module;
     private DotNetObjectReference<CommandPalette>? _ref;
-    private readonly DialogOptions _options = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    // keeps search focused
+    private readonly DialogOptions _options = new()
+    {
+        MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, DefaultFocus = DefaultFocus.FirstChild,
+    };
     private List<PaletteItem> _commands = new();
     private List<PaletteItem> _favorites = new();
     private List<PaletteItem> _views = new();

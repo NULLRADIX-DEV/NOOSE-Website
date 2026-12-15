@@ -8,7 +8,7 @@
 @inject NavigationManager Nav
 @using AlarmDetail = NOOSE_Website.Models.Operations.EmergencyAlarmDetail
 
-<PageTitle>Einsatzalarm · FIB</PageTitle>
+<PageTitle>@(_alarm is null ? "Einsatzalarm" : EmergencyAlarmDisplay.Kind(_alarm.Summary.Kind)) · FIB</PageTitle>
 
 @if (_load)
 {
@@ -22,9 +22,14 @@ else if (_alarm is null)
 else
 {
     var s = _alarm.Summary;
-    <PageHeader Icon="@Icons.Material.Filled.NotificationsActive" IconColour="@(s.IsOpen ? Color.Error : Color.Default)"
-                Title="Einsatzalarm" BackHref="/einsatzalarme">
+    <PageHeader Icon="@(s.Kind == EmergencyAlarmKind.Ping ? Icons.Material.Filled.EventAvailable : Icons.Material.Filled.NotificationsActive)"
+                IconColour="@(s.IsOpen ? Color.Error : Color.Default)"
+                Title="@EmergencyAlarmDisplay.Kind(s.Kind)" BackHref="/einsatzalarme">
         <Actions>
+            @if (s.IsClassified)
+            {
+                <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">VS</MudChip>
+            }
             @if (s.IsOpen)
             {
                 <MudChip T="string" Color="Color.Error" Variant="Variant.Filled">Läuft · noch @Remaining</MudChip>
@@ -41,9 +46,16 @@ else
             <MudPaper Outlined="true" Class="pa-4">
                 <MudStack Spacing="3">
                     <div>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Lage</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(s.Kind == EmergencyAlarmKind.Ping ? "Worum es geht" : "Lage")</MudText>
                         <MudText Typo="Typo.h6" Style="white-space:pre-line;">@s.Situation</MudText>
                     </div>
+                    @if (s.ScheduledAt is { } scheduled)
+                    {
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Termin</MudText>
+                            <MudText Typo="Typo.body1">@scheduled.ToLocalTime().ToString("dddd, dd.MM.yyyy 'um' HH:mm 'Uhr'")</MudText>
+                        </div>
+                    }
                     @if (!string.IsNullOrWhiteSpace(_alarm.Location))
                     {
                         <div>
@@ -53,10 +65,10 @@ else
                     }
                     <div>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">Ziel</MudText>
-                        <MudText Typo="Typo.body1">@(s.Target is { } d ? DivisionDisplay.Name(d) : EmergencyAlarmDisplay.Target(null))</MudText>
+                        <MudText Typo="Typo.body1">@(s.IsClassified ? EmergencyAlarmDisplay.Target(s.Target, true) : s.Target is { } d ? DivisionDisplay.Name(d) : EmergencyAlarmDisplay.Target(null))</MudText>
                     </div>
                     <div>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Ausgelöst</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(s.Kind == EmergencyAlarmKind.Ping ? "Gesendet" : "Ausgelöst")</MudText>
                         <MudText Typo="Typo.body1">
                             @s.TriggeredByName · @s.TriggeredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                             @if (s.IsEmergency)
@@ -69,7 +81,7 @@ else
                     {
                         <div>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">Restzeit</MudText>
-                            <MudText Typo="Typo.body1">noch @Remaining (bis @_alarm.Expiry.ToLocalTime().ToString("HH:mm") Uhr)</MudText>
+                            <MudText Typo="Typo.body1">noch @Remaining (bis @_alarm.Expiry.ToLocalTime().ToString(s.Kind == EmergencyAlarmKind.Ping ? "dd.MM. HH:mm" : "HH:mm") Uhr)</MudText>
                         </div>
                     }
                     @if (!string.IsNullOrWhiteSpace(_alarm.Reason))
@@ -221,7 +233,11 @@ else
         get
         {
             var left = (_alarm?.Expiry ?? DateTime.UtcNow) - DateTime.UtcNow;
-            return left <= TimeSpan.Zero ? "0:00" : $"{(int)left.TotalMinutes}:{left.Seconds:00}";
+            return left <= TimeSpan.Zero ? "0:00"
+                // pings span days
+                : left.TotalHours >= 24 ? $"{(int)left.TotalDays} Tage {left.Hours} Std."
+                : left.TotalMinutes >= 120 ? $"{(int)left.TotalHours}:{left.Minutes:00} Std."
+                : $"{(int)left.TotalMinutes}:{left.Seconds:00}";
         }
     }
 

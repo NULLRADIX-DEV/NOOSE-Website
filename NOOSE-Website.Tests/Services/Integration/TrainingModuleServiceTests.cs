@@ -601,4 +601,78 @@ public sealed class TrainingModuleServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.DeleteAsync("m1", JuniorHrb()));
     }
+
+    private static NOOSE_Website.Data.Entities.Common.Document Doc(string id, string title, bool classified = false)
+        => new() { Id = id, Title = title, ContentHtml = "<p>x</p>", IsClassified = classified };
+
+    [Fact]
+    public async Task AddDocumentAsync_Leader_AttachesOnceAndAgentsSeeIt()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.TrainingModules.Add(Mod("m1", "Zugriff"));
+            db.Documents.Add(Doc("d1", "Leitfaden"));
+            db.SaveChanges();
+        }
+        var service = NewService(ctx);
+
+        await service.AddDocumentAsync("m1", "d1", Leader());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AddDocumentAsync("m1", "d1", Leader()));
+
+        var seen = await service.GetDocumentsAsync(["m1"], NonLeader());
+        Assert.Equal("Leitfaden", Assert.Single(seen["m1"]).Title);
+    }
+
+    [Fact]
+    public async Task AddDocumentAsync_NonLeader_Throws()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.TrainingModules.Add(Mod("m1", "Zugriff"));
+            db.Documents.Add(Doc("d1", "Leitfaden"));
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            NewService(ctx).AddDocumentAsync("m1", "d1", NonLeader()));
+    }
+
+    [Fact]
+    public async Task GetDocumentsAsync_HidesClassifiedFromNonLeader()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.TrainingModules.Add(Mod("m1", "Zugriff"));
+            db.Documents.Add(Doc("d1", "Offen"));
+            db.Documents.Add(Doc("d2", "Geheim", classified: true));
+            db.TrainingModuleDocuments.Add(new TrainingModuleDocument { Id = "md1", ModuleId = "m1", DocumentId = "d1" });
+            db.TrainingModuleDocuments.Add(new TrainingModuleDocument { Id = "md2", ModuleId = "m1", DocumentId = "d2" });
+            db.SaveChanges();
+        }
+        var service = NewService(ctx);
+
+        Assert.Equal(["Offen"], (await service.GetDocumentsAsync(["m1"], NonLeader()))["m1"].Select(r => r.Title));
+        Assert.Equal(2, (await service.GetDocumentsAsync(["m1"], Leader()))["m1"].Count);
+    }
+
+    [Fact]
+    public async Task RemoveDocumentAsync_Leader_Detaches()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.TrainingModules.Add(Mod("m1", "Zugriff"));
+            db.Documents.Add(Doc("d1", "Leitfaden"));
+            db.TrainingModuleDocuments.Add(new TrainingModuleDocument { Id = "md1", ModuleId = "m1", DocumentId = "d1" });
+            db.SaveChanges();
+        }
+        var service = NewService(ctx);
+
+        await service.RemoveDocumentAsync("md1", Leader());
+
+        Assert.False((await service.GetDocumentsAsync(["m1"], Leader())).ContainsKey("m1"));
+    }
 }

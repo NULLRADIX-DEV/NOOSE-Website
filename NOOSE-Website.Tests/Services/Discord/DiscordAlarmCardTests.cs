@@ -620,4 +620,75 @@ public partial class DiscordAlarmCardTests
         Assert.Empty(cards.Sender.Calls);
         Assert.Equal("old", (await cards.StoredAsync())!.Value.Hash);
     }
+
+    private const ulong SecretChannel = 6;
+
+    private static async Task ScopedAlarmAsync(SqliteTestContext ctx, Division? target, bool classified,
+        EmergencyAlarmKind kind = EmergencyAlarmKind.Alarm)
+    {
+        await using var db = ctx.NewContext();
+        var now = DateTime.UtcNow;
+        db.EmergencyAlarms.Add(new EmergencyAlarm
+        {
+            Id = AlarmId, Situation = "Zugriff im Hafen", TriggeredById = "r0", TriggeredByName = "Falke",
+            TriggeredAt = now, Expiry = now.AddDays(1), Target = target, IsClassified = classified, Kind = kind,
+            ScheduledAt = kind == EmergencyAlarmKind.Ping ? now.AddDays(1) : null,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task An_hrt_alarm_goes_to_the_secret_channel_and_never_to_the_webhook()
+    {
+        using var ctx = new SqliteTestContext();
+        await ScopedAlarmAsync(ctx, Division.Hrt, classified: false);
+        var host = await WebhookAsync(ctx, webhooksOn: true, hook: Hook, alarmChannel: AlarmChannel);
+        host.Routes.SecretAlarmChannel = SecretChannel;
+
+        await host.Service.PushAsync(NotificationType.EmergencyAlarm, $"/einsatzalarme/{AlarmId}", ["a1"], "Zugriff im Hafen");
+
+        var post = Queued(host.Queue);
+        Assert.Equal(SecretChannel, post.ChannelId);
+        Assert.Null(post.Fallback);
+        Assert.Empty(host.Posts);
+    }
+
+    [Fact]
+    public async Task An_hrt_alarm_without_a_secret_channel_uses_the_alarm_channel()
+    {
+        using var ctx = new SqliteTestContext();
+        await ScopedAlarmAsync(ctx, Division.Hrt, classified: false);
+        var host = await WebhookAsync(ctx, webhooksOn: false, hook: null, alarmChannel: AlarmChannel);
+
+        await host.Service.PushAsync(NotificationType.EmergencyAlarm, $"/einsatzalarme/{AlarmId}", ["a1"], "Zugriff im Hafen");
+
+        Assert.Equal(AlarmChannel, Queued(host.Queue).ChannelId);
+    }
+
+    [Fact]
+    public async Task A_classified_alarm_without_a_secret_channel_goes_nowhere()
+    {
+        using var ctx = new SqliteTestContext();
+        await ScopedAlarmAsync(ctx, Division.Hrt, classified: true);
+        var host = await WebhookAsync(ctx, webhooksOn: true, hook: Hook, alarmChannel: AlarmChannel);
+
+        await host.Service.PushAsync(NotificationType.EmergencyAlarm, $"/einsatzalarme/{AlarmId}", ["a1"], "Zugriff im Hafen");
+
+        Assert.False(host.Queue.TryRead(out _));
+        Assert.Empty(host.Posts);
+    }
+
+    [Fact]
+    public async Task A_ping_card_says_ping_and_shows_the_date()
+    {
+        using var ctx = new SqliteTestContext();
+        await ScopedAlarmAsync(ctx, null, classified: false, EmergencyAlarmKind.Ping);
+        await using var cards = new Cards(ctx);
+
+        var text = Text((await cards.RenderAsync()).Components);
+
+        Assert.Contains("PING", text);
+        Assert.DoesNotContain("EINSATZALARM", text);
+        Assert.Contains("🗓️", text);
+    }
 }

@@ -118,12 +118,22 @@ internal static class InvestigationChapter
                 anlegen</em> eine laufende Operation oder hängen ihn mit <em>An Operation hängen</em> an eine
                 bestehende. Alle, die <em>Komme</em> gesagt haben, werden dort als Beteiligte eingetragen.
                 Anhängen darfst du nur, wenn du zur Führung gehörst oder Ermittlungsleiter dieser Operation bist.</p>
+                <p>HRT und Führung können einen Alarm als <strong>Verschlusssache</strong> auslösen. Er erreicht dann
+                nur das HRT und die Führung, und andere Agenten sehen ihn auch in der Liste nicht. Wird daraus eine
+                Operation, ist sie ebenfalls eingestuft. Alarme für das HRT und Verschlusssachen gehen im Discord in
+                einen eigenen Kanal, wenn ein Admin ihn eingerichtet hat; eine Verschlusssache ohne diesen Kanal
+                bleibt dem Discord ganz fern.</p>
+                <p>Für geplante Termine wie Übungen sendet die Führung statt eines Alarms einen <strong>Ping</strong>:
+                mit Datum, Uhrzeit und auf Wunsch einem Ort, höchstens 30 Tage im Voraus. Geantwortet wird genauso mit
+                <em>Komme</em> oder <em>Komme nicht</em>, und zwar bis zum Termin. Ein Ping wird keine Operation.</p>
                 """,
                 NavKey: "einsatzalarme",
                 Steps:
                 [
                     new Step("NotificationsActive", "Alarm auslösen",
                         "Einsatzalarme → Alarm auslösen. Lage, Ort, Ziel und Dauer angeben, bei Gefahr im Verzug die Begründung."),
+                    new Step("Event", "Ping senden",
+                        "Einsatzalarme → Ping senden. Worum es geht, Datum, Uhrzeit, Ort und Ziel angeben."),
                     new Step("CheckCircle", "Antworten",
                         "Im roten Balken oder auf der Alarmseite Komme oder Komme nicht wählen."),
                     new Step("Radar", "In eine Operation überführen",
@@ -216,7 +226,7 @@ internal static class InvestigationChapter
             new Article("art-ermittlungen", "ermittlungen", "Ermittlungen",
                 "Die gemeinsame Ermittlungsakte mit der DoJ: Zeugen, Beweise, Vernehmungen, Anordnungen.",
                 """
-                <p>Eine <strong>Ermittlung</strong> ist die Akte, die FIB und DoJ gemeinsam führen. Sie hängt immer an
+                <p>Eine <strong>Ermittlung</strong> ist die Akte, die FIB und DoJ gemeinsam führen. Sie hängt meist an
                 einer <strong>Taskforce</strong> und bekommt ein Aktenzeichen mit <em>ER</em>. Daneben stehen das
                 Aktenzeichen der SID und der 5Net-Eintrag, der Status (<em>Ermittlung</em>, <em>Anklage erhoben</em>,
                 <em>Hauptverhandlung</em>, <em>Eingestellt</em>, <em>Abgeschlossen</em>) und der Anklage-Vermerk.</p>
@@ -234,7 +244,9 @@ internal static class InvestigationChapter
                 Einträge lassen sich zusätzlich auf bestimmte Beteiligte beschränken. Den <em>Verlauf</em> sieht nur, wer
                 alle Tabs lesen darf.</p>
                 <p>Anlegen dürfen Agenten der Taskforce und Partner-Einheiten mit Anlegerecht (bei der DoJ die SID), wenn
-                ihre Behörde an der Taskforce beteiligt ist. Die Leitung einer Einheit sieht und bearbeitet, wenn die
+                ihre Behörde an der Taskforce beteiligt ist. Agenten legen eine Ermittlung auch ohne Taskforce an, unter
+                <em>Ermittlungen</em> mit <em>Keine Taskforce</em>. Eine solche Akte bleibt beim FIB: Partner lassen sich
+                erst beteiligen, wenn die Führung sie an eine überbehördliche Taskforce hängt. Die Leitung einer Einheit sieht und bearbeitet, wenn die
                 Einheit es erlaubt, alle Ermittlungen der Taskforces, an denen ihre Behörde beteiligt ist; löschen und die
                 Ermittlungsleitung vergeben kann sie nicht. Eine bisherige
                 Excel-Akte lässt sich unter <em>Import</em> mit Vorschau übernehmen.</p>
@@ -252,7 +264,7 @@ internal static class InvestigationChapter
                     new Step("Groups", "Taskforce vorbereiten",
                         "Geltungsbereich „Überbehördlich“ und die beteiligten Behörden eintragen."),
                     new Step("NoteAdd", "Ermittlung anlegen",
-                        "Im Tab „Ermittlungen“ der Taskforce oder per Excel-Import."),
+                        "Im Tab „Ermittlungen“ der Taskforce, unter „Ermittlungen“ auch ohne Taskforce oder per Excel-Import."),
                     new Step("ManageAccounts", "Beteiligte eintragen",
                         "Agenten, Partnerkonten und Einheiten mit Rolle und Rechten je Tab."),
                 ]),
@@ -322,6 +334,9 @@ internal static class InvestigationChapter
                 würde, gleicht eine Korrektur-Einlagerung vorher aus.</p>
                 <p>Jeder Gegenstand kann einem <strong>Besitzer</strong> zugeordnet werden - einer Person oder
                 einer Fraktion. Dort taucht er dann im Abschnitt <em>Asservate</em> auf.</p>
+                <p>Hat der Besitzer noch keine Personenakte, wählst du bei <em>Personenakte</em> die Option
+                <em>Neue Akte anlegen</em> und gibst seinen Namen ein. Beim Speichern entsteht die Akte mit
+                eigenem Aktenzeichen. Gibt es schon eine Akte mit ähnlichem Namen, fragt die Seite vorher nach.</p>
                 """,
                 NavKey: "asservatenkammer"),
 

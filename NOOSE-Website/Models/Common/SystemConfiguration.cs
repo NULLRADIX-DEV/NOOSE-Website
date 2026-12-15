@@ -89,6 +89,9 @@ public static class SystemSettingKeys
     /// <summary>Channel id of the live emergency-alarm board; unset means no board.</summary>
     public const string DiscordBotAlarmChannel = "DiscordBotAlarmKanal";
 
+    /// <summary>Channel id for classified and HRT call-outs; unset keeps them off the open channel.</summary>
+    public const string DiscordBotSecretAlarmChannel = "DiscordBotAlarmKanalHrt";
+
     /// <summary>Channel id of the pinned live wanted board; unset means no board.</summary>
     public const string DiscordBotWantedChannel = "DiscordBotFahndungKanal";
 

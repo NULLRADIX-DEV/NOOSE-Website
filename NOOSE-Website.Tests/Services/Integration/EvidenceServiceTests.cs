@@ -39,7 +39,7 @@ public sealed class EvidenceServiceTests
         caseNumber = caseNo;
         // real suggestion service: category learning is part of what these tests assert
         return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory));
+            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
     }
 
     /// <summary>Like <see cref="Build(SqliteTestContext)"/> but with a storage stub that accepts uploads, so image paths run through.</summary>
@@ -56,7 +56,8 @@ public sealed class EvidenceServiceTests
         storage.SaveAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult($"bild-{++files}.png"));
 
-        return new EvidenceService(ctx.Factory, caseNo, storage, new ProfileSuggestionService(ctx.Factory));
+        return new EvidenceService(ctx.Factory, caseNo, storage, new ProfileSuggestionService(ctx.Factory),
+            Substitute.For<IPersonService>());
     }
 
     /// <summary>Like <see cref="Build(SqliteTestContext)"/> but rejects allocation outside a transaction, as the real service does.</summary>
@@ -72,7 +73,7 @@ public sealed class EvidenceServiceTests
         caseNumber = caseNo;
         // real suggestion service: category learning is part of what these tests assert
         return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory));
+            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
     }
 
     /// <summary>Writes a ledger row straight to the DB, bypassing the stock guard — the only way to fixture a negative balance.</summary>
@@ -391,6 +392,100 @@ public sealed class EvidenceServiceTests
         var rows = await svc.GetEntriesForOwnerAsync(nameof(Person), "p1");
         Assert.Single(rows);
         Assert.Equal("p1", rows[0].Entry.OwnerId);
+    }
+
+    /// <summary>Build with a person stub that returns "neu-1".</summary>
+    private static EvidenceService BuildWithPeople(SqliteTestContext ctx, out IPersonService people)
+    {
+        var caseNo = Substitute.For<ICaseNumberService>();
+        var seq = 0;
+        caseNo.NextAsync(Arg.Any<AppDbContext>(), "ASS", Arg.Any<CancellationToken>())
+            .Returns(_ => $"FIB-ASS-2026-{++seq:0000}");
+        people = Substitute.For<IPersonService>();
+        people.CreateAsync(Arg.Any<NOOSE_Website.Models.People.PersonInput>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new Person { Id = "neu-1", Name = ci.Arg<NOOSE_Website.Models.People.PersonInput>().Name });
+        return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
+            new ProfileSuggestionService(ctx.Factory), people);
+    }
+
+    [Fact]
+    public async Task CreateEntry_NewOwnerName_CreatesPersonRecord_AndLinksIt()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = BuildWithPeople(ctx, out var people);
+
+        var entry = await svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit, i =>
+        {
+            i.OwnerType = nameof(Person);
+            i.NewOwnerName = "  Tony Neu  ";
+            i.Lines.Add(new EvidenceLineInput { ItemName = "Waffe", Quantity = 1 });
+        }), Junior());
+
+        Assert.Equal(nameof(Person), entry.OwnerType);
+        Assert.Equal("neu-1", entry.OwnerId);
+        await people.Received(1).CreateAsync(
+            Arg.Is<NOOSE_Website.Models.People.PersonInput>(p => p.Name == "Tony Neu"), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(nameof(Person), "p1")]
+    [InlineData(nameof(Agent), null)]
+    [InlineData(EvidenceService.NooseOwner, null)]
+    public async Task CreateEntry_NewOwnerName_OnlyWithoutPickedPerson(string ownerType, string? ownerId)
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = BuildWithPeople(ctx, out var people);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit, i =>
+        {
+            i.OwnerType = ownerType;
+            i.OwnerId = ownerId;
+            i.NewOwnerName = "Tony Neu";
+            i.Lines.Add(new EvidenceLineInput { ItemName = "Waffe", Quantity = 1 });
+        }), Leader()));
+
+        await people.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!, default);
+    }
+
+    [Theory]
+    [InlineData("Tony Neu", "Neues Ding", 301)]
+    [InlineData("Tony Neu", null, 0)]
+    [InlineData(null, "Neues Ding", 0)]
+    public async Task CreateEntry_NewOwnerName_TooLongInput_CreatesNoPerson(string? owner, string? item, int categoryLength)
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = BuildWithPeople(ctx, out var people);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit, i =>
+        {
+            i.OwnerType = nameof(Person);
+            i.NewOwnerName = owner ?? new string('n', 201);
+            i.Lines.Add(new EvidenceLineInput
+            {
+                ItemName = item ?? new string('i', 201),
+                Quantity = 1,
+                NewItemCategory = categoryLength > 0 ? new string('x', categoryLength) : null,
+            });
+        }), Leader()));
+
+        await people.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task CreateEntry_NewOwnerName_OverdrawnWithdrawal_CreatesNoPerson()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = BuildWithPeople(ctx, out var people);
+        await DepositAsync(svc, "Waffe", 1);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(Entry(EvidenceEntryType.Withdrawal, i =>
+        {
+            i.OwnerType = nameof(Person);
+            i.NewOwnerName = "Tony Neu";
+            i.Lines.Add(new EvidenceLineInput { ItemName = "Waffe", Quantity = 5 });
+        }), Leader()));
+
+        await people.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!, default);
     }
 
     [Fact]

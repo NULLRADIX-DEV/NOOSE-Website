@@ -36,7 +36,7 @@ public static class ChangelogContent
     /// Raised to 10 when three lines of 3.0.00 closed the gap two merges had left at 3.0.22; each carries its former
     /// key as <c>LegacyKey</c>.
     /// </remarks>
-    public const int Revision = 10;
+    public const int Revision = 11;
 
     /// <param name="Key">Stable handle; renaming one orphans the old row and creates a second.</param>
     /// <param name="LegacyKey">The key this line shipped under before it moved into another release.</param>
@@ -970,6 +970,46 @@ public static class ChangelogContent
             Besser("3.1.65-fotos-einfuegen-ueberall", "Bilder aus der Zwischenablage gehen jetzt überall, wo Akten "
                 + "Bilder haben: Galerien von Fraktionen, Personengruppen, Parteien und Drogenrouten sowie Quellen & "
                 + "Anhänge, mit dem Knopf „Einfügen“ oder Strg+V.", "Akten"),
+            Besser("3.1.66-schusswaffe-mehrere", "Beim Melden eines Schusswaffengebrauchs wählst du weitere beteiligte "
+                + "Agenten gleich mit aus. Jeder bekommt einen eigenen Eintrag mit derselben Begründung, und die Listen "
+                + "zeigen „gemeinsam mit …“.", "Schusswaffengebrauch"),
+            Besser("3.1.67-operationen-agenten", "Die Operationsübersicht zeigt die beteiligten Agents, die "
+                + "Ermittlungsleitung zuerst und mit Stern. Den Klarnamen siehst du, wenn du Klarnamen sehen darfst, und "
+                + "die Suche findet Operationen auch über die Agents.", "Akten"),
+            Neu("3.1.68-modul-dokumente", "An Ausbildungsmodule lassen sich Dokumente aus der Bibliothek hängen. Die "
+                + "Führung pflegt sie in der Modulverwaltung, und jeder sieht sie in der Personalakte beim Modul, soweit er "
+                + "das Dokument lesen darf.", "Personal"),
+            Neu("3.1.69-pings", "Neben dem Einsatzalarm gibt es den Ping für geplante Termine wie Übungen: mit Datum, "
+                + "Uhrzeit und Ort, beantwortet mit Komme oder Komme nicht bis zum Termin. Pings sendet die Führung.",
+                "Dienstbetrieb"),
+            Neu("3.1.70-alarm-hrt-vs", "Alarme und Pings für das HRT gehen in einen eigenen Discord-Kanal. HRT und Führung "
+                + "können als Verschlusssache alarmieren; dann erreichen sie nur HRT und Führung, und andere sehen sie "
+                + "nicht.", "Discord"),
+            Neu("3.1.71-beschuldigtenrechte", "Ein neuer Knopf oben rechts zeigt die Rechte des Beschuldigten zum "
+                + "Vorlesen bei einer Festnahme. Auf dem Handy steht er im Profilmenü.",
+                "Dienstbetrieb"),
+            Besser("3.1.72-asservat-neue-person", "Gibt es den Besitzer eines sichergestellten Gegenstands noch nicht, "
+                + "legst du beim Erfassen des Eintrags gleich eine neue Personenakte für ihn an.", "Asservate"),
+            Besser("3.1.73-ermittlung-ohne-taskforce", "Ermittlungen lassen sich auch ohne Taskforce anlegen. Eine "
+                + "solche Akte bleibt beim FIB, bis die Führung sie an eine Taskforce hängt.", "Akten"),
+            Fix("3.1.74-tabellenmenue-deutsch", "Das Menü für Zeilen und Spalten im Texteditor und das Fenster für "
+                + "eine eigene Größe sind jetzt auf Deutsch statt auf Chinesisch und Englisch.", "Bedienung"),
+            Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: Operationen und Ermittlungen samt Vernehmungen "
+                + "zählen am meisten, lange Texte und Fotos bringen mehr, Ergänzungen an fremden Berichten zählen für dich, "
+                + "und ein eingetragenes Fraktionsmitglied bringt nur noch einen Punkt.", "Personal"),
+            Besser("3.1.76-beschuldigtenrechte-text", "Die Rechte des Beschuldigten sind neu formuliert und sagen jetzt "
+                + "auch, dass Aussagen vor Gericht verwendet werden können und dass ein Verteidiger gestellt wird.",
+                "Dienstbetrieb"),
+            Fix("3.1.77-schnellzugriff-fokus", "Nach Strg+K kannst du im Schnellzugriff sofort tippen, ohne erst ins "
+                + "Suchfeld zu klicken.", "Bedienung"),
+            Besser("3.1.78-neuerungen-neueste-oben", "Unter Neuerungen steht in jeder Fassung die neueste Änderung "
+                + "jetzt oben.", "Bedienung"),
+            Besser("3.1.79-organigramm-departments", "Das Organigramm teilt die ID nach Departments auf: die Führung "
+                + "obenan, darunter DOA, GIU und CIU mit ihren Agenten, Trainees und Agenten ohne Department am Ende.",
+                "Personal"),
+            Besser("3.1.80-icon-knoepfe", "Knöpfe mit Symbol zeigen nur noch das Symbol, die Beschriftung erscheint beim Darüberfahren. "
+                + "Die Abschnittsliste und der Inhalt einer Akte sind so hoch wie der Bildschirm und scrollen jeweils für "
+                + "sich.", "Bedienung"),
         ]),
     ];
 }

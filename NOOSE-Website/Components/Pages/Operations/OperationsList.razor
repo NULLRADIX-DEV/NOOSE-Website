@@ -1,6 +1,7 @@
 @page "/operationen"
 @inject IOperationService OperationService
 @inject IRecencyService Recency
+@inject IAgentRealNames RealNames
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @using NOOSE_Website.Models.Navigation
@@ -40,13 +41,13 @@ else
                  QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Titel, Aktenzeichen, Typ)…" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="@SearchHint" Immediate="true"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
             @* below 600px the filters fold behind this button; from 600px up it is gone and the selects stand as before *@
             <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
                        OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilters)</MudButton>
-            <MobileColumnPicker ListKey="operationen" Columns="PhoneColumns" Defaults="PhoneDefaults"
+            <MobileColumnPicker ListKey="operationen" Columns="PickerColumns" Defaults="PhoneDefaults"
                                 VisibleChanged="@(v => _phoneColumns = v)" />
             <div class="@FilterGroupClass">
             <MudSelect T="OperationStatus?" Value="_statusFilter" ValueChanged="StatusSelectedAsync" Label="Status" Dense="true"
@@ -93,6 +94,33 @@ else
                     }
                 </CellTemplate>
             </TemplateColumn>
+            @if (!_isPartner)
+            {
+                <TemplateColumn Sortable="true" Title="Agenten" SortBy="x => x.AgentsText" HeaderClass="@Col("agenten")" CellClass="@Col("agenten")">
+                    <CellTemplate>
+                        @for (var i = 0; i < Math.Min(context.Item.Agents.Count, AgentsShown); i++)
+                        {
+                            var a = context.Item.Agents[i];
+                            if (i > 0)
+                            {
+                                <span>, </span>
+                            }
+                            <span style="white-space:nowrap;">
+                                @if (a.IsInvestigationLead)
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.Star" Color="Color.Warning" Title="Ermittlungsleitung"
+                                             Style="font-size:0.9rem;vertical-align:-2px;" />
+                                }
+                                <AgentLabel Name="@a.Codename" AgentId="@a.AgentId" Fallback="?" />
+                            </span>
+                        }
+                        @if (context.Item.Agents.Count > AgentsShown)
+                        {
+                            <span class="mud-text-secondary" title="@(string.Join(", ", context.Item.Agents.Skip(AgentsShown).Select(x => x.Codename)))"> +@(context.Item.Agents.Count - AgentsShown)</span>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            }
             <PropertyColumn Property="x => x.Type" Title="Typ" HeaderClass="@Col("typ")" CellClass="@Col("typ")" />
             <TemplateColumn Sortable="true" Title="Status" SortBy="x => x.Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
                 <CellTemplate>
@@ -164,9 +192,21 @@ else
     /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("aktenzeichen", "Aktenzeichen"), ("titel", "Titel"), ("typ", "Typ"), ("status", "Status"), ("beginn", "Beginn"),
-        ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("aktenzeichen", "Aktenzeichen"), ("titel", "Titel"), ("agenten", "Agenten"), ("typ", "Typ"), ("status", "Status"),
+        ("beginn", "Beginn"), ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"),
+        ("zuletzt", "Zuletzt"),
     ];
+
+    // internal only
+    private IReadOnlyList<(string Key, string Label)> PickerColumns
+        => _isPartner ? PhoneColumns.Where(c => c.Key != "agenten").ToList() : PhoneColumns;
+
+    // rest as +N
+    private const int AgentsShown = 4;
+
+    private bool _isPartner;
+
+    private string SearchHint => _isPartner ? "Suchen (Titel, Aktenzeichen, Typ)…" : "Suchen (Titel, Aktenzeichen, Typ, Agent)…";
 
     /// <summary>What a phone shows until the agent chooses: title and status.</summary>
     private static readonly IReadOnlyList<string> PhoneDefaults = ["titel", "status"];
@@ -185,11 +225,15 @@ else
     private int ActiveFilters => (_statusFilter is null ? 0 : 1) + (_classification is null ? 0 : 1)
         + (_recency is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1);
 
-    /// <summary>The CSV export's columns: the grid's own.</summary>
-    private static readonly IReadOnlyList<ExportColumn<OperationRow>> ExportColumns =
+    /// <summary>The CSV export's columns: the grid's own, agents by codename only.</summary>
+    private IReadOnlyList<ExportColumn<OperationRow>> ExportColumns
+        => _isPartner ? AllExportColumns.Where(c => c.Title != "Agenten").ToList() : AllExportColumns;
+
+    private static readonly IReadOnlyList<ExportColumn<OperationRow>> AllExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
         new("Titel", r => r.Title),
+        new("Agenten", r => r.AgentsText),
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
         new("Typ", r => r.Type),
         new("Status", r => OperationStatusDisplay.Name(r.Status)),
@@ -259,21 +303,29 @@ else
         // a view can land while a load still runs; only the newest may write the rows
         var generation = ++_loadGeneration;
         var user = (await AuthStateTask).User;
-        var operations = await OperationService.GetListAsync(ViewerScope.From(user), _archive);
+        var items = await OperationService.GetListWithAgentsAsync(ViewerScope.From(user), _archive);
         var settings = await Recency.GetSettingsAsync(nameof(Operation));
+        // viewer-scoped already
+        var realNames = await RealNames.GetAsync();
         var now = DateTime.UtcNow;
         if (generation != _loadGeneration)
         {
             return;
         }
-        _rows = operations.Select(o =>
+        _isPartner = user.IsPartner();
+        _rows = items.Select(item =>
         {
+            var o = item.Operation;
             var referenceUtc = o.ModifiedAt ?? o.CreatedAt;
             return new OperationRow
             {
                 Id = o.Id,
                 CaseNumber = o.CaseNumber,
                 Title = o.Title,
+                Agents = item.Agents,
+                AgentsText = string.Join(", ", item.Agents.Select(a => a.IsInvestigationLead ? $"{a.Codename} (EL)" : a.Codename)),
+                AgentsSearch = string.Join(" ", item.Agents.Select(a =>
+                    realNames.TryGetValue(a.AgentId, out var real) ? $"{a.Codename} {real}" : a.Codename)),
                 Type = o.Type ?? string.Empty,
                 Status = o.Status,
                 Start = o.Start?.ToLocalTime(),
@@ -371,7 +423,8 @@ else
         var s = _search.Trim();
         return z.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
             || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.Type.Contains(s, StringComparison.OrdinalIgnoreCase);
+            || z.Type.Contains(s, StringComparison.OrdinalIgnoreCase)
+            || z.AgentsSearch.Contains(s, StringComparison.OrdinalIgnoreCase);
     }
 
     private void Open(OperationRow z) => Nav.NavigateTo($"/operationen/{z.Id}");
@@ -381,6 +434,11 @@ else
         public string Id { get; set; } = string.Empty;
         public string CaseNumber { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
+        public IReadOnlyList<OperationListAgent> Agents { get; set; } = [];
+        /// <summary>Codenames for sort and export, leads marked "(EL)".</summary>
+        public string AgentsText { get; set; } = string.Empty;
+        /// <summary>Codenames plus the real names this viewer may see.</summary>
+        public string AgentsSearch { get; set; } = string.Empty;
         public string Type { get; set; } = string.Empty;
         public OperationStatus Status { get; set; }
         public DateTime? Start { get; set; }

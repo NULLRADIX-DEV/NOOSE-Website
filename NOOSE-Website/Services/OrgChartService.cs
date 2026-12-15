@@ -27,6 +27,7 @@ public class OrgChartService(IDbContextFactory<AppDbContext> dbFactory) : IOrgCh
         var board = Column(seated.Where(s => s.Unit.IsBoard).Select(s => s.Agent), null);
         var divisions = DivisionDisplay.All
             .Select(d => Column(seated.Where(s => !s.Unit.IsBoard && s.Unit.Home == d).Select(s => s.Agent), d))
+            .Select(c => c.Division == Division.Id ? c with { Split = SplitByDepartment(c.Agents) } : c)
             .ToList();
 
         // flag crosses units
@@ -72,12 +73,27 @@ public class OrgChartService(IDbContextFactory<AppDbContext> dbFactory) : IOrgCh
     private static OrgChartColumn Column(IEnumerable<Agent> members, Division? division)
     {
         var list = members.ToList();
-        var tiers = list
+        var limit = division is { } d ? DivisionDisplay.Limit(d) : DivisionDisplay.BoardLimit;
+        return new OrgChartColumn(division, list.Count, limit, Tiers(list));
+    }
+
+    /// <summary>Leadership, then every department even if empty, then trainees and pending agents.</summary>
+    private static OrgChartSplit SplitByDepartment(IEnumerable<Agent> members)
+    {
+        var list = members.ToList();
+        var head = list.Where(a => a.Rank >= RankRules.LeadershipFloor).ToList();
+        var rest = list.Except(head).Select(a => (Agent: a, Dept: DepartmentRules.Normalize(a.Rank, a.Department))).ToList();
+        var departments = DepartmentDisplay.All
+            .Select(d => new DepartmentGroup(d, Tiers(rest.Where(r => r.Dept == d).Select(r => r.Agent))))
+            .ToList();
+        var unassigned = rest.Where(r => r.Dept is null).Select(r => r.Agent);
+        return new OrgChartSplit(Tiers(head), departments, Tiers(unassigned));
+    }
+
+    private static List<RankGroup> Tiers(IEnumerable<Agent> agents)
+        => agents
             .GroupBy(a => a.Rank!.Value)
             .OrderByDescending(g => g.Key)
             .Select(g => new RankGroup(g.Key, g.ToList()))
             .ToList();
-        var limit = division is { } d ? DivisionDisplay.Limit(d) : DivisionDisplay.BoardLimit;
-        return new OrgChartColumn(division, list.Count, limit, tiers);
-    }
 }

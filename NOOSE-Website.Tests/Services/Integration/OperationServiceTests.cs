@@ -92,6 +92,55 @@ public sealed class OperationServiceTests
         Assert.Equal(2, result.Count);
     }
 
+    // ---------- GetListWithAgentsAsync ----------
+
+    [Fact]
+    public async Task GetListWithAgentsAsync_CarriesAgents_LeadFirstThenCodename()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        using (var db = ctx.NewContext())
+        {
+            db.Operations.Add(Op("op1", "Mit Agenten"));
+            db.Operations.Add(Op("op2", "Ohne Agenten"));
+            db.Users.Add(Seed.Agent("a-lead", configure: a => a.Codename = "Mike"));
+            db.Users.Add(Seed.Agent("a-zulu", configure: a => a.Codename = "Zulu"));
+            db.Users.Add(Seed.Agent("a-alpha", configure: a => a.Codename = "Alpha"));
+            db.OperationAgents.Add(new OperationAgent { OperationId = "op1", AgentId = "a-zulu" });
+            db.OperationAgents.Add(new OperationAgent { OperationId = "op1", AgentId = "a-lead", IsInvestigationLead = true });
+            db.OperationAgents.Add(new OperationAgent { OperationId = "op1", AgentId = "a-alpha" });
+            db.SaveChanges();
+        }
+
+        var result = await svc.GetListWithAgentsAsync(NonLeaderScope());
+
+        var with = result.Single(r => r.Operation.Id == "op1");
+        Assert.Equal(new[] { "Mike", "Alpha", "Zulu" }, with.Agents.Select(a => a.Codename).ToArray());
+        Assert.True(with.Agents[0].IsInvestigationLead);
+        Assert.Equal("a-lead", with.Agents[0].AgentId);
+        Assert.Empty(result.Single(r => r.Operation.Id == "op2").Agents);
+    }
+
+    [Fact]
+    public async Task GetListWithAgentsAsync_NonLeadership_SkipsClassifiedRows()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        using (var db = ctx.NewContext())
+        {
+            db.Operations.Add(Op("a", "Plain"));
+            db.Operations.Add(Op("b", "Secret", secrecy: DocumentClassification.Leadership));
+            db.Users.Add(Seed.Agent("a1", configure: a => a.Codename = "Bravo"));
+            db.OperationAgents.Add(new OperationAgent { OperationId = "b", AgentId = "a1", IsInvestigationLead = true });
+            db.SaveChanges();
+        }
+
+        var result = await svc.GetListWithAgentsAsync(NonLeaderScope());
+
+        Assert.Equal(new[] { "a" }, result.Select(r => r.Operation.Id).ToArray());
+        Assert.Empty(result[0].Agents);
+    }
+
     // ---------- GetDetailAsync ----------
 
     [Fact]
