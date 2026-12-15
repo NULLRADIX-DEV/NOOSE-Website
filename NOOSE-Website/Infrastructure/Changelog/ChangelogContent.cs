@@ -1010,14 +1010,14 @@ public static class ChangelogContent
             Besser("3.1.80-icon-knoepfe", "Knöpfe mit Symbol zeigen nur noch das Symbol, die Beschriftung erscheint beim Darüberfahren. "
                 + "Die Abschnittsliste und der Inhalt einer Akte sind so hoch wie der Bildschirm und scrollen jeweils für "
                 + "sich.", "Bedienung"),
-            Neu("3.1.81-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
-                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
-            Fix("3.1.82-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
-                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
-                + "Eingaben bleiben stehen.", "Bedienung"),
-            Neu("3.1.83-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
+            Neu("3.1.81-ladezeiten", "Admins sehen in der Statistik, wie schnell Seiten nach einem Klick fertig sind, "
                 + "und können zwei Versionen der Seite vergleichen. Gemessen wird anonym, ohne Akte und ohne Namen.",
                 "Statistik"),
+            Neu("3.1.82-operation-direkt-bearbeiten", "Operationen lassen sich Feld für Feld direkt in der Akte "
+                + "bearbeiten, ohne die Seite zum Bearbeiten zu öffnen, sobald die Leitung das einschaltet.", "Bedienung"),
+            Fix("3.1.83-bearbeiten-ohne-ueberschreiben", "Wer eine Operation über Bearbeiten speichert, überschreibt "
+                + "nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden genannt, deine "
+                + "Eingaben bleiben stehen.", "Bedienung"),
         ]),
     ];
 }
