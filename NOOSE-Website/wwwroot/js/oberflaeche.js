@@ -181,3 +181,21 @@
         return true;
     };
 })();
+
+// import map lookup
+(function () {
+    'use strict';
+
+    var imports = null;
+
+    window.nooseAsset = function (path) {
+        if (imports === null) {
+            imports = {};
+            try {
+                var map = document.querySelector('script[type="importmap"]');
+                imports = (map && JSON.parse(map.textContent).imports) || {};
+            } catch (e) { /* ignore */ }
+        }
+        return imports['./' + path] || path;
+    };
+})();

@@ -215,7 +215,7 @@ else
         }
         try
         {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/inline.js?v=1");
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Inline);
             if (await _module.InvokeAsync<bool>("focusInside", _wrapper))
             {
                 return;

@@ -349,7 +349,7 @@
         try
         {
             // ?v= cache-buster: bump it on every textbild.js change (dynamic imports bypass asset fingerprinting)
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/textbild.js?v=1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.TextBild);
             _ref = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("attach", _wrapper, _ref);
         }

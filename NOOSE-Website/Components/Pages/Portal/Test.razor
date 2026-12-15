@@ -282,7 +282,7 @@
         _protectionTried = true;
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/pruefung.js?v=2");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Pruefung);
             await _module.InvokeVoidAsync("schuetzen", ContainerId);
             _guarded = true;
         }

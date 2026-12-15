@@ -203,7 +203,7 @@ else
         try
         {
             // Bump ?v= when app.js changes
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./app.js?v=4");
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
             await _module.InvokeVoidAsync("scrollToElement", _focusAnchor);
         }
         catch (JSDisconnectedException)

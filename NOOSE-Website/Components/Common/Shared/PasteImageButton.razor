@@ -36,7 +36,7 @@
         try
         {
             // bump cache-buster
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/fotoeinfuegen.js?v=2");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.FotoEinfuegen);
             _ref = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("attach", _anchor, _ref, MaxBytes);
         }

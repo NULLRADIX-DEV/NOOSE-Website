@@ -38,7 +38,7 @@
             }
             Meter.Mark(0);
             _self = DotNetObjectReference.Create(this);
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/ladezeit.js?v=1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Ladezeit);
             await _module.InvokeVoidAsync("connect", _self);
         }
         catch (JSDisconnectedException)

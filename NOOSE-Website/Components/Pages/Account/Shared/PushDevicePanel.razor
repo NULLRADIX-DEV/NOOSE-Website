@@ -125,7 +125,7 @@
         _wired = true;
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/push.js?v=1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Push);
             _self = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("init", _host, _self, key, _panel.OwnerTag);
             _device = await _module.InvokeAsync<DeviceState>("state");

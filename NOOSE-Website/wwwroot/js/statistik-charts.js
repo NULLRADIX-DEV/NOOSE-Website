@@ -12,7 +12,7 @@ function loadLib() {
     if (loadPromise) { return loadPromise; }
     loadPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'lib/echarts/echarts.min.js';
+        script.src = window.nooseAsset('lib/echarts/echarts.min.js');
         script.onload = () => resolve();
         script.onerror = () => reject(new Error('ECharts konnte nicht geladen werden.'));
         document.head.appendChild(script);

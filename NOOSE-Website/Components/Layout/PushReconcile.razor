@@ -23,7 +23,7 @@
             {
                 return;
             }
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/push.js?v=1");
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Push);
             _self = DotNetObjectReference.Create(this);
             await module.InvokeVoidAsync("reconcile", _self, WebPushService.OwnerTag(_user.GetAgentId() ?? string.Empty),
                 PushOptions.Value.PublicKey);
