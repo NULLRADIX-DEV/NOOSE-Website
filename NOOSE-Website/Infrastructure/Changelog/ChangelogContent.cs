@@ -997,6 +997,9 @@ public static class ChangelogContent
             Besser("3.1.75-bestenliste-punkte", "Die Bestenliste zählt neu: ausführliche Texte bringen mehr Punkte als "
                 + "kurze, Operationen, Einsatztagebuch, Dokumente und Einsätze zählen mit, und ein eingetragenes "
                 + "Fraktionsmitglied bringt nicht mehr für jeden Kollegen einen Punkt.", "Personal"),
+            Besser("3.1.76-icon-knoepfe", "Knöpfe zeigen nur noch ihr Symbol, die Beschriftung erscheint beim Darüberfahren. "
+                + "Die Abschnittsliste und der Inhalt einer Akte sind so hoch wie der Bildschirm und scrollen jeweils für "
+                + "sich.", "Bedienung"),
         ]),
     ];
 }

@@ -1,0 +1,167 @@
+// Tooltips for icon-only buttons and screen-high section rails; loaded once by App.razor.
+(function () {
+    'use strict';
+
+    var BUTTON = '.mud-button-root.mud-button';
+    var pending = new Set();
+    var queued = false;
+
+    function refresh(button) {
+        if (!button.isConnected) { return; }
+        var label = button.querySelector(':scope > .mud-button-label');
+        var raw = label ? (label.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        // counts stay visible
+        if (/\d/.test(raw)) {
+            if (!button.hasAttribute('data-noose-text')) { button.setAttribute('data-noose-text', ''); }
+        } else if (button.hasAttribute('data-noose-text')) {
+            button.removeAttribute('data-noose-text');
+        }
+        // CSS decides
+        var hidden = label && getComputedStyle(label).fontSize === '0px';
+        var text = hidden ? raw : '';
+        if (text) {
+            // MudTooltip explains
+            if (button.closest('.mud-tooltip-root')) {
+                button.removeAttribute('data-noose-tip');
+            } else if (button.getAttribute('data-noose-tip') !== text) {
+                button.setAttribute('data-noose-tip', text);
+            }
+            if (!button.hasAttribute('aria-label') || button.hasAttribute('data-noose-aria')) {
+                if (button.getAttribute('aria-label') !== text) { button.setAttribute('aria-label', text); }
+                button.setAttribute('data-noose-aria', '');
+            }
+        } else {
+            button.removeAttribute('data-noose-tip');
+            if (button.hasAttribute('data-noose-aria')) {
+                button.removeAttribute('aria-label');
+                button.removeAttribute('data-noose-aria');
+            }
+        }
+    }
+
+    function flush() {
+        queued = false;
+        var buttons = Array.from(pending);
+        pending.clear();
+        buttons.forEach(refresh);
+    }
+
+    function collect(node, deep) {
+        if (node && node.nodeType === 3) { node = node.parentElement; }
+        if (!node || node.nodeType !== 1) { return; }
+        var own = node.closest(BUTTON);
+        if (own) { pending.add(own); }
+        if (deep) { node.querySelectorAll(BUTTON).forEach(function (b) { pending.add(b); }); }
+        if (!queued) {
+            queued = true;
+            requestAnimationFrame(flush);
+        }
+    }
+
+    new MutationObserver(function (records) {
+        // button gone, tip stays
+        if (over && !over.isConnected) { hide(); }
+        records.forEach(function (record) {
+            collect(record.target, false);
+            record.addedNodes.forEach(function (node) { collect(node, true); });
+        });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    collect(document.body, true);
+
+    var tip = null;
+    var over = null;
+    var timer = 0;
+
+    function show(button) {
+        var text = button.getAttribute('data-noose-tip');
+        if (!text || !button.isConnected) { return; }
+        // enhanced nav drops
+        if (!tip || !tip.isConnected) {
+            tip = document.createElement('div');
+            tip.className = 'noose-tip';
+            tip.setAttribute('role', 'tooltip');
+            document.body.appendChild(tip);
+        }
+        tip.textContent = text;
+        tip.style.left = '0px';
+        tip.style.top = '0px';
+        var rect = button.getBoundingClientRect();
+        var width = tip.offsetWidth;
+        var height = tip.offsetHeight;
+        var left = Math.min(Math.max(4, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 4);
+        var top = rect.bottom + 6;
+        if (top + height > window.innerHeight - 4) { top = rect.top - height - 6; }
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+        tip.classList.add('sichtbar');
+    }
+
+    function hide() {
+        clearTimeout(timer);
+        over = null;
+        if (tip) { tip.classList.remove('sichtbar'); }
+    }
+
+    function tipTarget(target) {
+        return target && target.closest ? target.closest('[data-noose-tip]') : null;
+    }
+
+    document.addEventListener('pointerover', function (e) {
+        if (e.pointerType === 'touch') { return; }
+        var button = tipTarget(e.target);
+        if (button === over) { return; }
+        hide();
+        if (button) {
+            over = button;
+            timer = setTimeout(function () { show(button); }, 350);
+        }
+    });
+    document.addEventListener('pointerout', function (e) {
+        var button = tipTarget(e.target);
+        if (button && button === over && !button.contains(e.relatedTarget)) { hide(); }
+    });
+    document.addEventListener('focusin', function (e) {
+        var button = tipTarget(e.target);
+        if (button && button.matches(':focus-visible')) {
+            hide();
+            over = button;
+            show(button);
+        }
+    });
+    document.addEventListener('focusout', hide);
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('scroll', hide, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hide(); } });
+
+    // true once shell exists
+    window.nooseRailFit = function (id) {
+        var shell = document.getElementById(id);
+        if (!shell) { return false; }
+        if (shell.hasAttribute('data-noose-fit')) { return true; }
+        shell.setAttribute('data-noose-fit', '');
+        // pane scrolls
+        if (shell.parentElement.closest('.record-rail-content, .mud-dialog')) {
+            shell.style.setProperty('--record-rail-hoehe', 'auto');
+            return true;
+        }
+        var observer;
+        var fit = function () {
+            if (!shell.isConnected) {
+                observer.disconnect();
+                window.removeEventListener('resize', fit);
+                return;
+            }
+            var container = shell.closest('.mud-container') || document.body;
+            var gap = parseFloat(getComputedStyle(container).paddingBottom) || 0;
+            var top = shell.getBoundingClientRect().top + window.scrollY;
+            var height = Math.max(Math.floor(window.innerHeight - top - gap), 360);
+            shell.style.setProperty('--record-rail-hoehe', height + 'px');
+        };
+        // header may grow
+        observer = new ResizeObserver(fit);
+        observer.observe(shell.parentElement);
+        window.addEventListener('resize', fit);
+        fit();
+        return true;
+    };
+})();

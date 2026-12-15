@@ -114,6 +114,7 @@ else
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
     private string? _activeSlug;
     private bool _redraw;
+    private bool _fitted;
 
     private RecordSection? Active
         => _sections.FirstOrDefault(s => s.Slug == _activeSlug) ?? _sections.FirstOrDefault();
@@ -158,12 +159,21 @@ else
     internal void Redraw() => _redraw = true;
 
     // children register and update while this component is already rendering, so redraw once they are all in
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_redraw)
         {
             _redraw = false;
             StateHasChanged();
+        }
+        if (!_fitted)
+        {
+            try
+            {
+                _fitted = await JS.InvokeAsync<bool>("nooseRailFit", _shellId);
+            }
+            catch (JSDisconnectedException) { /* ignore */ }
+            catch (JSException) { /* best effort */ }
         }
     }
 
