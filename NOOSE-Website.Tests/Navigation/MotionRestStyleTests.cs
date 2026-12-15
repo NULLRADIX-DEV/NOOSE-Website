@@ -48,6 +48,29 @@ public sealed class MotionRestStyleTests
     }
 
     [Fact]
+    public void Gliding_classes_sit_below_their_hosts_in_every_selector()
+    {
+        var motion = MotionSection();
+        foreach (Match rule in Regex.Matches(motion, @"([^{}]+)\{[^{}]*\}"))
+        {
+            foreach (var selector in rule.Groups[1].Value.Split(','))
+            {
+                var text = selector.Trim();
+                if (!Regex.IsMatch(text, @"\.(gleitet|gleiter-ende)\b"))
+                {
+                    continue;
+                }
+
+                Assert.DoesNotMatch(@"\.(gleitet|gleiter-ende)\b.*\.(record-rail|noose-nav-rail)(?![\w-])", text);
+                if (text.Contains(".noose-nav-rail"))
+                {
+                    Assert.Matches(@"\.noose-nav-rail\.(gleitet|gleiter-ende)\b", text);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void Pill_never_catches_the_pointer()
     {
         var motion = MotionSection();

@@ -178,7 +178,11 @@ else
             catch (JSDisconnectedException) { /* ignore */ }
             catch (JSException) { /* best effort */ }
         }
-        if (!_gleiter)
+        if (HideRailWhenSingle && _sections.Count <= 1)
+        {
+            _gleiter = false;
+        }
+        else if (!_gleiter)
         {
             try
             {

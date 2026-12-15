@@ -93,15 +93,9 @@
                 return;
             }
             var current = find();
-            if (!current) {
-                if (!state.gliding) { state.last = null; }
-                return;
-            }
+            if (!current) { return; }
             var position = measure(current);
-            if (!position) {
-                if (!state.gliding) { state.last = null; }
-                return;
-            }
+            if (!position) { return; }
             var last = state.last;
             if (last && last.el === current) {
                 if (!state.gliding) { state.last = { el: current, pos: position }; }
@@ -111,7 +105,7 @@
             if (state.gliding) {
                 from = offsetIn(container, pill.getBoundingClientRect(), container.getBoundingClientRect());
             } else if (last && last.el.isConnected) {
-                from = last.pos;
+                from = measure(last.el);
             }
             state.last = { el: current, pos: position };
             if (from && !same(from, position)) {
@@ -146,7 +140,7 @@
             if (state.gliding) { return; }
             var current = find();
             var position = current ? measure(current) : null;
-            state.last = current && position ? { el: current, pos: position } : null;
+            if (current && position) { state.last = { el: current, pos: position }; }
         });
         state.resizes.observe(container);
 

@@ -4503,8 +4503,8 @@ button.noose-zeile {
         box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
     }
 
-    .gleitet .record-rail .record-rail-aktiv,
-    .gleitet .record-rail .record-rail-aktiv:hover {
+    .record-rail .gleitet .record-rail-aktiv,
+    .record-rail .gleitet .record-rail-aktiv:hover {
         background-color: transparent;
         box-shadow: none;
     }
@@ -4514,17 +4514,17 @@ button.noose-zeile {
         border-inline-end-color: transparent !important;
     }
 
-    .gleitet .noose-nav-rail-active {
+    .noose-nav-rail.gleitet .noose-nav-rail-active {
         background-color: transparent;
         box-shadow: none;
     }
 
     .gleitet .mud-nav-link,
-    .gleitet .record-rail .mud-button-root,
-    .gleitet .noose-nav-rail .mud-icon-button,
+    .record-rail .gleitet .mud-button-root,
+    .noose-nav-rail.gleitet .mud-icon-button,
     .gleiter-ende .mud-nav-link,
-    .gleiter-ende .record-rail .mud-button-root,
-    .gleiter-ende .noose-nav-rail .mud-icon-button {
+    .record-rail .gleiter-ende .mud-button-root,
+    .noose-nav-rail.gleiter-ende .mud-icon-button {
         transition: none;
     }
 

@@ -685,17 +685,15 @@ else
         {
             return;
         }
-        _gleiterMode = mode;
         try
         {
-            if (mode == "klassisch")
+            var attached = mode == "klassisch"
+                ? await JS.InvokeAsync<bool>("nooseGleiter.attach", "noose-nav-schiene", "klassik-rail")
+                    && await JS.InvokeAsync<bool>("nooseGleiter.attach", "noose-nav-panel", "nav")
+                : await JS.InvokeAsync<bool>("nooseGleiter.attach", "noose-nav-liste", "nav");
+            if (attached)
             {
-                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-schiene", "klassik-rail");
-                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-panel", "nav");
-            }
-            else
-            {
-                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-liste", "nav");
+                _gleiterMode = mode;
             }
         }
         catch (JSDisconnectedException) { /* ignore */ }
