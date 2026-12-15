@@ -348,7 +348,6 @@
         _attaching = true; // set before the first await, or a second render imports the module twice
         try
         {
-            // ?v= cache-buster: bump it on every textbild.js change (dynamic imports bypass asset fingerprinting)
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.TextBild);
             _ref = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("attach", _wrapper, _ref);

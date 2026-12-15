@@ -208,7 +208,6 @@
         {
             try
             {
-                // Bump ?v= when app.js changes
                 _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
             }
             catch (JSDisconnectedException)

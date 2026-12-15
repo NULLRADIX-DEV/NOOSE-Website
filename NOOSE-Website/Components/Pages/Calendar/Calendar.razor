@@ -138,7 +138,6 @@
         }
         try
         {
-            // Bump ?v= when kalender.js changes
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Kalender);
             _ref = DotNetObjectReference.Create(this);
             _ready = true;

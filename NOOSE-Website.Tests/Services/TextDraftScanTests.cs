@@ -274,14 +274,13 @@ public sealed class TextDraftScanTests
     [Fact]
     public void Each_draft_module_is_loaded_from_one_address()
     {
-        // Two addresses load two copies of a module, and two copies of entwurf.js keep two field registries.
-        // The import map maps the plain address onto the hashed file, so any query would add a second copy.
         var sources = RazorFiles().Select(f => f.Text)
             .Concat(Directory.EnumerateFiles(Path.Combine(WebRoot(), "js"), "*.js").Select(File.ReadAllText))
             .ToList();
 
         foreach (var module in new[] { "entwurf.js", "richtext.js" })
         {
+            // one address only
             Assert.DoesNotContain(sources, s => Regex.IsMatch(s, Regex.Escape(module) + @"\?"));
         }
 
