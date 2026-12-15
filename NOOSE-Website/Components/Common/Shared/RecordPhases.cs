@@ -24,11 +24,12 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 
     public CancellationToken Begin()
     {
-        CancellationTokenSource next = new();
         CancellationTokenSource? previous;
+        CancellationTokenSource next;
         lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_disposed) return new CancellationToken(true);
+            next = new CancellationTokenSource();
             previous = _current;
             _current = next;
         }

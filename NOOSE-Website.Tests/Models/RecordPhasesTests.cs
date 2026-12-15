@@ -133,4 +133,18 @@ public sealed class RecordPhasesTests
 
         Assert.True(ct.IsCancellationRequested);
     }
+
+    [Fact]
+    public async Task Begin_after_dispose_yields_a_cancelled_token_and_drops_the_run()
+    {
+        var phases = new RecordPhases(() => Task.CompletedTask);
+        phases.Dispose();
+        var applied = false;
+
+        var ct = phases.Begin();
+        await Within(phases.RunAsync(ct, RecordPart.Of(_ => Task.FromResult(1), _ => applied = true)));
+
+        Assert.True(ct.IsCancellationRequested);
+        Assert.False(applied);
+    }
 }
