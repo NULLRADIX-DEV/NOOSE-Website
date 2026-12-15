@@ -131,6 +131,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             else
             {
                 await RecordLinks.OpenAsync(page, target.SeedList!);
+                await WaitForGridIdleAsync(page);
                 if (target.SortBy is not null)
                     await SortByAsync(page, target.SortBy);
                 var record = await RecordLinks.FindDetailPathAsync(page, target.SeedPrefix!);
@@ -174,10 +175,15 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForGridIdleAsync(page);
     }
 
-    /// <summary>Wait until no grid is loading.</summary>
+    /// <summary>Wait until every data grid shows rows or its empty state and nothing is loading.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
-        page.WaitForFunctionAsync("() => !document.querySelector('.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row')", null,
-            new PageWaitForFunctionOptions { Timeout = 15_000 });
+        page.WaitForFunctionAsync("""
+            () => {
+              const loading = '.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row, .mud-main-content .mud-progress-linear';
+              if (document.querySelector(loading)) return false;
+              return [...document.querySelectorAll('.mud-data-grid')].every(g => g.querySelector('tbody tr'));
+            }
+            """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     // Marks the elements whose own text is a time, a date, a relative time or the build version: the two apps seeded
     // their demo data at different moments and are different builds. The mask covers the element box on both sides,
