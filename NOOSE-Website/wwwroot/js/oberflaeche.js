@@ -1,4 +1,4 @@
-// Tooltips for icon-only buttons and screen-high section rails; loaded once by App.razor.
+// tooltips, rail height
 (function () {
     'use strict';
 
@@ -59,7 +59,7 @@
     }
 
     new MutationObserver(function (records) {
-        // button gone, tip stays
+        // stale tip
         if (over && !over.isConnected) { hide(); }
         records.forEach(function (record) {
             collect(record.target, false);
@@ -133,7 +133,7 @@
     document.addEventListener('scroll', hide, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hide(); } });
 
-    // true once shell exists
+    // true when found
     window.nooseRailFit = function (id) {
         var shell = document.getElementById(id);
         if (!shell) { return false; }
