@@ -49,18 +49,17 @@ public class GridRequestTests
     }
 }
 
-public class PeopleListSortKeyTests
+internal static class SortKeyScan
 {
-    [Fact]
-    public void Every_property_column_has_a_sort_key()
+    public static void EveryPropertyColumnHasKey(string folder, string page, string rowType)
     {
         var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "People", "PeopleList.razor")))
+        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", folder, page)))
         {
             dir = Path.GetDirectoryName(dir);
         }
         Assert.NotNull(dir);
-        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "People", "PeopleList.razor"));
+        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", folder, page));
 
         var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
             .Select(m => m.Groups[1].Value).ToList();
@@ -68,81 +67,36 @@ public class PeopleListSortKeyTests
         Assert.NotEmpty(props);
         foreach (var prop in props)
         {
-            Assert.Contains($"[nameof(PersonListRow.{prop})] =", text);
+            Assert.Contains($"[nameof({rowType}.{prop})] =", text);
         }
+        Assert.DoesNotContain("<TemplateColumn", text);
     }
+}
+
+public class PeopleListSortKeyTests
+{
+    [Fact]
+    public void Every_property_column_has_a_sort_key()
+        => SortKeyScan.EveryPropertyColumnHasKey("People", "PeopleList.razor", "PersonListRow");
 }
 
 public class FactionsListSortKeyTests
 {
     [Fact]
     public void Every_property_column_has_a_sort_key()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Factions", "FactionsList.razor")))
-        {
-            dir = Path.GetDirectoryName(dir);
-        }
-        Assert.NotNull(dir);
-        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Factions", "FactionsList.razor"));
-
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.NotEmpty(props);
-        foreach (var prop in props)
-        {
-            Assert.Contains($"[nameof(FactionListRow.{prop})] =", text);
-        }
-    }
+        => SortKeyScan.EveryPropertyColumnHasKey("Factions", "FactionsList.razor", "FactionListRow");
 }
 
 public class CasesListSortKeyTests
 {
     [Fact]
     public void Every_property_column_has_a_sort_key()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Cases", "CasesList.razor")))
-        {
-            dir = Path.GetDirectoryName(dir);
-        }
-        Assert.NotNull(dir);
-        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Cases", "CasesList.razor"));
-
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.NotEmpty(props);
-        foreach (var prop in props)
-        {
-            Assert.Contains($"[nameof(CaseListRow.{prop})] =", text);
-        }
-        Assert.DoesNotContain("<TemplateColumn", text);
-    }
+        => SortKeyScan.EveryPropertyColumnHasKey("Cases", "CasesList.razor", "CaseListRow");
 }
 
 public class OperationsListSortKeyTests
 {
     [Fact]
     public void Every_property_column_has_a_sort_key()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", "Operations", "OperationsList.razor")))
-        {
-            dir = Path.GetDirectoryName(dir);
-        }
-        Assert.NotNull(dir);
-        var text = File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", "Operations", "OperationsList.razor"));
-
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.NotEmpty(props);
-        foreach (var prop in props)
-        {
-            Assert.Contains($"[nameof(OperationListRow.{prop})] =", text);
-        }
-        Assert.DoesNotContain("<TemplateColumn", text);
-    }
+        => SortKeyScan.EveryPropertyColumnHasKey("Operations", "OperationsList.razor", "OperationListRow");
 }

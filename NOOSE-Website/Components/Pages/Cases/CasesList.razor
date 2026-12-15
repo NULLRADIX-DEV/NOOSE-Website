@@ -164,7 +164,7 @@
 
     private MudDataGrid<CaseListRow>? _grid;
 
-    // property names
+    // grid property to key
     private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
     {
         [nameof(CaseListRow.CaseNumber)] = "aktenzeichen",
@@ -283,7 +283,7 @@
         }
     }
 
-    // no event callback
+    // outside events
     private async Task RedrawAsync()
     {
         try
@@ -302,7 +302,6 @@
         return await CaseService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    // first page
     private async Task ReloadAsync()
     {
         if (_grid is null)

@@ -101,19 +101,16 @@ public class CaseService(
     public static IQueryable<CaseListRaw> Project(IQueryable<Case> cases)
         => cases.Select(c => new CaseListRaw(c.Id, c.CaseNumber, c.Title, c.Type ?? "", c.Status, c.Classification,
             c.IsClassified,
-            !c.IsClassified ? DocumentClassification.None
-                : c.IsTRUClassified ? DocumentClassification.Tru
-                : c.IsHRBClassified ? DocumentClassification.Hrb
-                : DocumentClassification.Leadership,
+            c.IsTRUClassified, c.IsHRBClassified,
             c.IsArchived, c.AgingDisabled, c.ModifiedAt ?? c.CreatedAt));
 
     private static List<CaseListRow> ToRows(List<CaseListRaw> rows, RecencyCutoffs cutoffs)
         => rows.Select(r => new CaseListRow(r.Id, r.CaseNumber, r.Title, r.Type, r.Status, r.Classification,
-            r.IsClassified, r.SecrecyLevel, r.IsArchived, cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference),
+            r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb), r.IsArchived, cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference),
             r.Reference)).ToList();
 
     public sealed record CaseListRaw(string Id, string CaseNumber, string Title, string Type, CaseStatus Status,
-        Classification Classification, bool IsClassified, DocumentClassification SecrecyLevel, bool IsArchived,
+        Classification Classification, bool IsClassified, bool IsTru, bool IsHrb, bool IsArchived,
         bool AgingDisabled, DateTime Reference);
 
     public async Task<Case?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)

@@ -116,10 +116,7 @@ public class PersonService(
     public static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
         => people.Select(p => new PersonListRaw(p.Id, p.CaseNumber, p.Name, p.IsArchived, p.LifeStatus, p.DeadUntil,
             p.Classification, p.ThreatScore, p.ThreatConfidence, p.IsClassified,
-            !p.IsClassified ? DocumentClassification.None
-                : p.IsTRUClassified ? DocumentClassification.Tru
-                : p.IsHRBClassified ? DocumentClassification.Hrb
-                : DocumentClassification.Leadership,
+            p.IsTRUClassified, p.IsHRBClassified,
             p.AgingDisabled, p.ModifiedAt ?? p.CreatedAt, p.KeeperId, p.DeputyId));
 
     private static async Task<IReadOnlyList<PersonListRow>> ToRowsAsync(AppDbContext db, List<PersonListRaw> rows,
@@ -147,19 +144,14 @@ public class PersonService(
         return rows.Select(r => new PersonListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived,
             aliases.TryGetValue(r.Id, out var names) ? names : [], r.LifeStatus, r.DeadUntil,
             LifeStatusLogic.Effective(r.LifeStatus, r.DeadUntil, now), r.Classification, r.ThreatScore,
-            r.ThreatConfidence, r.IsClassified, r.SecrecyLevel, LevelOf(r, cutoffs), r.Reference, r.KeeperId,
+            r.ThreatConfidence, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference, r.KeeperId,
             r.DeputyId)).ToList();
     }
 
-    private static RecencyLevel LevelOf(PersonListRaw r, RecencyCutoffs c)
-        => c.TypeExempt || RecencyAssessment.NeverAges(r.AgingDisabled, r.IsArchived) ? RecencyLevel.Fresh
-            : r.Reference <= c.StaleBefore ? RecencyLevel.Stale
-            : r.Reference <= c.WarnBefore ? RecencyLevel.Warning
-            : RecencyLevel.Fresh;
-
     public sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
         LifeStatus LifeStatus, DateTime? DeadUntil, Classification Classification, int? ThreatScore,
-        int? ThreatConfidence, bool IsClassified, DocumentClassification SecrecyLevel, bool AgingDisabled,
+        int? ThreatConfidence, bool IsClassified, bool IsTru, bool IsHrb, bool AgingDisabled,
         DateTime Reference, string? KeeperId, string? DeputyId);
 
     public async Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)

@@ -120,10 +120,7 @@ public class FactionService(
             f.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
             f.Classification, f.ThreatScore, f.ThreatConfidence, f.IsClassified,
-            !f.IsClassified ? DocumentClassification.None
-                : f.IsTRUClassified ? DocumentClassification.Tru
-                : f.IsHRBClassified ? DocumentClassification.Hrb
-                : DocumentClassification.Leadership,
+            f.IsTRUClassified, f.IsHRBClassified,
             f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt));
     }
 
@@ -137,22 +134,17 @@ public class FactionService(
             var reference = FactionRecency.Reference(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, docs);
             return new FactionListRow(r.Id, r.CaseNumber, r.Name, r.Kind, r.IsBadFaction, r.IsArchived,
                 r.MemberCount, r.TitleImagePhotoId, r.Classification, r.IsStateFaction ? null : r.ThreatScore,
-                r.ThreatConfidence, HazardLevelLogic.From(r.ThreatScore), r.IsClassified, r.SecrecyLevel,
-                LevelOf(r, c, reference), reference,
+                r.ThreatConfidence, HazardLevelLogic.From(r.ThreatScore), r.IsClassified,
+                RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+                c.LevelOf(r.IsStateFaction || r.AgingDisabled, r.IsArchived, reference), reference,
                 FactionRecency.Oldest(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, r.DocsAt, includeDocs));
         }).ToList();
     }
 
-    private static RecencyLevel LevelOf(FactionListRaw r, RecencyCutoffs c, DateTime reference)
-        => c.TypeExempt || RecencyAssessment.NeverAges(r.IsStateFaction || r.AgingDisabled, r.IsArchived) ? RecencyLevel.Fresh
-            : reference <= c.StaleBefore ? RecencyLevel.Stale
-            : reference <= c.WarnBefore ? RecencyLevel.Warning
-            : RecencyLevel.Fresh;
-
     public sealed record FactionListRaw(string Id, string CaseNumber, string Name, string Kind, bool IsBadFaction,
         bool IsArchived, bool IsStateFaction, bool AgingDisabled, int MemberCount, string? TitleImagePhotoId,
         Classification Classification, int? ThreatScore, int? ThreatConfidence, bool IsClassified,
-        DocumentClassification SecrecyLevel, DateTime CreatedAt, DateTime? MembersAt,
+        bool IsTru, bool IsHrb, DateTime CreatedAt, DateTime? MembersAt,
         DateTime? StockAt, DateTime? ActivitiesAt, DateTime? DocsAt);
 
     public async Task<Faction?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
