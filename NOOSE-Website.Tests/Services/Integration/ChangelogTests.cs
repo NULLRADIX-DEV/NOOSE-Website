@@ -418,7 +418,7 @@ public sealed class ChangelogTests
     }
 
     [Fact]
-    public async Task News_sits_under_its_releases_newest_first_in_authored_order()
+    public async Task News_sits_under_its_releases_newest_first()
     {
         using var ctx = new SqliteTestContext();
         await SeedAsync(ctx, OneRelease(), 1, "1.0.100");
@@ -448,7 +448,7 @@ public sealed class ChangelogTests
         Assert.Equal(3, flash.Count);
         Assert.Equal("1.1", flash.NewestVersion);
         Assert.Equal(["1.1", "1.0"], flash.Releases.Select(r => r.Version));
-        Assert.Equal(["Zuerst gelesen.", "Danach gelesen."], flash.Releases[0].Entries.Select(e => e.Title));
+        Assert.Equal(["Danach gelesen.", "Zuerst gelesen."], flash.Releases[0].Entries.Select(e => e.Title));
         Assert.Equal(["Nachgereicht."], flash.Releases[1].Entries.Select(e => e.Title));
         Assert.Equal("Danach", flash.Releases[0].Title);
     }
@@ -481,9 +481,31 @@ public sealed class ChangelogTests
         var flash = await service.GetNewsSinceAsync(afterFirstSeeding);
 
         Assert.Equal(
-            ["Späteres Update.", "Früheres Update, erste.", "Früheres Update, zweite."],
+            ["Späteres Update.", "Früheres Update, zweite.", "Früheres Update, erste."],
             flash.Releases.Single().Entries.Select(e => e.Title));
         Assert.Equal("Späteres Update.", flash.Preview(1).Single().Entries.Single().Title);
+    }
+
+    /// <summary>The page lists the line shipped last at the top of its release.</summary>
+    [Fact]
+    public async Task Within_a_release_the_page_shows_the_newest_line_first()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx,
+            [new("1.0", new DateTime(2026, 8, 25), "Der Anfang",
+                [
+                    new("1.0-a", ChangelogKind.Neu, "Erste Zeile.", "Fahndung"),
+                    new("1.0-b", ChangelogKind.Behoben, "Zweite Zeile.", null),
+                    new("1.0-c", ChangelogKind.Verbessert, "Dritte Zeile.", null),
+                ])],
+            1, "1.0.100");
+
+        var (service, _) = NewHost(ctx);
+        var release = (await service.GetTimelineAsync()).Single();
+
+        Assert.Equal(["Dritte Zeile.", "Zweite Zeile.", "Erste Zeile."], release.Entries.Select(e => e.Title));
+        var editor = await service.GetEntriesAsync(release.Id);
+        Assert.Equal(["Dritte Zeile.", "Zweite Zeile.", "Erste Zeile."], editor.Select(e => e.Title));
     }
 
     /// <summary>A hidden release is off the page, so its lines must not be announced either.</summary>

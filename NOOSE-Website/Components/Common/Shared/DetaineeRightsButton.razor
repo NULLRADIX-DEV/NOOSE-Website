@@ -1,0 +1,26 @@
+@* Top-bar button with a suspect's rights; AsMenuItem is the phone's avatar-menu form. *@
+@inject IDialogService DialogService
+
+<AuthorizeView Policy="@Policies.InternalAgent" Context="belehrung">
+    @if (AsMenuItem)
+    {
+        <MudMenuItem Icon="@Icons.Material.Filled.RecordVoiceOver" OnClick="ShowAsync" Class="@Class">@DetaineeRightsDialog.Title</MudMenuItem>
+    }
+    else
+    {
+        <MudTooltip Text="@DetaineeRightsDialog.Title" RootClass="@Class">
+            <MudIconButton Icon="@Icons.Material.Filled.RecordVoiceOver" Color="Color.Inherit"
+                           OnClick="ShowAsync" aria-label="@DetaineeRightsDialog.Title" />
+        </MudTooltip>
+    }
+</AuthorizeView>
+
+@code {
+    /// <summary>Renders a menu entry instead of the icon button, for a <c>MudMenu</c>.</summary>
+    [Parameter] public bool AsMenuItem { get; set; }
+
+    /// <summary>Classes on the button's outer element, e.g. a helper class that hides it on phones.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private Task ShowAsync() => DetaineeRightsDialog.ShowAsync(DialogService);
+}

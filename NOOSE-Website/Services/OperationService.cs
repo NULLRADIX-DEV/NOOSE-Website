@@ -32,6 +32,37 @@ public class OperationService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<OperationListItem>> GetListWithAgentsAsync(ViewerScope scope,
+        ArchiveFilter filter = ArchiveFilter.Active, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var operations = await VisibleOperations(db, scope)
+            .Apply(filter)
+            .OrderByDescending(o => o.ModifiedAt ?? o.CreatedAt)
+            .ToListAsync(cancellationToken);
+        // agents are internal-only
+        if (scope.IsPartner || operations.Count == 0)
+        {
+            return operations.Select(o => new OperationListItem(o, [])).ToList();
+        }
+        var ids = operations.Select(o => o.Id).ToList();
+        var allocations = await db.OperationAgents
+            .Where(a => ids.Contains(a.OperationId))
+            .Select(a => new { a.OperationId, a.AgentId, Codename = a.Agent != null ? a.Agent.Codename : null, a.IsInvestigationLead })
+            .ToListAsync(cancellationToken);
+        var byOperation = allocations
+            .GroupBy(a => a.OperationId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<OperationListAgent>)g
+                .Select(a => new OperationListAgent(a.AgentId,
+                    string.IsNullOrWhiteSpace(a.Codename) ? "?" : a.Codename.Trim(), a.IsInvestigationLead))
+                .OrderByDescending(a => a.IsInvestigationLead)
+                .ThenBy(a => a.Codename, StringComparer.OrdinalIgnoreCase)
+                .ToList());
+        return operations
+            .Select(o => new OperationListItem(o, byOperation.TryGetValue(o.Id, out var agents) ? agents : []))
+            .ToList();
+    }
+
     public async Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

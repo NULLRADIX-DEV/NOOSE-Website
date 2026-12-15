@@ -5,13 +5,13 @@ namespace NOOSE_Website.Models.Investigations;
 
 /// <summary>One row of the investigation list.</summary>
 public sealed record InvestigationListItem(
-    string Id, string CaseNumber, string Title, InvestigationStatus Status, string TaskforceId, string? TaskforceName,
+    string Id, string CaseNumber, string Title, InvestigationStatus Status, string? TaskforceId, string? TaskforceName,
     string? SidCaseNumber, DateTime OpenedAt, IReadOnlyList<string> Prosecutors, int Participants,
     InvestigationKind Kind = InvestigationKind.Investigation);
 
 /// <summary>Cover data of an investigation (the "Deckblatt").</summary>
 public sealed record InvestigationInput(
-    string Title, string TaskforceId, string? SidCaseNumber, string? FiveNetCaseNumber, InvestigationStatus Status,
+    string Title, string? TaskforceId, string? SidCaseNumber, string? FiveNetCaseNumber, InvestigationStatus Status,
     DateTime OpenedAt, string? Indictment, InvestigationKind Kind = InvestigationKind.Investigation);
 
 /// <summary>The file as one viewer may see it: only readable tabs are filled, hidden entries are left out.</summary>
@@ -22,7 +22,7 @@ public sealed class InvestigationDetail
     public required string Title { get; init; }
     public required InvestigationStatus Status { get; init; }
     public InvestigationKind Kind { get; init; }
-    public required string TaskforceId { get; init; }
+    public string? TaskforceId { get; init; }
     public string? TaskforceName { get; init; }
     public string? TaskforceCaseNumber { get; init; }
     public bool TaskforceVisible { get; init; }

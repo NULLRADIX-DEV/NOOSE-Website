@@ -57,9 +57,10 @@ public static class InvestigationAccess
             db.InvestigationParticipants.Any(p => p.InvestigationId == i.Id
                 && (p.AgentId == me
                     || (p.PartnerUnitId != null && db.Users.Any(u => u.Id == me && u.PartnerAgency != null && u.PartnerUnitId == p.PartnerUnitId))))
-            || db.TaskforceAgents.Any(ta => ta.TaskforceId == i.TaskforceId && ta.AgentId == me && ta.Role != TaskforceRole.Member
-                && db.Users.Any(u => u.Id == me && u.PartnerAgency == null))
-            || LeadArm(db, me).Contains(i.TaskforceId));
+            || (i.TaskforceId != null
+                && (db.TaskforceAgents.Any(ta => ta.TaskforceId == i.TaskforceId && ta.AgentId == me && ta.Role != TaskforceRole.Member
+                        && db.Users.Any(u => u.Id == me && u.PartnerAgency == null))
+                    || LeadArm(db, me).Contains(i.TaskforceId))));
     }
 
     /// <summary>Point check, same predicate as the list.</summary>
@@ -145,7 +146,7 @@ public static class InvestigationAccess
         var mayWrite = mayWriteFor(isPartner);
         var unitDefaults = unit is null ? new Dictionary<string, InvestigationAccessLevel>()
             : InvestigationTabAccess.Parse(unit.InvestigationDefaultsJson);
-        var taskforceIds = invs.Select(i => i.TaskforceId).Distinct().ToList();
+        var taskforceIds = invs.Where(i => i.TaskforceId != null).Select(i => i.TaskforceId!).Distinct().ToList();
         var foundIds = invs.Select(i => i.Id).ToList();
 
         // taskforce lead arm: internal accounts without the leadership claim only
@@ -171,7 +172,8 @@ public static class InvestigationAccess
         foreach (var inv in invs)
         {
             result[inv.Id] = BuildView(meId, unitId, unit, unitDefaults, isPartner, mayWrite, leadershipClaim, readerClaim,
-                ledTaskforces.Contains(inv.TaskforceId), leadTaskforces.Contains(inv.TaskforceId), participantRows[inv.Id].ToList());
+                inv.TaskforceId is { } tf && ledTaskforces.Contains(tf), inv.TaskforceId is { } lt && leadTaskforces.Contains(lt),
+                participantRows[inv.Id].ToList());
         }
         return result;
     }

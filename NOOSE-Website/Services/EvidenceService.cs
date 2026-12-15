@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -16,10 +17,12 @@ public class EvidenceService(
     IDbContextFactory<AppDbContext> dbFactory,
     ICaseNumberService caseNumber,
     IEvidenceImageStorageService imageStorage,
-    IProfileSuggestionService suggestions) : IEvidenceService
+    IProfileSuggestionService suggestions,
+    IPersonService personService) : IEvidenceService
 {
     private const string CasePrefix = "ASS";
     public const string NooseOwner = "NOOSE";
+    private const int NameMax = 200;
 
     /// <summary>Owner record types a caller may set.</summary>
     private static readonly string[] OwnerTypes = { NooseOwner, nameof(Agent), nameof(Person) };
@@ -414,13 +417,14 @@ public class EvidenceService(
         Permission.RequireEvidenceEntryWrite(actor, input.Type);
         ValidateEntry(input);
         await EnsureWithdrawalWithinStockAsync(db, input, null, cancellationToken);
+        var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
 
         var entry = new EvidenceEntry
         {
             CaseNumber = await caseNumber.NextAsync(db, CasePrefix, cancellationToken),
             Type = input.Type,
             OwnerType = input.OwnerType,
-            OwnerId = input.OwnerType == NooseOwner ? null : input.OwnerId.TrimToNull(),
+            OwnerId = ownerId,
             HandlerAgentId = string.IsNullOrWhiteSpace(input.HandlerAgentId)
                 ? (actor.GetAgentId() ?? string.Empty)
                 : input.HandlerAgentId,
@@ -456,12 +460,13 @@ public class EvidenceService(
 
         // available stock is computed without this entry's own (old) lines
         await EnsureWithdrawalWithinStockAsync(db, input, id, cancellationToken);
+        var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
         // positions are replaced wholesale, so a throw mid-loop must not leave the entry empty
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
         entry.Type = input.Type;
         entry.OwnerType = input.OwnerType;
-        entry.OwnerId = input.OwnerType == NooseOwner ? null : input.OwnerId.TrimToNull();
+        entry.OwnerId = ownerId;
         if (!string.IsNullOrWhiteSpace(input.HandlerAgentId))
         {
             entry.HandlerAgentId = input.HandlerAgentId;
@@ -727,14 +732,49 @@ public class EvidenceService(
         {
             throw new InvalidOperationException("Ungültiger Besitzertyp.");
         }
-        if (input.OwnerType != NooseOwner && string.IsNullOrWhiteSpace(input.OwnerId))
+        var newOwner = !string.IsNullOrWhiteSpace(input.NewOwnerName);
+        if (newOwner && input.NewOwnerName!.Trim().Length > NameMax)
+        {
+            throw new InvalidOperationException($"Der Name der Person darf höchstens {NameMax} Zeichen lang sein.");
+        }
+        if (newOwner && (input.OwnerType != nameof(Person) || !string.IsNullOrWhiteSpace(input.OwnerId)))
+        {
+            throw new InvalidOperationException("Eine neue Personenakte gibt es nur für eine Person ohne bestehende Akte.");
+        }
+        if (input.OwnerType != NooseOwner && string.IsNullOrWhiteSpace(input.OwnerId) && !newOwner)
         {
             throw new InvalidOperationException("Bitte einen Besitzer (Agent oder Person) auswählen.");
         }
-        if (NormalizeLines(input.Lines).Count == 0)
+        var lines = NormalizeLines(input.Lines);
+        if (lines.Count == 0)
         {
             throw new InvalidOperationException("Bitte mindestens eine Position mit Menge angeben.");
         }
+        // before owner creation
+        foreach (var line in lines)
+        {
+            if ((line.ItemName ?? string.Empty).Trim().Length > NameMax)
+            {
+                throw new InvalidOperationException($"Ein Gegenstand darf höchstens {NameMax} Zeichen lang sein.");
+            }
+            NormalizeCategory(line.NewItemCategory);
+        }
+    }
+
+    /// <summary>Picked owner id, or the id of a person record created for a new name.</summary>
+    private async Task<string?> OwnerIdDetermineAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (input.OwnerType == NooseOwner)
+        {
+            return null;
+        }
+        var newName = input.NewOwnerName.TrimToNull();
+        if (newName is null)
+        {
+            return input.OwnerId.TrimToNull();
+        }
+        var person = await personService.CreateAsync(new PersonInput { Name = newName }, actor, cancellationToken);
+        return person.Id;
     }
 
     private async Task ApplyImageAsync(EvidenceItem item, Stream? image, string? imageContentType, CancellationToken cancellationToken)

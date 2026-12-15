@@ -188,12 +188,17 @@ else
             <RecordSection Group="Ich" Slug="leistung" Label="Leistung und Ehrungen" Icon="@Icons.Material.Filled.EmojiEvents">
                 <SectionHeader Icon="@Icons.Material.Filled.Insights" Title="Meine Leistung" Class="mb-3" />
                 <dl class="noose-kennzahlen mb-2">
+                    <div><dt>Punkte</dt><dd>@_stats.Points</dd></div>
+                    <div><dt>davon für Texte</dt><dd>@_stats.TextPoints</dd></div>
                     <div><dt>Akten</dt><dd>@_stats.Records</dd></div>
+                    <div><dt>Berichte</dt><dd>@_stats.Reports</dd></div>
+                    <div><dt>Einsätze</dt><dd>@_stats.Operations</dd></div>
                     <div><dt>Doks</dt><dd>@_stats.Docs</dd></div>
                     <div><dt>Verknüpfungen</dt><dd>@_stats.Links</dd></div>
                     <div><dt>Einstufungen</dt><dd>@_stats.Classifications</dd></div>
                     <div><dt>Observationen</dt><dd>@_stats.Observations</dd></div>
                     <div><dt>Gelöste Vorgänge</dt><dd>@_stats.SolvedCases</dd></div>
+                    <div><dt>Fotos</dt><dd>@_stats.Photos</dd></div>
                 </dl>
                 <div class="noose-unterkopf">Auszeichnungen</div>
                 <MyDecorations User="_user" />

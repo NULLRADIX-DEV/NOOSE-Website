@@ -8,6 +8,7 @@
 @inject IProfileSuggestionService SuggestionService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject IJSRuntime JS
 
 <PageTitle>@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag") · FIB</PageTitle>
@@ -65,7 +66,20 @@ else
                     <MudRadio T="string" Value="@nameof(Agent)" Color="Color.Primary" Dense="true">Agent</MudRadio>
                     <MudRadio T="string" Value="@nameof(Person)" Color="Color.Primary" Dense="true">Personenakte</MudRadio>
                 </MudRadioGroup>
-                @if (_ownerKind != Noose)
+                @if (_ownerKind == nameof(Person))
+                {
+                    <MudRadioGroup T="bool" @bind-Value="_ownerNew">
+                        <MudRadio T="bool" Value="false" Color="Color.Primary" Dense="true">Bestehende Akte</MudRadio>
+                        <MudRadio T="bool" Value="true" Color="Color.Primary" Dense="true">Neue Akte anlegen</MudRadio>
+                    </MudRadioGroup>
+                }
+                @if (_ownerKind == nameof(Person) && _ownerNew)
+                {
+                    <MudTextField @bind-Value="_newOwnerName" Label="Name der neuen Person" Variant="Variant.Outlined"
+                                  Immediate="true" MaxLength="200" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAddAlt1"
+                                  HelperText="Beim Speichern wird eine neue Personenakte angelegt (Aktenzeichen wird vergeben)." />
+                }
+                else if (_ownerKind != Noose)
                 {
                     <MudAutocomplete T="AffiliationDialog.RecordHit" Label="@(_ownerKind == nameof(Agent) ? "Agent wählen" : "Person wählen")"
                                      @bind-Value="_owner" SearchFunc="@SearchOwner" ToStringFunc="@(o => o?.Name ?? string.Empty)"
@@ -102,7 +116,7 @@ else
                         <MudAutocomplete T="string" @bind-Value="line.ItemName" SearchFunc="@SearchItemNames"
                                          Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                          CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                         MinCharacters="0" Immediate="true" Class="flex-grow-1" />
+                                         MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
                         <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Label="Menge" Variant="Variant.Outlined"
                                          Margin="Margin.Dense" Style="max-width:120px" />
                         <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
@@ -208,6 +222,8 @@ else
 
     private string _ownerKind = Noose;
     private AffiliationDialog.RecordHit? _owner;
+    private bool _ownerNew;
+    private string? _newOwnerName;
 
     private List<string> _itemNames = new();
     private IReadOnlyList<string> _categories = Array.Empty<string>();
@@ -235,6 +251,8 @@ else
         _input = new EvidenceEntryInput();
         _owner = null;
         _ownerKind = Noose;
+        _ownerNew = false;
+        _newOwnerName = null;
         _lineImages.Clear();
         _date = DateTime.Now;
         _time = DateTime.Now.TimeOfDay;
@@ -393,6 +411,24 @@ else
 
     private async Task SaveAsync()
     {
+        // blocks double clicks
+        if (_saving)
+        {
+            return;
+        }
+        _saving = true;
+        try
+        {
+            await SaveCoreAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task SaveCoreAsync()
+    {
         await _form.ValidateAsync();
         if (!_form.IsValid)
         {
@@ -400,9 +436,24 @@ else
         }
 
         _input.OwnerType = _ownerKind;
+        _input.NewOwnerName = null;
         if (_ownerKind == Noose)
         {
             _input.OwnerId = null;
+        }
+        else if (_ownerKind == nameof(Person) && _ownerNew)
+        {
+            if (string.IsNullOrWhiteSpace(_newOwnerName))
+            {
+                Snackbar.Add("Bitte einen Namen für die neue Personenakte angeben.", Severity.Warning);
+                return;
+            }
+            if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, _newOwnerName, _isLeadership))
+            {
+                return;
+            }
+            _input.OwnerId = null;
+            _input.NewOwnerName = _newOwnerName.Trim();
         }
         else
         {
@@ -417,7 +468,6 @@ else
         var date = (_date ?? DateTime.Now).Date;
         _input.Timestamp = DateTime.SpecifyKind(date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
 
-        _saving = true;
         try
         {
             if (IsEdit)
@@ -433,17 +483,14 @@ else
                 var created = await Evidence.CreateEntryAsync(_input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
-                Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.", Severity.Success);
+                var personNote = _input.NewOwnerName is null ? string.Empty : $" Neue Personenakte „{_input.NewOwnerName}“ angelegt.";
+                Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.{personNote}", Severity.Success);
                 Nav.NavigateTo($"/asservatenkammer/eintrag/{created.Id}");
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
             Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
         }
     }
 }

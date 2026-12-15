@@ -52,6 +52,16 @@
                                     <MudText Typo="Typo.caption" Style="white-space:pre-wrap;">Notiz: @m.Note</MudText>
                                 }
                             }
+                            @if (_documents.TryGetValue(m.Module.Id, out var docs))
+                            {
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    @foreach (var d in docs)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Article"
+                                                 Href="@($"/dokumente/{d.DocumentId}")">@d.Title</MudChip>
+                                    }
+                                </div>
+                            }
                             @if (!m.Module.IsActive)
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="mt-1">Modul inaktiv</MudChip>
@@ -90,6 +100,7 @@
     private bool _mayTick;
     private ClaimsPrincipal _user = default!;
     private List<AgentModuleStatus> _modules = new();
+    private Dictionary<string, List<ModuleDocumentRow>> _documents = new();
 
     private int _completedCount => _modules.Count(m => m.IsCompleted);
 
@@ -105,6 +116,7 @@
     {
         _load = true;
         _modules = await ModuleService.GetStatusForAgentAsync(AgentId);
+        _documents = await ModuleService.GetDocumentsAsync(_modules.Select(m => m.Module.Id).ToList(), _user);
         _load = false;
     }
 

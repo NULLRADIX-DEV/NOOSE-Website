@@ -13,7 +13,7 @@
 
     <PageHeader Icon="@Icons.Material.Filled.GpsFixed"
                 Title="Schusswaffengebrauch"
-                Subtitle="Von den Agenten gemeldeter Schusswaffengebrauch mit Begründung. Die Meldung legt jeder Agent selbst über die Kopfzeile an." />
+                Subtitle="Von den Agenten gemeldeter Schusswaffengebrauch mit Begründung. Die Meldung legt jeder Agent selbst über die Kopfzeile an, auf Wunsch gleich für weitere beteiligte Agenten." />
 }
 
 @if (_error is not null)
@@ -86,6 +86,10 @@
         <MudTd DataLabel="Agent" Class="@Col("agent")">
             <MudLink Href="@($"/personal/{context.AgentId}")">@context.Codename</MudLink>
             <MudText Typo="Typo.caption" Class="mud-text-secondary">@RankDisplay.Name(context.Rank, context.Home)</MudText>
+            @if (context.CoAgents.Count > 0)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">gemeinsam mit @FirearmUseRules.NameList(context.CoAgents)</MudText>
+            }
         </MudTd>
         <MudTd DataLabel="Abteilung" Class="@Col("abteilung")">
             @if (context.Home is { } home)

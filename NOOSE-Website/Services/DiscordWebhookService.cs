@@ -48,11 +48,19 @@ public partial class DiscordWebhookService(
                 return;
             }
             var config = await GetCachedConfigAsync(cancellationToken);
-            // also without webhooks
-            if (type == NotificationType.EmergencyAlarm && await AlarmRouteAsync(href, cancellationToken) is { } alarm)
+            if (type == NotificationType.EmergencyAlarm)
             {
-                await EnqueueAlarmAsync(alarm, config, href, recipientAgentIds, headline, cancellationToken);
-                return;
+                var (route, openWebhook) = await AlarmPlanAsync(href, cancellationToken);
+                // also without webhooks
+                if (route is { } alarm)
+                {
+                    await EnqueueAlarmAsync(alarm, config, href, recipientAgentIds, headline, openWebhook, cancellationToken);
+                    return;
+                }
+                if (!openWebhook)
+                {
+                    return;
+                }
             }
             if (!config.Enabled || !config.Webhooks.TryGetValue(type, out var url) || string.IsNullOrWhiteSpace(url))
             {

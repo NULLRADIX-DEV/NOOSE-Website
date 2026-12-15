@@ -175,7 +175,7 @@ public class SearchPageParityTests
 
             case nameof(EvidenceItem):
                 var evidence = new EvidenceService(ctx.Factory, caseNo,
-                    Substitute.For<IEvidenceImageStorageService>(), suggest);
+                    Substitute.For<IEvidenceImageStorageService>(), suggest, Substitute.For<IPersonService>());
                 return (await evidence.GetItemsAsync()).Select(x => x.Item.Id).ToList();
 
             case nameof(Presentation):

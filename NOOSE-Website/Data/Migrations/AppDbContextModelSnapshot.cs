@@ -7071,7 +7071,6 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("TaskforceId")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
@@ -9103,9 +9102,17 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Ablauf");
 
+                    b.Property<bool>("IsClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("Verschlusssache");
+
                     b.Property<bool>("IsEmergency")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("GefahrImVerzug");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("Art");
 
                     b.Property<string>("Location")
                         .HasMaxLength(128)
@@ -9131,6 +9138,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<DateTime?>("RepingedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("NachgepingtAm");
+
+                    b.Property<DateTime?>("ScheduledAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("Termin");
 
                     b.Property<string>("Situation")
                         .IsRequired()
@@ -11249,6 +11260,58 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasIndex("Name");
 
                     b.ToTable("AusbildungsModule");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.TrainingModuleDocument", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeloeschtAm");
+
+                    b.Property<string>("DeletedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeloeschtVonId");
+
+                    b.Property<string>("DocumentId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("DokumentId");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstGeloescht");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<string>("ModuleId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ModulId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("ModuleId", "DocumentId");
+
+                    b.ToTable("ModulDokumente");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Presentations.Presentation", b =>
@@ -16184,8 +16247,7 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasOne("NOOSE_Website.Data.Entities.Taskforces.Taskforce", "Taskforce")
                         .WithMany()
                         .HasForeignKey("TaskforceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Taskforce");
                 });
@@ -16850,6 +16912,25 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Agent");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Personnel.TrainingModuleDocument", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Common.Document", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Personnel.TrainingModule", "Module")
+                        .WithMany()
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Module");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Presentations.PresentationFile", b =>

@@ -21,12 +21,14 @@ public sealed class OrgChartServiceTests
     private static OrgChartService NewService(SqliteTestContext ctx) => new(ctx.Factory);
 
     private static Agent Ag(string id, Rank? rank = Rank.SpecialAgent, AgentStatus status = AgentStatus.Active,
-        string? codename = null, bool tru = false, bool hrb = false, bool teamLead = false, Division? division = null)
+        string? codename = null, bool tru = false, bool hrb = false, bool teamLead = false, Division? division = null,
+        Department? department = null)
         => Seed.Agent(id, rank ?? Rank.SpecialAgent, status, a =>
         {
             a.Rank = rank;
             if (codename != null) a.Codename = codename;
             a.Division = division;
+            a.Department = department;
             a.IsTRU = tru;
             a.IsHRB = hrb;
             a.IsTeamLead = teamLead;
@@ -215,6 +217,37 @@ public sealed class OrgChartServiceTests
         Assert.Equal(new[] { 27, 9 }, data.Divisions.Select(c => c.Limit).ToArray());
         Assert.Equal(new[] { "hrt2", "hrt1" }, Div(data, Division.Hrt).Agents.Select(a => a.Id).ToArray());
         Assert.Equal("id", Div(data, Division.Id).Agents.Single().Id);
+    }
+
+    [Fact]
+    public async Task GetAsync_SplitsTheIdByDepartment_LeadershipOnTopRestBelow()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Ag("chief", Rank.SectionChief, division: Division.Id));
+            db.Users.Add(Ag("doa", Rank.SpecialAgent, division: Division.Id, department: Department.Doa));
+            db.Users.Add(Ag("ciu1", Rank.SpecialAgentInCharge, division: Division.Id, department: Department.Ciu));
+            db.Users.Add(Ag("ciu2", Rank.SpecialAgent, division: Division.Id, department: Department.Ciu));
+            db.Users.Add(Ag("pending", Rank.SpecialAgent, division: Division.Id));
+            db.Users.Add(Ag("trainee", Rank.Trainee, division: Division.Id, department: Department.Giu));
+            db.Users.Add(Ag("hrt", Rank.SpecialAgent, division: Division.Hrt, department: Department.Doa));
+            db.SaveChanges();
+        }
+
+        var data = await NewService(ctx).GetAsync(Leader());
+
+        var split = Div(data, Division.Id).Split!;
+        Assert.Equal(new[] { "chief" }, split.Head.SelectMany(t => t.Agents).Select(a => a.Id).ToArray());
+        Assert.Equal(DepartmentDisplay.All, split.Departments.Select(d => d.Department).ToArray());
+        Assert.Equal(new[] { 1, 0, 2 }, split.Departments.Select(d => d.Count).ToArray());
+        Assert.Equal(
+            new[] { "ciu1", "ciu2" },
+            split.Departments.Single(d => d.Department == Department.Ciu).Ranks.SelectMany(t => t.Agents).Select(a => a.Id).ToArray());
+        // trainees hold none
+        Assert.Equal(new[] { "pending", "trainee" }, split.Unassigned.SelectMany(t => t.Agents).Select(a => a.Id).ToArray());
+        Assert.Null(Div(data, Division.Hrt).Split);
+        Assert.Equal(6, Div(data, Division.Id).Count);
     }
 
     [Fact]
