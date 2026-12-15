@@ -9,11 +9,12 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject NavBadgeState Badges
+@inject IJSRuntime JS
 
 @if (_prefs.UsesClassicNav)
 {
 <div class="noose-nav-klassisch">
-    <nav class="noose-nav-rail" aria-label="Bereiche" @onkeydown="RailKeyDownAsync">
+    <nav class="noose-nav-rail noose-gleiter-host" id="noose-nav-schiene" aria-label="Bereiche" @onkeydown="RailKeyDownAsync">
         @foreach (var entry in TopEntries)
         {
             <MudTooltip Text="@entry.Label" Placement="Placement.Right">
@@ -64,9 +65,10 @@
                                tabindex="@(IsRailSelected(area) ? 0 : -1)" />
             </MudTooltip>
         }
+        <span class="noose-gleiter" aria-hidden="true"></span>
     </nav>
 
-    <div class="noose-nav-panel" id="noose-nav-panel" role="region" aria-label="@PanelCaption">
+    <div class="noose-nav-panel noose-gleiter-host" id="noose-nav-panel" role="region" aria-label="@PanelCaption">
         <div class="d-flex align-center px-3 py-2">
             @* the caption of an area with an overview leads there *@
             @if (!_favoritesOpen && !Filtering && _railArea is { } captionArea && NavAreaCatalog.HubRoute(captionArea) is { } hub)
@@ -141,12 +143,13 @@
         {
             <MudText Typo="Typo.body2" Class="px-4 py-3 mud-text-secondary">Keine Treffer für „@_filter". Strg+K durchsucht auch Akten.</MudText>
         }
+        <span class="noose-gleiter" aria-hidden="true"></span>
     </div>
 </div>
 }
 else
 {
-<nav class="noose-nav" aria-label="Hauptnavigation">
+<nav class="noose-nav noose-gleiter-host" id="noose-nav-liste" aria-label="Hauptnavigation">
     @* the MudNavMenu wrappers are load-bearing: MudBlazor scopes the active-link colour to them *@
     <MudNavMenu Color="Color.Primary" Bordered="true" Class="pt-2">
         @foreach (var entry in TopEntries)
@@ -237,6 +240,7 @@ else
         <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Tune"
                    OnClick="OpenCustomizeAsync" Class="mud-text-secondary">Navigation anpassen</MudButton>
     </div>
+    <span class="noose-gleiter" aria-hidden="true"></span>
 </nav>
 }
 
@@ -670,6 +674,33 @@ else
                 StateHasChanged();
             }
         });
+
+    private string? _gleiterMode;
+
+    // rewire per look
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var mode = _prefs.UsesClassicNav ? "klassisch" : "liste";
+        if (mode == _gleiterMode)
+        {
+            return;
+        }
+        _gleiterMode = mode;
+        try
+        {
+            if (mode == "klassisch")
+            {
+                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-schiene", "klassik-rail");
+                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-panel", "nav");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("nooseGleiter.attach", "noose-nav-liste", "nav");
+            }
+        }
+        catch (JSDisconnectedException) { /* ignore */ }
+        catch (JSException) { /* best effort */ }
+    }
 
     public void Dispose()
     {

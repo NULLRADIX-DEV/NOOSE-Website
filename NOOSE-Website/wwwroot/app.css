@@ -4466,6 +4466,68 @@ button.noose-zeile {
         to { opacity: 1; }
     }
 
+    .noose-gleiter-host {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .noose-gleiter {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        display: none;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .gleitet > .noose-gleiter {
+        display: block;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-gleiter[data-art="rail"] {
+        border-radius: 8px;
+        background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
+    }
+
+    .noose-gleiter[data-art="nav"] {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset -2px 0 0 var(--mud-palette-primary);
+    }
+
+    .noose-gleiter[data-art="klassik-rail"] {
+        border-radius: 8px;
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
+    }
+
+    .gleitet .record-rail .record-rail-aktiv,
+    .gleitet .record-rail .record-rail-aktiv:hover {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link.active:not(.mud-nav-link-disabled) {
+        background-color: transparent !important;
+        border-inline-end-color: transparent !important;
+    }
+
+    .gleitet .noose-nav-rail-active {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link,
+    .gleitet .record-rail .mud-button-root,
+    .gleitet .noose-nav-rail .mud-icon-button,
+    .gleiter-ende .mud-nav-link,
+    .gleiter-ende .record-rail .mud-button-root,
+    .gleiter-ende .noose-nav-rail .mud-icon-button {
+        transition: none;
+    }
+
     .noose-platzhalter {
         min-height: 1rem;
         border-radius: 4px;

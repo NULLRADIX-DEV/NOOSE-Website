@@ -57,7 +57,7 @@ else
 <MudPaper Elevation="2" id="@_shellId" Class="@((Hidden ? "d-none record-rail-shell" : "d-flex flex-column flex-md-row record-rail-shell") + ShellClass)">
     <nav class="record-rail noose-schmal-aus" aria-label="Abschnitte">
         @* sticky list *@
-        <div class="record-rail-liste">
+        <div class="record-rail-liste noose-gleiter-host" id="@_listeId">
             @foreach (var group in Grouped())
             {
                 @if (!string.IsNullOrWhiteSpace(group.Key))
@@ -81,6 +81,7 @@ else
                     </MudButton>
                 }
             }
+            <span class="noose-gleiter" aria-hidden="true"></span>
         </div>
     </nav>
     @* fresh per section *@
@@ -112,9 +113,11 @@ else
     private readonly List<RecordSection> _sections = [];
     private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
+    private readonly string _listeId = $"abschnitte-liste-{Guid.NewGuid():N}";
     private string? _activeSlug;
     private bool _redraw;
     private bool _fitted;
+    private bool _gleiter;
 
     private RecordSection? Active
         => _sections.FirstOrDefault(s => s.Slug == _activeSlug) ?? _sections.FirstOrDefault();
@@ -171,6 +174,15 @@ else
             try
             {
                 _fitted = await JS.InvokeAsync<bool>("nooseRailFit", _shellId);
+            }
+            catch (JSDisconnectedException) { /* ignore */ }
+            catch (JSException) { /* best effort */ }
+        }
+        if (!_gleiter)
+        {
+            try
+            {
+                _gleiter = await JS.InvokeAsync<bool>("nooseGleiter.attach", _listeId, "rail");
             }
             catch (JSDisconnectedException) { /* ignore */ }
             catch (JSException) { /* best effort */ }
