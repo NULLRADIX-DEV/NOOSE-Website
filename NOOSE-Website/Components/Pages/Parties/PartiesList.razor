@@ -67,7 +67,7 @@
                         {
                             <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Small" />
                         }
-                        @* Real link so middle/ctrl-click opens in new tab and stays keyboard-reachable *@
+                        @* real link: enables middle/ctrl-click and keyboard access *@
                         <MudLink Href="@($"/parteien/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Name</MudLink>
                         @if (context.Item.IsArchived)
                         {
@@ -156,8 +156,8 @@
     /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"),
-        ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"), ("einstufung", "Einstufung"),
+        ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
     ];
 
     /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
@@ -168,7 +168,6 @@
 
     // below 600px only; from 600px up every column shows, as before
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
 
     private bool _load = true;
     private bool _loadedOnce;
@@ -256,7 +255,6 @@
         _search = value ?? string.Empty;
         return ChangedAsync();
     }
-
 
     private Task ArchiveSelectedAsync(ArchiveFilter value)
     {

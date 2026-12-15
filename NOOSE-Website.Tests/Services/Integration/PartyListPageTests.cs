@@ -239,11 +239,12 @@ public sealed class PartyListPageTests
     public async Task Partner_member_count_is_zero()
     {
         using var ctx = new SqliteTestContext();
-        await Seed(ctx, G("pa2", "Alpha", "1"));
+        await Seed(ctx, G("pa2", "Alpha", "1"), G("other", "Zulu", "2", g => g.ModifiedAt = Now));
         await using (var db = ctx.NewContext())
         {
             db.People.Add(NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"));
             db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Party), EntityId = "pa2", Agency = PartnerAgency.Parlament });
+            db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Party), EntityId = "other", Agency = PartnerAgency.Parlament });
             db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Person), EntityId = "pa", Agency = PartnerAgency.Parlament });
             await db.SaveChangesAsync();
             db.PartyMembers.Add(new PartyMember { Id = "m1", PartyId = "pa2", PersonId = "pa" });
@@ -252,7 +253,10 @@ public sealed class PartyListPageTests
 
         var page = await Build(ctx).GetPageAsync(Q(), Partner());
 
-        Assert.Equal(0, Assert.Single(page.Items).MemberCount);
+        Assert.Equal(["other", "pa2"], page.Items.Select(r => r.Id));
+        Assert.All(page.Items, r => Assert.Equal(0, r.MemberCount));
+        var byMembers = await Build(ctx).GetPageAsync(Q(sorts: new ListSort("mitglieder", true)), Partner());
+        Assert.Equal(page.Items.Select(r => r.Id), byMembers.Items.Select(r => r.Id));
     }
 
     [Theory]

@@ -104,46 +104,13 @@ public class OperationsListSortKeyTests
 public class GroupsListSortKeyTests
 {
     [Fact]
-    public void Every_sortable_column_has_a_sort_key()
-    {
-        var text = ReadPage("Groups", "GroupsList.razor");
-
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.NotEmpty(props);
-        foreach (var prop in props)
-        {
-            Assert.Contains($"[nameof(GroupListRow.{prop})] =", text);
-        }
-    }
-
-    internal static string ReadPage(string folder, string file)
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "NOOSE-Website", "Components", "Pages", folder, file)))
-        {
-            dir = Path.GetDirectoryName(dir);
-        }
-        Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine(dir!, "NOOSE-Website", "Components", "Pages", folder, file));
-    }
+    public void Every_property_column_has_a_sort_key()
+        => SortKeyScan.EveryPropertyColumnHasKey("Groups", "GroupsList.razor", "GroupListRow");
 }
 
 public class PartiesListSortKeyTests
 {
     [Fact]
-    public void Every_sortable_column_has_a_sort_key()
-    {
-        var text = GroupsListSortKeyTests.ReadPage("Parties", "PartiesList.razor");
-
-        var props = System.Text.RegularExpressions.Regex.Matches(text, @"<PropertyColumn Property=""x => x\.(\w+)""")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.NotEmpty(props);
-        foreach (var prop in props)
-        {
-            Assert.Contains($"[nameof(PartyListRow.{prop})] =", text);
-        }
-    }
+    public void Every_property_column_has_a_sort_key()
+        => SortKeyScan.EveryPropertyColumnHasKey("Parties", "PartiesList.razor", "PartyListRow");
 }
