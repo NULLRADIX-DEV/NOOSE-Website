@@ -197,6 +197,8 @@ else
 // ---- Services ----
 builder.Services.AddScoped<IAgentManagementService, AgentManagementService>();
 builder.Services.AddScoped<IAccessLogService, AccessLogService>();
+builder.Services.AddSingleton(new RecordOpenOptions());
+builder.Services.AddScoped<IRecordOpenService, RecordOpenService>();
 builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<ISourcesStorageService, SourcesStorageService>();
