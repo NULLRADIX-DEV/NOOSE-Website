@@ -108,6 +108,20 @@ public sealed class RecordPageScanTests
 
     [Theory]
     [MemberData(nameof(Pages))]
+    public void Record_page_runs_its_parts_under_the_open_proof(string page)
+    {
+        var text = Page(page);
+        var load = text[text.IndexOf("private async Task LoadAsync()", StringComparison.Ordinal)..];
+        load = load[..load.IndexOf("private async Task NewLoadAsync()", StringComparison.Ordinal)];
+
+        var enter = load.IndexOf("using var proven = result.Proof?.Enter();", StringComparison.Ordinal);
+        Assert.True(enter > load.IndexOf("var result = await opened;", StringComparison.Ordinal));
+        Assert.True(enter < load.IndexOf("_phases.RunAsync(run", StringComparison.Ordinal));
+        Assert.DoesNotContain("Proof", text[text.IndexOf("private async Task NewLoadAsync()", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
     public void Guard_check_fails_without_the_load_guard(string page)
     {
         const string guarded = "!RendererInfo.IsInteractive || _loadedId == Id";

@@ -47,6 +47,10 @@ public static class Visibility
     public static async Task<bool> IsRecordVisibleAsync(
         AppDbContext db, string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
+        if (VisibilityProof.Covers(entityType, entityId, scope))
+        {
+            return true;
+        }
         if (scope.PartnerAgency is { } agency)
         {
             return await PartnerVisibility.IsRecordVisibleToPartnerAsync(db, entityType, entityId, agency, scope.MeId, cancellationToken);

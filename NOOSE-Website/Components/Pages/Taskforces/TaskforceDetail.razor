@@ -366,6 +366,7 @@ else
             return;
         }
         var result = await opened;
+        using var proven = result.Proof?.Enter();
         _taskforce = result.Head;
         _headFollowed = await followed;
         _since = result.PreviousVisit;

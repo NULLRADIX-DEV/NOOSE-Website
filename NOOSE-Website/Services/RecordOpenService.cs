@@ -17,8 +17,8 @@ public sealed class RecordOpenService(
         var previous = Gated(() => accessLog.PreviousVisitAsync(entityType, entityId, cancellationToken), cancellationToken);
         var log = Gated(() => LogIfVisibleAsync(entityType, entityId, scope, cancellationToken), cancellationToken);
         await Task.WhenAll(head, previous, log);
-        return await log
-            ? new RecordOpenResult<THead>(await head, await previous)
+        return await log is { } proof
+            ? new RecordOpenResult<THead>(await head, await previous, proof)
             : new RecordOpenResult<THead>(null, null);
     }
 
@@ -35,14 +35,14 @@ public sealed class RecordOpenService(
         }
     }
 
-    private async Task<bool> LogIfVisibleAsync(string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken)
+    private async Task<VisibilityProof?> LogIfVisibleAsync(string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, scope, cancellationToken))
+        if (await VisibilityProof.CheckAsync(db, entityType, entityId, scope, cancellationToken) is not { } proof)
         {
-            return false;
+            return null;
         }
         await accessLog.LogViewAsync(entityType, entityId, cancellationToken);
-        return true;
+        return proof;
     }
 }

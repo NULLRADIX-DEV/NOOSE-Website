@@ -364,6 +364,7 @@ else
             return;
         }
         var result = await opened;
+        using var proven = result.Proof?.Enter();
         _case = result.Head;
         _hasChannels = await channels;
         _headFollowed = await followed;
