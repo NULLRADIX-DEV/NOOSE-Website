@@ -1912,6 +1912,24 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Group_body_projection_translates()
+    {
+        var sql = PersonGroupService.BodyProjection(_db.PersonGroups.Where(g => g.Id == "g1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Name`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Party_body_projection_translates()
+    {
+        var sql = PartyService.BodyProjection(_db.Parties.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("Bemerkungen", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Name`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Case_head_projection_translates()
     {
         var sql = CaseService.HeadProjection(_db.Cases.Where(c => c.Id == "c1")).ToQueryString();
