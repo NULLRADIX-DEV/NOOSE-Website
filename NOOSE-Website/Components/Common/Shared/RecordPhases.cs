@@ -70,6 +70,15 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
     /// <summary>Reload of one part: of two runs with the same key only the newest may apply its result.</summary>
     public Task RunLatestAsync(string key, CancellationToken ct, RecordPart part) => RunAsync(ct, part.Keyed(key));
 
+    /// <summary>Outranks every run of this key that is still loading, so its stale result is dropped.</summary>
+    public void Invalidate(string key)
+    {
+        lock (_gate)
+        {
+            _latest[key] = _latest.GetValueOrDefault(key) + 1;
+        }
+    }
+
     private RecordPart WithTurn(string key, RecordPart part)
     {
         int mine;

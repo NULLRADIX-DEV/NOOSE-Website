@@ -248,4 +248,24 @@ public sealed class RecordPhasesTests
 
         Assert.Equal(2, shown);
     }
+
+    [Fact]
+    public async Task Invalidated_key_drops_an_inflight_part()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var applied = false;
+
+        var run = phases.RunLatestAsync("threat", ct, RecordPart.Of(async _ =>
+        {
+            await release.Task;
+            return 1;
+        }, _ => applied = true));
+        phases.Invalidate("threat");
+        release.SetResult();
+        await Within(run);
+
+        Assert.False(applied);
+    }
 }

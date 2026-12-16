@@ -638,6 +638,8 @@ else
             else
             {
                 _threatLoaded = false;
+                // a threat load still in flight would bring back the pre-change detail
+                _phases.Invalidate("threat");
                 await _phases.RunLatestAsync("score", _run, score);
             }
         }

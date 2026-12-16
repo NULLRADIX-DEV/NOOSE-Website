@@ -157,8 +157,13 @@ public sealed class NavPreferencesServiceTests : IDisposable
         var writerFor = typeof(NavPreferencesService).GetMethod("WriterFor",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
-        // the cache key is case-insensitive, so the lock must be too, or a reader and a writer could interleave
-        Assert.Same(writerFor.Invoke(null, ["Agent-1"]), writerFor.Invoke(null, ["agent-1"]));
+        // the cache key is case-insensitive, so the lock must be too, or a reader and a writer could interleave;
+        // string hashes are randomized per process, so many ids make a chance pass under a case-sensitive hash impossible
+        for (var i = 0; i < 200; i++)
+        {
+            var id = $"agent-{i}-x";
+            Assert.Same(writerFor.Invoke(null, [id]), writerFor.Invoke(null, [id.ToUpperInvariant()]));
+        }
     }
 
     // ---------------------------------------------------------------- ToggleFavoriteAsync
