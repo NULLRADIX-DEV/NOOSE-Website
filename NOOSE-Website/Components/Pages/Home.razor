@@ -354,12 +354,17 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // no double query
-        if (!firstRender || !RendererInfo.IsInteractive)
+        if (!firstRender || !RendererInfo.IsInteractive || _disposed)
         {
             return;
         }
         _cts = new CancellationTokenSource();
-        await Loader.LoadAsync((await AuthStateTask).User, _cts.Token);
+        var user = (await AuthStateTask).User;
+        if (_disposed)
+        {
+            return;
+        }
+        await Loader.LoadAsync(user, _cts.Token);
     }
 
     private void OnSectionReady(DashboardSection section)
