@@ -6,5 +6,23 @@ public sealed class PersonScoreBroadcaster
     /// <summary>Fired with the person id after its score was written.</summary>
     public event Action<string>? Changed;
 
-    public void Report(string personId) => Changed?.Invoke(personId);
+    /// <summary>Calls each subscriber separately and ignores their failures.</summary>
+    public void Report(string personId)
+    {
+        if (Changed is not { } changed)
+        {
+            return;
+        }
+        foreach (var subscriber in changed.GetInvocationList().Cast<Action<string>>())
+        {
+            try
+            {
+                subscriber(personId);
+            }
+            catch
+            {
+                /* best effort */
+            }
+        }
+    }
 }
