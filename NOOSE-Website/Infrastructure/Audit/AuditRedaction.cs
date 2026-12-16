@@ -2,7 +2,6 @@ using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Llm;
-using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Public;
@@ -32,9 +31,6 @@ public static class AuditRedaction
         $"{nameof(SavedSearch)}.{nameof(SavedSearch.KnownHitsJson)}",
         $"{nameof(SavedSearch)}.{nameof(SavedSearch.UnseenHitsJson)}",
         $"{nameof(SavedSearch)}.{nameof(SavedSearch.ScopeStamp)}",
-        // a folded notice rewrites its title, and the title is written for one recipient's eyes: a watch report
-        // names hits only its owner may see
-        $"{nameof(Notification)}.{nameof(Notification.Title)}",
         // the answer key and an agent's own answers, a crib sheet for the next candidate
         $"{nameof(BewerbungTestOption)}.{nameof(BewerbungTestOption.IsCorrect)}",
         $"{nameof(BewerbungTestQuestion)}.{nameof(BewerbungTestQuestion.CorrectYesNo)}",

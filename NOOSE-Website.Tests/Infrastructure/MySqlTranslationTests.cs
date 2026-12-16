@@ -1782,6 +1782,20 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    [Fact]
+    public void The_bulk_read_filter_over_notifications_translates()
+    {
+        // filter only
+        var cutoff = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var sql = _db.Notifications
+            .Where(n => n.RecipientId == "a1" && n.Type == NotificationType.Account && n.Href == "/x"
+                        && n.ReadAt == null && n.CreatedAt <= cutoff)
+            .ToQueryString();
+
+        Assert.Contains("IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

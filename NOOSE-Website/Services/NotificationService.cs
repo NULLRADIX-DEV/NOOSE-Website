@@ -95,9 +95,9 @@ public class NotificationService(
 
         var now = DateTime.UtcNow;
         open.Title = title;
-        // the bell sorts by CreatedAt, so an unbumped fold would stay buried under newer rows;
-        // the audit interceptor stamps ModifiedAt on an update and leaves CreatedAt alone
+        // bell sort order
         open.CreatedAt = now;
+        open.ModifiedAt = now;
         if (silent)
         {
             open.ReadAt ??= now;
@@ -114,7 +114,6 @@ public class NotificationService(
             Title = title,
             Href = href,
             ReadAt = silent ? DateTime.UtcNow : null,
-            // the audit stamp overwrites it; set anyway, the read-up-to mark compares it
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -250,6 +249,7 @@ public class NotificationService(
                 Type = NotificationType.Mention,
                 Title = title,
                 Href = href,
+                CreatedAt = DateTime.UtcNow,
             });
             notified.Add(e.Id);
         }
@@ -568,7 +568,9 @@ public class NotificationService(
         {
             return;
         }
-        n.ReadAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        n.ReadAt = now;
+        n.ModifiedAt = now;
         await db.SaveChangesAsync(cancellationToken);
 
         broadcaster.Report(n.RecipientId);
@@ -583,22 +585,18 @@ public class NotificationService(
             return;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var open = await db.Notifications
+        var now = DateTime.UtcNow;
+        // skips save interceptors
+        var changed = await db.Notifications
             .Where(n => n.RecipientId == agentId && n.Type == type && n.Href == href
                         && n.ReadAt == null && n.CreatedAt <= notAfterUtc)
-            .ToListAsync(cancellationToken);
-        if (open.Count == 0)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.ReadAt, now)
+                .SetProperty(n => n.ModifiedAt, now), cancellationToken);
+        if (changed > 0)
         {
-            return;
+            broadcaster.Report(agentId);
         }
-        var now = DateTime.UtcNow;
-        foreach (var n in open)
-        {
-            n.ReadAt = now;
-        }
-        await db.SaveChangesAsync(cancellationToken);
-
-        broadcaster.Report(agentId);
     }
 
     public async Task AllAsReadAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -609,21 +607,16 @@ public class NotificationService(
             return;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var open = await db.Notifications
-            .Where(n => n.RecipientId == agentId && n.ReadAt == null)
-            .ToListAsync(cancellationToken);
-        if (open.Count == 0)
-        {
-            return;
-        }
         var now = DateTime.UtcNow;
-        foreach (var n in open)
+        var changed = await db.Notifications
+            .Where(n => n.RecipientId == agentId && n.ReadAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.ReadAt, now)
+                .SetProperty(n => n.ModifiedAt, now), cancellationToken);
+        if (changed > 0)
         {
-            n.ReadAt = now;
+            broadcaster.Report(agentId);
         }
-        await db.SaveChangesAsync(cancellationToken);
-
-        broadcaster.Report(agentId);
     }
 
     public async Task<NotificationInboxPage> GetInboxAsync(ClaimsPrincipal actor, NotificationInboxQuery query,
