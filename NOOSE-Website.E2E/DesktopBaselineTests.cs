@@ -175,12 +175,13 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForGridIdleAsync(page);
     }
 
-    /// <summary>Wait until grids show rows and nothing loads.</summary>
+    /// <summary>Wait until grids show rows, nothing loads and no record placeholder remains.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
         page.WaitForFunctionAsync("""
             () => {
               const loading = '.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row, .mud-main-content .mud-progress-linear';
               if (document.querySelector(loading)) return false;
+              if (document.querySelector('.noose-aktenkopf[aria-busy="true"], .mud-main-content .mud-skeleton')) return false;
               return [...document.querySelectorAll('.mud-data-grid')].every(g => g.querySelector('tbody tr'));
             }
             """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });
