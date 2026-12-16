@@ -79,6 +79,36 @@ public static class SearchIndexProjection
         _ => null,
     };
 
+    private static readonly Dictionary<Type, IReadOnlySet<string>> Fields = new()
+    {
+        [typeof(Person)] = Set(nameof(Person.Name), nameof(Person.Description), nameof(Person.WantedReason), nameof(Person.CaseNumber)),
+        [typeof(PersonAlias)] = Set(nameof(PersonAlias.PersonId), nameof(PersonAlias.AliasName)),
+        [typeof(Faction)] = Set(nameof(Faction.Name), nameof(Faction.Kind), nameof(Faction.Radio), nameof(Faction.Darkchat),
+            nameof(Faction.IssuingTimes), nameof(Faction.Estate), nameof(Faction.Targets), nameof(Faction.Description), nameof(Faction.CaseNumber)),
+        [typeof(PersonGroup)] = Set(nameof(PersonGroup.Name), nameof(PersonGroup.Description), nameof(PersonGroup.Targets), nameof(PersonGroup.CaseNumber)),
+        [typeof(Party)] = Set(nameof(Party.Name), nameof(Party.Description), nameof(Party.Targets), nameof(Party.Remarks), nameof(Party.CaseNumber)),
+        [typeof(DrugRoute)] = Set(nameof(DrugRoute.Designation), nameof(DrugRoute.Substance), nameof(DrugRoute.Description),
+            nameof(DrugRoute.Findings), nameof(DrugRoute.Remarks), nameof(DrugRoute.CaseNumber)),
+        [typeof(Operation)] = Set(nameof(Operation.Title), nameof(Operation.Type), nameof(Operation.Location), nameof(Operation.Expiry),
+            nameof(Operation.Result), nameof(Operation.Remarks), nameof(Operation.CaseNumber)),
+        [typeof(Taskforce)] = Set(nameof(Taskforce.Name), nameof(Taskforce.Purpose), nameof(Taskforce.Remarks), nameof(Taskforce.CaseNumber)),
+        [typeof(Case)] = Set(nameof(Case.Title), nameof(Case.Type), nameof(Case.Description), nameof(Case.Summary),
+            nameof(Case.ClosingNote), nameof(Case.CaseNumber)),
+        [typeof(Job)] = Set(nameof(Job.Title), nameof(Job.Description), nameof(Job.CaseNumber)),
+        [typeof(Agent)] = Set(nameof(Agent.Codename), nameof(Agent.BadgeNumber)),
+        [typeof(Law)] = Set(nameof(Law.Paragraph), nameof(Law.Title), nameof(Law.LawBook)),
+        [typeof(EvidenceItem)] = Set(nameof(EvidenceItem.Name), nameof(EvidenceItem.Category)),
+        [typeof(HandbookArticle)] = Set(nameof(HandbookArticle.Title), nameof(HandbookArticle.Summary), nameof(HandbookArticle.Slug)),
+        [typeof(GlossaryTerm)] = Set(nameof(GlossaryTerm.Term), nameof(GlossaryTerm.Synonyms), nameof(GlossaryTerm.ShortDefinition)),
+    };
+
+    /// <summary>Property names that feed <see cref="For"/> for a type, or null when the type is not indexed.</summary>
+    /// <remarks>Visibility is checked against the live table when a hit resolves, so it is no input here.</remarks>
+    public static IReadOnlySet<string>? IndexedFields(Type entityType)
+        => Fields.GetValueOrDefault(entityType);
+
+    private static IReadOnlySet<string> Set(params string[] names) => new HashSet<string>(names, StringComparer.Ordinal);
+
     private static SearchIndexRow Build(string type, string id, string sourceId, string?[] names, string?[] texts)
         => new(type, id, sourceId, SearchTokenizer.PhoneticKeys(names), SearchTokenizer.Stems(texts));
 }

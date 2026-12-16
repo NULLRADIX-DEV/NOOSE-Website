@@ -71,6 +71,17 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Search_index_ids_by_source_translates()
+    {
+        var sources = new HashSet<string> { "p1", "a1" };
+        var sql = _db.Set<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>()
+            .Where(r => sources.Contains(r.SourceId)).Select(r => r.Id).ToQueryString();
+
+        Assert.Contains("IN (", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("EntitaetId", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ListSearch_like_with_escape_translates()
     {
         var pattern = NOOSE_Website.Services.Lists.ListSearch.Pattern("A%B");
