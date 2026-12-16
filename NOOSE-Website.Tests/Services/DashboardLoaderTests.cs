@@ -219,11 +219,41 @@ public sealed class DashboardLoaderTests
 
         await loader.LoadAsync(Internal(), CancellationToken.None);
 
+        await UntilAsync(() => rig.Dashboard.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IDashboardService.GetPersonalRequestCountsAsync)));
         await rig.Dashboard.Received(1).GetPersonalRequestCountsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
             Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
         await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
             Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
+    }
+
+    [Fact]
+    public async Task Personal_counts_start_off_the_caller_context()
+    {
+        var rig = new Rig();
+        SynchronizationContext? seen = null;
+        var started = new ManualResetEventSlim();
+        rig.Dashboard.GetPersonalRequestCountsAsync(default, default, default).ReturnsForAnyArgs(_ =>
+        {
+            seen = SynchronizationContext.Current;
+            started.Set();
+            return Task.FromResult(new PersonalRequestCounts(1, 2));
+        });
+        var loader = rig.Build();
+        var caller = new SynchronizationContext();
+        var before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(caller);
+        try
+        {
+            await loader.LoadAsync(Internal(), CancellationToken.None);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+
+        Assert.True(started.Wait(TimeSpan.FromSeconds(30)));
+        Assert.Null(seen);
     }
 
     [Fact]
