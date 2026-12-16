@@ -38,15 +38,14 @@
     private HandbookArticleCard? _article;
     private string? _loadedKey;
     private bool _subscribed;
+    private ViewerScope _scope;
 
     protected override async Task OnInitializedAsync()
     {
-        var scope = default(ViewerScope);
         if (AuthStateTask is not null)
         {
-            scope = ViewerScope.From((await AuthStateTask).User);
+            _scope = ViewerScope.From((await AuthStateTask).User);
         }
-        await Location.InitializeAsync(scope);
     }
 
     protected override async Task OnParametersSetAsync() => await ResolveAsync();
@@ -69,6 +68,11 @@
         // a page header sits on 36 pages; a database hiccup here must cost the button, not the page
         try
         {
+            // only without NavKey
+            if (NavKey is null)
+            {
+                await Location.InitializeAsync(_scope);
+            }
             var key = NavKey ?? Location.Current.SectionKey;
             if (key is null)
             {

@@ -1,10 +1,11 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>Help button and usage stamp take their section from the current location, never a record name.</summary>
+/// <summary>Help and usage read the section from the current location.</summary>
 public sealed class HelpAndUsageLocationTests : IDisposable
 {
     private static readonly string[] Components =
@@ -72,5 +73,14 @@ public sealed class HelpAndUsageLocationTests : IDisposable
             Assert.DoesNotContain("RecordName", text, StringComparison.Ordinal);
             Assert.DoesNotContain("EntityId", text, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void Help_with_its_own_key_skips_the_location_lookup()
+    {
+        var text = Source(Components[0]);
+
+        Assert.Single(Regex.Matches(text, @"Location\.InitializeAsync\("));
+        Assert.Matches(new Regex(@"if \(NavKey is null\)\s*\{\s*await Location\.InitializeAsync\("), text);
     }
 }
