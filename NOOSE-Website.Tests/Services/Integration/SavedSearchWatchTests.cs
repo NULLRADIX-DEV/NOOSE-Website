@@ -152,7 +152,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     [Fact]
     public async Task A_folded_report_keeps_its_hit_titles_out_of_the_change_protocol()
     {
-        // the fold rewrites the title, and the title names hits only the owner may see
+        // titles name private hits
         var audited = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_ctx.Connection)
             .AddInterceptors(new AuditSaveChangesInterceptor(new SystemUser()))
@@ -170,9 +170,8 @@ public sealed class SavedSearchWatchTests : IDisposable
         await watch.RunDueAsync(T0.AddHours(2));
 
         using var db = _ctx.NewContext();
-        var rows = db.AuditLogs.Where(a => a.EntityType == nameof(Notification)).ToList();
-        Assert.NotEmpty(rows);
-        Assert.All(rows, r => Assert.DoesNotContain("Ballas", r.ChangesJson ?? string.Empty));
+        Assert.Empty(db.AuditLogs.Where(a => a.EntityType == nameof(Notification)));
+        Assert.All(db.AuditLogs.ToList(), r => Assert.DoesNotContain("Ballas", r.ChangesJson ?? string.Empty));
     }
 
     [Fact]
