@@ -55,7 +55,7 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
             .ToListAsync(cancellationToken);
     }
 
-    // partners read the chat on a taskforce released to them
+    // partner release
     private static Task<bool> CanReadAsync(AppDbContext db, string taskforceId, ViewerScope scope, CancellationToken cancellationToken)
         => Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), taskforceId, scope, cancellationToken);
 

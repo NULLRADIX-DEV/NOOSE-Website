@@ -84,6 +84,8 @@
     private const int MaxFirstLoad = 200;
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
     private bool _load = true;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _closed = new();
     private bool _loadsMore;
     private bool _sends;
     private bool _morePossible;
@@ -114,7 +116,7 @@
         _myId = User.GetAgentId();
         Broadcaster.Changed += OnChanged;
         _state = await ChatService.GetReadStateAsync(TaskforceId, User);
-        await LoadAsync();
+        await GatedAsync(LoadAsync);
     }
 
     // after the first interactive render: a mark set while prerendering would remove the divider it placed
@@ -136,11 +138,39 @@
     private async Task LoadAsync()
     {
         _load = true;
-        var limit = Math.Clamp(_state.Unread + 5, Page, MaxFirstLoad);
-        var messages = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), limit);
-        _morePossible = messages.Count >= limit;
-        _entries = await ToEntriesAsync(messages);
-        _load = false;
+        try
+        {
+            var limit = Math.Clamp(_state.Unread + 5, Page, MaxFirstLoad);
+            var messages = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), limit);
+            _morePossible = messages.Count >= limit;
+            _entries = await ToEntriesAsync(messages);
+        }
+        finally
+        {
+            _load = false;
+        }
+    }
+
+    // serialised mutations
+    private async Task<bool> GatedAsync(Func<Task> work)
+    {
+        try
+        {
+            await _gate.WaitAsync(_closed.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        return !_closed.IsCancellationRequested;
     }
 
     // first unread message by someone else at opening; none when nothing was unread then
@@ -172,23 +202,30 @@
         return messages.Select((n, i) => new Entry(n, segments[i])).ToList();
     }
 
-    private async Task OlderLoadAsync()
+    private Task OlderLoadAsync() => GatedAsync(async () =>
     {
-        if (_entries.Count == 0 || _loadsMore)
+        if (_entries.Count == 0)
         {
             return;
         }
         _loadsMore = true;
-        var oldest = _entries[0].Msg.CreatedAt;
-        var more = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), Page, oldest);
-        _morePossible = more.Count >= Page;
-        if (more.Count > 0)
+        try
         {
-            var @new = await ToEntriesAsync(more);
-            _entries = @new.Concat(_entries).ToList();
+            var oldest = _entries[0].Msg.CreatedAt;
+            var more = await ChatService.GetMessagesAsync(TaskforceId, ViewerScope.From(User), Page, oldest);
+            _morePossible = more.Count >= Page;
+            if (more.Count > 0)
+            {
+                var @new = await ToEntriesAsync(more);
+                _entries = @new.Concat(_entries).ToList();
+            }
         }
-        _loadsMore = false;
-    }
+        finally
+        {
+            _loadsMore = false;
+        }
+        StateHasChanged();
+    });
 
     private async Task SendAsync()
     {
@@ -204,7 +241,7 @@
             {
                 await _input.MarkSavedAsync();
             }
-            _text = string.Empty; // broadcaster refreshes the list
+            _text = string.Empty; // event appends it
         }
         catch (Exception ex)
         {
@@ -223,7 +260,7 @@
         }
         try
         {
-            await ChatService.DeleteAsync(m.Id, User); // broadcaster reloads
+            await ChatService.DeleteAsync(m.Id, User); // event removes it
         }
         catch (Exception ex)
         {
@@ -231,7 +268,7 @@
         }
     }
 
-    // marshal into own circuit
+    // own circuit
     private void OnChanged(ChatChange change)
     {
         if (change.RoomId != TaskforceId)
@@ -240,44 +277,51 @@
         }
         _ = InvokeAsync(async () =>
         {
-            if (_load)
+            try
             {
-                return;
+                if (!await GatedAsync(() => ApplyAsync(change)))
+                {
+                    return;
+                }
+                StateHasChanged();
+                // seen on arrival
+                if (_marked)
+                {
+                    await MarkReadAsync(notify: false);
+                }
             }
-            if (change.Kind == ChatChangeKind.Removed)
+            catch
             {
-                _entries = _entries.Where(e => e.Msg.Id != change.MessageId).ToList();
-            }
-            else if (_entries.All(e => e.Msg.Id != change.MessageId))
-            {
-                await AppendNewAsync();
-            }
-            StateHasChanged();
-            // seen as it arrives, once the chat is really on screen
-            if (_marked)
-            {
-                await MarkReadAsync(notify: false);
+                /* best effort */
             }
         });
     }
 
-    // skips known ids
-    private async Task AppendNewAsync()
+    // inside the gate
+    private async Task ApplyAsync(ChatChange change)
     {
+        if (change.Kind == ChatChangeKind.Removed)
+        {
+            _entries = _entries.Where(e => e.Msg.Id != change.MessageId).ToList();
+            return;
+        }
+        var shown = _entries.Select(e => e.Msg.Id).ToHashSet();
+        if (shown.Contains(change.MessageId))
+        {
+            return;
+        }
         if (_entries.Count == 0)
         {
             await LoadAsync();
             return;
         }
         var fresh = await ChatService.GetMessagesAfterAsync(TaskforceId, ViewerScope.From(User), _entries[^1].Msg.CreatedAt);
-        if (fresh.Count >= TaskforceChatService.AfterCap)
+        var (kind, added) = ChatAppendPlan.Decide(shown, fresh, change.MessageId, TaskforceChatService.AfterCap);
+        if (kind == ChatAppendKind.Reload)
         {
             await LoadAsync();
-            return;
         }
-        var known = _entries.Select(e => e.Msg.Id).ToHashSet();
-        var added = fresh.Where(m => !known.Contains(m.Id)).ToList();
-        if (added.Count > 0)
+        else if (kind == ChatAppendKind.Append)
         {
             _entries = _entries.Concat(await ToEntriesAsync(added)).ToList();
         }
@@ -286,6 +330,7 @@
     public ValueTask DisposeAsync()
     {
         Broadcaster.Changed -= OnChanged;
+        _closed.Cancel();
         if (_entered is { } watched)
         {
             Broadcaster.Leave(watched.TaskforceId, watched.AgentId);
