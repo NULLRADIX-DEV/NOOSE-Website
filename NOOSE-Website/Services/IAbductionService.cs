@@ -29,6 +29,8 @@ public interface IAbductionService
     Task<List<CompromisedRecord>> GetCompromisedRecordsAsync(bool activeOnly = true, CancellationToken cancellationToken = default);
     /// <summary>Compromise entries pointing at one record (both statuses), newest first.</summary>
     Task<List<CompromisedRecord>> GetForTargetAsync(string targetType, string targetId, CancellationToken cancellationToken = default);
+    /// <summary>Compromise entries pointing at one record that are still compromised, newest first.</summary>
+    Task<List<CompromisedRecord>> GetActiveForTargetAsync(string targetType, string targetId, CancellationToken cancellationToken = default);
     /// <summary>Compromise entries of one abduction (both statuses), newest first.</summary>
     Task<List<CompromisedRecord>> GetCompromisesForAbductionAsync(string abductionId, CancellationToken cancellationToken = default);
     /// <summary>Of the given ids, which are currently compromised (badge lookup).</summary>

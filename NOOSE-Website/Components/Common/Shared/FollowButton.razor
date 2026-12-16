@@ -27,11 +27,16 @@ else if (_mayWrite)
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Follow state loaded by the page; set means no own load.</summary>
+    [Parameter] public RecordHeaderState? Preloaded { get; set; }
+    /// <summary>Raised after a follow or unfollow, so the host can reload its state.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
 
     private bool _followed;
     private bool _busy;
     private bool _mayWrite;
     private string? _loaded;
+    private RecordHeaderState? _applied;
 
     // react to type+id change, component is reused across detail pages
     protected override async Task OnParametersSetAsync()
@@ -39,6 +44,15 @@ else if (_mayWrite)
         _mayWrite = User.MayWrite();
         if (!_mayWrite)
         {
+            return;
+        }
+        if (Preloaded is not null)
+        {
+            if (!ReferenceEquals(_applied, Preloaded))
+            {
+                _applied = Preloaded;
+                _followed = Preloaded.Followed;
+            }
             return;
         }
         var key = $"{EntityType}:{EntityId}";
@@ -71,6 +85,7 @@ else if (_mayWrite)
                 _followed = true;
                 Snackbar.Add("Du folgst dieser Akte – Änderungen erscheinen in deinen Benachrichtigungen.", Severity.Success);
             }
+            await OnChanged.InvokeAsync();
         }
         catch (Exception ex)
         {

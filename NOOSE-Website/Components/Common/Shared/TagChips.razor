@@ -23,14 +23,31 @@
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    /// <summary>Tags loaded by the page; set means no own load.</summary>
+    [Parameter] public RecordHeaderState? Preloaded { get; set; }
+    /// <summary>Raised after the tags were changed, so the host can reload its state.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
 
     private List<Tag> _tags = new();
     private bool _mayWrite;
+    private RecordHeaderState? _applied;
 
     protected override async Task OnInitializedAsync()
     {
         _mayWrite = User.MayWrite();
-        await LoadAsync();
+        if (Preloaded is null)
+        {
+            await LoadAsync();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Preloaded is not null && !ReferenceEquals(_applied, Preloaded))
+        {
+            _applied = Preloaded;
+            _tags = [.. Preloaded.Tags];
+        }
     }
 
     private async Task LoadAsync() => _tags = await TagService.GetForRecordAsync(EntityType, EntityId);
@@ -46,7 +63,11 @@
         try
         {
             await TagService.SetAsync(EntityType, EntityId, selected, User);
-            await LoadAsync();
+            if (Preloaded is null)
+            {
+                await LoadAsync();
+            }
+            await OnChanged.InvokeAsync();
         }
         catch (Exception ex)
         {

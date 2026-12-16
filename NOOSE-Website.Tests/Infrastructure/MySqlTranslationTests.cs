@@ -1873,6 +1873,16 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Compromises_active_filter_translates()
+    {
+        var sql = AbductionService.ActiveForTarget(_db.AbductionCompromises, "Person", "p1").ToQueryString();
+
+        Assert.Contains("`Status`", sql, StringComparison.Ordinal);
+        Assert.Contains("`ZielTyp`", sql, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

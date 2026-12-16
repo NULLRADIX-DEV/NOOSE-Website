@@ -356,6 +356,21 @@ public class AbductionService(
         return await ResolveCompromisedAsync(db, rows, cancellationToken);
     }
 
+    public async Task<List<CompromisedRecord>> GetActiveForTargetAsync(string targetType, string targetId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await ActiveForTarget(db.AbductionCompromises, targetType, targetId).ToListAsync(cancellationToken);
+        return await ResolveCompromisedAsync(db, rows, cancellationToken);
+    }
+
+    /// <summary>The still compromised rows of one record with their abduction, newest first.</summary>
+    public static IQueryable<AbductionCompromise> ActiveForTarget(IQueryable<AbductionCompromise> compromises, string targetType, string targetId)
+        => compromises
+            .Include(c => c.Abduction)
+            .Where(c => c.TargetType == targetType && c.TargetId == targetId
+                && c.Status == CompromiseStatus.Compromised && c.Abduction != null)
+            .OrderByDescending(c => c.CreatedAt);
+
     public async Task<List<CompromisedRecord>> GetCompromisesForAbductionAsync(string abductionId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

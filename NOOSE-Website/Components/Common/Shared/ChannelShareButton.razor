@@ -39,13 +39,27 @@ else if (_channels.Count > 0)
     [Parameter] public bool Restricted { get; set; }
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Channels loaded by the page; set means no own load.</summary>
+    [Parameter] public RecordHeaderState? Preloaded { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private IReadOnlyList<ShareChannel> _channels = [];
 
+    protected override void OnParametersSet()
+    {
+        if (Preloaded is not null)
+        {
+            _channels = Preloaded.Channels;
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        if (Preloaded is not null)
+        {
+            return;
+        }
         try
         {
             _channels = await Shares.GetChannelsAsync((await AuthStateTask).User);
