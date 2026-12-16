@@ -248,6 +248,19 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         Assert.Equal(expected.Split('|'), Flat(hits).Split('|'));
     }
 
+    [Theory]
+    [InlineData(MentionSource.Default, "inv", "Person:Messer Otto|Agent:Falke:Hans Messerli|Agent:Messerschmidt:|Source:Messer-Gutachten|Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer")]
+    [InlineData(MentionSource.InvestigationField, "inv", "Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer|Person:Messer Otto|Source:Messer-Gutachten")]
+    [InlineData(MentionSource.Default, "chief", "Person:Messer Otto|Agent:Falke:Hans Messerli|Agent:Messerschmidt:|Source:Messer-Gutachten|Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer")]
+    public async Task Candidates_without_a_context_investigation_equal_the_sequential_result(MentionSource source, string viewer, string expected)
+    {
+        SeedPickerExtras();
+
+        var hits = await PickerService().CandidatesAsync("Messer", W.Viewer(viewer), source, null);
+
+        Assert.Equal(expected.Split('|'), Flat(hits).Split('|'));
+    }
+
     [Fact]
     public async Task Candidates_for_partner_stay_investigations_only()
     {

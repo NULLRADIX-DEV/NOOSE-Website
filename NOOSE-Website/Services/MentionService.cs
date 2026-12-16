@@ -242,6 +242,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             : Task.FromResult(new List<MentionHit>());
         // search gates itself
         var recordTask = RecordHitsAsync(s, actor, cancellationToken);
+        // field notifies nobody
         var agentTask = source != MentionSource.InvestigationField
             ? _gate.RunAsync(() => AgentHitsAsync(s, RealNameScope.For(actor), cancellationToken), cancellationToken)
             : Task.FromResult(new List<MentionHit>());
