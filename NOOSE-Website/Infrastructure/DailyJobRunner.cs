@@ -14,8 +14,8 @@ public static class DailyJobRunner
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
     private const int MaxFailures = 3;
 
-    /// <summary>Loop memory: consecutive failures and the last run this process made.</summary>
-    public sealed record LoopState(int Failures = 0, DateTime? RanAtUtc = null);
+    /// <summary>Consecutive job failures.</summary>
+    public sealed record LoopState(int Failures = 0);
 
     /// <summary>When to retry: 1 h twice, then the next night.</summary>
     public static DateTime NextAttemptUtc(DateTime nowUtc, int consecutiveFailures, TimeSpan berlinTimeOfDay)
@@ -28,20 +28,14 @@ public static class DailyJobRunner
         return target > nowUtc ? target : DailyJobSchedule.NextRunUtc(nowUtc, nowUtc, berlinTimeOfDay);
     }
 
-    /// <summary>The later of the stored stamp and this process's own run.</summary>
-    public static DateTime? Effective(DateTime? stored, DateTime? ranAtUtc)
-        => stored is { } a && ranAtUtc is { } b ? (a > b ? a : b) : stored ?? ranAtUtc;
-
-    /// <summary>State after a clean check.</summary>
-    public static (LoopState State, TimeSpan Wait) AfterCheck(LoopState state, DateTime nowUtc, TimeSpan berlinTimeOfDay,
-        DateTime? stored, bool ran)
+    /// <summary>Next wait after a clean check.</summary>
+    public static (LoopState State, TimeSpan Wait) AfterCheck(DateTime nowUtc, TimeSpan berlinTimeOfDay, DateTime? lastRunUtc)
     {
-        var next = state with { Failures = 0, RanAtUtc = ran ? nowUtc : state.RanAtUtc };
-        var wait = DailyJobSchedule.NextRunUtc(nowUtc, Effective(stored, next.RanAtUtc), berlinTimeOfDay) - nowUtc;
-        return (next, wait < MinWait ? MinWait : wait > MaxWait ? MaxWait : wait);
+        var wait = DailyJobSchedule.NextRunUtc(nowUtc, lastRunUtc, berlinTimeOfDay) - nowUtc;
+        return (new LoopState(), wait < MinWait ? MinWait : wait > MaxWait ? MaxWait : wait);
     }
 
-    /// <summary>State after a failed check.</summary>
+    /// <summary>Next state and wait after a failure.</summary>
     public static (LoopState State, TimeSpan Wait) AfterFailure(LoopState state, DateTime nowUtc, TimeSpan berlinTimeOfDay)
     {
         var failures = state.Failures + 1;
@@ -49,9 +43,9 @@ public static class DailyJobRunner
         return (state with { Failures = failures >= MaxFailures ? 0 : failures }, wait);
     }
 
-    /// <summary>One check: runs the job when due, then stamps.</summary>
+    /// <summary>One check: stamps the day, runs the job, and restores the old stamp on failure.</summary>
     public static async Task<bool> TickAsync(DateTime nowUtc, TimeSpan berlinTimeOfDay, bool runWithoutStamp,
-        Func<CancellationToken, Task<DateTime?>> readStamp, Func<DateTime, CancellationToken, Task> writeStamp,
+        Func<CancellationToken, Task<DateTime?>> readStamp, Func<DateTime?, CancellationToken, Task> writeStamp,
         Func<CancellationToken, Task> job, Action<Exception> onStampFailure, CancellationToken cancellationToken)
     {
         var last = await readStamp(cancellationToken);
@@ -60,17 +54,31 @@ public static class DailyJobRunner
         {
             return false;
         }
-        await job(cancellationToken);
+        await writeStamp(nowUtc, cancellationToken);
+        try
+        {
+            await job(cancellationToken);
+        }
+        catch
+        {
+            await RetractAsync(writeStamp, last, onStampFailure);
+            throw;
+        }
+        return true;
+    }
+
+    private static async Task RetractAsync(Func<DateTime?, CancellationToken, Task> writeStamp, DateTime? previous,
+        Action<Exception> onStampFailure)
+    {
         try
         {
             // not cancellable
-            await writeStamp(nowUtc, CancellationToken.None);
+            await writeStamp(previous, CancellationToken.None);
         }
         catch (Exception ex)
         {
             onStampFailure(ex);
         }
-        return true;
     }
 
     /// <summary>Hosted loop: staggered start, hourly checks, bounded retries.</summary>
@@ -98,11 +106,11 @@ public static class DailyJobRunner
                 DateTime? stored = null;
                 var now = DateTime.UtcNow;
                 var ran = await TickAsync(now, berlinTimeOfDay, runWithoutStamp,
-                    async ct => Effective(stored = await ReadStampAsync(factory, name, ct), state.RanAtUtc),
+                    async ct => stored = await ReadStampAsync(factory, name, ct),
                     (at, ct) => WriteStampAsync(factory, name, at, ct), ct => job(scope.ServiceProvider, ct),
-                    ex => logger.LogError("Daily job {Job} stamp not written ({Error}).", name, ex.GetType().Name),
+                    ex => logger.LogError("Daily job {Job} stamp not restored ({Error}).", name, ex.GetType().Name),
                     stoppingToken);
-                (state, wait) = AfterCheck(state, now, berlinTimeOfDay, stored, ran);
+                (state, wait) = AfterCheck(now, berlinTimeOfDay, ran ? now : stored);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -110,8 +118,9 @@ public static class DailyJobRunner
             }
             catch (Exception ex)
             {
+                var count = state.Failures + 1;
                 (state, wait) = AfterFailure(state, DateTime.UtcNow, berlinTimeOfDay);
-                logger.LogError(ex, "Daily job {Job} failed.", name);
+                logger.LogError(ex, "Daily job {Job} failed ({Count}).", name, count);
             }
 
             try
@@ -137,13 +146,18 @@ public static class DailyJobRunner
             ? at.ToUniversalTime() : null;
     }
 
-    /// <summary>Upserts the stamp without an audit row.</summary>
-    public static async Task WriteStampAsync(IDbContextFactory<AppDbContext> factory, string name, DateTime atUtc,
+    /// <summary>Upserts the stamp without an audit row; null removes it.</summary>
+    public static async Task WriteStampAsync(IDbContextFactory<AppDbContext> factory, string name, DateTime? atUtc,
         CancellationToken cancellationToken)
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var key = SystemSettingKeys.DailyJobLastRunPrefix + name;
-        var value = atUtc.ToString("o", CultureInfo.InvariantCulture);
+        if (atUtc is null)
+        {
+            await db.SystemSettings.Where(s => s.Key == key).ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
+        var value = atUtc.Value.ToString("o", CultureInfo.InvariantCulture);
         if (await UpdateAsync(db, key, value, cancellationToken) > 0)
         {
             return;
