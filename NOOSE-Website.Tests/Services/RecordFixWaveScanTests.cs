@@ -25,7 +25,8 @@ public sealed class RecordFixWaveScanTests
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
-    private static string Page(string relative) => File.ReadAllText(Path.Combine(Root(), relative));
+    private static string Page(string relative)
+        => File.ReadAllText(Path.Combine(Root(), relative)).ReplaceLineEndings("\n");
 
     private static string Method(string text, string signature)
     {
