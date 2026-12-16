@@ -1812,7 +1812,9 @@ public sealed class MySqlTranslationTests : IDisposable
             .Take(100)
             .ToQueryString();
 
-        Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+        Assert.Contains("`t`.`ErstelltAm` >= @__after_0", sql, StringComparison.Ordinal);
+        Assert.Contains("`t`.`TaskforceId` = ", sql, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY `t`.`ErstelltAm`, `t`.`Id`", sql, StringComparison.Ordinal);
         Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
     }
 

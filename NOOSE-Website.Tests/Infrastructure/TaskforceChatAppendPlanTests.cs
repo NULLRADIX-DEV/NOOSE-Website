@@ -33,4 +33,14 @@ public sealed class TaskforceChatAppendPlanTests
         Assert.Equal(ChatAppendKind.Append, kind);
         Assert.Equal(new[] { "b", "c" }, added.Select(m => m.Id).ToArray());
     }
+
+    [Fact]
+    public void Removed_id_is_not_appended_again()
+    {
+        // removed id no longer shown, fetch lacks it
+        var (kind, added) = ChatAppendPlan.Decide(Shown("a"), [M("a"), M("c")], "b", 100);
+
+        Assert.Equal(ChatAppendKind.Reload, kind);
+        Assert.Empty(added);
+    }
 }

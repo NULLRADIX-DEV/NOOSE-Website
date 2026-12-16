@@ -365,9 +365,10 @@ public sealed class TaskforceChatServiceTests
         }
 
         counter.Reset();
-        var result = await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(leader), sent.CreatedAt);
+        var previous = T0.AddSeconds(-100 + 19);
+        var result = await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(leader), previous);
 
-        Assert.Equal(sent.Id, Assert.Single(result).Id);
+        Assert.Equal(["old19", "new"], result.Select(m => m.Text).ToArray());
         Assert.True(counter.Commands <= 2, $"commands {counter.Commands}");
         Assert.True(counter.RowsRead <= 3, $"rows {counter.RowsRead}");
     }
