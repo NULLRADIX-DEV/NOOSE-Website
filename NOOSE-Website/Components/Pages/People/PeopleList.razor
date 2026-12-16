@@ -14,7 +14,7 @@
             Subtitle="Zentrale Personenakten des Nachrichtendienstes. Klicke eine Akte an, um Steckbrief, Doks, Einstufung, Fotos und Historie zu sehen.">
     <MoreActions>
         <SavedViewButton BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.CallMerge"
                        OnClick="MergeAsync">Zusammenführen</MudButton>
@@ -23,7 +23,7 @@
     </MoreActions>
     <MoreActionsMenu>
         <SavedViewButton AsMenuItem="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.CallMerge" OnClick="MergeAsync">Zusammenführen</MudMenuItem>
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=personen">Papierkorb</MudMenuItem>
@@ -36,7 +36,7 @@
     </Actions>
 </PageHeader>
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -148,7 +148,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
             @if (HasFilter)
             {
@@ -236,10 +236,13 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
-    private IReadOnlyList<ListSort> _sorts = [];
+    private readonly ServerGridLoader<PersonListRow> _loader;
+
+    public PeopleList()
+    {
+        _loader = new ServerGridLoader<PersonListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private string _search = string.Empty;
     private Classification? _classification;
     private RecencyLevel? _recency;
@@ -286,52 +289,26 @@
     private PersonListQuery BuildQuery(GridState<PersonListRow>? state)
     {
         var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
         return new PersonListQuery(request, _archive, _classification, _recency, _internal ? _keeper : null, _meId);
     }
 
-    private async Task<GridData<PersonListRow>> LoadPageAsync(GridState<PersonListRow> state, CancellationToken ct)
+    private Task<GridData<PersonListRow>> LoadPageAsync(GridState<PersonListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        _sorts = query.Request.Sorts;
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async (ct, isNewest) =>
         {
             var user = (await AuthStateTask).User;
             var page = await PersonService.GetPageAsync(query, ViewerScope.From(user), ct);
             // page ids only
             var trends = await Trends.GetSparklinesAsync(nameof(Person), page.Items.Select(p => p.Id).ToList(), cancellationToken: ct);
-            if (generation == _loadGeneration && !ct.IsCancellationRequested)
+            if (isNewest())
             {
                 _trends = trends;
             }
-            return new GridData<PersonListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
-    }
-
-    // no event callback
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
+            return page;
+        }, query.Request.Sorts, ct);
     }
 
     private async Task<IEnumerable<PersonListRow>> ExportRowsAsync()
@@ -342,20 +319,7 @@
 
     private IReadOnlyList<int> TrendOf(string id) => _trends.TryGetValue(id, out var trend) ? trend : [];
 
-    // first page
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task SearchChangedAsync(string value)
     {

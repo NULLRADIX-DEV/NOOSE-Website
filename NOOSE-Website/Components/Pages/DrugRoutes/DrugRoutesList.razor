@@ -11,13 +11,13 @@
 <PageHeader Icon="@Icons.Material.Filled.Route" Title="Drogenrouten" ShowHelp="false"
             Subtitle="Drogenrouten mit Stationen, Beweisfotos, beteiligten Personen und betreibender Fraktion.">
     <MoreActions>
-        <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=drogenrouten" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=drogenrouten">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -29,7 +29,7 @@
     </Actions>
 </PageHeader>
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -117,7 +117,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
                 <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
                     <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Large" />
@@ -188,56 +188,32 @@
     // phones only
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
-    private IReadOnlyList<ListSort> _sorts = [];
+    private readonly ServerGridLoader<DrugRouteListRow> _loader;
+
+    public DrugRoutesList()
+    {
+        _loader = new ServerGridLoader<DrugRouteListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private ArchiveFilter _archive = ArchiveFilter.Active;
     private string _search = string.Empty;
 
     private DrugRouteListQuery BuildQuery(GridState<DrugRouteListRow>? state)
     {
         var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
         return new DrugRouteListQuery(request, _archive);
     }
 
-    private async Task<GridData<DrugRouteListRow>> LoadPageAsync(GridState<DrugRouteListRow> state, CancellationToken ct)
+    private Task<GridData<DrugRouteListRow>> LoadPageAsync(GridState<DrugRouteListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        _sorts = query.Request.Sorts;
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            var page = await RouteService.GetPageAsync(query, ViewerScope.From(user), ct);
-            return new GridData<DrugRouteListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
-    }
-
-    // no event callback
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
+            return await RouteService.GetPageAsync(query, ViewerScope.From(user), ct);
+        }, query.Request.Sorts, ct);
     }
 
     private async Task<IEnumerable<DrugRouteListRow>> ExportRowsAsync()
@@ -246,20 +222,7 @@
         return await RouteService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    // first page
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task SearchChangedAsync(string value)
     {

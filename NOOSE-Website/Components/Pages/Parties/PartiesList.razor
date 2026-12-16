@@ -12,13 +12,13 @@
 <PageHeader Icon="@Icons.Material.Filled.AccountBalance" Title="Parteien" ShowHelp="false"
             Subtitle="Politische Organisationen mit Leitung, Mitgliedern, Einstufung und zugeteilten Special Agents.">
     <MoreActions>
-        <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudButton Href="/papierkorb?tab=parteien" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
         </AuthorizeView>
     </MoreActions>
     <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_load" />
+        <ListExportButton AsMenuItem="true" T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
             <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=parteien">Papierkorb</MudMenuItem>
         </AuthorizeView>
@@ -32,7 +32,7 @@
 
 <OrganisationSwitch Current="parteien" />
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
@@ -100,7 +100,7 @@
             </PropertyColumn>
         </Columns>
         <NoRecordsContent>
-            @if (_loadedOnce)
+            @if (_loader.LoadedOnce)
             {
                 <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
                     <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Large" />
@@ -169,10 +169,13 @@
     // below 600px only; from 600px up every column shows, as before
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
 
-    private bool _load = true;
-    private bool _loadedOnce;
-    private int _loadGeneration;
-    private IReadOnlyList<ListSort> _sorts = [];
+    private readonly ServerGridLoader<PartyListRow> _loader;
+
+    public PartiesList()
+    {
+        _loader = new ServerGridLoader<PartyListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private ArchiveFilter _archive = ArchiveFilter.Active;
     private string _search = string.Empty;
 
@@ -187,46 +190,19 @@
     private PartyListQuery BuildQuery(GridState<PartyListRow>? state)
     {
         var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _sorts, _search)
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
         return new PartyListQuery(request, _archive);
     }
 
-    private async Task<GridData<PartyListRow>> LoadPageAsync(GridState<PartyListRow> state, CancellationToken ct)
+    private Task<GridData<PartyListRow>> LoadPageAsync(GridState<PartyListRow> state, CancellationToken ct)
     {
-        var generation = ++_loadGeneration;
-        _load = true;
         var query = BuildQuery(state);
-        _sorts = query.Request.Sorts;
-        await RedrawAsync();
-        try
+        return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            var page = await PartyService.GetPageAsync(query, ViewerScope.From(user), ct);
-            return new GridData<PartyListRow> { Items = page.Items, TotalItems = page.Total };
-        }
-        finally
-        {
-            if (generation == _loadGeneration)
-            {
-                _load = false;
-                _loadedOnce = true;
-                await RedrawAsync();
-            }
-        }
-    }
-
-    // no event callback
-    private async Task RedrawAsync()
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (ObjectDisposedException)
-        {
-            /* ignore */
-        }
+            return await PartyService.GetPageAsync(query, ViewerScope.From(user), ct);
+        }, query.Request.Sorts, ct);
     }
 
     private async Task<IEnumerable<PartyListRow>> ExportRowsAsync()
@@ -235,20 +211,7 @@
         return await PartyService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
     }
 
-    // first page
-    private async Task ReloadAsync()
-    {
-        if (_grid is null)
-        {
-            return;
-        }
-        if (_grid.CurrentPage != 0)
-        {
-            _grid.NavigateTo(Page.First);
-            return;
-        }
-        await _grid.ReloadServerData();
-    }
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task SearchChangedAsync(string value)
     {

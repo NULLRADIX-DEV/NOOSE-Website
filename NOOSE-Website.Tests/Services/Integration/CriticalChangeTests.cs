@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
@@ -674,7 +675,7 @@ public sealed class CriticalChangeTests
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
 
     private static OperationService Operations(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
 
     private static TaskforceService Taskforces(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<INotificationService>());

@@ -71,12 +71,11 @@ public class FactionService(
         var reference = FactionRecency.ReferenceExpression(!scope.IsPartner);
         var level = ComputedColumns.RecencyLevelOf<Faction>(cutoffs, reference, f => f.IsStateFaction || f.AgingDisabled,
             f => f.IsArchived);
-        var memberCount = MemberCountOf(db, scope);
         var map = new ListSortMap<Faction>()
             .Add("aktenzeichen", f => f.CaseNumber)
             .Add("name", f => f.Name)
             .Add("art", f => f.Kind ?? "—")
-            .Add("mitglieder", memberCount)
+            .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", f => f.Classification)
             .Add("gefaehrdung", f => f.IsStateFaction ? -1 : f.ThreatScore ?? -1)
             .Add("verschluss", f => f.IsClassified)
