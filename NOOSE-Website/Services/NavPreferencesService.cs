@@ -85,23 +85,45 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             /* best effort */
             return null;
         }
-        foreach (var op in writeBehind?.PendingFor(agentId) ?? [])
-        {
-            op(prefs);
-        }
+        prefs = WithPending(agentId, prefs);
         cache.Set(CacheKey(agentId), prefs, CacheDuration);
         return prefs;
     }
 
+    /// <summary>A copy of the preferences with the waiting operations applied; a throwing one drops the agent's queue.</summary>
+    private NavPreferences WithPending(string agentId, NavPreferences source)
+    {
+        var waiting = writeBehind?.PendingFor(agentId) ?? [];
+        if (waiting.Count == 0)
+        {
+            return source;
+        }
+        try
+        {
+            var copy = Deserialize(JsonSerializer.Serialize(source));
+            foreach (var op in waiting)
+            {
+                op(copy);
+            }
+            return copy;
+        }
+        catch (Exception ex)
+        {
+            writeBehind!.Discard(agentId, ex, "replay failed");
+            return source;
+        }
+    }
+
     /// <summary>Queues the operation and applies it to a copy of the cached preferences at once.</summary>
-    private async Task BufferAsync(string agentId, Action<NavPreferences> op, CancellationToken cancellationToken)
+    private async Task BufferAsync(string agentId, Action<NavPreferences> op, Action<NavWriteBehind> queue,
+        CancellationToken cancellationToken)
     {
         var writer = WriterFor(agentId);
         await writer.WaitAsync(cancellationToken);
         try
         {
             var current = await LoadLockedAsync(agentId, cancellationToken);
-            writeBehind!.Queue(agentId, op);
+            queue(writeBehind!);
             if (current is not null)
             {
                 var copy = Deserialize(JsonSerializer.Serialize(current));
@@ -124,7 +146,7 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         }
         var writer = WriterFor(agentId);
         await writer.WaitAsync(cancellationToken);
-        var taken = new List<Action<NavPreferences>>();
+        var taken = new List<NavWriteBehind.PendingOp>();
         try
         {
             taken = writeBehind.Drain(agentId);
@@ -147,7 +169,7 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             var prefs = Deserialize(row.NavPreferencesJson);
             foreach (var op in taken)
             {
-                op(prefs);
+                op.Apply(prefs);
             }
             var updated = JsonSerializer.Serialize(prefs);
             var written = await db.Users.Where(a => a.Id == agentId)
@@ -265,9 +287,12 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             }
         };
         return CanBuffer(agentId)
-            ? BufferAsync(agentId, op, cancellationToken)
+            ? BufferAsync(agentId, op, q => q.QueueRecent(agentId, RecentKey(item), op), cancellationToken)
             : MutateAsync(agentId, op, cancellationToken, notify: false);
     }
+
+    private static string RecentKey(RecentItem item)
+        => item.EntityId is not null ? $"e:{item.EntityType}:{item.EntityId}" : $"r:{item.Route}";
 
     /// <summary>The shared demo account and a blank id never buffer.</summary>
     private bool CanBuffer(string agentId)
@@ -355,7 +380,8 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         {
             return;
         }
-        await BufferAsync(agentId, p => p.OnboardingDone.Add(stepKey), cancellationToken);
+        Action<NavPreferences> stamp = p => p.OnboardingDone.Add(stepKey);
+        await BufferAsync(agentId, stamp, q => q.QueueStep(agentId, stepKey, stamp), cancellationToken);
     }
 
     // notifies: the drawer and the header menus list the views, and both should see a save at once
@@ -461,18 +487,8 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
                 var updated = JsonSerializer.Serialize(prefs);
                 await db.Users.Where(a => a.Id == agentId)
                     .ExecuteUpdateAsync(s => s.SetProperty(a => a.NavPreferencesJson, updated), cancellationToken);
-                // replay pending ops
-                var cached = prefs;
-                var waiting = writeBehind?.PendingFor(agentId) ?? [];
-                if (waiting.Count > 0)
-                {
-                    cached = Deserialize(updated);
-                    foreach (var op in waiting)
-                    {
-                        op(cached);
-                    }
-                }
-                cache.Set(CacheKey(agentId), cached, CacheDuration);
+                // cache under lock
+                cache.Set(CacheKey(agentId), WithPending(agentId, prefs), CacheDuration);
             }
             finally
             {

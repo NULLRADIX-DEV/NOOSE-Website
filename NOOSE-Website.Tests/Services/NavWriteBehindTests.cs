@@ -289,6 +289,107 @@ public sealed class NavWriteBehindTests : IDisposable
         Assert.Empty(_buffer.PendingFor("a1"));
     }
 
+    private sealed class FlakyFactory(IDbContextFactory<AppDbContext> inner) : IDbContextFactory<AppDbContext>
+    {
+        public volatile bool Down;
+
+        public AppDbContext CreateDbContext()
+            => Down ? throw new InvalidOperationException("database down") : inner.CreateDbContext();
+    }
+
+    private (NavWriteBehind Buffer, NavPreferencesService Service, FlakyFactory Db) Flaky()
+    {
+        var db = new FlakyFactory(_factory);
+        var buffer = new NavWriteBehind(db, _cache, NullLogger<NavWriteBehind>.Instance);
+        return (buffer, new NavPreferencesService(db, _cache, buffer), db);
+    }
+
+    [Fact]
+    public async Task The_queue_stays_bounded_while_flushes_fail()
+    {
+        SeedAgent("a1");
+        var (buffer, service, db) = Flaky();
+        await service.GetAsync("a1");
+        db.Down = true;
+
+        for (var i = 0; i < 1000; i++)
+        {
+            await service.PushRecentAsync("a1", Page(i));
+            await service.MarkOnboardingStepAsync("a1", $"s{i % 3}");
+            if (i % 300 == 299)
+            {
+                await buffer.FlushAsync(CancellationToken.None);
+            }
+        }
+
+        Assert.True(buffer.PendingFor("a1").Count <= NavWriteBehind.MaxPendingPerAgent);
+        db.Down = false;
+        await buffer.FlushAsync(CancellationToken.None);
+        var stored = Stored("a1");
+        Assert.Equal(Enumerable.Range(985, 15).Reverse().Select(i => $"/r{i}"), stored.Recents.Select(r => r.Route));
+        Assert.Equal(3, stored.OnboardingDone.Count);
+    }
+
+    [Fact]
+    public async Task After_repeated_failures_the_agents_writes_are_dropped()
+    {
+        SeedAgent("a1");
+        var (buffer, service, db) = Flaky();
+        await service.GetAsync("a1");
+        db.Down = true;
+        await service.PushRecentAsync("a1", Page(1));
+
+        for (var i = 0; i < NavWriteBehind.MaxFailedFlushes; i++)
+        {
+            Assert.NotEmpty(buffer.PendingFor("a1"));
+            await buffer.FlushAsync(CancellationToken.None);
+        }
+
+        Assert.Empty(buffer.PendingFor("a1"));
+        db.Down = false;
+        await buffer.FlushAsync(CancellationToken.None);
+        Assert.Empty(Stored("a1").Recents);
+    }
+
+    [Fact]
+    public async Task Requeued_writes_land_in_order_once_a_corrupt_row_is_repaired()
+    {
+        SeedAgent("a1");
+        using (var db = _ctx.NewContext())
+        {
+            await db.Users.Where(a => a.Id == "a1")
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.NavPreferencesJson, "{not json"));
+        }
+        await _service.PushRecentAsync("a1", Page(1));
+        await _service.PushRecentAsync("a1", Page(2));
+        await _buffer.FlushAsync(CancellationToken.None);
+        Assert.Equal(2, _buffer.PendingFor("a1").Count);
+        await _service.PushRecentAsync("a1", Page(3));
+
+        using (var db = _ctx.NewContext())
+        {
+            await db.Users.Where(a => a.Id == "a1")
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.NavPreferencesJson, "{}"));
+        }
+        await _buffer.FlushAsync(CancellationToken.None);
+
+        Assert.Equal(["/r3", "/r2", "/r1"], Stored("a1").Recents.Select(r => r.Route));
+        Assert.Empty(_buffer.PendingFor("a1"));
+    }
+
+    [Fact]
+    public async Task A_cancelled_shutdown_flush_keeps_the_writes_queued()
+    {
+        SeedAgent("a1");
+        await _service.PushRecentAsync("a1", Page(1));
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await _buffer.FlushAsync(cts.Token);
+
+        Assert.Single(_buffer.PendingFor("a1"));
+    }
+
     [Fact]
     public async Task A_failing_agent_does_not_hold_back_the_others()
     {
@@ -307,12 +408,12 @@ public sealed class NavWriteBehindTests : IDisposable
 
     /// <summary>The write is an ExecuteUpdate, so the barrier and the audit trail never see it, flushed or not.</summary>
     [Theory]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    public async Task Flush_under_the_production_chain_writes_like_a_direct_write(bool onlyReader, bool partner, bool demo)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Flush_under_the_production_chain_writes_like_a_direct_write(bool onlyReader, bool partner)
     {
         SeedAgent("a1");
-        var user = new AuditChain.FixedUser(new CurrentUserInfo("a1", "Owl", onlyReader, partner, demo));
+        var user = new AuditChain.FixedUser(new CurrentUserInfo("a1", "Owl", onlyReader, partner, false));
         var options = AuditChain.Options(_ctx, user);
         var factory = new CountingDbContextFactory(_ctx, options);
         var buffer = new NavWriteBehind(factory, new MemoryCache(new MemoryCacheOptions()), NullLogger<NavWriteBehind>.Instance);

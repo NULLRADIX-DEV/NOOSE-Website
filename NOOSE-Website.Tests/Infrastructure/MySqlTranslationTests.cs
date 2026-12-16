@@ -1807,6 +1807,17 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Nav_preferences_row_projection_translates()
+    {
+        var sql = _db.Users.AsNoTracking()
+            .Where(a => a.Id == "a1")
+            .Select(a => new { a.NavPreferencesJson })
+            .ToQueryString();
+
+        Assert.Contains("NavPreferencesJson", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;
