@@ -1,0 +1,52 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+namespace NOOSE_Website.Tests.Components;
+
+/// <summary>Main and print layout keep a partner's body closed until his rights are loaded.</summary>
+public sealed class LayoutGateScanTests
+{
+    private static string Source(string relative, [CallerFilePath] string here = "")
+        => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", relative)));
+
+    [Theory]
+    [InlineData("Components/Layout/MainLayout.razor")]
+    [InlineData("Components/Layout/PrintLayout.razor")]
+    public void Partner_defaults_are_closed(string file)
+    {
+        var text = Source(file);
+
+        Assert.Matches(new Regex(@"_allowedPartnerTypes\s*=\s*FrozenSet<string>\.Empty;"), text);
+        Assert.Matches(new Regex(@"PartnerFeature _partnerFeatures\s*=\s*PartnerFeature\.None;"), text);
+        Assert.Contains("PartnerRoutes.LayoutGate(", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("PartnerRoutes.IsBlocked(", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Components/Layout/MainLayout.razor", "await Loader.")]
+    [InlineData("Components/Layout/PrintLayout.razor", "await PartnerPolicy.")]
+    public void Partner_flag_comes_from_claims_before_rights_load(string file, string load)
+    {
+        var text = Source(file);
+        var init = text.IndexOf("OnInitializedAsync()", StringComparison.Ordinal);
+        var claim = text.IndexOf("_isPartner = user.IsPartner();", init, StringComparison.Ordinal);
+        var rights = text.IndexOf(load, init, StringComparison.Ordinal);
+
+        Assert.True(init > 0 && claim > init && claim < rights, $"{file} setzt _isPartner erst nach dem Laden.");
+    }
+
+    [Theory]
+    [InlineData("Components/Layout/MainLayout.razor")]
+    [InlineData("Components/Layout/PrintLayout.razor")]
+    public void Body_renders_only_when_the_gate_is_open(string file)
+    {
+        var text = Source(file);
+        var body = text.IndexOf("@Body", StringComparison.Ordinal);
+
+        Assert.True(body > 0, $"{file} rendert keinen Body.");
+        Assert.Equal(body, text.LastIndexOf("@Body", StringComparison.Ordinal));
+        var gate = text.LastIndexOf("PartnerGate.", body, StringComparison.Ordinal);
+        Assert.True(gate > 0, $"{file} rendert den Body ohne Partner-Gate.");
+        Assert.StartsWith("PartnerGate.Open", text[gate..]);
+    }
+}
