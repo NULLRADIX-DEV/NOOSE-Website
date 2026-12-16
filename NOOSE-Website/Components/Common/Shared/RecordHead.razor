@@ -28,14 +28,14 @@
     {
         <div class="noose-aktenkopf-aktionen">@Actions</div>
     }
-    @if (Facts is not null || Metrics.Count > 0)
+    @if (Facts is not null || Metrics.Count > 0 || PendingMetrics.Count > 0)
     {
         <div class="noose-aktenkopf-unten">
             @if (Facts is not null)
             {
                 <div class="@FactsClass">@Facts</div>
             }
-            @if (Metrics.Count > 0)
+            @if (Metrics.Count > 0 || PendingMetrics.Count > 0)
             {
                 <dl class="noose-aktenkopf-zahlen">
                     @foreach (var (value, label) in Metrics)
@@ -43,6 +43,14 @@
                         <div>
                             <dt>@label</dt>
                             <dd>@value</dd>
+                        </div>
+                    }
+                    @* same box as a number, so the row does not grow when the value arrives *@
+                    @foreach (var label in PendingMetrics)
+                    {
+                        <div>
+                            <dt>@label</dt>
+                            <dd><MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="2rem" Height="1.5rem" /></dd>
                         </div>
                     }
                 </dl>
@@ -93,6 +101,9 @@
     [Parameter] public RenderFragment? Facts { get; set; }
 
     [Parameter] public IReadOnlyList<(int Value, string Label)> Metrics { get; set; } = [];
+
+    /// <summary>Labels of counts still loading; each holds its place with a skeleton after the loaded ones.</summary>
+    [Parameter] public IReadOnlyList<string> PendingMetrics { get; set; } = [];
 
     /// <summary>Line under everything, e.g. the tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }

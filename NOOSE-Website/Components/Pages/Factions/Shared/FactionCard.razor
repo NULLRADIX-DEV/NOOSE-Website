@@ -1,6 +1,6 @@
 @* Faction record head: banner, name, markers, lead and freshness. *@
 <RecordHead Kind="Fraktionsakte" Title="@Faction.Name" CaseNumber="@Faction.CaseNumber" Subline="@Faction.Kind"
-            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -131,6 +131,8 @@
         var colour = string.IsNullOrWhiteSpace(Faction.RecognitionColor) ? "var(--mud-palette-primary)" : Faction.RecognitionColor;
         return $"background:{colour};";
     }
+
+    private IReadOnlyList<string> PendingMetrics() => Settled ? [] : ["Mitglieder", "Ränge", "Bestände"];
 
     private IReadOnlyList<(int Value, string Label)> Metrics() => !Settled ? [] :
     [

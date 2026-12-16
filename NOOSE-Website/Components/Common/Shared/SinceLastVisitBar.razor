@@ -27,6 +27,9 @@
     /// <summary>Last view of the viewer's previous visit; null hides the line.</summary>
     [Parameter] public DateTime? Since { get; set; }
 
+    /// <summary>What is new, already loaded with the record head; skips the bar's own query.</summary>
+    [Parameter] public IReadOnlyList<TimelineEntry>? Preloaded { get; set; }
+
     /// <summary>Rail slug of the record's timeline section.</summary>
     [Parameter] public string TimelineSlug { get; set; } = "historie";
 
@@ -51,6 +54,11 @@
         _summary = string.Empty;
         if (Since is not { } since)
         {
+            return;
+        }
+        if (Preloaded is not null)
+        {
+            _summary = RecordVisits.Summarise(Preloaded);
             return;
         }
 

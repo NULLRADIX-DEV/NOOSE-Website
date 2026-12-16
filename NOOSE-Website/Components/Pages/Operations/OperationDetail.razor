@@ -2,6 +2,7 @@
 @using NOOSE_Website.Models.Records
 @inject IOperationService OperationService
 @inject IRecordOpenService OpenService
+@inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -70,11 +71,19 @@ else
                         <FollowButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user"
                                       Preloaded="_header" OnChanged="ReloadHeaderAsync" />
                     }
+                    else if (_user.MayWrite())
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                    }
                     <JobCreateButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
                     @if (_header is not null)
                     {
                         <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
                                             Restricted="@ChannelShareRules.IsRestricted(_operation)" Preloaded="_header" />
+                    }
+                    else if (_user.MayWrite())
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="40px" Height="40px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -145,7 +154,7 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("stammdaten"))
@@ -294,6 +303,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
+    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
 
     private static readonly OperationBody EmptyBody = new(null, null, null, null, null, null);
 
@@ -337,6 +347,7 @@ else
         _leadLoaded = false;
         _classificationHistory = new();
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
     }
 
@@ -366,6 +377,16 @@ else
         _visibleTabs = _operation is null ? null : await tabs;
         ApplyInlineMode((await settings).InlineEditing);
         RebuildRenderTabs();
+        if (_operation is not null && TabOn("historie"))
+        {
+            // the bar sits between head and rail; its line must not arrive after the page showed
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Operation), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         _load = false;
         if (_operation is null)
         {

@@ -212,6 +212,10 @@ else
                                         @(_entryCaseNumber is null ? "zur Herausnahme" : $"Herausnahme {_entryCaseNumber}")
                                     </MudLink>
                                 }
+                                else if (_mayOpenEvidence && !string.IsNullOrEmpty(_request.EvidenceEntryId))
+                                {
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="7rem" Class="ml-1 d-inline-block" />
+                                }
                             </MudText>
                         }
                     </MudStack>

@@ -1,6 +1,6 @@
 @* Drug route record head: substance, faction, counts and freshness. *@
 <RecordHead Kind="Drogenroute" Title="@Route.Designation" CaseNumber="@Route.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Route.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Route.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -53,6 +53,9 @@
     [Parameter] public int? StationCount { get; set; }
     [Parameter] public int? PersonCount { get; set; }
 
+    /// <summary>Internal viewers: a count that is still null is loading, not hidden.</summary>
+    [Parameter] public bool CountsLoading { get; set; }
+
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
@@ -65,6 +68,20 @@
     [Inject] private IRecencyService Recency { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    private IReadOnlyList<string> PendingMetrics()
+    {
+        var list = new List<string>();
+        if (CountsLoading && StationCount is null)
+        {
+            list.Add("Stationen");
+        }
+        if (CountsLoading && PersonCount is null)
+        {
+            list.Add("Personen");
+        }
+        return list;
+    }
 
     private IReadOnlyList<(int Value, string Label)> Metrics()
     {

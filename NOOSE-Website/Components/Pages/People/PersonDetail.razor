@@ -2,6 +2,7 @@
 @using NOOSE_Website.Models.Records
 @inject IPersonService PersonService
 @inject IRecordOpenService OpenService
+@inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject NOOSE_Website.Infrastructure.Threat.PersonScoreBroadcaster ScoreBroadcaster
 @inject IDialogService DialogService
@@ -84,11 +85,19 @@ else
                         <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user"
                                       Preloaded="_header" OnChanged="ReloadHeaderAsync" />
                     }
+                    else if (_user.MayWrite())
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                    }
                     <JobCreateButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
                     @if (_header is not null)
                     {
                         <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
                                             Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" />
+                    }
+                    else if (_user.MayWrite())
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="40px" Height="40px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -159,7 +168,7 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("steckbrief"))
@@ -351,6 +360,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
+    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
     private PublicWantedBanner? _publicBanner;
 
     private RenderFragment Tags => __builder =>
@@ -411,6 +421,7 @@ else
         _profileLoaded = false;
         _threatLoaded = false;
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
     }
 
@@ -438,6 +449,16 @@ else
         _since = result.PreviousVisit;
         _visibleTabs = _person is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_person is not null && TabOn("historie"))
+        {
+            // the bar sits between head and rail; its line must not arrive after the page showed
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Person), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         if (_person is not null)
         {
             // after visibility

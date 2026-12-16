@@ -1,6 +1,6 @@
 @* Party record head: lead, members and freshness. *@
 <RecordHead Kind="Partei" Title="@Party.Name" CaseNumber="@Party.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -34,7 +34,8 @@
 
 @code {
     [Parameter, EditorRequired] public Party Party { get; set; } = default!;
-    [Parameter] public int MemberCount { get; set; }
+    /// <summary>Null for partners, who load no members: the metric is omitted rather than shown as 0.</summary>
+    [Parameter] public int? MemberCount { get; set; }
 
     /// <summary>False while the member count is still loading.</summary>
     [Parameter] public bool Settled { get; set; } = true;
@@ -84,5 +85,8 @@
         }
     }
 
-    private IReadOnlyList<(int Value, string Label)> Metrics() => Settled ? [(MemberCount, "Mitglieder")] : [];
+    private IReadOnlyList<(int Value, string Label)> Metrics()
+        => Settled && MemberCount is { } members ? [(members, "Mitglieder")] : [];
+
+    private IReadOnlyList<string> PendingMetrics() => Settled ? [] : ["Mitglieder"];
 }

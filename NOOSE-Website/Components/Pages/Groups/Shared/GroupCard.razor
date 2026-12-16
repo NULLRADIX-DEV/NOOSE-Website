@@ -42,6 +42,13 @@
                 }
             </RecordFact>
         }
+        else
+        {
+            @* the fact keeps its row while the progress loads *@
+            <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="12rem" Height="2.5rem" />
+            </RecordFact>
+        }
         <RecordRecencyFact RecordsType="@nameof(PersonGroup)" ReferenceUtc="@(Group.ModifiedAt ?? Group.CreatedAt)"
                            NeverAges="@RecencyAssessment.NeverAges(Group.AgingDisabled, Group.IsArchived)"
                            AgingDisabled="Group.AgingDisabled" AgingChanged="ToggleAgingAsync" />
