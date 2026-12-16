@@ -123,29 +123,48 @@ public class SearchService(
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(100, _options.QuickBudgetMs)));
 
-        var lists = new List<IReadOnlyList<QuickHit>>(runnable.Count);
-        foreach (var provider in runnable)
-        {
-            try
+        // slot per provider
+        var found = new IReadOnlyList<QuickHit>?[runnable.Count];
+        // budget inside body
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, runnable.Count),
+            new ParallelOptions
             {
-                var hits = await provider.QuickAsync(query, max, budget.Token);
-                if (hits.Count > 0)
-                {
-                    lists.Add(SearchRelevance.RankQuick(trimmed, hits.ToList()));
-                }
-            }
-            // budget spent: hand back what is already there. The viewer's own cancel rethrows.
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "Schnellsuche: Kategorie {Category} fehlgeschlagen.", provider.Category);
-            }
-        }
+                MaxDegreeOfParallelism = Math.Clamp(_options.MaxConcurrency, 1, 16),
+                CancellationToken = CancellationToken.None,
+            },
+            async (index, _) => found[index] = await QuickOneAsync(runnable[index], query, trimmed, max, budget.Token));
+
+        // viewer cancel rethrows
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var lists = found.OfType<IReadOnlyList<QuickHit>>().Where(hits => hits.Count > 0).ToList();
         // round-robin, so one populous category cannot fill every slot
         return SearchProviderKit.Shuffle(lists).Take(max).ToList();
+    }
+
+    /// <summary>One ranked quick provider; null when unfinished.</summary>
+    private async Task<IReadOnlyList<QuickHit>?> QuickOneAsync(
+        ISearchProvider provider, SearchQuery query, string text, int max, CancellationToken budget)
+    {
+        if (budget.IsCancellationRequested)
+        {
+            return null;
+        }
+        try
+        {
+            var hits = await provider.QuickAsync(query, max, budget);
+            return SearchRelevance.RankQuick(text, hits.ToList());
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Schnellsuche: Kategorie {Category} fehlgeschlagen.", provider.Category);
+            return null;
+        }
     }
 
     private async Task<TestLock?> LockedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken)
