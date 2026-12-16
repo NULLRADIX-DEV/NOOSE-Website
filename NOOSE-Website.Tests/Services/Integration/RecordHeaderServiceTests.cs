@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
@@ -201,5 +203,31 @@ public sealed class RecordHeaderServiceTests : IDisposable
         Assert.True(await _service.IsFollowedAsync(nameof(Person), id, Internal));
         Assert.False(await _service.IsFollowedAsync(nameof(Person), id, Partner));
         Assert.False(await _service.IsFollowedAsync(nameof(Person), "ghost", Internal));
+    }
+
+    [Fact]
+    public async Task Follow_state_is_skipped_for_viewers_who_cannot_follow()
+    {
+        var id = SeedPerson("p-r", released: true);
+        var reader = ClaimsPrincipalBuilder.Agent("agent").WithRank(Rank.SpecialAgent).AsTeamLead();
+        var watchlist = Substitute.For<IWatchlistService>();
+        var service = new RecordHeaderService(_tags, watchlist, _shares, _abductions, _ctx.Factory,
+            new RecordOpenOptions(MaxConcurrency: 1));
+
+        Assert.False(await service.IsFollowedAsync(nameof(Person), id, reader));
+
+        await watchlist.DidNotReceiveWithAnyArgs().IsFollowedAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Follow_state_swallows_a_fault_in_the_visibility_check()
+    {
+        var failing = Substitute.For<IDbContextFactory<AppDbContext>>();
+        failing.CreateDbContextAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<AppDbContext>>(_ => throw new InvalidOperationException("db down"));
+        var service = new RecordHeaderService(_tags, _watchlist, _shares, _abductions, failing,
+            new RecordOpenOptions(MaxConcurrency: 1));
+
+        Assert.False(await service.IsFollowedAsync(nameof(Person), "p1", Internal));
     }
 }

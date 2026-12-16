@@ -39,13 +39,16 @@ public sealed class RecordHeaderService(
     public async Task<bool> IsFollowedAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
-        if (viewer.IsPartner() || !await IsVisibleAsync(entityType, entityId, viewer, cancellationToken))
+        // the same viewers FollowButton shows nothing to; no read for them at all
+        if (!viewer.MayWrite())
         {
             return false;
         }
         try
         {
-            return await watchlist.IsFollowedAsync(entityType, entityId, viewer, cancellationToken);
+            // inside the try: the access-log row is already written, so a fault here must not fail phase 1
+            return await IsVisibleAsync(entityType, entityId, viewer, cancellationToken)
+                && await watchlist.IsFollowedAsync(entityType, entityId, viewer, cancellationToken);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
