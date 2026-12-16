@@ -26,6 +26,8 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
     private bool _isPartner;
+    // gate held until set
+    private bool _signInKnown;
     private bool _rightsLoaded;
     // closed until loaded
     private IReadOnlySet<string>? _allowedPartnerTypes = FrozenSet<string>.Empty;
@@ -33,20 +35,18 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthStateTask is not null)
+        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        _isPartner = user.IsPartner();
+        _signInKnown = true;
+        if (_isPartner)
         {
-            var user = (await AuthStateTask).User;
-            _isPartner = user.IsPartner();
-            if (_isPartner)
-            {
-                _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
-                _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
-            }
+            _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
+            _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
         }
         _rightsLoaded = true;
     }
 
     // partner gate
     private PartnerGate GateFor(string path)
-        => PartnerRoutes.LayoutGate(_isPartner, _rightsLoaded, path, _partnerFeatures, _allowedPartnerTypes);
+        => PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null, _rightsLoaded, path, _partnerFeatures, _allowedPartnerTypes);
 }

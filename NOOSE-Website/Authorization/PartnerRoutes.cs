@@ -105,10 +105,11 @@ public static class PartnerRoutes
         return typeKey is not null && allowedTypes is not null && !allowedTypes.Contains(typeKey);
     }
 
-    /// <summary>Layout gate; a partner sees no body until his rights are loaded.</summary>
-    public static PartnerGate LayoutGate(bool isPartner, bool rightsLoaded, string? relativePath, PartnerFeature features,
+    /// <summary>Layout gate; no body while sign-in is unknown (null), a partner's none until his rights load.</summary>
+    public static PartnerGate LayoutGate(bool? isPartner, bool rightsLoaded, string? relativePath, PartnerFeature features,
         IReadOnlySet<string>? allowedTypes)
-        => !isPartner ? PartnerGate.Open
+        => isPartner is null ? PartnerGate.Pending
+            : isPartner == false ? PartnerGate.Open
             : !rightsLoaded ? PartnerGate.Pending
             : IsBlocked(relativePath, features, allowedTypes) ? PartnerGate.Blocked
             : PartnerGate.Open;

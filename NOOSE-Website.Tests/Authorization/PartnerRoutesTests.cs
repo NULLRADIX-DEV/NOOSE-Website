@@ -304,6 +304,14 @@ public class PartnerRoutesTests
         => Assert.Equal(expected,
             PartnerRoutes.LayoutGate(true, true, path, PartnerFeature.None, new HashSet<string> { "Person" }));
 
+    [Theory]
+    [InlineData(false, "dashboard")]
+    [InlineData(true, "dashboard")]
+    [InlineData(true, "personen/abc")]
+    public void LayoutGate_UnknownSignIn_ShowsNoBody(bool rightsLoaded, string path)
+        => Assert.Equal(PartnerGate.Pending,
+            PartnerRoutes.LayoutGate(null, rightsLoaded, path, AllFeatures, null));
+
     [Fact]
     public void LayoutGate_NonPartner_IsOpenWhileLoading()
         => Assert.Equal(PartnerGate.Open,

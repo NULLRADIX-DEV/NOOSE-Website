@@ -49,4 +49,19 @@ public sealed class LayoutGateScanTests
         Assert.True(gate > 0, $"{file} rendert den Body ohne Partner-Gate.");
         Assert.StartsWith("PartnerGate.Open", text[gate..]);
     }
+
+    [Theory]
+    [InlineData("Components/Layout/MainLayout.razor")]
+    [InlineData("Components/Layout/PrintLayout.razor")]
+    public void Unknown_sign_in_holds_the_gate(string file)
+    {
+        var text = Source(file);
+        var init = text.IndexOf("OnInitializedAsync()", StringComparison.Ordinal);
+        var claim = text.IndexOf("_isPartner = user.IsPartner();", init, StringComparison.Ordinal);
+        var known = text.IndexOf("_signInKnown = true;", init, StringComparison.Ordinal);
+
+        Assert.Contains("PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null,", text, StringComparison.Ordinal);
+        Assert.True(claim > init && known > claim, $"{file} gibt die Anmeldung frei, bevor die Claims gelesen sind.");
+        Assert.Single(Regex.Matches(text, @"_signInKnown\s*=\s*true;"));
+    }
 }

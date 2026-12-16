@@ -261,6 +261,8 @@
     private MudTheme _theme = NooseTheme.Theme;
     private bool _isAdmin;
     private bool _isPartner;
+    // gate held until set
+    private bool _signInKnown;
     private bool _isDemo;
     // closed until loaded
     private IReadOnlySet<string>? _allowedPartnerTypes = FrozenSet<string>.Empty;
@@ -283,6 +285,7 @@
         _isAdmin = user.IsAdmin();
         _isDemo = user.IsDemo();
         _isPartner = user.IsPartner();
+        _signInKnown = true;
         LayoutSnapshot state;
         if (RendererInfo.IsInteractive)
         {
@@ -363,7 +366,7 @@
 
     // partner gate
     private PartnerGate GateFor(string path)
-        => PartnerRoutes.LayoutGate(_isPartner, _state is not null, path, _partnerFeatures, _allowedPartnerTypes);
+        => PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null, _state is not null, path, _partnerFeatures, _allowedPartnerTypes);
 
     private Severity BannerSeverity => _configuration?.BannerLevel switch
     {
