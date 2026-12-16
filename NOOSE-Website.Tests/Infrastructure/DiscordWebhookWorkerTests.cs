@@ -145,7 +145,7 @@ public sealed class DiscordWebhookWorkerTests
 
         await service.PushAsync(NotificationType.JobAssigned, "/aufgaben/a", null).WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.True(queue.Reader.TryRead(out var job));
+        Assert.True(queue.TryDequeue(out var job));
         Assert.Equal(Hook, job.Url);
         Assert.Empty(handler.Urls);
         release.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
@@ -164,6 +164,64 @@ public sealed class DiscordWebhookWorkerTests
 
         Assert.True(sent);
         Assert.Single(handler.Urls);
-        Assert.False(queue.Reader.TryRead(out _));
+        Assert.False(queue.TryDequeue(out _));
+    }
+
+    [Fact]
+    public async Task An_urgent_post_is_dequeued_before_earlier_normal_posts()
+    {
+        var queue = new DiscordWebhookQueue();
+        queue.Enqueue(new DiscordWebhookJob(Hook, new { content = "eins" }));
+        queue.Enqueue(new DiscordWebhookJob(Hook, new { content = "zwei" }));
+        queue.Enqueue(new DiscordWebhookJob(Hook, new { content = "alarm" }), urgent: true);
+        queue.Enqueue(new DiscordWebhookJob(Hook, new { content = "drei" }));
+
+        var order = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            var job = await queue.DequeueAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            order.Add(job.Payload.ToString()!);
+        }
+
+        Assert.Equal(["{ content = alarm }", "{ content = eins }", "{ content = zwei }", "{ content = drei }"], order);
+    }
+
+    [Fact]
+    public async Task Dequeue_waits_for_a_post_and_stops_on_cancel()
+    {
+        var queue = new DiscordWebhookQueue();
+        using var cts = new CancellationTokenSource();
+        var waiting = queue.DequeueAsync(cts.Token).AsTask();
+        Assert.False(waiting.IsCompleted);
+
+        queue.Enqueue(new DiscordWebhookJob(Hook, new { content = "spaet" }));
+        Assert.Equal(Hook, (await waiting.WaitAsync(TimeSpan.FromSeconds(5))).Url);
+
+        var cancelled = queue.DequeueAsync(cts.Token).AsTask();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public async Task An_emergency_alarm_without_a_bot_route_is_queued_urgent()
+    {
+        var handler = new ScriptedHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)));
+        var queue = new DiscordWebhookQueue();
+        using var ctx = new SqliteTestContext();
+        var service = await ServiceAsync(ctx, Factory(handler), queue);
+        await using (var db = ctx.NewContext())
+        {
+            db.SystemSettings.Add(new SystemSetting
+            {
+                Key = SystemSettingKeys.DiscordWebhookPrefix + NotificationType.EmergencyAlarm, Value = Hook,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await service.PushAsync(NotificationType.JobAssigned, "/aufgaben/a", null).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.PushAsync(NotificationType.EmergencyAlarm, "/alarm/1", null).WaitAsync(TimeSpan.FromSeconds(5));
+
+        var first = await queue.DequeueAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Contains("alarm/1", first.Payload.ToString()!);
     }
 }

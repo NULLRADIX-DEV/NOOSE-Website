@@ -79,7 +79,7 @@ public partial class DiscordWebhookService(
             }
             foreach (var payload in payloads)
             {
-                webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
+                webhookQueue.Enqueue(new DiscordWebhookJob(url, payload), urgent: type == NotificationType.EmergencyAlarm);
             }
         }
         catch (Exception ex)

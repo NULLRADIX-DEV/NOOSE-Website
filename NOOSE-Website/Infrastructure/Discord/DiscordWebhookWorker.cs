@@ -12,9 +12,9 @@ public sealed class DiscordWebhookWorker(
     {
         try
         {
-            await foreach (var job in queue.Reader.ReadAllAsync(stoppingToken))
+            while (true)
             {
-                await RunAsync(job, stoppingToken);
+                await RunAsync(await queue.DequeueAsync(stoppingToken), stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
