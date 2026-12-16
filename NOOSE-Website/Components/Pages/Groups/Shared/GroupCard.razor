@@ -27,7 +27,7 @@
         <ClassificationBadge Value="Group.Classification" />
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         @if (Settled)
         {
             <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
@@ -57,6 +57,9 @@
 
     /// <summary>Investigation lead codenames for prominent display.</summary>
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public string? TitleImagePhotoId { get; set; }
 

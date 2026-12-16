@@ -57,7 +57,7 @@ else
         </AuthorizeView>
     }
 
-        <CaseCard Case="_case" CaseLead="_caseLead" User="_user" Changed="NewLoadAsync"
+        <CaseCard Case="_case" CaseLead="_caseLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                   Footer="@(_isPartner ? null : Tags)">
             <Actions>
             <div class="d-contents noose-schmal-aus">
@@ -268,6 +268,7 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
     private Case? _case;
     private CaseBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -320,6 +321,7 @@ else
         _body = EmptyBody;
         _bodyLoaded = false;
         _caseLead = new();
+        _leadLoaded = false;
         _classificationHistory = new();
         _since = null;
         await LoadAsync();
@@ -424,7 +426,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
-            lead => _caseLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
+            lead =>
+            {
+                _caseLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Case), id, _user, c), header => _header = header);

@@ -47,7 +47,7 @@ else
         </MudAlert>
     }
 
-        <GroupCard Group="_group" Progress="_progress" InvestigationLead="_investigationLead" Settled="_progressLoaded"
+        <GroupCard Group="_group" Progress="_progress" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" Settled="_progressLoaded"
                    TitleImagePhotoId="@RecordAvatar.ProfileId(_group.Photos)"
                    User="_user" Changed="NewLoadAsync"
                    Footer="@(_isPartner ? null : Tags)">
@@ -287,6 +287,7 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
     private PersonGroup? _group;
     private PersonGroupBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -344,6 +345,7 @@ else
         // partners skip it
         _progressLoaded = _isPartner;
         _investigationLead = new();
+        _leadLoaded = false;
         _classificationHistory = new();
         _since = null;
         await LoadAsync();
@@ -456,7 +458,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => GroupService.GetInvestigationLeadAsync(id, scope, c),
-            lead => _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
+            lead =>
+            {
+                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(PersonGroup), id, _user, c), header => _header = header);

@@ -47,7 +47,7 @@ else
         </MudAlert>
     }
 
-        <PartyCard Party="_party" MemberCount="_members.Count" InvestigationLead="_investigationLead"
+        <PartyCard Party="_party" MemberCount="_members.Count" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)"
                    Settled="@(_isPartner || _membersLoaded)"
                    TitleImagePhotoId="@RecordAvatar.ProfileId(_party.Photos)"
                    User="_user" Changed="NewLoadAsync"
@@ -285,6 +285,7 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
     private Party? _party;
     private PartyBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -341,6 +342,7 @@ else
         _members = new();
         _membersLoaded = false;
         _investigationLead = new();
+        _leadLoaded = false;
         _classificationHistory = new();
         _since = null;
         await LoadAsync();
@@ -453,7 +455,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => PartyService.GetInvestigationLeadAsync(id, scope, c),
-            lead => _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
+            lead =>
+            {
+                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Party), id, _user, c), header => _header = header);

@@ -18,7 +18,7 @@
         <ClassificationBadge Value="Case.Classification" />
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="CaseLead" Label="Fallführer" />
+        <InvestigationLeadDisplay Names="CaseLead" Loading="LeadLoading" Label="Fallführer" />
         <RecordFact Label="Zeitraum" Icon="@Icons.Material.Filled.Event">
             <span>Eröffnet am @Case.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy, HH:mm")</span>
             @if (Case.CompletedAt is not null)
@@ -40,6 +40,9 @@
 
     /// <summary>Case-lead codenames.</summary>
     [Parameter] public IReadOnlyList<string> CaseLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }

@@ -42,7 +42,7 @@
         }
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         <RecordFact Label="Aktualität" Icon="@Icons.Material.Filled.Update">
             @* state factions ageless *@
             <FactionRecencyPanel Faction="Faction" ForcedFresh="@(Faction.IsStateFaction || Faction.AgingDisabled)"
@@ -74,6 +74,9 @@
     [Parameter] public string? TitleImagePhotoId { get; set; }
 
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }

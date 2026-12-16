@@ -48,7 +48,7 @@ else
         </MudAlert>
     }
 
-        <OperationCard Operation="_operation" InvestigationLead="_investigationLead" User="_user" Changed="NewLoadAsync"
+        <OperationCard Operation="_operation" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                        Inline="_mayInline" Save="PatchAsync" SecrecyOptions="_secrecyOptions"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
@@ -276,6 +276,7 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
     private bool _mayInline;
     private IReadOnlyList<(string Value, string Label)> _secrecyOptions = [];
     // editor's draft scope
@@ -333,6 +334,7 @@ else
         _body = EmptyBody;
         _bodyLoaded = false;
         _investigationLead = new();
+        _leadLoaded = false;
         _classificationHistory = new();
         _since = null;
         await LoadAsync();
@@ -452,7 +454,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => OperationService.GetInvestigationLeadAsync(id, scope, c),
-            lead => _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
+            lead =>
+            {
+                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Operation), id, _user, c), header => _header = header);
