@@ -115,8 +115,11 @@
         _mayPost = User.MayContribute();
         _myId = User.GetAgentId();
         Broadcaster.Changed += OnChanged;
-        _state = await ChatService.GetReadStateAsync(TaskforceId, User);
-        await GatedAsync(LoadAsync);
+        await GatedAsync(async () =>
+        {
+            _state = await ChatService.GetReadStateAsync(TaskforceId, User);
+            await LoadAsync();
+        });
     }
 
     // after the first interactive render: a mark set while prerendering would remove the divider it placed
@@ -224,7 +227,10 @@
         {
             _loadsMore = false;
         }
-        StateHasChanged();
+        if (!_closed.IsCancellationRequested)
+        {
+            StateHasChanged();
+        }
     });
 
     private async Task SendAsync()

@@ -7,7 +7,7 @@ public enum ChatAppendKind { Ignore, Append, Reload }
 /// <summary>Decides how a chat panel takes in one added message.</summary>
 public static class ChatAppendPlan
 {
-    /// <summary>Ignore a message already shown, reload when the fetch misses it or hit the cap, else append the unseen ones.</summary>
+    /// <summary>Picks ignore, append or reload for one added message.</summary>
     public static (ChatAppendKind Kind, List<TaskforceMessage> Added) Decide(
         IReadOnlySet<string> shownIds, IReadOnlyList<TaskforceMessage> fresh, string changedId, int cap)
     {
