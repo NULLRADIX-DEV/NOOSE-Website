@@ -12,17 +12,17 @@ public sealed class ProtectedImageResultTests
 {
     private const string Name = "3f2b8c1e-aaaa-bbbb-cccc-0123456789ab.png";
 
-    private static readonly Dictionary<string, string> ExcludedFiles = new()
+    private static readonly Dictionary<string, int> ExcludedFiles = new()
     {
-        ["LibraryFileEndpointRouteBuilderExtensions.cs"] = "documents, not images",
-        ["SourcesFileEndpointRouteBuilderExtensions.cs"] = "documents, not images",
-        ["TicketFileEndpointRouteBuilderExtensions.cs"] = "attachments of any type",
-        ["TipFileEndpointRouteBuilderExtensions.cs"] = "attachments of any type",
-        ["RecruitingFileEndpointRouteBuilderExtensions.cs"] = "application attachments",
-        ["StatisticsExportEndpointRouteBuilderExtensions.cs"] = "CSV export",
-        ["TextImageFileEndpointRouteBuilderExtensions.cs"] = "inline editor images, no photo record",
-        ["PresentationFileEndpointRouteBuilderExtensions.cs"] = "PDF presentations",
-        ["SystemEndpointRouteBuilderExtensions.cs"] = "public logo",
+        ["LibraryFileEndpointRouteBuilderExtensions.cs"] = 2,
+        ["SourcesFileEndpointRouteBuilderExtensions.cs"] = 2,
+        ["TicketFileEndpointRouteBuilderExtensions.cs"] = 2,
+        ["TipFileEndpointRouteBuilderExtensions.cs"] = 2,
+        ["RecruitingFileEndpointRouteBuilderExtensions.cs"] = 2,
+        ["StatisticsExportEndpointRouteBuilderExtensions.cs"] = 6,
+        ["TextImageFileEndpointRouteBuilderExtensions.cs"] = 1,
+        ["PresentationFileEndpointRouteBuilderExtensions.cs"] = 1,
+        ["SystemEndpointRouteBuilderExtensions.cs"] = 1,
     };
 
     private static readonly string[] NoAccessLogFiles =
@@ -114,6 +114,16 @@ public sealed class ProtectedImageResultTests
     }
 
     [Fact]
+    public void Created_result_leaves_the_response_untouched_until_executed()
+    {
+        var http = NewContext();
+        ProtectedImageResult.Create(http, new MemoryStream([1, 2, 3]), "image/png", Name);
+
+        Assert.Empty(http.Response.Headers.CacheControl.ToString());
+        Assert.Empty(http.Response.Headers.XContentTypeOptions.ToString());
+    }
+
+    [Fact]
     public async Task Stream_is_disposed_on_200_and_on_304()
     {
         var served = new TrackingStream();
@@ -138,8 +148,13 @@ public sealed class ProtectedImageResultTests
                 continue;
             }
 
-            if (ExcludedFiles.ContainsKey(name))
+            if (ExcludedFiles.TryGetValue(name, out var expected))
             {
+                if (Count(text, "Results.File(") != expected || text.Contains("ProtectedImageResult.", StringComparison.Ordinal))
+                {
+                    offenders.Add(name);
+                }
+
                 continue;
             }
 
@@ -327,23 +342,39 @@ public sealed class ProtectedImageResultTests
         {
             var name = Path.GetFileName(file);
             var text = File.ReadAllText(file);
-            var create = text.IndexOf("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal);
-            if (create < 0)
+            var creates = Positions(text, "ProtectedImageResult.CreateAsync(");
+            if (creates.Count == 0)
             {
                 continue;
             }
 
-            var log = text.IndexOf("LogViewAsync(", StringComparison.Ordinal);
+            var logs = Positions(text, "LogViewAsync(");
             if (NoAccessLogFiles.Contains(name))
             {
-                Assert.True(log < 0, $"{name} carries no access log by design");
+                Assert.Empty(logs);
                 continue;
             }
 
-            Assert.True(log >= 0, $"{name} lost its access log call");
-            Assert.True(log < create, $"{name} must log the view before building the result");
+            Assert.True(logs.Count >= creates.Count, $"{name} lost an access log call");
+            for (var i = 0; i < creates.Count; i++)
+            {
+                Assert.True(logs[i] < creates[i], $"{name} must log the view before building result {i + 1}");
+            }
         }
     }
+
+    private static List<int> Positions(string text, string needle)
+    {
+        var found = new List<int>();
+        for (var at = text.IndexOf(needle, StringComparison.Ordinal); at >= 0; at = text.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
+        {
+            found.Add(at);
+        }
+
+        return found;
+    }
+
+    private static int Count(string text, string needle) => Positions(text, needle).Count;
 
     private static IEnumerable<string> EndpointFiles([CallerFilePath] string here = "")
         => Directory.GetFiles(
