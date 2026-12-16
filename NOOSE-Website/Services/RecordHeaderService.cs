@@ -22,7 +22,9 @@ public sealed class RecordHeaderService(
             return RecordHeaderState.Empty;
         }
         var partner = viewer.IsPartner();
-        var tagRows = Gated(async () => (IReadOnlyList<Tag>)await tags.GetForRecordAsync(entityType, entityId, cancellationToken), cancellationToken);
+        var tagRows = partner
+            ? Task.FromResult<IReadOnlyList<Tag>>([])
+            : Gated(async () => (IReadOnlyList<Tag>)await tags.GetForRecordAsync(entityType, entityId, cancellationToken), cancellationToken);
         var compromises = Gated(async () => (IReadOnlyList<CompromisedRecord>)await abductions.GetActiveForTargetAsync(entityType, entityId, cancellationToken), cancellationToken);
         var followed = partner
             ? Task.FromResult(false)

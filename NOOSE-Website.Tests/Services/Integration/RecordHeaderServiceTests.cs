@@ -106,10 +106,22 @@ public sealed class RecordHeaderServiceTests : IDisposable
         Assert.Equal(active.Select(c => c.CompromiseId), internalState.Compromises.Select(c => c.CompromiseId));
         Assert.Single(internalState.Compromises);
 
-        Assert.Equal(tags.Select(t => t.Id), partnerState.Tags.Select(t => t.Id));
+        Assert.Empty(partnerState.Tags);
         Assert.Equal(active.Select(c => c.CompromiseId), partnerState.Compromises.Select(c => c.CompromiseId));
         Assert.False(partnerState.Followed);
         Assert.Empty(partnerState.Channels);
+    }
+
+    [Fact]
+    public async Task Partner_gets_no_tags_but_internal_viewer_does()
+    {
+        var id = SeedPerson("p-5", released: true);
+
+        var partnerState = await _service.GetAsync(nameof(Person), id, Partner);
+        var internalState = await _service.GetAsync(nameof(Person), id, Internal);
+
+        Assert.Empty(partnerState.Tags);
+        Assert.Equal(2, internalState.Tags.Count);
     }
 
     [Fact]
