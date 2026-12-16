@@ -34,7 +34,7 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         }
 
         // generation before load
-        var key = $"partner:allowed:{meId}:{generation.Value}";
+        var key = $"partner:allowed:{meId}:{generation.Value}:{ViewerScope.From(user)}";
         var now = _clock.GetUtcNow();
         if (cache.TryGetValue(key, out AllowedTypes? hit) && hit is not null && hit.Agency == agency && now < hit.ExpiresAt)
         {

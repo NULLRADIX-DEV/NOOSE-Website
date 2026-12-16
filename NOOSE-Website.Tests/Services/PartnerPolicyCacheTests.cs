@@ -102,6 +102,20 @@ public sealed class PartnerPolicyCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task Other_claims_of_the_same_account_load_again()
+    {
+        var partner = Partner("p1");
+        Share("Person");
+        await Service().GetAllowedTypesAsync(partner);
+        _commands.Commands.Clear();
+
+        var other = ClaimsPrincipalBuilder.Agent("p1").AsPartnerUnit(Agency, MemberUnit).AsTru().Build();
+        await Service().GetAllowedTypesAsync(other);
+
+        Assert.NotEmpty(_commands.Commands);
+    }
+
+    [Fact]
     public async Task New_share_is_visible_after_save()
     {
         var partner = Partner("p1");

@@ -1830,6 +1830,18 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_mark_all_read_filter_translates()
+    {
+        // filter only
+        var sql = _db.Notifications
+            .Where(n => n.RecipientId == "a1" && n.ReadAt == null)
+            .ToQueryString();
+
+        Assert.Contains("IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Nav_preferences_row_projection_translates()
     {
         var sql = _db.Users.AsNoTracking()
