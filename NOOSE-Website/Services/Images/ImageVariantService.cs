@@ -11,6 +11,7 @@ public sealed class ImageVariantService : IImageVariantService
     private const int LockStripes = 128;
     private const int MaxRemembered = 20_000;
 
+    private static readonly int[] DeletedWidths = [ImageVariants.Thumb, ImageVariants.Medium];
     private static readonly string[] ResizableTypes = ["image/jpeg", "image/png", "image/webp"];
 
     private readonly string _basePath;
@@ -83,23 +84,26 @@ public sealed class ImageVariantService : IImageVariantService
         }
     }
 
-    public void DeleteVariants(string kind, string fileNameSaved)
+    public Task DeleteVariants(string kind, string fileNameSaved)
     {
         if (!IsSafeSegment(kind) || !IsSafeSegment(fileNameSaved))
         {
             _logger.LogWarning("Preview delete skipped for an unsafe name: {File}", fileNameSaved);
-            return;
+            return Task.CompletedTask;
         }
 
-        foreach (var width in new[] { ImageVariants.Thumb, ImageVariants.Medium })
+        for (var i = 0; i < DeletedWidths.Length; i++)
         {
-            var target = TargetPath(kind, width, fileNameSaved);
+            var target = TargetPath(kind, DeletedWidths[i], fileNameSaved);
             var gate = GateFor(target);
-            gate.Wait();
+            if (!gate.Wait(0))
+            {
+                return DeleteDeferredAsync(kind, fileNameSaved, i);
+            }
+
             try
             {
-                _unavailable.TryRemove(target, out _);
-                DeleteFile(target);
+                Forget(target);
             }
             finally
             {
@@ -107,6 +111,45 @@ public sealed class ImageVariantService : IImageVariantService
             }
         }
 
+        SweepOtherWidths(kind, fileNameSaved);
+        return Task.CompletedTask;
+    }
+
+    private async Task DeleteDeferredAsync(string kind, string fileNameSaved, int from)
+    {
+        try
+        {
+            for (var i = from; i < DeletedWidths.Length; i++)
+            {
+                var target = TargetPath(kind, DeletedWidths[i], fileNameSaved);
+                var gate = GateFor(target);
+                await gate.WaitAsync();
+                try
+                {
+                    Forget(target);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+
+            SweepOtherWidths(kind, fileNameSaved);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Preview delete failed: {File}", fileNameSaved);
+        }
+    }
+
+    private void Forget(string target)
+    {
+        _unavailable.TryRemove(target, out _);
+        DeleteFile(target);
+    }
+
+    private void SweepOtherWidths(string kind, string fileNameSaved)
+    {
         var kindPath = Path.Combine(_basePath, kind);
         if (!Directory.Exists(kindPath))
         {

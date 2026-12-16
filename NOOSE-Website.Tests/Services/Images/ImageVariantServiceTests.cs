@@ -161,7 +161,7 @@ public sealed class ImageVariantServiceTests : IDisposable
         var service = Service();
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8)
-            .Select(_ => Task.Run(() => service.GetAsync("personen", "race.png", original.Open, "image/png", 384))));
+            .Select(_ => Task.Run(() => service.GetAsync("personen", "race.png", original.Open, "image/png", 384)))).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.All(results, r => Assert.NotNull(r));
         Assert.Single(results.Select(r => r!.Path).Distinct());
@@ -241,7 +241,7 @@ public sealed class ImageVariantServiceTests : IDisposable
         var medium = await service.GetAsync("fraktionen", "del.png", original.Open, "image/png", 384);
         var other = await service.GetAsync("fraktionen", "keep.png", original.Open, "image/png", 128);
 
-        service.DeleteVariants("fraktionen", "del.png");
+        await service.DeleteVariants("fraktionen", "del.png");
 
         Assert.False(File.Exists(thumb!.Path));
         Assert.False(File.Exists(medium!.Path));
@@ -249,10 +249,10 @@ public sealed class ImageVariantServiceTests : IDisposable
     }
 
     [Fact]
-    public void Delete_without_variants_is_quiet()
+    public async Task Delete_without_variants_is_quiet()
     {
-        Service().DeleteVariants("fraktionen", "none.png");
-        Service().DeleteVariants("../x", "none.png");
+        await Service().DeleteVariants("fraktionen", "none.png");
+        await Service().DeleteVariants("../x", "none.png");
     }
 
     private sealed class CountingLogger : ILogger<ImageVariantService>
@@ -297,7 +297,7 @@ public sealed class ImageVariantServiceTests : IDisposable
         Assert.True(logger.Warnings <= 1);
         Assert.Equal(kind == "small" ? 0 : 1, logger.Warnings);
 
-        service.DeleteVariants("fahndung", "x.png");
+        await service.DeleteVariants("fahndung", "x.png");
         await service.GetAsync("fahndung", "x.png", original.Open, "image/png", 128);
         Assert.Equal(2, original.Count);
     }
@@ -328,7 +328,7 @@ public sealed class ImageVariantServiceTests : IDisposable
         Stream Open()
         {
             entered.Release();
-            release.Wait();
+            release.Wait(TimeSpan.FromSeconds(10));
             return new MemoryStream(bytes);
         }
 
@@ -336,12 +336,12 @@ public sealed class ImageVariantServiceTests : IDisposable
         var get = Task.Run(() => service.GetAsync("fraktionen", "race.png", Open, "image/png", 128));
         Assert.True(await entered.WaitAsync(TimeSpan.FromSeconds(10)));
 
-        var delete = Task.Run(() => service.DeleteVariants("fraktionen", "race.png"));
-        var early = await Task.WhenAny(delete, Task.Delay(300));
-        Assert.NotSame(delete, early);
+        var delete = service.DeleteVariants("fraktionen", "race.png");
+        await Task.Delay(300);
+        Assert.False(delete.IsCompleted);
 
         release.Release();
-        await Task.WhenAll(get, delete);
+        await Task.WhenAll(get, delete).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.False(File.Exists(Path.Combine(_root, "fraktionen", "128", "race.png.webp")));
     }

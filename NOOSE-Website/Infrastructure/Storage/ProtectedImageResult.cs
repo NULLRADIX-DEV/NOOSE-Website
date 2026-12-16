@@ -7,7 +7,7 @@ namespace NOOSE_Website.Infrastructure.Storage;
 public static class ProtectedImageResult
 {
     /// <summary>Call only after the rights check, the open and the access log line.</summary>
-    public static IResult Create(HttpContext http, Stream content, string contentType, string fileNameSaved, int? width = null)
+    public static IResult Create(Stream content, string contentType, string fileNameSaved, int? width = null)
     {
         var tag = width is { } w ? $"\"{fileNameSaved}-w{w}\"" : $"\"{fileNameSaved}\"";
         var file = Results.File(content, contentType, entityTag: new EntityTagHeaderValue(tag), enableRangeProcessing: true);
@@ -21,7 +21,7 @@ public static class ProtectedImageResult
     {
         if (ImageVariants.Parse(http.Request.Query["w"].ToString()) is not { } width)
         {
-            return Create(http, original, contentType, fileNameSaved);
+            return Create(original, contentType, fileNameSaved);
         }
 
         try
@@ -30,7 +30,7 @@ public static class ProtectedImageResult
             {
                 var stream = File.OpenRead(variant.Path);
                 await original.DisposeAsync();
-                return Create(http, stream, variant.ContentType, fileNameSaved, width);
+                return Create(stream, variant.ContentType, fileNameSaved, width);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -44,7 +44,7 @@ public static class ProtectedImageResult
             throw;
         }
 
-        return Create(http, original, contentType, fileNameSaved);
+        return Create(original, contentType, fileNameSaved);
     }
 
     private sealed class HeaderResult(IResult inner) : IResult

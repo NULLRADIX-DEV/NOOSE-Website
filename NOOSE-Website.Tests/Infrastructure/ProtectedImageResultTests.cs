@@ -12,17 +12,17 @@ public sealed class ProtectedImageResultTests
 {
     private const string Name = "3f2b8c1e-aaaa-bbbb-cccc-0123456789ab.png";
 
-    private static readonly Dictionary<string, int> ExcludedFiles = new()
+    private static readonly Dictionary<string, (int Count, string Reason)> ExcludedFiles = new()
     {
-        ["LibraryFileEndpointRouteBuilderExtensions.cs"] = 2,
-        ["SourcesFileEndpointRouteBuilderExtensions.cs"] = 2,
-        ["TicketFileEndpointRouteBuilderExtensions.cs"] = 2,
-        ["TipFileEndpointRouteBuilderExtensions.cs"] = 2,
-        ["RecruitingFileEndpointRouteBuilderExtensions.cs"] = 2,
-        ["StatisticsExportEndpointRouteBuilderExtensions.cs"] = 6,
-        ["TextImageFileEndpointRouteBuilderExtensions.cs"] = 1,
-        ["PresentationFileEndpointRouteBuilderExtensions.cs"] = 1,
-        ["SystemEndpointRouteBuilderExtensions.cs"] = 1,
+        ["LibraryFileEndpointRouteBuilderExtensions.cs"] = (2, "documents, not images"),
+        ["SourcesFileEndpointRouteBuilderExtensions.cs"] = (2, "documents, not images"),
+        ["TicketFileEndpointRouteBuilderExtensions.cs"] = (2, "attachments of any type"),
+        ["TipFileEndpointRouteBuilderExtensions.cs"] = (2, "attachments of any type"),
+        ["RecruitingFileEndpointRouteBuilderExtensions.cs"] = (2, "application attachments"),
+        ["StatisticsExportEndpointRouteBuilderExtensions.cs"] = (6, "CSV export"),
+        ["TextImageFileEndpointRouteBuilderExtensions.cs"] = (1, "inline editor images, no photo record"),
+        ["PresentationFileEndpointRouteBuilderExtensions.cs"] = (1, "PDF presentations"),
+        ["SystemEndpointRouteBuilderExtensions.cs"] = (1, "public logo"),
     };
 
     private static readonly string[] NoAccessLogFiles =
@@ -50,7 +50,7 @@ public sealed class ProtectedImageResultTests
     private static async Task<DefaultHttpContext> RunAsync(string? ifNoneMatch = null, int? width = null, Stream? stream = null)
     {
         var http = NewContext(ifNoneMatch);
-        var result = ProtectedImageResult.Create(http, stream ?? new MemoryStream([1, 2, 3]), "image/png", Name, width);
+        var result = ProtectedImageResult.Create(stream ?? new MemoryStream([1, 2, 3]), "image/png", Name, width);
         await result.ExecuteAsync(http);
         return http;
     }
@@ -117,7 +117,7 @@ public sealed class ProtectedImageResultTests
     public void Created_result_leaves_the_response_untouched_until_executed()
     {
         var http = NewContext();
-        ProtectedImageResult.Create(http, new MemoryStream([1, 2, 3]), "image/png", Name);
+        ProtectedImageResult.Create(new MemoryStream([1, 2, 3]), "image/png", Name);
 
         Assert.Empty(http.Response.Headers.CacheControl.ToString());
         Assert.Empty(http.Response.Headers.XContentTypeOptions.ToString());
@@ -148,9 +148,9 @@ public sealed class ProtectedImageResultTests
                 continue;
             }
 
-            if (ExcludedFiles.TryGetValue(name, out var expected))
+            if (ExcludedFiles.TryGetValue(name, out var excluded))
             {
-                if (Count(text, "Results.File(") != expected || text.Contains("ProtectedImageResult.", StringComparison.Ordinal))
+                if (Count(text, "Results.File(") != excluded.Count || text.Contains("ProtectedImageResult.", StringComparison.Ordinal))
                 {
                     offenders.Add(name);
                 }
@@ -200,9 +200,7 @@ public sealed class ProtectedImageResultTests
             return Task.FromResult(path is null ? null : new ImageVariant(path, "image/webp"));
         }
 
-        public void DeleteVariants(string kind, string fileNameSaved)
-        {
-        }
+        public Task DeleteVariants(string kind, string fileNameSaved) => Task.CompletedTask;
     }
 
     private static async Task<DefaultHttpContext> RunVariantAsync(string? w, FakeVariants variants)
@@ -331,6 +329,7 @@ public sealed class ProtectedImageResultTests
         var present = EndpointFiles().Select(Path.GetFileName).ToHashSet();
 
         Assert.All(ExcludedFiles.Keys, name => Assert.Contains(name, present));
+        Assert.All(ExcludedFiles.Values, v => Assert.False(string.IsNullOrWhiteSpace(v.Reason)));
         Assert.All(ExcludedFiles.Keys, name =>
             Assert.Contains("Results.File(", File.ReadAllText(EndpointFiles().Single(f => Path.GetFileName(f) == name))));
     }
@@ -355,10 +354,11 @@ public sealed class ProtectedImageResultTests
                 continue;
             }
 
-            Assert.True(logs.Count >= creates.Count, $"{name} lost an access log call");
             for (var i = 0; i < creates.Count; i++)
             {
-                Assert.True(logs[i] < creates[i], $"{name} must log the view before building result {i + 1}");
+                var from = i == 0 ? 0 : creates[i - 1];
+                var own = logs.Count(l => l > from && l < creates[i]);
+                Assert.True(own == 1, $"{name} must log the view exactly once before building result {i + 1}");
             }
         }
     }
