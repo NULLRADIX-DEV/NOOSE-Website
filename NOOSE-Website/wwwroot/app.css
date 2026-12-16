@@ -4528,6 +4528,34 @@ button.noose-zeile {
         to { opacity: 1; }
     }
 
+    .noose-nav-faltung {
+        display: grid;
+        grid-template-rows: 1fr;
+    }
+
+    .noose-nav-faltung-innen {
+        overflow: hidden;
+        min-height: 0;
+    }
+
+    .noose-nav-faltung.auf {
+        animation: noose-auf var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    .noose-nav-faltung.zu {
+        animation: noose-zu var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-auf {
+        from { grid-template-rows: 0fr; }
+        to { grid-template-rows: 1fr; }
+    }
+
+    @keyframes noose-zu {
+        from { grid-template-rows: 1fr; }
+        to { grid-template-rows: 0fr; }
+    }
+
     .noose-gleiter-host {
         position: relative;
         isolation: isolate;

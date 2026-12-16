@@ -213,25 +213,32 @@ else
         {
             var key = area.ToString();
             var entries = VisibleEntries(area);
-            var open = IsOpen(key);
+            var phase = _fold.Phase(key);
+            var open = phase == FoldPhase.Open;
             var badge = open ? null : GroupBadge(entries);
             @GroupHeader(key, NavAreaCatalog.Name(area), NavAreaCatalog.Icon(area), badge?.Count ?? 0, badge?.Key, NavAreaCatalog.HubRoute(area))
-            @if (open)
+            @if (phase != FoldPhase.Closed)
             {
-                @* indented under its header with a guide line, so header and entries read apart at a glance *@
-                <MudNavMenu Color="Color.Primary" Bordered="true" id="@GroupId(key)" Class="noose-nav-unterpunkte">
-                    @foreach (var group in Captioned(entries))
-                    {
-                        @if (group.Caption is { } caption)
-                        {
-                            <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-1 mud-text-secondary">@caption</MudText>
-                        }
-                        @foreach (var entry in group.Entries)
-                        {
-                            @NavLink(entry)
-                        }
-                    }
-                </MudNavMenu>
+                var closing = phase == FoldPhase.Closing;
+                var foldClass = closing ? "noose-nav-faltung zu" : _fold.AnimatesIn(key) ? "noose-nav-faltung auf" : "noose-nav-faltung";
+                <div class="@foldClass" inert="@closing" aria-hidden="@(closing ? "true" : null)">
+                    <div class="noose-nav-faltung-innen">
+                        @* indented under its header with a guide line, so header and entries read apart at a glance *@
+                        <MudNavMenu Color="Color.Primary" Bordered="true" id="@GroupId(key)" Class="noose-nav-unterpunkte">
+                            @foreach (var group in Captioned(entries))
+                            {
+                                @if (group.Caption is { } caption)
+                                {
+                                    <MudText Typo="Typo.caption" Class="px-4 pt-2 pb-1 mud-text-secondary">@caption</MudText>
+                                }
+                                @foreach (var entry in group.Entries)
+                                {
+                                    @NavLink(entry)
+                                }
+                            }
+                        </MudNavMenu>
+                    </div>
+                </div>
             }
         }
     }
@@ -262,7 +269,9 @@ else
     private List<NavArea> _areas = [];
 
     // open for this visit: remembered groups plus every group a visited page belongs to
-    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private readonly NavFoldState _fold = new();
+    private readonly Dictionary<string, CancellationTokenSource> _settles = new(StringComparer.Ordinal);
+    private const int FoldMs = 150;
 
     private bool Filtering => !string.IsNullOrWhiteSpace(_filter);
 
@@ -281,7 +290,7 @@ else
                 NavAreaCatalog.WithoutTwins(NavAreaCatalog.ListedEntries(area).Where(Allowed), Allowed),
                 _prefs).ToList();
 
-    private bool IsOpen(string group) => _open.Contains(group);
+    private bool IsOpen(string group) => _fold.Phase(group) == FoldPhase.Open;
 
     private static string GroupId(string group) => "noose-nav-" + group.ToLowerInvariant();
 
@@ -571,14 +580,48 @@ else
     // folding is not navigation; it only shows or hides the entries
     private async Task ToggleAsync(string group)
     {
-        var open = !_open.Remove(group);
-        if (open)
+        CancelSettle(group);
+        _fold.Toggle(group);
+        var open = IsOpen(group);
+        if (!open)
         {
-            _open.Add(group);
+            _ = SettleAfterAsync(group);
         }
         if (!string.IsNullOrEmpty(_agentId))
         {
             await NavPrefs.SetGroupOpenAsync(_agentId, group, open);
+        }
+    }
+
+    private async Task SettleAfterAsync(string group)
+    {
+        var cts = new CancellationTokenSource();
+        _settles[group] = cts;
+        try
+        {
+            await Task.Delay(FoldMs, cts.Token);
+            if (_fold.Settle(group))
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { /* reopened or disposed */ }
+        catch (ObjectDisposedException) { /* circuit gone */ }
+        finally
+        {
+            if (_settles.TryGetValue(group, out var current) && current == cts)
+            {
+                _settles.Remove(group);
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void CancelSettle(string group)
+    {
+        if (_settles.Remove(group, out var cts))
+        {
+            cts.Cancel();
         }
     }
 
@@ -588,11 +631,11 @@ else
         var entry = NavCatalog.ByRoute(Nav.ToBaseRelativePath(Nav.Uri));
         if (_user?.IsPartner() == true)
         {
-            _open.Add(NavArea.Partner.ToString());
+            _fold.Open(NavArea.Partner.ToString());
         }
         else if (entry is not null && _areas.Contains(entry.Area))
         {
-            _open.Add(entry.Area.ToString());
+            _fold.Open(entry.Area.ToString());
         }
     }
 
@@ -621,7 +664,7 @@ else
         {
             if (_prefs.CollapsedGroups.Contains(NavPreferences.OpenGroupToken(area.ToString())))
             {
-                _open.Add(area.ToString());
+                _fold.Open(area.ToString());
             }
         }
         await BuildAreasAsync();
@@ -702,6 +745,11 @@ else
 
     public void Dispose()
     {
+        foreach (var cts in _settles.Values)
+        {
+            cts.Cancel();
+        }
+        _settles.Clear();
         NavPrefs.Changed -= OnPrefsChanged;
         Nav.LocationChanged -= OnLocationChanged;
         Badges.Changed -= OnBadgesChanged;
