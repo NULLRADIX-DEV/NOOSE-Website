@@ -40,7 +40,7 @@ public class DrugRouteService(
             .AsSplitQuery()
             .OrderByDescending(r => r.ModifiedAt ?? r.CreatedAt)
             .ToListAsync(cancellationToken);
-        // hidden faction unnamed
+        // a faction the viewer may not open stays unnamed
         var factionIds = routes.Where(r => r.FactionId is not null).Select(r => r.FactionId!).Distinct().ToList();
         var visibleFactions = new HashSet<string>();
         foreach (var fid in factionIds)
@@ -197,7 +197,7 @@ public class DrugRouteService(
         {
             return null;
         }
-        // hidden faction unnamed
+        // a faction the viewer may not open stays unnamed
         if (route.FactionId is { } fid && !await Visibility.IsRecordVisibleAsync(db, nameof(Faction), fid, scope, cancellationToken))
         {
             route.Faction = null;
