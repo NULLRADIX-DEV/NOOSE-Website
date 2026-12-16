@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NOOSE_Website.Data.Entities.Search;
+using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Search;
@@ -53,7 +54,8 @@ public sealed class SearchIndexInterceptor : SaveChangesInterceptor
         var insert = new List<SearchIndexRow>();
         foreach (var entry in ctx.ChangeTracker.Entries().ToList())
         {
-            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                || entry.Entity is AuditLog)
             {
                 continue;
             }
