@@ -35,6 +35,16 @@ public class ComposeScanTests
     }
 
     [Fact]
+    public void Previews_live_on_the_persistent_volume()
+    {
+        Assert.StartsWith("App_Data/", new NOOSE_Website.Infrastructure.Storage.FileUploadOptions().VariantsPath);
+        foreach (var file in new[] { Path.Combine("fib", "compose.yml"), "compose.yml" })
+        {
+            Assert.Contains("- ./data:/app/App_Data", File.ReadAllText(Path.Combine(DeployRoot(), file)));
+        }
+    }
+
+    [Fact]
     public void Compose_files_carry_no_comments()
     {
         var files = Directory.GetFiles(DeployRoot(), "compose.yml", SearchOption.AllDirectories);
