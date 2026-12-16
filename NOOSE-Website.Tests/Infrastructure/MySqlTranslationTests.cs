@@ -1814,6 +1814,46 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.Contains(" OR ", queries[4], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LinkSuggestion_neighbour_hop_translates()
+    {
+        var ids = new List<string> { "a", "b" };
+        var own = _db.Links
+            .Where(v => (v.SourceType == "Person" && v.SourceId == "p1") || (v.TargetType == "Person" && v.TargetId == "p1"))
+            .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId }).ToQueryString();
+        var outgoing = _db.Links
+            .Where(v => v.SourceType == "Faction" && ids.Contains(v.SourceId) && v.TargetType == "Person")
+            .Select(v => v.TargetId).ToQueryString();
+        var incoming = _db.Links
+            .Where(v => v.TargetType == "Faction" && ids.Contains(v.TargetId) && v.SourceType == "Person")
+            .Select(v => v.SourceId).ToQueryString();
+
+        Assert.Contains(" OR ", own, StringComparison.Ordinal);
+        Assert.Contains("IN (", outgoing, StringComparison.Ordinal);
+        Assert.Contains("IN (", incoming, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LinkSuggestion_subsequence_like_translates()
+    {
+        const string pattern = "%m%_%l%l%e%r%";
+        var names = _db.People.OnlyActive()
+            .Where(p => p.Id != "p1" && EF.Functions.Like(p.Name, pattern, "\\"))
+            .Select(p => new { p.Id, p.Name }).ToQueryString();
+        var aliases = _db.PersonAliases
+            .Where(a => a.PersonId != "p1" && EF.Functions.Like(a.AliasName, pattern, "\\"))
+            .Select(a => new { a.Id, a.PersonId, a.AliasName }).ToQueryString();
+        var phones = _db.PersonPhones
+            .Where(t => t.PersonId != "p1" && EF.Functions.Like(t.Number, "%4%9%", "\\"))
+            .Select(t => new { t.PersonId, t.Number }).ToQueryString();
+
+        Assert.All(new[] { names, aliases, phones }, sql =>
+        {
+            Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+            Assert.Contains("ESCAPE", sql, StringComparison.Ordinal);
+        });
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;
