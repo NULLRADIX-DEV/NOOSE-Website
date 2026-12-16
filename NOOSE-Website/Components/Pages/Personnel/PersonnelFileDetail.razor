@@ -321,7 +321,7 @@ else
         }
         _agent = agent;
         _load = false;
-        // internal, active accounts only: a partner or a departed account has no first steps to take
+        // active internals only
         if (!_mayStaffing || agent is null || !AgentSelection.IsSelectable(agent))
         {
             return;

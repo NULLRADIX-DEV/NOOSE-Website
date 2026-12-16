@@ -316,11 +316,11 @@ else
     /// <summary>Requester budget and Grüngeld balance for the decisions.</summary>
     private async Task<(FinancingBudgetStatus Budget, decimal Balance)> DecisionBasisAsync(string? agentId, CancellationToken cancellationToken)
     {
-        // an orphaned request has no requester left, so there is no budget to fold
+        // orphaned: no budget
         var budget = agentId is null
             ? Task.FromResult(FinancingBudgetStatus.Empty)
             : Budgets.GetStatusAsync(agentId, cancellationToken);
-        // read once per load: the balance is a fold over the whole ledger
+        // whole-ledger fold
         var balance = Kasse.GetBalanceAsync(KassenKonto.Gruengeld, cancellationToken);
         await Task.WhenAll(budget, balance);
         return (await budget, await balance);

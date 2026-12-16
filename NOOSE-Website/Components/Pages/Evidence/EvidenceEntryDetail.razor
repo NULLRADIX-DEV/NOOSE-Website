@@ -171,9 +171,15 @@ else
         var id = Id;
         var run = _phases.Begin();
         EvidenceEntryDisplay? display;
+        FoodRequest? food;
         try
         {
-            display = await Evidence.GetEntryDisplayAsync(id, run);
+            // head card whole
+            var head = Evidence.GetEntryDisplayAsync(id, run);
+            var link = FoodRequests.GetByEvidenceEntryAsync(id, _user, run);
+            await Task.WhenAll(head, link);
+            display = await head;
+            food = await link;
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -184,13 +190,8 @@ else
             return;
         }
         _display = display;
+        _foodRequest = display is null ? null : food;
         _load = false;
-        if (display is null)
-        {
-            return;
-        }
-        StateHasChanged();
-        await _phases.RunAsync(run, RecordPart.Of(c => FoodRequests.GetByEvidenceEntryAsync(id, _user, c), food => _foodRequest = food));
     }
 
     public void Dispose() => _phases.Dispose();
