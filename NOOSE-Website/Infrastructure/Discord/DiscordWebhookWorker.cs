@@ -1,4 +1,3 @@
-using System.Net.Http;
 using System.Net.Http.Json;
 
 namespace NOOSE_Website.Infrastructure.Discord;
@@ -42,7 +41,7 @@ public sealed class DiscordWebhookWorker(
         }
         catch (Exception ex)
         {
-            // the message can carry the url, so log the type only
+            // type only, url-free
             logger.LogWarning("Discord webhook post failed: {Error}.", ex.GetType().Name);
         }
     }

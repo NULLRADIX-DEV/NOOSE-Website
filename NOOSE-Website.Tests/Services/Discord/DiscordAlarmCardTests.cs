@@ -16,9 +16,9 @@ using NOOSE_Website.Infrastructure.Discord.Bot;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
-using NOOSE_Website.Tests.Infrastructure;
 using NOOSE_Website.Services.Discord.Bot;
 using NOOSE_Website.Services.Public;
+using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Discord;

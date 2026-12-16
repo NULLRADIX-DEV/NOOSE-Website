@@ -139,7 +139,7 @@ public sealed class DiscordWebhookWorkerTests
         using var ctx = new SqliteTestContext();
         var service = await ServiceAsync(ctx, Factory(handler), queue);
 
-        await service.PushAsync(NotificationType.JobAssigned, "/aufgaben/a", null);
+        await service.PushAsync(NotificationType.JobAssigned, "/aufgaben/a", null).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(queue.Reader.TryRead(out var job));
         Assert.Equal(Hook, job.Url);
@@ -155,7 +155,8 @@ public sealed class DiscordWebhookWorkerTests
         using var ctx = new SqliteTestContext();
         var service = await ServiceAsync(ctx, Factory(handler), queue);
 
-        var sent = await service.PushCustomAsync(NotificationType.Announcement, "**Bester Agent** ist a1", "/bestenliste");
+        var sent = await service.PushCustomAsync(NotificationType.Announcement, "**Bester Agent** ist a1", "/bestenliste")
+            .WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(sent);
         Assert.Single(handler.Urls);
