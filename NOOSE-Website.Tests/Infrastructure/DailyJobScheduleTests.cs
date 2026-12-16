@@ -71,7 +71,7 @@ public sealed class DailyJobScheduleTests
     }
 
     [Fact]
-    public void A_target_inside_the_skipped_hour_runs_right_after_the_jump()
+    public void A_target_inside_the_skipped_hour_moves_one_hour_on()
         => Assert.Equal(Utc("2026-03-29T01:30:00Z"),
             DailyJobSchedule.NextRunUtc(Utc("2026-03-28T23:30:00Z"), Utc("2026-03-28T01:30:00Z"), new TimeSpan(2, 30, 0)));
 
@@ -85,19 +85,33 @@ public sealed class DailyJobScheduleTests
         public DateTime? Stamp;
         public int Runs;
         public List<string> Order { get; } = [];
+        public bool StampFails;
+        public int StampFailures;
+        public CancellationToken StampToken = new(true);
     }
 
-    private static Task<bool> TickAsync(Store store, DateTime now, bool runWithoutStamp = false, bool fail = false)
+    private static Task<bool> TickAsync(Store store, DateTime now, bool runWithoutStamp = false, bool fail = false, bool cancelled = false)
         => DailyJobRunner.TickAsync(now, Night, runWithoutStamp,
             _ => Task.FromResult(store.Stamp),
-            (at, _) => { store.Order.Add("stamp"); store.Stamp = at; return Task.CompletedTask; },
+            (at, token) =>
+            {
+                store.StampToken = token;
+                if (store.StampFails)
+                {
+                    return Task.FromException(new InvalidOperationException("db down"));
+                }
+                store.Order.Add("stamp");
+                store.Stamp = at;
+                return Task.CompletedTask;
+            },
             _ =>
             {
                 store.Order.Add("job");
                 store.Runs++;
                 return fail ? Task.FromException(new InvalidOperationException("boom")) : Task.CompletedTask;
             },
-            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+            _ => store.StampFailures++,
+            cancelled ? new CancellationToken(true) : CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
     [Fact]
     public async Task The_stamp_is_written_after_the_job()
@@ -121,6 +135,55 @@ public sealed class DailyJobScheduleTests
 
         Assert.Equal(Utc("2026-06-09T01:10:00Z"), store.Stamp);
         Assert.True(await TickAsync(store, Utc("2026-06-10T02:15:00Z"))); // due again
+    }
+
+    [Fact]
+    public async Task A_failed_run_retries_in_an_hour_then_succeeds_and_stays_done()
+    {
+        var store = new Store { Stamp = Utc("2026-06-09T01:10:00Z") };
+        var first = Utc("2026-06-10T01:15:00Z");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => TickAsync(store, first, fail: true));
+        Assert.Equal(first.AddHours(1), DailyJobRunner.NextAttemptUtc(first, 1, Night));
+        Assert.True(await TickAsync(store, first.AddHours(1)));
+
+        Assert.Equal(first.AddHours(1), store.Stamp);
+        Assert.False(await TickAsync(store, first.AddHours(2)));
+        Assert.Equal(2, store.Runs);
+    }
+
+    [Fact]
+    public void Three_failures_wait_for_the_next_night_target()
+    {
+        var noon = Utc("2026-06-10T10:00:00Z");
+
+        Assert.Equal(noon.AddHours(1), DailyJobRunner.NextAttemptUtc(noon, 1, Night));
+        Assert.Equal(noon.AddHours(1), DailyJobRunner.NextAttemptUtc(noon, 2, Night));
+        Assert.Equal(Utc("2026-06-11T01:10:00Z"), DailyJobRunner.NextAttemptUtc(noon, 3, Night));
+        // before tonight's target the same night counts
+        Assert.Equal(Utc("2026-06-10T01:10:00Z"), DailyJobRunner.NextAttemptUtc(Utc("2026-06-09T22:30:00Z"), 3, Night));
+    }
+
+    [Fact]
+    public async Task A_stamp_failure_is_reported_apart_and_is_no_job_failure()
+    {
+        var store = new Store { Stamp = Utc("2026-06-09T01:10:00Z"), StampFails = true };
+
+        Assert.True(await TickAsync(store, Utc("2026-06-10T01:15:00Z")));
+
+        Assert.Equal(1, store.StampFailures);
+        Assert.Equal(1, store.Runs);
+    }
+
+    [Fact]
+    public async Task The_stamp_is_written_even_when_shutdown_was_requested_meanwhile()
+    {
+        var store = new Store { Stamp = Utc("2026-06-09T01:10:00Z") };
+
+        Assert.True(await TickAsync(store, Utc("2026-06-10T01:15:00Z"), cancelled: true));
+
+        Assert.False(store.StampToken.CanBeCanceled);
+        Assert.Equal(Utc("2026-06-10T01:15:00Z"), store.Stamp);
     }
 
     [Fact]
