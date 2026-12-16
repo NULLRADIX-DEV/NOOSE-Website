@@ -1,12 +1,12 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NavigationManager Nav
+@using System.Collections.Frozen
 @inject ICurrentLocation CurrentLocation
-@inject ISystemSettingService SettingService
+@inject LayoutSnapshotLoader Loader
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject INavPreferencesService NavPrefs
-@inject IAgentManagementService AgentService
 @inject IDialogService DialogService
 
 <MudThemeProvider Theme="_theme" IsDarkMode="true" />
@@ -268,36 +268,62 @@
     // re-evaluated each render
     private string CurrentPath => Nav.ToBaseRelativePath(Nav.Uri);
 
+    /// <summary>What the prerender loaded; the circuit adopts it instead of loading again.</summary>
+    [PersistentState]
+    public LayoutSnapshot? Snapshot { get; set; }
+
+    private LayoutSnapshot? _state;
+
     protected override async Task OnInitializedAsync()
     {
-        _configuration = await SettingService.GetAsync();
-        _theme = NooseTheme.WithColours(_configuration.ThemePrimary, _configuration.ThemeSecondary, _configuration.ThemeTertiary);
-
-        if (AuthStateTask is not null)
+        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        LayoutSnapshot state;
+        if (RendererInfo.IsInteractive)
         {
-            var user = (await AuthStateTask).User;
-            _isAdmin = user.IsAdmin();
-            _isDemo = user.IsDemo();
-            _isPartner = user.IsPartner();
-            if (_isPartner)
+            state = await Loader.AdoptAsync(Snapshot, user);
+        }
+        else
+        {
+            state = await Loader.LoadAsync(user);
+            if (new PrerenderGate(RendererInfo, AssignedRenderMode).IsPrerendering && LayoutSnapshotLoader.Persistable(user))
             {
-                _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
-                _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
-            }
-
-            // remembered drawer state (read at prerender → no post-hydration flicker)
-            _agentId = user.GetAgentId();
-            if (!string.IsNullOrEmpty(_agentId))
-            {
-                var prefs = await NavPrefs.GetAsync(_agentId);
-                _drawerOpen = prefs.DrawerOpen;
-                _classicNav = prefs.UsesClassicNav;
-                NavPrefs.Changed += OnNavPrefsChanged;
-                // read once per circuit; a fresh picture shows after the next reload
-                try { _avatarUrl = AgentAvatar.Url((await AgentService.FindAsync(_agentId))?.AvatarFileName); }
-                catch { /* best effort */ }
+                Snapshot = state;
             }
         }
+        Apply(state, user);
+
+        _agentId = user.GetAgentId();
+        if (!string.IsNullOrEmpty(_agentId))
+        {
+            NavPrefs.Changed += OnNavPrefsChanged;
+        }
+    }
+
+    // prerender-to-connect gap
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _state is null || !Loader.IsStale(_state))
+        {
+            return;
+        }
+        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        Apply(await Loader.RefreshAsync(user), user);
+        StateHasChanged();
+    }
+
+    private void Apply(LayoutSnapshot state, ClaimsPrincipal user)
+    {
+        _state = state;
+        _configuration = state.Configuration;
+        _theme = NooseTheme.WithColours(_configuration.ThemePrimary, _configuration.ThemeSecondary, _configuration.ThemeTertiary);
+        _isAdmin = user.IsAdmin();
+        _isDemo = user.IsDemo();
+        _isPartner = state.IsPartner;
+        _allowedPartnerTypes = state.AllowedPartnerTypes?.ToFrozenSet();
+        _partnerFeatures = state.PartnerFeatures;
+        _drawerOpen = state.Prefs.DrawerOpen;
+        _classicNav = state.Prefs.UsesClassicNav;
+        _avatarUrl = state.AvatarUrl;
     }
 
     private string? _partnerGatePath;

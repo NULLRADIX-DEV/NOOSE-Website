@@ -10,7 +10,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // after the first interactive render only: prerendering has no dialog provider to show it in
-        if (!firstRender || AuthState is null)
+        if (!firstRender || AuthState is null || new PrerenderGate(RendererInfo, AssignedRenderMode).IsPrerendering)
         {
             return;
         }

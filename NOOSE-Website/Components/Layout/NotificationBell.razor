@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject INotificationService NotificationService
 @inject NotificationBroadcaster Broadcaster
+@inject LayoutSnapshotLoader Loader
 @inject NavigationManager Nav
 
 <MudBadge Content="_unread" Color="Color.Error" Overlap="true" Bordered="true" Visible="@(_unread > 0)">
@@ -66,18 +67,34 @@
     protected override async Task OnInitializedAsync()
     {
         _agentId = User.GetAgentId();
+        if (new PrerenderGate(RendererInfo, AssignedRenderMode).IsPrerendering)
+        {
+            // layout's count only
+            if (Loader.TryJoin(User, out var layout))
+            {
+                _unread = (await layout).Unread;
+            }
+            return;
+        }
         Broadcaster.Received += OnReceived;
-        await LoadAsync();
+        await LoadAsync(fromLayout: true);
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool fromLayout = false)
     {
         if (string.IsNullOrWhiteSpace(_agentId))
         {
             _load = false;
             return;
         }
-        _unread = await NotificationService.GetUnreadCountAsync(User);
+        LayoutSnapshot? shared = null;
+        if (fromLayout && Loader.TryJoin(User, out var layout))
+        {
+            shared = await layout;
+        }
+        _unread = shared is not null && !Loader.IsStale(shared)
+            ? shared.Unread
+            : await NotificationService.GetUnreadCountAsync(User);
         _list = await NotificationService.GetOwnAsync(User, 20);
         _load = false;
     }

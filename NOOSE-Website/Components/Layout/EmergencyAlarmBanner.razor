@@ -54,7 +54,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthStateTask is null)
+        // circuit loads alarms
+        if (AuthStateTask is null || new PrerenderGate(RendererInfo, AssignedRenderMode).IsPrerendering)
         {
             return;
         }

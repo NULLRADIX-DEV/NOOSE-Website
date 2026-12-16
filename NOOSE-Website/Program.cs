@@ -515,6 +515,7 @@ builder.Services.AddScoped<INavPreferencesService, NavPreferencesService>();
 builder.Services.AddScoped<INavLabelService, NavLabelService>();
 builder.Services.AddScoped<ICurrentLocation, CurrentLocation>();
 builder.Services.AddScoped<NavBadgeState>();
+builder.Services.AddScoped<NOOSE_Website.Components.Layout.LayoutSnapshotLoader>();
 builder.Services.AddSingleton<INavBadgeCounts, NavBadgeCounts>();
 builder.Services.AddSingleton<NavBadgeHub>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NavBadgeHub>());

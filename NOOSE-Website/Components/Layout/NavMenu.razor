@@ -10,6 +10,7 @@
 @inject NavigationManager Nav
 @inject ICurrentLocation Location
 @inject NavBadgeState Badges
+@inject LayoutSnapshotLoader Loader
 
 @if (_prefs.UsesClassicNav)
 {
@@ -629,7 +630,8 @@ else
         Badges.Changed += OnBadgesChanged;
         if (!string.IsNullOrEmpty(_agentId))
         {
-            _prefs = await NavPrefs.GetAsync(_agentId);
+            // layout already loaded
+            _prefs = Loader.TryJoin(_user, out var layout) ? (await layout).Prefs : await NavPrefs.GetAsync(_agentId);
         }
         foreach (var area in Enum.GetValues<NavArea>())
         {
