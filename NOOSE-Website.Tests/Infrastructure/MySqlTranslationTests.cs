@@ -1878,10 +1878,22 @@ public sealed class MySqlTranslationTests : IDisposable
     {
         var sql = AbductionService.ActiveForTarget(_db.AbductionCompromises, "Person", "p1").ToQueryString();
 
-        Assert.Contains("`Status`", sql, StringComparison.Ordinal);
-        Assert.Contains("`ZielTyp`", sql, StringComparison.Ordinal);
+        var where = WhereOf(sql);
+        Assert.Matches(@"`\w+`\.`Status` = ", where);
+        Assert.Matches(@"`\w+`\.`ZielTyp` = ", where);
         Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Compromises_without_status_filter_has_none_in_where()
+    {
+        var sql = _db.AbductionCompromises.Include(c => c.Abduction)
+            .Where(c => c.TargetType == "Person" && c.TargetId == "p1").ToQueryString();
+
+        Assert.DoesNotMatch(@"`\w+`\.`Status` = ", WhereOf(sql));
+    }
+
+    private static string WhereOf(string sql) => sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..];
 
     private static int Occurrences(string text, string needle)
     {
