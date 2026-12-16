@@ -7,7 +7,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Search;
 
-/// <summary>Rebuilds the search side-index in the same save, only when an indexed field changed.</summary>
+/// <summary>Rebuilds the search side-index in the same save, only when an indexed field changed; runs after the audit interceptor.</summary>
 public sealed class SearchIndexInterceptor : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -100,7 +100,7 @@ public sealed class SearchIndexInterceptor : SaveChangesInterceptor
     private static void RemoveByIds<T>(DbContext ctx, List<long> ids, Func<long, T> stub, Func<T, long> idOf)
         where T : class
     {
-        var tracked = ctx.ChangeTracker.Entries<T>().ToDictionary(e => idOf(e.Entity));
+        var tracked = ctx.ChangeTracker.Entries<T>().Where(e => e.State != EntityState.Added).ToDictionary(e => idOf(e.Entity));
         foreach (var id in ids)
         {
             if (tracked.TryGetValue(id, out var entry))

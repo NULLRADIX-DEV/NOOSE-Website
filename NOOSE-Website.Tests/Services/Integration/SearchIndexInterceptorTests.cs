@@ -282,4 +282,21 @@ public sealed class SearchIndexInterceptorTests : IDisposable
 
         Assert.Contains(Keys("p1"), k => k.Key == ColognePhonetic.Encode("Schmidt"));
     }
+
+    [Fact]
+    public async Task Retry_on_the_same_context_after_a_failed_save_keeps_working()
+    {
+        await SeedPersonAsync("p1", "Maier", p => p.CaseNumber = "FIB-P-DUP");
+        await using var db = New();
+        db.People.Add(Seed.Person("p2", "Other", p => p.CaseNumber = "FIB-P-DUP"));
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        db.People.Local.Single(p => p.Id == "p2").CaseNumber = "FIB-P-OK";
+        db.People.Single(p => p.Id == "p1").Name = "Schmidt";
+        await db.SaveChangesAsync();
+
+        Assert.Contains(Keys("p1"), k => k.Key == ColognePhonetic.Encode("Schmidt"));
+        Assert.DoesNotContain(Keys("p1"), k => k.Key == ColognePhonetic.Encode("Maier"));
+        Assert.NotEmpty(Keys("p2"));
+    }
 }

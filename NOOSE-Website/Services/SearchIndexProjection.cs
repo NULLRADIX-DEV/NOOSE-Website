@@ -26,7 +26,7 @@ public static class SearchIndexProjection
 {
     /// <summary>Index contribution for an entity, or null when the type is not search-indexed.</summary>
     /// <remarks>
-    /// Called for every tracked entry of every <c>SaveChangesAsync</c> in the app, so what goes in here is names
+    /// Called on every save for each added, removed or changed record of an indexed type, so what goes in here is names
     /// and identifiers only — never a longtext body. Stemming a document would write thousands of rows inside the
     /// user's transaction, which is why <c>SideIndexed</c> and <c>Heavy</c> are mutually exclusive in the catalog.
     /// </remarks>
@@ -55,8 +55,7 @@ public static class SearchIndexProjection
         Job j => Build(nameof(Job), j.Id, j.Id,
             new[] { j.Title }, new[] { j.Title, j.Description, j.CaseNumber }),
         // codename only: the real name is leadership-exclusive and this table carries no visibility gate.
-        // Note the cost — Identity writes the user row on every login, so this re-tokenises inside that transaction.
-        // It is two short fields; do not grow it.
+        // two short fields; do not grow it.
         Agent a => Build(nameof(Agent), a.Id, a.Id,
             new[] { a.Codename }, new[] { a.Codename, a.BadgeNumber }),
         // the paragraph is misremembered, not misspelled — the title is what needs the phonetic pass
@@ -102,10 +101,18 @@ public static class SearchIndexProjection
         [typeof(GlossaryTerm)] = Set(nameof(GlossaryTerm.Term), nameof(GlossaryTerm.Synonyms), nameof(GlossaryTerm.ShortDefinition)),
     };
 
-    /// <summary>Property names that feed <see cref="For"/> for a type, or null when the type is not indexed.</summary>
-    /// <remarks>Visibility is checked against the live table when a hit resolves, so it is no input here.</remarks>
+    /// <summary>Property names that feed <see cref="For"/> (never visibility), or null when the type is not indexed.</summary>
     public static IReadOnlySet<string>? IndexedFields(Type entityType)
-        => Fields.GetValueOrDefault(entityType);
+    {
+        for (var type = entityType; type is not null; type = type.BaseType)
+        {
+            if (Fields.TryGetValue(type, out var fields))
+            {
+                return fields;
+            }
+        }
+        return null;
+    }
 
     private static IReadOnlySet<string> Set(params string[] names) => new HashSet<string>(names, StringComparer.Ordinal);
 
