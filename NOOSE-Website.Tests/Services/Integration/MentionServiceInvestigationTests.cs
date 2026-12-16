@@ -301,6 +301,48 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         Assert.Equal(groups, factory.Created);
     }
 
+    [Theory]
+    [InlineData(MentionSource.Default, 3)]
+    [InlineData(MentionSource.InvestigationField, 2)]
+    [InlineData(MentionSource.Assistant, 2)]
+    public async Task Candidates_run_their_groups_at_once(MentionSource source, int groups)
+    {
+        SeedPickerExtras();
+        var factory = new OverlapFactory(_world.Ctx, groups);
+
+        var hits = await PickerService(factory).CandidatesAsync("Messer", W.Viewer("inv"), source, W.Inv);
+
+        Assert.True(factory.Overlapped);
+        var sequential = await PickerService().CandidatesAsync("Messer", W.Viewer("inv"), source, W.Inv);
+        Assert.Equal(Flat(sequential), Flat(hits));
+    }
+
+    /// <summary>Holds each creation until the expected number are in flight.</summary>
+    private sealed class OverlapFactory(SqliteTestContext ctx, int expected) : IDbContextFactory<AppDbContext>
+    {
+        private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly object _create = new();
+        private int _calls;
+
+        /// <summary>Whether all expected creations were in flight at once.</summary>
+        public bool Overlapped => _all.Task.IsCompletedSuccessfully;
+
+        public AppDbContext CreateDbContext() => ctx.NewContext();
+
+        public async Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _calls) >= expected)
+            {
+                _all.TrySetResult();
+            }
+            await _all.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            lock (_create)
+            {
+                return ctx.NewContext();
+            }
+        }
+    }
+
     // ---- FIBI ----
 
     [Fact]
