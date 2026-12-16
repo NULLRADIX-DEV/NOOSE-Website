@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Services.Images;
 
@@ -259,6 +260,54 @@ public sealed class ProtectedImageResultTests
 
         Assert.Equal($"\"{Name}\"", http.Response.Headers.ETag.ToString());
         Assert.Equal(3, http.Response.Body.Length);
+    }
+
+    [Fact]
+    public async Task Unreadable_variant_file_falls_back_to_the_original_with_a_warning()
+    {
+        var provider = new WarningProvider();
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging(b => b.AddProvider(provider)).BuildServiceProvider(),
+        };
+        http.Response.Body = new MemoryStream();
+        http.Request.QueryString = new QueryString("?w=128");
+        var variants = new FakeVariants(Path.GetTempPath());
+
+        var result = await ProtectedImageResult.CreateAsync(
+            http, new MemoryStream([1, 2, 3]), "image/png", Name, variants, "fraktionen", () => new MemoryStream(), CancellationToken.None);
+        await result.ExecuteAsync(http);
+
+        Assert.Equal(200, http.Response.StatusCode);
+        Assert.Equal($"\"{Name}\"", http.Response.Headers.ETag.ToString());
+        Assert.Equal(3, http.Response.Body.Length);
+        Assert.Equal(1, provider.Warnings);
+    }
+
+    private sealed class WarningProvider : ILoggerProvider
+    {
+        public int Warnings;
+
+        public ILogger CreateLogger(string categoryName) => new Sink(this);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Sink(WarningProvider owner) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (logLevel == LogLevel.Warning)
+                {
+                    Interlocked.Increment(ref owner.Warnings);
+                }
+            }
+        }
     }
 
     [Fact]

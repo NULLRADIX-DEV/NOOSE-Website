@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SkiaSharp;
 
 namespace NOOSE_Website.Services.Images;
@@ -8,13 +9,15 @@ public sealed class ImageVariantService : IImageVariantService
     private const long MaxPixels = 40_000_000;
     private const int Quality = 80;
     private const int LockStripes = 128;
+    private const int MaxRemembered = 20_000;
 
     private static readonly string[] ResizableTypes = ["image/jpeg", "image/png", "image/webp"];
 
     private readonly string _basePath;
     private readonly ILogger<ImageVariantService> _logger;
     private readonly SemaphoreSlim[] _locks = Enumerable.Range(0, LockStripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
-    private readonly SemaphoreSlim _encodeSlots = new(4, 4);
+    private readonly ConcurrentDictionary<string, byte> _unavailable = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _encodeSlots = new(2, 2);
 
     public ImageVariantService(string basePath, ILogger<ImageVariantService> logger)
     {
@@ -38,6 +41,11 @@ public sealed class ImageVariantService : IImageVariantService
         }
 
         var target = TargetPath(kind, width, fileNameSaved);
+        if (_unavailable.ContainsKey(target))
+        {
+            return null;
+        }
+
         if (File.Exists(target))
         {
             return new ImageVariant(target, "image/webp");
@@ -50,6 +58,11 @@ public sealed class ImageVariantService : IImageVariantService
             if (File.Exists(target))
             {
                 return new ImageVariant(target, "image/webp");
+            }
+
+            if (_unavailable.ContainsKey(target))
+            {
+                return null;
             }
 
             await _encodeSlots.WaitAsync(cancellationToken);
@@ -76,6 +89,11 @@ public sealed class ImageVariantService : IImageVariantService
             return;
         }
 
+        foreach (var width in new[] { ImageVariants.Thumb, ImageVariants.Medium })
+        {
+            _unavailable.TryRemove(TargetPath(kind, width, fileNameSaved), out _);
+        }
+
         var kindPath = Path.Combine(_basePath, kind);
         if (!Directory.Exists(kindPath))
         {
@@ -98,68 +116,97 @@ public sealed class ImageVariantService : IImageVariantService
 
     private ImageVariant? Create(string target, string fileNameSaved, Func<Stream> openOriginal, int width)
     {
+        Stream source;
         try
         {
-            using var source = openOriginal();
-            using var codec = SKCodec.Create(source);
-            if (codec is null)
-            {
-                _logger.LogWarning("Preview skipped, image not readable: {File}", fileNameSaved);
-                return null;
-            }
-
-            var info = codec.Info;
-            if ((long)info.Width * info.Height > MaxPixels)
-            {
-                _logger.LogWarning("Preview skipped, image too large: {File}", fileNameSaved);
-                return null;
-            }
-
-            var origin = codec.EncodedOrigin;
-            var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
-                or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-            var shownWidth = swapped ? info.Height : info.Width;
-            var shownHeight = swapped ? info.Width : info.Height;
-            if (shownWidth <= width)
-            {
-                return null;
-            }
-
-            var targetHeight = Math.Max(1, (int)Math.Round(shownHeight * (double)width / shownWidth));
-            var rawSize = swapped ? new SKSizeI(targetHeight, width) : new SKSizeI(width, targetHeight);
-
-            using var decoded = SKBitmap.Decode(codec, new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
-            if (decoded is null)
-            {
-                _logger.LogWarning("Preview skipped, image not decodable: {File}", fileNameSaved);
-                return null;
-            }
-
-            var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
-            using var small = decoded.Resize(new SKImageInfo(rawSize.Width, rawSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul), sampling);
-            if (small is null)
-            {
-                _logger.LogWarning("Preview skipped, resize failed: {File}", fileNameSaved);
-                return null;
-            }
-
-            using var upright = Orient(small, origin);
-            using var image = SKImage.FromBitmap(upright);
-            using var data = image.Encode(SKEncodedImageFormat.Webp, Quality);
-            if (data is null)
-            {
-                _logger.LogWarning("Preview skipped, encode failed: {File}", fileNameSaved);
-                return null;
-            }
-
-            Save(target, data);
-            return new ImageVariant(target, "image/webp");
+            source = openOriginal();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Preview skipped, creation failed: {File}", fileNameSaved);
+            _logger.LogWarning(ex, "Preview skipped, original not readable: {File}", fileNameSaved);
             return null;
         }
+
+        using (source)
+        {
+            try
+            {
+                return Build(target, fileNameSaved, source, width);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Preview skipped, creation failed: {File}", fileNameSaved);
+                return ex is IOException ? null : Refuse(target);
+            }
+        }
+    }
+
+    private ImageVariant? Build(string target, string fileNameSaved, Stream source, int width)
+    {
+        using var codec = SKCodec.Create(source);
+        if (codec is null)
+        {
+            _logger.LogWarning("Preview skipped, image not readable: {File}", fileNameSaved);
+            return Refuse(target);
+        }
+
+        var info = codec.Info;
+        if ((long)info.Width * info.Height > MaxPixels)
+        {
+            _logger.LogWarning("Preview skipped, image too large: {File}", fileNameSaved);
+            return Refuse(target);
+        }
+
+        var origin = codec.EncodedOrigin;
+        var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var shownWidth = swapped ? info.Height : info.Width;
+        var shownHeight = swapped ? info.Width : info.Height;
+        if (shownWidth <= width)
+        {
+            return Refuse(target);
+        }
+
+        var targetHeight = Math.Max(1, (int)Math.Round(shownHeight * (double)width / shownWidth));
+        var rawSize = swapped ? new SKSizeI(targetHeight, width) : new SKSizeI(width, targetHeight);
+
+        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        if (decoded is null)
+        {
+            _logger.LogWarning("Preview skipped, image not decodable: {File}", fileNameSaved);
+            return Refuse(target);
+        }
+
+        var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+        using var small = decoded.Resize(new SKImageInfo(rawSize.Width, rawSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul), sampling);
+        if (small is null)
+        {
+            _logger.LogWarning("Preview skipped, resize failed: {File}", fileNameSaved);
+            return Refuse(target);
+        }
+
+        using var upright = Orient(small, origin);
+        using var image = SKImage.FromBitmap(upright);
+        using var data = image.Encode(SKEncodedImageFormat.Webp, Quality);
+        if (data is null)
+        {
+            _logger.LogWarning("Preview skipped, encode failed: {File}", fileNameSaved);
+            return Refuse(target);
+        }
+
+        Save(target, data);
+        return new ImageVariant(target, "image/webp");
+    }
+
+    private ImageVariant? Refuse(string target)
+    {
+        if (_unavailable.Count >= MaxRemembered)
+        {
+            _unavailable.Clear();
+        }
+
+        _unavailable[target] = 0;
+        return null;
     }
 
     private static void Save(string target, SKData data)

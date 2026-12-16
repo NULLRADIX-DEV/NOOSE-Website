@@ -32,6 +32,13 @@
     </PropertyGroup>
     <WriteLinesToFile File="$(BuildNumberFile)" Lines="$(_NextBuildNumber)" Overwrite="true" />
   </Target>
+  <Target Name="TrimPublishRuntimes" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_TrimmedRuntimeFile Include="@(ResolvedFileToPublish)"
+                           Condition="$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And ((!$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/linux-x64/'))) Or $([System.String]::new('%(RelativePath)').EndsWith('.pdb')))" />
+      <ResolvedFileToPublish Remove="@(_TrimmedRuntimeFile)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <Content Remove="appsettings.json" />
   </ItemGroup>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Services.Images;
 using SkiaSharp;
@@ -185,6 +186,70 @@ public sealed class ImageVariantServiceTests : IDisposable
     {
         Service().DeleteVariants("fraktionen", "none.png");
         Service().DeleteVariants("../x", "none.png");
+    }
+
+    private sealed class CountingLogger : ILogger<ImageVariantService>
+    {
+        public int Warnings;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Interlocked.Increment(ref Warnings);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("corrupt")]
+    [InlineData("small")]
+    [InlineData("huge")]
+    public async Task Refused_image_is_remembered_and_logged_once(string kind)
+    {
+        var bytes = kind switch
+        {
+            "corrupt" => new byte[2048],
+            "small" => Image(100, 80),
+            _ => Image(8000, 5200),
+        };
+        var original = new Opens(bytes);
+        var logger = new CountingLogger();
+        var service = new ImageVariantService(_root, logger);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Null(await service.GetAsync("fahndung", "x.png", original.Open, "image/png", 128));
+        }
+
+        Assert.Equal(1, original.Count);
+        Assert.True(logger.Warnings <= 1);
+        Assert.Equal(kind == "small" ? 0 : 1, logger.Warnings);
+
+        service.DeleteVariants("fahndung", "x.png");
+        await service.GetAsync("fahndung", "x.png", original.Open, "image/png", 128);
+        Assert.Equal(2, original.Count);
+    }
+
+    [Fact]
+    public async Task Unreadable_original_is_not_remembered()
+    {
+        var calls = 0;
+        Stream Gone()
+        {
+            calls++;
+            throw new FileNotFoundException();
+        }
+
+        var service = Service();
+        await service.GetAsync("fahndung", "y.png", Gone, "image/png", 128);
+        await service.GetAsync("fahndung", "y.png", Gone, "image/png", 128);
+
+        Assert.Equal(2, calls);
     }
 
     [Fact]

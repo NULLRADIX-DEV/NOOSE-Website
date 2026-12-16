@@ -36,9 +36,10 @@ public static class ProtectedImageResult
                 return Create(http, stream, variant.ContentType, fileNameSaved, width);
             }
         }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // preview vanished
+            http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(nameof(ProtectedImageResult))
+                .LogWarning(ex, "Preview not readable, serving the original: {File}", fileNameSaved);
         }
         catch
         {
