@@ -436,6 +436,7 @@ builder.Services.AddScoped<IRouteAccessService, RouteAccessService>();
 // one per circuit
 builder.Services.AddScoped<PrefetchCache>();
 builder.Services.AddScoped<IPrefetcher, ListFirstPagePrefetcher>();
+builder.Services.AddScoped<IPrefetcher, RecordHeadPrefetcher>();
 builder.Services.AddScoped<IAgentHandoverService, AgentHandoverService>();
 builder.Services.AddScoped<IRecordKeeperService, RecordKeeperService>();
 builder.Services.AddScoped<ISupervisionSheetService, SupervisionSheetService>();

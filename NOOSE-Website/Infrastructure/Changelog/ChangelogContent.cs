@@ -1033,7 +1033,7 @@ public static class ChangelogContent
                 + "nichts mehr nachladen.", "Allgemein"),
             Besser("3.2.02-dateien-cache", "Nach einem Update lädt der Browser jede Datei nur einmal und fragt danach "
                 + "nicht mehr nach.", "Allgemein"),
-            Besser("3.2.03-vorladen", "Listen beginnen zu laden, sobald du mit der Maus darüber fährst.", "Akten"),
+            Besser("3.2.03-vorladen", "Listen und Akten beginnen zu laden, sobald du mit der Maus darüber fährst.", "Akten"),
             Besser("3.2.04-dashboard-stueckweise", "Das Dashboard zeigt seine Zahlen, sobald sie da sind, statt auf "
                 + "alles zu warten.", "Statistik"),
             Besser("3.2.05-suche-erwaehnungen-schneller", "Suche und Erwähnungen antworten schneller.", "Bedienung"),

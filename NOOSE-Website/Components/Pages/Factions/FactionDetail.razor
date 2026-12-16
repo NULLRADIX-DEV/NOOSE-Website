@@ -1,8 +1,10 @@
 @page "/fraktionen/{Id}"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject IFactionService FactionService
 @inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
@@ -459,7 +461,9 @@ else
         var run = _run = _phases.Begin();
         var id = Id;
         var scope = ViewerScope.From(_user);
-        var opened = OpenService.OpenAsync(nameof(Faction), id, scope, c => FactionService.GetHeadAsync(id, scope, c), run);
+        var opened = OpenService.OpenAsync(nameof(Faction), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Faction), id), scope,
+            c2 => FactionService.GetHeadAsync(id, scope, c2), c), run);
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Faction), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);

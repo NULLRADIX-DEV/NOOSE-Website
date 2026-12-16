@@ -96,6 +96,18 @@ public sealed class RecordPageScanTests
 
     [Theory]
     [MemberData(nameof(Pages))]
+    public void Record_page_takes_its_head_through_the_prefetch_cache(string page)
+    {
+        var text = Page(page);
+        var type = Regex.Match(text, @"OpenAsync\(nameof\((\w+)\)").Groups[1].Value;
+
+        Assert.NotEmpty(type);
+        Assert.Contains($"RecordHeadPrefetcher.KeyFor(nameof({type}), id)", text, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(text, Regex.Escape("TakeOrLoadAsync(")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
     public void Guard_check_fails_without_the_load_guard(string page)
     {
         const string guarded = "!RendererInfo.IsInteractive || _loadedId == Id";

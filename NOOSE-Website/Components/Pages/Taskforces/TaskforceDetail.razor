@@ -1,8 +1,10 @@
 @page "/taskforces/{Id}"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject ITaskforceService TaskforceService
 @inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
@@ -346,7 +348,9 @@ else
         var run = _run = _phases.Begin();
         var id = Id;
         var scope = ViewerScope.From(_user);
-        var opened = OpenService.OpenAsync(nameof(Taskforce), id, scope, c => TaskforceService.GetHeadAsync(id, scope, c), run);
+        var opened = OpenService.OpenAsync(nameof(Taskforce), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Taskforce), id), scope,
+            c2 => TaskforceService.GetHeadAsync(id, scope, c2), c), run);
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Taskforce), id, _user, run);
         try

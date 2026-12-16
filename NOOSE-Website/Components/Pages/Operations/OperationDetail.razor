@@ -1,8 +1,10 @@
 @page "/operationen/{Id}"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject IOperationService OperationService
 @inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
@@ -356,7 +358,9 @@ else
         var run = _run = _phases.Begin();
         var id = Id;
         var scope = ViewerScope.From(_user);
-        var opened = OpenService.OpenAsync(nameof(Operation), id, scope, c => OperationService.GetHeadAsync(id, scope, c), run);
+        var opened = OpenService.OpenAsync(nameof(Operation), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Operation), id), scope,
+            c2 => OperationService.GetHeadAsync(id, scope, c2), c), run);
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Operation), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
