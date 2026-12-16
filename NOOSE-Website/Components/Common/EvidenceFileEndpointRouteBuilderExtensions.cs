@@ -18,6 +18,7 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
             [FromServices] IEvidenceService evidence,
             [FromServices] IEvidenceImageStorageService storage,
             [FromServices] IAccessLogService access,
+            HttpContext http,
             CancellationToken cancellationToken) =>
         {
             var item = await evidence.GetItemAsync(itemId, cancellationToken);
@@ -38,7 +39,7 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(EvidenceItem), itemId, cancellationToken);
 
-            return Results.File(stream, item.ImageContentType ?? "application/octet-stream", enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, item.ImageContentType ?? "application/octet-stream", item.ImageFileName);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

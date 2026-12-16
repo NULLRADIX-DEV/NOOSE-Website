@@ -40,7 +40,7 @@ public static class PartiesFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(PartyPhoto), photoId, cancellationToken);
 
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

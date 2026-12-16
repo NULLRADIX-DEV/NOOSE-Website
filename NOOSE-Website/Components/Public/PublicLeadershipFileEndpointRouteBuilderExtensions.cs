@@ -20,6 +20,7 @@ public static class PublicLeadershipFileEndpointRouteBuilderExtensions
             string fileName,
             [FromServices] IPublicLeadershipService leadership,
             [FromServices] IPublicLeadershipPhotoStorageService storage,
+            HttpContext http,
             CancellationToken cancellationToken) =>
         {
             // one answer for every miss — unknown, no longer on a card, module off, kill switch, missing file
@@ -40,7 +41,7 @@ public static class PublicLeadershipFileEndpointRouteBuilderExtensions
             }
 
             // no access log: an anonymous visitor is nobody, and the row would flood the log with actor-less entries
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
         })
         .AllowAnonymous();
 

@@ -38,7 +38,7 @@ public static class InvestigationFileEndpointRouteBuilderExtensions
             }
 
             await access.LogViewAsync(nameof(InvestigationEvidencePhoto), photoId, cancellationToken);
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

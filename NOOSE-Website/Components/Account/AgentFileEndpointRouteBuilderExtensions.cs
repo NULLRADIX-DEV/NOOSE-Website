@@ -37,7 +37,7 @@ public static class AgentFileEndpointRouteBuilderExtensions
                 return Results.NotFound();
             }
 
-            return Results.File(stream, contentType);
+            return ProtectedImageResult.Create(http, stream, contentType, fileName);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

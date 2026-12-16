@@ -25,6 +25,7 @@ public static class PublicWantedFileEndpointRouteBuilderExtensions
             string caseNumber,
             [FromServices] IPublicWantedService wanted,
             [FromServices] IPublicWantedPhotoStorageService storage,
+            HttpContext http,
             CancellationToken cancellationToken) =>
         {
             // one answer for every miss — unknown, draft, retracted, captured, module off, kill switch, classified
@@ -46,7 +47,7 @@ public static class PublicWantedFileEndpointRouteBuilderExtensions
             }
 
             // no access log: an anonymous visitor is nobody, and the row would flood the log with actor-less entries
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
         })
         .AllowAnonymous();
 

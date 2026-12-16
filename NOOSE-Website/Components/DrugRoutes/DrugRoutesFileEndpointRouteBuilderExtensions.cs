@@ -40,7 +40,7 @@ public static class DrugRoutesFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(DrugRoutePhoto), photoId, cancellationToken);
 
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 
