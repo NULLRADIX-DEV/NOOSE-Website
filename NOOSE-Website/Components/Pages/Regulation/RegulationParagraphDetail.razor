@@ -181,6 +181,7 @@ else
     private RegulationParagraphView? _detail;
     private string? _loadedId;
     private int? _loadedVersion;
+    private bool _opening;
     private RecordPhases _phases = default!;
     // quota panel reloads with every load of the page
     private int _revision;
@@ -221,10 +222,11 @@ else
             _detail = null;
             await FirstLoadAsync();
         }
-        else
+        else if (!_opening)
         {
             await LoadAsync();
         }
+        // else the first open is running: cancelling it could drop the log row, so it picks up the new version itself
     }
 
     // logs the view
@@ -233,6 +235,7 @@ else
         var id = Id;
         var version = Version;
         var run = _phases.Begin();
+        _opening = true;
         RecordOpenResult<RegulationParagraphView> opened;
         try
         {
@@ -243,10 +246,22 @@ else
         {
             return;
         }
-        if (!run.IsCancellationRequested)
+        catch
         {
-            Apply(opened.Head);
+            _opening = false;
+            throw;
         }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _opening = false;
+        if (opened.Head is not null && Version != version)
+        {
+            await LoadAsync();
+            return;
+        }
+        Apply(opened.Head);
     }
 
     private async Task LoadAsync()

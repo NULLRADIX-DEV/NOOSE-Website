@@ -178,4 +178,16 @@ public sealed class RecordFixWaveScanTests
         Assert.Matches(@"Task\.WhenAll\(head, link\)", load);
         Assert.True(load.IndexOf("_foodRequest = display is null ? null : food;", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Regulation_version_change_never_cancels_the_opening_run()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
+        var parameters = Method(text, "protected override async Task OnParametersSetAsync()");
+        var first = Method(text, "private async Task FirstLoadAsync()");
+
+        Assert.Matches(@"else if \(!_opening\)\s*\{\s*await LoadAsync\(\);", parameters);
+        Assert.True(first.IndexOf("_opening = true;", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
+        Assert.Matches(@"_opening = false;\s*if \(opened\.Head is not null && Version != version\)\s*\{\s*await LoadAsync\(\);", first);
+    }
 }
