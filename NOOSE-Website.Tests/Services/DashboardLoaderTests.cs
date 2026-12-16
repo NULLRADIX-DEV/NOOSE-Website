@@ -221,10 +221,10 @@ public sealed class DashboardLoaderTests
 
         await UntilAsync(() => rig.Dashboard.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IDashboardService.GetPersonalRequestCountsAsync)));
         await rig.Dashboard.Received(1).GetPersonalRequestCountsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
-        await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
-            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
-        await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
-            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
+        await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(),
+            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null), Arg.Any<CancellationToken>());
+        await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<bool>(), Arg.Any<string?>(),
+            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null), Arg.Any<CancellationToken>());
     }
 
     [Fact]

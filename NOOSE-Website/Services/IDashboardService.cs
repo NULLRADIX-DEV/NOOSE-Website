@@ -6,8 +6,8 @@ namespace NOOSE_Website.Services;
 public interface IDashboardService
 {
     /// <summary>Metrics for the four tiles; pass the viewer's counts to share one load with the distributions.</summary>
-    Task<DashboardMetrics> GetMetricsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default,
-        Task<PersonalRequestCounts>? requestCounts = null);
+    Task<DashboardMetrics> GetMetricsAsync(bool isLeadership, string? meId, Task<PersonalRequestCounts>? requestCounts = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>The viewer's own open taskforce requests and promotions, never cached.</summary>
     Task<PersonalRequestCounts> GetPersonalRequestCountsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default);
@@ -22,6 +22,6 @@ public interface IDashboardService
     Task<List<DashboardFactionHazard>> GetPeopleByHazardAsync(bool isLeadership, CancellationToken cancellationToken = default);
 
     /// <summary>Four distribution charts for the dashboard.</summary>
-    Task<DashboardDistributions> GetDistributionsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default,
-        Task<PersonalRequestCounts>? requestCounts = null);
+    Task<DashboardDistributions> GetDistributionsAsync(bool isLeadership, string? meId, Task<PersonalRequestCounts>? requestCounts = null,
+        CancellationToken cancellationToken = default);
 }

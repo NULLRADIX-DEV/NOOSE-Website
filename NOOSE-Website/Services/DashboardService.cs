@@ -29,8 +29,8 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
         IReadOnlyList<DistributionSegment> MeasureOutcomes, IReadOnlyList<DistributionSegment> FactionsByHazard,
         int Upgrades, int Registrations, int NameChanges);
 
-    public async Task<DashboardMetrics> GetMetricsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default,
-        Task<PersonalRequestCounts>? requestCounts = null)
+    public async Task<DashboardMetrics> GetMetricsAsync(bool isLeadership, string? meId, Task<PersonalRequestCounts>? requestCounts = null,
+        CancellationToken cancellationToken = default)
     {
         var shared = cache.GetOrAddAsync("dashboard.metrics", new DashboardAudience(isLeadership),
             ct => LoadSharedMetricsAsync(isLeadership, ct), cancellationToken);
@@ -381,8 +381,8 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             ? null
             : await db.Users.AsNoTracking().FirstOrDefaultAsync(a => a.Id == meId, cancellationToken));
 
-    public async Task<DashboardDistributions> GetDistributionsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken = default,
-        Task<PersonalRequestCounts>? requestCounts = null)
+    public async Task<DashboardDistributions> GetDistributionsAsync(bool isLeadership, string? meId, Task<PersonalRequestCounts>? requestCounts = null,
+        CancellationToken cancellationToken = default)
     {
         var shared = cache.GetOrAddAsync("dashboard.distributions", new DashboardAudience(isLeadership),
             ct => LoadSharedDistributionsAsync(isLeadership, ct), cancellationToken);

@@ -131,14 +131,14 @@ public sealed class DashboardLoader(
         {
             // page gate
             var share = authorization.AuthorizeAsync(user, Policies.HighestClassificationPage);
-            var figures = dashboard.GetMetricsAsync(isLeadership, meId, ct, personal);
+            var figures = dashboard.GetMetricsAsync(isLeadership, meId, personal, ct);
             await Settle(share, figures);
             ct.ThrowIfCancellationRequested();
             snapshot.MayShares = (await share).Succeeded;
             snapshot.Metrics = await figures;
         }, ct);
         var distributions = Run(snapshot, DashboardSection.Distributions,
-            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(isLeadership, meId, ct, personal), ct);
+            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(isLeadership, meId, personal, ct), ct);
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,

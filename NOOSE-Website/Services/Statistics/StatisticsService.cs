@@ -21,7 +21,7 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
         var now = DateTime.UtcNow;
 
         // reuse dashboard metrics
-        var metrics = await dashboard.GetMetricsAsync(isLeadership, meId, cancellationToken);
+        var metrics = await dashboard.GetMetricsAsync(isLeadership, meId, cancellationToken: cancellationToken);
 
         // 1) by classification
         var personClassification = (await db.People.OnlyActive()

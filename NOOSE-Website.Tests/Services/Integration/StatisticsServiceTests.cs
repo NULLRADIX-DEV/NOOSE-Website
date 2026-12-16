@@ -22,7 +22,7 @@ public sealed class StatisticsServiceTests
         SqliteTestContext ctx, DashboardMetrics? metrics = null)
     {
         var dashboard = Substitute.For<IDashboardService>();
-        dashboard.GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        dashboard.GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), cancellationToken: Arg.Any<CancellationToken>())
             .Returns(metrics ?? new DashboardMetrics(0, 0, 0, 0, 0, 0, 0));
         return (new StatisticsService(ctx.Factory, dashboard), dashboard);
     }
@@ -43,7 +43,7 @@ public sealed class StatisticsServiceTests
         var report = await svc.GetReportAsync(isLeadership: true, meId: "me-1");
 
         Assert.Equal(metrics, report.Metrics);
-        await dashboard.Received(1).GetMetricsAsync(true, "me-1", Arg.Any<CancellationToken>());
+        await dashboard.Received(1).GetMetricsAsync(true, "me-1", cancellationToken: Arg.Any<CancellationToken>());
     }
 
     // ---------- People by classification ----------
