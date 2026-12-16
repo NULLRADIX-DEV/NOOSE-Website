@@ -29,6 +29,10 @@ public class HinweisNachricht : IAuditable, ISoftDelete
     [Column("VonBuerger")]
     public bool AuthorIsCitizen { get; set; }
 
+    /// <summary>True for sanitized rich text from the desk; plain text otherwise.</summary>
+    [Column("IstHtml")]
+    public bool IsHtml { get; set; }
+
     /// <summary>Internal thread only; a citizen-facing row leaves this null and reads as "FIB" outside.</summary>
     [Column("AutorAgentId")]
     public string? AuthorAgentId { get; set; }

@@ -1025,6 +1025,8 @@ public static class ChangelogContent
                 "Bedienung"),
             Besser("3.1.86-allein-mit-text", "Knöpfe, die allein in ihrer Zeile stehen, wie Zur Kenntnis bei den "
                 + "Abmeldungen, zeigen wieder Symbol und Beschriftung.", "Bedienung"),
+            Besser("3.1.87-buergerantwort-formatiert", "Antworten an Bürger und Hinweisgeber schreibst du in einem "
+                + "größeren Feld und kannst sie formatieren, etwa fett, mit Listen oder Links.", "Tickets"),
         ]),
     ];
 }

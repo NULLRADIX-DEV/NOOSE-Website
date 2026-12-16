@@ -61,7 +61,7 @@ public sealed class TicketConversionService(
             .Where(m => m.TicketId == ticketId && m.Audience == audience)
             .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
             .Take(MaxLines)
-            .Select(m => new { m.Text, m.AuthorIsCitizen, m.CreatedAt })
+            .Select(m => new { m.Text, m.AuthorIsCitizen, m.CreatedAt, m.IsHtml })
             .ToListAsync(cancellationToken);
         lines.Reverse();
 
@@ -73,7 +73,7 @@ public sealed class TicketConversionService(
             // the role, never a name: an agency line carries no agent, and the citizen is named by the ticket alone
             body.AppendLine($"{(line.AuthorIsCitizen ? "Bürger" : "Behörde")}, "
                 + $"{line.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}:");
-            body.AppendLine(Clip(line.Text));
+            body.AppendLine(Clip(CitizenMessageFormat.ToPlain(line.Text, line.IsHtml)));
             body.AppendLine();
         }
 

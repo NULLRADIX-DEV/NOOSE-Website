@@ -12146,6 +12146,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
+                    b.Property<bool>("IsHtml")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstHtml");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("GeaendertAm");
@@ -13345,6 +13349,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
+
+                    b.Property<bool>("IsHtml")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstHtml");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")

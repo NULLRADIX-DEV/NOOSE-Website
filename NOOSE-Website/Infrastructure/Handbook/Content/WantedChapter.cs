@@ -186,6 +186,11 @@ internal static class WantedChapter
                 abschließen bleibt bei der Führung.</p>
                 <p>Bist du an einem Ticket beteiligt, findest du es unter <em>Meine Tickets</em> im Menü hinter
                 deinem Namen oben rechts - auch ohne Führungsrang.</p>
+                <p>Die <em>Antwort an den Bürger</em> schreibst du in einem Textfeld mit Formatierung: fett,
+                kursiv, Listen und Links kommen beim Bürger genau so an. Eine <em>Vorlage</em> oder der
+                <em>FIBI-Entwurf</em> füllt das Feld, gesendet wird erst mit deinem Klick. Bilder hängst du
+                darunter als Anhang an, im Text selbst nimmt das Feld keine. Dieselbe Formatierung hat die
+                Nachricht an einen Hinweisgeber.</p>
                 """,
                 NavKey: "tickets"),
 

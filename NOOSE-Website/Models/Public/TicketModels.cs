@@ -37,7 +37,7 @@ public record CitizenTicketDetail(
 /// </remarks>
 /// <param name="AttachmentName">The sender's own file name; the download is addressed by position, never by row id.</param>
 public record CitizenTicketMessage(DateTime CreatedAt, string Text, bool FromCitizen, DateTime? EditedAt,
-    bool HasAttachment, string? AttachmentName);
+    bool HasAttachment, string? AttachmentName, bool IsHtml = false);
 
 // ---- inward: the desk's view ----
 
@@ -102,7 +102,8 @@ public record TicketMessageRow(
     DateTime? EditedAt,
     bool Mine,
     bool HasAttachment,
-    string? AttachmentName);
+    string? AttachmentName,
+    bool IsHtml = false);
 
 /// <summary>A file arriving with one ticket message; the stream is read once and never kept.</summary>
 public sealed record TicketAttachmentUpload(Stream Content, string ContentType, string? OriginalName, long Size);
