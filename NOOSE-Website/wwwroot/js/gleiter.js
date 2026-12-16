@@ -114,8 +114,8 @@
             var from = null;
             if (state.gliding) {
                 from = offsetIn(container, pill.getBoundingClientRect(), container.getBoundingClientRect());
-            } else if (last && last.el.isConnected) {
-                from = measure(last.el);
+            } else if (last) {
+                from = last.el.isConnected ? measure(last.el) : last.pos;
             }
             state.last = { el: current, pos: position };
             if (from && !same(from, position)) {

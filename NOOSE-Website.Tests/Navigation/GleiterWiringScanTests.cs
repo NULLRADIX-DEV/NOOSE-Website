@@ -40,6 +40,16 @@ public sealed class GleiterWiringScanTests
     }
 
     [Fact]
+    public void Sync_falls_back_to_the_kept_position_when_the_old_element_is_gone()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "gleiter.js"));
+        var sync = Regex.Match(script, @"function sync\(\) \{(?<body>.*?)\n        \}", RegexOptions.Singleline);
+
+        Assert.True(sync.Success, "sync() fehlt");
+        Assert.Contains("from = last.el.isConnected ? measure(last.el) : last.pos;", sync.Groups["body"].Value);
+    }
+
+    [Fact]
     public void Glide_writes_the_end_state_on_a_later_frame_without_a_forced_reflow()
     {
         var script = Read(Path.Combine("wwwroot", "js", "gleiter.js"));

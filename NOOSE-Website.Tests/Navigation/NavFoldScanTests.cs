@@ -79,7 +79,10 @@ public sealed class NavFoldScanTests
     public void Unexpected_settle_failures_reach_the_circuit()
     {
         var razor = Razor();
-        var body = razor[razor.IndexOf("private async Task SettleAfterAsync", StringComparison.Ordinal)..];
+        var start = razor.IndexOf("private async Task SettleAfterAsync", StringComparison.Ordinal);
+        Assert.True(start >= 0, "SettleAfterAsync fehlt");
+        var end = Regex.Match(razor[(start + 1)..], @"\n    (private|public|protected|internal) ").Index;
+        var body = end > 0 ? razor.Substring(start, end) : razor[start..];
 
         Assert.Contains("catch (OperationCanceledException)", body, StringComparison.Ordinal);
         Assert.Contains("catch (ObjectDisposedException)", body, StringComparison.Ordinal);

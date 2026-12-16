@@ -32,6 +32,7 @@ public sealed class MotionCssScanTests
     private static readonly Waiver[] DurationWaivers =
     [
         new("ReconnectModal.razor.css", "", "display 0.5s allow-discrete", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "", "overlay 0.5s allow-discrete", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeOutOpacity 0.5s", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-slideUp 1.5s", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
@@ -39,6 +40,13 @@ public sealed class MotionCssScanTests
         new("BarChartRace.razor", "", "transform .8s ease", "Chart race"),
         new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
+
+    private static readonly Waiver[] LonghandWaivers =
+    [
+        new("ReconnectModal.razor.css", "", "animation-delay: -0.5s", "Reconnect dialog"),
+    ];
+
+    private static readonly string[] CssWideKeywords = ["inherit", "initial", "unset", "revert", "revert-layer"];
 
     private static readonly (string File, string Name, string Reason)[] KeyframeWaivers =
     [
@@ -156,25 +164,33 @@ public sealed class MotionCssScanTests
 
     private static bool InRange(double ms) => ms >= MinMs && ms <= MaxMs;
 
-    /// <summary>The visibility step: 0s duration, delayed by a token in range (ruling R1).</summary>
+    /// <summary>The visibility step is 0s, then a --noose-dauer token as delay, per R1.</summary>
     private static bool IsVisibilityStep(Item item, List<double> times)
-        => item.Kind == "transition" && item.Tokens[0] == "visibility" && times.Count == 2 && times[0] == 0 && InRange(times[1]);
+        => item.Kind == "transition" && item.Tokens[0] == "visibility" && times.Count == 2 && times[0] == 0 && InRange(times[1])
+           && item.Tokens.Count(t => t.StartsWith("var(--noose-dauer", StringComparison.Ordinal)) == 1;
+
+    private static bool NoTimeAllowed(Item item)
+        => item.Tokens.Count == 1 && (item.Tokens[0] == "none" || CssWideKeywords.Contains(item.Tokens[0]));
 
     /// <summary>The first problem of a part's time values, or null.</summary>
     private static string? TimeProblem(Item item, Dictionary<string, double> tokens)
     {
         var (times, error) = Times(item, tokens);
         if (error is not null) return error;
-        if (times.Count == 0 || IsVisibilityStep(item, times)) return null;
+        if (IsVisibilityStep(item, times)) return null;
+        if (times.Count == 0)
+            return item.File.EndsWith(".razor", StringComparison.Ordinal) && !NoTimeAllowed(item) ? "keine Zeitangabe" : null;
         if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
         return InRange(times[0]) ? null : $"{times[0]} ms";
     }
 
     private static bool Waived(Item item, string property)
-        => PropertyWaivers.Any(w => w.File == item.File && w.Property == property && item.Declaration.Contains(w.Snippet, StringComparison.Ordinal));
+        => PropertyWaivers.Any(w => w.File == item.File && w.Property == property && Part(item).Contains(w.Snippet, StringComparison.Ordinal));
+
+    private static string Part(Item item) => string.Join(" ", item.Tokens);
 
     private static bool DurationWaived(Item item)
-        => DurationWaivers.Any(w => w.File == item.File && item.Declaration.Contains(w.Snippet, StringComparison.Ordinal));
+        => DurationWaivers.Any(w => w.File == item.File && Part(item).Contains(w.Snippet, StringComparison.Ordinal));
 
     private static string Describe(Item item) => $"{item.File}: {item.Kind}: {item.Declaration}";
 
@@ -189,6 +205,8 @@ public sealed class MotionCssScanTests
         Assert.Equal(["TestQuestionnaire.razor"], offenders);
     }
 
+    private const string MarkupPattern = @"</[A-Za-z]|^\s*@(code|page|inject)\b";
+
     [Fact]
     public void Razor_comment_stripping_never_removes_markup()
     {
@@ -197,10 +215,10 @@ public sealed class MotionCssScanTests
             {
                 var raw = File.ReadAllText(p);
                 var rest = StripComments(p, raw);
-                return Regex.Matches(raw, @"</[A-Za-z]|^\s*@(code|page|inject)\b", RegexOptions.Multiline)
+                return Regex.Matches(raw, MarkupPattern, RegexOptions.Multiline)
                     .Select(m => m.Value.Trim())
                     .GroupBy(v => v)
-                    .Where(g => Regex.Matches(rest, Regex.Escape(g.Key), RegexOptions.Multiline).Count < g.Count())
+                    .Where(g => Regex.Matches(rest, MarkupPattern, RegexOptions.Multiline).Count(m => m.Value.Trim() == g.Key) < g.Count())
                     .Select(g => $"{Path.GetFileName(p)}: {g.Key}");
             })
             .ToList();
@@ -218,7 +236,7 @@ public sealed class MotionCssScanTests
         {
             var property = item.Tokens[0];
             if (AllowedProperties.Contains(property)) continue;
-            if (property == "visibility" && TimeProblem(item, tokens) is null) continue;
+            if (property == "visibility" && Times(item, tokens) is { Error: null } t && IsVisibilityStep(item, t.Times)) continue;
             if (!Waived(item, property)) offenders.Add($"{Describe(item)} animiert {property}");
         }
 
@@ -266,8 +284,13 @@ public sealed class MotionCssScanTests
 
         foreach (var source in StyleSources())
         {
-            if (Regex.IsMatch(source.Text, @"(?<![\w-])(transition-(property|duration)|animation-duration)\s*:"))
-                offenders.Add($"{source.Name}: nur die Kurzschreibweise transition/animation verwenden");
+            foreach (Match m in Regex.Matches(source.Text, @"(?<![\w-])((transition-(property|duration|delay|timing-function)|animation-(duration|delay))\s*:\s*(?<v>[^;{}]*))"))
+            {
+                var text = Regex.Replace(m.Value, @"\s+", " ").Trim();
+                var resetDelay = Regex.IsMatch(text, @"^transition-delay\s*:\s*0s$");
+                if (resetDelay || LonghandWaivers.Any(w => w.File == source.Name && text.StartsWith(w.Snippet, StringComparison.Ordinal))) continue;
+                offenders.Add($"{source.Name}: nur die Kurzschreibweise transition/animation verwenden: {text}");
+            }
 
             if (Regex.IsMatch(source.Text, @"(?<![\w])-(webkit|moz|ms|o)-(transition|animation)\s*:"))
                 offenders.Add($"{source.Name}: Herstellerpräfix bei transition/animation nicht erlaubt");
