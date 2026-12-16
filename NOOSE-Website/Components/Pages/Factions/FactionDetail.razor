@@ -57,7 +57,7 @@ else
         </MudAlert>
     }
 
-        <FactionCard Faction="_faction" MemberCount="_members.Count" InvestigationLead="_investigationLead"
+        <FactionCard Faction="_faction" MemberCount="_members.Count" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)"
                         Settled="Settled" RankCount="_body.Ranks.Count"
                         StockCount="@(_body.WeaponStock.Count + _body.Inventory.Count)" TitleImagePhotoId="@RecordAvatar.ProfileId(_faction.Photos)"
                         User="_user" Changed="NewLoadAsync"
@@ -366,6 +366,7 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
     private Faction? _faction;
     private FactionBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -435,6 +436,7 @@ else
         _routesLoaded = false;
         _classificationHistory = new();
         _investigationLead = new();
+        _leadLoaded = false;
         _publicBanner = null;
         _threatJson = null;
         _threatLoaded = false;
@@ -466,6 +468,15 @@ else
         _since = result.PreviousVisit;
         _visibleTabs = _faction is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_faction is not null)
+        {
+            // after visibility
+            _publicBanner = _isPartner ? null : await BannerAsync(id, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+        }
         _load = false;
         if (_faction is null)
         {
@@ -512,7 +523,7 @@ else
         }
         // reload when shown
         _threatLoaded = _threatOpen && _threatLoaded;
-        await _phases.RunAsync(run, Parts(id, scope));
+        await _phases.RunAsync(run, _isPartner ? Parts(id, scope) : [.. Parts(id, scope), BannerPart(id)]);
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -538,7 +549,6 @@ else
         if (!_isPartner)
         {
             parts.Add(LeadPart(id, scope));
-            parts.Add(BannerPart(id));
         }
         if (_threatOpen)
         {
@@ -563,7 +573,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => FactionService.GetInvestigationLeadAsync(id, scope, c),
-            lead => _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
+            lead =>
+            {
+                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart BannerPart(string id) => RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner);
 

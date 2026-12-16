@@ -438,6 +438,15 @@ else
         _since = result.PreviousVisit;
         _visibleTabs = _person is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_person is not null)
+        {
+            // after visibility
+            _publicBanner = await BannerAsync(id, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+        }
         _load = false;
         if (_person is null)
         {
@@ -493,7 +502,7 @@ else
         }
         // reload when shown
         _threatLoaded = _threatOpen && _threatLoaded;
-        await _phases.RunAsync(run, Parts(id, scope));
+        await _phases.RunAsync(run, [.. Parts(id, scope), RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner)]);
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -508,7 +517,7 @@ else
             RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
             RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), affiliations => _affiliations = affiliations),
             RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
-            RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner),
+            RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore),
             HeaderPart(id),
         };
         if (_threatOpen)
