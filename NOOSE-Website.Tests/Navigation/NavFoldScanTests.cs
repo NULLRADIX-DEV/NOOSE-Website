@@ -71,7 +71,7 @@ public sealed class NavFoldScanTests
 
         Assert.True(gate >= 0, "Closed-Gate fehlt");
         Assert.True(gate < fold && fold < entries, "Einträge müssen hinter dem Closed-Gate rendern");
-        Assert.Equal(1, Regex.Matches(razor, @"phase != FoldPhase\.Closed").Count);
+        Assert.Single(Regex.Matches(razor, @"phase != FoldPhase\.Closed"));
         Assert.Matches(@"var closing = phase == FoldPhase\.Closing;", razor);
     }
 
