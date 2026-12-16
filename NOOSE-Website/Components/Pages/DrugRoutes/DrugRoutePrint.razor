@@ -6,7 +6,7 @@
 @inject ICommentService CommentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_route is null ? "Druckansicht" : $"Drogenroutenakte {_route.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _route is null ? "Druckansicht" : $"Drogenroutenakte {_route.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {

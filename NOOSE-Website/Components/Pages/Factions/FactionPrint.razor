@@ -9,7 +9,7 @@
 @inject ICommentService CommentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_faction is null ? "Druckansicht" : $"Fraktionsakte {_faction.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _faction is null ? "Druckansicht" : $"Fraktionsakte {_faction.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {

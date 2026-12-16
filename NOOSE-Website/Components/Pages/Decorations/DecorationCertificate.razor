@@ -5,7 +5,7 @@
 @inject ISystemSettingService SettingService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_view is null ? "Urkunde" : $"Urkunde {_view.DecorationName} · {_view.Codename}") · FIB</PageTitle>
+<PageTitle>@(_load || _view is null ? "Urkunde" : $"Urkunde {_view.DecorationName} · {_view.Codename}") · FIB</PageTitle>
 
 <CertificatePage View="_view" Loading="_load" LogoSrc="@_logo"
                  BackHref="@(_view is null ? "/personal" : $"/personal/{_view.AgentId}?tab=auszeichnungen")" />

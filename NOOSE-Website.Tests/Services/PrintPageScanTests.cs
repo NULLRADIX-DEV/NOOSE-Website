@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Services;
@@ -144,5 +144,36 @@ public sealed class PrintPageScanTests
         Assert.False(LogsOnlyInTheCircuit(text.Replace("            return;", "            _load = false;", StringComparison.Ordinal)));
         Assert.False(LogsOnlyInTheCircuit(Regex.Replace(text, @"(protected override async Task On\w+\(\)\s*\{)",
             "$1 await Task.Yield();", RegexOptions.None)));
+    }
+
+    /// <summary>The flag that gates the record output; it is cleared only after the row is written.</summary>
+    private static string LoadFlag(string text) => Regex.Match(text, @"private bool (_load|_loading) = true;").Groups[1].Value;
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Page_title_and_flag_show_no_record_before_the_row(string page)
+    {
+        var text = LoggingPages().Single(p => p.Name == page).Text;
+        var flag = LoadFlag(text);
+        var method = LoadMethod(text);
+
+        // the flag falls only after the row, so nothing gated by it shows a record earlier
+        Assert.True(method.IndexOf($"{flag} = false;", StringComparison.Ordinal) > FirstCall(method),
+            $"{flag} is cleared before the row");
+        foreach (Match title in Regex.Matches(text, @"<PageTitle>(.*?)</PageTitle>"))
+        {
+            // a title that reads the record has to wait for the flag
+            Assert.True(!title.Value.Contains("@(_", StringComparison.Ordinal)
+                || title.Value.Contains($"@({flag} || ", StringComparison.Ordinal), $"{page} title shows the record early");
+        }
+    }
+
+    [Fact]
+    public void Presentation_auto_print_waits_for_the_row()
+    {
+        var text = LoggingPages().Single(p => p.Name.EndsWith("PresentationPrint.razor", StringComparison.Ordinal)).Text;
+        var after = text[text.IndexOf("OnAfterRenderAsync", StringComparison.Ordinal)..];
+
+        Assert.Contains("_loading ||", after, StringComparison.Ordinal);
     }
 }

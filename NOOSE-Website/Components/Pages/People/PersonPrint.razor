@@ -13,7 +13,7 @@
 @inject IJSRuntime JS
 @using NOOSE_Website.Models.Informants
 
-<PageTitle>@(_person is null ? "Druckansicht" : $"Personenakte {_person.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _person is null ? "Druckansicht" : $"Personenakte {_person.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {

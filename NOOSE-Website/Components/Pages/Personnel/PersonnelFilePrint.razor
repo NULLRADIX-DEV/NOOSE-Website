@@ -8,7 +8,7 @@
 @inject ISupervisionSheetService SheetService
 @using NOOSE_Website.Models.Personnel
 
-<PageTitle>@(_agent is null ? "Druckansicht" : $"Personalakte {_agent.Codename}") · FIB</PageTitle>
+<PageTitle>@(_load || _agent is null ? "Druckansicht" : $"Personalakte {_agent.Codename}") · FIB</PageTitle>
 
 @if (_load)
 {
