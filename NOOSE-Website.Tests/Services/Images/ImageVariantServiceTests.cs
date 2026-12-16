@@ -124,14 +124,25 @@ public sealed class ImageVariantServiceTests : IDisposable
         Assert.Equal(128, decoded.Height);
     }
 
-    [Fact]
-    public void Jpeg_codec_offers_a_scaled_decode()
+    [Theory]
+    [InlineData(4032, 3024, 512, 384, 1008, 756)]
+    [InlineData(3840, 2160, 683, 384, 960, 540)]
+    [InlineData(4000, 3000, 171, 128, 500, 375)]
+    public void Jpeg_decodes_at_the_smallest_covering_eighth(int width, int height, int targetWidth, int targetHeight, int decodeWidth, int decodeHeight)
     {
-        using var codec = SKCodec.Create(new MemoryStream(Image(4000, 3000, SKEncodedImageFormat.Jpeg)));
+        using var codec = SKCodec.Create(new MemoryStream(Image(width, height, SKEncodedImageFormat.Jpeg)));
 
-        var scaled = codec.GetScaledDimensions(171 / 4000f);
+        var size = ImageVariantService.DecodeSize(codec, new SKSizeI(targetWidth, targetHeight));
 
-        Assert.True(scaled.Width < 4000 && scaled.Width >= 171, $"scaled to {scaled}");
+        Assert.Equal(new SKSizeI(decodeWidth, decodeHeight), size);
+    }
+
+    [Fact]
+    public void Png_decodes_in_full()
+    {
+        using var codec = SKCodec.Create(new MemoryStream(Image(2000, 1000)));
+
+        Assert.Equal(new SKSizeI(2000, 1000), ImageVariantService.DecodeSize(codec, new SKSizeI(256, 128)));
     }
 
     [Fact]

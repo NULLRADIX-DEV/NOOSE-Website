@@ -17,10 +17,10 @@ public static class ImageVariants
     /// <summary>True for a width the service creates.</summary>
     public static bool IsSupported(int width) => width is Thumb or Medium;
 
-    /// <summary>Longest side as a multiple of the width, so panoramas stay bounded.</summary>
+    /// <summary>Cap on the long side, as a multiple of the width.</summary>
     public const int MaxStretch = 8;
 
-    /// <summary>Preview size whose short side covers the width; null when it would not shrink.</summary>
+    /// <summary>Preview size with the short side at the width; null when nothing shrinks.</summary>
     public static (int Width, int Height)? Fit(int shownWidth, int shownHeight, int width)
     {
         if (shownWidth <= 0 || shownHeight <= 0 || width <= 0)

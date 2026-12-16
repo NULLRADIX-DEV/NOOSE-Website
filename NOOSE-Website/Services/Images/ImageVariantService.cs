@@ -198,14 +198,23 @@ public sealed class ImageVariantService : IImageVariantService
         return new ImageVariant(target, "image/webp");
     }
 
-    /// <summary>Smallest size the codec decodes natively that still covers the preview.</summary>
-    private static SKSizeI DecodeSize(SKCodec codec, SKSizeI rawSize)
+    /// <summary>Smallest native decode size still covering the preview.</summary>
+    public static SKSizeI DecodeSize(SKCodec codec, SKSizeI rawSize)
     {
         var full = codec.Info.Size;
-        var scaled = codec.GetScaledDimensions(Math.Max(rawSize.Width / (float)full.Width, rawSize.Height / (float)full.Height));
-        return scaled.Width >= rawSize.Width && scaled.Height >= rawSize.Height && scaled.Width <= full.Width && scaled.Height <= full.Height
-            ? scaled
-            : full;
+        var desired = Math.Max(rawSize.Width / (float)full.Width, rawSize.Height / (float)full.Height);
+        // jpeg rounds down
+        foreach (var scale in new[] { desired }.Concat(Enumerable.Range(1, 8).Select(k => k / 8f)))
+        {
+            var scaled = codec.GetScaledDimensions(scale);
+            if (scaled.Width >= rawSize.Width && scaled.Height >= rawSize.Height
+                && scaled.Width <= full.Width && scaled.Height <= full.Height)
+            {
+                return scaled;
+            }
+        }
+
+        return full;
     }
 
     private ImageVariant? Refuse(string target)
