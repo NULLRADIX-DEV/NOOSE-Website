@@ -9,6 +9,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
+using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -65,6 +66,7 @@ public sealed class DiscordWantedCardPostTests
         factory.CreateClient("discord").Returns(_ => new HttpClient(handler, disposeHandler: false));
         var service = new DiscordWebhookService(factory, ctx.Factory, new MemoryCache(new MemoryCacheOptions()),
             NullLogger<DiscordWebhookService>.Instance, new FakeBotRoutes(), new DiscordPostQueue(),
+            new InlineWebhookQueue(factory),
             new ServiceCollection().BuildServiceProvider());
         return (service, handler);
     }

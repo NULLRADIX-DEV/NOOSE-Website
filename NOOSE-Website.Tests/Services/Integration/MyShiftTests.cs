@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Announcements;
 using NOOSE_Website.Data.Entities.Common;
@@ -436,7 +437,7 @@ public sealed class MyShiftTests
             });
             db.SaveChanges();
         }
-        var chronik = new GlobalChronikService(ctx.Factory);
+        var chronik = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
         var query = new ChronikQuery(T0.AddDays(-1), T0.AddMinutes(1), MinEvents: 8, ExcludeAgentId: "lead");
 
         var events = (await chronik.GetEventsAsync(query, Leader())).Events;

@@ -56,7 +56,8 @@ public sealed class TipServiceTests
         INotificationService Notifications,
         IDiscordWebhookService Discord,
         IMemoryCache Cache,
-        TestDbContextFactory Factory);
+        TestDbContextFactory Factory,
+        TipsBroadcaster Broadcaster);
 
     /// <summary>The service with the audit interceptor attached, as in production.</summary>
     /// <remarks>
@@ -92,10 +93,12 @@ public sealed class TipServiceTests
 
         var notifications = Substitute.For<INotificationService>();
         var discord = Substitute.For<IDiscordWebhookService>();
+        var broadcaster = new TipsBroadcaster();
         var service = new TipService(factory, modules, new BuergerService(factory), wanted, caseNumbers,
             storage, notifications, tipPriority, new PublicTemplateService(factory), discord,
-            new TipsBroadcaster());
-        return new Host(service, tipPriority, wanted, modules, storage, notifications, discord, cache, factory);
+            broadcaster);
+        return new Host(service, tipPriority, wanted, modules, storage, notifications, discord, cache, factory,
+            broadcaster);
     }
 
     /// <summary>Seeds module switches, one person file and one complete citizen profile.</summary>
@@ -743,6 +746,76 @@ public sealed class TipServiceTests
         var outside = Assert.Single((await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages);
         Assert.Equal("Nennen Sie bitte das Kennzeichen.", outside.Text);
         Assert.NotNull(outside.EditedAt);
+    }
+
+    /// <summary>An internal note reaches the open tip but leaves every list alone.</summary>
+    [Fact]
+    public async Task An_internal_note_skips_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.PostInternalNoteAsync(id, "Alter Wortlaut.", Leader());
+        var message = Assert.Single(await host.Service.GetMessagesAsync(id, TipMessageAudience.Intern, Leader()));
+        await host.Service.EditMessageAsync(message.Id, "Neuer Wortlaut.", Leader());
+
+        Assert.Equal([id, id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>The tip list shows no read mark, so the desk's first look leaves it alone.</summary>
+    [Fact]
+    public async Task Marking_a_tip_read_skips_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.MarkAgentReadAsync(id, Agent());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A rewritten citizen line changes only its text, which no list column shows.</summary>
+    [Fact]
+    public async Task A_citizen_line_edit_skips_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        await host.Service.AskCitizenAsync(id, "Nennen Sie das Kennzeichen.", Leader());
+        var message = Assert.Single(await host.Service.GetMessagesAsync(id, TipMessageAudience.Buerger, Leader()));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.EditMessageAsync(message.Id, "Nennen Sie bitte das Kennzeichen.", Leader());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A line to the citizen moves the awaiting flag, so the lists reload.</summary>
+    [Fact]
+    public async Task A_citizen_line_reloads_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        var lists = new List<string>();
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.AskCitizenAsync(id, "Können Sie das Kennzeichen nennen?", Agent());
+
+        Assert.Contains(id, lists);
     }
 
     /// <summary>The text is the one field the change protocol never carries; /nachweis is open to every agent.</summary>

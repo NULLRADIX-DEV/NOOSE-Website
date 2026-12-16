@@ -365,6 +365,7 @@ public class ThreatScoreService(
         foreach (var id in ids)
         {
             await CalculateFactionAsync(db, id, config, cancellationToken);
+            db.ChangeTracker.Clear();
         }
         return ids.Count;
     }
@@ -385,6 +386,7 @@ public class ThreatScoreService(
         foreach (var id in ids)
         {
             await CalculatePersonAsync(db, id, config, cancellationToken);
+            db.ChangeTracker.Clear();
         }
         return ids.Count;
     }

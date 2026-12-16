@@ -21,7 +21,7 @@ public sealed class SearchIndexBackfillWorker(IServiceScopeFactory scopeFactory,
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(SearchIndexBackfillWorker), TimeSpan.FromSeconds(45)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

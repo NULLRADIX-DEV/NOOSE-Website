@@ -52,6 +52,24 @@ public sealed class EmergencyAlarmExpiryWorkerTests
     }
 
     [Fact]
+    public async Task Expiry_worker_reports_ended()
+    {
+        using var ctx = new SqliteTestContext();
+        Store(ctx, Alarm("gone", Now.AddMinutes(-1)));
+        var (broadcaster, reports) = Broadcast();
+        var changes = new List<EmergencyAlarmChange>();
+        broadcaster.Changed += changes.Add;
+
+        await using var db = ctx.NewContext();
+        await EmergencyAlarmExpiryWorker.SweepAsync(db, Now, broadcaster, CancellationToken.None);
+
+        Assert.Equal(["gone"], reports);
+        var change = Assert.Single(changes);
+        Assert.Equal("gone", change.AlarmId);
+        Assert.Equal(EmergencyAlarmChangeKind.Ended, change.Kind);
+    }
+
+    [Fact]
     public async Task Sweep_ClosesOnlyExpired()
     {
         using var ctx = new SqliteTestContext();

@@ -24,6 +24,8 @@ internal static class RecordsChapter
                 Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
                 <em>Verlauf</em> (Kommentare, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
                 die deine Rechte reichen.</p>
+                <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst 50 Einträge, mit
+                <em>Weitere laden</em> folgen die nächsten.</p>
                 <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
                 <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
                 du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.

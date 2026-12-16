@@ -4,6 +4,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -334,5 +335,135 @@ public sealed class TaskforceChatServiceTests
 
         using var check = ctx.NewContext();
         Assert.True(await check.TaskforceMessages.AnyAsync(m => m.Id == message.Id));
+    }
+
+    // ---------- append ----------
+
+    private static readonly DateTime T0 = new(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task Chat_append_loads_only_newer_messages()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        SeedTaskforce(ctx, "tf1");
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                db.TaskforceMessages.Add(MakeMessage("tf1", $"old{i}", T0.AddSeconds(-100 + i)));
+            }
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+        var leader = Leader();
+        var sent = MakeMessage("tf1", "new", T0);
+        using (var db = ctx.NewContext())
+        {
+            db.TaskforceMessages.Add(sent);
+            db.SaveChanges();
+        }
+
+        counter.Reset();
+        var previous = T0.AddSeconds(-100 + 19);
+        var result = await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(leader), previous);
+
+        Assert.Equal(["old19", "new"], result.Select(m => m.Text).ToArray());
+        Assert.True(counter.Commands <= 2, $"commands {counter.Commands}");
+        Assert.True(counter.RowsRead <= 3, $"rows {counter.RowsRead}");
+    }
+
+    [Fact]
+    public async Task Messages_after_keeps_a_message_stored_with_the_same_timestamp()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedTaskforce(ctx, "tf1");
+        using (var db = ctx.NewContext())
+        {
+            db.TaskforceMessages.Add(MakeMessage("tf1", "shown", T0));
+            db.TaskforceMessages.Add(MakeMessage("tf1", "tied", T0));
+            db.TaskforceMessages.Add(MakeMessage("tf1", "later", T0.AddSeconds(1)));
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        var result = await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(Leader()), T0);
+
+        Assert.Equal(3, result.Count);
+        Assert.Contains(result, m => m.Text == "tied");
+        Assert.Equal("later", result[^1].Text);
+    }
+
+    [Fact]
+    public async Task Messages_after_respects_visibility()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedTaskforce(ctx, "tf1");
+        using (var db = ctx.NewContext())
+        {
+            db.TaskforceMessages.Add(MakeMessage("tf1", "secret", T0));
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        Assert.Empty(await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(Partner()), T0.AddDays(-1)));
+        Assert.Empty(await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(Junior()), T0.AddDays(-1)));
+        Assert.Single(await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(Leader()), T0.AddDays(-1)));
+    }
+
+    [Fact]
+    public async Task Messages_after_is_capped()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedTaskforce(ctx, "tf1");
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < 150; i++)
+            {
+                db.TaskforceMessages.Add(MakeMessage("tf1", $"m{i:D3}", T0.AddSeconds(i)));
+            }
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        var result = await svc.GetMessagesAfterAsync("tf1", ViewerScope.From(Leader()), T0.AddDays(-1));
+
+        Assert.Equal(100, result.Count);
+        Assert.Equal("m000", result[0].Text);
+        Assert.Equal("m099", result[^1].Text);
+    }
+
+    [Fact]
+    public async Task Send_and_delete_report_added_and_removed()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedTaskforce(ctx, "tf1");
+        var broadcaster = new TaskforceChatBroadcaster();
+        var svc = new TaskforceChatService(ctx.Factory, broadcaster, Substitute.For<INotificationService>());
+        var changes = new List<ChatChange>();
+        broadcaster.Changed += changes.Add;
+
+        var sent = await svc.SendAsync("tf1", "hello", Leader());
+        await svc.DeleteAsync(sent.Id, Leader());
+
+        Assert.Equal(
+            new[] { new ChatChange("tf1", ChatChangeKind.Added, sent.Id), new ChatChange("tf1", ChatChangeKind.Removed, sent.Id) },
+            changes);
+    }
+
+    [Fact]
+    public async Task Modified_still_fires_for_list_counters()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedTaskforce(ctx, "tf1");
+        var broadcaster = new TaskforceChatBroadcaster();
+        var svc = new TaskforceChatService(ctx.Factory, broadcaster, Substitute.For<INotificationService>());
+        var modified = new List<string>();
+        broadcaster.Modified += modified.Add;
+
+        var sent = await svc.SendAsync("tf1", "hello", Leader());
+        await svc.DeleteAsync(sent.Id, Leader());
+
+        Assert.Equal(new[] { "tf1", "tf1" }, modified);
     }
 }

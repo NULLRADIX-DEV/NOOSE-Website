@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Components.Account;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
@@ -36,7 +37,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     public SavedSearchWatchTests()
     {
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
         _watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         _saved = new SavedSearchService(_ctx.Factory);
@@ -159,7 +160,7 @@ public sealed class SavedSearchWatchTests : IDisposable
             .Options;
         var auditedFactory = new TestDbContextFactory(audited);
         var notifications = new NotificationService(auditedFactory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
         var watch = new SavedSearchWatchService(auditedFactory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();

@@ -17,7 +17,7 @@ public sealed class JobDueSoonWorker(IServiceScopeFactory scopeFactory, ILogger<
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(JobDueSoonWorker), TimeSpan.FromSeconds(30)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

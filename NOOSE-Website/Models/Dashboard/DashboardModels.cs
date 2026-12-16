@@ -43,6 +43,9 @@ public record DashboardFactionHazard(
     string Href,
     HazardLevel Level);
 
+/// <summary>The viewer's own open taskforce requests and promotions; always live.</summary>
+public record PersonalRequestCounts(int Taskforces, int Promotions);
+
 /// <summary>One segment of a dashboard distribution: a category and its count.</summary>
 public record DistributionSegment(string Designation, int Count);
 

@@ -168,8 +168,16 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             catch { /* best effort */ }
         }
 
-        broadcaster.Report(alarm.Id);
+        Announce(alarm.Id, EmergencyAlarmChangeKind.Triggered, recipientIds, meId);
         return alarm.Id;
+    }
+
+    // keeps Modified listeners
+    private void Announce(string alarmId, EmergencyAlarmChangeKind kind, IReadOnlyCollection<string>? recipientIds,
+        string? actorId)
+    {
+        broadcaster.Report(alarmId);
+        broadcaster.Report(new EmergencyAlarmChange(alarmId, kind, recipientIds, actorId));
     }
 
     public async Task<int> GetDefaultMinutesAsync(CancellationToken cancellationToken = default)
@@ -237,7 +245,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         row.AnsweredAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
 
-        broadcaster.Report(alarmId);
+        Announce(alarmId, EmergencyAlarmChangeKind.Answered, null, meId);
     }
 
     public async Task RepingAsync(string alarmId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -278,12 +286,14 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             ManualAudit.Change("Nachgepingt", null, now)));
         await db.SaveChangesAsync(cancellationToken);
 
+        IReadOnlyCollection<string>? repinged = null;
         try
         {
             var open = await db.EmergencyAlarmRecipients.AsNoTracking()
                 .Where(r => r.AlarmId == alarmId && r.Answer == null && r.AgentId != meId)
                 .Select(r => r.AgentId)
                 .ToListAsync(cancellationToken);
+            repinged = open;
             var title = alarm is { Kind: EmergencyAlarmKind.Ping, ScheduledAt: { } scheduled }
                 ? EmergencyAlarmText.PingRepingTitle(alarm.Situation, scheduled, alarm.Location)
                 : EmergencyAlarmText.RepingTitle(alarm.Situation, alarm.Location);
@@ -291,7 +301,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         }
         catch { /* best effort */ }
 
-        broadcaster.Report(alarmId);
+        Announce(alarmId, EmergencyAlarmChangeKind.Reping, repinged, meId);
     }
 
     public async Task EndAsync(string alarmId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -316,7 +326,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         alarm.EndedById = actor.GetAgentId();
         await db.SaveChangesAsync(cancellationToken);
 
-        broadcaster.Report(alarmId);
+        Announce(alarmId, EmergencyAlarmChangeKind.Ended, null, alarm.EndedById);
     }
 
     public async Task<string> ConvertToOperationAsync(string alarmId, ClaimsPrincipal actor,
@@ -362,7 +372,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         }
         await AllocateAsync(operation.Id, coming.Where(id => id != meId), actor, cancellationToken);
 
-        broadcaster.Report(alarmId);
+        Announce(alarmId, EmergencyAlarmChangeKind.Converted, null, meId);
         return operation.Id;
     }
 
@@ -399,7 +409,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         }
         await AllocateAsync(operationId, coming.Where(id => !allocated.Contains(id)), actor, cancellationToken);
 
-        broadcaster.Report(alarmId);
+        Announce(alarmId, EmergencyAlarmChangeKind.Converted, null, meId);
     }
 
     public async Task<List<EmergencyAlarmSummary>> GetListAsync(ClaimsPrincipal actor,

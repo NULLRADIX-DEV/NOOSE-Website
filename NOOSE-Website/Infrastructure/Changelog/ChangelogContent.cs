@@ -1034,6 +1034,16 @@ public static class ChangelogContent
             Besser("3.2.02-dateien-cache", "Nach einem Update lädt der Browser jede Datei nur einmal und fragt danach "
                 + "nicht mehr nach.", "Allgemein"),
             Besser("3.2.03-vorladen", "Listen beginnen zu laden, sobald du mit der Maus darüber fährst.", "Akten"),
+            Besser("3.2.04-dashboard-stueckweise", "Das Dashboard zeigt seine Zahlen, sobald sie da sind, statt auf "
+                + "alles zu warten.", "Statistik"),
+            Besser("3.2.05-suche-erwaehnungen-schneller", "Suche und Erwähnungen antworten schneller.", "Bedienung"),
+            Besser("3.2.06-kommentar-ohne-warten", "Kommentare speichern, ohne auf Discord zu warten.", "Bedienung"),
+            Besser("3.2.07-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Der Einsatzalarm "
+                + "oben aktualisiert sich nur bei Agenten, die ein Alarm betrifft, bei unklarem Empfängerkreis bei "
+                + "allen. Hinweis- und Ticketlisten laden bei internen Notizen nicht neu und sonst seltener.",
+                "Bedienung"),
+            Besser("3.2.08-verlauf-in-abschnitten", "Der Verlauf einer Akte zeigt sich in Abschnitten und bleibt auch bei "
+                + "langen Akten flüssig.", "Akten"),
         ]),
     ];
 }

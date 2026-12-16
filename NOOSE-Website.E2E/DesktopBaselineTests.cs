@@ -144,6 +144,8 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
                 await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
             await RecordLinks.OpenAsync(page, path);
             await WaitForGridIdleAsync(page);
+            if (path == "/dashboard")
+                await page.Locator(".dashboard-seite:not([data-geladen='false'])").WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             // before any click: hiding chrome moves the content, and the mouse would rest on another column per side
             if (HiddenSinceMaster.Length > 0)
                 await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = HiddenSinceMaster });

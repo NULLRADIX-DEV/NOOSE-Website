@@ -12,7 +12,7 @@ public sealed class AcknowledgmentReminderWorker(IServiceScopeFactory scopeFacto
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(AcknowledgmentReminderWorker), TimeSpan.FromSeconds(30)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

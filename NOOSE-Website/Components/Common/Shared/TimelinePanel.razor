@@ -18,7 +18,7 @@ else
             {
                 <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.FiberNew"
                          Variant="@(_onlyNew ? Variant.Filled : Variant.Outlined)"
-                         Color="Color.Warning" OnClick="@(() => _onlyNew = !_onlyNew)">
+                         Color="Color.Warning" OnClick="ToggleNew">
                     Neu (@_newCount)
                 </MudChip>
             }
@@ -34,6 +34,8 @@ else
 
         @{
             var filtered = Filtered().ToList();
+            var shown = TimelinePaging.Take(filtered, _limit);
+            var rest = TimelinePaging.Remaining(filtered.Count, _limit);
         }
         @if (filtered.Count == 0)
         {
@@ -42,7 +44,7 @@ else
         else
         {
             <MudTimeline TimelinePosition="TimelinePosition.Start">
-                @foreach (var e in filtered)
+                @foreach (var e in shown)
                 {
                     <MudTimelineItem Color="@Colour(e.Category)" Size="Size.Small">
                         <MudStack Spacing="1">
@@ -92,6 +94,10 @@ else
                     </MudTimelineItem>
                 }
             </MudTimeline>
+            @if (rest > 0)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="LoadMore">Weitere laden (@rest)</MudButton>
+            }
         }
     </MudStack>
 }
@@ -112,6 +118,7 @@ else
     private string? _meId;
     private int _newCount;
     private bool _onlyNew;
+    private int _limit = TimelinePaging.PageSize;
 
     protected override async Task OnInitializedAsync()
     {
@@ -134,10 +141,7 @@ else
     private void CountNew()
     {
         _newCount = _all.Count(IsNew);
-        if (_newCount == 0)
-        {
-            _onlyNew = false;
-        }
+        (_onlyNew, _limit) = TimelinePaging.AfterCount(_newCount, _onlyNew, _limit);
     }
 
     private bool IsNew(TimelineEntry e) => RecordVisits.IsNew(e, NewSince, _meId);
@@ -151,7 +155,16 @@ else
         {
             _active.Add(k);
         }
+        _limit = TimelinePaging.Reset();
     }
+
+    private void ToggleNew()
+    {
+        _onlyNew = !_onlyNew;
+        _limit = TimelinePaging.Reset();
+    }
+
+    private void LoadMore() => _limit = TimelinePaging.Grow(_limit);
 
     private static string Name(TimelineCategory k) => TimelineCategoryDisplay.Name(k);
 

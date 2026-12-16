@@ -432,7 +432,14 @@ builder.Services.AddScoped<ITrainingModuleService, TrainingModuleService>();
 builder.Services.AddScoped<IProbationService, ProbationService>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Personnel.ProbationReminderWorker>();
 builder.Services.AddScoped<IRequestService, RequestService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<DashboardCache>();
+builder.Services.AddSingleton(sp => new DbFanOutGate(
+    DbFanOutGate.DefaultSlots, sp.GetRequiredService<ILogger<DbFanOutGate>>()));
+builder.Services.AddSingleton(sp => new FullSearchLimit(
+    FullSearchLimit.DefaultSlots, sp.GetRequiredService<ILogger<FullSearchLimit>>()));
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<DashboardLoader>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IInventoryStatisticsService, InventoryStatisticsService>();
 builder.Services.AddScoped<IThreatStatisticsService, ThreatStatisticsService>();
@@ -474,6 +481,8 @@ builder.Services.AddScoped<IDiscordMembershipCheck, DiscordMembershipCheck>();
 builder.Services.AddScoped<IApplicantDmNotifier, ApplicantDmNotifier>();
 builder.Services.AddSingleton<IDiscordDmQueue, DiscordDmQueue>();
 builder.Services.AddHostedService<DiscordDmWorker>();
+builder.Services.AddSingleton<IDiscordWebhookQueue, DiscordWebhookQueue>();
+builder.Services.AddHostedService<DiscordWebhookWorker>();
 // phone pushes; unset keys hide them
 builder.Services.Configure<NOOSE_Website.Services.WebPush.WebPushOptions>(
     builder.Configuration.GetSection(NOOSE_Website.Services.WebPush.WebPushOptions.Section));

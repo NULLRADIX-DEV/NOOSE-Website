@@ -544,7 +544,8 @@ public class TipService(
         if (changed > 0)
         {
             // no case number: this is the desk's read mark, and an Intern signal never reaches a citizen circuit
-            broadcaster.Report(id, string.Empty, TipMessageAudience.Intern);
+            // no list column
+            broadcaster.Report(id, string.Empty, TipMessageAudience.Intern, listUnchanged: true);
         }
     }
 
@@ -813,7 +814,7 @@ public class TipService(
             AuthorAgentId = actor.GetAgentId(),
         });
         await db.SaveChangesAsync(cancellationToken);
-        Report(row, TipMessageAudience.Intern);
+        Report(row, TipMessageAudience.Intern, listUnchanged: true);
     }
 
     public async Task AskCitizenAsync(string id, string text, ClaimsPrincipal actor,
@@ -882,7 +883,8 @@ public class TipService(
         var row = await GetOrThrowAsync(db, message.HinweisId, cancellationToken);
         message.Text = body;
         await db.SaveChangesAsync(cancellationToken);
-        Report(row, message.Audience);
+        // text only
+        Report(row, message.Audience, listUnchanged: true);
     }
 
     public async Task ResolveAnonymityAsync(string id, string reason, ClaimsPrincipal actor,
@@ -1186,8 +1188,8 @@ public class TipService(
         => TipAnonymity.IsHidden(wantsAnonymity, resolvedAt);
 
     // both handles at once: the desk addresses a tip by row id, the citizen page only by case number
-    private void Report(Hinweis row, TipMessageAudience? audience = null)
-        => broadcaster.Report(row.Id, row.CaseNumber, audience);
+    private void Report(Hinweis row, TipMessageAudience? audience = null, bool listUnchanged = false)
+        => broadcaster.Report(row.Id, row.CaseNumber, audience, listUnchanged);
 
     private static string? Name(string? first, string? last)
     {

@@ -133,6 +133,26 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Chronik_nth_newest_time_translates_for_each_source()
+    {
+        var from = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var to = from.AddYears(1);
+        string[] types = ["Person", "Faction"];
+        var skip = 20 * GlobalChronikService.RecentWindowFactor - 1;
+        var sql = new[]
+        {
+            _db.AuditLogs.Where(a => types.Contains(a.EntityType) && a.Timestamp >= from && a.Timestamp < to)
+                .OrderByDescending(a => a.Timestamp).Skip(skip).Select(a => a.Timestamp).Take(1).ToQueryString(),
+            _db.ClassificationHistory.Where(e => types.Contains(e.EntityType) && e.Timestamp >= from && e.Timestamp < to)
+                .OrderByDescending(e => e.Timestamp).Skip(skip).Select(e => e.Timestamp).Take(1).ToQueryString(),
+            _db.ThreatScoreHistory.Where(h => types.Contains(h.EntityType) && h.Timestamp >= from && h.Timestamp < to)
+                .OrderByDescending(h => h.Timestamp).Skip(skip).Select(h => h.Timestamp).Take(1).ToQueryString(),
+        };
+
+        Assert.All(sql, q => Assert.Contains($"OFFSET {skip}", q, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Sparkline_top_n_per_group_translates()
     {
         List<string> ids = ["f1"];
@@ -1878,6 +1898,34 @@ public sealed class MySqlTranslationTests : IDisposable
         var sql = CompiledQueries.RunningTestsSource.Compile()(_db, "a1", new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)).ToQueryString();
 
         Assert.Contains("JOIN", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dashboard_taskforce_counters_translate()
+    {
+        var cutoff = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var requested = _db.Taskforces.OnlyVisible(_db, false, "me").OnlyActive()
+            .Where(t => t.Status == TaskforceStatus.Requested);
+        var stale = _db.Taskforces.OnlyVisible(_db, true, "me").OnlyActive()
+            .Where(t => !t.AgingDisabled && (t.ModifiedAt ?? t.CreatedAt) < cutoff);
+
+        Assert.Contains("EXISTS", requested.ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("COALESCE", stale.ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_chat_messages_after_translates()
+    {
+        var after = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var sql = _db.TaskforceMessages.Where(m => m.TaskforceId == "tf" && m.CreatedAt >= after)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Take(100)
+            .ToQueryString();
+
+        Assert.Contains("`t`.`ErstelltAm` >= @__after_0", sql, StringComparison.Ordinal);
+        Assert.Contains("`t`.`TaskforceId` = ", sql, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY `t`.`ErstelltAm`, `t`.`Id`", sql, StringComparison.Ordinal);
+        Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
     }
 
     private static int Occurrences(string text, string needle)

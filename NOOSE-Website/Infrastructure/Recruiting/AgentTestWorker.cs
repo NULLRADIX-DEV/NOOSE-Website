@@ -17,7 +17,7 @@ public sealed class AgentTestWorker(
         try
         {
             // after the migrations and the seeders, and clear of the recruiting sweep's start
-            await Task.Delay(TimeSpan.FromSeconds(95), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(AgentTestWorker), TimeSpan.FromSeconds(95)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

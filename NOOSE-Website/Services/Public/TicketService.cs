@@ -345,7 +345,8 @@ public class TicketService(
                 /* best effort */
             }
         }
-        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern);
+        // no list column
+        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern, listUnchanged: true);
         return fresh.Count;
     }
 
@@ -364,7 +365,8 @@ public class TicketService(
         // a hard delete: the row IS the permission, and a tombstone that still grants the read is not a removal
         db.TicketBeteiligte.Remove(row);
         await db.SaveChangesAsync(cancellationToken);
-        broadcaster.Report(row.TicketId, row.Ticket?.CaseNumber ?? string.Empty, TicketMessageAudience.Intern);
+        broadcaster.Report(row.TicketId, row.Ticket?.CaseNumber ?? string.Empty, TicketMessageAudience.Intern,
+            listUnchanged: true);
     }
 
     /// <inheritdoc />
@@ -916,7 +918,7 @@ public class TicketService(
 
         await NotifyInternalAsync(db, row, me, cancellationToken);
         await NotifyNamedAsync(row, named, cancellationToken);
-        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern);
+        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern, listUnchanged: true);
     }
 
     /// <summary>Validates and stores a file arriving with a message; returns the three columns to write.</summary>
@@ -1151,7 +1153,8 @@ public class TicketService(
         var row = await GetOrThrowAsync(db, message.TicketId, cancellationToken);
         message.Text = body;
         await db.SaveChangesAsync(cancellationToken);
-        broadcaster.Report(row.Id, row.CaseNumber, message.Audience);
+        // text only
+        broadcaster.Report(row.Id, row.CaseNumber, message.Audience, listUnchanged: true);
     }
 
     /// <inheritdoc />

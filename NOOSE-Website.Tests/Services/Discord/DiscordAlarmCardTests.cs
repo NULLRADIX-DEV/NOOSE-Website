@@ -18,6 +18,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Discord.Bot;
 using NOOSE_Website.Services.Public;
+using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Discord;
@@ -298,7 +299,8 @@ public partial class DiscordAlarmCardTests
         var routes = new FakeBotRoutes { Route = new BotRoute(BotRouteState.Bot, 9), AlarmChannel = alarmChannel };
         var queue = new DiscordPostQueue();
         var service = new DiscordWebhookService(factory, ctx.Factory, new MemoryCache(new MemoryCacheOptions()),
-            NullLogger<DiscordWebhookService>.Instance, routes, queue, new ServiceCollection().BuildServiceProvider());
+            NullLogger<DiscordWebhookService>.Instance, routes, queue, new InlineWebhookQueue(factory),
+            new ServiceCollection().BuildServiceProvider());
         return new Pushed(service, queue, routes, posts);
     }
 
