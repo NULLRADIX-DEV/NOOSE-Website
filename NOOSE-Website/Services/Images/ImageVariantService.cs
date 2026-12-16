@@ -18,11 +18,13 @@ public sealed class ImageVariantService : IImageVariantService
     private readonly SemaphoreSlim[] _locks = Enumerable.Range(0, LockStripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
     private readonly ConcurrentDictionary<string, byte> _unavailable = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _encodeSlots = new(2, 2);
+    private readonly Action<string, SKData> _save;
 
-    public ImageVariantService(string basePath, ILogger<ImageVariantService> logger)
+    public ImageVariantService(string basePath, ILogger<ImageVariantService> logger, Action<string, SKData>? save = null)
     {
         _basePath = basePath;
         _logger = logger;
+        _save = save ?? Save;
     }
 
     /// <summary>Resolves the preview folder next to the other uploads.</summary>
@@ -51,7 +53,7 @@ public sealed class ImageVariantService : IImageVariantService
             return new ImageVariant(target, "image/webp");
         }
 
-        var gate = _locks[(uint)StringComparer.Ordinal.GetHashCode(target) % LockStripes];
+        var gate = GateFor(target);
         await gate.WaitAsync(cancellationToken);
         try
         {
@@ -91,7 +93,18 @@ public sealed class ImageVariantService : IImageVariantService
 
         foreach (var width in new[] { ImageVariants.Thumb, ImageVariants.Medium })
         {
-            _unavailable.TryRemove(TargetPath(kind, width, fileNameSaved), out _);
+            var target = TargetPath(kind, width, fileNameSaved);
+            var gate = GateFor(target);
+            gate.Wait();
+            try
+            {
+                _unavailable.TryRemove(target, out _);
+                DeleteFile(target);
+            }
+            finally
+            {
+                gate.Release();
+            }
         }
 
         var kindPath = Path.Combine(_basePath, kind);
@@ -102,15 +115,22 @@ public sealed class ImageVariantService : IImageVariantService
 
         foreach (var widthDir in Directory.EnumerateDirectories(kindPath))
         {
-            var file = Path.Combine(widthDir, fileNameSaved + ".webp");
-            try
-            {
-                File.Delete(file);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Preview could not be deleted: {File}", file);
-            }
+            DeleteFile(Path.Combine(widthDir, fileNameSaved + ".webp"));
+        }
+    }
+
+    private SemaphoreSlim GateFor(string target)
+        => _locks[(uint)StringComparer.Ordinal.GetHashCode(target) % LockStripes];
+
+    private void DeleteFile(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Preview could not be deleted: {File}", file);
         }
     }
 
@@ -136,7 +156,7 @@ public sealed class ImageVariantService : IImageVariantService
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Preview skipped, creation failed: {File}", fileNameSaved);
-                return ex is IOException ? null : Refuse(target);
+                return ex is IOException or UnauthorizedAccessException ? null : Refuse(target);
             }
         }
     }
@@ -170,7 +190,8 @@ public sealed class ImageVariantService : IImageVariantService
         var rawSize = swapped ? new SKSizeI(fit.Height, fit.Width) : new SKSizeI(fit.Width, fit.Height);
         var decodeSize = DecodeSize(codec, rawSize);
 
-        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(decodeSize.Width, decodeSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        var srgb = SKColorSpace.CreateSrgb();
+        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(decodeSize.Width, decodeSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul, srgb));
         if (decoded is null)
         {
             _logger.LogWarning("Preview skipped, image not decodable: {File}", fileNameSaved);
@@ -178,15 +199,15 @@ public sealed class ImageVariantService : IImageVariantService
         }
 
         var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
-        using var small = decoded.Resize(new SKImageInfo(rawSize.Width, rawSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul), sampling);
+        using var small = decoded.Resize(new SKImageInfo(rawSize.Width, rawSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul, srgb), sampling);
         if (small is null)
         {
             _logger.LogWarning("Preview skipped, resize failed: {File}", fileNameSaved);
             return Refuse(target);
         }
 
-        using var upright = Orient(small, origin);
-        using var image = SKImage.FromBitmap(upright);
+        using var turned = Orient(small, origin);
+        using var image = SKImage.FromBitmap(turned ?? small);
         using var data = image.Encode(SKEncodedImageFormat.Webp, Quality);
         if (data is null)
         {
@@ -194,7 +215,7 @@ public sealed class ImageVariantService : IImageVariantService
             return Refuse(target);
         }
 
-        Save(target, data);
+        _save(target, data);
         return new ImageVariant(target, "image/webp");
     }
 
@@ -252,11 +273,11 @@ public sealed class ImageVariantService : IImageVariantService
         }
     }
 
-    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    private static SKBitmap? Orient(SKBitmap source, SKEncodedOrigin origin)
     {
         if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
         {
-            return source.Copy();
+            return null;
         }
 
         float w = source.Width, h = source.Height;
@@ -274,7 +295,7 @@ public sealed class ImageVariantService : IImageVariantService
             _ => SKMatrix.Identity,
         };
 
-        var result = new SKBitmap(swapped ? source.Height : source.Width, swapped ? source.Width : source.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var result = new SKBitmap(new SKImageInfo(swapped ? source.Height : source.Width, swapped ? source.Width : source.Height, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
         using var canvas = new SKCanvas(result);
         canvas.Clear(SKColors.Transparent);
         canvas.SetMatrix(matrix);

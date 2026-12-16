@@ -320,6 +320,91 @@ public sealed class ImageVariantServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_waits_for_a_running_preview()
+    {
+        var bytes = Image(3000, 2000);
+        var entered = new SemaphoreSlim(0);
+        var release = new SemaphoreSlim(0);
+        Stream Open()
+        {
+            entered.Release();
+            release.Wait();
+            return new MemoryStream(bytes);
+        }
+
+        var service = Service();
+        var get = Task.Run(() => service.GetAsync("fraktionen", "race.png", Open, "image/png", 128));
+        Assert.True(await entered.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        var delete = Task.Run(() => service.DeleteVariants("fraktionen", "race.png"));
+        var early = await Task.WhenAny(delete, Task.Delay(300));
+        Assert.NotSame(delete, early);
+
+        release.Release();
+        await Task.WhenAll(get, delete);
+
+        Assert.False(File.Exists(Path.Combine(_root, "fraktionen", "128", "race.png.webp")));
+    }
+
+    [Theory]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(IOException))]
+    public async Task Failed_write_is_not_remembered(Type failure)
+    {
+        var original = new Opens(Image(3000, 2000));
+        var saves = 0;
+        void Save(string path, SKData data)
+        {
+            saves++;
+            throw (Exception)Activator.CreateInstance(failure)!;
+        }
+
+        var service = new ImageVariantService(_root, NullLogger<ImageVariantService>.Instance, Save);
+
+        Assert.Null(await service.GetAsync("fraktionen", "ro.png", original.Open, "image/png", 128));
+        Assert.Null(await service.GetAsync("fraktionen", "ro.png", original.Open, "image/png", 128));
+
+        Assert.Equal(2, saves);
+        Assert.Equal(2, original.Count);
+    }
+
+    [Fact]
+    public async Task Wide_gamut_original_is_converted_to_srgb()
+    {
+        var p3 = SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
+        byte[] png;
+        using (var bitmap = new SKBitmap(new SKImageInfo(600, 400, SKColorType.Bgra8888, SKAlphaType.Premul, p3)))
+        {
+            var raw = new byte[600 * 400 * 4];
+            for (var i = 0; i < raw.Length; i += 4)
+            {
+                (raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) = (90, 90, 200, 255);
+            }
+
+            System.Runtime.InteropServices.Marshal.Copy(raw, 0, bitmap.GetPixels(), raw.Length);
+            using var image = SKImage.FromBitmap(bitmap);
+            png = image.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+        }
+
+        using var probe = SKCodec.Create(new MemoryStream(png));
+        Assert.NotNull(probe.Info.ColorSpace);
+        Assert.False(probe.Info.ColorSpace!.IsSrgb);
+        using var expectedBitmap = SKBitmap.Decode(png, new SKImageInfo(600, 400, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
+        var expected = expectedBitmap.GetPixel(10, 10);
+
+        var original = new Opens(png);
+        var variant = await Service().GetAsync("personen", "p3.png", original.Open, "image/png", 128);
+
+        Assert.NotNull(variant);
+        using var decoded = SKBitmap.Decode(variant.Path);
+        var actual = decoded.GetPixel(10, 10);
+        Assert.NotEqual(200, expected.Red);
+        Assert.InRange(actual.Red, expected.Red - 6, expected.Red + 6);
+        Assert.InRange(actual.Green, expected.Green - 6, expected.Green + 6);
+        Assert.InRange(actual.Blue, expected.Blue - 6, expected.Blue + 6);
+    }
+
+    [Fact]
     public async Task Exif_rotation_is_applied()
     {
         var rotated = new Opens(WithOrientation(Image(1000, 400, SKEncodedImageFormat.Jpeg), 6));
