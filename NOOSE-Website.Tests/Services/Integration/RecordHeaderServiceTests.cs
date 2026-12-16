@@ -122,8 +122,11 @@ public sealed class RecordHeaderServiceTests : IDisposable
         var partnerState = await _service.GetAsync(nameof(Person), id, Partner);
         var internalState = await _service.GetAsync(nameof(Person), id, Internal);
 
-        // visible record: a hidden one returns the empty state, which would also have no tags
-        Assert.NotEmpty(partnerState.Compromises);
+        // visible to the partner, so an empty tag list is the tag rule and not the hidden-record state
+        using (var db = _ctx.NewContext())
+        {
+            Assert.True(await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, ViewerScope.From(Partner)));
+        }
         Assert.Empty(partnerState.Tags);
         Assert.Equal(2, internalState.Tags.Count);
     }
