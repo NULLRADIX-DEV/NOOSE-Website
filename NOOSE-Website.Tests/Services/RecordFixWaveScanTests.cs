@@ -114,8 +114,19 @@ public sealed class RecordFixWaveScanTests
 
         Assert.Contains("private bool _chatRead;", text, StringComparison.Ordinal);
         Assert.Contains("_chatRead = false;", text, StringComparison.Ordinal);
-        Assert.Matches(@"Read=""@\(\(\) => \{ _chatRead = true; _chatUnread = 0; \}\)""", text);
         Assert.Matches(@"state =>\s*\{\s*if \(!_chatRead\)", text);
+    }
+
+    [Fact]
+    public void Taskforce_chat_read_callback_only_applies_to_the_shown_taskforce()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"));
+
+        Assert.Contains("var chatId = _taskforce.Id;", text, StringComparison.Ordinal);
+        Assert.Contains("Read=\"@(() => ChatRead(chatId))\"", text, StringComparison.Ordinal);
+        var callback = Method(text, "private void ChatRead(string taskforceId)");
+        Assert.Matches(@"if \(_taskforce\?\.Id != taskforceId\)\s*\{\s*return;", callback);
+        Assert.True(callback.IndexOf("return;", StringComparison.Ordinal) < callback.IndexOf("_chatRead = true;", StringComparison.Ordinal));
     }
 
     [Theory]

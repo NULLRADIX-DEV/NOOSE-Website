@@ -186,8 +186,9 @@ else
         }
         @if (TabOn("chat"))
         {
+        var chatId = _taskforce.Id;
         <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
-            <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => { _chatRead = true; _chatUnread = 0; })" />
+            <TaskforceChatPanel TaskforceId="@chatId" User="_user" Read="@(() => ChatRead(chatId))" />
         </RecordSection>
         }
         @if (TabOn("ermittlungen"))
@@ -263,6 +264,18 @@ else
     private bool _isPartner;
     private bool _leadLoaded;
     private bool _chatRead;
+
+    // late callback of the previous taskforce must not silence this badge
+    private void ChatRead(string taskforceId)
+    {
+        if (_taskforce?.Id != taskforceId)
+        {
+            return;
+        }
+        _chatRead = true;
+        _chatUnread = 0;
+    }
+
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
