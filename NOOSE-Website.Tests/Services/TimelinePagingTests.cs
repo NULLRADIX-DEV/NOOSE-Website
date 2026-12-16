@@ -44,11 +44,26 @@ public class TimelinePagingTests
     }
 
     [Fact]
-    public void Filter_change_resets_the_limit()
+    public void Reset_shows_the_first_page_again()
     {
+        var all = Entries(120);
         var grown = TimelinePaging.Grow(TimelinePaging.Grow(TimelinePaging.PageSize));
+        Assert.Equal(all.Count, TimelinePaging.Take(all, grown).Count);
 
-        Assert.Equal(3 * TimelinePaging.PageSize, grown);
-        Assert.Equal(TimelinePaging.PageSize, TimelinePaging.Reset());
+        var page = TimelinePaging.Take(all, TimelinePaging.Reset());
+
+        Assert.Equal(TimelinePaging.PageSize, page.Count);
+        Assert.Equal(70, TimelinePaging.Remaining(all.Count, TimelinePaging.Reset()));
     }
+
+    [Fact]
+    public void Nothing_new_drops_the_filter_and_resets_the_limit()
+        => Assert.Equal((false, TimelinePaging.PageSize), TimelinePaging.AfterCount(0, true, 3 * TimelinePaging.PageSize));
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    public void New_entries_or_no_filter_keep_the_limit(int newCount, bool onlyNew)
+        => Assert.Equal((onlyNew, 150), TimelinePaging.AfterCount(newCount, onlyNew, 150));
 }

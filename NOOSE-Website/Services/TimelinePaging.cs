@@ -16,4 +16,8 @@ public static class TimelinePaging
     public static int Grow(int limit) => limit + PageSize;
 
     public static int Reset() => PageSize;
+
+    /// <summary>Drops the new-only filter when nothing is new, back to the first page.</summary>
+    public static (bool OnlyNew, int Limit) AfterCount(int newCount, bool onlyNew, int limit)
+        => onlyNew && newCount == 0 ? (false, Reset()) : (onlyNew, limit);
 }

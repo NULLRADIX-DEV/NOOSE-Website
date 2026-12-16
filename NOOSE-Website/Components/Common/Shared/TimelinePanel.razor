@@ -44,10 +44,9 @@ else
         else
         {
             <MudTimeline TimelinePosition="TimelinePosition.Start">
-                @for (var i = 0; i < shown.Count; i++)
+                @foreach (var e in shown)
                 {
-                    var e = shown[i];
-                    <MudTimelineItem @key="i" Color="@Colour(e.Category)" Size="Size.Small">
+                    <MudTimelineItem Color="@Colour(e.Category)" Size="Size.Small">
                         <MudStack Spacing="1">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
                                 <MudIcon Icon="@Symbol(e.Category)" Size="Size.Small" Color="@Colour(e.Category)" />
@@ -142,10 +141,7 @@ else
     private void CountNew()
     {
         _newCount = _all.Count(IsNew);
-        if (_newCount == 0)
-        {
-            _onlyNew = false;
-        }
+        (_onlyNew, _limit) = TimelinePaging.AfterCount(_newCount, _onlyNew, _limit);
     }
 
     private bool IsNew(TimelineEntry e) => RecordVisits.IsNew(e, NewSince, _meId);
