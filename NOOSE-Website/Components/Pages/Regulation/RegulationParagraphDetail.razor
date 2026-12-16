@@ -246,7 +246,7 @@ else
         {
             return;
         }
-        catch
+        catch when (!run.IsCancellationRequested)
         {
             _opening = false;
             throw;
@@ -256,7 +256,7 @@ else
             return;
         }
         _opening = false;
-        if (opened.Head is not null && Version != version)
+        if (Version != version)
         {
             await LoadAsync();
             return;
@@ -267,6 +267,8 @@ else
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
+        // this run supersedes a running open
+        _opening = false;
         RegulationParagraphView? detail;
         try
         {

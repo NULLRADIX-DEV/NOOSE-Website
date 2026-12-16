@@ -265,17 +265,6 @@ else
     private bool _leadLoaded;
     private bool _chatRead;
 
-    // late callback of the previous taskforce must not silence this badge
-    private void ChatRead(string taskforceId)
-    {
-        if (_taskforce?.Id != taskforceId)
-        {
-            return;
-        }
-        _chatRead = true;
-        _chatUnread = 0;
-    }
-
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -306,6 +295,17 @@ else
     private List<string> _renderTabs = new();
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (!_internalOnlyTabs.Contains(s) || !_isPartner) && TabOn(s)).ToList();
+
+    // late callback of the previous taskforce must not silence this badge
+    private void ChatRead(string taskforceId)
+    {
+        if (_taskforce?.Id != taskforceId)
+        {
+            return;
+        }
+        _chatRead = true;
+        _chatUnread = 0;
+    }
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 

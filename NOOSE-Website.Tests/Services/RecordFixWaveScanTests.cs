@@ -125,6 +125,7 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("var chatId = _taskforce.Id;", text, StringComparison.Ordinal);
         Assert.Contains("Read=\"@(() => ChatRead(chatId))\"", text, StringComparison.Ordinal);
         var callback = Method(text, "private void ChatRead(string taskforceId)");
+        Assert.True(text.IndexOf("private int _chatUnread;", StringComparison.Ordinal) < text.IndexOf("private void ChatRead(", StringComparison.Ordinal));
         Assert.Matches(@"if \(_taskforce\?\.Id != taskforceId\)\s*\{\s*return;", callback);
         Assert.True(callback.IndexOf("return;", StringComparison.Ordinal) < callback.IndexOf("_chatRead = true;", StringComparison.Ordinal));
     }
@@ -154,6 +155,7 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("private bool _reloads;", text, StringComparison.Ordinal);
         Assert.True(load.IndexOf("_reloads = true;", StringComparison.Ordinal) < load.IndexOf("GetAsync(", StringComparison.Ordinal));
         Assert.Contains("_reloads = false;", load, StringComparison.Ordinal);
+        Assert.Contains("catch when (!run.IsCancellationRequested)", load, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -188,6 +190,9 @@ public sealed class RecordFixWaveScanTests
 
         Assert.Matches(@"else if \(!_opening\)\s*\{\s*await LoadAsync\(\);", parameters);
         Assert.True(first.IndexOf("_opening = true;", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
-        Assert.Matches(@"_opening = false;\s*if \(opened\.Head is not null && Version != version\)\s*\{\s*await LoadAsync\(\);", first);
+        Assert.Matches(@"_opening = false;\s*if \(Version != version\)\s*\{\s*await LoadAsync\(\);", first);
+        Assert.Contains("catch when (!run.IsCancellationRequested)", first, StringComparison.Ordinal);
+        var load = Method(text, "private async Task LoadAsync()");
+        Assert.Matches(@"_phases\.Begin\(\);\s*(//[^\n]*\s*)?_opening = false;", load);
     }
 }
