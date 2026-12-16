@@ -39,14 +39,14 @@ public sealed class RecordHeaderService(
     public async Task<bool> IsFollowedAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
-        // the same viewers FollowButton shows nothing to; no read for them at all
+        // mirrors FollowButton gate
         if (!viewer.MayWrite())
         {
             return false;
         }
         try
         {
-            // inside the try: the access-log row is already written, so a fault here must not fail phase 1
+            // fault stays local
             return await IsVisibleAsync(entityType, entityId, viewer, cancellationToken)
                 && await watchlist.IsFollowedAsync(entityType, entityId, viewer, cancellationToken);
         }

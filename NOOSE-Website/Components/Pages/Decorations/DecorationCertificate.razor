@@ -21,7 +21,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // prerender loads and logs nothing; the circuit pass writes the one row
+        // row in circuit
         if (!RendererInfo.IsInteractive)
         {
             return;

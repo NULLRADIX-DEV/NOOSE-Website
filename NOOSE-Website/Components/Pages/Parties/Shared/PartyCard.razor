@@ -34,7 +34,7 @@
 
 @code {
     [Parameter, EditorRequired] public Party Party { get; set; } = default!;
-    /// <summary>Null for partners, who load no members: the metric is omitted rather than shown as 0.</summary>
+    /// <summary>Null for partners; the metric is omitted instead of showing 0.</summary>
     [Parameter] public int? MemberCount { get; set; }
 
     /// <summary>False while the member count is still loading.</summary>

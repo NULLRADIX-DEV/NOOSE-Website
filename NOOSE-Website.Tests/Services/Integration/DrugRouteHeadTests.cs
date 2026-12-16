@@ -10,7 +10,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for the drug route head and part loaders over in-memory SQLite.</summary>
+/// <summary>Integration tests for the drug route head and part loaders on SQLite.</summary>
 public sealed class DrugRouteHeadTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();

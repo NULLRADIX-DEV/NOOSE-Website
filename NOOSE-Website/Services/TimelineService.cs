@@ -359,7 +359,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
     }
 
-    // the since-last-visit filters, one per source; static so the MariaDB translation test runs the real ones
+    // static for test
     public static IQueryable<AuditLog> SinceWindow(IQueryable<AuditLog> q, DateTime since)
         => q.Where(a => a.Timestamp > since);
 
@@ -416,8 +416,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return text.Length == 0 ? null : text.Length > max ? text[..max] + "…" : text;
     }
 
-    // the audited children of a record, one id sub-query per audited type (never materialised). Each pair becomes its own
-    // audit branch with an equality on the type, so MariaDB can range-scan (EntityType, EntityId) per branch
+    // per-type sub-queries
     public static IReadOnlyList<(string Type, IQueryable<string> Ids)> AuditChildren(AppDbContext db, string type, string id)
     {
         var branches = new List<(string Type, IQueryable<string> Ids)>();
@@ -440,7 +439,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 // second hop as well: an objection disputes the notice, so it belongs to the file behind it
                 Child(nameof(FahndungEinspruch), db.FahndungEinsprueche.IgnoreQueryFilters()
                     .Where(e => noticeIds.Contains(e.WantedId)).Select(e => e.Id));
-                // third hop: the reward hangs off a share, which hangs off the notice
+                // reward via share
                 Child(nameof(HinweisBelohnung), db.HinweisBelohnungen
                     .Where(b => shareIds.Contains(b.ShareId)).Select(b => b.Id));
                 break;
@@ -513,11 +512,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return branches;
     }
 
-    /// <summary>
-    /// The audit rows of a record and its children as one statement of UNION ALL branches, each
-    /// <c>EntityType = X AND EntityId IN (single SELECT)</c>; an OR or a UNION inside the IN would cost the index.
-    /// Cross-type id matches are gone with this shape, which only mattered on an id collision between two types.
-    /// </summary>
+    /// <summary>Audit rows of a record and its children as UNION ALL branches, one per type.</summary>
     public static IQueryable<AuditLog> AuditQuery(AppDbContext db, string type, string id, bool selfOnly,
         Func<IQueryable<AuditLog>, IQueryable<AuditLog>> refine)
     {

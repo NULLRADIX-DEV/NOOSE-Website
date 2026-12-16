@@ -13,7 +13,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 {
     private const int MaxSuggestions = 12;
 
-    // keeps one IN list well below any statement or parameter limit
+    // bounds IN list
     private const int HopChunk = 500;
 
     private const string SqliteProvider = "Microsoft.EntityFrameworkCore.Sqlite";
@@ -28,7 +28,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var isLeadership = viewer.IsLeadership();
-        // MariaDB's case- and accent-insensitive collation lets a literal letter match its variants; SQLite does not
+        // collation superset
         var literalNonAscii = db.Database.ProviderName != SqliteProvider;
 
         // candidate person -> set of matching reasons
@@ -162,7 +162,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
         foreach (var (type, idSet) in neighborIds)
         {
-            // chunked: a large neighbourhood must not become one giant IN list
+            // chunked IN lists
             foreach (var hopIds in idSet.Chunk(HopChunk))
             {
                 var outgoing = await db.Links
@@ -314,10 +314,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         => string.IsNullOrEmpty(number) ? string.Empty : new string(number.Where(char.IsDigit).ToArray());
 
     /// <summary>Builds a LIKE pattern for the characters in order.</summary>
-    /// <remarks>
-    /// A literal letter on MariaDB is a superset only where utf8mb4_general_ci folds the same pairs as the exact
-    /// match later; a few rare pairs (capital sharp s, Georgian Mtavruli) fold differently and are then missed.
-    /// </remarks>
+    /// <remarks>A few rare pairs fold differently in utf8mb4_general_ci and are missed.</remarks>
     public static string SubsequencePattern(string normalized, bool literalNonAscii = false)
     {
         var pattern = new StringBuilder("%");

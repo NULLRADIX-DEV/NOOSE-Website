@@ -23,10 +23,10 @@ public interface ICaseService
 
     Task<Case?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>The record head without long text; null when the viewer may not see the record.</summary>
+    /// <summary>The record head without long text; null if hidden.</summary>
     Task<Case?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>The long-text part of the record; null when the viewer may not see the record.</summary>
+    /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<CaseBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Case>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Case>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);

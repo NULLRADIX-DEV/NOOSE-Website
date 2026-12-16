@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for the operation head and part loaders over in-memory SQLite.</summary>
+/// <summary>Integration tests for the operation head and part loaders on SQLite.</summary>
 public sealed class OperationHeadTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();
@@ -179,7 +179,7 @@ public sealed class OperationHeadTests : IDisposable
         var history = await svc.GetClassificationHistoryAsync(id, scope);
         var lead = await svc.GetInvestigationLeadAsync(id, scope);
 
-        // the matrix elsewhere pins which audience sees which record; here every part must follow the head
+        // parts follow head
         Assert.Equal(head is null, body is null);
         Assert.Equal(head is null, history.Count == 0);
         Assert.Equal(head is null, lead.Count == 0);

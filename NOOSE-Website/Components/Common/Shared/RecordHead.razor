@@ -45,7 +45,7 @@
                             <dd>@value</dd>
                         </div>
                     }
-                    @* same box as a number, so the row does not grow when the value arrives *@
+                    @* no row growth *@
                     @foreach (var label in PendingMetrics)
                     {
                         <div>
@@ -102,7 +102,7 @@
 
     [Parameter] public IReadOnlyList<(int Value, string Label)> Metrics { get; set; } = [];
 
-    /// <summary>Labels of counts still loading; each holds its place with a skeleton after the loaded ones.</summary>
+    /// <summary>Labels of counts still loading, shown as skeletons after the loaded ones.</summary>
     [Parameter] public IReadOnlyList<string> PendingMetrics { get; set; } = [];
 
     /// <summary>Line under everything, e.g. the tags.</summary>

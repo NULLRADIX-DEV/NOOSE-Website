@@ -3,27 +3,21 @@ using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>
-/// Print and certificate pages run InteractiveServer with prerender (App.razor Routes rendermode, no opt-out),
-/// so the circuit pass follows the prerender pass. The one access row belongs to the circuit pass.
-/// </summary>
+/// <summary>Print and certificate pages prerender; the circuit pass writes the row.</summary>
 public sealed class PrintPageScanTests
 {
-    /// <summary>
-    /// Every service file that writes access-log rows. PageCall is how a page reaches the row (null when no page
-    /// can), so the drift test and the page scan share one list.
-    /// </summary>
+    /// <summary>Every service file writing access-log rows; PageCall is the page's way in.</summary>
     private static readonly (string File, string? PageCall)[] Writers =
     [
         ("AccessLogService.cs", "LogViewAsync("),
         ("RecordOpenService.cs", "OpenAsync("),
-        // the service ID card read logs the agent whose card is opened
+        // logs card owner
         ("ServiceIdService.cs", "ServiceIds.GetAsync("),
         ("ChannelShareService.cs", null),
         (Path.Combine("Discord", "Bot", "BotCall.cs"), null),
         (Path.Combine("Export", "RecordExportService.cs"), null),
         (Path.Combine("Llm", "Tools", "ReadRecordTool.cs"), null),
-        // one row per day for a calendar feed fetch, an endpoint no page calls
+        // no page calls
         ("CalendarFeedService.cs", null),
     ];
 
@@ -34,7 +28,7 @@ public sealed class PrintPageScanTests
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
-    /// <summary>Every page that is a print or certificate page by what it is: the print layout or a print route.</summary>
+    /// <summary>Print and certificate pages: those with the print layout or a print route.</summary>
     private static List<(string Name, string Text)> PrintPages()
     {
         var pages = Path.Combine(Root(), "Components", "Pages");
@@ -58,10 +52,7 @@ public sealed class PrintPageScanTests
     private static int FirstCall(string method)
         => LoggingCalls.Select(c => method.IndexOf(c, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
 
-    /// <summary>
-    /// The guard is the first statement and returns, nothing is loaded or awaited before it, and the row is
-    /// written in the same method after it.
-    /// </summary>
+    /// <summary>The guard comes first and returns; the row is written after it.</summary>
     private static bool LogsOnlyInTheCircuit(string text)
     {
         var method = LoadMethod(text);
@@ -137,7 +128,7 @@ public sealed class PrintPageScanTests
         var method = LoadMethod(text);
         var skip = Regex.Match(method, @"if \(_loadedId == Id\)\s*\{\s*return;\s*\}");
 
-        // a second parameter set with the same id must not write a second row
+        // one row only
         Assert.True(skip.Success && skip.Index < method.IndexOf("await ", StringComparison.Ordinal));
     }
 
@@ -155,10 +146,10 @@ public sealed class PrintPageScanTests
             "$1 await Task.Yield();", RegexOptions.None)));
     }
 
-    /// <summary>The flag that gates the record output; it is cleared only after the row is written.</summary>
+    /// <summary>The flag gating record output; cleared only after the row is written.</summary>
     private static string LoadFlag(string text) => Regex.Match(text, @"private bool (_load|_loading) = true;").Groups[1].Value;
 
-    /// <summary>The flag falls only on the success path after the row: not in a finally, not before the call.</summary>
+    /// <summary>The flag falls only on the success path after the row.</summary>
     private static bool ClearsOnlyAfterTheRow(string text)
     {
         var method = LoadMethod(text);
@@ -166,7 +157,7 @@ public sealed class PrintPageScanTests
         return !method.Contains("finally", StringComparison.Ordinal) && clear > FirstCall(method) && FirstCall(method) >= 0;
     }
 
-    /// <summary>Every expression in a title waits for the flag; a pure literal title is fine.</summary>
+    /// <summary>Every title expression waits for the flag; a pure literal is fine.</summary>
     private static bool TitlesAreGated(string text)
     {
         var flag = LoadFlag(text);
@@ -175,9 +166,7 @@ public sealed class PrintPageScanTests
                 && m.Groups[1].Value.Contains($"@({flag} || ", StringComparison.Ordinal)));
     }
 
-    /// <summary>
-    /// No record markup before the gate opens. The title is checked on its own; the system logo is no record.
-    /// </summary>
+    /// <summary>No record markup before the gate opens; the title is checked on its own.</summary>
     private static bool NoRecordBeforeTheGate(string text)
     {
         var flag = LoadFlag(text);
@@ -188,7 +177,7 @@ public sealed class PrintPageScanTests
         before = Regex.Replace(before, @"@\*.*?\*@", "", RegexOptions.Singleline);
         before = Regex.Replace(before, @"^@(page|attribute|layout|inject|using|implements|inherits)\b.*$", "", RegexOptions.Multiline);
         before = before.Replace("@_logo", "", StringComparison.Ordinal);
-        // a child that gets the record while loading takes only expressions that wait for the flag
+        // child expressions wait
         before = Regex.Replace(before, $@"@\({flag} \|\| [^""]*", "", RegexOptions.None);
         return !before.Contains('@');
     }

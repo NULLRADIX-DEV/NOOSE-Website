@@ -502,10 +502,10 @@ public sealed class LinkSuggestionServiceTests
     [Fact]
     public void LinkSuggestion_non_ascii_pattern_keeps_letters_on_mariadb()
     {
-        // utf8mb4_general_ci compares case- and accent-insensitively, so the literal letter is a superset
+        // collation superset
         Assert.Equal("%\u043f%\u0440%\u0438%", LinkSuggestionService.SubsequencePattern("\u043f\u0440\u0438", literalNonAscii: true));
         Assert.Equal("%\\%%\\_%a%", LinkSuggestionService.SubsequencePattern("%_a", literalNonAscii: true));
-        // SQLite folds only ASCII case, so a non-ASCII letter stays a wildcard there
+        // ASCII-only folding
         Assert.Equal("%_%_%", LinkSuggestionService.SubsequencePattern("\u043f\u0440"));
     }
 
@@ -545,7 +545,7 @@ public sealed class LinkSuggestionServiceTests
                     db.Factions.Add(Seed.Faction($"f{i}", $"Fraktion {i}"));
                     db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = $"f{i}" });
                 }
-                // one person in the first, the last and a middle chunk
+                // first, last, middle
                 foreach (var (person, faction) in new[] { ("q1", 1), ("q2", neighbours / 2), ("q3", neighbours) })
                 {
                     db.People.Add(Seed.Person(person, $"Zora {person}"));
@@ -563,7 +563,7 @@ public sealed class LinkSuggestionServiceTests
 
         Assert.Equal(["q1", "q2", "q3"], small.Targets);
         Assert.Equal(["q1", "q2", "q3"], large.Targets);
-        // each 500 neighbours of a type cost one outgoing and one incoming statement: 1 chunk vs 3
+        // chunks multiply statements
         Assert.Equal(2 * (3 - 1), large.Commands - small.Commands);
     }
 }

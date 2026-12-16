@@ -5,11 +5,7 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Infrastructure.Threat;
 
 /// <summary>Daily background sweep; recalculates threat scores.</summary>
-/// <remarks>
-/// It first catches up the scores that went stale while the app was down (queued ones die with the process), and only
-/// then waits for the full sweep, so the two never run side by side. The live queue worker can still hit the same
-/// person at the same time, as it always could.
-/// </remarks>
+/// <remarks>Catches up stale scores first, then waits for the full sweep.</remarks>
 public sealed class ThreatScoreSweepWorker(
     IServiceScopeFactory scopeFactory, ILogger<ThreatScoreSweepWorker> logger, TimeProvider? timeProvider = null)
     : BackgroundService
@@ -31,7 +27,7 @@ public sealed class ThreatScoreSweepWorker(
         }
         catch (Exception ex) when (stoppingToken.IsCancellationRequested)
         {
-            // a half-disposed host throws all sorts of things; faulting the service would only be noise on shutdown
+            // shutdown noise
             logger.LogWarning(ex, "Threat score catch-up ended by shutdown.");
             return;
         }
@@ -60,16 +56,12 @@ public sealed class ThreatScoreSweepWorker(
         while (await SafeWaitAsync(timer, stoppingToken));
     }
 
-    /// <summary>
-    /// Active people whose row changed after their last score (or was never scored). Persisting a score does not touch
-    /// <c>ModifiedAt</c>, so a calculated person leaves this set until the next real edit. Archived files stay as
-    /// they are, like in the sweep.
-    /// </summary>
+    /// <summary>Active people changed after their last score, or never scored.</summary>
     public static IQueryable<string> StaleScoreIds(AppDbContext db) => db.People.OnlyActive()
         .Where(p => p.ModifiedAt != null && (p.ScoreCalculatedAt == null || p.ModifiedAt > p.ScoreCalculatedAt))
         .Select(p => p.Id);
 
-    // without this a page shows an old score as current until the first sweep
+    // boot catch-up
     private async Task CatchUpAsync(CancellationToken stoppingToken)
     {
         try
@@ -92,7 +84,7 @@ public sealed class ThreatScoreSweepWorker(
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
         {
-            // the sweep still follows
+            // sweep follows
             logger.LogWarning(ex, "Catch-up of stale person scores failed.");
         }
     }

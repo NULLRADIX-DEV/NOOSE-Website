@@ -339,7 +339,7 @@ else
 
     private bool _load = true;
     private bool _isPartner;
-    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    // slot reserved early
     private bool _hasChannels;
     private Person? _person;
     private bool _profileLoaded;
@@ -355,7 +355,7 @@ else
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
-    // viewer follow state, loaded with the head so the follow button is final from the first paint
+    // head-loaded, no pop-in
     private bool _headFollowed;
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
@@ -455,7 +455,7 @@ else
         RebuildRenderTabs();
         if (_person is not null)
         {
-            // both only read after visibility, so they run side by side
+            // parallel after visibility
             var sinceTask = TabOn("historie")
                 ? RecordVisits.PreloadNewAsync(TimelineService, nameof(Person), id, _user, _since, run)
                 : Task.FromResult<IReadOnlyList<TimelineEntry>?>(null);
@@ -541,7 +541,7 @@ else
             RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore).Keyed("score"),
             HeaderPart(id).Keyed("header"),
         };
-        // the release is known from the head: no tab, no load
+        // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
             parts.Add(RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
@@ -636,7 +636,7 @@ else
             else
             {
                 _threatLoaded = false;
-                // a threat load still in flight would bring back the pre-change detail
+                // stale threat load
                 _phases.Invalidate("threat");
                 await _phases.RunLatestAsync("score", _run, score);
             }

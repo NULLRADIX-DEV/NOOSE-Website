@@ -17,7 +17,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for the faction head and part loaders over in-memory SQLite.</summary>
+/// <summary>Integration tests for the faction head and part loaders on SQLite.</summary>
 public sealed class FactionHeadTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();
@@ -206,7 +206,7 @@ public sealed class FactionHeadTests : IDisposable
             "unknown" => (Leadership(), "f-missing"),
             _ => (Partner(), "f-open"),
         };
-        // the route service answers for any faction id, as it does in production: only the faction check holds it back
+        // route service unguarded
         var routes = Substitute.For<IDrugRouteService>();
         routes.GetForFactionAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromResult(new List<DrugRoute> { new() { Id = "r-1" } }));
         var svc = NewService(routes);

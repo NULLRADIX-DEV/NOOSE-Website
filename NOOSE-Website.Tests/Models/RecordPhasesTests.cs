@@ -216,7 +216,7 @@ public sealed class RecordPhasesTests
         var ct = phases.Begin();
         var applied = new List<string>();
 
-        // "a" is still loading when "b" starts and finishes: with one shared counter "a" would be dropped
+        // per-key counter
         var a = phases.RunLatestAsync("a", ct, RecordPart.Of(async _ =>
         {
             await releaseA.Task;

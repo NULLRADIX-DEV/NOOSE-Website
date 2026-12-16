@@ -20,7 +20,7 @@ public sealed class RecordPolishScanTests
         var badge = Src("Pages", "People", "Shared", "LifeStatusBadge.razor");
         var card = Src("Pages", "People", "Shared", "IdentityCard.razor");
 
-        // enum and DateTime parameters count as unchanged, so the tick must arrive as a changing value
+        // tick must change
         Assert.Contains("RenderFragment<DateTime>? ChildContent", countdown, StringComparison.Ordinal);
         Assert.Contains("@ChildContent(DateTime.UtcNow)", countdown, StringComparison.Ordinal);
         Assert.Contains("[Parameter] public DateTime? Now", badge, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class RecordPolishScanTests
         var text = Page(page);
         var load = Method(text, "private async Task LoadAsync()");
 
-        // the bar's alert would otherwise appear between head and rail after the page showed
+        // late alert shift
         var preload = Regex.Match(load, @"RecordVisits\.PreloadNewAsync\(");
         Assert.True(preload.Success, "bar data not loaded with the head");
         Assert.True(preload.Index < load.IndexOf("_load = false;", StringComparison.Ordinal), "bar data loaded after _load = false");
@@ -91,7 +91,7 @@ public sealed class RecordPolishScanTests
     {
         var text = Page(page);
         var follow = Regex.Matches(text, @"<FollowButton EntityType").Count;
-        // the state arrives with phase 1, so the button is final from the first paint and needs no stand-in
+        // phase 1 state
         var held = Regex.Matches(text, @"(?<!@if \(_header is not null\)\s*\{\s*)<FollowButton EntityType=""[^""]*"" EntityId=""[^""]*"" User=""_user""\s+Followed=""_headFollowed""\s+Preloaded=""_header""").Count;
         Assert.Equal(1, follow);
         Assert.Equal(follow, held);
@@ -102,7 +102,7 @@ public sealed class RecordPolishScanTests
         Assert.True(setAt > 0 && setAt < load.IndexOf("_load = false;", StringComparison.Ordinal));
         Assert.DoesNotContain("FollowButtonPlaceholder", text, StringComparison.Ordinal);
 
-        // the viewer's channels are known from the first paint, so the slot is either there or never was
+        // channels known early
         var channel = Regex.Matches(text, @"<ChannelShareButton EntityType").Count;
         var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?/>\s*\}\s*else if \(_hasChannels\)\s*\{\s*<MudSkeleton SkeletonType=""SkeletonType\.Circle""[^>]*Animation=""Animation\.False""[^>]*Width=""48px"" Height=""48px""").Count;
         Assert.Equal(channel, channelHeld);
@@ -118,7 +118,7 @@ public sealed class RecordPolishScanTests
     {
         var button = Src("Common", "Shared", "FollowButton.razor");
 
-        // an inline min-width would beat the icon-only rule of the unfollowed state
+        // inline beats class
         Assert.DoesNotContain("min-width", button, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("MinWidth", button, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(Root(), "Components", "Common", "Shared", "FollowButtonPlaceholder.razor")));
@@ -150,12 +150,12 @@ public sealed class RecordPolishScanTests
     [Fact]
     public void Enum_and_DateTime_parameters_count_as_unchanged()
     {
-        // pins the premise of the tick fix: only a changing value reaches the badge
+        // premise of tick
         var type = typeof(Microsoft.AspNetCore.Components.ComponentBase).Assembly
             .GetType("Microsoft.AspNetCore.Components.ChangeDetection");
         var method = type?.GetMethod("MayHaveChanged", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
         Assert.NotNull(method);
-        // generic over both argument types; the runtime types of the boxed values decide
+        // runtime types decide
         bool Changed(object? a, object? b) => (bool)method!.MakeGenericMethod(typeof(object), typeof(object)).Invoke(null, [a, b])!;
 
         Assert.False(Changed(LifeStatus.Dead, LifeStatus.Dead));
@@ -178,7 +178,7 @@ public sealed class RecordPolishScanTests
         Assert.Matches(@"PendingMetrics\(\) => Settled \? \[\] : \[""Mitglieder"", ""Ränge"", ""Bestände""\]", faction);
         Assert.Matches(@"PendingMetrics\(\) => Settled \? \[\] : \[""Mitglieder""\]", party);
         Assert.Contains("CountsLoading && (StationCount is null || PersonCount is null)", route, StringComparison.Ordinal);
-        // the progress fact keeps its row
+        // fact keeps row
         Assert.Matches(@"else\s*\{[^{}]*<RecordFact Label=""Erfassungsfortschritt""[^{}]*<MudSkeleton[^>]*Animation=""Animation\.False""", group);
 
         var routePage = Src("Pages", "DrugRoutes", "DrugRouteDetail.razor");
@@ -201,7 +201,7 @@ public sealed class RecordPolishScanTests
         Assert.True(start >= 0);
         var section = text[start..text.IndexOf("</RecordSection>", start, StringComparison.Ordinal)];
 
-        // members are not rendered in Bestände
+        // no members there
         Assert.Contains("@if (!(_bodyLoaded && _routesLoaded))", section, StringComparison.Ordinal);
         Assert.DoesNotContain("Settled", section, StringComparison.Ordinal);
     }

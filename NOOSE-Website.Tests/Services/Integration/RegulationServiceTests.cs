@@ -1225,7 +1225,7 @@ public sealed class RegulationServiceTests
 
         Assert.True(await svc.VersionExistsAsync(open, 1, Plain("me")));
         Assert.False(await svc.VersionExistsAsync(open, 9, Plain("me")));
-        // a partner may not read the regulation: that answers like a missing paragraph
+        // answers as missing
         Assert.False(await svc.VersionExistsAsync(open, 1, Partner()));
         Assert.False(await svc.VersionExistsAsync("missing", 1, Plain("me")));
     }
@@ -1243,7 +1243,7 @@ public sealed class RegulationServiceTests
         var opener = new RecordOpenService(accessLog, ctx.Factory, new RecordOpenOptions(MaxConcurrency: 1));
         RecordOpenResult<RegulationParagraphView>? shown = null;
 
-        // the fail-closed rule (Plan:17): no row, no head, and nothing reaches the page
+        // fail closed
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             shown = await opener.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(Plain("me")),
                 c => svc.GetParagraphAsync(id, null, Plain("me"), c)));

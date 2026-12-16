@@ -654,7 +654,7 @@ public sealed class LinkServiceTests
         var commands = await CommandsAsync(svc, counter);
 
         Assert.DoesNotContain(counter.CommandTexts, sql => sql.Contains($"\"{table}\"", StringComparison.Ordinal));
-        // the person-only shape; a per-row or per-type query coming back raises the count
+        // no per-row queries
         Assert.Equal(3, commands);
     }
 

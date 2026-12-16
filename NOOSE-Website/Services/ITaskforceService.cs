@@ -14,10 +14,10 @@ public interface ITaskforceService
         CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
     Task<Taskforce?> GetDetailAsync(string id, bool mayAll, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
 
-    /// <summary>The record head without long text; null when the viewer may not see the record.</summary>
+    /// <summary>The record head without long text; null if hidden.</summary>
     Task<Taskforce?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>The long-text part of the record; null when the viewer may not see the record.</summary>
+    /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<TaskforceBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Taskforce>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Taskforce>> SearchAsync(string? searchText, bool mayAll, string? meId, int max = 20, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);

@@ -1099,8 +1099,7 @@ public sealed class TimelineServiceTests
         await svc.GetNewSinceAsync("Person", "p1", Leader(), Since);
         await svc.GetTimelineAsync("Person", "p1", Leader());
 
-        // child ids are sub-queries of the audit statement, never a statement of their own (the photo lookup of the
-        // full timeline is a separate, intended read and left out)
+        // ids as sub-queries
         string Table<T>() where T : class
         {
             using var db = ctx.NewContext();

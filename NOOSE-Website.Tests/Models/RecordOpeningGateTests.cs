@@ -2,7 +2,7 @@ using NOOSE_Website.Components.Common.Shared;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>The state that keeps a running first open (and its log row) from being cancelled, and content from showing without a row.</summary>
+/// <summary>Gate state for a running first open and for content needing a written row.</summary>
 public sealed class RecordOpeningGateTests
 {
     [Fact]
@@ -30,7 +30,7 @@ public sealed class RecordOpeningGateTests
     [Fact]
     public void Id_that_was_never_opened_needs_an_open_even_for_a_version_change()
     {
-        // an unknown ?fassung= writes no row: showing content later would go without one
+        // unknown writes nothing
         var gate = new RecordOpeningGate();
         gate.StartOpen();
         gate.Finished(CancellationToken.None);
@@ -81,7 +81,7 @@ public sealed class RecordOpeningGateTests
         gate.StartOpen();
         using var stale = new CancellationTokenSource();
         stale.Cancel();
-        // a newer open started meanwhile
+        // newer open meanwhile
         gate.StartOpen();
 
         Assert.False(gate.Finished(stale.Token));
@@ -98,7 +98,7 @@ public sealed class RecordOpeningGateTests
         var started = gate.Generation;
 
         Assert.True(gate.IsCurrent(started));
-        // X -> Y -> X while a write was pending: two opens later the reload must not run
+        // id round trip
         gate.StartOpen();
         gate.Finished(CancellationToken.None);
         gate.StartOpen();

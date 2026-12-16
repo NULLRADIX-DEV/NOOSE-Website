@@ -24,10 +24,10 @@ public interface IDrugRouteService
 
     Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>The record head without long text; null when the viewer may not see the record.</summary>
+    /// <summary>The record head without long text; null if hidden.</summary>
     Task<DrugRoute?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>The long-text part of the record; null when the viewer may not see the record.</summary>
+    /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<DrugRouteBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);

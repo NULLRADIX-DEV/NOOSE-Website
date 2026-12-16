@@ -158,7 +158,7 @@ public sealed class RecordFixWaveScanTests
         var load = Method(Page(page), "private async Task LoadAsync()");
 
         Assert.DoesNotMatch(@"_publicBanner = [^;]*await", load);
-        // both results are assigned only after the cancel check; the banner runs beside the since-visit preload; both are awaited before the cancel check
+        // assign after cancel
         Assert.Matches(@"bannerTask = [^;]*BannerAsync\(id, run\);\s*await Task\.WhenAll\(sinceTask, bannerTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}\s*_sinceEntries = await sinceTask;\s*var banner = [^;]*await bannerTask;\s*_publicBanner = banner;", load);
     }
 
@@ -224,7 +224,7 @@ public sealed class RecordFixWaveScanTests
         var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
         var first = Method(text, "private async Task FirstLoadAsync()");
 
-        // the version check sits in front of the open, which is what writes the row
+        // version check first
         var check = first.IndexOf("VersionExistsAsync(", StringComparison.Ordinal);
         Assert.True(check >= 0 && check < first.IndexOf("OpenService.OpenAsync(", StringComparison.Ordinal));
         Assert.Matches(@"if \(version is \{ \} v && !await RegulationService\.VersionExistsAsync\(id, v, _user, run\)\)", first);
@@ -244,7 +244,7 @@ public sealed class RecordFixWaveScanTests
     {
         var parts = PartsOf(path);
 
-        // the service is not the page's concern here: the part must not exist for a partner without the tab
+        // partner: no part
         Assert.DoesNotMatch(@"(?m)^\s+RecordPart\.Of\(c => \w+\.GetClassificationHistoryAsync", parts);
         Assert.Matches(@"if \(!_isPartner \|\| TabOn\(""einstufung""\)\)\s*\{\s*parts\.Add\(RecordPart\.Of\(c => \w+\.GetClassificationHistoryAsync\(id, scope, c\)", parts);
     }
@@ -277,7 +277,7 @@ public sealed class RecordFixWaveScanTests
             .Select(Path.GetFileName)
             .ToList();
 
-        // only a phase run with its own fresh token from Begin() may use RunAsync
+        // fresh token only
         Assert.Empty(offenders);
     }
 
@@ -299,12 +299,12 @@ public sealed class RecordFixWaveScanTests
         var parameters = Method(text, "protected override async Task OnParametersSetAsync()");
         var first = Method(text, "private async Task FirstLoadAsync()");
 
-        // an id counts as opened only once OpenAsync ran, not when the page merely saw the id
+        // opened after OpenAsync
         Assert.Contains("_opening.NeedsOpen(", parameters, StringComparison.Ordinal);
         Assert.DoesNotContain("firstOfId = _loadedId != Id;", parameters, StringComparison.Ordinal);
         Assert.Matches(@"ran = true;\s*opened = await OpenService\.OpenAsync\(", first);
         Assert.Matches(@"if \(wrote\)\s*\{\s*_opening\.MarkOpened\(\);", first);
-        // a version change during the check must open (with its row), never load without one
+        // version change opens
         Assert.Matches(@"if \(Version != version\)\s*\{\s*await \(wrote \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
     }
 
@@ -314,7 +314,7 @@ public sealed class RecordFixWaveScanTests
         var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
         var first = Method(text, "private async Task FirstLoadAsync()");
 
-        // a null head means the paragraph was hidden at open time: no row, so no "opened"
+        // null: no row
         Assert.Matches(@"var wrote = ran && opened\.Head is not null;\s*if \(wrote\)\s*\{\s*_opening\.MarkOpened\(\);", first);
         Assert.Matches(@"await \(wrote \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
     }
@@ -327,9 +327,9 @@ public sealed class RecordFixWaveScanTests
         var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
         var method = Method(text, signature);
 
-        // a reload for the old id would cancel the open of the paragraph the agent moved to
+        // reload would cancel
         Assert.Matches(@"var id = Id;\s*var open = _opening\.Generation;", method);
-        // X -> Y -> X keeps the id but not the open: the reload would cancel X's re-open and its row
+        // id round trip
         Assert.Matches(@"if \(Id != id \|\| !_opening\.IsCurrent\(open\)\)\s*\{\s*return;\s*\}\s*await LoadAsync\(\);", method);
     }
 

@@ -13,7 +13,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>The record header chips load once, in parallel, and never past the visibility of the record.</summary>
+/// <summary>The header chips load once, in parallel, and never past record visibility.</summary>
 public sealed class RecordHeaderServiceTests : IDisposable
 {
     private static readonly ClaimsPrincipal Internal =
@@ -122,7 +122,7 @@ public sealed class RecordHeaderServiceTests : IDisposable
         var partnerState = await _service.GetAsync(nameof(Person), id, Partner);
         var internalState = await _service.GetAsync(nameof(Person), id, Internal);
 
-        // visible to the partner, so an empty tag list is the tag rule and not the hidden-record state
+        // tag rule only
         using (var db = _ctx.NewContext())
         {
             Assert.True(await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, ViewerScope.From(Partner)));
@@ -220,7 +220,7 @@ public sealed class RecordHeaderServiceTests : IDisposable
 
         Assert.False(await service.IsFollowedAsync(nameof(Person), id, reader));
 
-        // neither the watchlist nor the visibility check (the database) is read
+        // no database read
         await watchlist.DidNotReceiveWithAnyArgs().IsFollowedAsync(default!, default!, default!, default);
         await untouched.DidNotReceiveWithAnyArgs().CreateDbContextAsync(default);
     }

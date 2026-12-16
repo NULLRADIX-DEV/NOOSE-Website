@@ -145,7 +145,7 @@ public sealed class NavPreferencesServiceTests : IDisposable
         var svc = NewService();
         await svc.GetAsync("A1");
 
-        // a write under the canonical id must reach a reader that came in with another casing
+        // canonical id write
         await svc.ToggleFavoriteAsync("a1", PageFav("people", "Personen", "/personen"));
 
         Assert.Single((await svc.GetAsync("A1")).Favorites);
@@ -157,8 +157,7 @@ public sealed class NavPreferencesServiceTests : IDisposable
         var writerFor = typeof(NavPreferencesService).GetMethod("WriterFor",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
-        // the cache key is case-insensitive, so the lock must be too, or a reader and a writer could interleave;
-        // string hashes are randomized per process, so many ids make a chance pass under a case-sensitive hash impossible
+        // case-insensitive lock
         for (var i = 0; i < 200; i++)
         {
             var id = $"agent-{i}-x";

@@ -21,7 +21,7 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
     private NavPreferences? _demoSession;
     private readonly object _demoSessionGate = new();
 
-    // the id column is case-insensitive, so a differently cased route id must share the entry
+    // id case-insensitive
     private static string CacheKey(string agentId) => $"nav:{agentId.ToLowerInvariant()}";
 
     public async Task<NavPreferences> GetAsync(string agentId, CancellationToken cancellationToken = default)

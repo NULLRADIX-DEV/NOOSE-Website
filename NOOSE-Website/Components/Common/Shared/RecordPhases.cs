@@ -16,7 +16,7 @@ public sealed class RecordPart
     /// <summary>Marks the part as the same slot a later reload under this key may replace.</summary>
     public RecordPart Keyed(string key) => new(Run, key);
 
-    // the result is applied only while the guard still holds
+    // guard still holds
     internal RecordPart Guarded(Func<bool> stillCurrent) => new(async ct =>
     {
         var apply = await Run(ct);
@@ -34,7 +34,7 @@ public sealed class RecordPart
         });
 }
 
-/// <summary>Runs the parts of a record page in parallel and drops results of superseded runs.</summary>
+/// <summary>Runs the parts of a record page in parallel and drops superseded results.</summary>
 public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 {
     private readonly object _gate = new();
@@ -62,15 +62,15 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
     public async Task RunAsync(CancellationToken ct, params RecordPart[] parts)
     {
         if (ct.IsCancellationRequested) return;
-        // keyed parts take their turn up front, so a reload started later outranks them
+        // keyed parts first
         var guarded = parts.Select(part => part.Key is { } key ? WithTurn(key, part) : part).ToArray();
         await Task.WhenAll(guarded.Select(part => RunPartAsync(part, ct)));
     }
 
-    /// <summary>Reload of one part: of two runs with the same key only the newest may apply its result.</summary>
+    /// <summary>Reload of one part; of two runs with one key only the newest applies.</summary>
     public Task RunLatestAsync(string key, CancellationToken ct, RecordPart part) => RunAsync(ct, part.Keyed(key));
 
-    /// <summary>Outranks every run of this key that is still loading, so its stale result is dropped.</summary>
+    /// <summary>Outranks every loading run of this key; their stale results are dropped.</summary>
     public void Invalidate(string key)
     {
         lock (_gate)

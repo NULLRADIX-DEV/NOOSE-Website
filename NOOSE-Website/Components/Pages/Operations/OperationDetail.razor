@@ -279,7 +279,7 @@ else
     };
 
     private bool _isPartner;
-    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    // slot reserved early
     private bool _hasChannels;
     private bool _leadLoaded;
     private bool _mayInline;
@@ -298,7 +298,7 @@ else
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
-    // viewer follow state, loaded with the head so the follow button is final from the first paint
+    // head-loaded, no pop-in
     private bool _headFollowed;
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
@@ -383,7 +383,7 @@ else
         RebuildRenderTabs();
         if (_operation is not null && TabOn("historie"))
         {
-            // the bar sits between head and rail; its line must not arrive after the page showed
+            // bar loads early
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Operation), id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -462,7 +462,7 @@ else
             RecordPart.Of(c => OperationService.GetBodyAsync(id, scope, c), ApplyBody),
             HeaderPart(id).Keyed("header"),
         };
-        // the release is known from the head: no tab, no load
+        // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
             parts.Add(RecordPart.Of(c => OperationService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));

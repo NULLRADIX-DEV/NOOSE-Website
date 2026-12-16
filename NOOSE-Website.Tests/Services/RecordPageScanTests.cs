@@ -22,13 +22,10 @@ public sealed class RecordPageScanTests
     /// <summary>Every record page with the section rail, found by scanning.</summary>
     public static TheoryData<string> RailPages => new(RecordRailPages().Select(p => p.Name));
 
-    /// <summary>Rail record pages that may skip the phases, each with its reason.</summary>
+    /// <summary>Rail record pages allowed to skip the phases, each with its reason.</summary>
     private static readonly Dictionary<string, string> PhaseExceptions = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Rail record pages that may call LogViewAsync themselves, each with its reason. The print and certificate
-    /// pages that do so have no rail and are not scanned here.
-    /// </summary>
+    /// <summary>Rail record pages allowed to call LogViewAsync, each with its reason.</summary>
     private static readonly Dictionary<string, string> LogViewExceptions = new(StringComparer.Ordinal);
 
     private static string Root([CallerFilePath] string here = "")
@@ -46,7 +43,7 @@ public sealed class RecordPageScanTests
             .ToList();
     }
 
-    /// <summary>Pages with the rail and a route to one record; list pages use the rail for navigation only.</summary>
+    /// <summary>Pages with the rail and a route to one record; list pages are excluded.</summary>
     private static List<(string Name, string Text)> RecordRailPages()
     {
         var root = Root();
@@ -128,7 +125,7 @@ public sealed class RecordPageScanTests
         Assert.DoesNotContain("MudProgressLinear", LoadBranch(fine), StringComparison.Ordinal);
     }
 
-    /// <summary>The markup between <c>@if (_load)</c> and its <c>else</c>; a progress bar elsewhere on the page is legitimate.</summary>
+    /// <summary>The markup from <c>@if (_load)</c> to its <c>else</c>.</summary>
     private static string LoadBranch(string razor)
     {
         var start = razor.IndexOf("@if (_load)", StringComparison.Ordinal);
@@ -255,10 +252,7 @@ public sealed class RecordPageScanTests
         Assert.False(LoadsMembersOnlyThroughOrLoad(mutant));
     }
 
-    /// <summary>
-    /// OnInitializedAsync with the OrLoadAsync call cut out must not reach GetMembersAsync, neither directly nor through
-    /// a helper member of the panel.
-    /// </summary>
+    /// <summary>OnInitializedAsync minus the OrLoadAsync call must not reach GetMembersAsync.</summary>
     private static bool LoadsMembersOnlyThroughOrLoad(string panelText)
     {
         var members = RazorCode.SplitMembers(panelText);
@@ -281,7 +275,7 @@ public sealed class RecordPageScanTests
             call = body.IndexOf("OrLoadAsync(", StringComparison.Ordinal);
         }
 
-        // members that load, directly or through another member that does
+        // members that load
         var loading = new HashSet<string>();
         var grew = true;
         while (grew)

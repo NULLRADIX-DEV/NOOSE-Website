@@ -25,7 +25,7 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Tags loaded by the page; set means no own load.</summary>
     [Parameter] public RecordHeaderState? Preloaded { get; set; }
-    /// <summary>Raised after the tags were changed, so the host can reload its state.</summary>
+    /// <summary>Raised after the tags changed; the host reloads.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private List<Tag> _tags = new();

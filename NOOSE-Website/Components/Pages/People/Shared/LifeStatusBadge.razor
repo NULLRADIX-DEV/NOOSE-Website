@@ -23,7 +23,7 @@
     [Parameter, EditorRequired] public LifeStatus Status { get; set; }
     [Parameter] public DateTime? DeadUntil { get; set; }
 
-    /// <summary>Tick time from <see cref="DeathCountdown"/>; lists leave it unset and read the clock.</summary>
+    /// <summary>Tick time from <see cref="DeathCountdown"/>; unset in lists.</summary>
     [Parameter] public DateTime? Now { get; set; }
 
     private static Color Colour(LifeStatus s) => s switch

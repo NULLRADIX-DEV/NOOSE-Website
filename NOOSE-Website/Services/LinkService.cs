@@ -198,7 +198,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
                 {
                     continue;
                 }
-                // already vetted by CanSee; flag as unclassified so the leadership-only filter below never re-hides it
+                // vetted by CanSee
                 targets[(nameof(Case), x.Id)] = ($"{x.Title} ({x.CaseNumber})", false, $"/vorgaenge/{x.Id}");
             }
         }

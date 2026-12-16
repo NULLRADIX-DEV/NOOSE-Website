@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>Property-by-property comparison of a detail entity and a head completed with its body.</summary>
+/// <summary>Compares a detail entity with its head plus body, property by property.</summary>
 public static class HeadAsserts
 {
     public static void SameProperties(object expected, object actual, params string[] skip)
@@ -32,12 +32,7 @@ public static class HeadAsserts
         }
     }
 
-    /// <summary>
-    /// Every scalar property of the entity carries a non-default value, and so does every column of each kind of child row
-    /// in at least one row, so a dropped column cannot hide. Children are pooled because a list legitimately mixes rows
-    /// (a deleted photo, one without a focal point). A list that is empty fails, unless the caller names it in skip as one
-    /// the detail does not carry.
-    /// </summary>
+    /// <summary>Scalars and child columns hold non-default values; empty lists fail.</summary>
     public static void AllScalarsSeeded(object entity, params string[] skip)
     {
         var missing = new List<string>();
@@ -64,7 +59,7 @@ public static class HeadAsserts
                 var children = values.OfType<System.Collections.IEnumerable>().SelectMany(c => c.Cast<object>()).ToList();
                 if (children.Count == 0)
                 {
-                    // an unseeded list would let a dropped child column pass unnoticed
+                    // empty list fails
                     missing.Add($"{rows[0].GetType().Name}.{prop.Name} (empty list)");
                 }
                 else

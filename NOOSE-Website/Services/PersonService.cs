@@ -254,7 +254,7 @@ public class PersonService(
             p.Locations.AsQueryable().Select(LocationSelect).ToList()))
         .AsSplitQuery();
 
-    // public so the translation test runs the real child selects
+    // public for test
     public static readonly Expression<Func<PersonVehicle, PersonVehicle>> VehicleSelect =
         v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate };
     public static readonly Expression<Func<PersonWeapon, PersonWeapon>> WeaponSelect =

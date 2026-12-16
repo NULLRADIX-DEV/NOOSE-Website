@@ -15,7 +15,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for the person head and part loaders over in-memory SQLite.</summary>
+/// <summary>Integration tests for the person head and part loaders on SQLite.</summary>
 public sealed class PersonHeadTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();

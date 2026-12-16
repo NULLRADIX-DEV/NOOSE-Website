@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Threat;
 
-/// <summary>The score queue, its worker and the catch-up of scores that went stale while the app was down.</summary>
+/// <summary>The score queue, its worker and the start-up catch-up of stale scores.</summary>
 public sealed class ThreatScoreQueueTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
@@ -70,7 +70,7 @@ public sealed class ThreatScoreQueueTests
         await worker.StartAsync(CancellationToken.None);
         try
         {
-            // the score is held back until the finally block, so a refresh that waits for it can only time out here
+            // held until finally
             await BuildPeople(ctx, queue).RefreshAsync("p1", Input(), Leader()).WaitAsync(Wait);
 
             await started.Task.WaitAsync(Wait);
@@ -176,7 +176,7 @@ public sealed class ThreatScoreQueueTests
             await worker.StopAsync(CancellationToken.None);
         }
 
-        // the failure is logged once, as a warning, and does not stop the loop
+        // warn once, continue
         Assert.Single(logger.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ILogger.Log)
             && (LogLevel)c.GetArguments()[0]! == LogLevel.Warning);
     }
@@ -227,8 +227,7 @@ public sealed class ThreatScoreQueueTests
             await worker.StopAsync(CancellationToken.None);
         }
 
-        // only what changed after its score, not every person on every boot; asserted on the set itself as well,
-        // because a stray extra id could still be queued behind the two awaited ones
+        // only changed ids
         using (var db = ctx.NewContext())
         {
             Assert.Equal(["stale", "unscored"], ThreatScoreSweepWorker.StaleScoreIds(db).ToList().Order().ToArray());
@@ -242,7 +241,7 @@ public sealed class ThreatScoreQueueTests
     [Fact]
     public async Task Sweep_worker_ends_cleanly_when_stopping_whatever_the_exception()
     {
-        // a host that is shutting down can fail the catch-up with something other than a cancellation
+        // shutdown can throw
         using var stopping = new CancellationTokenSource();
         var scopes = Substitute.For<IServiceScopeFactory>();
         scopes.CreateScope().Returns(_ =>
@@ -266,7 +265,7 @@ public sealed class ThreatScoreQueueTests
         var scopes = Substitute.For<IServiceScopeFactory>();
         scopes.CreateScope().Returns(_ =>
         {
-            // the first scope belongs to the catch-up, the second to the sweep
+            // catch-up, then sweep
             if (++calls == 1)
             {
                 throw new InvalidOperationException("catch-up");
@@ -303,7 +302,7 @@ public sealed class ThreatScoreQueueTests
         }
     }
 
-    /// <summary>Every timer fires at once, so the 60 s start-up delay and the first interval tick take no time.</summary>
+    /// <summary>Every timer fires at once; the start-up delay and interval take no time.</summary>
     private sealed class ImmediateTimeProvider : TimeProvider
     {
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

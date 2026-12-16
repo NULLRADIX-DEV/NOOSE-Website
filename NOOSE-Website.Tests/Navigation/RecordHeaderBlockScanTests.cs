@@ -4,7 +4,7 @@ using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>The four header blocks take the page's preloaded state and then load nothing themselves.</summary>
+/// <summary>The four header blocks take the preloaded state and load nothing themselves.</summary>
 public sealed class RecordHeaderBlockScanTests
 {
     public static TheoryData<string, string> Blocks => new()
@@ -130,7 +130,7 @@ public sealed class RecordHeaderBlockScanTests
         var branch = text.IndexOf("Preloaded is not null", StringComparison.Ordinal);
         var ret = text.IndexOf("return;", text.IndexOf("if (Preloaded is not null)", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.True(branch >= 0 && ret >= 0);
-        // the first return after the check closes the preloaded branch in all three blocks
+        // first return closes
         var mutant = text.Remove(ret, "return;".Length);
 
         Assert.True(EveryLoadFollowsAGuardInItsMethod(text, load));
@@ -176,10 +176,7 @@ public sealed class RecordHeaderBlockScanTests
         Assert.True(EveryLoadFollowsAGuardInItsMethod(fixedCode, "TagService.GetForRecordAsync"));
     }
 
-    /// <summary>
-    /// Splits the @code block into members. A member that loads needs a Preloaded check before the load; a bare helper
-    /// that only loads is fine when every member calling it has such a check before the call.
-    /// </summary>
+    /// <summary>Splits @code into members; loaders and their callers need a Preloaded check.</summary>
     private static bool EveryLoadFollowsAGuardInItsMethod(string razor, string load)
     {
         var members = RazorCode.SplitMembers(razor);
@@ -208,10 +205,7 @@ public sealed class RecordHeaderBlockScanTests
         return found;
     }
 
-    /// <summary>
-    /// Each use sits inside an <c>if (Preloaded is null)</c> block, or after an <c>if (Preloaded is not null)</c>
-    /// block that ends in <c>return;</c>.
-    /// </summary>
+    /// <summary>Each use sits in a Preloaded-is-null block or after a returning not-null one.</summary>
     private static bool GuardedBefore(string member, List<int> uses)
         => uses.Count > 0 && uses.All(at => IsGuardedAt(member, at));
 

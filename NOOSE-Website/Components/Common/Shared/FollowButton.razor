@@ -27,11 +27,11 @@ else if (_mayWrite)
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
-    /// <summary>Follow state the page loaded with the head, before the header chips; skips the own load.</summary>
+    /// <summary>Follow state loaded with the head; skips the own load.</summary>
     [Parameter] public bool? Followed { get; set; }
     /// <summary>Follow state loaded by the page; set means no own load.</summary>
     [Parameter] public RecordHeaderState? Preloaded { get; set; }
-    /// <summary>Raised after a follow or unfollow, so the host can reload its state.</summary>
+    /// <summary>Raised after a follow or unfollow; the host reloads.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private bool _followed;

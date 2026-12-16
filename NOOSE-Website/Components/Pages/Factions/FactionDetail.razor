@@ -368,7 +368,7 @@ else
     };
 
     private bool _isPartner;
-    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    // slot reserved early
     private bool _hasChannels;
     private bool _leadLoaded;
     private Faction? _faction;
@@ -392,7 +392,7 @@ else
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
-    // viewer follow state, loaded with the head so the follow button is final from the first paint
+    // head-loaded, no pop-in
     private bool _headFollowed;
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
@@ -484,7 +484,7 @@ else
         RebuildRenderTabs();
         if (_faction is not null)
         {
-            // both only read after visibility, so they run side by side
+            // parallel after visibility
             var sinceTask = TabOn("historie")
                 ? RecordVisits.PreloadNewAsync(TimelineService, nameof(Faction), id, _user, _since, run)
                 : Task.FromResult<IReadOnlyList<TimelineEntry>?>(null);
@@ -565,7 +565,7 @@ else
             }),
             HeaderPart(id).Keyed("header"),
         };
-        // the release is known from the head: no tab, no load
+        // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
             parts.Add(RecordPart.Of(c => FactionService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));

@@ -1819,7 +1819,7 @@ public sealed class MySqlTranslationTests : IDisposable
         {
             var sql = TimelineService.AuditQuery(_db, type, "r1", selfOnly: false, q => q).ToQueryString();
 
-            // one branch per audited type; a plain UNION or an OR around an IN (SELECT) would cost the index
+            // branch per type
             var branches = sql.Split("UNION ALL", StringSplitOptions.None);
             Assert.True(branches.Length > 1, type);
             Assert.DoesNotContain(" OR ", sql, StringComparison.Ordinal);
@@ -1832,7 +1832,7 @@ public sealed class MySqlTranslationTests : IDisposable
             });
         }
 
-        // a partner reads the record itself only: no children, no union
+        // partner: record only
         var self = TimelineService.AuditQuery(_db, "Person", "p1", selfOnly: true, q => q).ToQueryString();
         Assert.DoesNotContain("UNION", self, StringComparison.Ordinal);
     }
@@ -1850,7 +1850,7 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void LinkSuggestion_neighbour_hop_translates()
     {
-        // a chunk as the service cuts it
+        // service-sized chunk
         var ids = Enumerable.Range(0, 1200).Select(i => $"a{i}").Chunk(500).First();
         var own = _db.Links
             .Where(v => (v.SourceType == "Person" && v.SourceId == "p1") || (v.TargetType == "Person" && v.TargetId == "p1"))
@@ -1870,7 +1870,7 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void LinkSuggestion_subsequence_like_translates()
     {
-        // the MariaDB shape: non-ASCII letters stay literal
+        // literal non-ASCII
         var pattern = LinkSuggestionService.SubsequencePattern("m\u00fcller", literalNonAscii: true);
         var names = _db.People.OnlyActive()
             .Where(p => p.Id != "p1" && EF.Functions.Like(p.Name, pattern, "\\"))
@@ -1911,7 +1911,7 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void Person_profile_child_selects_translate()
     {
-        // a split query prints only its main statement, so each child select is translated on its own
+        // child selects separately
         var statements = new[]
         {
             _db.PersonVehicles.Where(v => v.PersonId == "p1").Select(PersonService.VehicleSelect).ToQueryString(),

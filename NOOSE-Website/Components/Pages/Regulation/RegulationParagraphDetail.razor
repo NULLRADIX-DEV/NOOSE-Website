@@ -226,7 +226,7 @@ else
         {
             await LoadAsync();
         }
-        // else the first open is running: cancelling it could drop the log row, so it picks up the new version itself
+        // open picks version
     }
 
     // logs the view
@@ -240,7 +240,7 @@ else
         var ran = false;
         try
         {
-            // an unknown or invisible version opens nothing, so it leaves no row either
+            // invisible: no row
             if (version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run))
             {
                 opened = new RecordOpenResult<RegulationParagraphView>(null, null);
@@ -265,7 +265,7 @@ else
         {
             return;
         }
-        // a row exists only when the open returned a head (null: hidden, nothing logged); without one the new version must open too
+        // no row: reopen
         var wrote = ran && opened.Head is not null;
         if (wrote)
         {
@@ -282,7 +282,7 @@ else
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
-        // this run supersedes a running open
+        // supersedes open
         _opening.Supersede();
         RegulationParagraphView? detail;
         try
@@ -331,7 +331,7 @@ else
             _acknowledging = false;
         }
         // also after a refusal: a newer version may be what the refusal is about
-        // a different open since (X -> Y -> X) shows fresh data itself
+        // newer open wins
         if (Id != id || !_opening.IsCurrent(open))
         {
             return;
@@ -355,7 +355,7 @@ else
         {
             await RegulationService.RepealParagraphAsync(id, reason, _user);
             Snackbar.Add("Absatz aufgehoben.", Severity.Success);
-            // a reload for the old id would cancel the open of the paragraph the agent moved to
+            // reload would cancel
             if (Id != id || !_opening.IsCurrent(open))
             {
                 return;

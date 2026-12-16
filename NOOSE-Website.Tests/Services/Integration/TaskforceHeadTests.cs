@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for the taskforce head and part loaders over in-memory SQLite.</summary>
+/// <summary>Integration tests for the taskforce head and part loaders on SQLite.</summary>
 public sealed class TaskforceHeadTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();
@@ -162,7 +162,7 @@ public sealed class TaskforceHeadTests : IDisposable
         {
             SeedMember(id, "lead-1", TaskforceRole.LeadInvestigator);
         }
-        // the actor is a member with unread messages, so only the visibility gate can keep the chat part empty
+        // gate alone holds
         SeedUnreadChat("t-deleted", "lead");
         var (actor, id2) = kind switch
         {
@@ -195,7 +195,7 @@ public sealed class TaskforceHeadTests : IDisposable
     [Fact]
     public async Task Chat_read_state_counts_unread_for_a_member_of_a_visible_record()
     {
-        // positive control for the hidden matrix: the same setup does yield an unread count when the record is visible
+        // positive control
         SeedFull("t-open");
         SeedUnreadChat("t-open", "lead");
         var actor = LeadershipUser();

@@ -76,7 +76,7 @@ public class RegulationService(
             mayManage && RegulationRules.EditableAudiences(standing).Count > 0);
     }
 
-    // visibility first: a hidden paragraph answers like a missing one
+    // visibility first
     public async Task<bool> VersionExistsAsync(string id, int version, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {

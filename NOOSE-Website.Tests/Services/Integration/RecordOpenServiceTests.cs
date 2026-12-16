@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Integration tests for <see cref="RecordOpenService"/> against in-memory SQLite.</summary>
+/// <summary>Integration tests for <see cref="RecordOpenService"/> on SQLite.</summary>
 public sealed class RecordOpenServiceTests : IDisposable
 {
     private static readonly CurrentUserInfo Falke = new("agent-1", "Falke", false, false, false);
@@ -127,7 +127,7 @@ public sealed class RecordOpenServiceTests : IDisposable
             return Task.FromResult<Head?>(new Head("head"));
         });
 
-        // both parts have started and the head is finished, only the log write is still pending
+        // only log pending
         await Task.WhenAll(logEntered.Task, headDone.Task).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(open.IsCompleted);
         await accessLog.Received(1).LogViewAsync("Person", "p-1", Arg.Any<CancellationToken>());
@@ -144,7 +144,7 @@ public sealed class RecordOpenServiceTests : IDisposable
         {
             db.AccessLogs.Add(new AccessLog { Timestamp = earlier.AddHours(-1), AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
             db.AccessLogs.Add(new AccessLog { Timestamp = earlier, AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
-            // stands in for the row the other tab or the circuit pass wrote a moment ago
+            // earlier row seeded
             db.AccessLogs.Add(new AccessLog { Timestamp = DateTime.UtcNow, AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
             db.SaveChanges();
         }

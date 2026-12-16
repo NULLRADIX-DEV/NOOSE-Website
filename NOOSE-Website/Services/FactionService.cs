@@ -581,10 +581,10 @@ public class FactionService(
             ? db.Factions.OnlyPartnerVisible(db, agency, scope.MeId)
             : db.Factions.OnlyVisible(scope);
 
-    // the route service filters by route visibility only, so the faction must pass first
+    // faction check first
     public async Task<List<DrugRoute>> GetRoutesAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
-        // closed before the route service opens its own context
+        // context closed first
         bool visible;
         await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
         {

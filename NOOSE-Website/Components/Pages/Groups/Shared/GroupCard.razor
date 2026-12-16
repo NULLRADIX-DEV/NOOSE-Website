@@ -30,7 +30,7 @@
         <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         @if (!ShowProgress)
         {
-            @* partners load no progress; a 0 would be wrong information *@
+            @* no zero shown *@
         }
         else if (Settled)
         {
@@ -48,7 +48,7 @@
         }
         else
         {
-            @* the fact keeps its row while the progress loads *@
+            @* fact keeps row *@
             <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
                 <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="12rem" />
             </RecordFact>

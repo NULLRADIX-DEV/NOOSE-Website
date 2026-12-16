@@ -53,7 +53,7 @@
     [Parameter] public int? StationCount { get; set; }
     [Parameter] public int? PersonCount { get; set; }
 
-    /// <summary>Internal viewers: a count that is still null is loading, not hidden.</summary>
+    /// <summary>Internal viewers: a null count is loading, not hidden.</summary>
     [Parameter] public bool CountsLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
@@ -69,7 +69,7 @@
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
 
-    // both counts arrive independently; showing one early would swap the slots when the other lands
+    // counts arrive separately
     private bool Loading => CountsLoading && (StationCount is null || PersonCount is null);
 
     private IReadOnlyList<string> PendingMetrics() => Loading ? ["Stationen", "Personen"] : [];

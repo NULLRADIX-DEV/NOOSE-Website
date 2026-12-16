@@ -5,7 +5,7 @@ namespace NOOSE_Website.Tests.Infrastructure;
 /// <summary>Source-scan helpers for the <c>@code</c> block of a Razor file.</summary>
 public static class RazorCode
 {
-    /// <summary>Members of the @code block, cut at the closing brace or semicolon of each top-level member.</summary>
+    /// <summary>Members of the @code block, cut at each top-level closing brace or semicolon.</summary>
     public static List<string> SplitMembers(string razor)
     {
         var start = razor.IndexOf('{', razor.IndexOf("@code", StringComparison.Ordinal)) + 1;

@@ -64,8 +64,7 @@ public static class RecordVisits
             && (entry.RecordedAt ?? entry.Timestamp) > since
             && (string.IsNullOrEmpty(viewerId) || entry.ActorId != viewerId);
 
-    /// <summary>What is new since the previous visit, loaded with the head so the bar does not pop in.
-    /// Null when there is none to show or the load failed; the bar then loads for itself.</summary>
+    /// <summary>What is new since the last visit, loaded with the head; null if none.</summary>
     public static async Task<IReadOnlyList<TimelineEntry>?> PreloadNewAsync(
         ITimelineService timeline, string entityType, string entityId, System.Security.Claims.ClaimsPrincipal user,
         DateTime? since, CancellationToken cancellationToken)
