@@ -1,0 +1,37 @@
+using NOOSE_Website.Navigation;
+
+namespace NOOSE_Website.Tests.Navigation;
+
+/// <summary>The section fade only plays after the first real switch.</summary>
+public sealed class RailSwitchStateTests
+{
+    [Fact]
+    public void Section_fade_class_is_only_set_after_a_switch()
+    {
+        var state = new RailSwitchState();
+        Assert.False(state.Switched);
+
+        state.Observe("akte");
+        Assert.False(state.Switched);
+
+        state.Observe("akte");
+        Assert.False(state.Switched);
+
+        state.Observe("notizen");
+        Assert.True(state.Switched);
+
+        state.Observe("notizen");
+        Assert.True(state.Switched);
+    }
+
+    [Fact]
+    public void Missing_key_never_counts_as_a_switch()
+    {
+        var state = new RailSwitchState();
+
+        state.Observe(null);
+        state.Observe(null);
+
+        Assert.False(state.Switched);
+    }
+}

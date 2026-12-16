@@ -109,7 +109,7 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: .6rem;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
 .aufgaben-karte {
@@ -1848,7 +1848,7 @@ div.vis-tooltip {
     padding: 0.375rem 0.625rem;
     font-weight: 500;
     color: var(--mud-palette-text-secondary);
-    transition: background-color .15s ease, color .15s ease;
+    transition: background-color var(--noose-dauer) ease, color var(--noose-dauer) ease;
 }
 
     .record-rail .mud-button-root:hover {
@@ -2280,7 +2280,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 10px;
     border: 1px solid var(--mud-palette-lines-default);
     cursor: pointer;
-    transition: border-color .15s ease, transform .15s ease;
+    transition: border-color var(--noose-dauer) ease, transform var(--noose-dauer) ease;
 }
 
     .asservat-kachel:hover {
@@ -2451,7 +2451,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
         border-right: 2px solid var(--mud-palette-text-secondary);
         border-bottom: 2px solid var(--mud-palette-text-secondary);
         transform: rotate(-45deg);
-        transition: transform .15s ease;
+        transition: transform var(--noose-dauer) ease;
     }
 
     .faq-kopf:hover {
@@ -2972,7 +2972,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
 .noose-tq-karte {
     cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease;
+    transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
 }
 
     .noose-tq-karte:hover {
@@ -3430,7 +3430,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     gap: 14px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
     .noose-hinweis:hover {
@@ -3986,7 +3986,7 @@ details.noose-erklaerung > summary::after {
     border-right: 2px solid currentColor;
     border-bottom: 2px solid currentColor;
     transform: rotate(45deg);
-    transition: transform .15s ease;
+    transition: transform var(--noose-dauer) ease;
 }
 
 details.noose-erklaerung[open] > summary::after {
@@ -4024,7 +4024,7 @@ details.noose-erklaerung > summary:focus-visible {
     gap: 4px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease, border-color .15s ease;
+    transition: background-color var(--noose-dauer) ease, border-color var(--noose-dauer) ease;
 }
 
 .noose-uebersicht-karte:hover,
@@ -4439,7 +4439,7 @@ button.noose-zeile {
     padding: 12px 16px 14px;
     background: var(--mud-palette-surface);
     scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 72px);
-    transition: border-color .15s ease;
+    transition: border-color var(--noose-dauer) ease;
 }
 
     .noose-pruefung-frage.ist-beantwortet {
@@ -4473,7 +4473,7 @@ button.noose-zeile {
         padding: 2px 8px 2px 2px;
         border: 1px solid var(--mud-palette-lines-default);
         border-radius: 6px;
-        transition: border-color .15s ease, background-color .15s ease;
+        transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
     }
 
         .noose-pruefung-optionen .mud-radio:hover,
@@ -4554,6 +4554,19 @@ button.noose-zeile {
     @keyframes noose-zu {
         from { grid-template-rows: 1fr; }
         to { grid-template-rows: 0fr; }
+    }
+
+    .mud-button-root,
+    .mud-icon-button,
+    .mud-nav-link,
+    .mud-table-row,
+    .record-rail .mud-button-root {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform var(--noose-dauer-druck) var(--noose-kurve);
+    }
+
+    .mud-button-root:not(:disabled):not(.mud-disabled):active,
+    .mud-icon-button:not(:disabled):not(.mud-disabled):active {
+        transform: scale(0.97);
     }
 
     .noose-gleiter-host {
