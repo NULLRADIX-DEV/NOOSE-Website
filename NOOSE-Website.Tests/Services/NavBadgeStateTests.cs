@@ -38,6 +38,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     private readonly TipsBroadcaster _tips = new();
     private readonly NavBadgeHub _hub;
     private readonly NavBadgeState _state;
+    private readonly List<NavBadgeState> _more = [];
 
     public NavBadgeStateTests()
     {
@@ -51,13 +52,17 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         _hub = new NavBadgeHub(_counts, _financing, _food, _tips, NullLogger<NavBadgeHub>.Instance,
             TimeSpan.FromMilliseconds(40));
         _hub.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
-        _state = new NavBadgeState(_agents, _taskforces, _personnel, _requests, _wanted, _bounty, _board, _regulation,
-            _warrants, _chat, _shares, _acknowledgments, _hub, _chatBroadcaster, NullLogger<NavBadgeState>.Instance);
+        _state = NewState();
     }
+
+    private NavBadgeState NewState() => new(_agents, _taskforces, _personnel, _requests, _wanted, _bounty, _board,
+        _regulation, _warrants, _chat, _shares, _acknowledgments, _hub, _chatBroadcaster,
+        NullLogger<NavBadgeState>.Instance);
 
     public async ValueTask DisposeAsync()
     {
         _state.Dispose();
+        _more.ForEach(s => s.Dispose());
         await _hub.StopAsync(CancellationToken.None);
         _hub.Dispose();
     }
@@ -77,20 +82,29 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     [Fact]
     public async Task Initial_load_runs_in_parallel()
     {
+        // loaders meet here
+        var arrived = 0;
+        var all = new TaskCompletionSource();
+        async Task<int> Meet(int value)
+        {
+            if (Interlocked.Increment(ref arrived) == 4)
+            {
+                all.TrySetResult();
+            }
+            await all.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            return value;
+        }
         _board.GetOpenAcknowledgmentsCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
-            .Returns(async _ => { await Task.Delay(200); return 1; });
+            .Returns(_ => Meet(1));
         _regulation.GetOpenCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
-            .Returns(async _ => { await Task.Delay(200); return 1; });
+            .Returns(_ => Meet(1));
         _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(async _ => { await Task.Delay(200); return 1; });
-        _counts.CountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(async _ => { await Task.Delay(200); return 2; });
+            .Returns(_ => Meet(1));
+        _counts.CountAsync(NavBadgeHub.Financing, Arg.Any<CancellationToken>()).Returns(_ => Meet(2));
 
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         await _state.InitializeAsync(Leader(), live: true);
-        clock.Stop();
 
-        Assert.True(clock.ElapsedMilliseconds < 450, $"took {clock.ElapsedMilliseconds} ms");
+        Assert.Equal(4, arrived);
         Assert.Equal(1, _state.Count("acknowledgments"));
         Assert.Equal(1, _state.Count("regulation"));
     }
@@ -203,6 +217,59 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         Assert.Single(_regulation.ReceivedCalls());
         Assert.Empty(_requests.ReceivedCalls());
         Assert.Empty(_counts.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Ten_circuits_one_event_one_count()
+    {
+        var states = Enumerable.Range(0, 10).Select(_ => NewState()).ToList();
+        _more.AddRange(states);
+        var raised = 0;
+        foreach (var state in states)
+        {
+            await state.InitializeAsync(Leader(), live: true);
+            state.Changed += () => Interlocked.Increment(ref raised);
+        }
+        Assert.Equal(1, CountsOf(NavBadgeHub.Financing));
+
+        _counts.CountAsync(NavBadgeHub.Financing, Arg.Any<CancellationToken>()).Returns(5);
+        _financing.Report();
+        await Settle();
+
+        Assert.Equal(2, CountsOf(NavBadgeHub.Financing));
+        Assert.Equal(10, raised);
+        Assert.All(states, s => Assert.Equal(5, s.Count("financing")));
+    }
+
+    [Fact]
+    public async Task Older_overlapping_load_never_overwrites_the_newer_one()
+    {
+        await _state.InitializeAsync(Leader(), live: true);
+        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(
+            async _ => { await Task.Delay(400); return 1; },
+            _ => Task.FromResult(2));
+
+        _shares.Report();
+        await Task.Delay(50);
+        _shares.Report();
+        await Task.Delay(800);
+
+        Assert.Equal(2, _state.Count("shares"));
+    }
+
+    [Fact]
+    public async Task Throwing_Changed_handler_does_not_skip_the_others()
+    {
+        await _state.InitializeAsync(Leader(), live: true);
+        var raised = 0;
+        _state.Changed += () => throw new InvalidOperationException("broken");
+        _state.Changed += () => Interlocked.Increment(ref raised);
+
+        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(3);
+        _shares.Report();
+        await Settle();
+
+        Assert.Equal(1, raised);
     }
 
     [Fact]

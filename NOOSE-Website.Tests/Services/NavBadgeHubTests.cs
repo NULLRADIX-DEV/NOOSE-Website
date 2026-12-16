@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NOOSE_Website.Infrastructure.Chat;
@@ -39,24 +40,120 @@ public sealed class NavBadgeHubTests : IAsyncDisposable
             && (string)c.GetArguments()[0]! == key);
 
     [Fact]
-    public async Task Ten_circuits_one_event_one_count()
+    public async Task Circuits_asking_together_share_one_count()
     {
         await _hub.StartAsync(CancellationToken.None);
-        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => _hub.EnsureLoadedAsync(NavBadgeHub.Financing)));
-        var seen = 0;
-        for (var i = 0; i < 10; i++)
-        {
-            _hub.Changed += _ => Interlocked.Increment(ref seen);
-        }
-        Assert.Equal(1, Counts(NavBadgeHub.Financing));
 
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => _hub.EnsureLoadedAsync(NavBadgeHub.Financing)));
+
+        Assert.Equal(1, Counts(NavBadgeHub.Financing));
+    }
+
+    [Fact]
+    public async Task Stale_value_is_counted_again_after_thirty_seconds()
+    {
+        var clock = new StepClock();
+        var hub = new NavBadgeHub(_counts, _financing, _food, _tips, NullLogger<NavBadgeHub>.Instance, Window, clock);
+        await hub.EnsureLoadedAsync(NavBadgeHub.Tips);
+        clock.Now += TimeSpan.FromSeconds(29);
+        await hub.EnsureLoadedAsync(NavBadgeHub.Tips);
+        Assert.Equal(1, Counts(NavBadgeHub.Tips));
+        var seen = 0;
+        hub.Changed += _ => seen++;
+
+        _value = 6;
+        clock.Now += TimeSpan.FromSeconds(2);
+        await hub.EnsureLoadedAsync(NavBadgeHub.Tips);
+
+        Assert.Equal(2, Counts(NavBadgeHub.Tips));
+        Assert.Equal(6, hub.Count(NavBadgeHub.Tips));
+        Assert.Equal(1, seen);
+    }
+
+    [Fact]
+    public async Task Failed_recount_is_retried_by_the_next_ask()
+    {
+        await _hub.StartAsync(CancellationToken.None);
+        await _hub.EnsureLoadedAsync(NavBadgeHub.Food);
+        _counts.CountAsync(NavBadgeHub.Food, Arg.Any<CancellationToken>()).Returns<Task<int>>(_ => throw new InvalidOperationException("db"));
+        _food.Report();
+        await Settle();
+        _counts.CountAsync(NavBadgeHub.Food, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(_value));
+        _value = 4;
+
+        await _hub.EnsureLoadedAsync(NavBadgeHub.Food);
+
+        Assert.Equal(4, _hub.Count(NavBadgeHub.Food));
+    }
+
+    [Fact]
+    public async Task Failed_recount_is_retried_by_the_next_event()
+    {
+        await _hub.StartAsync(CancellationToken.None);
+        await _hub.EnsureLoadedAsync(NavBadgeHub.Food);
+        _counts.CountAsync(NavBadgeHub.Food, Arg.Any<CancellationToken>()).Returns<Task<int>>(_ => throw new InvalidOperationException("db"));
+        _food.Report();
+        await Settle();
+        _counts.CountAsync(NavBadgeHub.Food, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(_value));
         _value = 5;
-        _financing.Report();
+
+        _food.Report();
         await Settle();
 
-        Assert.Equal(2, Counts(NavBadgeHub.Financing));
-        Assert.Equal(10, seen);
-        Assert.Equal(5, _hub.Count(NavBadgeHub.Financing));
+        Assert.Equal(5, _hub.Count(NavBadgeHub.Food));
+    }
+
+    [Fact]
+    public async Task Event_during_the_first_count_is_not_dropped()
+    {
+        await _hub.StartAsync(CancellationToken.None);
+        var release = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        var first = true;
+        _counts.CountAsync(NavBadgeHub.Tips, Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            if (first)
+            {
+                first = false;
+                started.TrySetResult();
+                await release.Task;
+                return 1;
+            }
+            return 8;
+        });
+
+        var load = _hub.EnsureLoadedAsync(NavBadgeHub.Tips);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _tips.Report("t", "c");
+        await Settle();
+        release.SetResult();
+        await load;
+        await Settle();
+
+        Assert.Equal(8, _hub.Count(NavBadgeHub.Tips));
+    }
+
+    [Fact]
+    public async Task Dispose_during_the_delay_logs_nothing()
+    {
+        var log = Substitute.For<ILogger<NavBadgeHub>>();
+        log.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        var hub = new NavBadgeHub(_counts, _financing, _food, _tips, log, Window);
+        await hub.StartAsync(CancellationToken.None);
+        await hub.EnsureLoadedAsync(NavBadgeHub.Food);
+        _food.Report();
+
+        hub.Dispose();
+        await Settle();
+
+        Assert.DoesNotContain(log.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ILogger.Log));
+    }
+
+    private sealed class StepClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [Fact]

@@ -29,6 +29,9 @@ public sealed class NavBadgeState(
 {
     // guards counts
     private readonly SemaphoreSlim _gate = new(1, 1);
+    // newest read
+    private readonly Dictionary<string, long> _stored = new(StringComparer.Ordinal);
+    private long _issued;
     private readonly ConcurrentDictionary<string, int> _counts = new(StringComparer.Ordinal);
     private ClaimsPrincipal? _user;
     private Task? _initialized;
@@ -91,7 +94,7 @@ public sealed class NavBadgeState(
         await Task.WhenAll(loaders.Select(load => load(user)));
         if (Differs(before))
         {
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -101,7 +104,7 @@ public sealed class NavBadgeState(
         return _counts.Any(p => old.GetValueOrDefault(p.Key) != p.Value);
     }
 
-    // decorative badge: a DB error here must not tear the prerender or the circuit
+    // errors only logged
     private Task LoadAcknowledgmentsAsync(ClaimsPrincipal user)
         => Set("acknowledgments", () => boardService.GetOpenAcknowledgmentsCountAsync(user), "Quittierungs-Badge", true);
 
@@ -182,11 +185,17 @@ public sealed class NavBadgeState(
         }
         try
         {
+            // sequence before query
+            var seq = Interlocked.Increment(ref _issued);
             var value = await count();
             await _gate.WaitAsync();
             try
             {
-                _counts[key] = value;
+                if (_stored.GetValueOrDefault(key) < seq)
+                {
+                    _stored[key] = seq;
+                    _counts[key] = value;
+                }
             }
             finally
             {
@@ -216,7 +225,29 @@ public sealed class NavBadgeState(
     {
         if (_user is { } user && MayHave(badgeKey, user))
         {
-            Changed?.Invoke();
+            RaiseChanged();
+        }
+    }
+
+    // isolate handlers
+    private void RaiseChanged()
+    {
+        var handlers = Changed;
+        if (handlers is null)
+        {
+            return;
+        }
+        foreach (var handler in handlers.GetInvocationList().Cast<Action>())
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception ex)
+            {
+                /* best effort */
+                logger.LogWarning(ex, "Ein Badge-Abonnent ist fehlgeschlagen.");
+            }
         }
     }
 
@@ -247,6 +278,5 @@ public sealed class NavBadgeState(
         hub.Changed -= OnHubChanged;
         administrationChatBroadcaster.Modified -= OnAdministrationChatModified;
         administrationChatBroadcaster.ReadMarked -= OnAdministrationChatRead;
-        _gate.Dispose();
     }
 }

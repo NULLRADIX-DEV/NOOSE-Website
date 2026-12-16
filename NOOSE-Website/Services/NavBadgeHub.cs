@@ -39,6 +39,9 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
 
     private static readonly TimeSpan DefaultWindow = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>A held value older than this is counted again when a circuit asks for it.</summary>
+    public static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(30);
+
     private readonly INavBadgeCounts _counts;
     private readonly FinancingBroadcaster _financing;
     private readonly FoodBroadcaster _food;
@@ -46,6 +49,9 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
     private readonly ILogger<NavBadgeHub> _logger;
     private readonly TimeSpan _window;
     private readonly ConcurrentDictionary<string, int> _values = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _loadedAt = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, bool> _dirty = new(StringComparer.Ordinal);
+    private readonly TimeProvider _clock;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
     private readonly HashSet<string> _running = new(StringComparer.Ordinal);
     private readonly HashSet<string> _again = new(StringComparer.Ordinal);
@@ -54,7 +60,7 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
     private bool _subscribed;
 
     public NavBadgeHub(INavBadgeCounts counts, FinancingBroadcaster financing, FoodBroadcaster food,
-        TipsBroadcaster tips, ILogger<NavBadgeHub> logger, TimeSpan? window = null)
+        TipsBroadcaster tips, ILogger<NavBadgeHub> logger, TimeSpan? window = null, TimeProvider? clock = null)
     {
         _counts = counts;
         _financing = financing;
@@ -62,6 +68,7 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
         _tips = tips;
         _logger = logger;
         _window = window ?? DefaultWindow;
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Fired with the badge key after a shared count changed its value.</summary>
@@ -73,26 +80,58 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
     /// <summary>The last counted value, 0 until loaded.</summary>
     public int Count(string badgeKey) => _values.GetValueOrDefault(badgeKey);
 
-    /// <summary>Counts the key on first use; later callers and circuits read the held value.</summary>
+    private bool Fresh(string badgeKey)
+        => _values.ContainsKey(badgeKey) && !_dirty.ContainsKey(badgeKey)
+            && _clock.GetUtcNow() - _loadedAt.GetValueOrDefault(badgeKey) < MaxAge;
+
+    /// <summary>Counts the key on first use or when the held value is old or doubtful; otherwise reads it.</summary>
     public async Task EnsureLoadedAsync(string badgeKey)
     {
-        if (_values.ContainsKey(badgeKey))
+        if (Fresh(badgeKey))
         {
             return;
         }
         var gate = GateOf(badgeKey);
         await gate.WaitAsync();
+        var changed = false;
         try
         {
-            if (!_values.ContainsKey(badgeKey))
+            if (Fresh(badgeKey))
             {
-                _values[badgeKey] = await _counts.CountAsync(badgeKey);
+                return;
             }
+            var had = _values.TryGetValue(badgeKey, out var old);
+            int fresh;
+            try
+            {
+                fresh = await _counts.CountAsync(badgeKey);
+            }
+            catch (Exception ex) when (had)
+            {
+                /* best effort */
+                _dirty[badgeKey] = true;
+                _logger.LogWarning(ex, "Navigations-Zähler {Badge} konnte nicht neu gezählt werden.", badgeKey);
+                return;
+            }
+            Store(badgeKey, fresh);
+            changed = had && old != fresh;
         }
         finally
         {
             gate.Release();
         }
+        if (changed)
+        {
+            Raise(badgeKey);
+        }
+    }
+
+    // under gate
+    private void Store(string badgeKey, int value)
+    {
+        _values[badgeKey] = value;
+        _loadedAt[badgeKey] = _clock.GetUtcNow();
+        _dirty.TryRemove(badgeKey, out _);
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -117,7 +156,8 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
     public void Dispose()
     {
         Unsubscribe();
-        _stop.Dispose();
+        // wake pump quietly
+        _stop.Cancel();
     }
 
     private void Unsubscribe()
@@ -193,34 +233,37 @@ public sealed class NavBadgeHub : IHostedService, IDisposable
 
     private async Task RecountAsync(string badgeKey)
     {
-        // not loaded yet
-        if (!_values.ContainsKey(badgeKey))
-        {
-            return;
-        }
-        int fresh;
         var gate = GateOf(badgeKey);
         await gate.WaitAsync(_stop.Token);
+        var changed = false;
         try
         {
-            fresh = await _counts.CountAsync(badgeKey, _stop.Token);
-            if (_values.TryGetValue(badgeKey, out var old) && old == fresh)
+            // not loaded
+            if (!_values.TryGetValue(badgeKey, out var old))
             {
                 return;
             }
-            _values[badgeKey] = fresh;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            /* best effort */
-            _logger.LogWarning(ex, "Navigations-Zähler {Badge} konnte nicht neu gezählt werden.", badgeKey);
-            return;
+            try
+            {
+                var fresh = await _counts.CountAsync(badgeKey, _stop.Token);
+                Store(badgeKey, fresh);
+                changed = old != fresh;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                /* best effort */
+                _dirty[badgeKey] = true;
+                _logger.LogWarning(ex, "Navigations-Zähler {Badge} konnte nicht neu gezählt werden.", badgeKey);
+            }
         }
         finally
         {
             gate.Release();
         }
-        Raise(badgeKey);
+        if (changed)
+        {
+            Raise(badgeKey);
+        }
     }
 
     // isolate handlers
