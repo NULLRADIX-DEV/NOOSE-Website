@@ -10,7 +10,7 @@ public interface ITaskforceChatService
     /// <summary>Loads recent messages, oldest first for display; olderAs pages further back.</summary>
     Task<List<TaskforceMessage>> GetMessagesAsync(string taskforceId, ViewerScope scope, int limit = 100, DateTime? olderAs = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Messages from afterUtc on (inclusive), oldest first, max 100; same visibility as <see cref="GetMessagesAsync"/>.</summary>
+    /// <summary>Messages from afterUtc on, oldest first, max 100.</summary>
     Task<List<TaskforceMessage>> GetMessagesAfterAsync(string taskforceId, ViewerScope scope, DateTime afterUtc, CancellationToken cancellationToken = default);
 
     /// <summary>Unread messages by others, per taskforce the caller belongs to; newest activity first.</summary>

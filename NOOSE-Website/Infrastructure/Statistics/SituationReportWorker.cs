@@ -2,7 +2,7 @@ using NOOSE_Website.Services.Statistics;
 
 namespace NOOSE_Website.Infrastructure.Statistics;
 
-/// <summary>Nightly worker that generates the previous month's situation report if it does not yet exist (idempotent).</summary>
+/// <summary>Nightly worker that creates last month's situation report.</summary>
 public sealed class SituationReportWorker(IServiceScopeFactory scopeFactory, ILogger<SituationReportWorker> logger)
     : BackgroundService
 {

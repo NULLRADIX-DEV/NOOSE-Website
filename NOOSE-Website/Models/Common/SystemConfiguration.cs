@@ -135,7 +135,7 @@ public static class SystemSettingKeys
     /// <summary>Last time the announcement ran (round-trip UTC); worker guard, not user-edited.</summary>
     public const string BestAgentLastRun = "BesterAgentZuletzt";
 
-    /// <summary>Key prefix of the daily-job stamp: prefix plus worker name, value the last run (round-trip UTC).</summary>
+    /// <summary>Key prefix of the daily-job stamp.</summary>
     public const string DailyJobLastRunPrefix = "TagesjobZuletzt:";
 
     /// <summary>Last time the daily ping digest went out (round-trip UTC); worker guard, not user-edited.</summary>

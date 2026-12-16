@@ -161,7 +161,7 @@
         {
             await _gate.WaitAsync(_closed.Token);
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
         {
             return false;
         }
@@ -337,6 +337,7 @@
     {
         Broadcaster.Changed -= OnChanged;
         _closed.Cancel();
+        _closed.Dispose();
         if (_entered is { } watched)
         {
             Broadcaster.Leave(watched.TaskforceId, watched.AgentId);

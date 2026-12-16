@@ -1036,7 +1036,7 @@ public static class ChangelogContent
             Besser("3.2.04-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Das Alarmbanner "
                 + "aktualisiert sich nur bei Agenten, die der Alarm betrifft, und Listen laden seltener neu, wenn "
                 + "viel los ist.", "Bedienung"),
-            Besser("3.2.05-verlauf-in-abschnitten", "Der Verlauf einer Akte lädt in Abschnitten und bleibt auch bei "
+            Besser("3.2.05-verlauf-in-abschnitten", "Der Verlauf einer Akte zeigt sich in Abschnitten und bleibt auch bei "
                 + "langen Akten flüssig.", "Akten"),
         ]),
     ];

@@ -17,6 +17,10 @@ public sealed class DiscordWebhookWorkerTests
 {
     private const string Hook = "https://discord.test/api/webhooks/1/secret-token?thread_id=7";
 
+    [Fact]
+    public void JobToString_NeverShowsTheUrl()
+        => Assert.DoesNotContain("secret-token", new DiscordWebhookJob(Hook, new { }).ToString());
+
     private sealed class LogSink : ILogger<DiscordWebhookWorker>
     {
         public List<string> Lines { get; } = [];

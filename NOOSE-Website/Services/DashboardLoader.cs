@@ -79,7 +79,7 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     internal void Mark(DashboardSection section, bool failed) => Volatile.Write(ref _state[(int)section], failed ? Failed : Ready);
 }
 
-/// <summary>Runs the dashboard queries side by side and publishes each result as it arrives.</summary>
+/// <summary>Runs the dashboard queries side by side.</summary>
 public sealed class DashboardLoader(
     IDashboardService dashboard,
     IGlobalChronikService chronik,
@@ -113,7 +113,7 @@ public sealed class DashboardLoader(
     /// <summary>Forgets an earlier load.</summary>
     public void Reset() => _snapshot = new DashboardSnapshot();
 
-    /// <summary>Starts every section of the viewer's audience at once and completes when all are done.</summary>
+    /// <summary>Starts every section at once.</summary>
     public Task LoadAsync(ClaimsPrincipal user, CancellationToken ct)
         => user.IsPartner() ? LoadPartnerAsync(user, ct) : LoadInternalAsync(user, ct);
 
@@ -128,6 +128,7 @@ public sealed class DashboardLoader(
             // page gate
             var share = authorization.AuthorizeAsync(user, Policies.HighestClassificationPage);
             var figures = dashboard.GetMetricsAsync(isLeadership, meId, ct);
+            await Task.WhenAll(share, figures);
             snapshot.MayShares = (await share).Succeeded;
             snapshot.Metrics = await figures;
         }, ct);
@@ -152,6 +153,7 @@ public sealed class DashboardLoader(
             var peopleRows = snapshot.PeopleHazards ?? throw new InvalidOperationException("People list unavailable.");
             var factionTrends = trends.GetSparklinesAsync(nameof(Faction), factionRows.Select(f => f.Id).ToList(), cancellationToken: ct);
             var peopleTrends = trends.GetSparklinesAsync(nameof(Person), peopleRows.Select(p => p.Id).ToList(), cancellationToken: ct);
+            await Task.WhenAll(factionTrends, peopleTrends);
             snapshot.FactionTrends = await factionTrends;
             snapshot.PeopleTrends = await peopleTrends;
         }, ct);
@@ -167,6 +169,7 @@ public sealed class DashboardLoader(
         {
             var allowed = partnerPolicy.GetAllowedTypesAsync(user, ct);
             var features = partnerProfiles.GetFeaturesAsync(user, ct);
+            await Task.WhenAll(allowed, features);
             snapshot.PartnerEntries = NavCatalog.PartnerRecordEntries(await allowed, await features);
         }, ct);
         var toSign = Run(snapshot, DashboardSection.ToSign,

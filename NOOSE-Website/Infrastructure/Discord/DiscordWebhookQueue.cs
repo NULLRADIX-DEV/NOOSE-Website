@@ -3,9 +3,12 @@ using System.Threading.Channels;
 namespace NOOSE_Website.Infrastructure.Discord;
 
 /// <summary>One webhook post; the url is the secret.</summary>
-public sealed record DiscordWebhookJob(string Url, object Payload);
+public sealed record DiscordWebhookJob(string Url, object Payload)
+{
+    public override string ToString() => nameof(DiscordWebhookJob);
+}
 
-/// <summary>Process-wide hand-off from push methods to the webhook worker; adding never blocks and never calls Discord.</summary>
+/// <summary>Hand-off from push methods to the webhook worker.</summary>
 public interface IDiscordWebhookQueue
 {
     /// <summary>Queue one post; open ones are lost on a restart.</summary>

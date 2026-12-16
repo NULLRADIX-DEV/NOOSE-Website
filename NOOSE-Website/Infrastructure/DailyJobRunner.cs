@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Infrastructure;
 
-/// <summary>Runs a daily job at its Berlin night time and stamps the run after it succeeded.</summary>
+/// <summary>Runs a daily job at its Berlin night time.</summary>
 public static class DailyJobRunner
 {
     private static readonly TimeSpan MinWait = TimeSpan.FromMinutes(1);
@@ -32,7 +32,7 @@ public static class DailyJobRunner
     public static DateTime? Effective(DateTime? stored, DateTime? ranAtUtc)
         => stored is { } a && ranAtUtc is { } b ? (a > b ? a : b) : stored ?? ranAtUtc;
 
-    /// <summary>State and wait after a check that did not throw; clears the failure count.</summary>
+    /// <summary>State after a clean check.</summary>
     public static (LoopState State, TimeSpan Wait) AfterCheck(LoopState state, DateTime nowUtc, TimeSpan berlinTimeOfDay,
         DateTime? stored, bool ran)
     {
@@ -41,7 +41,7 @@ public static class DailyJobRunner
         return (next, wait < MinWait ? MinWait : wait > MaxWait ? MaxWait : wait);
     }
 
-    /// <summary>State and wait after a failed check; the count restarts once the night is awaited.</summary>
+    /// <summary>State after a failed check.</summary>
     public static (LoopState State, TimeSpan Wait) AfterFailure(LoopState state, DateTime nowUtc, TimeSpan berlinTimeOfDay)
     {
         var failures = state.Failures + 1;
@@ -49,7 +49,7 @@ public static class DailyJobRunner
         return (state with { Failures = failures >= MaxFailures ? 0 : failures }, wait);
     }
 
-    /// <summary>One check: runs the job when due, then stamps; a stamp failure is reported apart and is no job failure.</summary>
+    /// <summary>One check: runs the job when due, then stamps.</summary>
     public static async Task<bool> TickAsync(DateTime nowUtc, TimeSpan berlinTimeOfDay, bool runWithoutStamp,
         Func<CancellationToken, Task<DateTime?>> readStamp, Func<DateTime, CancellationToken, Task> writeStamp,
         Func<CancellationToken, Task> job, Action<Exception> onStampFailure, CancellationToken cancellationToken)
@@ -137,7 +137,7 @@ public static class DailyJobRunner
             ? at.ToUniversalTime() : null;
     }
 
-    /// <summary>Upserts the stamp; update by statement so no audit row is written for a worker value.</summary>
+    /// <summary>Upserts the stamp without an audit row.</summary>
     public static async Task WriteStampAsync(IDbContextFactory<AppDbContext> factory, string name, DateTime atUtc,
         CancellationToken cancellationToken)
     {

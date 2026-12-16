@@ -213,7 +213,6 @@ public class NotificationService(
             .ToListAsync(cancellationToken);
         var administrationTarget = Administration.AdministrationTypes.Contains(targetType);
 
-        // own context each
         var visible = new bool[recipient.Count];
         if (recipient.Count == 1)
         {
@@ -221,6 +220,7 @@ public class NotificationService(
         }
         else
         {
+            // own context each
             await Parallel.ForEachAsync(Enumerable.Range(0, recipient.Count),
                 new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
                 async (i, ct) =>

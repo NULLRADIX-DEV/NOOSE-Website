@@ -8,7 +8,7 @@ public static class DailyJobSchedule
     /// <summary>Europe/Berlin, or the Windows id when the IANA one is unknown.</summary>
     public static TimeZoneInfo BerlinZone => Berlin.Value;
 
-    /// <summary>The next due moment: today's target when no run is stamped for the Berlin day, else tomorrow's.</summary>
+    /// <summary>The next due moment.</summary>
     public static DateTime NextRunUtc(DateTime nowUtc, DateTime? lastRunUtc, TimeSpan berlinTimeOfDay)
     {
         var today = LocalDay(nowUtc);
@@ -16,7 +16,7 @@ public static class DailyJobSchedule
         return TargetUtc(ranToday ? today.AddDays(1) : today, berlinTimeOfDay);
     }
 
-    /// <summary>True once the target has passed and the Berlin day has no stamped run yet (catches up a missed night).</summary>
+    /// <summary>True once the target passed without a run today.</summary>
     public static bool IsDue(DateTime nowUtc, DateTime? lastRunUtc, TimeSpan berlinTimeOfDay)
         => nowUtc >= NextRunUtc(nowUtc, lastRunUtc, berlinTimeOfDay);
 
