@@ -28,6 +28,11 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
+    }
+
     private static DashboardLoader Loader(SqliteTestContext ctx, DbFanOutGate gate)
     {
         var requests = Substitute.For<IRequestService>();
@@ -45,7 +50,8 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
             [nameof(Taskforce)] = settings,
             [nameof(Case)] = settings,
         });
-        var cache = new DashboardCache(new MemoryCache(new MemoryCacheOptions()), TimeProvider.System);
+        // cache never expires
+        var cache = new DashboardCache(new MemoryCache(new MemoryCacheOptions()), new FixedClock());
         var dashboard = new DashboardService(ctx.Factory, requests, recency, cache, gate);
         var chronik = new GlobalChronikService(ctx.Factory, gate);
 
@@ -68,6 +74,10 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
 
     private static ClaimsPrincipal Director() => ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).Build();
 
+    private static void AllInternalReady(DashboardLoader loader)
+        => Assert.All(Enum.GetValues<DashboardSection>().Where(s => s < DashboardSection.PartnerEntries),
+            s => Assert.True(loader.Snapshot.IsReady(s), $"{s} not ready"));
+
     [Fact]
     public async Task One_slot_still_loads_every_section()
     {
@@ -77,9 +87,7 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
 
         await loader.LoadAsync(Director(), CancellationToken.None).WaitAsync(Limit);
 
-        Assert.All(Enum.GetValues<DashboardSection>()
-                .Where(s => s < DashboardSection.PartnerEntries),
-            s => Assert.True(loader.Snapshot.IsReady(s), $"{s} not ready"));
+        AllInternalReady(loader);
         Assert.Equal(1, gate.Peak);
     }
 
@@ -87,18 +95,20 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
     public async Task A_warm_dashboard_opens_fewer_connections()
     {
         using var ctx = new SqliteTestContext();
-        var gate = new DbFanOutGate(DbFanOutGate.DefaultSlots);
+        // serial, shared connection
+        var gate = new DbFanOutGate(1);
         var loader = Loader(ctx, gate);
 
         await loader.LoadAsync(Director(), CancellationToken.None).WaitAsync(Limit);
+        AllInternalReady(loader);
         var cold = gate.Entered;
         await loader.LoadAsync(Director(), CancellationToken.None).WaitAsync(Limit);
+        AllInternalReady(loader);
         var warm = gate.Entered - cold;
 
-        output.WriteLine($"cold {cold}, warm {warm}, peak {gate.Peak} of {gate.Slots}");
-        // measured 21 and 12
-        Assert.InRange(cold, 19, 23);
-        Assert.InRange(warm, 10, 14);
+        output.WriteLine($"cold {cold}, warm {warm}");
+        Assert.Equal(21, cold);
+        Assert.Equal(12, warm);
         Assert.True(cold <= DbFanOutGate.DefaultSlots, "a cold dashboard no longer fits the gate");
     }
 }
