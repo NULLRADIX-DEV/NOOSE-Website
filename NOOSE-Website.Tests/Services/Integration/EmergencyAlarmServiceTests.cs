@@ -1170,7 +1170,7 @@ public sealed class EmergencyAlarmServiceTests
     {
         using var ctx = new SqliteTestContext();
         Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"), Agent("a2"), Agent("a3"));
-        var (svc, modified, changes) = BuildWatched(ctx);
+        var (svc, _, changes) = BuildWatched(ctx);
 
         var id = await svc.TriggerAsync(Input(), Leader());
         var triggered = Assert.Single(changes);
@@ -1197,11 +1197,37 @@ public sealed class EmergencyAlarmServiceTests
         Assert.True(Same(reping.RecipientIds!, "a2", "a3"));
 
         await svc.EndAsync(id, Leader());
-        Assert.Equal(EmergencyAlarmChangeKind.Ended, changes[^1].Kind);
+        var ended = changes[^1];
+        Assert.Equal(EmergencyAlarmChangeKind.Ended, ended.Kind);
+        Assert.Equal(id, ended.AlarmId);
+        Assert.Equal("lead", ended.ActorId);
 
         await svc.ConvertToOperationAsync(id, Leader());
-        Assert.Equal(EmergencyAlarmChangeKind.Converted, changes[^1].Kind);
+        var converted = changes[^1];
+        Assert.Equal(EmergencyAlarmChangeKind.Converted, converted.Kind);
+        Assert.Equal(id, converted.AlarmId);
+        Assert.Equal("lead", converted.ActorId);
         Assert.Equal(6, changes.Count);
+    }
+
+    [Fact]
+    public async Task Attach_reports_converted()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"));
+        var (svc, modified, changes) = BuildWatched(ctx);
+        var id = await EndedAlarmAsync(svc, Leader(), Input(), ("a1", EmergencyAlarmAnswer.Coming));
+        var existing = (await Operations(ctx).CreateAsync(new OperationInput { Title = "Bestand" }, Leader())).Id;
+        modified.Clear();
+        changes.Clear();
+
+        await svc.AttachToOperationAsync(id, existing, Leader());
+
+        var change = Assert.Single(changes);
+        Assert.Equal(EmergencyAlarmChangeKind.Converted, change.Kind);
+        Assert.Equal(id, change.AlarmId);
+        Assert.Equal("lead", change.ActorId);
+        Assert.Equal([id], modified);
     }
 
     [Fact]

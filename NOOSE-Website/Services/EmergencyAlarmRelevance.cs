@@ -27,6 +27,7 @@ public static class EmergencyAlarmRelevance
             case EmergencyAlarmChangeKind.Answered:
                 // answers irrelevant
                 return change.ActorId is null || change.ActorId == meId;
+            // recipients unused here
             case EmergencyAlarmChangeKind.Ended:
             case EmergencyAlarmChangeKind.Converted:
                 return shownIds.Contains(change.AlarmId);

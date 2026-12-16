@@ -45,6 +45,8 @@
     // reload after load
     private bool _loading;
     private bool _pending;
+    // last load failed
+    private bool _stale;
 
     // the alarm's own page asks the same question
     private IEnumerable<EmergencyAlarmSummary> Shown
@@ -89,15 +91,39 @@
         }
     }
 
-    private async Task LoadSerialisedAsync()
+    // false: queued
+    private async Task<bool> LoadSerialisedAsync()
     {
+        if (_loading)
+        {
+            _pending = true;
+            return false;
+        }
         _loading = true;
         try
         {
             do
             {
                 _pending = false;
-                await LoadAsync();
+                try
+                {
+                    await LoadAsync();
+                    _stale = false;
+                    if (!_disposed)
+                    {
+                        StateHasChanged();
+                    }
+                }
+                catch (Exception) when (_pending)
+                {
+                    // follow-up retries
+                    _stale = true;
+                }
+                catch (Exception)
+                {
+                    _stale = true;
+                    throw;
+                }
             }
             while (_pending && !_disposed);
         }
@@ -105,6 +131,7 @@
         {
             _loading = false;
         }
+        return true;
     }
 
     private async Task RespondAsync(string alarmId, EmergencyAlarmAnswer answer)
@@ -116,12 +143,12 @@
         try
         {
             await AlarmService.RespondAsync(alarmId, answer, _user);
-            await LoadAsync();
+            await LoadSerialisedAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
-            try { await LoadAsync(); } catch { /* best effort */ }
+            try { await LoadSerialisedAsync(); } catch { /* best effort */ }
         }
         finally
         {
@@ -148,22 +175,20 @@
                     return;
                 }
                 var shown = _alarms.Select(a => a.Id).ToHashSet();
-                if (!EmergencyAlarmRelevance.AffectsBanner(change, _user?.GetAgentId(), shown))
+                if (!_stale && !EmergencyAlarmRelevance.AffectsBanner(change, _user?.GetAgentId(), shown))
                 {
                     return;
                 }
                 // answered or not called: stays hidden
-                if (_known.Contains(alarmId) && !shown.Contains(alarmId))
+                if (!_stale && _known.Contains(alarmId) && !shown.Contains(alarmId))
                 {
                     return;
                 }
                 try
                 {
-                    await LoadSerialisedAsync();
-                    _known.Add(alarmId);
-                    if (!_disposed)
+                    if (await LoadSerialisedAsync())
                     {
-                        StateHasChanged();
+                        _known.Add(alarmId);
                     }
                 }
                 catch (Exception)
