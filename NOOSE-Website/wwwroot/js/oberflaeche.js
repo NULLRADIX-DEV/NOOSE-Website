@@ -16,12 +16,22 @@
         return text.replace(/\s+/g, ' ').trim();
     }
 
+    // no other button in its row
+    function alone(button) {
+        var el = button;
+        while (el.parentElement && el.parentElement !== document.body && el.parentElement.childElementCount === 1) {
+            el = el.parentElement;
+        }
+        var row = el.parentElement;
+        return !!row && row !== document.body && row.querySelectorAll('button, .mud-button-root, [role="button"]').length === 1;
+    }
+
     function refresh(button) {
         if (!button.isConnected) { return; }
         var label = button.querySelector(':scope > .mud-button-label');
         var raw = label ? labelText(label) : '';
-        // counts, save stay
-        if (/\d|speicher/i.test(raw)) {
+        // counts, save, lone stay
+        if (/\d|speicher/i.test(raw) || alone(button)) {
             if (!button.hasAttribute('data-noose-text')) { button.setAttribute('data-noose-text', ''); }
         } else if (button.hasAttribute('data-noose-text')) {
             button.removeAttribute('data-noose-text');
@@ -78,7 +88,8 @@
         // stale tip
         if (over && !over.isConnected) { hide(); }
         records.forEach(function (record) {
-            collect(record.target, false);
+            // siblings decide lone
+            collect(record.target, record.type === 'childList');
             record.addedNodes.forEach(function (node) { collect(node, true); });
         });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
