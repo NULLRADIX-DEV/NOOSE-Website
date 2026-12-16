@@ -126,7 +126,7 @@ public sealed class MotionTests(E2EFixture fixture)
         await page.EvaluateAsync<bool>("([s, n]) => document.querySelector(s).classList.contains(n)", new[] { selector, name });
 
     private static Task WaitForRestAsync(IPage page) =>
-        page.WaitForFunctionAsync("document.getAnimations().length === 0", null, Wait);
+        page.WaitForFunctionAsync("document.getAnimations().every(a => a.playState === 'finished')", null, Wait);
 
     [E2EFact]
     public async Task Motion_runs_with_reduced_motion_requested()
@@ -174,7 +174,7 @@ public sealed class MotionTests(E2EFixture fixture)
                     aktiv: aktiv.length,
                     background: style ? style.backgroundColor : '',
                     shadow: style ? style.boxShadow : '',
-                    animations: document.getAnimations().length,
+                    animations: document.getAnimations().filter(a => a.playState !== 'finished').length,
                     pills: [...document.querySelectorAll('.record-rail .noose-gleiter')].filter(p => getComputedStyle(p).display !== 'none').length
                   };
                 }
@@ -259,7 +259,7 @@ public sealed class MotionTests(E2EFixture fixture)
                 await page.WaitForFunctionAsync($"() => !{fold}", null, Wait);
             }
             await toggle.ClickAsync();
-            await page.WaitForFunctionAsync($"() => {{ const f = {fold}; return !!f && f.getAnimations().length === 0; }}", null, Wait);
+            await page.WaitForFunctionAsync($"() => {{ const f = {fold}; return !!f && f.getAnimations().every(a => a.playState === 'finished'); }}", null, Wait);
             var full = await page.EvaluateAsync<double>($"() => {fold}.getBoundingClientRect().height");
             Assert.True(full > 10, $"die offene Gruppe ist nur {full:0.#} px hoch");
 
@@ -285,7 +285,7 @@ public sealed class MotionTests(E2EFixture fixture)
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = CustomizeLabel }).First.ClickAsync();
         var dialog = page.Locator(".mud-dialog");
         await dialog.GetByText(classic ? ClassicLabel : ListLabel).ClickAsync();
-        await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Schließen", Exact = true }).ClickAsync();
+        await dialog.Locator(".mud-button-close").ClickAsync();
         await Assertions.Expect(dialog).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
         await page.Locator(classic ? ClassicRail : NavList).WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
         await page.Mouse.MoveAsync(900, 500);
@@ -445,7 +445,7 @@ public sealed class MotionTests(E2EFixture fixture)
             await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = CustomizeLabel }).First.ClickAsync();
             var dialog = page.Locator(".mud-dialog");
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-            await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Schließen", Exact = true }).ClickAsync();
+            await dialog.Locator(".mud-button-close").ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
             await page.WaitForTimeoutAsync(500);
 
@@ -499,13 +499,23 @@ public sealed class MotionTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(Width, Height);
         try
         {
-            await RecordLinks.OpenAsync(page, "/vorgaenge");
-            var detail = await RecordLinks.FindDetailPathAsync(page, "/vorgaenge/");
-            Assert.True(detail is not null, "/vorgaenge: kein Datensatz in den Demo-Daten");
-            await RecordLinks.OpenAsync(page, detail!);
-
-            var edit = page.Locator(".mud-button-filled.mud-button").Filter(new LocatorFilterOptions { HasText = "Bearbeiten" }).First;
-            await edit.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+            ILocator? edit = null;
+            foreach (var (list, prefix) in new[] { ("/vorgaenge", "/vorgaenge/"), ("/operationen", "/operationen/"), ("/dokumente", "/dokumente/"), ("/personen", "/personen/") })
+            {
+                await RecordLinks.OpenAsync(page, list);
+                var detail = await RecordLinks.FindDetailPathAsync(page, prefix);
+                if (detail is null)
+                    continue;
+                await RecordLinks.OpenAsync(page, detail);
+                var candidate = page.Locator(".mud-button-filled.mud-button[href$='/bearbeiten']").First;
+                if (await candidate.CountAsync() > 0)
+                {
+                    edit = candidate;
+                    break;
+                }
+            }
+            Assert.True(edit is not null, "keine Akte mit gefülltem Bearbeiten-Knopf in den Demo-Daten");
+            await edit!.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await Assertions.Expect(edit).ToHaveAttributeAsync("data-noose-icon", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
 
             await Assertions.Expect(edit).ToHaveAttributeAsync("data-noose-tip", "Bearbeiten");
