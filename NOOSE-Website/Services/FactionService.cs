@@ -13,6 +13,7 @@ using NOOSE_Website.Models.Factions;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services;
@@ -172,6 +173,96 @@ public class FactionService(
                 faction.ThreatDetailJson, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken));
         }
         return faction;
+    }
+
+    public async Task<Faction?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.Factions.Where(f => f.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and photos of a faction; no long text, stock or threat JSON.</summary>
+    public static IQueryable<Faction> HeadProjection(IQueryable<Faction> factions) => factions.AsNoTracking()
+        .Select(f => new Faction
+        {
+            Id = f.Id,
+            CaseNumber = f.CaseNumber,
+            Name = f.Name,
+            Kind = f.Kind,
+            Radio = f.Radio,
+            Darkchat = f.Darkchat,
+            IssuingTimes = f.IssuingTimes,
+            RecognitionColor = f.RecognitionColor,
+            Classification = f.Classification,
+            ThreatScore = f.ThreatScore,
+            ThreatConfidence = f.ThreatConfidence,
+            ScoreCalculatedAt = f.ScoreCalculatedAt,
+            IsClassified = f.IsClassified,
+            IsTRUClassified = f.IsTRUClassified,
+            IsHRBClassified = f.IsHRBClassified,
+            IsStateFaction = f.IsStateFaction,
+            IsBadFaction = f.IsBadFaction,
+            AgingDisabled = f.AgingDisabled,
+            MembersRefreshedAt = f.MembersRefreshedAt,
+            StockRefreshedAt = f.StockRefreshedAt,
+            ActivitiesRefreshedAt = f.ActivitiesRefreshedAt,
+            DocsRefreshedAt = f.DocsRefreshedAt,
+            EstimatedMemberCount = f.EstimatedMemberCount,
+            CreatedAt = f.CreatedAt,
+            CreatedById = f.CreatedById,
+            ModifiedAt = f.ModifiedAt,
+            ModifiedById = f.ModifiedById,
+            IsDeleted = f.IsDeleted,
+            DeletedAt = f.DeletedAt,
+            DeletedById = f.DeletedById,
+            IsArchived = f.IsArchived,
+            ArchivedAt = f.ArchivedAt,
+            ArchivedById = f.ArchivedById,
+            ArchiveReason = f.ArchiveReason,
+            Photos = f.Photos.Select(p => new FactionPhoto
+            {
+                Id = p.Id, FactionId = p.FactionId, FileNameSaved = p.FileNameSaved, OriginalName = p.OriginalName,
+                ContentType = p.ContentType, SizeBytes = p.SizeBytes, IsTitleImage = p.IsTitleImage, CreatedAt = p.CreatedAt,
+                CreatedById = p.CreatedById, ModifiedAt = p.ModifiedAt, ModifiedById = p.ModifiedById, IsDeleted = p.IsDeleted,
+                DeletedAt = p.DeletedAt, DeletedById = p.DeletedById,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<FactionBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.Factions.Where(f => f.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Long text, ranks and stock of a faction in one split query.</summary>
+    public static IQueryable<FactionBody> BodyProjection(IQueryable<Faction> factions) => factions.AsNoTracking()
+        .Select(f => new FactionBody(
+            f.Estate, f.Targets, f.Description,
+            f.Ranks.Select(r => new FactionRank { Id = r.Id, FactionId = r.FactionId, Designation = r.Designation, Order = r.Order }).ToList(),
+            f.WeaponStock.Select(w => new FactionWeaponStock { Id = w.Id, FactionId = w.FactionId, Designation = w.Designation, Quantity = w.Quantity }).ToList(),
+            f.Inventory.Select(i => new FactionInventory { Id = i.Id, FactionId = i.FactionId, Designation = i.Designation, Quantity = i.Quantity }).ToList()))
+        .AsSplitQuery();
+
+    public async Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        var json = await db.Factions.AsNoTracking().Where(f => f.Id == id)
+            .Select(f => f.ThreatDetailJson).FirstOrDefaultAsync(cancellationToken);
+        return scope.PartnerAgency is { } agency
+            ? ThreatDetailRedaction.WithoutContent(json, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken))
+            : json;
     }
 
     public async Task<List<Faction>> GetTrashAsync(CancellationToken cancellationToken = default)
@@ -491,6 +582,10 @@ public class FactionService(
     public async Task<List<FactionMember>> GetMembersAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), factionId, scope, cancellationToken))
+        {
+            return [];
+        }
         var members = await db.FactionMembers
             .Where(m => m.FactionId == factionId)
             .Include(m => m.Person)
@@ -775,6 +870,20 @@ public class FactionService(
     public async Task<List<FactionAgent>> GetInvestigationLeadAsync(string factionId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.FactionAgents
+            .Where(a => a.FactionId == factionId && a.IsInvestigationLead)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<FactionAgent>> GetInvestigationLeadAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), factionId, scope, cancellationToken))
+        {
+            return [];
+        }
         return await db.FactionAgents
             .Where(a => a.FactionId == factionId && a.IsInvestigationLead)
             .Include(a => a.Agent)

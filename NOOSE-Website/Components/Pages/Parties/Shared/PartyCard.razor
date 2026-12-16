@@ -36,6 +36,9 @@
     [Parameter, EditorRequired] public Party Party { get; set; } = default!;
     [Parameter] public int MemberCount { get; set; }
 
+    /// <summary>False while the member count is still loading.</summary>
+    [Parameter] public bool Settled { get; set; } = true;
+
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
 
     [Parameter] public string? TitleImagePhotoId { get; set; }
@@ -78,5 +81,5 @@
         }
     }
 
-    private IReadOnlyList<(int Value, string Label)> Metrics() => [(MemberCount, "Mitglieder")];
+    private IReadOnlyList<(int Value, string Label)> Metrics() => Settled ? [(MemberCount, "Mitglieder")] : [];
 }

@@ -6,10 +6,16 @@ namespace NOOSE_Website.Tests.Services;
 /// <summary>Record pages log their views only through the open service.</summary>
 public sealed class RecordPageScanTests
 {
+    public static TheoryData<string> Pages => new()
+    {
+        Path.Combine("Components", "Pages", "People", "PersonDetail.razor"),
+        Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
+        Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
+        Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
+    };
+
     private static string Page(string relative, [CallerFilePath] string here = "")
         => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", relative)));
-
-    private static string PersonDetail() => Page(Path.Combine("Components", "Pages", "People", "PersonDetail.razor"));
 
     /// <summary>The prerender guard of the parameter load comes before the open call.</summary>
     private static bool LoadsOnlyInTheCircuit(string text)
@@ -24,10 +30,11 @@ public sealed class RecordPageScanTests
         return guard >= 0 && open >= 0 && guard < open;
     }
 
-    [Fact]
-    public void Person_detail_logs_only_through_the_open_service()
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Record_page_logs_only_through_the_open_service(string page)
     {
-        var text = PersonDetail();
+        var text = Page(page);
 
         Assert.DoesNotContain("LogViewAsync(", text, StringComparison.Ordinal);
         Assert.DoesNotContain("new Timer(", text, StringComparison.Ordinal);
@@ -35,13 +42,48 @@ public sealed class RecordPageScanTests
         Assert.True(LoadsOnlyInTheCircuit(text), "loads before the prerender guard");
     }
 
-    [Fact]
-    public void Guard_check_fails_without_the_load_guard()
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Guard_check_fails_without_the_load_guard(string page)
     {
         const string guarded = "!RendererInfo.IsInteractive || _loadedId == Id";
-        var text = PersonDetail();
+        var text = Page(page);
         Assert.Contains(guarded, text, StringComparison.Ordinal);
 
         Assert.False(LoadsOnlyInTheCircuit(text.Replace(guarded, "_loadedId == Id", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Record_page_shows_the_skeleton_while_loading(string page)
+    {
+        var text = Page(page);
+
+        Assert.Contains("<RecordHeadSkeleton />", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("MudProgressLinear", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Header_blocks_take_the_preloaded_state(string page)
+    {
+        var text = Page(page);
+        var blocks = Regex.Matches(text, @"<(TagChips|FollowButton|ChannelShareButton|CompromisedBadge)\b[^>]*>");
+
+        Assert.NotEmpty(blocks);
+        Assert.All(blocks, block => Assert.Contains("Preloaded=\"_header\"", block.Value, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Factions", "FactionDetail", "MembersPanel")]
+    [InlineData("Parties", "PartyDetail", "PartyMembersPanel")]
+    public void Members_are_loaded_by_the_page_once(string folder, string page, string panel)
+    {
+        var text = Page(Path.Combine("Components", "Pages", folder, page + ".razor"));
+        var panelText = Page(Path.Combine("Components", "Pages", folder, "Shared", panel + ".razor"));
+
+        Assert.Contains($"<{panel} ", text, StringComparison.Ordinal);
+        Assert.Contains("Preloaded=\"", text[text.IndexOf($"<{panel} ", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        Assert.Contains("PreloadedList.OrLoadAsync(Preloaded,", panelText, StringComparison.Ordinal);
     }
 }

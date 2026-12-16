@@ -6,6 +6,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Groups;
+using NOOSE_Website.Models.Records;
 
 namespace NOOSE_Website.Services;
 
@@ -22,6 +23,12 @@ public interface IPersonGroupService
     Task<IReadOnlyList<GroupListRow>> GetExportAsync(GroupListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<PersonGroup?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Light group head without long text; null if hidden.</summary>
+    Task<PersonGroup?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Targets and description of the group; null if not visible.</summary>
+    Task<PersonGroupBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<PersonGroup>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<PersonGroup>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -53,6 +60,9 @@ public interface IPersonGroupService
     /// <summary>Assignments marked as investigation lead (incl. agent data).</summary>
     Task<List<PersonGroupAgent>> GetInvestigationLeadAsync(string groupId, CancellationToken cancellationToken = default);
 
+    /// <summary>Investigation leads of a group the viewer may see; empty otherwise.</summary>
+    Task<List<PersonGroupAgent>> GetInvestigationLeadAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default);
+
     /// <summary>Assign agent. Leadership or record investigation lead; as-lead flag only by leadership.</summary>
     Task AgentAllocateAsync(string groupId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
@@ -64,6 +74,9 @@ public interface IPersonGroupService
 
     /// <summary>Capture progress x/y (x = recorded members with a live record, y = estimated size).</summary>
     Task<PersonGroupProgress> GetProgressAsync(string groupId, CancellationToken cancellationToken = default);
+
+    /// <summary>Capture progress of a group the viewer may see; zero otherwise.</summary>
+    Task<PersonGroupProgress> GetProgressAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries of the group and its memberships (record history; classified-filtered).</summary>
     Task<List<AuditLog>> GetHistoryAsync(string groupId, bool isLeadership, CancellationToken cancellationToken = default);

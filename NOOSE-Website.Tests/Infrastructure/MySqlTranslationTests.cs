@@ -1874,6 +1874,44 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Faction_head_projection_translates()
+    {
+        var sql = FactionService.HeadProjection(_db.Factions.Where(f => f.Id == "f1")).ToQueryString();
+
+        Assert.Contains("`Fraktionen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Faction_body_split_query_translates()
+    {
+        var sql = FactionService.BodyProjection(_db.Factions.Where(f => f.Id == "f1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Group_head_projection_translates()
+    {
+        var sql = PersonGroupService.HeadProjection(_db.PersonGroups.Where(g => g.Id == "g1")).ToQueryString();
+
+        Assert.Contains("`Personengruppen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Party_head_projection_translates()
+    {
+        var sql = PartyService.HeadProjection(_db.Parties.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("`Parteien`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bemerkungen", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Compromises_active_filter_translates()
     {
         var sql = AbductionService.ActiveForTarget(_db.AbductionCompromises, "Person", "p1").ToQueryString();
