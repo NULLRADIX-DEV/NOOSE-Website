@@ -331,15 +331,19 @@ public sealed class MentionServiceInvestigationTests : IDisposable
 
         public async Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
         {
+            AppDbContext db;
+            lock (_create)
+            {
+                db = ctx.NewContext();
+                // init before queries
+                _ = db.Database.GetDbConnection();
+            }
             if (Interlocked.Increment(ref _calls) >= expected)
             {
                 _all.TrySetResult();
             }
             await _all.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
-            lock (_create)
-            {
-                return ctx.NewContext();
-            }
+            return db;
         }
     }
 
