@@ -401,7 +401,8 @@ internal static class RecordsChapter
                 Was du selbst geschrieben hast, zählt nicht mit - das kennst du ja.</p>
                 <p>Ein Klick auf <em>Im Zeitstrahl ansehen</em> springt in den <strong>Zeitstrahl</strong> der
                 Akte. Dort trägt jeder dieser Einträge ein <em>Neu</em>, und der Knopf <em>Neu</em> ganz vorn
-                in der Filterleiste blendet alles andere aus.</p>
+                in der Filterleiste blendet alles andere aus. Der Zeitstrahl zeigt zuerst 50 Einträge, mit
+                <em>Weitere laden</em> folgen die nächsten.</p>
                 <p>Ein <strong>Besuch</strong> ist nicht jeder Seitenaufruf. Wer die Akte öffnet, einer
                 Verknüpfung folgt und zurückkommt, ist noch beim selben Besuch - die Markierungen bleiben
                 stehen, auch nach dem Neuladen. Erst nach einer halben Stunde Pause beginnt ein neuer.</p>

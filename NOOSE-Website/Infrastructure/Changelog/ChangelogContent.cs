@@ -1029,6 +1029,15 @@ public static class ChangelogContent
             Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
                 + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
                 + "schneller.", "Akten"),
+            Besser("3.2.01-dashboard-stueckweise", "Das Dashboard zeigt seine Zahlen, sobald sie da sind, statt auf "
+                + "alles zu warten.", "Statistik"),
+            Besser("3.2.02-suche-erwaehnungen-schneller", "Suche und Erwähnungen antworten schneller.", "Bedienung"),
+            Besser("3.2.03-kommentar-ohne-warten", "Kommentare speichern, ohne auf Discord zu warten.", "Bedienung"),
+            Besser("3.2.04-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Das Alarmbanner "
+                + "aktualisiert sich nur bei Agenten, die der Alarm betrifft, und Listen laden seltener neu, wenn "
+                + "viel los ist.", "Bedienung"),
+            Besser("3.2.05-verlauf-in-abschnitten", "Der Verlauf einer Akte lädt in Abschnitten und bleibt auch bei "
+                + "langen Akten flüssig.", "Akten"),
         ]),
     ];
 }
