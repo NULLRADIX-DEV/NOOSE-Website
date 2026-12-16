@@ -17,6 +17,9 @@ public sealed class TestLockState(ITestLockService locks, AgentTestBroadcaster b
     // timer floor
     private static readonly TimeSpan MinDelay = TimeSpan.FromSeconds(1);
 
+    // timer ceiling
+    private static readonly TimeSpan MaxDelay = TimeSpan.FromDays(1);
+
     private readonly object _gate = new();
     private Lazy<Task>? _init;
     private string? _agentId;
@@ -164,8 +167,10 @@ public sealed class TestLockState(ITestLockService locks, AgentTestBroadcaster b
             return;
         }
         var due = at - clock.GetUtcNow().UtcDateTime;
-        _timer = clock.CreateTimer(_ => _ = RefreshAsync(), null, due < MinDelay ? MinDelay : due, Timeout.InfiniteTimeSpan);
+        _timer = clock.CreateTimer(_ => _ = RefreshAsync(), null, Clamp(due), Timeout.InfiniteTimeSpan);
     }
+
+    private static TimeSpan Clamp(TimeSpan due) => due < MinDelay ? MinDelay : due > MaxDelay ? MaxDelay : due;
 
     private static bool Same(TestLock? a, TestLock? b)
         => a is null ? b is null : b is not null && a.AssignmentId == b.AssignmentId && a.Keys.SequenceEqual(b.Keys);

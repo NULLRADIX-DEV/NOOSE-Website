@@ -150,6 +150,22 @@ public sealed class TestLockStateTests : IDisposable
         Assert.NotNull(state.Current);
     }
 
+    [Fact]
+    public async Task Far_deadline_arms_a_timer_within_a_day()
+    {
+        SeedAttempt(deadlineAt: Now.AddDays(100));
+        using var state = State();
+        await state.InitializeAsync("a1");
+        Assert.NotNull(state.Current);
+        Assert.Equal(1, _clock.PendingTimers);
+        _commands.Commands.Clear();
+
+        _clock.Advance(TimeSpan.FromDays(1));
+        await Until(() => _clock.PendingTimers == 1 && _commands.Commands.Count > 0);
+
+        Assert.NotNull(state.Current);
+    }
+
     /// <summary>Waits for a condition a background refresh brings about.</summary>
     private static async Task Until(Func<bool> condition)
     {

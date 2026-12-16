@@ -53,6 +53,8 @@ public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 
         public bool Change(TimeSpan dueTime, TimeSpan period)
         {
+            // same range as Timer
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(dueTime.TotalMilliseconds, uint.MaxValue - 1d, nameof(dueTime));
             DueAt = dueTime == Timeout.InfiniteTimeSpan ? null : clock.Now + dueTime;
             return true;
         }
