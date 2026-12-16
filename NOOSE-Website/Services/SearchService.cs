@@ -21,10 +21,12 @@ public class SearchService(
     IOptions<SearchOptions> options,
     ILogger<SearchService> logger,
     DbFanOutGate gate,
-    ITestLockService? testLocks = null) : ISearchService
+    ITestLockService? testLocks = null,
+    FullSearchLimit? fullLimit = null) : ISearchService
 {
     private readonly SearchOptions _options = options.Value;
     private readonly DbFanOutGate _gate = gate;
+    private readonly FullSearchLimit _fullLimit = fullLimit ?? FullSearchLimit.Shared;
 
     // catalog order, not registration order: the facet bar, the result list and a saved facet read one sequence
     private readonly IReadOnlyList<ISearchProvider> _providers = providers
@@ -146,7 +148,7 @@ public class SearchService(
         return SearchProviderKit.Shuffle(lists).Take(max).ToList();
     }
 
-    /// <summary>One ranked quick provider; null when unfinished.</summary>
+    /// <summary>One ranked quick provider; null when unfinished or failed.</summary>
     private async Task<IReadOnlyList<QuickHit>?> QuickOneAsync(
         ISearchProvider provider, SearchQuery query, string text, int max, CancellationToken budget)
     {
@@ -159,14 +161,24 @@ public class SearchService(
             var hits = await _gate.RunAsync(() => provider.QuickAsync(query, max, budget), budget);
             return SearchRelevance.RankQuick(text, hits.ToList());
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            LogStrayCancel(ex, provider, budget, "Schnellsuche");
             return null;
         }
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Schnellsuche: Kategorie {Category} fehlgeschlagen.", provider.Category);
             return null;
+        }
+    }
+
+    /// <summary>A cancel nobody asked for is a provider fault, not a spent budget.</summary>
+    private void LogStrayCancel(OperationCanceledException ex, ISearchProvider provider, CancellationToken token, string area)
+    {
+        if (!token.IsCancellationRequested)
+        {
+            logger.LogDebug(ex, "{Area}: Kategorie {Category} wurde ohne Abbruch beendet.", area, provider.Category);
         }
     }
 
@@ -242,10 +254,13 @@ public class SearchService(
         own.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(250, _options.ProviderBudgetMs)));
         try
         {
-            return await _gate.RunAsync(() => provider.SearchAsync(query, own.Token), own.Token);
+            // limit first, then the shared slot: a slot holder never waits for the limit
+            return await _fullLimit.RunAsync(
+                () => _gate.RunAsync(() => provider.SearchAsync(query, own.Token), own.Token), own.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            LogStrayCancel(ex, provider, own.Token, "Suche");
             return null;
         }
         catch (Exception ex)
