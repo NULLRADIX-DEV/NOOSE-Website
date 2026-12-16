@@ -1,9 +1,7 @@
 @* The "?" in a page header: resolves the current route to a menu key and links to the article for it. *@
-@using Microsoft.AspNetCore.Components.Routing
-@using NOOSE_Website.Navigation
 @implements IDisposable
 @inject IHandbookService HandbookService
-@inject NavigationManager Nav
+@inject ICurrentLocation Location
 
 @if (_article is not null)
 {
@@ -35,9 +33,21 @@
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private HandbookArticleCard? _article;
     private string? _loadedKey;
     private bool _subscribed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var scope = default(ViewerScope);
+        if (AuthStateTask is not null)
+        {
+            scope = ViewerScope.From((await AuthStateTask).User);
+        }
+        await Location.InitializeAsync(scope);
+    }
 
     protected override async Task OnParametersSetAsync() => await ResolveAsync();
 
@@ -46,12 +56,12 @@
         // prerender is a static snapshot: subscribing there leaks a handler onto a circuit that never lives
         if (firstRender && RendererInfo.IsInteractive && !_subscribed)
         {
-            Nav.LocationChanged += OnLocationChanged;
+            Location.Changed += OnLocationChanged;
             _subscribed = true;
         }
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    private void OnLocationChanged()
         => _ = InvokeAsync(async () => { await ResolveAsync(); StateHasChanged(); });
 
     private async Task ResolveAsync()
@@ -59,7 +69,7 @@
         // a page header sits on 36 pages; a database hiccup here must cost the button, not the page
         try
         {
-            var key = NavKey ?? NavCatalog.ByRoute(Nav.ToBaseRelativePath(Nav.Uri))?.Key;
+            var key = NavKey ?? Location.Current.SectionKey;
             if (key is null)
             {
                 _article = null;
@@ -85,7 +95,7 @@
     {
         if (_subscribed)
         {
-            Nav.LocationChanged -= OnLocationChanged;
+            Location.Changed -= OnLocationChanged;
         }
     }
 }

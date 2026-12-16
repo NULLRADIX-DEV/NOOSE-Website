@@ -23,6 +23,9 @@ public readonly record struct NavLocation(
 {
     /// <summary>True when the route is a known record detail page.</summary>
     public bool IsRecord => EntityType is not null && EntityId is not null;
+
+    /// <summary>Menu key of the section; never depends on the record.</summary>
+    public string? SectionKey => Section?.Key;
 }
 
 /// <summary>Resolves a relative path to its nav section and (for visible detail routes) the record's display name.</summary>
