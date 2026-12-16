@@ -35,17 +35,22 @@ public static class HeadAsserts
     /// <summary>
     /// Every scalar property of the entity carries a non-default value, and so does every column of each kind of child row
     /// in at least one row, so a dropped column cannot hide. Children are pooled because a list legitimately mixes rows
-    /// (a deleted photo, one without a focal point).
+    /// (a deleted photo, one without a focal point). A list that is empty fails, unless the caller names it in skip as one
+    /// the detail does not carry.
     /// </summary>
     public static void AllScalarsSeeded(object entity, params string[] skip)
     {
         var missing = new List<string>();
-        CollectUnseeded([entity], skip, missing);
+        CollectUnseeded([entity], skip, missing, new HashSet<object>(ReferenceEqualityComparer.Instance));
         Assert.True(missing.Count == 0, "not seeded: " + string.Join(", ", missing.Distinct()));
     }
 
-    private static void CollectUnseeded(IReadOnlyList<object> rows, string[] skip, List<string> missing)
+    private static void CollectUnseeded(IReadOnlyList<object> rows, string[] skip, List<string> missing, HashSet<object> seen)
     {
+        if (!rows.Aggregate(false, (any, r) => seen.Add(r) | any))
+        {
+            return;
+        }
         foreach (var prop in rows[0].GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name))
@@ -56,11 +61,15 @@ public static class HeadAsserts
             var values = rows.Select(prop.GetValue).ToList();
             if (values.Any(v => v is System.Collections.IEnumerable and not string))
             {
-                // back-references are single entities and never reach this branch, so the walk cannot loop
                 var children = values.OfType<System.Collections.IEnumerable>().SelectMany(c => c.Cast<object>()).ToList();
-                if (children.Count > 0)
+                if (children.Count == 0)
                 {
-                    CollectUnseeded(children, skip, missing);
+                    // an unseeded list would let a dropped child column pass unnoticed
+                    missing.Add($"{rows[0].GetType().Name}.{prop.Name} (empty list)");
+                }
+                else
+                {
+                    CollectUnseeded(children, skip, missing, seen);
                 }
                 continue;
             }

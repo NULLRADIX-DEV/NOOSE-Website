@@ -195,7 +195,7 @@ public sealed class GroupHeadTests : IDisposable
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("g-open", scope))!;
-        HeadAsserts.AllScalarsSeeded(detail, nameof(PersonGroup.IsDeleted), nameof(PersonGroup.DeletedAt), nameof(PersonGroup.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(PersonGroup.IsDeleted), nameof(PersonGroup.DeletedAt), nameof(PersonGroup.DeletedById), nameof(PersonGroup.Members), nameof(PersonGroup.Agents));
         var head = (await svc.GetHeadAsync("g-open", scope))!;
         var body = (await svc.GetBodyAsync("g-open", scope))!;
         head.Description = body.Description;

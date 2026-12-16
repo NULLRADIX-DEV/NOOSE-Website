@@ -295,7 +295,7 @@ public sealed class PersonHeadTests : IDisposable
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("p-open", scope))!;
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Person.IsDeleted), nameof(Person.DeletedAt), nameof(Person.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Person.IsDeleted), nameof(Person.DeletedAt), nameof(Person.DeletedById), nameof(Person.Docs), nameof(Person.Observations));
         var head = (await svc.GetHeadAsync("p-open", scope))!;
         var profile = (await svc.GetProfileAsync("p-open", scope))!;
         var threat = await svc.GetThreatDetailJsonAsync("p-open", scope);

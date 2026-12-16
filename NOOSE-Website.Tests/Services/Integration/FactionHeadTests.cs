@@ -271,7 +271,7 @@ public sealed class FactionHeadTests : IDisposable
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("f-open", scope))!;
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Faction.IsDeleted), nameof(Faction.DeletedAt), nameof(Faction.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Faction.IsDeleted), nameof(Faction.DeletedAt), nameof(Faction.DeletedById), nameof(Faction.Members), nameof(Faction.Agents));
         var head = (await svc.GetHeadAsync("f-open", scope))!;
         var body = (await svc.GetBodyAsync("f-open", scope))!;
         head.Estate = body.Estate;

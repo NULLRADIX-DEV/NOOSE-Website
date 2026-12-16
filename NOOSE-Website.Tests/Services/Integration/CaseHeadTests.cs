@@ -240,7 +240,7 @@ public sealed class CaseHeadTests : IDisposable
         head.Summary = body.Summary;
         head.ClosingNote = body.ClosingNote;
 
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Case.IsDeleted), nameof(Case.DeletedAt), nameof(Case.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Case.IsDeleted), nameof(Case.DeletedAt), nameof(Case.DeletedById), nameof(Case.Agents));
         HeadAsserts.SameProperties(detail, head);
         Assert.NotNull(detail.Description);
     }

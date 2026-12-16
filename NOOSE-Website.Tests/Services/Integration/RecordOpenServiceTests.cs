@@ -128,7 +128,7 @@ public sealed class RecordOpenServiceTests : IDisposable
         });
 
         // both parts have started and the head is finished, only the log write is still pending
-        await Task.WhenAll(logEntered.Task, headDone.Task);
+        await Task.WhenAll(logEntered.Task, headDone.Task).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(open.IsCompleted);
         await accessLog.Received(1).LogViewAsync("Person", "p-1", Arg.Any<CancellationToken>());
         release.SetResult();

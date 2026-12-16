@@ -255,7 +255,7 @@ public sealed class OperationHeadTests : IDisposable
         head.InvolvedAgencies = body.InvolvedAgencies;
         head.Evidence = body.Evidence;
 
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Operation.IsDeleted), nameof(Operation.DeletedAt), nameof(Operation.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Operation.IsDeleted), nameof(Operation.DeletedAt), nameof(Operation.DeletedById), nameof(Operation.Agents));
         HeadAsserts.SameProperties(detail, head);
         Assert.NotNull(detail.Expiry);
     }

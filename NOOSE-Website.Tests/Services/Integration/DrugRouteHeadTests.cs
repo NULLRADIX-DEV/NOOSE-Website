@@ -256,7 +256,7 @@ public sealed class DrugRouteHeadTests : IDisposable
         head.Findings = body.Findings;
         head.Remarks = body.Remarks;
 
-        HeadAsserts.AllScalarsSeeded(detail, nameof(DrugRoute.IsDeleted), nameof(DrugRoute.DeletedAt), nameof(DrugRoute.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(DrugRoute.IsDeleted), nameof(DrugRoute.DeletedAt), nameof(DrugRoute.DeletedById), nameof(DrugRoute.Stations), nameof(DrugRoute.People));
         HeadAsserts.SameProperties(detail, head, nameof(DrugRoute.Faction), nameof(DrugRoute));
         Assert.Equal(detail.Faction?.Name, head.Faction?.Name);
         Assert.NotNull(detail.Description);

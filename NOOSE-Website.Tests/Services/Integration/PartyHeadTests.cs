@@ -193,7 +193,7 @@ public sealed class PartyHeadTests : IDisposable
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("p-open", scope))!;
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Party.IsDeleted), nameof(Party.DeletedAt), nameof(Party.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Party.IsDeleted), nameof(Party.DeletedAt), nameof(Party.DeletedById), nameof(Party.Members), nameof(Party.Agents));
         var head = (await svc.GetHeadAsync("p-open", scope))!;
         var body = (await svc.GetBodyAsync("p-open", scope))!;
         head.Description = body.Description;

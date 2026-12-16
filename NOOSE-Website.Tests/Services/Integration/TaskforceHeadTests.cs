@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Taskforces;
@@ -81,16 +82,18 @@ public sealed class TaskforceHeadTests : IDisposable
         db.SaveChanges();
     }
 
-    private static ViewerScope NonMember() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+    private static ClaimsPrincipal NonMemberUser() => ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build();
+    private static ClaimsPrincipal LeadershipUser() => ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
+    private static ClaimsPrincipal PartnerUser()
+        => ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build();
+
+    private static ViewerScope NonMember() => ViewerScope.From(NonMemberUser());
     private static ViewerScope Member() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("mem").WithRank(Rank.Trainee).Build());
-    private static ViewerScope Leadership() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
+    private static ViewerScope Leadership() => ViewerScope.From(LeadershipUser());
     private static ViewerScope Aufsicht() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("sup").AsTeamLead().WithRank(Rank.Trainee).Build());
-    private static ViewerScope Partner() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build());
+    private static ViewerScope Partner() => ViewerScope.From(PartnerUser());
 
     public static TheoryData<string, string> Matrix()
     {
@@ -163,10 +166,10 @@ public sealed class TaskforceHeadTests : IDisposable
         SeedUnreadChat("t-deleted", "lead");
         var (actor, id2) = kind switch
         {
-            "non-member" => (ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build(), "t-closed"),
-            "deleted" => (ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build(), "t-deleted"),
-            "unknown" => (ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build(), "t-missing"),
-            _ => (ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build(), "t-open"),
+            "non-member" => (NonMemberUser(), "t-closed"),
+            "deleted" => (LeadershipUser(), "t-deleted"),
+            "unknown" => (LeadershipUser(), "t-missing"),
+            _ => (PartnerUser(), "t-open"),
         };
         var scope = ViewerScope.From(actor);
         var svc = NewService();
@@ -195,7 +198,7 @@ public sealed class TaskforceHeadTests : IDisposable
         // positive control for the hidden matrix: the same setup does yield an unread count when the record is visible
         SeedFull("t-open");
         SeedUnreadChat("t-open", "lead");
-        var actor = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
+        var actor = LeadershipUser();
 
         Assert.Equal(1, (await NewChat().GetReadStateAsync("t-open", actor)).Unread);
     }
@@ -238,7 +241,7 @@ public sealed class TaskforceHeadTests : IDisposable
         head.Purpose = body.Purpose;
         head.Remarks = body.Remarks;
 
-        HeadAsserts.AllScalarsSeeded(detail, nameof(Taskforce.IsDeleted), nameof(Taskforce.DeletedAt), nameof(Taskforce.DeletedById));
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Taskforce.IsDeleted), nameof(Taskforce.DeletedAt), nameof(Taskforce.DeletedById), nameof(Taskforce.Agents));
         HeadAsserts.SameProperties(detail, head, nameof(Taskforce));
         Assert.NotNull(detail.Purpose);
     }
