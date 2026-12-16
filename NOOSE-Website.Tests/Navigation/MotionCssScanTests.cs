@@ -288,12 +288,16 @@ public sealed class MotionCssScanTests
             {
                 var text = Regex.Replace(m.Value, @"\s+", " ").Trim();
                 var resetDelay = Regex.IsMatch(text, @"^transition-delay\s*:\s*0s$");
-                if (resetDelay || LonghandWaivers.Any(w => w.File == source.Name && text.StartsWith(w.Snippet, StringComparison.Ordinal))) continue;
+                if (resetDelay || LonghandWaivers.Any(w => w.File == source.Name && text == w.Snippet)) continue;
                 offenders.Add($"{source.Name}: nur die Kurzschreibweise transition/animation verwenden: {text}");
             }
 
-            if (Regex.IsMatch(source.Text, @"(?<![\w])-(webkit|moz|ms|o)-(transition|animation)\s*:"))
+            if (Regex.IsMatch(source.Text, @"(?<![\w])-(webkit|moz|ms|o)-(transition|animation)(-[a-z-]+)?\s*:"))
                 offenders.Add($"{source.Name}: Herstellerpräfix bei transition/animation nicht erlaubt");
+
+            if (source.Name.EndsWith(".razor", StringComparison.Ordinal)
+                && Regex.IsMatch(source.Text, @"(?<![\w-])(transition|animation)\s*:\s*(?=[""'{]|$)", RegexOptions.Multiline))
+                offenders.Add($"{source.Name}: transition/animation ohne Zeitangabe im Quelltext");
         }
 
         foreach (var item in Items("transition").Concat(Items("animation")))

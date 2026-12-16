@@ -123,7 +123,7 @@ public sealed class ImageVariantService : IImageVariantService
             {
                 var target = TargetPath(kind, DeletedWidths[i], fileNameSaved);
                 var gate = GateFor(target);
-                await gate.WaitAsync();
+                await gate.WaitAsync().ConfigureAwait(false);
                 try
                 {
                     Forget(target);

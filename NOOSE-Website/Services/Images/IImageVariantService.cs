@@ -9,6 +9,6 @@ public interface IImageVariantService
     /// <summary>Returns the preview, creating it on first use; null means serve the original.</summary>
     Task<ImageVariant?> GetAsync(string kind, string fileNameSaved, Func<Stream> openOriginal, string contentType, int width, CancellationToken cancellationToken = default);
 
-    /// <summary>Removes every width of one photo, deferred while a build runs; failures are logged.</summary>
+    /// <summary>Removes every width of one photo, deferred while a build runs; file delete failures are logged.</summary>
     Task DeleteVariants(string kind, string fileNameSaved);
 }
