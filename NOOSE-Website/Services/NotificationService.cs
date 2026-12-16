@@ -273,7 +273,7 @@ public class NotificationService(
     private static async Task<bool> MaySeeAsync(AppDbContext db, MentionRecipient e, string targetType, string targetId,
         string? childType, bool administrationTarget, CancellationToken cancellationToken)
     {
-        // gate on recipient's own visibility, not the trigger's (no record/classification leak)
+        // recipient's own visibility
         if (e.PartnerAgency is { } agency)
         {
             // child release unknown
@@ -283,7 +283,7 @@ public class NotificationService(
         }
         if (administrationTarget)
         {
-            // the bool shim carries no workspace flags and would answer "hidden" for every recipient
+            // shim lacks workspace flags
             var scope = Administration.AdministrationTypes.ScopeOf(e.Id, e.Rank, e.IsAdmin, e.IsHRB, e.IsTeamLead);
             return await Visibility.IsRecordVisibleAsync(db, targetType, targetId, scope, cancellationToken);
         }

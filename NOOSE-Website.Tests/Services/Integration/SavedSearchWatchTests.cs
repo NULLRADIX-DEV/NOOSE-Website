@@ -153,7 +153,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     [Fact]
     public async Task A_folded_report_keeps_its_hit_titles_out_of_the_change_protocol()
     {
-        // titles name private hits
+        // titles leak hits
         var audited = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_ctx.Connection)
             .AddInterceptors(new AuditSaveChangesInterceptor(new SystemUser()))

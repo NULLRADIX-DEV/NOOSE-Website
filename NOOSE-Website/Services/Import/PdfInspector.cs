@@ -78,11 +78,7 @@ public sealed record PdfInspectorCommand(string FileName, IReadOnlyList<string> 
 }
 
 /// <inheritdoc cref="IPdfInspector" />
-/// <remarks>
-/// The parser runs in a child process (<see cref="PdfInspectorProcess"/>) with a time limit and a capped heap: a
-/// hostile file can crash, hang or bloat only that process. One at a time, so a burst of imports cannot fork the
-/// server into the ground; the import quota is taken before, so each one costs its author a slot.
-/// </remarks>
+/// <remarks>Parses in a capped child process, one at a time, after the import quota.</remarks>
 public sealed class IsolatedPdfInspector(PdfInspectorCommand command, ILogger<IsolatedPdfInspector> logger) : IPdfInspector
 {
     public static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(20);

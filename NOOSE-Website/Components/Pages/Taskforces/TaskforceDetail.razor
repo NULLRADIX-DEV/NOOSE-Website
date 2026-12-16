@@ -438,7 +438,7 @@ else
         {
             RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
         };
-        // no partner header, lead
+        // partners skip lead
         if (!_isPartner)
         {
             parts.Add(HeaderPart(id).Keyed("header"));

@@ -292,8 +292,8 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
     private async Task<List<MentionHit>> AgentHitsAsync(string s, RealNameScope realNames, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // real name gated by RealNameScope, kept separate from the classified-read flag.
-        // Deliberately NOT AgentSelection.OnlySelectable: partners stay mentionable here.
+        // gated by RealNameScope
+        // partners stay mentionable
         var mayRealName = realNames.Regular;
         var agents = (await db.Users
             .Where(u => u.Status == AgentStatus.Active && !u.IsTeamLead
@@ -306,7 +306,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
                 u.Id, u.Codename,
                 RealName = realNames.Of(u.Id, u.RealName, u.Rank, u.Division, u.IsTRU, u.PartnerAgency is not null),
             })
-            // a hidden real name must not match either, or the hit would confirm it
+            // hidden names unmatched
             .Where(u => u.Codename.Contains(s, StringComparison.OrdinalIgnoreCase)
                 || (u.RealName?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false))
             .Take(CandidatesPerGroup)

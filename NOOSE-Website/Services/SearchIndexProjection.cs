@@ -25,11 +25,7 @@ public readonly record struct SearchIndexRow(
 public static class SearchIndexProjection
 {
     /// <summary>Index contribution for an entity, or null when the type is not search-indexed.</summary>
-    /// <remarks>
-    /// Called on every save for each added, removed or changed record of an indexed type, so what goes in here is names
-    /// and identifiers only — never a longtext body. Stemming a document would write thousands of rows inside the
-    /// user's transaction, which is why <c>SideIndexed</c> and <c>Heavy</c> are mutually exclusive in the catalog.
-    /// </remarks>
+    /// <remarks>Runs on every save, so names and ids only, never a longtext body.</remarks>
     public static SearchIndexRow? For(object entity) => entity switch
     {
         Person p => Build(nameof(Person), p.Id, p.Id,

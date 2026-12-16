@@ -240,7 +240,7 @@ else
         var ran = false;
         try
         {
-            // unknown, invisible: no row
+            // hidden: no row
             if (version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run))
             {
                 opened = new RecordOpenResult<RegulationParagraphView>(null, null);

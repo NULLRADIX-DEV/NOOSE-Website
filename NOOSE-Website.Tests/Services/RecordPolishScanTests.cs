@@ -91,7 +91,7 @@ public sealed class RecordPolishScanTests
     {
         var text = Page(page);
         var follow = Regex.Matches(text, @"<FollowButton EntityType").Count;
-        // final from first paint
+        // final at once
         var held = Regex.Matches(text, @"(?<!@if \(_header is not null\)\s*\{\s*)<FollowButton EntityType=""[^""]*"" EntityId=""[^""]*"" User=""_user""\s+Followed=""_headFollowed""\s+Preloaded=""_header""").Count;
         Assert.Equal(1, follow);
         Assert.Equal(follow, held);
