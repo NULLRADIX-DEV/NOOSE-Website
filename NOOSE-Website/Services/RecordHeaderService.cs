@@ -36,6 +36,24 @@ public sealed class RecordHeaderService(
         return new RecordHeaderState(await tagRows, await followed, await channels, await compromises);
     }
 
+    public async Task<bool> IsFollowedAsync(
+        string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
+    {
+        if (viewer.IsPartner() || !await IsVisibleAsync(entityType, entityId, viewer, cancellationToken))
+        {
+            return false;
+        }
+        try
+        {
+            return await watchlist.IsFollowedAsync(entityType, entityId, viewer, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            /* best effort */
+            return false;
+        }
+    }
+
     public async Task<bool> HasShareChannelsAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
         if (viewer.IsPartner())

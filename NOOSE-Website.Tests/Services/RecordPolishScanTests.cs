@@ -91,9 +91,16 @@ public sealed class RecordPolishScanTests
     {
         var text = Page(page);
         var follow = Regex.Matches(text, @"<FollowButton EntityType").Count;
-        var held = Regex.Matches(text, @"<FollowButton EntityType[^>]*?/>\s*\}\s*else if \(_user\.MayWrite\(\)\)\s*\{\s*<FollowButtonPlaceholder />").Count;
+        // the state arrives with phase 1, so the button is final from the first paint and needs no stand-in
+        var held = Regex.Matches(text, @"(?<!@if \(_header is not null\)\s*\{\s*)<FollowButton EntityType=""[^""]*"" EntityId=""[^""]*"" User=""_user""\s+Followed=""_headFollowed""\s+Preloaded=""_header""").Count;
         Assert.Equal(1, follow);
         Assert.Equal(follow, held);
+        var load = Method(text, "private async Task LoadAsync()");
+        Assert.Matches(@"HeaderService\.IsFollowedAsync\(nameof\(\w+\), id, _user, run\)", load);
+        Assert.Matches(@"Task\.WhenAll\(opened, tabs[^)]*followed", load);
+        var setAt = load.IndexOf("_headFollowed = await followed;", StringComparison.Ordinal);
+        Assert.True(setAt > 0 && setAt < load.IndexOf("_load = false;", StringComparison.Ordinal));
+        Assert.DoesNotContain("FollowButtonPlaceholder", text, StringComparison.Ordinal);
 
         // the viewer's channels are known from the first paint, so the slot is either there or never was
         var channel = Regex.Matches(text, @"<ChannelShareButton EntityType").Count;
@@ -101,22 +108,21 @@ public sealed class RecordPolishScanTests
         Assert.Equal(channel, channelHeld);
         if (channel > 0)
         {
-            var load = Method(text, "private async Task LoadAsync()");
             Assert.Contains("HeaderService.HasShareChannelsAsync(", load, StringComparison.Ordinal);
             Assert.True(load.IndexOf("HasShareChannelsAsync", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));
         }
     }
 
     [Fact]
-    public void Follow_button_and_placeholder_share_one_min_width()
+    public void Follow_button_keeps_the_house_width_rule()
     {
         var button = Src("Common", "Shared", "FollowButton.razor");
-        var placeholder = Src("Common", "Shared", "FollowButtonPlaceholder.razor");
 
-        Assert.Contains("public const string MinWidth", button, StringComparison.Ordinal);
-        Assert.Contains("Style=\"@MinWidth\"", button, StringComparison.Ordinal);
-        Assert.Contains("Style=\"@FollowButton.MinWidth\"", placeholder, StringComparison.Ordinal);
-        Assert.Contains("Disabled=\"true\"", placeholder, StringComparison.Ordinal);
+        // an inline min-width would beat the icon-only rule of the unfollowed state
+        Assert.DoesNotContain("min-width", button, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("MinWidth", button, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Root(), "Components", "Common", "Shared", "FollowButtonPlaceholder.razor")));
+        Assert.Contains("[Parameter] public bool? Followed", button, StringComparison.Ordinal);
     }
 
     [Fact]

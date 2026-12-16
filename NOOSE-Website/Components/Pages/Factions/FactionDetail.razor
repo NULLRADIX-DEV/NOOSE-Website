@@ -77,15 +77,8 @@ else
                 <DossierExportButton EntityType="@nameof(Faction)" EntityId="@Id" />
                 @if (!_isPartner)
                 {
-                    @if (_header is not null)
-                    {
-                        <FollowButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user"
+                    <FollowButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Followed="_headFollowed"
                                       Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-                    }
-                    else if (_user.MayWrite())
-                    {
-                        <FollowButtonPlaceholder />
-                    }
                     <JobCreateButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
                     @if (_header is not null)
                     {
@@ -399,6 +392,8 @@ else
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
+    // viewer follow state, loaded with the head so the follow button is final from the first paint
+    private bool _headFollowed;
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
 
@@ -453,6 +448,7 @@ else
         _threatJson = null;
         _threatLoaded = false;
         _hasChannels = false;
+        _headFollowed = false;
         _since = null;
         _sinceEntries = null;
         await LoadAsync();
@@ -465,10 +461,11 @@ else
         var scope = ViewerScope.From(_user);
         var opened = OpenService.OpenAsync(nameof(Faction), id, scope, c => FactionService.GetHeadAsync(id, scope, c), run);
         var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(nameof(Faction), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
         try
         {
-            await Task.WhenAll(opened, tabs, channels);
+            await Task.WhenAll(opened, tabs, followed, channels);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -481,6 +478,7 @@ else
         var result = await opened;
         _faction = result.Head;
         _hasChannels = await channels;
+        _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _faction is null ? null : await tabs;
         RebuildRenderTabs();

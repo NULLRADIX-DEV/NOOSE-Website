@@ -12,7 +12,7 @@
 }
 else if (_mayWrite)
 {
-    <MudButton Variant="@(_followed ? Variant.Filled : Variant.Outlined)" Style="@MinWidth"
+    <MudButton Variant="@(_followed ? Variant.Filled : Variant.Outlined)"
                Color="@(_followed ? Color.Warning : Color.Default)"
                StartIcon="@(_followed ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
                OnClick="ToggleAsync" Disabled="_busy"
@@ -22,14 +22,13 @@ else if (_mayWrite)
 }
 
 @code {
-    /// <summary>Fits "Beobachtet", so the button keeps its width in both states and while the page reserves its slot.</summary>
-    public const string MinWidth = "min-width: 9.5rem;";
-
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Follow state the page loaded with the head, before the header chips; skips the own load.</summary>
+    [Parameter] public bool? Followed { get; set; }
     /// <summary>Follow state loaded by the page; set means no own load.</summary>
     [Parameter] public RecordHeaderState? Preloaded { get; set; }
     /// <summary>Raised after a follow or unfollow, so the host can reload its state.</summary>
@@ -64,6 +63,11 @@ else if (_mayWrite)
             return;
         }
         _loaded = key;
+        if (Followed is { } known)
+        {
+            _followed = known;
+            return;
+        }
         _followed = await WatchlistService.IsFollowedAsync(EntityType, EntityId, User);
     }
 

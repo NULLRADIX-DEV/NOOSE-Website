@@ -21,4 +21,7 @@ public interface IRecordHeaderService
 
     /// <summary>Whether the viewer has any share channel; a viewer property, so the page can reserve the button slot with the head.</summary>
     Task<bool> HasShareChannelsAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
+
+    /// <summary>The viewer's follow state of a visible record, loaded with the head so the button is final from the first paint; false for partners.</summary>
+    Task<bool> IsFollowedAsync(string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 }

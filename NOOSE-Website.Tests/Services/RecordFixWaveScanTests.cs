@@ -158,8 +158,8 @@ public sealed class RecordFixWaveScanTests
         var load = Method(Page(page), "private async Task LoadAsync()");
 
         Assert.DoesNotMatch(@"_publicBanner = [^;]*await", load);
-        // the banner runs beside the since-visit preload; both are awaited before the cancel check
-        Assert.Matches(@"bannerTask = [^;]*BannerAsync\(id, run\);\s*await Task\.WhenAll\(sinceTask, bannerTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}[^}]*var banner = [^;]*await bannerTask;\s*_publicBanner = banner;", load);
+        // both results are assigned only after the cancel check; the banner runs beside the since-visit preload; both are awaited before the cancel check
+        Assert.Matches(@"bannerTask = [^;]*BannerAsync\(id, run\);\s*await Task\.WhenAll\(sinceTask, bannerTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}\s*_sinceEntries = await sinceTask;\s*var banner = [^;]*await bannerTask;\s*_publicBanner = banner;", load);
     }
 
     [Theory]

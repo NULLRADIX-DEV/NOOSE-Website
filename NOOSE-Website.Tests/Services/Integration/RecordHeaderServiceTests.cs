@@ -185,4 +185,21 @@ public sealed class RecordHeaderServiceTests : IDisposable
         Assert.True(await _service.HasShareChannelsAsync(Internal));
         Assert.False(await _service.HasShareChannelsAsync(Partner));
     }
+
+    [Fact]
+    public async Task Follow_state_comes_before_the_header_and_only_for_visible_records_of_internal_viewers()
+    {
+        var id = SeedPerson("p-f", released: true);
+        using (var db = _ctx.NewContext())
+        {
+            db.Watchlists.AddRange(
+                new WatchlistEntry { AgentId = "agent", EntityType = nameof(Person), EntityId = id },
+                new WatchlistEntry { AgentId = "agent", EntityType = nameof(Person), EntityId = "ghost" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(await _service.IsFollowedAsync(nameof(Person), id, Internal));
+        Assert.False(await _service.IsFollowedAsync(nameof(Person), id, Partner));
+        Assert.False(await _service.IsFollowedAsync(nameof(Person), "ghost", Internal));
+    }
 }
