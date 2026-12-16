@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
@@ -34,9 +34,11 @@ public sealed class DashboardLoaderTests
         public IInvestigationService Investigations { get; } = Substitute.For<IInvestigationService>();
         public IWarrantService Warrants { get; } = Substitute.For<IWarrantService>();
         public ConcurrentQueue<DashboardSection> Ready { get; } = new();
+        public ILogger<DashboardLoader> Logger { get; } = Substitute.For<ILogger<DashboardLoader>>();
 
         public Rig()
         {
+            Dashboard.GetPersonalRequestCountsAsync(default, default, default).ReturnsForAnyArgs(new PersonalRequestCounts(1, 2));
             Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(_metrics);
             Dashboard.GetDistributionsAsync(default, default, default).ReturnsForAnyArgs(_distributions);
             Dashboard.GetUpdateNeedAsync(default, default, default, default).ReturnsForAnyArgs(new List<DashboardStaleRecord>());
@@ -58,7 +60,7 @@ public sealed class DashboardLoaderTests
         public DashboardLoader Build()
         {
             var loader = new DashboardLoader(Dashboard, Chronik, Followups, Trends, Authorization,
-                PartnerPolicy, PartnerProfiles, Investigations, Warrants, NullLogger<DashboardLoader>.Instance, DbFanOutGate.Unbounded);
+                PartnerPolicy, PartnerProfiles, Investigations, Warrants, Logger, DbFanOutGate.Unbounded);
             loader.SectionReady += Ready.Enqueue;
             return loader;
         }
@@ -207,6 +209,89 @@ public sealed class DashboardLoaderTests
 
         Assert.False(loader.Snapshot.MayShares);
         await rig.Authorization.Received(1).AuthorizeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<object?>(), Policies.HighestClassificationPage);
+    }
+
+    [Fact]
+    public async Task Personal_counts_load_once_for_metrics_and_distributions()
+    {
+        var rig = new Rig();
+        var loader = rig.Build();
+
+        await loader.LoadAsync(Internal(), CancellationToken.None);
+
+        await rig.Dashboard.Received(1).GetPersonalRequestCountsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
+        await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Is<Task<PersonalRequestCounts>?>(t => t != null));
+    }
+
+    [Fact]
+    public async Task One_failed_hazard_list_keeps_the_trends_of_the_other()
+    {
+        var rig = new Rig();
+        rig.Dashboard.GetFactionsByHazardAsync(default, default)
+            .ReturnsForAnyArgs<List<DashboardFactionHazard>>(_ => throw new InvalidOperationException("boom"));
+        var loader = rig.Build();
+
+        await loader.LoadAsync(Internal(), CancellationToken.None);
+
+        var snapshot = loader.Snapshot;
+        Assert.True(snapshot.IsFailed(DashboardSection.FactionHazards));
+        Assert.False(snapshot.IsFailed(DashboardSection.Sparklines));
+        Assert.Null(snapshot.FactionTrends);
+        Assert.NotNull(snapshot.PeopleTrends);
+    }
+
+    [Fact]
+    public async Task Both_hazard_lists_failing_fails_the_sparklines()
+    {
+        var rig = new Rig();
+        rig.Dashboard.GetFactionsByHazardAsync(default, default)
+            .ReturnsForAnyArgs<List<DashboardFactionHazard>>(_ => throw new InvalidOperationException("boom"));
+        rig.Dashboard.GetPeopleByHazardAsync(default, default)
+            .ReturnsForAnyArgs<List<DashboardFactionHazard>>(_ => throw new InvalidOperationException("boom"));
+        var loader = rig.Build();
+
+        await loader.LoadAsync(Internal(), CancellationToken.None);
+
+        Assert.True(loader.Snapshot.IsFailed(DashboardSection.Sparklines));
+    }
+
+    [Fact]
+    public async Task Share_link_survives_failed_figures()
+    {
+        var rig = new Rig();
+        rig.Dashboard.GetMetricsAsync(default, default, default)
+            .ReturnsForAnyArgs(Task.FromException<DashboardMetrics>(new InvalidOperationException("boom")));
+        var loader = rig.Build();
+
+        await loader.LoadAsync(Internal(), CancellationToken.None);
+
+        Assert.True(loader.Snapshot.IsFailed(DashboardSection.Metrics));
+        Assert.True(loader.Snapshot.MayShares);
+    }
+
+    [Fact]
+    public async Task A_cancelled_share_and_figures_pair_logs_nothing()
+    {
+        var rig = new Rig();
+        var share = new TaskCompletionSource<AuthorizationResult>();
+        var figures = new TaskCompletionSource<DashboardMetrics>();
+        rig.Authorization.AuthorizeAsync(default!, default, default(string)!).ReturnsForAnyArgs(share.Task);
+        rig.Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(figures.Task);
+        var loader = rig.Build();
+        using var cts = new CancellationTokenSource();
+
+        var load = loader.LoadAsync(Internal(), cts.Token);
+        await UntilAsync(() => rig.Ready.Count >= 7);
+        cts.Cancel();
+        share.SetException(new InvalidOperationException("left"));
+        figures.SetCanceled(cts.Token);
+        await load.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(rig.Logger.ReceivedCalls());
+        Assert.False(loader.Snapshot.IsFailed(DashboardSection.Metrics));
     }
 
     [Fact]

@@ -70,8 +70,6 @@ public sealed class DashboardSnapshot(IReadOnlyList<DashboardSection>? expected 
     /// <summary>Whether the viewer passes the page policy that gates the shares link.</summary>
     public bool MayShares { get => Volatile.Read(ref _mayShares) == 1; internal set => Volatile.Write(ref _mayShares, value ? 1 : 0); }
 
-    public bool IsReady(DashboardSection section) => Volatile.Read(ref _state[(int)section]) == Ready;
-
     public bool IsFailed(DashboardSection section) => Volatile.Read(ref _state[(int)section]) == Failed;
 
     /// <summary>True once every section of the audience is ready or failed.</summary>
@@ -126,18 +124,21 @@ public sealed class DashboardLoader(
         var snapshot = _snapshot = new DashboardSnapshot(_internalSections);
         var isLeadership = user.IsLeadership();
         var meId = user.GetAgentId();
+        // one personal load for two sections
+        var personal = dashboard.GetPersonalRequestCountsAsync(isLeadership, meId, ct);
 
         var metrics = Run(snapshot, DashboardSection.Metrics, async () =>
         {
             // page gate
             var share = authorization.AuthorizeAsync(user, Policies.HighestClassificationPage);
-            var figures = dashboard.GetMetricsAsync(isLeadership, meId, ct);
-            await Task.WhenAll(share, figures);
+            var figures = dashboard.GetMetricsAsync(isLeadership, meId, ct, personal);
+            await Settle(share, figures);
+            ct.ThrowIfCancellationRequested();
             snapshot.MayShares = (await share).Succeeded;
             snapshot.Metrics = await figures;
         }, ct);
         var distributions = Run(snapshot, DashboardSection.Distributions,
-            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(isLeadership, meId, ct), ct);
+            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(isLeadership, meId, ct, personal), ct);
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,
@@ -153,13 +154,20 @@ public sealed class DashboardLoader(
             // follow visible rows
             await Task.WhenAll(factions, people);
             ct.ThrowIfCancellationRequested();
-            var factionRows = snapshot.FactionHazards ?? throw new InvalidOperationException("Faction list unavailable.");
-            var peopleRows = snapshot.PeopleHazards ?? throw new InvalidOperationException("People list unavailable.");
-            var factionTrends = Leaf(() => trends.GetSparklinesAsync(nameof(Faction), factionRows.Select(f => f.Id).ToList(), cancellationToken: ct), ct);
-            var peopleTrends = Leaf(() => trends.GetSparklinesAsync(nameof(Person), peopleRows.Select(p => p.Id).ToList(), cancellationToken: ct), ct);
-            await Task.WhenAll(factionTrends, peopleTrends);
-            snapshot.FactionTrends = await factionTrends;
-            snapshot.PeopleTrends = await peopleTrends;
+            var factionRows = snapshot.FactionHazards;
+            var peopleRows = snapshot.PeopleHazards;
+            if (factionRows is null && peopleRows is null)
+            {
+                throw new InvalidOperationException("Hazard lists unavailable.");
+            }
+            // whichever list loaded
+            var factionTrends = factionRows is null ? null
+                : Leaf(() => trends.GetSparklinesAsync(nameof(Faction), factionRows.Select(f => f.Id).ToList(), cancellationToken: ct), ct);
+            var peopleTrends = peopleRows is null ? null
+                : Leaf(() => trends.GetSparklinesAsync(nameof(Person), peopleRows.Select(p => p.Id).ToList(), cancellationToken: ct), ct);
+            await Task.WhenAll(new Task?[] { factionTrends, peopleTrends }.OfType<Task>());
+            snapshot.FactionTrends = factionTrends is null ? null : await factionTrends;
+            snapshot.PeopleTrends = peopleTrends is null ? null : await peopleTrends;
         }, ct);
 
         await Task.WhenAll(metrics, distributions, chronicle, due, updateNeed, factions, people, sparklines);
@@ -183,6 +191,16 @@ public sealed class DashboardLoader(
                 .Where(i => InvestigationDisplay.IsOpen(i.Status)).ToList(), ct);
 
         await Task.WhenAll(entries, toSign, mine);
+    }
+
+    // outcomes read afterwards
+    private static async Task Settle(params Task[] tasks)
+    {
+        try
+        {
+            await Task.WhenAll(tasks);
+        }
+        catch { /* best effort */ }
     }
 
     // ungated services

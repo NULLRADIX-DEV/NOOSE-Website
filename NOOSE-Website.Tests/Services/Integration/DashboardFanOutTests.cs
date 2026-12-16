@@ -75,8 +75,11 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
     private static ClaimsPrincipal Director() => ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).Build();
 
     private static void AllInternalReady(DashboardLoader loader)
-        => Assert.All(Enum.GetValues<DashboardSection>().Where(s => s < DashboardSection.PartnerEntries),
-            s => Assert.True(loader.Snapshot.IsReady(s), $"{s} not ready"));
+    {
+        Assert.True(loader.Snapshot.IsComplete);
+        Assert.All(Enum.GetValues<DashboardSection>().Where(s => s < DashboardSection.PartnerEntries),
+            s => Assert.False(loader.Snapshot.IsFailed(s), $"{s} failed"));
+    }
 
     [Fact]
     public async Task One_slot_still_loads_every_section()
@@ -107,8 +110,8 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
         var warm = gate.Entered - cold;
 
         output.WriteLine($"cold {cold}, warm {warm}");
-        Assert.Equal(21, cold);
-        Assert.Equal(12, warm);
+        Assert.Equal(19, cold);
+        Assert.Equal(10, warm);
         Assert.True(cold <= DbFanOutGate.DefaultSlots, "a cold dashboard no longer fits the gate");
     }
 }
