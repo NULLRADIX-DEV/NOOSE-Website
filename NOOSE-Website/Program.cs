@@ -466,6 +466,8 @@ builder.Services.AddScoped<IDiscordMembershipCheck, DiscordMembershipCheck>();
 builder.Services.AddScoped<IApplicantDmNotifier, ApplicantDmNotifier>();
 builder.Services.AddSingleton<IDiscordDmQueue, DiscordDmQueue>();
 builder.Services.AddHostedService<DiscordDmWorker>();
+builder.Services.AddSingleton<IDiscordWebhookQueue, DiscordWebhookQueue>();
+builder.Services.AddHostedService<DiscordWebhookWorker>();
 // phone pushes; unset keys hide them
 builder.Services.Configure<NOOSE_Website.Services.WebPush.WebPushOptions>(
     builder.Configuration.GetSection(NOOSE_Website.Services.WebPush.WebPushOptions.Section));

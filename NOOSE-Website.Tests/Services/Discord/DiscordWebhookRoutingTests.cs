@@ -12,6 +12,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
 
@@ -80,7 +81,7 @@ public class DiscordWebhookRoutingTests
         var routes = new FakeBotRoutes { Route = chosen, AlarmChannel = chosen.State == BotRouteState.Bot ? chosen.ChannelId : null };
         var queue = new DiscordPostQueue();
         var service = new DiscordWebhookService(factory, ctx.Factory, new MemoryCache(new MemoryCacheOptions()),
-            NullLogger<DiscordWebhookService>.Instance, routes, queue,
+            NullLogger<DiscordWebhookService>.Instance, routes, queue, new InlineWebhookQueue(factory),
             services ?? new ServiceCollection().BuildServiceProvider());
         return new Host { Service = service, Handler = handler, Routes = routes, Queue = queue };
     }

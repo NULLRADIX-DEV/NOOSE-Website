@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using NetCord.Rest;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Discord.Bot;
@@ -26,6 +27,7 @@ public partial class DiscordWebhookService(
     ILogger<DiscordWebhookService> logger,
     IDiscordBotRoutes routes,
     IDiscordPostQueue queue,
+    IDiscordWebhookQueue webhookQueue,
     IServiceProvider services) : IDiscordWebhookService
 {
     private const string CacheKey = "DiscordWebhookConfig";
@@ -77,7 +79,7 @@ public partial class DiscordWebhookService(
             }
             foreach (var payload in payloads)
             {
-                await PostAsync(url, payload, cancellationToken);
+                webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
             }
         }
         catch (Exception ex)
@@ -144,7 +146,7 @@ public partial class DiscordWebhookService(
                     ping => NotificationCards.PersonnelEntry(ping, subjectDisplay, artLabel, entryDate, reasonPlain, executors, link));
                 return;
             }
-            await PostAsync(url, payload, cancellationToken);
+            webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
         }
         catch (Exception ex)
         {
@@ -199,7 +201,7 @@ public partial class DiscordWebhookService(
                         awardedByName, link));
                 return;
             }
-            await PostAsync(url, payload, cancellationToken);
+            webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
         }
         catch (Exception ex)
         {
@@ -258,7 +260,7 @@ public partial class DiscordWebhookService(
                         promotedByName, link));
                 return;
             }
-            await PostAsync(url, payload, cancellationToken);
+            webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
         }
         catch (Exception ex)
         {
@@ -335,7 +337,7 @@ public partial class DiscordWebhookService(
                         terminatedAt, reasonPlain, link));
                 return;
             }
-            await PostAsync(url, payload, cancellationToken);
+            webhookQueue.Enqueue(new DiscordWebhookJob(url, payload));
         }
         catch (Exception ex)
         {
