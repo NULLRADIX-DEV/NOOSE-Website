@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Common;
@@ -17,7 +18,9 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
             string itemId,
             [FromServices] IEvidenceService evidence,
             [FromServices] IEvidenceImageStorageService storage,
+            [FromServices] IImageVariantService variants,
             [FromServices] IAccessLogService access,
+            HttpContext http,
             CancellationToken cancellationToken) =>
         {
             var item = await evidence.GetItemAsync(itemId, cancellationToken);
@@ -38,7 +41,9 @@ public static class EvidenceFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(EvidenceItem), itemId, cancellationToken);
 
-            return Results.File(stream, item.ImageContentType ?? "application/octet-stream", enableRangeProcessing: true);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, item.ImageContentType ?? "application/octet-stream", item.ImageFileName,
+                variants, ImageKinds.Evidence, () => storage.OpenRead(item.ImageFileName), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

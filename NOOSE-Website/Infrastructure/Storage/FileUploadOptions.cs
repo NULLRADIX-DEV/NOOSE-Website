@@ -73,6 +73,9 @@ public class FileUploadOptions
     /// <summary>Library upload path.</summary>
     public string LibraryPath { get; set; } = "App_Data/uploads/bibliothek";
 
+    /// <summary>Preview image path.</summary>
+    public string VariantsPath { get; set; } = "App_Data/uploads/vorschau";
+
     /// <summary>Allowed sources types.</summary>
     public string[] AllowedSourcesContentTypes { get; set; } =
     [

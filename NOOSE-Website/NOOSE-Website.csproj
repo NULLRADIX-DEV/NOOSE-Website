@@ -32,6 +32,13 @@
     </PropertyGroup>
     <WriteLinesToFile File="$(BuildNumberFile)" Lines="$(_NextBuildNumber)" Overwrite="true" />
   </Target>
+  <Target Name="TrimPublishRuntimes" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <_TrimmedRuntimeFile Include="@(ResolvedFileToPublish)"
+                           Condition="$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And ((!$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/linux-x64/'))) Or $([System.String]::new('%(RelativePath)').EndsWith('.pdb')))" />
+      <ResolvedFileToPublish Remove="@(_TrimmedRuntimeFile)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="NOOSE-Website.Tests" />
   </ItemGroup>
@@ -51,6 +58,10 @@
 
     <!-- Import: liest Seitenzahl und Titel importierter Google-Slides-PDFs (gerendert wird im Browser mit pdf.js) -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
+
+    <!-- Previews; the Linux natives need no system packages -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
 
     <!-- Datenbank: MySQL 8.0 / MariaDB via Pomelo (EF Core 9, laeuft auf .NET 10) -->
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />

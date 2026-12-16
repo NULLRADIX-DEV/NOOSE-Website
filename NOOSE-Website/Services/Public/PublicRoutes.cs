@@ -40,6 +40,7 @@ public static class PublicRoutes
         "/lib",
         "/app.css",
         "/FibIcon.png",
+        "/FibIcon-128.png",
         "/favicon.png",
         "/apple-touch-icon.png",
         "/manifest.webmanifest",

@@ -109,7 +109,7 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: .6rem;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
 .aufgaben-karte {
@@ -692,7 +692,7 @@ html, body {
         text-align: left;
         opacity: 0;
         visibility: hidden;
-        transition: opacity .12s ease-in-out;
+        transition: opacity var(--noose-dauer-druck) var(--noose-kurve);
         pointer-events: none;
     }
 
@@ -1508,7 +1508,7 @@ div.vis-tooltip {
 .noose-band-plot {
     display: flex;
     gap: 0.5rem;
-    transition: opacity 0.2s;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 /* the band cannot honour a free-text filter, so it says so by fading instead of lying */
@@ -1848,7 +1848,6 @@ div.vis-tooltip {
     padding: 0.375rem 0.625rem;
     font-weight: 500;
     color: var(--mud-palette-text-secondary);
-    transition: background-color .15s ease, color .15s ease;
 }
 
     .record-rail .mud-button-root:hover {
@@ -2015,7 +2014,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     font-size: 0.75rem;
     line-height: 1.4;
     opacity: 0;
-    transition: opacity .1s ease;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 .noose-tip.sichtbar {
@@ -2171,36 +2170,75 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     .noose-nav-rail { flex-basis: 56px; }
 }
 
-/* Desktop: the classic drawer rests at rail width and the entry panel expands over the content on hover.
-   (hover: hover) excludes touch devices, which could never collapse it again. */
-@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+/* classic drawer slide */
+@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {
     /* content clears the icon rail only; overriding the rule beats the container's inline width var */
     .mud-drawer-open-responsive-md-left:has(.noose-drawer--klassisch) .mud-main-content { margin-left: 64px; }
 
     /* 0-3-0 to beat .mud-drawer.mud-drawer-responsive.mud-drawer-pos-left */
     .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch {
         width: 64px;
-        transition: width 225ms cubic-bezier(0, 0, 0.2, 1),
-                    box-shadow 225ms cubic-bezier(0, 0, 0.2, 1);
+        overflow: visible;
     }
 
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover {
-        width: 300px;
+    .noose-drawer--klassisch .noose-nav-klassisch { position: relative; }
+
+    .noose-drawer--klassisch .noose-nav-rail { z-index: 2; }
+
+    /* keeps entry width */
+    .noose-drawer--klassisch .noose-nav-panel {
+        flex: 0 0 236px;
+        z-index: 1;
+        background-color: var(--mud-palette-drawer-background);
+        transform: translateX(-236px);
+        opacity: 0;
+        visibility: hidden;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve),
+                    visibility 0s linear var(--noose-dauer);
+    }
+
+    /* own layer, the scrolling panel would clip it */
+    .noose-drawer--klassisch .noose-nav-klassisch::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 64px;
+        width: 236px;
+        z-index: 0;
+        pointer-events: none;
         box-shadow: var(--mud-elevation-8);
+        transform: translateX(-236px);
+        opacity: 0;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
     }
 
     /* keyboard focus only, and in its own rule: :focus-within would also match the link the mouse just clicked */
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) {
-        width: 300px;
-        box-shadow: var(--mud-elevation-8);
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
     }
 
-    /* fixed width, or flex would squeeze the entries to zero during the animation */
-    .noose-drawer--klassisch .noose-nav-panel { flex: 0 0 236px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch { transition: none; }
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 /* Group overview tiles: the whole tile is a link */
@@ -2241,7 +2279,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 10px;
     border: 1px solid var(--mud-palette-lines-default);
     cursor: pointer;
-    transition: border-color .15s ease, transform .15s ease;
+    transition: border-color var(--noose-dauer) ease, transform var(--noose-dauer) ease;
 }
 
     .asservat-kachel:hover {
@@ -2412,7 +2450,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
         border-right: 2px solid var(--mud-palette-text-secondary);
         border-bottom: 2px solid var(--mud-palette-text-secondary);
         transform: rotate(-45deg);
-        transition: transform .15s ease;
+        transition: transform var(--noose-dauer) ease;
     }
 
     .faq-kopf:hover {
@@ -2496,12 +2534,34 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-law-book-card > .mud-paper {
-    transition: box-shadow .15s ease, transform .15s ease;
+    transition: transform var(--noose-dauer) var(--noose-kurve);
+}
+
+@media screen {
+    .noose-law-book-card > .mud-paper {
+        position: relative;
+    }
+
+    .noose-law-book-card > .mud-paper::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        box-shadow: 0 0 0 1px var(--mud-palette-primary);
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-law-book-card:hover > .mud-paper::after,
+    .noose-law-book-card:focus-visible > .mud-paper::after {
+        opacity: 1;
+    }
 }
 
 .noose-law-book-card:hover > .mud-paper,
 .noose-law-book-card:focus-visible > .mud-paper {
-    box-shadow: 0 0 0 1px var(--mud-palette-primary);
+    box-shadow: none;
     transform: translateY(-1px);
 }
 
@@ -2914,7 +2974,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
 .noose-tq-karte {
     cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease;
+    transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
 }
 
     .noose-tq-karte:hover {
@@ -3372,7 +3432,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     gap: 14px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
     .noose-hinweis:hover {
@@ -3833,7 +3893,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     border-radius: 6px;
     outline: 1px solid transparent;
     outline-offset: 3px;
-    transition: outline-color .15s;
+    transition: outline-color var(--noose-dauer) var(--noose-kurve);
 }
 
     .noose-inline-aktiv:hover,
@@ -3928,7 +3988,7 @@ details.noose-erklaerung > summary::after {
     border-right: 2px solid currentColor;
     border-bottom: 2px solid currentColor;
     transform: rotate(45deg);
-    transition: transform .15s ease;
+    transition: transform var(--noose-dauer) ease;
 }
 
 details.noose-erklaerung[open] > summary::after {
@@ -3966,7 +4026,7 @@ details.noose-erklaerung > summary:focus-visible {
     gap: 4px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease, border-color .15s ease;
+    transition: background-color var(--noose-dauer) ease, border-color var(--noose-dauer) ease;
 }
 
 .noose-uebersicht-karte:hover,
@@ -4381,7 +4441,7 @@ button.noose-zeile {
     padding: 12px 16px 14px;
     background: var(--mud-palette-surface);
     scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 72px);
-    transition: border-color .15s ease;
+    transition: border-color var(--noose-dauer) ease;
 }
 
     .noose-pruefung-frage.ist-beantwortet {
@@ -4415,7 +4475,7 @@ button.noose-zeile {
         padding: 2px 8px 2px 2px;
         border: 1px solid var(--mud-palette-lines-default);
         border-radius: 6px;
-        transition: border-color .15s ease, background-color .15s ease;
+        transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
     }
 
         .noose-pruefung-optionen .mud-radio:hover,
@@ -4450,8 +4510,135 @@ button.noose-zeile {
         display: block;
         height: 100%;
         background: var(--mud-palette-primary-lighten);
-        transition: width .2s ease;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
     }
+
+/* === Bewegung === */
+@media screen {
+    :root {
+        --noose-dauer: 150ms;
+        --noose-dauer-druck: 120ms;
+        --noose-kurve: cubic-bezier(.2, 0, 0, 1);
+    }
+
+    .noose-einblenden {
+        animation: noose-einblenden var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-einblenden {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .noose-nav-faltung {
+        display: grid;
+        grid-template-rows: 1fr;
+    }
+
+    .noose-nav-faltung-innen {
+        overflow: hidden;
+        min-height: 0;
+    }
+
+    .noose-nav-faltung.auf {
+        animation: noose-auf var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    .noose-nav-faltung.zu {
+        animation: noose-zu var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-auf {
+        from { grid-template-rows: 0fr; }
+        to { grid-template-rows: 1fr; }
+    }
+
+    @keyframes noose-zu {
+        from { grid-template-rows: 1fr; }
+        to { grid-template-rows: 0fr; }
+    }
+
+    .mud-button-root,
+    .mud-icon-button,
+    .mud-nav-link,
+    .mud-table-row,
+    .record-rail .mud-button-root {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform var(--noose-dauer-druck) var(--noose-kurve);
+    }
+
+    .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active,
+    .mud-icon-button:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active {
+        transform: scale(0.97);
+    }
+
+    .noose-gleiter-host {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .noose-gleiter {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        display: none;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .gleitet > .noose-gleiter {
+        display: block;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-gleiter[data-art="rail"] {
+        border-radius: 8px;
+        background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
+    }
+
+    .noose-gleiter[data-art="nav"] {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset -2px 0 0 var(--mud-palette-primary);
+    }
+
+    .noose-gleiter[data-art="klassik-rail"] {
+        border-radius: 8px;
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
+    }
+
+    .record-rail .gleitet .record-rail-aktiv,
+    .record-rail .gleitet .record-rail-aktiv:hover {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link.active:not(.mud-nav-link-disabled) {
+        background-color: transparent !important;
+        border-inline-end-color: transparent !important;
+    }
+
+    .noose-nav-rail.gleitet .noose-nav-rail-active {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link,
+    .record-rail .gleitet .mud-button-root,
+    .noose-nav-rail.gleitet .mud-icon-button,
+    .gleiter-ende .mud-nav-link,
+    .record-rail .gleiter-ende .mud-button-root,
+    .noose-nav-rail.gleiter-ende .mud-icon-button {
+        transition: none;
+    }
+
+    .noose-platzhalter {
+        min-height: 1rem;
+        border-radius: 4px;
+        background: var(--mud-palette-action-default-hover);
+    }
+}
 
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and

@@ -80,7 +80,7 @@ public sealed record PdfInspectorCommand(string FileName, IReadOnlyList<string> 
 /// <inheritdoc cref="IPdfInspector" />
 /// <remarks>
 /// The parser runs in a child process (<see cref="PdfInspectorProcess"/>) with a time limit and a capped heap: a
-/// hostile file can crash, hang or bloat only that process. Two at a time, so a burst of imports cannot fork the
+/// hostile file can crash, hang or bloat only that process. One at a time, so a burst of imports cannot fork the
 /// server into the ground; the import quota is taken before, so each one costs its author a slot.
 /// </remarks>
 public sealed class IsolatedPdfInspector(PdfInspectorCommand command, ILogger<IsolatedPdfInspector> logger) : IPdfInspector
@@ -88,7 +88,12 @@ public sealed class IsolatedPdfInspector(PdfInspectorCommand command, ILogger<Is
     public static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(20);
 
     private const string Unreadable = "Die PDF-Datei lässt sich nicht lesen. Lade sie in Google neu herunter.";
-    private static readonly SemaphoreSlim Slots = new(2);
+    public const int MaxParallel = 1;
+    public const string HeapLimit = "0x10000000";
+
+    private static readonly SemaphoreSlim Slots = new(MaxParallel);
+
+    public static int FreeSlots => Slots.CurrentCount;
 
     public async Task<PdfInfo> InspectAsync(byte[] pdf, CancellationToken cancellationToken = default)
     {
@@ -114,8 +119,8 @@ public sealed class IsolatedPdfInspector(PdfInspectorCommand command, ILogger<Is
             }
             start.ArgumentList.Add(PdfInspectorProcess.Switch);
             start.ArgumentList.Add(path);
-            // 512 MB of heap is plenty for counting pages and nothing a bloated file may take from the server
-            start.Environment["DOTNET_GCHeapHardLimit"] = "0x20000000";
+            // 256 MB cap
+            start.Environment["DOTNET_GCHeapHardLimit"] = HeapLimit;
 
             using var process = Process.Start(start) ?? throw new GoogleExportException(Unreadable);
             var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);

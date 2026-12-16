@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Infrastructure.Storage;
 
@@ -7,10 +8,12 @@ public class AgentAvatarStorageService : IAgentAvatarStorageService
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly IImageVariantService _variants;
 
-    public AgentAvatarStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options)
+    public AgentAvatarStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
     {
         _options = options.Value;
+        _variants = variants;
         _basePath = Path.IsPathRooted(_options.AvatarsPath)
             ? _options.AvatarsPath
             : Path.Combine(env.ContentRootPath, _options.AvatarsPath);
@@ -42,6 +45,7 @@ public class AgentAvatarStorageService : IAgentAvatarStorageService
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(ImageKinds.Avatars, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

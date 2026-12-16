@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Infrastructure.Storage;
 
@@ -7,10 +8,12 @@ public class EvidenceImageStorageService : IEvidenceImageStorageService
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly IImageVariantService _variants;
 
-    public EvidenceImageStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options)
+    public EvidenceImageStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
     {
         _options = options.Value;
+        _variants = variants;
         _basePath = Path.IsPathRooted(_options.AsservatePath)
             ? _options.AsservatePath
             : Path.Combine(env.ContentRootPath, _options.AsservatePath);
@@ -42,6 +45,7 @@ public class EvidenceImageStorageService : IEvidenceImageStorageService
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(ImageKinds.Evidence, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

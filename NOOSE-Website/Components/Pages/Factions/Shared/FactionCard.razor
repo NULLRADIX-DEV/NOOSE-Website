@@ -4,7 +4,7 @@
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
-            <img src="@RecordAvatar.Url(nameof(Faction), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
+            <img src="@RecordAvatar.MediumUrl(nameof(Faction), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
                  @onclick="OpenLightboxAsync" />
         }
         else

@@ -42,6 +42,7 @@ using NOOSE_Website.Infrastructure.Food;
 using NOOSE_Website.Infrastructure.Notifications;
 using NOOSE_Website.Infrastructure.Statistics;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Infrastructure.Followups;
 using NOOSE_Website.Infrastructure.Tickets;
 using NOOSE_Website.Infrastructure.Jobs;
@@ -205,6 +206,9 @@ else
 builder.Services.AddScoped<IAgentManagementService, AgentManagementService>();
 builder.Services.AddScoped<IAccessLogService, AccessLogService>();
 builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
+builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
+    ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
+    sp.GetRequiredService<ILogger<ImageVariantService>>()));
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<ISourcesStorageService, SourcesStorageService>();
 builder.Services.AddScoped<IFactionPhotoStorageService, FactionPhotoStorageService>();

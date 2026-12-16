@@ -111,7 +111,7 @@
                         @if (r.HasImage)
                         {
                             @* rifles keep barrels *@
-                            <img src="@($"/dateien/asservate/{r.Item.Id}")" alt="@r.Item.Name" loading="lazy" />
+                            <img src="@($"/dateien/asservate/{r.Item.Id}")" alt="@r.Item.Name" loading="lazy" decoding="async" />
                         }
                         else
                         {

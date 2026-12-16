@@ -152,6 +152,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             if (target.SortBy is not null && target.Route is not null)
                 await SortByAsync(page, target.SortBy);
             await page.EvaluateAsync(MarkMasksScript);
+            await WaitForRestAsync(page);
             var mask = string.Join(", ", ["[data-e2e-mask]", .. MaskedSinceMaster, .. target.Masks ?? []]);
             var png = await page.ScreenshotAsync(new PageScreenshotOptions
             {
@@ -175,7 +176,12 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await header.ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
         await page.WaitForTimeoutAsync(500);
         await WaitForGridIdleAsync(page);
+        await WaitForRestAsync(page);
     }
+
+    /// <summary>Wait until no animation runs, so the photo shows the resting state.</summary>
+    private static Task<IJSHandle> WaitForRestAsync(IPage page) =>
+        page.WaitForFunctionAsync("document.getAnimations().length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     /// <summary>Wait until grids show rows and nothing loads.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>

@@ -128,7 +128,7 @@
     {
         if (Slide?.ImageId is { } imageId)
         {
-            <img src="@($"/dateien/textbilder/{imageId}")" alt="" loading="lazy" />
+            <img src="@($"/dateien/textbilder/{imageId}")" alt="" loading="lazy" decoding="async" />
         }
         else
         {

@@ -158,12 +158,29 @@
     background: var(--mud-palette-surface);
     text-decoration: none;
     color: inherit;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+    transition: border-color var(--noose-dauer) var(--noose-kurve);
+}
+
+@media screen {
+    .org-card::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        pointer-events: none;
+        box-shadow: 0 0 0 1px var(--mud-palette-primary);
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .org-card:hover::after {
+        opacity: 1;
+    }
 }
 
 .org-card:hover {
     border-color: var(--mud-palette-primary);
-    box-shadow: 0 0 0 1px var(--mud-palette-primary);
 }
 
 .org-card-avatar {
@@ -215,10 +232,6 @@
 @media print {
     .org-columns {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .org-card:hover {
-        box-shadow: none;
     }
 }
 

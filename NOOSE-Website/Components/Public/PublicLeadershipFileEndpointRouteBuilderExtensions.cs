@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Components.Public;
@@ -20,6 +21,8 @@ public static class PublicLeadershipFileEndpointRouteBuilderExtensions
             string fileName,
             [FromServices] IPublicLeadershipService leadership,
             [FromServices] IPublicLeadershipPhotoStorageService storage,
+            [FromServices] IImageVariantService variants,
+            HttpContext http,
             CancellationToken cancellationToken) =>
         {
             // one answer for every miss — unknown, no longer on a card, module off, kill switch, missing file
@@ -40,7 +43,9 @@ public static class PublicLeadershipFileEndpointRouteBuilderExtensions
             }
 
             // no access log: an anonymous visitor is nobody, and the row would flood the log with actor-less entries
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, photo.ContentType, photo.FileNameSaved,
+                variants, ImageKinds.Leadership, () => storage.OpenRead(photo.FileNameSaved), cancellationToken);
         })
         .AllowAnonymous();
 

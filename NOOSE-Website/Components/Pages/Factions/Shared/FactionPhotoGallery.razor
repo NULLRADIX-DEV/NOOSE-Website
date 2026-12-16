@@ -41,8 +41,8 @@
             {
                 <MudPaper Class="pa-1" Elevation="2" Style="width:160px;">
                     <div @onclick="@(() => OpenLightboxAsync(photo))" style="position:relative;cursor:pointer;">
-                        <MudImage Src="@RecordAvatar.Url(nameof(Faction), photo.Id)" Alt="@photo.OriginalName"
-                                  Height="120" Width="150" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                        <MudImage Src="@RecordAvatar.MediumUrl(nameof(Faction), photo.Id)" Alt="@photo.OriginalName"
+                                  Height="120" Width="150" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
                         @if (photo.IsTitleImage)
                         {
                             <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled"

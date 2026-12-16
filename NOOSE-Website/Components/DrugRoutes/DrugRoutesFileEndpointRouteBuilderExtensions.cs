@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.DrugRoutes;
@@ -17,6 +18,7 @@ public static class DrugRoutesFileEndpointRouteBuilderExtensions
             string photoId,
             [FromServices] IDrugRouteService routeService,
             [FromServices] IDrugRoutePhotoStorageService storage,
+            [FromServices] IImageVariantService variants,
             [FromServices] IAccessLogService access,
             HttpContext http,
             CancellationToken cancellationToken) =>
@@ -40,7 +42,9 @@ public static class DrugRoutesFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(DrugRoutePhoto), photoId, cancellationToken);
 
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, photo.ContentType, photo.FileNameSaved,
+                variants, ImageKinds.DrugRoutes, () => storage.OpenRead(photo.FileNameSaved), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

@@ -75,7 +75,7 @@ public sealed class AgentDeletePartnerTests : IDisposable
         var env = Substitute.For<IWebHostEnvironment>();
         env.ContentRootPath.Returns(Path.Combine(Path.GetTempPath(), "noose-delete-tests",
             Guid.NewGuid().ToString("N")));
-        var avatars = new AgentAvatarStorageService(env, Options.Create(new FileUploadOptions()));
+        var avatars = new AgentAvatarStorageService(env, Options.Create(new FileUploadOptions()), Substitute.For<NOOSE_Website.Services.Images.IImageVariantService>());
         return new AgentManagementService(BuildUserManager(db), db, new Factory(_options),
             Substitute.For<INotificationService>(), Substitute.For<IDiscordWebhookService>(),
             new ConfigurationBuilder().Build(), avatars, Substitute.For<IPublicLeadershipPhotoStorageService>(),

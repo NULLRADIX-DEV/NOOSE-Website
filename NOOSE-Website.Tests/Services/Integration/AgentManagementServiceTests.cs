@@ -92,7 +92,7 @@ public class AgentManagementServiceTests
         var env = Substitute.For<IWebHostEnvironment>();
         env.ContentRootPath.Returns(root);
         var uploadOptions = new FileUploadOptions();
-        var avatars = new AgentAvatarStorageService(env, Options.Create(uploadOptions));
+        var avatars = new AgentAvatarStorageService(env, Options.Create(uploadOptions), Substitute.For<NOOSE_Website.Services.Images.IImageVariantService>());
 
         var roleSync = new RecordingQueue();
         var svc = new AgentManagementService(BuildUserManager(db), db, ctx.Factory, notifications,

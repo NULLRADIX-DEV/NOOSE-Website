@@ -71,4 +71,21 @@ public class RecordAvatarTests
     [Fact]
     public void Successor_IsNull_WhenNothingRemains()
         => Assert.Null(RecordAvatar.Successor(Array.Empty<FactionPhoto>()));
+
+    [Fact]
+    public void Thumb_url_keeps_the_original_route()
+    {
+        Assert.Equal("/dateien/fraktionen/foto/x?w=128", RecordAvatar.ThumbUrl(nameof(Faction), "x"));
+        Assert.Equal("/dateien/fraktionen/foto/x", RecordAvatar.Url(nameof(Faction), "x"));
+        Assert.Null(RecordAvatar.ThumbUrl("Person", "x"));
+        Assert.Null(RecordAvatar.ThumbUrl(nameof(Faction), null));
+    }
+
+    [Fact]
+    public void Medium_url_covers_the_person_gallery()
+    {
+        Assert.Equal("/dateien/personen/foto/x?w=384", RecordAvatar.MediumUrl("Person", "x"));
+        Assert.Equal("/dateien/parteien/foto/x?w=384", RecordAvatar.MediumUrl(nameof(Party), "x"));
+        Assert.Null(RecordAvatar.MediumUrl("Nonsense", "x"));
+    }
 }

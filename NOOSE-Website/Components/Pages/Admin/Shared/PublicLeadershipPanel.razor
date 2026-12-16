@@ -37,8 +37,8 @@ else
                     @if (row.PhotoUrl is { } photo)
                     {
                         @* served by the public endpoint, so it only shows while the module is on *@
-                        <MudImage Src="@photo" Alt="@row.Name" Width="48" Height="48"
-                                  ObjectFit="ObjectFit.Cover" Class="rounded-circle" />
+                        <MudImage Src="@ImageVariants.Url(photo, ImageVariants.Thumb)" Alt="@row.Name" Width="48" Height="48"
+                                  ObjectFit="ObjectFit.Cover" Class="rounded-circle" loading="lazy" decoding="async" />
                     }
                     else
                     {

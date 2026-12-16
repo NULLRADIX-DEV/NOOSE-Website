@@ -1044,6 +1044,12 @@ public static class ChangelogContent
                 "Bedienung"),
             Besser("3.2.08-verlauf-in-abschnitten", "Der Verlauf einer Akte zeigt sich in Abschnitten und bleibt auch bei "
                 + "langen Akten flüssig.", "Akten"),
+            Neu("3.2.09-bewegung", "Menü und Akten haben eine gleitende Markierung, Menügruppen klappen weich auf und "
+                + "zu, und neue Abschnitte blenden kurz ein.", "Bedienung"),
+            Besser("3.2.10-bilder-schneller", "Fotos in Listen laden als kleine Vorschau, und die Schrift kommt vom "
+                + "eigenen Server, die Seite baut sich dadurch schneller auf.", "Bedienung"),
+            Besser("3.2.11-server-schneller", "Die Seite startet nach einem Update schneller und antwortet nach "
+                + "Ruhephasen zügiger.", "Bedienung"),
         ]),
     ];
 }
