@@ -328,8 +328,9 @@ public sealed class RecordFixWaveScanTests
         var method = Method(text, signature);
 
         // a reload for the old id would cancel the open of the paragraph the agent moved to
-        Assert.Matches(@"var id = Id;", method);
-        Assert.Matches(@"if \(Id != id\)\s*\{\s*return;\s*\}\s*await LoadAsync\(\);", method);
+        Assert.Matches(@"var id = Id;\s*var open = _opening\.Generation;", method);
+        // X -> Y -> X keeps the id but not the open: the reload would cancel X's re-open and its row
+        Assert.Matches(@"if \(Id != id \|\| !_opening\.IsCurrent\(open\)\)\s*\{\s*return;\s*\}\s*await LoadAsync\(\);", method);
     }
 
     [Fact]

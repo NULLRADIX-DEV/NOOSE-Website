@@ -87,4 +87,22 @@ public sealed class RecordOpeningGateTests
         Assert.False(gate.Finished(stale.Token));
         Assert.False(gate.ShouldLoad());
     }
+
+    [Fact]
+    public void Reload_started_under_an_older_open_is_stale()
+    {
+        var gate = new RecordOpeningGate();
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+        gate.MarkOpened();
+        var started = gate.Generation;
+
+        Assert.True(gate.IsCurrent(started));
+        // X -> Y -> X while a write was pending: two opens later the reload must not run
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+        gate.StartOpen();
+
+        Assert.False(gate.IsCurrent(started));
+    }
 }

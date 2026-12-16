@@ -10,13 +10,20 @@ public sealed class RecordOpeningGate
 {
     private bool _opening;
     private bool _opened;
+    private int _generation;
 
     /// <summary>An open begins; no row exists yet for this attempt.</summary>
     public void StartOpen()
     {
         _opening = true;
         _opened = false;
+        _generation++;
     }
+
+    /// <summary>Counts the opens; a write started under one open must not reload under a later one.</summary>
+    public int Generation => _generation;
+
+    public bool IsCurrent(int generation) => generation == _generation;
 
     /// <summary>OpenAsync ran for the current id, so its row is written.</summary>
     public void MarkOpened() => _opened = true;
