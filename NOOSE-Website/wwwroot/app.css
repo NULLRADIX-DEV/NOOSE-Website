@@ -2534,11 +2534,14 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-law-book-card > .mud-paper {
-    position: relative;
     transition: transform var(--noose-dauer) var(--noose-kurve);
 }
 
 @media screen {
+    .noose-law-book-card > .mud-paper {
+        position: relative;
+    }
+
     .noose-law-book-card > .mud-paper::after {
         content: "";
         position: absolute;
