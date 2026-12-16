@@ -457,7 +457,8 @@ public sealed class MotionTests(E2EFixture fixture)
 
             var calls = await page.EvaluateAsync<JsonElement>("() => window.__styleCalls");
             var own = calls.GetProperty("oberflaeche").GetInt32();
-            Assert.True(calls.GetProperty("all").GetInt32() > 0, "der Zähler hat keinen einzigen getComputedStyle-Aufruf gesehen");
+            var probe = await page.EvaluateAsync<int>("() => { const before = window.__styleCalls.all; getComputedStyle(document.body); return window.__styleCalls.all - before; }");
+            Assert.True(probe == 1, "Zähler-Hook ist nicht installiert");
             Assert.True(own <= 5, $"oberflaeche.js liest getComputedStyle {own}-mal (alle Aufrufer: {calls.GetProperty("all").GetInt32()})");
         }
         finally
