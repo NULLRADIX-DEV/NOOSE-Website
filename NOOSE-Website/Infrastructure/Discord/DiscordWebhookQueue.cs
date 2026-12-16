@@ -55,7 +55,7 @@ public sealed class DiscordWebhookQueue : IDiscordWebhookQueue
             }
             finally
             {
-                // release the losing wait
+                // drop losing wait
                 await stop.CancelAsync();
             }
             cancellationToken.ThrowIfCancellationRequested();

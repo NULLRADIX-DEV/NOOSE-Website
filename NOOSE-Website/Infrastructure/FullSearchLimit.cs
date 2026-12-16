@@ -1,6 +1,6 @@
 namespace NOOSE_Website.Infrastructure;
 
-/// <summary>Caps full-search provider calls process-wide, so heavy searches never take the whole shared gate.</summary>
+/// <summary>Caps concurrent full-search provider calls process-wide.</summary>
 /// <remarks>Taken before <see cref="DbFanOutGate"/>, never while holding one of its slots; the order stays acyclic.</remarks>
 public sealed class FullSearchLimit(int slots)
 {

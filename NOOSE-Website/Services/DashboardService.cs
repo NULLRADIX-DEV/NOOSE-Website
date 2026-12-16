@@ -47,7 +47,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     private async Task<SharedMetrics> LoadSharedMetricsAsync(bool isLeadership, CancellationToken cancellationToken)
     {
         var counts = Leaf(() => CountRecordsAsync(isLeadership, cancellationToken), cancellationToken);
-        // leadership-only figure
+        // only leadership reads VS
         var classified = isLeadership ? Leaf(() => CountClassifiedAsync(cancellationToken), cancellationToken) : Task.FromResult(0);
         var stale = Leaf(() => CountStaleAsync(isLeadership, cancellationToken), cancellationToken);
         var requests = Leaf(() => CountSharedRequestsAsync(isLeadership, cancellationToken), cancellationToken);

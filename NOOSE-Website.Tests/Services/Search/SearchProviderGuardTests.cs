@@ -84,7 +84,6 @@ public class SearchProviderGuardTests
         {
             new Fake(nameof(Person), slow), new Fake(nameof(Faction), slow), new Fake(nameof(Case), slow),
         };
-        // shared gate has room, the search limit allows one
         var result = await Svc(providers, new ListLogger(), new DbFanOutGate(8), new FullSearchLimit(1))
             .SearchAsync(new SearchCriteria { Text = "anna" }, Lead());
 

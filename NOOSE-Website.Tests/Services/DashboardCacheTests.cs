@@ -61,7 +61,6 @@ public sealed class DashboardCacheTests
             return pending;
         })).ToArray();
         start.Set();
-        // every caller waits on the unfinished load
         Assert.True(entered.Wait(TimeSpan.FromSeconds(30)));
         Assert.All(callers, c => Assert.False(c.IsCompleted));
         gate.SetResult(3);

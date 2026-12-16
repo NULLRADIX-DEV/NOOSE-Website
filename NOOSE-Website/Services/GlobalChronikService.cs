@@ -565,7 +565,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
             return new List<ScoreRow>();
         }
 
-        // from the local day start, as the day-walk slices
+        // day-walk origin
         var lookback = LocalDayStartUtc(fromUtc).AddDays(-90);
         var rows = await db.ThreatScoreHistory
             .Where(h => filter.ScoreTypes.Contains(h.EntityType) && h.Timestamp >= lookback && h.Timestamp < toUtc)

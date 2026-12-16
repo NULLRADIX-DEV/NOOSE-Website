@@ -19,7 +19,7 @@ public sealed class TipsBroadcaster
     /// <summary>Fired with the affected tip's row id, case number and the thread it concerns.</summary>
     public event Action<string, string, TipMessageAudience?>? Modified;
 
-    /// <summary>Fired with the row id unless the event changes nothing a list column, filter, search or sort reads.</summary>
+    /// <summary>Fired with the row id unless the event changes nothing a list reads.</summary>
     public event Action<string>? ListModified;
 
     public void Report(string tipId, string caseNumber, TipMessageAudience? audience = null, bool listUnchanged = false)

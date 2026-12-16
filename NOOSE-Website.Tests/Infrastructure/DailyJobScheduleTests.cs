@@ -200,7 +200,6 @@ public sealed class DailyJobScheduleTests
             () => TickAsync(store, Utc("2026-06-10T01:15:00Z"), fail: new InvalidOperationException("boom")));
 
         Assert.Equal(1, store.StampFailures);
-        // the night counts as done, so no rerun per restart
         Assert.False(await TickAsync(store, Utc("2026-06-10T02:15:00Z")));
     }
 

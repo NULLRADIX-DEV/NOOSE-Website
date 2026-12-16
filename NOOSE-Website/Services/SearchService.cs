@@ -254,7 +254,7 @@ public class SearchService(
         own.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(250, _options.ProviderBudgetMs)));
         try
         {
-            // limit first, then the shared slot: a slot holder never waits for the limit
+            // limit before gate
             return await _fullLimit.RunAsync(
                 () => _gate.RunAsync(() => provider.SearchAsync(query, own.Token), own.Token), own.Token);
         }

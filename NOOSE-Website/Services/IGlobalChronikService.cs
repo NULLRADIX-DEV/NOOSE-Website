@@ -9,7 +9,7 @@ public interface IGlobalChronikService
     /// <summary>One page of visible events, newest first; page boundaries are whole local days.</summary>
     Task<ChronikResult> GetEventsAsync(ChronikQuery query, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
-    /// <summary>Newest events as the feed's first page lists them, loaded in two rounds; a day-capped feed page may hold fewer.</summary>
+    /// <summary>Newest events as the feed's first page lists them, loaded in two rounds.</summary>
     Task<IReadOnlyList<ChronikEvent>> GetRecentAsync(int count, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
     /// <summary>Bucketed activity for the overview band: local buckets with a per-group split, gap-filled,

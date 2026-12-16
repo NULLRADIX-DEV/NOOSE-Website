@@ -12,7 +12,7 @@ public sealed class QueryCounter : DbCommandInterceptor
     /// <summary>Commands since reset.</summary>
     public int Commands => Volatile.Read(ref _commands);
 
-    /// <summary>Reads per reader minus one, so a reader closed before its end counts one row short.</summary>
+    /// <summary>Reads minus one per reader; an early-closed reader counts one short.</summary>
     public long RowsRead => Interlocked.Read(ref _rowsRead);
 
     public void Reset()

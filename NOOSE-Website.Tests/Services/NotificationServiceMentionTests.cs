@@ -51,7 +51,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         public void Dispose() => _keeper.Dispose();
     }
 
-    /// <summary>Holds creations until three are in flight, so only overlap gets through.</summary>
+    /// <summary>Holds creations until three are in flight.</summary>
     private sealed class GatedFactory(IDbContextFactory<AppDbContext> inner) : IDbContextFactory<AppDbContext>
     {
         private readonly TaskCompletionSource _two = new(TaskCreationOptions.RunContinuationsAsynchronously);

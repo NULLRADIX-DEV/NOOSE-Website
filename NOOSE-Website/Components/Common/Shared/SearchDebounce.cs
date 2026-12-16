@@ -18,7 +18,7 @@ public sealed class SearchDebounce(TimeSpan delay, TimeProvider? time = null) : 
             _current = _disposed ? null : new CancellationTokenSource();
             token = _current?.Token ?? new CancellationToken(true);
         }
-        // outside the lock: cancel callbacks run synchronously
+        // callbacks run inline
         Release(old);
         return token;
     }

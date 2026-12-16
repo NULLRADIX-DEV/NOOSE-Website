@@ -124,7 +124,7 @@ public sealed class DashboardLoader(
         var snapshot = _snapshot = new DashboardSnapshot(_internalSections);
         var isLeadership = user.IsLeadership();
         var meId = user.GetAgentId();
-        // one personal load for two sections
+        // shared personal counts
         var personal = dashboard.GetPersonalRequestCountsAsync(isLeadership, meId, ct);
 
         var metrics = Run(snapshot, DashboardSection.Metrics, async () =>

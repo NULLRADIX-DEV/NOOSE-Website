@@ -851,7 +851,6 @@ public sealed class GlobalChronikServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
-            // older than 90 days before the window start, but inside 90 days before its day start
             Score(db, "f1", 10, dayStart.AddDays(-90).AddHours(2));
             Score(db, "f1", 60, dayStart.AddHours(8));
             db.SaveChanges();
