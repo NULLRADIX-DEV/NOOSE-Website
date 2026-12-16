@@ -88,6 +88,9 @@ public partial class StaticAssetsTests
         Assert.Contains($"<link rel=\"preload\" href=\"{RobotoFonts.FontPath}\"", html);
         Assert.Single(Regex.Matches(html, "rel=\"preload\""));
         Assert.Equal(8, Regex.Matches(html, "@font-face").Count);
+        Assert.True(html.LastIndexOf($"src: url({RobotoFonts.ExtPath})", StringComparison.Ordinal)
+                    < html.IndexOf($"src: url({RobotoFonts.FontPath})", StringComparison.Ordinal),
+            "latin must come last so it wins the shared combining marks");
         foreach (var file in new[] { RobotoFonts.FontPath, RobotoFonts.ExtPath })
         {
             var faces = Regex.Matches(html, $@"@font-face \{{[^}}]*src: url\({Regex.Escape(file)}\)[^}}]*\}}").Select(m => m.Value).ToList();

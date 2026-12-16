@@ -59,9 +59,9 @@ FreeType, HarfBuzz und expat unter deren eigenen Lizenzen, aufgeführt in der `T
 
 ## Roboto
 
-`NOOSE-Website/wwwroot/lib/roboto` enthält die Schriftart Roboto (Teilmengen `latin` und `latin-ext`, WOFF2), die ohne Änderung von
-Google Fonts übernommen wurde (https://fonts.google.com/specimen/Roboto). Sie steht unter der SIL Open Font License 1.1
-(https://openfontlicense.org):
+`NOOSE-Website/wwwroot/lib/roboto` enthält die Schriftart Roboto (Teilmengen `latin` und `latin-ext`, WOFF2), die
+ohne Änderung von Google Fonts übernommen wurde (https://fonts.google.com/specimen/Roboto). Sie steht unter der SIL
+Open Font License 1.1 (https://openfontlicense.org):
 
 ```
 Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
