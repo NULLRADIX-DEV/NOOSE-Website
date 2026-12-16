@@ -138,6 +138,19 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Equal("/first", second.StartRoute);
     }
 
+    [Fact]
+    public async Task Cache_key_ignores_id_case()
+    {
+        SeedAgent("a1", new NavPreferences { StartRoute = "/first" });
+        var svc = NewService();
+        await svc.GetAsync("A1");
+
+        // a write under the canonical id must reach a reader that came in with another casing
+        await svc.ToggleFavoriteAsync("a1", PageFav("people", "Personen", "/personen"));
+
+        Assert.Single((await svc.GetAsync("A1")).Favorites);
+    }
+
     // ---------------------------------------------------------------- ToggleFavoriteAsync
 
     [Fact]
