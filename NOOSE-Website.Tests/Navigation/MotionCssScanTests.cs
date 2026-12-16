@@ -287,6 +287,37 @@ public sealed class MotionCssScanTests
     }
 
     [Fact]
+    public void Classic_drawer_slide_rules_sit_in_the_desktop_pointer_query()
+    {
+        const string query = "@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {";
+        var css = StripCssComments(AppCssText());
+        var start = css.IndexOf(query, StringComparison.Ordinal);
+        Assert.True(start >= 0, "Media-Query der Klassik-Leiste fehlt");
+
+        var open = start + query.Length - 1;
+        var depth = 0;
+        var close = open;
+        for (; close < css.Length; close++)
+        {
+            if (css[close] == '{') depth++;
+            else if (css[close] == '}' && --depth == 0) break;
+        }
+
+        var inside = css[open..close];
+        var outside = css[..start] + css[(close + 1)..];
+        Assert.Contains("translateX(-236px)", inside, StringComparison.Ordinal);
+        Assert.Contains("margin-left: 64px", inside, StringComparison.Ordinal);
+        Assert.Contains("width: 64px", inside, StringComparison.Ordinal);
+        Assert.Contains(":hover .noose-nav-panel", inside, StringComparison.Ordinal);
+
+        var strays = Regex.Matches(outside, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Where(m => m.Groups["sel"].Value.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
+                        && Regex.IsMatch(m.Groups["body"].Value, @"translateX|visibility|width:\s*64px|margin-left:\s*64px"))
+            .Select(m => m.Groups["sel"].Value.Trim()).ToList();
+        Assert.Empty(strays);
+    }
+
+    [Fact]
     public void Motion_section_is_screen_only()
     {
         var css = AppCssText();

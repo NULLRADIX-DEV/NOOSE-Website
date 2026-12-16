@@ -613,6 +613,10 @@ else
         }
         catch (OperationCanceledException) { /* ignore */ }
         catch (ObjectDisposedException) { /* ignore */ }
+        catch (Exception ex)
+        {
+            await DispatchExceptionAsync(ex);
+        }
         finally
         {
             if (_settles.TryGetValue(group, out var current) && current == cts)

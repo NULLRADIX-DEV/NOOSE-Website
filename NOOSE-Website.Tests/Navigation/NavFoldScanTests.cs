@@ -50,6 +50,43 @@ public sealed class NavFoldScanTests
     }
 
     [Fact]
+    public void Fold_duration_matches_the_css_token()
+    {
+        var css = MotionSection();
+        var token = Regex.Match(css, @":root\s*\{[^}]*--noose-dauer:\s*(?<ms>\d+)ms;");
+        var razor = Regex.Match(Razor(), @"private const int FoldMs = (?<ms>\d+);");
+
+        Assert.True(token.Success, "--noose-dauer fehlt im Bewegung-Abschnitt");
+        Assert.True(razor.Success, "FoldMs fehlt in NavMenu.razor");
+        Assert.Equal(token.Groups["ms"].Value, razor.Groups["ms"].Value);
+    }
+
+    [Fact]
+    public void Group_entries_render_only_outside_the_closed_phase()
+    {
+        var razor = Razor();
+        var gate = razor.IndexOf("@if (phase != FoldPhase.Closed)", StringComparison.Ordinal);
+        var fold = razor.IndexOf("noose-nav-faltung-innen", gate, StringComparison.Ordinal);
+        var entries = razor.IndexOf("@NavLink(entry)", gate, StringComparison.Ordinal);
+
+        Assert.True(gate >= 0, "Closed-Gate fehlt");
+        Assert.True(gate < fold && fold < entries, "Einträge müssen hinter dem Closed-Gate rendern");
+        Assert.Equal(1, Regex.Matches(razor, @"phase != FoldPhase\.Closed").Count);
+        Assert.Matches(@"var closing = phase == FoldPhase\.Closing;", razor);
+    }
+
+    [Fact]
+    public void Unexpected_settle_failures_reach_the_circuit()
+    {
+        var razor = Razor();
+        var body = razor[razor.IndexOf("private async Task SettleAfterAsync", StringComparison.Ordinal)..];
+
+        Assert.Contains("catch (OperationCanceledException)", body, StringComparison.Ordinal);
+        Assert.Contains("catch (ObjectDisposedException)", body, StringComparison.Ordinal);
+        Assert.Matches(@"catch \(Exception (?<e>\w+)\)\s*\{\s*await DispatchExceptionAsync\(\k<e>\);", body);
+    }
+
+    [Fact]
     public void Both_group_buttons_keep_their_anchors()
     {
         var razor = Razor();
