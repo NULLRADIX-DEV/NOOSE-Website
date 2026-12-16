@@ -155,4 +155,27 @@ public sealed class RecordFixWaveScanTests
         Assert.True(load.IndexOf("_reloads = true;", StringComparison.Ordinal) < load.IndexOf("GetAsync(", StringComparison.Ordinal));
         Assert.Contains("_reloads = false;", load, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Onboarding_pill_loads_with_the_personnel_head()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Personnel", "PersonnelFileDetail.razor"));
+        var load = Method(text, "protected override async Task OnParametersSetAsync()");
+
+        var started = load.IndexOf("OnboardingAsync(id, run)", StringComparison.Ordinal);
+        Assert.True(started >= 0 && started < load.IndexOf("AgentService.FindAsync(", StringComparison.Ordinal), "onboarding does not start with the head");
+        Assert.True(load.IndexOf("AgentSelection.IsSelectable(agent)", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));
+        Assert.True(load.IndexOf("_onboardingTotal = progress.Total;", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));
+        Assert.DoesNotContain("RunAsync", load, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Evidence_food_link_loads_with_the_entry_head()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Evidence", "EvidenceEntryDetail.razor"));
+        var load = Method(text, "protected override async Task OnParametersSetAsync()");
+
+        Assert.Matches(@"Task\.WhenAll\(head, link\)", load);
+        Assert.True(load.IndexOf("_foodRequest = display is null ? null : food;", StringComparison.Ordinal) < load.IndexOf("_load = false;", StringComparison.Ordinal));
+    }
 }

@@ -306,6 +306,8 @@ else
         BuildSections();
         var id = AgentId;
         var run = _run = _phases.Begin();
+        // with the head: the pill sits in the head and must not pop in
+        var onboarding = _mayStaffing ? OnboardingAsync(id, run) : null;
         Agent? agent;
         try
         {
@@ -315,23 +317,18 @@ else
         {
             return;
         }
+        // active internals only
+        var progress = onboarding is not null && agent is not null && AgentSelection.IsSelectable(agent)
+            ? await onboarding
+            : (Done: 0, Total: 0);
         if (run.IsCancellationRequested)
         {
             return;
         }
         _agent = agent;
+        _onboardingDone = progress.Done;
+        _onboardingTotal = progress.Total;
         _load = false;
-        // active internals only
-        if (!_mayStaffing || agent is null || !AgentSelection.IsSelectable(agent))
-        {
-            return;
-        }
-        StateHasChanged();
-        await _phases.RunAsync(run, RecordPart.Of(c => OnboardingAsync(agent.Id, c), progress =>
-        {
-            _onboardingDone = progress.Done;
-            _onboardingTotal = progress.Total;
-        }));
     }
 
     /// <summary>Progress through the first steps, for the people who look after new agents.</summary>
