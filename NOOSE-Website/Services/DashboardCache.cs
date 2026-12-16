@@ -46,8 +46,15 @@ public sealed class DashboardCache(IMemoryCache cache, TimeProvider clock)
     /// <summary>Drops all parts.</summary>
     public void Clear()
     {
-        var old = Interlocked.Exchange(ref _generation, new CancellationTokenSource());
+        CancellationTokenSource old;
+        // swap under lock
+        lock (_gate)
+        {
+            old = _generation;
+            _generation = new CancellationTokenSource();
+        }
         old.Cancel();
+        old.Dispose();
     }
 
     private static async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> load)

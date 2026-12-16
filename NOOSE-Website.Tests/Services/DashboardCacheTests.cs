@@ -46,6 +46,7 @@ public sealed class DashboardCacheTests
         var loads = 0;
         var gate = new TaskCompletionSource<int>();
         using var start = new ManualResetEventSlim();
+        using var entered = new CountdownEvent(8);
         Task<int> Load(CancellationToken _)
         {
             Interlocked.Increment(ref loads);
@@ -55,10 +56,14 @@ public sealed class DashboardCacheTests
         var callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
         {
             start.Wait();
-            return cache.GetOrAddAsync("part", Lead, Load, default);
+            var pending = cache.GetOrAddAsync("part", Lead, Load, default);
+            entered.Signal();
+            return pending;
         })).ToArray();
         start.Set();
-        await Task.Delay(100);
+        // every caller waits on the unfinished load
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(30)));
+        Assert.All(callers, c => Assert.False(c.IsCompleted));
         gate.SetResult(3);
 
         Assert.All(await Task.WhenAll(callers), v => Assert.Equal(3, v));
@@ -109,6 +114,28 @@ public sealed class DashboardCacheTests
 
         Assert.Equal(2, await cache.GetOrAddAsync("a", Lead, _ => Task.FromResult(2), default));
         Assert.Equal(2, await cache.GetOrAddAsync("b", Other, _ => Task.FromResult(2), default));
+    }
+
+    [Fact]
+    public async Task Clear_beside_readers_never_touches_a_disposed_generation()
+    {
+        var cache = Build();
+        var stop = false;
+        var readers = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            while (!Volatile.Read(ref stop))
+            {
+                await cache.GetOrAddAsync("part", Lead, _ => Task.FromResult(1), default);
+            }
+        })).ToArray();
+
+        for (var i = 0; i < 2_000; i++)
+        {
+            cache.Clear();
+        }
+        Volatile.Write(ref stop, true);
+
+        await Task.WhenAll(readers);
     }
 
     [Fact]
