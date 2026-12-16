@@ -24,6 +24,12 @@ public sealed class RecordPageScanTests
     /// <summary>Rail record pages that may skip the phases, each with its reason.</summary>
     private static readonly Dictionary<string, string> PhaseExceptions = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Rail record pages that may call LogViewAsync themselves, each with its reason. The print and certificate
+    /// pages that do so have no rail and are not scanned here.
+    /// </summary>
+    private static readonly Dictionary<string, string> LogViewExceptions = new(StringComparer.Ordinal);
+
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
 
@@ -115,9 +121,14 @@ public sealed class RecordPageScanTests
     public void No_rail_detail_page_calls_LogViewAsync_directly()
     {
         var pages = DetailPages();
+        var rail = RecordRailPages();
         var opening = pages.Where(p => p.Text.Contains("IRecordOpenService", StringComparison.Ordinal)).ToList();
 
         Assert.Empty(pages.Where(p => p.Text.Contains("LogViewAsync(", StringComparison.Ordinal)).Select(p => p.Name));
+        Assert.Empty(rail
+            .Where(p => !LogViewExceptions.ContainsKey(Path.GetFileName(p.Name)))
+            .Where(p => p.Text.Contains("LogViewAsync(", StringComparison.Ordinal))
+            .Select(p => p.Name));
         Assert.Subset(opening.Select(p => Path.GetFileName(p.Name)).ToHashSet(),
             new HashSet<string>
             {
