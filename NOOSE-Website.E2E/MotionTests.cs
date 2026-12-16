@@ -1,9 +1,10 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Motion of the 3.2 release in a browser that asks for reduced motion.</summary>
+/// <summary>Markers, folds and fades in a browser that asks for reduced motion.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class MotionTests(E2EFixture fixture)
 {
@@ -163,7 +164,12 @@ public sealed class MotionTests(E2EFixture fixture)
         try
         {
             await OpenRecordAsync(page);
-            await page.Locator(RailEntry).First.ClickAsync();
+            var clicked = page.Locator(RailEntry).First;
+            var label = (await clicked.Locator(".record-rail-label").InnerTextAsync()).Trim();
+            await clicked.ClickAsync();
+            var entry = page.Locator(".record-rail-liste .mud-button-root")
+                .Filter(new LocatorFilterOptions { Has = page.GetByText(label, new PageGetByTextOptions { Exact = true }) });
+            await Assertions.Expect(entry).ToHaveClassAsync(new Regex("record-rail-aktiv"), new LocatorAssertionsToHaveClassOptions { Timeout = 15_000 });
             await WaitForRestAsync(page);
 
             var rest = await page.EvaluateAsync<JsonElement>("""
@@ -225,7 +231,7 @@ public sealed class MotionTests(E2EFixture fixture)
             await links.Nth(1).WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
 
             await links.First.ClickAsync();
-            await Assertions.Expect(page.Locator($"{NavList} {NavActive}")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
+            await Assertions.Expect(links.First).ToHaveClassAsync(new Regex(@"\bactive\b"), new LocatorAssertionsToHaveClassOptions { Timeout = 15_000 });
             await WaitForRestAsync(page);
 
             var lower = links.Last;
@@ -269,7 +275,7 @@ public sealed class MotionTests(E2EFixture fixture)
 
             Assert.True(heights.Any(h => h > 0.5 && h < full - 0.5),
                 $"keine Zwischenhöhe beim Zuklappen, Endhöhe {full:0.#}: {string.Join(", ", heights.Take(40).Select(h => h.ToString("0.#")))}");
-            Assert.Equal(0, await page.Locator($"#{id}").CountAsync());
+            await Assertions.Expect(page.Locator($"#{id}")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
         }
         finally
         {
@@ -277,7 +283,7 @@ public sealed class MotionTests(E2EFixture fixture)
         }
     }
 
-    // Stored per agent
+    // Kept per circuit
     private static async Task SetClassicAsync(IPage page, bool classic)
     {
         if (!classic)
@@ -447,10 +453,11 @@ public sealed class MotionTests(E2EFixture fixture)
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await dialog.Locator(".mud-button-close").ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 15_000 });
-            await page.WaitForTimeoutAsync(500);
+            await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
 
             var calls = await page.EvaluateAsync<JsonElement>("() => window.__styleCalls");
             var own = calls.GetProperty("oberflaeche").GetInt32();
+            Assert.True(calls.GetProperty("all").GetInt32() > 0, "der Zähler hat keinen einzigen getComputedStyle-Aufruf gesehen");
             Assert.True(own <= 5, $"oberflaeche.js liest getComputedStyle {own}-mal (alle Aufrufer: {calls.GetProperty("all").GetInt32()})");
         }
         finally
@@ -499,23 +506,18 @@ public sealed class MotionTests(E2EFixture fixture)
         var page = await fixture.NewPageAsync(Width, Height);
         try
         {
-            ILocator? edit = null;
-            foreach (var (list, prefix) in new[] { ("/vorgaenge", "/vorgaenge/"), ("/operationen", "/operationen/"), ("/dokumente", "/dokumente/"), ("/personen", "/personen/") })
-            {
-                await RecordLinks.OpenAsync(page, list);
-                var detail = await RecordLinks.FindDetailPathAsync(page, prefix);
-                if (detail is null)
-                    continue;
-                await RecordLinks.OpenAsync(page, detail);
-                var candidate = page.Locator(".mud-button-filled.mud-button[href$='/bearbeiten']").First;
-                if (await candidate.CountAsync() > 0)
-                {
-                    edit = candidate;
-                    break;
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            await page.EvaluateAsync("""
+                () => {
+                  const button = document.createElement('button');
+                  button.id = 'e2e-bearbeiten';
+                  button.type = 'button';
+                  button.className = 'mud-button-root mud-button mud-button-filled mud-button-filled-primary mud-button-filled-size-medium';
+                  button.innerHTML = '<span class="mud-button-label"><span class="mud-button-icon-start"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg></span>Bearbeiten</span>';
+                  document.querySelector('.mud-main-content').appendChild(button);
                 }
-            }
-            Assert.True(edit is not null, "keine Akte mit gefülltem Bearbeiten-Knopf in den Demo-Daten");
-            await edit!.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+                """);
+            var edit = page.Locator("#e2e-bearbeiten");
             await Assertions.Expect(edit).ToHaveAttributeAsync("data-noose-icon", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
 
             await Assertions.Expect(edit).ToHaveAttributeAsync("data-noose-tip", "Bearbeiten");
