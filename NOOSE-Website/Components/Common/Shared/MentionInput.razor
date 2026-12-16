@@ -108,6 +108,7 @@
     private DotNetObjectReference<MentionInput>? _ref;
     private bool _disposed;
     private bool _attaching;
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
 
     // partners get the picker only in investigation texts, where the server limits it to what they read there
     private bool PickerOff => _isPartner && MentionSource != MentionSource.InvestigationField;
@@ -170,13 +171,12 @@
     private async Task OnTextChanged(string? @new)
     {
         _text = @new ?? string.Empty;
+        var run = _debounce.Begin();
         await TextChanged.InvokeAsync(_text);
-        await PickerRefreshAsync();
-        await SnippetRefreshAsync();
-        await ReferencesRefreshAsync();
+        await Task.WhenAll(PickerRefreshAsync(run), SnippetRefreshAsync(), ReferencesRefreshAsync());
     }
 
-    private async Task PickerRefreshAsync()
+    private async Task PickerRefreshAsync(CancellationToken run)
     {
         if (PickerOff)
         {
@@ -192,12 +192,33 @@
         {
             return;
         }
-        _candidates = await MentionService.CandidatesAsync(m.Groups[1].Value, (await AuthStateTask).User, MentionSource, MentionContext);
+        var query = m.Groups[1].Value;
+        var user = (await AuthStateTask).User;
+        if (!await _debounce.WaitAsync(run))
+        {
+            return;
+        }
+        List<MentionHit> found;
+        try
+        {
+            found = await MentionService.CandidatesAsync(query, user, MentionSource, MentionContext, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (!_debounce.IsCurrent(run))
+        {
+            return;
+        }
+        _candidates = found;
         _pickerOpen = _candidates.Count > 0;
+        await InvokeAsync(StateHasChanged);
     }
 
     private void ClosePicker()
     {
+        _debounce.Begin();
         _pickerOpen = false;
         _candidates = new();
     }
@@ -417,6 +438,7 @@
             return;
         }
         _disposed = true;
+        _debounce.Dispose();
         try
         {
             if (_module is not null)
