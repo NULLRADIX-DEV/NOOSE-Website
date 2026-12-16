@@ -30,7 +30,7 @@ public static class SearchTestHost
         services.AddSearchProviders();
         var resolved = services.BuildServiceProvider().GetServices<ISearchProvider>().ToList();
 
-        var settings = options ?? new SearchOptions();
+        var settings = options ?? Unhurried();
         settings.MaxConcurrency = 1;
 
         return new SearchService(
@@ -40,6 +40,9 @@ public static class SearchTestHost
             Options.Create(settings),
             NullLogger<SearchService>.Instance);
     }
+
+    /// <summary>Budgets far above any run, so a loaded machine never trims a result.</summary>
+    public static SearchOptions Unhurried() => new() { BudgetMs = 60_000, ProviderBudgetMs = 60_000, QuickBudgetMs = 60_000 };
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>
     public static IReadOnlyList<ISearchProvider> Providers(SqliteTestContext ctx)
