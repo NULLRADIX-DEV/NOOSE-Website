@@ -41,6 +41,10 @@
     private readonly HashSet<string> _busy = [];
     // alarm ids this circuit has already seen a load for
     private readonly HashSet<string> _known = [];
+    private bool _disposed;
+    // reload after load
+    private bool _loading;
+    private bool _pending;
 
     // the alarm's own page asks the same question
     private IEnumerable<EmergencyAlarmSummary> Shown
@@ -64,11 +68,11 @@
             return;
         }
         _user = user;
-        Broadcaster.Modified += OnModified;
+        Broadcaster.Changed += OnChanged;
         Nav.LocationChanged += OnLocationChanged;
         try
         {
-            await LoadAsync();
+            await LoadSerialisedAsync();
         }
         catch (Exception)
         {
@@ -82,6 +86,24 @@
         {
             _alarms = await AlarmService.GetOpenForMeAsync(_user);
             _known.UnionWith(_alarms.Select(a => a.Id));
+        }
+    }
+
+    private async Task LoadSerialisedAsync()
+    {
+        _loading = true;
+        try
+        {
+            do
+            {
+                _pending = false;
+                await LoadAsync();
+            }
+            while (_pending && !_disposed);
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 
@@ -108,22 +130,41 @@
     }
 
     // new or shown alarms may concern this agent
-    private void OnModified(string alarmId)
+    private void OnChanged(EmergencyAlarmChange change)
     {
+        var alarmId = change.AlarmId;
         try
         {
             _ = InvokeAsync(async () =>
             {
+                if (_disposed)
+                {
+                    return;
+                }
+                // reload afterwards
+                if (_loading)
+                {
+                    _pending = true;
+                    return;
+                }
+                var shown = _alarms.Select(a => a.Id).ToHashSet();
+                if (!EmergencyAlarmRelevance.AffectsBanner(change, _user?.GetAgentId(), shown))
+                {
+                    return;
+                }
                 // answered or not called: stays hidden
-                if (_known.Contains(alarmId) && _alarms.All(a => a.Id != alarmId))
+                if (_known.Contains(alarmId) && !shown.Contains(alarmId))
                 {
                     return;
                 }
                 try
                 {
-                    await LoadAsync();
+                    await LoadSerialisedAsync();
                     _known.Add(alarmId);
-                    StateHasChanged();
+                    if (!_disposed)
+                    {
+                        StateHasChanged();
+                    }
                 }
                 catch (Exception)
                 {
@@ -151,7 +192,8 @@
 
     public void Dispose()
     {
-        Broadcaster.Modified -= OnModified;
+        _disposed = true;
+        Broadcaster.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Infrastructure.Chat;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Operations;
 
@@ -84,6 +85,7 @@ public sealed class EmergencyAlarmExpiryWorker(IServiceScopeFactory scopeFactory
             {
                 closed++;
                 broadcaster.Report(id);
+                broadcaster.Report(new EmergencyAlarmChange(id, EmergencyAlarmChangeKind.Ended, null, null));
             }
         }
         return closed;

@@ -1151,6 +1151,85 @@ public sealed class EmergencyAlarmServiceTests
         Assert.Null(Stored(ctx, id).RepingedAt);
     }
 
+    // ---------- change events ----------
+
+    private static (EmergencyAlarmService Service, List<string> Modified, List<EmergencyAlarmChange> Changes) BuildWatched(
+        SqliteTestContext ctx)
+    {
+        var broadcaster = new EmergencyAlarmBroadcaster();
+        var modified = new List<string>();
+        var changes = new List<EmergencyAlarmChange>();
+        broadcaster.Modified += modified.Add;
+        broadcaster.Changed += changes.Add;
+        return (new EmergencyAlarmService(ctx.Factory, broadcaster, Substitute.For<INotificationService>(), Operations(ctx)),
+            modified, changes);
+    }
+
+    [Fact]
+    public async Task Service_reports_kind_and_recipients_for_ping_reping_end()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"), Agent("a2"), Agent("a3"));
+        var (svc, modified, changes) = BuildWatched(ctx);
+
+        var id = await svc.TriggerAsync(Input(), Leader());
+        var triggered = Assert.Single(changes);
+        Assert.Equal(EmergencyAlarmChangeKind.Triggered, triggered.Kind);
+        Assert.Equal(id, triggered.AlarmId);
+        Assert.Equal("lead", triggered.ActorId);
+        Assert.True(Same(triggered.RecipientIds!, "lead", "a1", "a2", "a3"));
+
+        var pingId = await svc.PingAsync(Ping(DateTime.UtcNow.AddDays(1)), Leader());
+        var ping = changes[^1];
+        Assert.Equal(EmergencyAlarmChangeKind.Triggered, ping.Kind);
+        Assert.Equal(pingId, ping.AlarmId);
+        Assert.True(Same(ping.RecipientIds!, "lead", "a1", "a2", "a3"));
+
+        await svc.RespondAsync(id, EmergencyAlarmAnswer.Coming, Junior("a1"));
+        var answered = changes[^1];
+        Assert.Equal(EmergencyAlarmChangeKind.Answered, answered.Kind);
+        Assert.Equal("a1", answered.ActorId);
+
+        await svc.RepingAsync(id, Leader());
+        var reping = changes[^1];
+        Assert.Equal(EmergencyAlarmChangeKind.Reping, reping.Kind);
+        Assert.Equal("lead", reping.ActorId);
+        Assert.True(Same(reping.RecipientIds!, "a2", "a3"));
+
+        await svc.EndAsync(id, Leader());
+        Assert.Equal(EmergencyAlarmChangeKind.Ended, changes[^1].Kind);
+
+        await svc.ConvertToOperationAsync(id, Leader());
+        Assert.Equal(EmergencyAlarmChangeKind.Converted, changes[^1].Kind);
+        Assert.Equal(6, changes.Count);
+    }
+
+    [Fact]
+    public async Task Modified_still_fires_for_every_change()
+    {
+        using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("a1"), Agent("a2"));
+        var (svc, modified, changes) = BuildWatched(ctx);
+
+        var id = await svc.TriggerAsync(Input(), Leader());
+        Assert.Equal([id], modified);
+        await svc.RespondAsync(id, EmergencyAlarmAnswer.Coming, Junior("a1"));
+        Assert.Equal([id, id], modified);
+        await svc.RepingAsync(id, Leader());
+        Assert.Equal([id, id, id], modified);
+        await svc.EndAsync(id, Leader());
+        Assert.Equal([id, id, id, id], modified);
+        await svc.ConvertToOperationAsync(id, Leader());
+        Assert.Equal([id, id, id, id, id], modified);
+        Assert.Equal(modified.Count, changes.Count);
+
+        var broadcaster = new EmergencyAlarmBroadcaster();
+        var seen = new List<string>();
+        broadcaster.Modified += seen.Add;
+        broadcaster.Report("legacy");
+        Assert.Equal(["legacy"], seen);
+    }
+
     // one concurrent write before the next alarm update
     private sealed class BeforeAlarmUpdate : DbCommandInterceptor
     {
