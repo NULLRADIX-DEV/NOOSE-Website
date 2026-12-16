@@ -843,6 +843,54 @@ public sealed class GlobalChronikServiceTests
         Assert.True(twoRounds * 3 <= dayWalk, $"recent {twoRounds} vs day-walk {dayWalk}");
     }
 
+    [Fact]
+    public async Task Score_lookback_reaches_ninety_days_before_the_local_day_start()
+    {
+        using var ctx = new SqliteTestContext();
+        var dayStart = new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Local).ToUniversalTime();
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
+            // older than 90 days before the window start, but inside 90 days before its day start
+            Score(db, "f1", 10, dayStart.AddDays(-90).AddHours(2));
+            Score(db, "f1", 60, dayStart.AddHours(8));
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        var query = new ChronikQuery(dayStart.AddHours(6), dayStart.AddDays(1), Categories: new[] { TimelineCategory.ThreatScore });
+        var e = Assert.Single((await svc.GetEventsAsync(query, Leader())).Events);
+
+        Assert.Contains("10 → 60", e.Title);
+    }
+
+    [Fact]
+    public async Task Recent_with_a_full_window_counts_the_threshold_path()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        const int count = 20;
+        var rows = count * GlobalChronikService.RecentWindowFactor + 20;
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < rows; i++)
+            {
+                var id = $"w{i}";
+                db.People.Add(Seed.Person(id: id, name: $"Person {id}"));
+                Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-1 - i / 10).AddHours(12).AddMinutes(i % 10));
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        var walked = (await svc.GetEventsAsync(PagedQuery(count), Leader())).Events.Take(count).Select(Key).ToList();
+        counter.Reset();
+        var recent = (await svc.GetRecentAsync(count, Leader())).Select(Key).ToList();
+
+        Assert.Equal(walked, recent);
+        Assert.InRange(counter.Commands, 1, 40);
+    }
+
     private static void Score(NOOSE_Website.Data.AppDbContext db, string factionId, int score, DateTime at)
         => db.ThreatScoreHistory.Add(new ThreatScoreHistory
         {

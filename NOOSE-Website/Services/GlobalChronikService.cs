@@ -42,7 +42,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
     // widest custom range the band honours
     private const int MaxWindowDays = 1100;
     // probe window factor
-    private const int RecentWindowFactor = 3;
+    public const int RecentWindowFactor = 3;
 
     /// <summary>Record types the chronicle anchors its events on.</summary>
     public static readonly string[] RecordTypes =
@@ -565,8 +565,8 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
             return new List<ScoreRow>();
         }
 
-        // reach back far enough to find the predecessor of the slice's oldest snapshot
-        var lookback = fromUtc.AddDays(-90);
+        // from the local day start, as the day-walk slices
+        var lookback = LocalDayStartUtc(fromUtc).AddDays(-90);
         var rows = await db.ThreatScoreHistory
             .Where(h => filter.ScoreTypes.Contains(h.EntityType) && h.Timestamp >= lookback && h.Timestamp < toUtc)
             .Select(h => new { h.EntityType, h.EntityId, h.Score, h.Timestamp })
