@@ -538,8 +538,8 @@ else
         {
             RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), affiliations => _affiliations = affiliations),
             RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
-            RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore),
-            HeaderPart(id),
+            RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore).Keyed("score"),
+            HeaderPart(id).Keyed("header"),
         };
         // the release is known from the head: no tab, no load
         if (!_isPartner || TabOn("einstufung"))
@@ -548,7 +548,7 @@ else
         }
         if (_threatOpen)
         {
-            parts.Add(ThreatPart(id, scope));
+            parts.Add(ThreatPart(id, scope).Keyed("threat"));
         }
         return [.. parts];
     }
@@ -630,12 +630,13 @@ else
             var score = RecordPart.Of(c => PersonService.GetScoreAsync(personId, scope, c), ApplyScore);
             if (_threatOpen)
             {
-                await _phases.RunAsync(_run, score, ThreatPart(personId, scope));
+                await Task.WhenAll(_phases.RunLatestAsync("score", _run, score),
+                    _phases.RunLatestAsync("threat", _run, ThreatPart(personId, scope)));
             }
             else
             {
                 _threatLoaded = false;
-                await _phases.RunAsync(_run, score);
+                await _phases.RunLatestAsync("score", _run, score);
             }
         }
         catch

@@ -211,14 +211,41 @@ public sealed class RecordPhasesTests
     [Fact]
     public async Task Reloads_of_different_keys_do_not_drop_each_other()
     {
+        var releaseA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var phases = new RecordPhases(() => Task.CompletedTask);
         var ct = phases.Begin();
-        var applied = 0;
+        var applied = new List<string>();
 
-        await Within(Task.WhenAll(
-            phases.RunLatestAsync("a", ct, RecordPart.Of(_ => Task.FromResult(1), _ => Interlocked.Increment(ref applied))),
-            phases.RunLatestAsync("b", ct, RecordPart.Of(_ => Task.FromResult(1), _ => Interlocked.Increment(ref applied)))));
+        // "a" is still loading when "b" starts and finishes: with one shared counter "a" would be dropped
+        var a = phases.RunLatestAsync("a", ct, RecordPart.Of(async _ =>
+        {
+            await releaseA.Task;
+            return 1;
+        }, _ => applied.Add("a")));
+        await Within(phases.RunLatestAsync("b", ct, RecordPart.Of(_ => Task.FromResult(1), _ => applied.Add("b"))));
+        releaseA.SetResult();
+        await Within(a);
 
-        Assert.Equal(2, applied);
+        Assert.Equal(["b", "a"], applied);
+    }
+
+    [Fact]
+    public async Task Reload_that_overtakes_the_same_keyed_part_of_a_full_run_wins()
+    {
+        var releaseOld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var shown = 0;
+
+        var full = phases.RunAsync(ct, RecordPart.Of(async _ =>
+        {
+            await releaseOld.Task;
+            return 1;
+        }, v => shown = v).Keyed("header"));
+        await Within(phases.RunLatestAsync("header", ct, RecordPart.Of(_ => Task.FromResult(2), v => shown = v)));
+        releaseOld.SetResult();
+        await Within(full);
+
+        Assert.Equal(2, shown);
     }
 }

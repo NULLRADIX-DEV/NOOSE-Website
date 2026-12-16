@@ -430,7 +430,7 @@ else
             RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody),
         };
         // partners get no header block
-        if (!_isPartner) parts.Add(HeaderPart(id));
+        if (!_isPartner) parts.Add(HeaderPart(id).Keyed("header"));
         // the release is known from the head: no tab, no load
         if (!_isPartner || TabOn("einstufung"))
         {
@@ -439,7 +439,7 @@ else
         // no partner lead
         if (!_isPartner)
         {
-            parts.Add(LeadPart(id, scope));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         return [.. parts];
     }

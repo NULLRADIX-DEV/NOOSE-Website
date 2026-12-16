@@ -452,7 +452,7 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => GroupService.GetBodyAsync(id, scope, c), ApplyBody),
-            HeaderPart(id),
+            HeaderPart(id).Keyed("header"),
         };
         // the release is known from the head: no tab, no load
         if (!_isPartner || TabOn("einstufung"))
@@ -462,8 +462,8 @@ else
         // internal only
         if (!_isPartner)
         {
-            parts.Add(ProgressPart(id, scope));
-            parts.Add(LeadPart(id, scope));
+            parts.Add(ProgressPart(id, scope).Keyed("progress"));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         return [.. parts];
     }

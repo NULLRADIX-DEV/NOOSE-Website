@@ -18,24 +18,24 @@ public sealed class RecordFixWaveScanTests
 
     public static TheoryData<string> HistoryPages => new()
     {
-        PersonPageOf("People", "PersonDetail"),
-        PersonPageOf("Factions", "FactionDetail"),
-        PersonPageOf("Groups", "GroupDetail"),
-        PersonPageOf("Parties", "PartyDetail"),
-        PersonPageOf("Cases", "CaseDetail"),
-        PersonPageOf("Operations", "OperationDetail"),
-        PersonPageOf("DrugRoutes", "DrugRouteDetail"),
+        PageOf("People", "PersonDetail"),
+        PageOf("Factions", "FactionDetail"),
+        PageOf("Groups", "GroupDetail"),
+        PageOf("Parties", "PartyDetail"),
+        PageOf("Cases", "CaseDetail"),
+        PageOf("Operations", "OperationDetail"),
+        PageOf("DrugRoutes", "DrugRouteDetail"),
     };
 
     public static TheoryData<string> NoHeaderForPartnerPages => new()
     {
-        PersonPageOf("Parties", "PartyDetail"),
-        PersonPageOf("Cases", "CaseDetail"),
-        PersonPageOf("DrugRoutes", "DrugRouteDetail"),
-        PersonPageOf("Taskforces", "TaskforceDetail"),
+        PageOf("Parties", "PartyDetail"),
+        PageOf("Cases", "CaseDetail"),
+        PageOf("DrugRoutes", "DrugRouteDetail"),
+        PageOf("Taskforces", "TaskforceDetail"),
     };
 
-    private static string PersonPageOf(string folder, string page) => Path.Combine("Components", "Pages", folder, page + ".razor");
+    private static string PageOf(string folder, string page) => Path.Combine("Components", "Pages", folder, page + ".razor");
 
     private static readonly string PersonPage = Path.Combine("Components", "Pages", "People", "PersonDetail.razor");
 
@@ -209,9 +209,9 @@ public sealed class RecordFixWaveScanTests
         var parameters = Method(text, "protected override async Task OnParametersSetAsync()");
         var first = Method(text, "private async Task FirstLoadAsync()");
 
-        Assert.Matches(@"else if \(_opening\.ShouldLoad\(versionChanged: true\)\)\s*\{\s*await LoadAsync\(\);", parameters);
+        Assert.Matches(@"else if \(_opening\.ShouldLoad\(\)\)\s*\{\s*await LoadAsync\(\);", parameters);
         Assert.True(first.IndexOf("_opening.StartOpen();", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
-        Assert.Matches(@"_opening\.Finished\(run\)\)\s*\{\s*return;\s*\}\s*if \(Version != version\)\s*\{\s*await LoadAsync\(\);", first);
+        Assert.Matches(@"_opening\.Finished\(run\)\)\s*\{\s*return;\s*\}[^}]*\}\s*if \(Version != version\)\s*\{\s*await \(ran \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
         Assert.Contains("catch when (!run.IsCancellationRequested)", first, StringComparison.Ordinal);
         var load = Method(text, "private async Task LoadAsync()");
         Assert.Matches(@"_phases\.Begin\(\);\s*(//[^\n]*\s*)?_opening\.Supersede\(\);", load);
@@ -226,7 +226,7 @@ public sealed class RecordFixWaveScanTests
         // the version check sits in front of the open, which is what writes the row
         var check = first.IndexOf("VersionExistsAsync(", StringComparison.Ordinal);
         Assert.True(check >= 0 && check < first.IndexOf("OpenService.OpenAsync(", StringComparison.Ordinal));
-        Assert.Matches(@"version is \{ \} v && !await RegulationService\.VersionExistsAsync\(id, v, _user, run\)\s*\?", first);
+        Assert.Matches(@"if \(version is \{ \} v && !await RegulationService\.VersionExistsAsync\(id, v, _user, run\)\)", first);
     }
 
     private static string PartsOf(string path)
@@ -255,7 +255,7 @@ public sealed class RecordFixWaveScanTests
         var parts = PartsOf(path);
 
         Assert.DoesNotMatch(@"(?m)^\s+HeaderPart\(id\),", parts);
-        Assert.Matches(@"if \(!_isPartner\)\s*\{?\s*parts\.Add\(HeaderPart\(id\)\);", parts);
+        Assert.Matches(@"if \(!_isPartner\)\s*\{?\s*parts\.Add\(HeaderPart\(id\)(\.Keyed\(""header""\))?\);", parts);
     }
 
     [Fact]
@@ -265,5 +265,45 @@ public sealed class RecordFixWaveScanTests
 
         Assert.Contains("FactionService.GetRoutesAsync(id, scope, c)", parts, StringComparison.Ordinal);
         Assert.DoesNotContain("DrugRouteService.GetForFactionAsync", parts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Record_pages_reload_only_through_RunLatestAsync()
+    {
+        var pages = Path.Combine(Root(), "Components", "Pages");
+        var offenders = Directory.EnumerateFiles(pages, "*.razor", SearchOption.AllDirectories)
+            .Where(f => File.ReadAllText(f).Contains("_phases.RunAsync(_run,", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        // only a phase run with its own fresh token from Begin() may use RunAsync
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Person_score_refresh_shares_the_threat_key_with_the_threat_section()
+    {
+        var text = Page(PersonPage);
+        var refresh = Method(text, "private async Task RefreshScoreAsync(string personId)");
+
+        Assert.Contains("RunLatestAsync(\"score\", _run,", refresh, StringComparison.Ordinal);
+        Assert.Contains("RunLatestAsync(\"threat\", _run, ThreatPart(", refresh, StringComparison.Ordinal);
+        Assert.Contains("RunLatestAsync(\"threat\", _run, ThreatPart(", Method(text, "private async Task ThreatShownAsync()"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Regulation_version_switch_after_unknown_version_still_logs()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
+        var parameters = Method(text, "protected override async Task OnParametersSetAsync()");
+        var first = Method(text, "private async Task FirstLoadAsync()");
+
+        // an id counts as opened only once OpenAsync ran, not when the page merely saw the id
+        Assert.Contains("_opening.NeedsOpen(", parameters, StringComparison.Ordinal);
+        Assert.DoesNotContain("firstOfId = _loadedId != Id;", parameters, StringComparison.Ordinal);
+        Assert.Matches(@"ran = true;\s*opened = await OpenService\.OpenAsync\(", first);
+        Assert.Matches(@"if \(ran\)\s*\{\s*_opening\.MarkOpened\(\);", first);
+        // a version change during the check must open (with its row), never load without one
+        Assert.Matches(@"if \(Version != version\)\s*\{\s*await \(ran \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
     }
 }

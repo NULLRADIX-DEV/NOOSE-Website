@@ -456,7 +456,7 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => OperationService.GetBodyAsync(id, scope, c), ApplyBody),
-            HeaderPart(id),
+            HeaderPart(id).Keyed("header"),
         };
         // the release is known from the head: no tab, no load
         if (!_isPartner || TabOn("einstufung"))
@@ -466,7 +466,7 @@ else
         // no partner lead
         if (!_isPartner)
         {
-            parts.Add(LeadPart(id, scope));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         return [.. parts];
     }

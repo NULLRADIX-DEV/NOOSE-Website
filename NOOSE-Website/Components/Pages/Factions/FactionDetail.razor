@@ -544,7 +544,7 @@ else
         }
         // reload when shown
         _threatLoaded = _threatOpen && _threatLoaded;
-        await _phases.RunAsync(run, _isPartner ? Parts(id, scope) : [.. Parts(id, scope), BannerPart(id)]);
+        await _phases.RunAsync(run, _isPartner ? Parts(id, scope) : [.. Parts(id, scope), BannerPart(id).Keyed("banner")]);
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -557,13 +557,13 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => FactionService.GetBodyAsync(id, scope, c), ApplyBody),
-            MembersPart(id, scope),
+            MembersPart(id, scope).Keyed("members"),
             RecordPart.Of(c => FactionService.GetRoutesAsync(id, scope, c), routes =>
             {
                 _routes = routes;
                 _routesLoaded = true;
             }),
-            HeaderPart(id),
+            HeaderPart(id).Keyed("header"),
         };
         // the release is known from the head: no tab, no load
         if (!_isPartner || TabOn("einstufung"))
@@ -573,11 +573,11 @@ else
         // internal only
         if (!_isPartner)
         {
-            parts.Add(LeadPart(id, scope));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         if (_threatOpen)
         {
-            parts.Add(ThreatPart(id, scope));
+            parts.Add(ThreatPart(id, scope).Keyed("threat"));
         }
         return [.. parts];
     }

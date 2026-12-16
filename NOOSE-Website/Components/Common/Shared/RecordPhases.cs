@@ -3,9 +3,18 @@ namespace NOOSE_Website.Components.Common.Shared;
 /// <summary>One part of a record page: loads off the page, then applies its result.</summary>
 public sealed class RecordPart
 {
-    private RecordPart(Func<CancellationToken, Task<Action>> run) => Run = run;
+    private RecordPart(Func<CancellationToken, Task<Action>> run, string? key = null)
+    {
+        Run = run;
+        Key = key;
+    }
 
     internal Func<CancellationToken, Task<Action>> Run { get; }
+
+    internal string? Key { get; }
+
+    /// <summary>Marks the part as the same slot a later reload under this key may replace.</summary>
+    public RecordPart Keyed(string key) => new(Run, key);
 
     // the result is applied only while the guard still holds
     internal RecordPart Guarded(Func<bool> stillCurrent) => new(async ct =>
@@ -15,7 +24,7 @@ public sealed class RecordPart
         {
             if (stillCurrent()) apply();
         };
-    });
+    }, Key);
 
     public static RecordPart Of<T>(Func<CancellationToken, Task<T>> load, Action<T> apply)
         => new(async ct =>
@@ -53,11 +62,15 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
     public async Task RunAsync(CancellationToken ct, params RecordPart[] parts)
     {
         if (ct.IsCancellationRequested) return;
-        await Task.WhenAll(parts.Select(part => RunPartAsync(part, ct)));
+        // keyed parts take their turn up front, so a reload started later outranks them
+        var guarded = parts.Select(part => part.Key is { } key ? WithTurn(key, part) : part).ToArray();
+        await Task.WhenAll(guarded.Select(part => RunPartAsync(part, ct)));
     }
 
     /// <summary>Reload of one part: of two runs with the same key only the newest may apply its result.</summary>
-    public Task RunLatestAsync(string key, CancellationToken ct, RecordPart part)
+    public Task RunLatestAsync(string key, CancellationToken ct, RecordPart part) => RunAsync(ct, part.Keyed(key));
+
+    private RecordPart WithTurn(string key, RecordPart part)
     {
         int mine;
         lock (_gate)
@@ -65,13 +78,13 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
             _latest[key] = mine = _latest.GetValueOrDefault(key) + 1;
         }
 
-        return RunAsync(ct, part.Guarded(() =>
+        return part.Guarded(() =>
         {
             lock (_gate)
             {
                 return _latest[key] == mine;
             }
-        }));
+        });
     }
 
     public void Dispose()

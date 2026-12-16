@@ -435,12 +435,11 @@ else
         {
             RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
         };
-        // partners get no header block
-        if (!_isPartner) parts.Add(HeaderPart(id));
-        // no partner lead
+        // partners get no header block and no lead
         if (!_isPartner)
         {
-            parts.Add(LeadPart(id, scope));
+            parts.Add(HeaderPart(id).Keyed("header"));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         // first open only
         if (opening)
