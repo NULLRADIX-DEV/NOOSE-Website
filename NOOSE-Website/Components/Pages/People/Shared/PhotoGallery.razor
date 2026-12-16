@@ -42,9 +42,9 @@
             {
                 <MudPaper Class="pa-1" Elevation="2" Style="width:160px;">
                     <div @onclick="@(() => OpenLightboxAsync(photo))" style="cursor:pointer;">
-                        <MudImage Src="@($"/dateien/personen/foto/{photo.Id}")" Alt="@photo.OriginalName"
+                        <MudImage Src="@RecordAvatar.MediumUrl("Person", photo.Id)" Alt="@photo.OriginalName"
                                   Height="120" Width="150" ObjectFit="ObjectFit.Cover" Class="rounded"
-                                  Style="@($"object-position:{photo.FocalPointX}% {photo.FocalPointY}%")" />
+                                  Style="@($"object-position:{photo.FocalPointX}% {photo.FocalPointY}%")" loading="lazy" decoding="async" />
                     </div>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-1">
                         <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">

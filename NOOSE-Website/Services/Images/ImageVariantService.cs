@@ -1,0 +1,228 @@
+using SkiaSharp;
+
+namespace NOOSE_Website.Services.Images;
+
+/// <inheritdoc />
+public sealed class ImageVariantService : IImageVariantService
+{
+    private const long MaxPixels = 40_000_000;
+    private const int Quality = 80;
+    private const int LockStripes = 128;
+
+    private static readonly string[] ResizableTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    private readonly string _basePath;
+    private readonly ILogger<ImageVariantService> _logger;
+    private readonly SemaphoreSlim[] _locks = Enumerable.Range(0, LockStripes).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+    private readonly SemaphoreSlim _encodeSlots = new(4, 4);
+
+    public ImageVariantService(string basePath, ILogger<ImageVariantService> logger)
+    {
+        _basePath = basePath;
+        _logger = logger;
+    }
+
+    /// <summary>Resolves the preview folder next to the other uploads.</summary>
+    public static string ResolveBasePath(IWebHostEnvironment env, Infrastructure.Storage.FileUploadOptions options)
+        => Path.IsPathRooted(options.VariantsPath)
+            ? options.VariantsPath
+            : Path.Combine(env.ContentRootPath, options.VariantsPath);
+
+    public async Task<ImageVariant?> GetAsync(string kind, string fileNameSaved, Func<Stream> openOriginal, string contentType, int width, CancellationToken cancellationToken = default)
+    {
+        if (!ImageVariants.IsSupported(width)
+            || !IsSafeSegment(kind) || !IsSafeSegment(fileNameSaved)
+            || !ResizableTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var target = TargetPath(kind, width, fileNameSaved);
+        if (File.Exists(target))
+        {
+            return new ImageVariant(target, "image/webp");
+        }
+
+        var gate = _locks[(uint)StringComparer.Ordinal.GetHashCode(target) % LockStripes];
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (File.Exists(target))
+            {
+                return new ImageVariant(target, "image/webp");
+            }
+
+            await _encodeSlots.WaitAsync(cancellationToken);
+            try
+            {
+                return Create(target, fileNameSaved, openOriginal, width);
+            }
+            finally
+            {
+                _encodeSlots.Release();
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public void DeleteVariants(string kind, string fileNameSaved)
+    {
+        if (!IsSafeSegment(kind) || !IsSafeSegment(fileNameSaved))
+        {
+            _logger.LogWarning("Preview delete skipped for an unsafe name: {File}", fileNameSaved);
+            return;
+        }
+
+        var kindPath = Path.Combine(_basePath, kind);
+        if (!Directory.Exists(kindPath))
+        {
+            return;
+        }
+
+        foreach (var widthDir in Directory.EnumerateDirectories(kindPath))
+        {
+            var file = Path.Combine(widthDir, fileNameSaved + ".webp");
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Preview could not be deleted: {File}", file);
+            }
+        }
+    }
+
+    private ImageVariant? Create(string target, string fileNameSaved, Func<Stream> openOriginal, int width)
+    {
+        try
+        {
+            using var source = openOriginal();
+            using var codec = SKCodec.Create(source);
+            if (codec is null)
+            {
+                _logger.LogWarning("Preview skipped, image not readable: {File}", fileNameSaved);
+                return null;
+            }
+
+            var info = codec.Info;
+            if ((long)info.Width * info.Height > MaxPixels)
+            {
+                _logger.LogWarning("Preview skipped, image too large: {File}", fileNameSaved);
+                return null;
+            }
+
+            var origin = codec.EncodedOrigin;
+            var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+                or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            var shownWidth = swapped ? info.Height : info.Width;
+            var shownHeight = swapped ? info.Width : info.Height;
+            if (shownWidth <= width)
+            {
+                return null;
+            }
+
+            var targetHeight = Math.Max(1, (int)Math.Round(shownHeight * (double)width / shownWidth));
+            var rawSize = swapped ? new SKSizeI(targetHeight, width) : new SKSizeI(width, targetHeight);
+
+            using var decoded = SKBitmap.Decode(codec, new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            if (decoded is null)
+            {
+                _logger.LogWarning("Preview skipped, image not decodable: {File}", fileNameSaved);
+                return null;
+            }
+
+            var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+            using var small = decoded.Resize(new SKImageInfo(rawSize.Width, rawSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul), sampling);
+            if (small is null)
+            {
+                _logger.LogWarning("Preview skipped, resize failed: {File}", fileNameSaved);
+                return null;
+            }
+
+            using var upright = Orient(small, origin);
+            using var image = SKImage.FromBitmap(upright);
+            using var data = image.Encode(SKEncodedImageFormat.Webp, Quality);
+            if (data is null)
+            {
+                _logger.LogWarning("Preview skipped, encode failed: {File}", fileNameSaved);
+                return null;
+            }
+
+            Save(target, data);
+            return new ImageVariant(target, "image/webp");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Preview skipped, creation failed: {File}", fileNameSaved);
+            return null;
+        }
+    }
+
+    private static void Save(string target, SKData data)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var temp = $"{target}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                data.AsStream().CopyTo(fs);
+            }
+
+            File.Move(temp, target, overwrite: false);
+        }
+        catch (IOException) when (File.Exists(target))
+        {
+            // lost race
+        }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch { /* best effort */ }
+        }
+    }
+
+    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    {
+        if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
+        {
+            return source.Copy();
+        }
+
+        float w = source.Width, h = source.Height;
+        var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var matrix = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => SKMatrix.Identity,
+        };
+
+        var result = new SKBitmap(swapped ? source.Height : source.Width, swapped ? source.Width : source.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(SKColors.Transparent);
+        canvas.SetMatrix(matrix);
+        canvas.DrawBitmap(source, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest));
+        return result;
+    }
+
+    private string TargetPath(string kind, int width, string fileNameSaved)
+        => Path.Combine(_basePath, kind, width.ToString(System.Globalization.CultureInfo.InvariantCulture), fileNameSaved + ".webp");
+
+    private static bool IsSafeSegment(string value)
+        => !string.IsNullOrEmpty(value)
+            && value.Length <= 200
+            && !value.Contains("..", StringComparison.Ordinal)
+            && value.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '.' or '_' or '-')
+            && value[0] != '.';
+}

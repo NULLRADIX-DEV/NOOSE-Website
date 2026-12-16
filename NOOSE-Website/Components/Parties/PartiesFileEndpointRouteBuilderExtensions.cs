@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Parties;
@@ -17,6 +18,7 @@ public static class PartiesFileEndpointRouteBuilderExtensions
             string photoId,
             [FromServices] IPartyService partyService,
             [FromServices] IPartyPhotoStorageService storage,
+            [FromServices] IImageVariantService variants,
             [FromServices] IAccessLogService access,
             HttpContext http,
             CancellationToken cancellationToken) =>
@@ -40,7 +42,9 @@ public static class PartiesFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(PartyPhoto), photoId, cancellationToken);
 
-            return ProtectedImageResult.Create(http, stream, photo.ContentType, photo.FileNameSaved);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, photo.ContentType, photo.FileNameSaved,
+                variants, ImageKinds.Parties, () => storage.OpenRead(photo.FileNameSaved), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

@@ -49,6 +49,10 @@
     <!-- Import: liest Seitenzahl und Titel importierter Google-Slides-PDFs (gerendert wird im Browser mit pdf.js) -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
 
+    <!-- Vorschaubilder: SkiaSharp dekodiert und kodiert, die Linux-Natives bringen ihre Bibliothek ohne Systempakete mit -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+
     <!-- Datenbank: MySQL 8.0 / MariaDB via Pomelo (EF Core 9, laeuft auf .NET 10) -->
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.23">

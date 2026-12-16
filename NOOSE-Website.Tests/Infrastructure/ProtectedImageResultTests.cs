@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
@@ -131,7 +132,7 @@ public sealed class ProtectedImageResultTests
         {
             var name = Path.GetFileName(file);
             var text = File.ReadAllText(file);
-            if (!text.Contains("Results.File(", StringComparison.Ordinal) && !text.Contains("ProtectedImageResult.Create(", StringComparison.Ordinal))
+            if (!text.Contains("Results.File(", StringComparison.Ordinal) && !text.Contains("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -142,14 +143,122 @@ public sealed class ProtectedImageResultTests
             }
 
             if (text.Contains("Results.File(", StringComparison.Ordinal)
-                || !text.Contains("ProtectedImageResult.Create(", StringComparison.Ordinal))
+                || !text.Contains("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal))
             {
                 offenders.Add(name);
             }
         }
 
         Assert.Empty(offenders);
-        Assert.Equal(10, EndpointFiles().Count(f => File.ReadAllText(f).Contains("ProtectedImageResult.Create(", StringComparison.Ordinal)));
+        Assert.Equal(10, EndpointFiles().Count(f => File.ReadAllText(f).Contains("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Variant_is_resolved_after_the_check_the_open_and_the_log()
+    {
+        foreach (var file in EndpointFiles())
+        {
+            var name = Path.GetFileName(file);
+            var text = File.ReadAllText(file);
+            var create = text.IndexOf("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal);
+            if (create < 0)
+            {
+                continue;
+            }
+
+            Assert.True(text.IndexOf("OpenRead(", StringComparison.Ordinal) < create, $"{name} must open the original before the result");
+            Assert.DoesNotContain("variants.GetAsync(", text);
+            Assert.DoesNotContain("ImageVariants.Parse", text);
+            Assert.DoesNotContain("Query[\"w\"]", text);
+            Assert.Equal(1, text.Split("ProtectedImageResult.CreateAsync(").Length - 1);
+        }
+    }
+
+    private sealed class FakeVariants(string? path) : IImageVariantService
+    {
+        public List<int> Widths { get; } = [];
+
+        public Task<ImageVariant?> GetAsync(string kind, string fileNameSaved, Func<Stream> openOriginal, string contentType, int width, CancellationToken cancellationToken = default)
+        {
+            Widths.Add(width);
+            return Task.FromResult(path is null ? null : new ImageVariant(path, "image/webp"));
+        }
+
+        public void DeleteVariants(string kind, string fileNameSaved)
+        {
+        }
+    }
+
+    private static async Task<DefaultHttpContext> RunVariantAsync(string? w, FakeVariants variants)
+    {
+        var http = NewContext();
+        if (w is not null)
+        {
+            http.Request.QueryString = new QueryString($"?w={w}");
+        }
+
+        var result = await ProtectedImageResult.CreateAsync(
+            http, new MemoryStream([1, 2, 3]), "image/png", Name, variants, "fraktionen", () => new MemoryStream(), CancellationToken.None);
+        await result.ExecuteAsync(http);
+        return http;
+    }
+
+    [Fact]
+    public async Task Known_width_serves_the_variant_with_its_own_etag()
+    {
+        var file = Path.GetTempFileName();
+        await File.WriteAllBytesAsync(file, [9, 9]);
+        try
+        {
+            var variants = new FakeVariants(file);
+            var http = await RunVariantAsync("128", variants);
+
+            Assert.Equal([128], variants.Widths);
+            Assert.Equal("image/webp", http.Response.ContentType);
+            Assert.Equal($"\"{Name}-w128\"", http.Response.Headers.ETag.ToString());
+            Assert.Equal("private, no-cache", http.Response.Headers.CacheControl.ToString());
+            Assert.Equal(2, http.Response.Body.Length);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Theory]
+    [InlineData("999")]
+    [InlineData("abc")]
+    [InlineData(null)]
+    public async Task Unknown_width_serves_the_original_and_never_asks_the_service(string? w)
+    {
+        var variants = new FakeVariants("unused");
+        var http = await RunVariantAsync(w, variants);
+
+        Assert.Empty(variants.Widths);
+        Assert.Equal("image/png", http.Response.ContentType);
+        Assert.Equal($"\"{Name}\"", http.Response.Headers.ETag.ToString());
+        Assert.Equal(3, http.Response.Body.Length);
+    }
+
+    [Fact]
+    public async Task Missing_variant_falls_back_to_the_original_etag()
+    {
+        var variants = new FakeVariants(null);
+        var http = await RunVariantAsync("128", variants);
+
+        Assert.Equal([128], variants.Widths);
+        Assert.Equal($"\"{Name}\"", http.Response.Headers.ETag.ToString());
+        Assert.Equal(3, http.Response.Body.Length);
+    }
+
+    [Fact]
+    public async Task Vanished_variant_file_falls_back_to_the_original()
+    {
+        var variants = new FakeVariants(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".webp"));
+        var http = await RunVariantAsync("384", variants);
+
+        Assert.Equal($"\"{Name}\"", http.Response.Headers.ETag.ToString());
+        Assert.Equal(3, http.Response.Body.Length);
     }
 
     [Fact]
@@ -169,7 +278,7 @@ public sealed class ProtectedImageResultTests
         {
             var name = Path.GetFileName(file);
             var text = File.ReadAllText(file);
-            var create = text.IndexOf("ProtectedImageResult.Create(", StringComparison.Ordinal);
+            var create = text.IndexOf("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal);
             if (create < 0)
             {
                 continue;

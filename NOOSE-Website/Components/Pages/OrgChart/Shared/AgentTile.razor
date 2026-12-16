@@ -1,9 +1,9 @@
 <MudPaper Class="pa-3" Elevation="1" Style="height:100%;">
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-        @if (AgentAvatar.Url(Agent.AvatarFileName) is { } bild)
+        @if (AgentAvatar.ThumbUrl(Agent.AvatarFileName) is { } bild)
         {
             <MudAvatar Rounded="true">
-                <MudImage Src="@bild" Alt="@($"Profilbild von {Agent.Codename}")" />
+                <MudImage Src="@bild" Alt="@($"Profilbild von {Agent.Codename}")" loading="lazy" decoding="async" />
             </MudAvatar>
         }
         else

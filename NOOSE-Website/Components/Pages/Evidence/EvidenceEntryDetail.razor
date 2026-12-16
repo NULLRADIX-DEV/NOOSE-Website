@@ -93,8 +93,8 @@ else
                             <td>
                                 @if (l.HasImage)
                                 {
-                                    <MudImage Src="@($"/dateien/asservate/{l.ItemId}")" Height="48" Width="48"
-                                              ObjectFit="ObjectFit.Contain" Class="rounded" loading="lazy" />
+                                    <MudImage Src="@ImageVariants.Url($"/dateien/asservate/{l.ItemId}", ImageVariants.Thumb)" Height="48" Width="48"
+                                              ObjectFit="ObjectFit.Contain" Class="rounded" loading="lazy" decoding="async" />
                                 }
                                 else
                                 {

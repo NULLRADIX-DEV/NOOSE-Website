@@ -74,7 +74,7 @@ else
                                 <a href="@e.ImageUrl" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"
                                    style="display:inline-block; line-height:0; max-width:100%;">
                                     <img src="@e.ImageUrl" alt="@e.Title" loading="lazy"
-                                         style="max-width:100%; max-height:160px; object-fit:contain; border-radius:4px; border:1px solid var(--mud-palette-lines-default);" />
+                                         style="max-width:100%; max-height:160px; object-fit:contain; border-radius:4px; border:1px solid var(--mud-palette-lines-default);" decoding="async" />
                                 </a>
                             }
                             @if (e.Changes is { Count: > 0 } changes)

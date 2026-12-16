@@ -61,7 +61,7 @@
                                 {
                                     <MudImage Src="@($"/gesucht/{card.CaseNumber}/foto")" Alt="@card.DisplayName"
                                               ObjectFit="ObjectFit.Cover" Width="100" Height="180" Fluid="true"
-                                              Class="rounded-t" Style="width:100%;object-position:center 25%;" />
+                                              Class="rounded-t" Style="width:100%;object-position:center 25%;" loading="lazy" decoding="async" />
                                 }
                                 else if (WantedKinds.IsItem(card.Kind))
                                 {

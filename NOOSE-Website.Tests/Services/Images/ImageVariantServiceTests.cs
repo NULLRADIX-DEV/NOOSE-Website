@@ -1,0 +1,216 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using NOOSE_Website.Services.Images;
+using SkiaSharp;
+
+namespace NOOSE_Website.Tests.Services.Images;
+
+/// <summary>A preview falls back to the original when it cannot be made.</summary>
+public sealed class ImageVariantServiceTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "noose-variant-tests", Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); }
+        catch { /* best effort */ }
+    }
+
+    private ImageVariantService Service() => new(_root, NullLogger<ImageVariantService>.Instance);
+
+    private static byte[] Image(int width, int height, SKEncodedImageFormat format = SKEncodedImageFormat.Png)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(new SKColor(200, 30, 30));
+        using var image = SKImage.FromBitmap(bitmap);
+        return image.Encode(format, 90).ToArray();
+    }
+
+    private sealed class Opens(byte[] bytes)
+    {
+        public int Count;
+
+        public Stream Open()
+        {
+            Interlocked.Increment(ref Count);
+            return new MemoryStream(bytes);
+        }
+    }
+
+    [Fact]
+    public void Unknown_width_is_ignored()
+    {
+        Assert.Null(ImageVariants.Parse("999"));
+        Assert.Null(ImageVariants.Parse("abc"));
+        Assert.Null(ImageVariants.Parse(null));
+        Assert.Null(ImageVariants.Parse(""));
+        Assert.Null(ImageVariants.Parse("-128"));
+        Assert.Null(ImageVariants.Parse("128,384"));
+        Assert.Equal(128, ImageVariants.Parse("128"));
+        Assert.Equal(384, ImageVariants.Parse("384"));
+    }
+
+    [Fact]
+    public void Url_appends_w()
+    {
+        Assert.Equal("/dateien/x/foto/a?w=128", ImageVariants.Url("/dateien/x/foto/a", 128));
+        Assert.Equal("/dateien/x/foto/a?inline=true&w=384", ImageVariants.Url("/dateien/x/foto/a?inline=true", 384));
+    }
+
+    [Fact]
+    public async Task Creates_a_smaller_file_once()
+    {
+        var original = new Opens(Image(3000, 2000));
+        var service = Service();
+
+        var first = await service.GetAsync("fraktionen", "abc.png", original.Open, "image/png", 128);
+        var second = await service.GetAsync("fraktionen", "abc.png", original.Open, "image/png", 128);
+
+        Assert.NotNull(first);
+        Assert.Equal("image/webp", first.ContentType);
+        Assert.Equal(first.Path, second!.Path);
+        Assert.Equal(1, original.Count);
+        Assert.StartsWith(Path.Combine(_root, "fraktionen", "128"), first.Path);
+        Assert.EndsWith("abc.png.webp", first.Path);
+        using var decoded = SKBitmap.Decode(first.Path);
+        Assert.Equal(128, decoded.Width);
+        Assert.Equal(85, decoded.Height);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(first.Path)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task Never_upscales_a_small_original()
+    {
+        var original = new Opens(Image(100, 80));
+
+        Assert.Null(await Service().GetAsync("parteien", "small.png", original.Open, "image/png", 128));
+        Assert.False(Directory.Exists(Path.Combine(_root, "parteien", "128")));
+    }
+
+    [Fact]
+    public async Task Concurrent_calls_make_one_file()
+    {
+        var original = new Opens(Image(3000, 2000));
+        var service = Service();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => Task.Run(() => service.GetAsync("personen", "race.png", original.Open, "image/png", 384))));
+
+        Assert.All(results, r => Assert.NotNull(r));
+        Assert.Single(results.Select(r => r!.Path).Distinct());
+        Assert.Equal(1, original.Count);
+        var files = Directory.GetFiles(Path.GetDirectoryName(results[0]!.Path)!);
+        Assert.Single(files);
+        using var decoded = SKBitmap.Decode(files[0]);
+        Assert.Equal(384, decoded.Width);
+    }
+
+    [Fact]
+    public async Task Corrupt_image_falls_back_to_original()
+    {
+        var garbage = new Opens(new byte[2048]);
+
+        Assert.Null(await Service().GetAsync("fraktionen", "bad.png", garbage.Open, "image/png", 128));
+        Assert.False(Directory.Exists(Path.Combine(_root, "fraktionen", "128")));
+    }
+
+    [Fact]
+    public async Task Missing_original_falls_back_to_original()
+    {
+        Stream Gone() => throw new FileNotFoundException();
+
+        Assert.Null(await Service().GetAsync("fraktionen", "gone.png", Gone, "image/png", 128));
+    }
+
+    [Fact]
+    public async Task Huge_image_is_refused()
+    {
+        var huge = new Opens(Image(8000, 5200));
+
+        Assert.Null(await Service().GetAsync("fraktionen", "huge.png", huge.Open, "image/png", 128));
+        Assert.False(Directory.Exists(Path.Combine(_root, "fraktionen", "128")));
+    }
+
+    [Fact]
+    public async Task Gif_stays_original()
+    {
+        var gif = new Opens("GIF89a"u8.ToArray());
+
+        Assert.Null(await Service().GetAsync("fraktionen", "anim.gif", gif.Open, "image/gif", 128));
+        Assert.Equal(0, gif.Count);
+    }
+
+    [Theory]
+    [InlineData("../evil", "a.png")]
+    [InlineData("fraktionen", "../a.png")]
+    [InlineData("fraktionen", "a/b.png")]
+    [InlineData("fraktionen", "a\\b.png")]
+    [InlineData("fraktionen", ".hidden.png")]
+    [InlineData("", "a.png")]
+    public async Task Unsafe_names_never_touch_the_disk(string kind, string file)
+    {
+        var original = new Opens(Image(3000, 2000));
+
+        Assert.Null(await Service().GetAsync(kind, file, original.Open, "image/png", 128));
+        Assert.Equal(0, original.Count);
+        Assert.False(Directory.Exists(_root));
+    }
+
+    [Fact]
+    public async Task Unsupported_width_is_not_created()
+    {
+        var original = new Opens(Image(3000, 2000));
+
+        Assert.Null(await Service().GetAsync("fraktionen", "a.png", original.Open, "image/png", 200));
+        Assert.Equal(0, original.Count);
+    }
+
+    [Fact]
+    public async Task Delete_removes_variants()
+    {
+        var original = new Opens(Image(3000, 2000));
+        var service = Service();
+        var thumb = await service.GetAsync("fraktionen", "del.png", original.Open, "image/png", 128);
+        var medium = await service.GetAsync("fraktionen", "del.png", original.Open, "image/png", 384);
+        var other = await service.GetAsync("fraktionen", "keep.png", original.Open, "image/png", 128);
+
+        service.DeleteVariants("fraktionen", "del.png");
+
+        Assert.False(File.Exists(thumb!.Path));
+        Assert.False(File.Exists(medium!.Path));
+        Assert.True(File.Exists(other!.Path));
+    }
+
+    [Fact]
+    public void Delete_without_variants_is_quiet()
+    {
+        Service().DeleteVariants("fraktionen", "none.png");
+        Service().DeleteVariants("../x", "none.png");
+    }
+
+    [Fact]
+    public async Task Exif_rotation_is_applied()
+    {
+        var rotated = new Opens(WithOrientation(Image(1000, 400, SKEncodedImageFormat.Jpeg), 6));
+
+        var variant = await Service().GetAsync("personen", "rot.jpg", rotated.Open, "image/jpeg", 128);
+
+        Assert.NotNull(variant);
+        using var decoded = SKBitmap.Decode(variant.Path);
+        Assert.Equal(128, decoded.Width);
+        Assert.Equal(320, decoded.Height);
+    }
+
+    private static byte[] WithOrientation(byte[] jpeg, byte orientation)
+    {
+        byte[] exif =
+        [
+            0xFF, 0xE1, 0x00, 0x22,
+            0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+            0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
+            0x00, 0x01,
+            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+        ];
+        return [.. jpeg[..2], .. exif, .. jpeg[2..]];
+    }
+}

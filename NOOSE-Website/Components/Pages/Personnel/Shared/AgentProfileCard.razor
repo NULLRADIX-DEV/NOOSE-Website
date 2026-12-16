@@ -3,7 +3,7 @@
             CaseNumber="@(string.IsNullOrWhiteSpace(Agent.BadgeNumber) ? null : $"Dienstnummer {Agent.BadgeNumber}")"
             Subline="@RealNames.Of(Agent)" Stripe="@Stripe" Actions="Actions">
     <Picture>
-        @if (AgentAvatar.Url(Agent.AvatarFileName) is { } bild)
+        @if (AgentAvatar.MediumUrl(Agent.AvatarFileName) is { } bild)
         {
             <img src="@bild" alt="@($"Profilbild von {Agent.Codename}")" />
         }

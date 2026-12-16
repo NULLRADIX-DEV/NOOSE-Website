@@ -1,3 +1,5 @@
+using NOOSE_Website.Services.Images;
+
 namespace NOOSE_Website.Infrastructure.Storage;
 
 /// <summary>Shared body of a record gallery store: files outside wwwroot, server-assigned names, bare-name reads only.</summary>
@@ -5,10 +7,14 @@ public abstract class RecordPhotoStorageService
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly string _kind;
+    private readonly IImageVariantService _variants;
 
-    protected RecordPhotoStorageService(IWebHostEnvironment env, FileUploadOptions options, string relativeOrRootedPath)
+    protected RecordPhotoStorageService(IWebHostEnvironment env, FileUploadOptions options, string relativeOrRootedPath, string kind, IImageVariantService variants)
     {
         _options = options;
+        _kind = kind;
+        _variants = variants;
         _basePath = Path.IsPathRooted(relativeOrRootedPath)
             ? relativeOrRootedPath
             : Path.Combine(env.ContentRootPath, relativeOrRootedPath);
@@ -40,6 +46,7 @@ public abstract class RecordPhotoStorageService
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(_kind, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

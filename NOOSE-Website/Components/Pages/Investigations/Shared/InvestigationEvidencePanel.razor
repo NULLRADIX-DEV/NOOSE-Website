@@ -34,8 +34,8 @@ else
                                 {
                                     var index = i;
                                     var photo = e.PhotoList[i];
-                                    <img src="@photo.Url" alt="@photo.OriginalName" title="@photo.OriginalName" loading="lazy"
-                                         class="noose-beweisbild" @onclick="@(() => ShowPhotosAsync(e, index))" />
+                                    <img src="@ImageVariants.Url(photo.Url, ImageVariants.Thumb)" alt="@photo.OriginalName" title="@photo.OriginalName" loading="lazy"
+                                         class="noose-beweisbild" @onclick="@(() => ShowPhotosAsync(e, index))" decoding="async" />
                                 }
                             </div>
                         }
@@ -102,8 +102,8 @@ else
                                 var index = i;
                                 var photo = piece.PhotoList[i];
                                 <div class="noose-beweisbild-rahmen">
-                                    <img src="@photo.Url" alt="@photo.OriginalName" title="@photo.OriginalName" class="noose-beweisbild noose-beweisbild-gross"
-                                         @onclick="@(() => ShowPhotosAsync(piece, index))" />
+                                    <img src="@ImageVariants.Url(photo.Url, ImageVariants.Medium)" alt="@photo.OriginalName" title="@photo.OriginalName" class="noose-beweisbild noose-beweisbild-gross"
+                                         @onclick="@(() => ShowPhotosAsync(piece, index))" loading="lazy" decoding="async" />
                                     <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" Class="noose-beweisbild-weg"
                                                    OnClick="@(() => RemovePhotoAsync(photo))" Disabled="_busy" aria-label="@($"{photo.OriginalName} entfernen")" />
                                 </div>

@@ -67,8 +67,8 @@
                             {
                                 <div style="position:relative;">
                                     <div @onclick="@(() => OpenLightboxAsync(photos, photo))" style="cursor:pointer;">
-                                        <MudImage Src="@RecordAvatar.Url(nameof(DrugRoute), photo.Id)" Alt="@(photo.Caption ?? photo.OriginalName)"
-                                                  Height="64" Width="64" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                                        <MudImage Src="@RecordAvatar.ThumbUrl(nameof(DrugRoute), photo.Id)" Alt="@(photo.Caption ?? photo.OriginalName)"
+                                                  Height="64" Width="64" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
                                     </div>
                                     @if (_mayWrite)
                                     {

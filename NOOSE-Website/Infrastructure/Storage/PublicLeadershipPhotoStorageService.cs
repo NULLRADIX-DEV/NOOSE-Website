@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Infrastructure.Storage;
 
@@ -8,10 +9,12 @@ public class PublicLeadershipPhotoStorageService : IPublicLeadershipPhotoStorage
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly IImageVariantService _variants;
 
-    public PublicLeadershipPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options)
+    public PublicLeadershipPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
     {
         _options = options.Value;
+        _variants = variants;
         _basePath = Path.IsPathRooted(_options.LeadershipPath)
             ? _options.LeadershipPath
             : Path.Combine(env.ContentRootPath, _options.LeadershipPath);
@@ -54,6 +57,7 @@ public class PublicLeadershipPhotoStorageService : IPublicLeadershipPhotoStorage
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(ImageKinds.Leadership, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

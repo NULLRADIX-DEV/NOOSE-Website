@@ -71,8 +71,8 @@
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                         @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
                         {
-                            <MudImage Src="@RecordAvatar.Url(nameof(PersonGroup), context.Item.TitleImagePhotoId)" Alt="Titelbild"
-                                      Height="28" Width="28" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                            <MudImage Src="@RecordAvatar.ThumbUrl(nameof(PersonGroup), context.Item.TitleImagePhotoId)" Alt="Titelbild"
+                                      Height="28" Width="28" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
                         }
                         else
                         {
