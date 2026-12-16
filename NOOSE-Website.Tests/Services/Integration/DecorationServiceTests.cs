@@ -41,7 +41,7 @@ public sealed class DecorationServiceTests : IDisposable
         var cache = new MemoryCache(new MemoryCacheOptions());
         _prefs = new NavPreferencesService(_ctx.Factory, cache);
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _bellChannel,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
         _service = new DecorationService(_ctx.Factory, _announcements, notifications, _discord,
             Substitute.For<IWebPushQueue>(), NullLogger<DecorationService>.Instance);
         SeedRoster();

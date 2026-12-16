@@ -92,11 +92,11 @@ public sealed class DashboardLoader(
     IInvestigationService investigations,
     IWarrantService warrants,
     ILogger<DashboardLoader> logger,
-    DbFanOutGate? gate = null)
+    DbFanOutGate gate)
 {
     private const int ChronicleCount = 20;
 
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     private static readonly DashboardSection[] _internalSections =
     [

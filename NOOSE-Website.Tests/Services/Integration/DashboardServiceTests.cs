@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.DrugRoutes;
@@ -36,7 +37,7 @@ public sealed class DashboardServiceTests
         recency.GetAllSettingsAsync(Arg.Any<CancellationToken>())
                .Returns(settings ?? SettingsFor(agingDisabled: true));
 
-        var svc = new DashboardService(ctx.Factory, requests, recency, cache ?? NewCache());
+        var svc = new DashboardService(ctx.Factory, requests, recency, cache ?? NewCache(), DbFanOutGate.Unbounded);
         return (svc, requests, recency);
     }
 

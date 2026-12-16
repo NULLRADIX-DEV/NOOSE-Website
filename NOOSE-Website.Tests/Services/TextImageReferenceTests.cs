@@ -1,3 +1,4 @@
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Services;
@@ -64,7 +65,7 @@ public class TextImageReferenceTests
         using (ctx)
         {
             // ResolveAsync never touches the search service; a picture is resolved, not searched for
-            var mentions = new MentionService(ctx.Factory, null!);
+            var mentions = new MentionService(ctx.Factory, null!, DbFanOutGate.Unbounded);
             var text = $"Siehe {MentionParser.Token(nameof(TextImage), imageId)}";
 
             var blind = await mentions.ResolveAsync(text, isLeadership: false, meId: "agent-1");

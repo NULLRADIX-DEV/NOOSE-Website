@@ -20,11 +20,11 @@ public class SearchService(
     IPartnerVisibilityPolicyService partnerPolicy,
     IOptions<SearchOptions> options,
     ILogger<SearchService> logger,
-    ITestLockService? testLocks = null,
-    DbFanOutGate? gate = null) : ISearchService
+    DbFanOutGate gate,
+    ITestLockService? testLocks = null) : ISearchService
 {
     private readonly SearchOptions _options = options.Value;
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     // catalog order, not registration order: the facet bar, the result list and a saved facet read one sequence
     private readonly IReadOnlyList<ISearchProvider> _providers = providers

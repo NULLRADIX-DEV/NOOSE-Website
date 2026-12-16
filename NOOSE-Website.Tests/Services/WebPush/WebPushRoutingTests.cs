@@ -48,7 +48,7 @@ public sealed class WebPushRoutingTests
     }
 
     private static NotificationService NewService(SqliteTestContext ctx, IWebPushQueue pushes)
-        => new(ctx.Factory, new NotificationBroadcaster(), DiscordOff(), Dm(false), Substitute.For<IDiscordDmQueue>(), pushes);
+        => new(ctx.Factory, new NotificationBroadcaster(), DiscordOff(), Dm(false), Substitute.For<IDiscordDmQueue>(), pushes, DbFanOutGate.Unbounded);
 
     private static void SeedAgent(SqliteTestContext ctx, string id, Action<NavPreferences>? prefs = null,
         AgentStatus status = AgentStatus.Active, string? discordId = null)

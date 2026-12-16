@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Common;
@@ -25,7 +26,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         var search = Substitute.For<ISearchService>();
         search.QuickSearchAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(quickHits ?? new List<QuickHit>());
-        return new MentionService(_world.Ctx.Factory, search);
+        return new MentionService(_world.Ctx.Factory, search, DbFanOutGate.Unbounded);
     }
 
     private const string Missing = "(nicht verfügbar)";
@@ -228,7 +229,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         var search = Substitute.For<ISearchService>();
         search.QuickSearchAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new List<QuickHit> { new("Person", W.FilePerson, "Messer Otto", "FIB-P-2026-0001") });
-        return new MentionService(factory ?? _world.Ctx.Factory, search);
+        return new MentionService(factory ?? _world.Ctx.Factory, search, DbFanOutGate.Unbounded);
     }
 
     private static string Flat(IEnumerable<MentionHit> hits) => string.Join("|", hits.Select(h => $"{h.Type}:{h.Display}{(h.Type == "Agent" ? ":" + h.Sub : "")}"));

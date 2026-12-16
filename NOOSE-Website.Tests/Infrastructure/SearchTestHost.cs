@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Models.Common;
@@ -38,7 +39,7 @@ public static class SearchTestHost
             ctx.Factory,
             partnerPolicy ?? new UnrestrictedPartnerPolicy(),
             Options.Create(settings),
-            NullLogger<SearchService>.Instance);
+            NullLogger<SearchService>.Instance, DbFanOutGate.Unbounded);
     }
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>

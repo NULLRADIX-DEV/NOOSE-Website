@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Common;
@@ -78,7 +79,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
     private static NotificationService NewService(IDbContextFactory<AppDbContext> factory, NotificationBroadcaster broadcaster,
         IDiscordWebhookService discord)
         => new(factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(),
-            Substitute.For<IWebPushQueue>());
+            Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
 
     private static string Id(int n) => $"{n:x8}-0000-0000-0000-000000000000";
 

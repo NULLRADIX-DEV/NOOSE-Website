@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
@@ -57,7 +58,7 @@ public sealed class DashboardLoaderTests
         public DashboardLoader Build()
         {
             var loader = new DashboardLoader(Dashboard, Chronik, Followups, Trends, Authorization,
-                PartnerPolicy, PartnerProfiles, Investigations, Warrants, NullLogger<DashboardLoader>.Instance);
+                PartnerPolicy, PartnerProfiles, Investigations, Warrants, NullLogger<DashboardLoader>.Instance, DbFanOutGate.Unbounded);
             loader.SectionReady += Ready.Enqueue;
             return loader;
         }

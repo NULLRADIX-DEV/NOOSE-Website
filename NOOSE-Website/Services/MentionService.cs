@@ -20,9 +20,9 @@ namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IMentionService" />
 public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchService search,
-    DbFanOutGate? gate = null) : IMentionService
+    DbFanOutGate gate) : IMentionService
 {
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     private const int CandidatesPerGroup = 5;
 

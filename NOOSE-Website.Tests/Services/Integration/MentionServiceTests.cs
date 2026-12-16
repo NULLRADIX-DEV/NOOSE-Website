@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Models.Common;
@@ -21,7 +22,7 @@ public sealed class MentionServiceTests
         // never let the substitute hand back a null list (would NRE inside CandidatesAsync)
         search.QuickSearchAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(quickHits ?? new List<QuickHit>());
-        return (new MentionService(ctx.Factory, search), search);
+        return (new MentionService(ctx.Factory, search, DbFanOutGate.Unbounded), search);
     }
 
     /// <summary>Real-name access implies leadership, so the two flags cannot be varied independently any more —

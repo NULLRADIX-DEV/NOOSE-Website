@@ -16,9 +16,9 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IRequestService requestService,
-    IRecencyService recency, DashboardCache cache, DbFanOutGate? gate = null) : IDashboardService
+    IRecencyService recency, DashboardCache cache, DbFanOutGate gate) : IDashboardService
 {
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     private sealed record SharedMetrics(int People, int Organisations, int Operations, int OpenCases,
         int OpenRequests, int Classified, int StaleRecords);

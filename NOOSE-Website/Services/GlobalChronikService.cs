@@ -22,10 +22,10 @@ using NOOSE_Website.Services.Public;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IGlobalChronikService" />
-public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbFanOutGate? gate = null)
+public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbFanOutGate gate)
     : IGlobalChronikService
 {
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     // one day never renders more than this; a busier day shows its newest events
     private const int SliceCap = 500;

@@ -20,10 +20,10 @@ namespace NOOSE_Website.Services;
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
     IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes,
-    DbFanOutGate? gate = null)
+    DbFanOutGate gate)
     : INotificationService
 {
-    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+    private readonly DbFanOutGate _gate = gate;
 
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
         CancellationToken cancellationToken = default)
