@@ -17,6 +17,9 @@ public sealed class NavFoldState
     /// <summary>Groups that stay in the markup, open or closing.</summary>
     public IEnumerable<string> Rendered => _phases.Keys;
 
+    /// <summary>Counts every state change, for change detection.</summary>
+    public int Version { get; private set; }
+
     public FoldPhase Phase(string group) => _phases.GetValueOrDefault(group, FoldPhase.Closed);
 
     /// <summary>True for a group the user just opened, so it plays its opening fold.</summary>
@@ -27,10 +30,12 @@ public sealed class NavFoldState
     {
         _phases[group] = FoldPhase.Open;
         _animateIn.Remove(group);
+        Version++;
     }
 
     public void Toggle(string group)
     {
+        Version++;
         switch (Phase(group))
         {
             case FoldPhase.Open:
@@ -53,6 +58,7 @@ public sealed class NavFoldState
         }
 
         _phases.Remove(group);
+        Version++;
         return true;
     }
 }

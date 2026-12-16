@@ -36,6 +36,42 @@ public sealed class NavFoldStateTests
     }
 
     [Fact]
+    public void Version_increases_on_open_toggle_and_settle()
+    {
+        var state = new NavFoldState();
+        var seen = state.Version;
+
+        state.Open("Akten");
+        Assert.True(state.Version > seen);
+        seen = state.Version;
+
+        state.Toggle("Akten");
+        Assert.True(state.Version > seen);
+        seen = state.Version;
+
+        state.Open("Akten");
+        Assert.True(state.Version > seen);
+        Assert.Equal(FoldPhase.Open, state.Phase("Akten"));
+        seen = state.Version;
+
+        state.Toggle("Akten");
+        seen = state.Version;
+        Assert.True(state.Settle("Akten"));
+        Assert.True(state.Version > seen);
+    }
+
+    [Fact]
+    public void Version_stays_when_settle_changes_nothing()
+    {
+        var state = OpenWith("Akten");
+        var seen = state.Version;
+
+        Assert.False(state.Settle("Akten"));
+
+        Assert.Equal(seen, state.Version);
+    }
+
+    [Fact]
     public void Toggle_during_closing_reopens()
     {
         var state = OpenWith("Akten");
