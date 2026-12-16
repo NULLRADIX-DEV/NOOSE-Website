@@ -24,6 +24,8 @@ internal static class RecordsChapter
                 Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
                 <em>Verlauf</em> (Kommentare, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
                 die deine Rechte reichen.</p>
+                <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst 50 Einträge, mit
+                <em>Weitere laden</em> folgen die nächsten.</p>
                 <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
                 <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
                 du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.
@@ -401,8 +403,7 @@ internal static class RecordsChapter
                 Was du selbst geschrieben hast, zählt nicht mit - das kennst du ja.</p>
                 <p>Ein Klick auf <em>Im Zeitstrahl ansehen</em> springt in den <strong>Zeitstrahl</strong> der
                 Akte. Dort trägt jeder dieser Einträge ein <em>Neu</em>, und der Knopf <em>Neu</em> ganz vorn
-                in der Filterleiste blendet alles andere aus. Der Zeitstrahl zeigt zuerst 50 Einträge, mit
-                <em>Weitere laden</em> folgen die nächsten.</p>
+                in der Filterleiste blendet alles andere aus.</p>
                 <p>Ein <strong>Besuch</strong> ist nicht jeder Seitenaufruf. Wer die Akte öffnet, einer
                 Verknüpfung folgt und zurückkommt, ist noch beim selben Besuch - die Markierungen bleiben
                 stehen, auch nach dem Neuladen. Erst nach einer halben Stunde Pause beginnt ein neuer.</p>
