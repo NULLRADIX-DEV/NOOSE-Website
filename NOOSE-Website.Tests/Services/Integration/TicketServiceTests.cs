@@ -1693,8 +1693,6 @@ public sealed class TicketServiceTests
         Assert.Equal("Ihr Fahrzeug bleibt vorerst ausgeschrieben.", outside.Text);
     }
 
-    /// <summary>The text is the one field the change protocol never carries; /nachweis is open to every agent,
-    /// while a ticket itself is leadership-only.</summary>
     /// <summary>An internal note reaches the open ticket but leaves every list alone.</summary>
     [Fact]
     public async Task AnInternalNoteSkipsTheLists()
@@ -1729,6 +1727,8 @@ public sealed class TicketServiceTests
         Assert.Contains(id, lists);
     }
 
+    /// <summary>The text is the one field the change protocol never carries; /nachweis is open to every agent,
+    /// while a ticket itself is leadership-only.</summary>
     [Fact]
     public async Task AnEditIsAuditedWithoutTheWording()
     {

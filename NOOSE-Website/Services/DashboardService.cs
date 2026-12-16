@@ -370,10 +370,10 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             p.Id, p.Name, p.CaseNumber, $"/personen/{p.Id}", HazardLevelLogic.From(p.ThreatScore))).ToList();
     }
 
-    // same list the inbox shows
     // fan-out leaves only
     private Task<T> Leaf<T>(Func<Task<T>> query, CancellationToken ct) => _gate.RunAsync(query, ct);
 
+    // same list the inbox shows
     private static async Task<PromotionStanding> StandingAsync(AppDbContext db, string? meId, CancellationToken cancellationToken)
         => PromotionStanding.Of(meId is null
             ? null
