@@ -767,6 +767,42 @@ public sealed class TipServiceTests
         Assert.Empty(lists);
     }
 
+    /// <summary>The tip list shows no read mark, so the desk's first look leaves it alone.</summary>
+    [Fact]
+    public async Task Marking_a_tip_read_skips_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.MarkAgentReadAsync(id, Agent());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A rewritten citizen line changes only its text, which no list column shows.</summary>
+    [Fact]
+    public async Task A_citizen_line_edit_skips_the_lists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await TipIdAsync(host, await SubmitAsync(host));
+        await host.Service.AskCitizenAsync(id, "Nennen Sie das Kennzeichen.", Leader());
+        var message = Assert.Single(await host.Service.GetMessagesAsync(id, TipMessageAudience.Buerger, Leader()));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.EditMessageAsync(message.Id, "Nennen Sie bitte das Kennzeichen.", Leader());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
     /// <summary>A line to the citizen moves the awaiting flag, so the lists reload.</summary>
     [Fact]
     public async Task A_citizen_line_reloads_the_lists()

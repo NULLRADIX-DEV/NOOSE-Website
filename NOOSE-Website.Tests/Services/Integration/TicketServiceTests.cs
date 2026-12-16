@@ -1712,6 +1712,45 @@ public sealed class TicketServiceTests
         Assert.Empty(lists);
     }
 
+    /// <summary>The desk list reads no participants, so adding or removing one leaves it alone.</summary>
+    [Fact]
+    public async Task ParticipantChangesSkipTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.AddParticipantAsync(id, "junior", Leader());
+        var participant = Assert.Single(await host.Service.GetParticipantsAsync(id, Leader()));
+        await host.Service.RemoveParticipantAsync(participant.Id, Leader());
+
+        Assert.Equal([id, id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A rewritten citizen line changes only its text, which no list column shows.</summary>
+    [Fact]
+    public async Task ACitizenLineEditSkipsTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.ReplyToCitizenAsync(id, "Ihr Fahrzeug bleibt ausgeschrieben.", Leader());
+        var message = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader()))
+            .Single(m => !m.FromCitizen);
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.EditMessageAsync(message.Id, "Ihr Fahrzeug bleibt vorerst ausgeschrieben.", Leader());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
     /// <summary>A status change moves the row between tabs, so the lists reload.</summary>
     [Fact]
     public async Task AStatusChangeReloadsTheLists()
