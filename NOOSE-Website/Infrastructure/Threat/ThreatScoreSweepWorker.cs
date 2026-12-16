@@ -10,9 +10,12 @@ namespace NOOSE_Website.Infrastructure.Threat;
 /// then waits for the full sweep, so the two never run side by side. The live queue worker can still hit the same
 /// person at the same time, as it always could.
 /// </remarks>
-public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, ILogger<ThreatScoreSweepWorker> logger)
+public sealed class ThreatScoreSweepWorker(
+    IServiceScopeFactory scopeFactory, ILogger<ThreatScoreSweepWorker> logger, TimeProvider? timeProvider = null)
     : BackgroundService
 {
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
     private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -20,7 +23,7 @@ public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, IL
         try
         {
             await CatchUpAsync(stoppingToken);
-            await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(60), _time, stoppingToken);
         }
         catch (OperationCanceledException)
         {
@@ -33,7 +36,7 @@ public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, IL
             return;
         }
 
-        using var timer = new PeriodicTimer(Interval);
+        using var timer = new PeriodicTimer(Interval, _time);
         do
         {
             try

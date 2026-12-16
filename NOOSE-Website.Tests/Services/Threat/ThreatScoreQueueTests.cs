@@ -259,6 +259,72 @@ public sealed class ThreatScoreQueueTests
     }
 
     [Fact]
+    public async Task Sweep_worker_logs_a_warning_not_an_error_when_the_sweep_fails_while_stopping()
+    {
+        using var stopping = new CancellationTokenSource();
+        var calls = 0;
+        var scopes = Substitute.For<IServiceScopeFactory>();
+        scopes.CreateScope().Returns(_ =>
+        {
+            // the first scope belongs to the catch-up, the second to the sweep
+            if (++calls == 1)
+            {
+                throw new InvalidOperationException("catch-up");
+            }
+            stopping.Cancel();
+            throw new ObjectDisposedException("services");
+        });
+        var logger = new LevelLogger();
+        var worker = new ThreatScoreSweepWorker(scopes, logger, new ImmediateTimeProvider());
+
+        await worker.StartAsync(stopping.Token);
+        await worker.ExecuteTask!.WaitAsync(Wait);
+
+        Assert.True(worker.ExecuteTask.IsCompletedSuccessfully);
+        Assert.DoesNotContain(LogLevel.Error, logger.Levels);
+        Assert.Contains(LogLevel.Warning, logger.Levels);
+    }
+
+    private sealed class LevelLogger : ILogger<ThreatScoreSweepWorker>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            lock (Levels)
+            {
+                Levels.Add(logLevel);
+            }
+        }
+    }
+
+    /// <summary>Every timer fires at once, so the 60 s start-up delay and the first interval tick take no time.</summary>
+    private sealed class ImmediateTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            callback(state);
+            return new NoTimer();
+        }
+
+        private sealed class NoTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
     public async Task Calculation_reports_the_person_once()
     {
         using var ctx = new SqliteTestContext();
