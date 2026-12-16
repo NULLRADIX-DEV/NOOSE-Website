@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -10,9 +11,9 @@ public sealed class QueryCounter : DbCommandInterceptor
 {
     private int _commands;
     private long _rowsRead;
-    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _texts = new();
+    private readonly ConcurrentQueue<string> _texts = new();
 
-    public int Commands => Volatile.Read(ref _commands);
+    public int Commands => Interlocked.CompareExchange(ref _commands, 0, 0);
 
     public long RowsRead => Interlocked.Read(ref _rowsRead);
 
