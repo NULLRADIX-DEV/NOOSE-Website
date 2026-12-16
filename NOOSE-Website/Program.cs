@@ -205,6 +205,9 @@ else
 // ---- Services ----
 builder.Services.AddScoped<IAgentManagementService, AgentManagementService>();
 builder.Services.AddScoped<IAccessLogService, AccessLogService>();
+builder.Services.AddSingleton(new RecordOpenOptions());
+builder.Services.AddScoped<IRecordOpenService, RecordOpenService>();
+builder.Services.AddScoped<IRecordHeaderService, RecordHeaderService>();
 builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
     ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
@@ -376,6 +379,11 @@ builder.Services.AddSingleton<ThreatScoreRecalculationGate>();
 builder.Services.AddScoped<IThreatScoreService, ThreatScoreService>();
 builder.Services.AddScoped<IThreatTrendService, ThreatTrendService>();
 builder.Services.AddHostedService<ThreatScoreSweepWorker>();
+builder.Services.AddSingleton<ThreatScoreQueue>();
+builder.Services.AddSingleton<IThreatScoreQueue>(sp =>
+    sp.GetRequiredService<ThreatScoreQueue>());
+builder.Services.AddSingleton<PersonScoreBroadcaster>();
+builder.Services.AddHostedService<ThreatScoreWorker>();
 builder.Services.AddScoped<IFactionThreatBoardService, FactionThreatBoardService>();
 builder.Services.AddHostedService<FactionThreatBoardWorker>();
 builder.Services.AddScoped<IGamificationService, GamificationService>();

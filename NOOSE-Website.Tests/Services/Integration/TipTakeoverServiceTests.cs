@@ -10,6 +10,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -64,7 +65,7 @@ public sealed class TipTakeoverServiceTests
             new PublicTemplateService(factory), Substitute.For<IDiscordWebhookService>(), new TipsBroadcaster());
 
         var people = new PersonService(factory, Substitute.For<IFileStorageService>(), suggestion, caseNumbers,
-            threat, notifications, wanted, Substitute.For<IRecencyService>());
+            threat, notifications, wanted, Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat));
         var cases = new CaseService(factory, caseNumbers, suggestion, notifications, Substitute.For<IRecencyService>());
         var observations = new ObservationService(factory, threat, notifications);
         var links = new LinkService(factory, threat);

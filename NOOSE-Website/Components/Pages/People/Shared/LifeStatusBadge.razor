@@ -1,6 +1,6 @@
 @* Coloured life-status indicator, with respawn countdown during the dead window. *@
 @{
-    var now = DateTime.UtcNow;
+    var now = Now ?? DateTime.UtcNow;
     var effective = LifeStatusLogic.Effective(Status, DeadUntil, now);
     var inWindow = LifeStatusLogic.IsDeadWindow(Status, DeadUntil, now);
     var minutes = LifeStatusLogic.RemainingMinutes(DeadUntil, now);
@@ -22,6 +22,9 @@
 @code {
     [Parameter, EditorRequired] public LifeStatus Status { get; set; }
     [Parameter] public DateTime? DeadUntil { get; set; }
+
+    /// <summary>Tick time from <see cref="DeathCountdown"/>; unset in lists.</summary>
+    [Parameter] public DateTime? Now { get; set; }
 
     private static Color Colour(LifeStatus s) => s switch
     {

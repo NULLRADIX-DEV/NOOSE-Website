@@ -1,6 +1,6 @@
 @* Faction record head: banner, name, markers, lead and freshness. *@
 <RecordHead Kind="Fraktionsakte" Title="@Faction.Name" CaseNumber="@Faction.CaseNumber" Subline="@Faction.Kind"
-            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -42,7 +42,7 @@
         }
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         <RecordFact Label="Aktualität" Icon="@Icons.Material.Filled.Update">
             @* state factions ageless *@
             <FactionRecencyPanel Faction="Faction" ForcedFresh="@(Faction.IsStateFaction || Faction.AgingDisabled)"
@@ -52,7 +52,7 @@
                            Color="Color.Info" Size="Size.Small" Label="Veralterung deaktiviert" />
             </AuthorizeView>
         </RecordFact>
-        @if (Faction.EstimatedMemberCount is > 0)
+        @if (Settled && Faction.EstimatedMemberCount is > 0)
         {
             <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
                 <span>@MemberCount von @Faction.EstimatedMemberCount Mitgliedern erfasst</span>
@@ -65,10 +65,18 @@
 @code {
     [Parameter, EditorRequired] public Faction Faction { get; set; } = default!;
     [Parameter] public int MemberCount { get; set; }
+    [Parameter] public int RankCount { get; set; }
+    [Parameter] public int StockCount { get; set; }
+
+    /// <summary>False while counts of the later parts are still loading.</summary>
+    [Parameter] public bool Settled { get; set; } = true;
 
     [Parameter] public string? TitleImagePhotoId { get; set; }
 
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
@@ -124,10 +132,12 @@
         return $"background:{colour};";
     }
 
-    private IReadOnlyList<(int Value, string Label)> Metrics() =>
+    private IReadOnlyList<string> PendingMetrics() => Settled ? [] : ["Mitglieder", "Ränge", "Bestände"];
+
+    private IReadOnlyList<(int Value, string Label)> Metrics() => !Settled ? [] :
     [
         (MemberCount, "Mitglieder"),
-        (Faction.Ranks.Count, "Ränge"),
-        (Faction.WeaponStock.Count + Faction.Inventory.Count, "Bestände"),
+        (RankCount, "Ränge"),
+        (StockCount, "Bestände"),
     ];
 }

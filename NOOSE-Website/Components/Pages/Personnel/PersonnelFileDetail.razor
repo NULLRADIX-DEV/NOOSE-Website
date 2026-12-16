@@ -4,12 +4,13 @@
 @inject INavPreferencesService NavPrefs
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <PageTitle>@(_agent?.Codename ?? "Personalakte") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_agent is null)
 {
@@ -246,6 +247,8 @@ else
     private ClaimsPrincipal _user = default!;
     private Guid _reloadKey = Guid.NewGuid();
     private string? _loadedId;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
 
     // leadership and the read-only supervision; the sheet hides its counter-intelligence part from the latter
     private bool _maySupervise;
@@ -285,19 +288,46 @@ else
         _mayAdministration = _administrationFull || NOOSE_Website.Services.Administration.TransferRules.MayRequest(_user, AgentId);
     }
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     // Component is reused across /personal/{A}→{B}; react to AgentId change since OnInitialized won't rerun
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == AgentId)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == AgentId)
         {
             return;
         }
         _loadedId = AgentId;
         _load = true;
         _agent = null;
+        _onboardingDone = 0;
+        _onboardingTotal = 0;
         BuildSections();
-        _agent = await AgentService.FindAsync(AgentId);
-        await LoadOnboardingAsync();
+        var id = AgentId;
+        var run = _run = _phases.Begin();
+        // pill in head
+        var onboarding = _mayStaffing ? OnboardingAsync(id, run) : null;
+        Agent? agent;
+        try
+        {
+            agent = await AgentService.FindAsync(id, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        // active internals only
+        var progress = onboarding is not null && agent is not null && AgentSelection.IsSelectable(agent)
+            ? await onboarding
+            : (Done: 0, Total: 0);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _agent = agent;
+        _onboardingDone = progress.Done;
+        _onboardingTotal = progress.Total;
         _load = false;
     }
 
@@ -307,34 +337,27 @@ else
     /// from a fresh account here - both answer "0 of 6" - because the preferences service returns defaults
     /// rather than throwing.
     /// </remarks>
-    private async Task LoadOnboardingAsync()
+    private async Task<(int Done, int Total)> OnboardingAsync(string agentId, CancellationToken cancellationToken)
     {
-        _onboardingDone = 0;
-        _onboardingTotal = 0;
-        // internal, active accounts only: a partner or a departed account has no first steps to take
-        if (!_mayStaffing || _agent is null || !AgentSelection.IsSelectable(_agent))
-        {
-            return;
-        }
         try
         {
-            var prefs = await NavPrefs.GetAsync(_agent.Id);
-            _onboardingDone = Onboarding.DoneCount(prefs);
-            _onboardingTotal = Onboarding.TotalCount(prefs);
+            var prefs = await NavPrefs.GetAsync(agentId, cancellationToken);
+            return (Onboarding.DoneCount(prefs), Onboarding.TotalCount(prefs));
         }
         catch
         {
             /* best effort */
         }
+        return (0, 0);
     }
 
     private async Task TargetDecisionAsync()
     {
         // Approved promotion changes rank; reload agent + history
-        _agent = await AgentService.FindAsync(AgentId);
-        _reloadKey = Guid.NewGuid();
-        StateHasChanged();
+        await ReloadAsync();
     }
+
+    public void Dispose() => _phases.Dispose();
 
     // Self, applicants, the already-terminated and the read-only supervision are excluded
     private bool _mayTerminate => _mayPersonnelWrite
@@ -466,10 +489,13 @@ else
         }
     }
 
-    private async Task ReloadAsync()
+    private Task ReloadAsync()
     {
-        _agent = await AgentService.FindAsync(AgentId);
-        _reloadKey = Guid.NewGuid();
-        StateHasChanged();
+        var id = AgentId;
+        return _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => AgentService.FindAsync(id, c), agent =>
+        {
+            _agent = agent;
+            _reloadKey = Guid.NewGuid();
+        }));
     }
 }

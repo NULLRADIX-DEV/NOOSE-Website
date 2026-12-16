@@ -1050,6 +1050,10 @@ public static class ChangelogContent
                 + "eigenen Server, die Seite baut sich dadurch schneller auf.", "Bedienung"),
             Besser("3.2.11-server-schneller", "Die Seite startet nach einem Update schneller und antwortet nach "
                 + "Ruhephasen zügiger.", "Bedienung"),
+            Besser("3.2.12-akten-schneller", "Akten öffnen sich deutlich schneller: Kopf und Leiste stehen sofort, "
+                + "der Rest lädt nebenher.", "Akten"),
+            Besser("3.2.13-gefaehrdung-nebenher", "Das Speichern einer Person wartet nicht mehr auf die "
+                + "Neuberechnung der Gefährdung, der Wert erscheint danach von selbst.", "Akten"),
         ]),
     ];
 }

@@ -64,6 +64,26 @@ public static class RecordVisits
             && (entry.RecordedAt ?? entry.Timestamp) > since
             && (string.IsNullOrEmpty(viewerId) || entry.ActorId != viewerId);
 
+    /// <summary>What is new since the last visit, loaded with the head; null if none.</summary>
+    public static async Task<IReadOnlyList<TimelineEntry>?> PreloadNewAsync(
+        ITimelineService timeline, string entityType, string entityId, System.Security.Claims.ClaimsPrincipal user,
+        DateTime? since, CancellationToken cancellationToken)
+    {
+        if (since is not { } sinceUtc)
+        {
+            return null;
+        }
+        try
+        {
+            return await timeline.GetNewSinceAsync(entityType, entityId, user, sinceUtc, cancellationToken);
+        }
+        catch
+        {
+            /* best effort */
+            return null;
+        }
+    }
+
     /// <summary>What is new, heaviest first, as one German phrase; empty when nothing is.</summary>
     public static string Summarise(IEnumerable<TimelineEntry> fresh)
     {

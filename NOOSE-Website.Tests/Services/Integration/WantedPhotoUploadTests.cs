@@ -11,6 +11,7 @@ using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -63,8 +64,10 @@ public sealed class WantedPhotoUploadTests
         var wanted = new PublicWantedService(factory, modules, caseNumbers, peopleFiles, publicFiles,
             Substitute.For<INotificationService>(), new TipPriorityService(factory),
             Substitute.For<IDiscordWebhookService>(), Substitute.For<IPressReleaseService>(), cache);
+        var threat = Substitute.For<IThreatScoreService>();
         var people = new PersonService(factory, peopleFiles, Substitute.For<IProfileSuggestionService>(), caseNumbers,
-            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), wanted, Substitute.For<IRecencyService>());
+            threat, Substitute.For<INotificationService>(), wanted, Substitute.For<IRecencyService>(),
+            new InlineThreatScoreQueue(threat));
         return new Host(wanted, new WantedPhotoUploadService(wanted, people), peopleFiles, publicFiles);
     }
 

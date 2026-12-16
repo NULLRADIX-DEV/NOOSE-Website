@@ -11,6 +11,7 @@ using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.DrugRoutes;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
@@ -204,6 +205,77 @@ public class DrugRouteService(
         await PartnerTrimChildrenAsync(db, [route], scope, cancellationToken);
         return route;
     }
+
+    public async Task<DrugRoute?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        var route = await HeadProjection(db.DrugRoutes.Where(r => r.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        if (route is null)
+        {
+            return null;
+        }
+        // hidden faction unnamed
+        if (route.FactionId is { } fid && !await Visibility.IsRecordVisibleAsync(db, nameof(Faction), fid, scope, cancellationToken))
+        {
+            route.Faction = null;
+        }
+        await PartnerTrimChildrenAsync(db, [route], scope, cancellationToken);
+        return route;
+    }
+
+    /// <summary>Head columns, faction name and photos of a drug route; no long text.</summary>
+    public static IQueryable<DrugRoute> HeadProjection(IQueryable<DrugRoute> routes) => routes.AsNoTracking()
+        .Select(r => new DrugRoute
+        {
+            Id = r.Id,
+            CaseNumber = r.CaseNumber,
+            Designation = r.Designation,
+            Substance = r.Substance,
+            FactionId = r.FactionId,
+            Faction = r.Faction == null ? null : new Faction { Id = r.Faction.Id, Name = r.Faction.Name },
+            Classification = r.Classification,
+            IsClassified = r.IsClassified,
+            IsTRUClassified = r.IsTRUClassified,
+            IsHRBClassified = r.IsHRBClassified,
+            AgingDisabled = r.AgingDisabled,
+            CreatedAt = r.CreatedAt,
+            CreatedById = r.CreatedById,
+            ModifiedAt = r.ModifiedAt,
+            ModifiedById = r.ModifiedById,
+            IsDeleted = r.IsDeleted,
+            DeletedAt = r.DeletedAt,
+            DeletedById = r.DeletedById,
+            IsArchived = r.IsArchived,
+            ArchivedAt = r.ArchivedAt,
+            ArchivedById = r.ArchivedById,
+            ArchiveReason = r.ArchiveReason,
+            Photos = r.Photos.Select(p => new DrugRoutePhoto
+            {
+                Id = p.Id, DrugRouteId = p.DrugRouteId, StationId = p.StationId, Caption = p.Caption,
+                FileNameSaved = p.FileNameSaved, OriginalName = p.OriginalName, ContentType = p.ContentType,
+                SizeBytes = p.SizeBytes, IsTitleImage = p.IsTitleImage, CreatedAt = p.CreatedAt, CreatedById = p.CreatedById,
+                ModifiedAt = p.ModifiedAt, ModifiedById = p.ModifiedById, IsDeleted = p.IsDeleted, DeletedAt = p.DeletedAt,
+                DeletedById = p.DeletedById,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<DrugRouteBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.DrugRoutes.Where(r => r.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Description, findings and remarks of a drug route.</summary>
+    public static IQueryable<DrugRouteBody> BodyProjection(IQueryable<DrugRoute> routes) => routes.AsNoTracking()
+        .Select(r => new DrugRouteBody(r.Description, r.Findings, r.Remarks));
 
     public async Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -467,6 +539,10 @@ public class DrugRouteService(
     public async Task<List<DrugRouteStation>> GetStationsAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, scope, cancellationToken))
+        {
+            return [];
+        }
         var stations = await db.DrugRouteStations
             .Where(s => s.DrugRouteId == routeId)
             .OrderBy(s => s.SortOrder).ThenBy(s => s.CreatedAt)
@@ -588,6 +664,10 @@ public class DrugRouteService(
     public async Task<List<DrugRoutePerson>> GetPeopleAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, scope, cancellationToken))
+        {
+            return [];
+        }
         var people = await db.DrugRoutePeople
             .Where(p => p.DrugRouteId == routeId)
             .Include(p => p.Person)

@@ -1,16 +1,17 @@
 @page "/dienstverordnung/absatz/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @inject IRegulationService RegulationService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@(_detail is null ? "Dienstverordnung" : _detail.Row.Heading) · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_detail is null)
 {
@@ -180,6 +181,8 @@ else
     private RegulationParagraphView? _detail;
     private string? _loadedId;
     private int? _loadedVersion;
+    private readonly RecordOpeningGate _opening = new();
+    private RecordPhases _phases = default!;
     // quota panel reloads with every load of the page
     private int _revision;
 
@@ -198,39 +201,112 @@ else
         ? "/dienstverordnung?tab=aufgehoben"
         : _detail is { } d ? $"/dienstverordnung?tab=vorschriften&absatz={d.Row.Id}" : "/dienstverordnung";
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     // the page is reused across ids and versions, so loading follows the parameters
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id && _loadedVersion == Version)
+        // circuit only
+        if (!RendererInfo.IsInteractive || (_loadedId == Id && _loadedVersion == Version))
         {
             return;
         }
-        var firstOfId = _loadedId != Id;
+        var idChanged = _loadedId != Id;
         _loadedId = Id;
         _loadedVersion = Version;
         _load = true;
-        await LoadAsync();
-        if (firstOfId && _detail is not null)
+        if (_opening.NeedsOpen(idChanged))
         {
-            try
+            _detail = null;
+            await FirstLoadAsync();
+        }
+        else if (_opening.ShouldLoad())
+        {
+            await LoadAsync();
+        }
+        // open picks version
+    }
+
+    // logs the view
+    private async Task FirstLoadAsync()
+    {
+        var id = Id;
+        var version = Version;
+        var run = _phases.Begin();
+        _opening.StartOpen();
+        RecordOpenResult<RegulationParagraphView> opened;
+        var ran = false;
+        try
+        {
+            // unknown, invisible: no row
+            if (version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run))
             {
-                await AccessLog.LogViewAsync(nameof(RegulationParagraph), Id);
+                opened = new RecordOpenResult<RegulationParagraphView>(null, null);
             }
-            catch
+            else
             {
-                /* best effort */
+                ran = true;
+                opened = await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
+                    c => RegulationService.GetParagraphAsync(id, version, _user, c), run);
             }
         }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        catch when (!run.IsCancellationRequested)
+        {
+            _opening.Finished(run);
+            throw;
+        }
+        if (!_opening.Finished(run))
+        {
+            return;
+        }
+        // no row: reopen
+        var wrote = ran && opened.Head is not null;
+        if (wrote)
+        {
+            _opening.MarkOpened();
+        }
+        if (Version != version)
+        {
+            await (wrote ? LoadAsync() : FirstLoadAsync());
+            return;
+        }
+        Apply(opened.Head);
     }
 
     private async Task LoadAsync()
     {
-        _detail = await RegulationService.GetParagraphAsync(Id, Version, _user);
+        var run = _phases.Begin();
+        // supersedes open
+        _opening.Supersede();
+        RegulationParagraphView? detail;
+        try
+        {
+            detail = await RegulationService.GetParagraphAsync(Id, Version, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (!run.IsCancellationRequested)
+        {
+            Apply(detail);
+        }
+    }
+
+    private void Apply(RegulationParagraphView? detail)
+    {
+        _detail = detail;
         _revision++;
         _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task AcknowledgeAsync()
     {
@@ -239,9 +315,11 @@ else
             return;
         }
         _acknowledging = true;
+        var id = Id;
+        var open = _opening.Generation;
         try
         {
-            await RegulationService.AcknowledgeAsync(Id, _detail.ShownVersion, _user);
+            await RegulationService.AcknowledgeAsync(id, _detail.ShownVersion, _user);
             Snackbar.Add("Zur Kenntnis genommen.", Severity.Success);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
@@ -253,6 +331,11 @@ else
             _acknowledging = false;
         }
         // also after a refusal: a newer version may be what the refusal is about
+        // newer open wins
+        if (Id != id || !_opening.IsCurrent(open))
+        {
+            return;
+        }
         await LoadAsync();
     }
 
@@ -266,10 +349,17 @@ else
         {
             return;
         }
+        var id = Id;
+        var open = _opening.Generation;
         try
         {
-            await RegulationService.RepealParagraphAsync(Id, reason, _user);
+            await RegulationService.RepealParagraphAsync(id, reason, _user);
             Snackbar.Add("Absatz aufgehoben.", Severity.Success);
+            // reload would cancel
+            if (Id != id || !_opening.IsCurrent(open))
+            {
+                return;
+            }
             await LoadAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)

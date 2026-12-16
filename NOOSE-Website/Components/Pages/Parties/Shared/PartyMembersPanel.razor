@@ -55,10 +55,29 @@
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Members the page already loaded; without them the panel loads its own.</summary>
+    [Parameter] public IReadOnlyList<PartyMember>? Preloaded { get; set; }
+
     private bool _load = true;
     private List<PartyMember> _members = new();
+    private IReadOnlyList<PartyMember>? _adopted;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _members = await PreloadedList.OrLoadAsync(Preloaded, () => PartyService.GetMembersAsync(PartyId, ViewerScope.From(User)));
+        _adopted = Preloaded;
+        _load = false;
+    }
+
+    protected override void OnParametersSet()
+    {
+        // fresh page copy
+        if (Preloaded is not null && !ReferenceEquals(Preloaded, _adopted))
+        {
+            _members = Preloaded.ToList();
+            _adopted = Preloaded;
+        }
+    }
 
     private async Task LoadAsync()
     {

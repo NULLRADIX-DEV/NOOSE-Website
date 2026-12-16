@@ -138,6 +138,33 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Equal("/first", second.StartRoute);
     }
 
+    [Fact]
+    public async Task Cache_key_ignores_id_case()
+    {
+        SeedAgent("a1", new NavPreferences { StartRoute = "/first" });
+        var svc = NewService();
+        await svc.GetAsync("A1");
+
+        // canonical id write
+        await svc.ToggleFavoriteAsync("a1", PageFav("people", "Personen", "/personen"));
+
+        Assert.Single((await svc.GetAsync("A1")).Favorites);
+    }
+
+    [Fact]
+    public void Writer_stripe_ignores_id_case()
+    {
+        var writerFor = typeof(NavPreferencesService).GetMethod("WriterFor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+
+        // case-insensitive lock
+        for (var i = 0; i < 200; i++)
+        {
+            var id = $"agent-{i}-x";
+            Assert.Same(writerFor.Invoke(null, [id]), writerFor.Invoke(null, [id.ToUpperInvariant()]));
+        }
+    }
+
     // ---------------------------------------------------------------- ToggleFavoriteAsync
 
     [Fact]

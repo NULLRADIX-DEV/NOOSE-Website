@@ -10,9 +10,11 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Infrastructure.Threat;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Public;
 
@@ -22,7 +24,7 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted, IRecencyService recency) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -154,6 +156,10 @@ public class PersonService(
     public async Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
         var person = await db.People
             .Include(p => p.Aliases)
             .Include(p => p.PhoneNumbers)
@@ -164,7 +170,7 @@ public class PersonService(
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
-        if (person is null || !await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        if (person is null)
         {
             return null;
         }
@@ -174,6 +180,111 @@ public class PersonService(
                 person.ThreatDetailJson, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken));
         }
         return person;
+    }
+
+    public async Task<Person?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and light child lists of a person; no long text, no threat JSON.</summary>
+    public static IQueryable<Person> HeadProjection(IQueryable<Person> people) => people.AsNoTracking()
+        .Select(p => new Person
+        {
+            Id = p.Id,
+            CaseNumber = p.CaseNumber,
+            Name = p.Name,
+            LifeStatus = p.LifeStatus,
+            DeadUntil = p.DeadUntil,
+            Classification = p.Classification,
+            IsClassified = p.IsClassified,
+            IsTRUClassified = p.IsTRUClassified,
+            IsHRBClassified = p.IsHRBClassified,
+            IsWanted = p.IsWanted,
+            WantedReason = p.WantedReason,
+            AgingDisabled = p.AgingDisabled,
+            ThreatScore = p.ThreatScore,
+            ThreatConfidence = p.ThreatConfidence,
+            ScoreCalculatedAt = p.ScoreCalculatedAt,
+            KeeperId = p.KeeperId,
+            DeputyId = p.DeputyId,
+            CreatedAt = p.CreatedAt,
+            CreatedById = p.CreatedById,
+            ModifiedAt = p.ModifiedAt,
+            ModifiedById = p.ModifiedById,
+            IsDeleted = p.IsDeleted,
+            DeletedAt = p.DeletedAt,
+            DeletedById = p.DeletedById,
+            IsArchived = p.IsArchived,
+            ArchivedAt = p.ArchivedAt,
+            ArchivedById = p.ArchivedById,
+            ArchiveReason = p.ArchiveReason,
+            Aliases = p.Aliases.Select(a => new PersonAlias { Id = a.Id, PersonId = a.PersonId, AliasName = a.AliasName }).ToList(),
+            PhoneNumbers = p.PhoneNumbers.Select(t => new PersonPhone { Id = t.Id, PersonId = t.PersonId, Number = t.Number, Designation = t.Designation }).ToList(),
+            Photos = p.Photos.Select(f => new PersonPhoto
+            {
+                Id = f.Id, PersonId = f.PersonId, FileNameSaved = f.FileNameSaved, OriginalName = f.OriginalName,
+                ContentType = f.ContentType, SizeBytes = f.SizeBytes, CreatedAt = f.CreatedAt, CreatedById = f.CreatedById,
+                ModifiedAt = f.ModifiedAt, ModifiedById = f.ModifiedById, IsDeleted = f.IsDeleted, DeletedAt = f.DeletedAt,
+                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<PersonProfile?> GetProfileAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await ProfileProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Long text and child lists of a person in one split query.</summary>
+    public static IQueryable<PersonProfile> ProfileProjection(IQueryable<Person> people) => people.AsNoTracking()
+        .Select(p => new PersonProfile(
+            p.Description,
+            p.Vehicles.AsQueryable().Select(VehicleSelect).ToList(),
+            p.Weapons.AsQueryable().Select(WeaponSelect).ToList(),
+            p.Locations.AsQueryable().Select(LocationSelect).ToList()))
+        .AsSplitQuery();
+
+    // public for test
+    public static readonly Expression<Func<PersonVehicle, PersonVehicle>> VehicleSelect =
+        v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate };
+    public static readonly Expression<Func<PersonWeapon, PersonWeapon>> WeaponSelect =
+        w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text };
+    public static readonly Expression<Func<PersonLocation, PersonLocation>> LocationSelect =
+        l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note };
+
+    public async Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        var json = await db.People.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => p.ThreatDetailJson).FirstOrDefaultAsync(cancellationToken);
+        return scope.PartnerAgency is { } agency
+            ? ThreatDetailRedaction.WithoutContent(json, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken))
+            : json;
+    }
+
+    public async Task<PersonScore?> GetScoreAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await db.People.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new PersonScore(p.ThreatScore, p.ThreatConfidence)).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<List<Person>> GetTrashAsync(CancellationToken cancellationToken = default)
@@ -368,7 +479,7 @@ public class PersonService(
 
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
-        await threat.NewCalculatePersonScoreAsync(id, cancellationToken);
+        scoreQueue.Enqueue(id);
         await MentionNotify.DeltaAsync(notifications, oldMentions, person.Description, "einer Personenakte",
             nameof(Person), id, actor, cancellationToken);
 

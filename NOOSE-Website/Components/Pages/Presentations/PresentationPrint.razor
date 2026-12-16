@@ -7,7 +7,7 @@
 @inject PresentationScript Script
 @inject IJSRuntime JS
 
-<PageTitle>@(_view is null ? "Druckansicht" : _view.Presentation.Title) · FIB</PageTitle>
+<PageTitle>@(_loading || _view is null ? "Druckansicht" : _view.Presentation.Title) · FIB</PageTitle>
 
 @if (_loading)
 {
@@ -60,6 +60,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         _printedBy = user.GetCodename();
         _view = await Presentations.GetAsync(Id, user);
@@ -72,7 +77,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_printStarted || _view is null || GoogleSlides == 0)
+        if (_printStarted || _loading || _view is null || GoogleSlides == 0)
         {
             return;
         }

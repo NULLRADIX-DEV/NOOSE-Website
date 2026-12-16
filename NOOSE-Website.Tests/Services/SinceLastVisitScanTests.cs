@@ -19,9 +19,17 @@ public sealed class SinceLastVisitScanTests
             // without a logged view there is no previous visit to measure against
             .Where(f => f.Text.Contains("Slug=\"historie\"", StringComparison.Ordinal)
                 && f.Text.Contains("<TimelinePanel", StringComparison.Ordinal)
-                && f.Text.Contains("AccessLog.LogViewAsync(", StringComparison.Ordinal))
+                && LogsItsViews(f.Text))
             .ToList();
     }
+
+    private static bool LogsItsViews(string text)
+        => text.Contains("AccessLog.LogViewAsync(", StringComparison.Ordinal)
+            || text.Contains("OpenService.OpenAsync(", StringComparison.Ordinal);
+
+    private static bool ReadsThePreviousVisit(string text)
+        => text.Contains("_since = await AccessLog.PreviousVisitAsync(", StringComparison.Ordinal)
+            || Regex.IsMatch(text, @"_since = \w+\.PreviousVisit;");
 
     private static string Attribute(string tag, string name)
         => Regex.Match(tag, $"{name}=\"([^\"]+)\"").Groups[1].Value;
@@ -45,9 +53,9 @@ public sealed class SinceLastVisitScanTests
     public void Every_record_reads_the_previous_visit_and_forgets_it_on_the_next_record()
     {
         var offenders = RecordsWithATimelineSection()
-            .Where(r => !r.Text.Contains("_since = await AccessLog.PreviousVisitAsync(", StringComparison.Ordinal)
+            .Where(r => !ReadsThePreviousVisit(r.Text)
                 // the page is reused across ids; a missing reset would carry A's visit onto B
-                || !Regex.IsMatch(r.Text, @"_since = null;\s*await LoadAsync\(\);"))
+                || !Regex.IsMatch(r.Text, @"_since = null;\s*(?:_sinceEntries = null;\s*)?await LoadAsync\(\);"))
             .Select(r => r.Name)
             .ToArray();
 

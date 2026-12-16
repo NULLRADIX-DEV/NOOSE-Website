@@ -5,6 +5,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Operations;
 
@@ -27,6 +28,12 @@ public interface IOperationService
     Task<IReadOnlyList<OperationListRow>> GetExportAsync(OperationListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The record head without long text; null if hidden.</summary>
+    Task<Operation?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The long-text part of the record; null if hidden.</summary>
+    Task<OperationBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Operation>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -62,6 +69,9 @@ public interface IOperationService
 
     /// <summary>Allocations marked as investigation lead.</summary>
     Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Investigation lead of a record the viewer may see; empty otherwise.</summary>
+    Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Allocate an agent; lead flag is leadership-only.</summary>
     Task AgentAllocateAsync(string operationId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

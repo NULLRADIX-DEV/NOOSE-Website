@@ -25,7 +25,11 @@
     </Markers>
     <Facts>
         <RecordFact Label="Leitung" Icon="@Icons.Material.Filled.LocalPolice" IconColour="Color.Warning">
-            @if (Lead.Count == 0)
+            @if (LeadLoading)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6rem" Height="24px" />
+            }
+            else if (Lead.Count == 0)
             {
                 <span class="mud-text-secondary">—</span>
             }
@@ -51,6 +55,9 @@
 
     /// <summary>Taskforce lead (codename + role) for prominent display.</summary>
     [Parameter] public IReadOnlyList<(string Codename, TaskforceRole Role)> Lead { get; set; } = Array.Empty<(string, TaskforceRole)>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }

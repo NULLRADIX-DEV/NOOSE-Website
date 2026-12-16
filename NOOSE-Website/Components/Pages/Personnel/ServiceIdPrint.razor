@@ -93,6 +93,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         _printBy = user.GetCodename();
         var result = await ServiceIds.GetAsync(Id, user);

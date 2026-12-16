@@ -5,6 +5,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Cases;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
@@ -21,6 +22,12 @@ public interface ICaseService
     Task<IReadOnlyList<CaseListRow>> GetExportAsync(CaseListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<Case?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The record head without long text; null if hidden.</summary>
+    Task<Case?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The long-text part of the record; null if hidden.</summary>
+    Task<CaseBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Case>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Case>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -48,6 +55,9 @@ public interface ICaseService
 
     /// <summary>Assignments marked as case lead (with agent data).</summary>
     Task<List<CaseAgent>> GetCaseLeadAsync(string caseId, CancellationToken cancellationToken = default);
+
+    /// <summary>Case lead of a record the viewer may see; empty otherwise.</summary>
+    Task<List<CaseAgent>> GetCaseLeadAsync(string caseId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Assign an agent; allowed for leadership or a case lead; marking as case lead is leadership-only.</summary>
     Task AgentAllocateAsync(string caseId, string agentId, bool asCaseLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

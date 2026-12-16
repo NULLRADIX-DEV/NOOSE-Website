@@ -46,7 +46,7 @@
         <ClassificationBadge Value="Operation.Classification" />
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         @if (Inline)
         {
             <RecordFact Label="Zeitraum" Icon="@Icons.Material.Filled.Schedule">
@@ -87,6 +87,9 @@
 
     /// <summary>Investigation lead codenames.</summary>
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
     [Parameter] public EventCallback Changed { get; set; }

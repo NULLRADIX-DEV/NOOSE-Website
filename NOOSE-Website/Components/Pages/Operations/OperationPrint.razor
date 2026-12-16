@@ -7,7 +7,7 @@
 @inject ICommentService CommentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_operation is null ? "Druckansicht" : $"Einsatzbericht {_operation.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _operation is null ? "Druckansicht" : $"Einsatzbericht {_operation.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -178,6 +178,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         var isLeadership = user.IsLeadership();
         _isPartner = user.IsPartner();

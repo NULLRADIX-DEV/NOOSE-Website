@@ -26,14 +26,27 @@
     /// <summary>Raised after the flag is cleared, so the host can refresh.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    /// <summary>Compromises loaded by the page; set means no own load.</summary>
+    [Parameter] public RecordHeaderState? Preloaded { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private List<CompromisedRecord> _active = new();
     private string _tooltip = string.Empty;
     private string? _key;
+    private RecordHeaderState? _applied;
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Preloaded is not null)
+        {
+            if (!ReferenceEquals(_applied, Preloaded))
+            {
+                _applied = Preloaded;
+                Show([.. Preloaded.Compromises]);
+            }
+            return;
+        }
         var key = $"{EntityType}:{EntityId}";
         if (_key == key)
         {
@@ -51,7 +64,12 @@
             return;
         }
         var all = await AbductionService.GetForTargetAsync(EntityType, EntityId);
-        _active = all.Where(c => c.Status == CompromiseStatus.Compromised).ToList();
+        Show(all.Where(c => c.Status == CompromiseStatus.Compromised).ToList());
+    }
+
+    private void Show(List<CompromisedRecord> active)
+    {
+        _active = active;
         _tooltip = _active.Count == 0
             ? string.Empty
             : "Kompromittiert durch: " + string.Join(", ", _active.Select(c => c.AbductionCaseNumber).Distinct());
@@ -73,7 +91,14 @@
         {
             await AbductionService.SetCompromiseStatusAsync(c.CompromiseId, CompromiseStatus.Cleared, user);
         }
-        await LoadAsync();
+        if (Preloaded is null)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            Show([]);
+        }
         Snackbar.Add("Akte wieder als normal eingestuft.", Severity.Success);
         await OnChanged.InvokeAsync();
         StateHasChanged();

@@ -1,6 +1,6 @@
 @* Party record head: lead, members and freshness. *@
 <RecordHead Kind="Partei" Title="@Party.Name" CaseNumber="@Party.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -25,7 +25,7 @@
         <ClassificationBadge Value="Party.Classification" />
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
         <RecordRecencyFact RecordsType="@nameof(Party)" ReferenceUtc="@(Party.ModifiedAt ?? Party.CreatedAt)"
                            NeverAges="@RecencyAssessment.NeverAges(Party.AgingDisabled, Party.IsArchived)"
                            AgingDisabled="Party.AgingDisabled" AgingChanged="ToggleAgingAsync" />
@@ -34,9 +34,16 @@
 
 @code {
     [Parameter, EditorRequired] public Party Party { get; set; } = default!;
-    [Parameter] public int MemberCount { get; set; }
+    /// <summary>Null for partners; the metric is omitted instead of showing 0.</summary>
+    [Parameter] public int? MemberCount { get; set; }
+
+    /// <summary>False while the member count is still loading.</summary>
+    [Parameter] public bool Settled { get; set; } = true;
 
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public string? TitleImagePhotoId { get; set; }
 
@@ -78,5 +85,8 @@
         }
     }
 
-    private IReadOnlyList<(int Value, string Label)> Metrics() => [(MemberCount, "Mitglieder")];
+    private IReadOnlyList<(int Value, string Label)> Metrics()
+        => Settled && MemberCount is { } members ? [(members, "Mitglieder")] : [];
+
+    private IReadOnlyList<string> PendingMetrics() => Settled ? [] : ["Mitglieder"];
 }

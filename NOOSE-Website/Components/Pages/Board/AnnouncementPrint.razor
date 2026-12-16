@@ -5,7 +5,7 @@
 @inject IAnnouncementService AnnouncementService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_detail is null ? "Druckansicht" : $"Ankündigung {_detail.Row.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _detail is null ? "Druckansicht" : $"Ankündigung {_detail.Row.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -86,6 +86,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         _printBy = user.GetCodename();
 

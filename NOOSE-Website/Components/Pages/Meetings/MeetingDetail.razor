@@ -1,7 +1,7 @@
 @page "/besprechungen/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @inject IMeetingService MeetingService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -155,7 +155,8 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
@@ -169,7 +170,11 @@ else
         _historyKey = Guid.NewGuid();
         _cloning = false;
 
-        await LoadAsync();
+        _load = true;
+        var id = Id;
+        var opened = await OpenService.OpenAsync(nameof(Meeting), id, ViewerScope.From(_user),
+            c => MeetingService.GetDetailAsync(id, c));
+        await ApplyAsync(opened.Head);
 
         // agenda and minutes open to any internal agent 2h after the meeting; leadership sees them at once
         _mayAgenda = _meeting is not null
@@ -177,14 +182,17 @@ else
         _renderTabs = _allTabs.Where(t => _mayAgenda || (t != "agenda" && t != "protokoll")).ToArray();
         _activeTab = TabUrlState.Read(Nav, _renderTabs);
         _loadedId = Id;
-
-        await AccessLog.LogViewAsync(nameof(Meeting), Id);
     }
 
     private async Task LoadAsync()
     {
         _load = true;
-        _meeting = await MeetingService.GetDetailAsync(Id);
+        await ApplyAsync(await MeetingService.GetDetailAsync(Id));
+    }
+
+    private async Task ApplyAsync(Meeting? meeting)
+    {
+        _meeting = meeting;
         _hasNext = _meeting is not null && await MeetingService.HasNextAsync(Id);
         _load = false;
     }

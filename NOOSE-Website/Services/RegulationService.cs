@@ -76,6 +76,15 @@ public class RegulationService(
             mayManage && RegulationRules.EditableAudiences(standing).Count > 0);
     }
 
+    // visibility first
+    public async Task<bool> VersionExistsAsync(string id, int version, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await RegulationVisibility.IsVisibleAsync(db, id, ViewerScope.From(actor), cancellationToken)
+            && await db.RegulationVersions.AnyAsync(v => v.ParagraphId == id && v.Version == version, cancellationToken);
+    }
+
     public async Task<RegulationParagraphView?> GetParagraphAsync(string id, int? version, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {

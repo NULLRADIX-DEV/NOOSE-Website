@@ -10,6 +10,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Cases;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
@@ -122,6 +123,58 @@ public class CaseService(
         }
         return @case;
     }
+
+    public async Task<Case?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Case), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.Cases.Where(v => v.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns of a case; no long text.</summary>
+    public static IQueryable<Case> HeadProjection(IQueryable<Case> cases) => cases.AsNoTracking()
+        .Select(v => new Case
+        {
+            Id = v.Id,
+            CaseNumber = v.CaseNumber,
+            Title = v.Title,
+            Type = v.Type,
+            Status = v.Status,
+            CompletedAt = v.CompletedAt,
+            Classification = v.Classification,
+            IsClassified = v.IsClassified,
+            IsTRUClassified = v.IsTRUClassified,
+            IsHRBClassified = v.IsHRBClassified,
+            AgingDisabled = v.AgingDisabled,
+            CreatedAt = v.CreatedAt,
+            CreatedById = v.CreatedById,
+            ModifiedAt = v.ModifiedAt,
+            ModifiedById = v.ModifiedById,
+            IsDeleted = v.IsDeleted,
+            DeletedAt = v.DeletedAt,
+            DeletedById = v.DeletedById,
+            IsArchived = v.IsArchived,
+            ArchivedAt = v.ArchivedAt,
+            ArchivedById = v.ArchivedById,
+            ArchiveReason = v.ArchiveReason,
+        });
+
+    public async Task<CaseBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Case), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.Cases.Where(v => v.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Description, summary and closing note of a case.</summary>
+    public static IQueryable<CaseBody> BodyProjection(IQueryable<Case> cases) => cases.AsNoTracking()
+        .Select(v => new CaseBody(v.Description, v.Summary, v.ClosingNote));
 
     public async Task<List<Case>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -359,6 +412,20 @@ public class CaseService(
     public async Task<List<CaseAgent>> GetCaseLeadAsync(string caseId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.CaseAgents
+            .Where(a => a.CaseId == caseId && a.IsCaseLead)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<CaseAgent>> GetCaseLeadAsync(string caseId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Case), caseId, scope, cancellationToken))
+        {
+            return [];
+        }
         return await db.CaseAgents
             .Where(a => a.CaseId == caseId && a.IsCaseLead)
             .Include(a => a.Agent)

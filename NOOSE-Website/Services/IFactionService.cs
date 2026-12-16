@@ -1,10 +1,12 @@
 using System.Security.Claims;
+using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Factions;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
@@ -21,6 +23,15 @@ public interface IFactionService
     Task<IReadOnlyList<FactionListRow>> GetExportAsync(FactionListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<Faction?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Light faction head without long text, stock and threat JSON; null if hidden.</summary>
+    Task<Faction?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Long text, ranks and stock of the faction; null if not visible.</summary>
+    Task<FactionBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Threat breakdown JSON, redacted for partners; null if not visible.</summary>
+    Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Faction>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Faction>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -44,6 +55,7 @@ public interface IFactionService
     Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<List<FactionMember>> GetMembersAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<DrugRoute>> GetRoutesAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Adds a membership; returns how many memberships in other factions were ended along with it.</summary>
     Task<int> MemberAddAsync(string factionId, MemberInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -58,6 +70,9 @@ public interface IFactionService
 
     /// <summary>Allocations marked as investigation lead.</summary>
     Task<List<FactionAgent>> GetInvestigationLeadAsync(string factionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Investigation leads of a faction the viewer may see; empty otherwise.</summary>
+    Task<List<FactionAgent>> GetInvestigationLeadAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Allocate an agent; lead flag is leadership-only.</summary>
     Task AgentAllocateAsync(string factionId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
