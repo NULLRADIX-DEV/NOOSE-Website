@@ -1029,6 +1029,10 @@ public static class ChangelogContent
             Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
                 + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
                 + "schneller.", "Akten"),
+            Besser("3.2.01-akten-schneller", "Akten öffnen sich deutlich schneller: Kopf und Leiste stehen sofort, "
+                + "der Rest lädt nebenher.", "Akten"),
+            Besser("3.2.02-gefaehrdung-nebenher", "Das Speichern einer Person wartet nicht mehr auf die "
+                + "Neuberechnung der Gefährdung, der Wert erscheint danach von selbst.", "Akten"),
         ]),
     ];
 }
