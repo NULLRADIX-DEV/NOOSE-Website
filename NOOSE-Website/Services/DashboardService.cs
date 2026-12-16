@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Cases;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
@@ -15,8 +16,10 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IRequestService requestService,
-    IRecencyService recency, DashboardCache cache) : IDashboardService
+    IRecencyService recency, DashboardCache cache, DbFanOutGate? gate = null) : IDashboardService
 {
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+
     private sealed record SharedMetrics(int People, int Organisations, int Operations, int OpenCases,
         int OpenRequests, int Classified, int StaleRecords);
 
@@ -42,10 +45,10 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
 
     private async Task<SharedMetrics> LoadSharedMetricsAsync(bool isLeadership, CancellationToken cancellationToken)
     {
-        var counts = CountRecordsAsync(isLeadership, cancellationToken);
-        var classified = isLeadership ? CountClassifiedAsync(cancellationToken) : Task.FromResult(0);
-        var stale = CountStaleAsync(isLeadership, cancellationToken);
-        var requests = CountSharedRequestsAsync(isLeadership, cancellationToken);
+        var counts = Leaf(() => CountRecordsAsync(isLeadership, cancellationToken), cancellationToken);
+        var classified = isLeadership ? Leaf(() => CountClassifiedAsync(cancellationToken), cancellationToken) : Task.FromResult(0);
+        var stale = Leaf(() => CountStaleAsync(isLeadership, cancellationToken), cancellationToken);
+        var requests = Leaf(() => CountSharedRequestsAsync(isLeadership, cancellationToken), cancellationToken);
         await Task.WhenAll(counts, classified, stale, requests);
         var c = await counts;
         return new SharedMetrics(c.People, c.Organisations, c.Operations, c.OpenCases, await requests, await classified, await stale);
@@ -119,9 +122,9 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
 
     private async Task<PersonalMetrics> LoadPersonalMetricsAsync(bool isLeadership, string? meId, CancellationToken cancellationToken)
     {
-        var requested = CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken);
-        var stale = CountStaleTaskforcesAsync(isLeadership, meId, cancellationToken);
-        var promotions = CountPromotionsAsync(meId, cancellationToken);
+        var requested = Leaf(() => CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken), cancellationToken);
+        var stale = Leaf(() => CountStaleTaskforcesAsync(isLeadership, meId, cancellationToken), cancellationToken);
+        var promotions = Leaf(() => CountPromotionsAsync(meId, cancellationToken), cancellationToken);
         await Task.WhenAll(requested, stale, promotions);
         return new PersonalMetrics(await requested, await stale, await promotions);
     }
@@ -156,8 +159,8 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
         CancellationToken cancellationToken = default)
     {
         var shared = cache.GetOrAddAsync($"dashboard.update-need.{max}", new DashboardAudience(isLeadership),
-            ct => LoadSharedUpdateNeedAsync(isLeadership, max, ct), cancellationToken);
-        var taskforces = LoadTaskforceUpdateNeedAsync(isLeadership, meId, max, cancellationToken);
+            ct => Leaf(() => LoadSharedUpdateNeedAsync(isLeadership, max, ct), ct), cancellationToken);
+        var taskforces = Leaf(() => LoadTaskforceUpdateNeedAsync(isLeadership, meId, max, cancellationToken), cancellationToken);
         await Task.WhenAll(shared, taskforces);
         var rows = await shared;
 
@@ -327,7 +330,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     public async Task<List<DashboardFactionHazard>> GetFactionsByHazardAsync(bool isLeadership,
         CancellationToken cancellationToken = default)
         => (await cache.GetOrAddAsync("dashboard.factions-hazard", new DashboardAudience(isLeadership),
-            ct => LoadFactionsByHazardAsync(isLeadership, ct), cancellationToken)).ToList();
+            ct => Leaf(() => LoadFactionsByHazardAsync(isLeadership, ct), ct), cancellationToken)).ToList();
 
     private async Task<List<DashboardFactionHazard>> LoadFactionsByHazardAsync(bool isLeadership, CancellationToken cancellationToken)
     {
@@ -348,7 +351,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     public async Task<List<DashboardFactionHazard>> GetPeopleByHazardAsync(bool isLeadership,
         CancellationToken cancellationToken = default)
         => (await cache.GetOrAddAsync("dashboard.people-hazard", new DashboardAudience(isLeadership),
-            ct => LoadPeopleByHazardAsync(isLeadership, ct), cancellationToken)).ToList();
+            ct => Leaf(() => LoadPeopleByHazardAsync(isLeadership, ct), ct), cancellationToken)).ToList();
 
     private async Task<List<DashboardFactionHazard>> LoadPeopleByHazardAsync(bool isLeadership, CancellationToken cancellationToken)
     {
@@ -368,6 +371,9 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     }
 
     // same list the inbox shows
+    // fan-out leaves only
+    private Task<T> Leaf<T>(Func<Task<T>> query, CancellationToken ct) => _gate.RunAsync(query, ct);
+
     private static async Task<PromotionStanding> StandingAsync(AppDbContext db, string? meId, CancellationToken cancellationToken)
         => PromotionStanding.Of(meId is null
             ? null
@@ -377,8 +383,8 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     {
         var shared = cache.GetOrAddAsync("dashboard.distributions", new DashboardAudience(isLeadership),
             ct => LoadSharedDistributionsAsync(isLeadership, ct), cancellationToken);
-        var taskforces = CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken);
-        var promotions = CountPromotionsAsync(meId, cancellationToken);
+        var taskforces = Leaf(() => CountRequestedTaskforcesAsync(isLeadership, meId, cancellationToken), cancellationToken);
+        var promotions = Leaf(() => CountPromotionsAsync(meId, cancellationToken), cancellationToken);
         await Task.WhenAll(shared, taskforces, promotions);
         var s = await shared;
 
@@ -397,8 +403,8 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
 
     private async Task<SharedDistributions> LoadSharedDistributionsAsync(bool isLeadership, CancellationToken cancellationToken)
     {
-        var charts = LoadChartDistributionsAsync(isLeadership, cancellationToken);
-        var requests = CountSharedRequestParts(isLeadership, cancellationToken);
+        var charts = Leaf(() => LoadChartDistributionsAsync(isLeadership, cancellationToken), cancellationToken);
+        var requests = Leaf(() => CountSharedRequestParts(isLeadership, cancellationToken), cancellationToken);
         await Task.WhenAll(charts, requests);
         var c = await charts;
         var r = await requests;

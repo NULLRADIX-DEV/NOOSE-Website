@@ -423,6 +423,8 @@ builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Personnel.Probati
 builder.Services.AddScoped<IRequestService, RequestService>();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DashboardCache>();
+builder.Services.AddSingleton(sp => new DbFanOutGate(
+    DbFanOutGate.DefaultSlots, sp.GetRequiredService<ILogger<DbFanOutGate>>()));
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<DashboardLoader>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();

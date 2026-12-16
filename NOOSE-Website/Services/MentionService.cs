@@ -12,14 +12,18 @@ using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IMentionService" />
-public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchService search) : IMentionService
+public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchService search,
+    DbFanOutGate? gate = null) : IMentionService
 {
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+
     private const int CandidatesPerGroup = 5;
 
     /// <summary>Stands in for a target the viewer may not see; never the record's name.</summary>
@@ -234,13 +238,15 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
 
         var scope = ViewerScope.From(actor);
         var investigationTask = investigations
-            ? InvestigationHitsAsync(s, scope, contextInvestigationId, cancellationToken)
+            ? _gate.RunAsync(() => InvestigationHitsAsync(s, scope, contextInvestigationId, cancellationToken), cancellationToken)
             : Task.FromResult(new List<MentionHit>());
+        // search gates itself
         var recordTask = RecordHitsAsync(s, actor, cancellationToken);
         var agentTask = source != MentionSource.InvestigationField
-            ? AgentHitsAsync(s, RealNameScope.For(actor), cancellationToken)
+            ? _gate.RunAsync(() => AgentHitsAsync(s, RealNameScope.For(actor), cancellationToken), cancellationToken)
             : Task.FromResult(new List<MentionHit>());
-        var sourceTask = SourceHitsAsync(s, actor.MayClassifiedRead(), actor.GetAgentId(), cancellationToken);
+        var sourceTask = _gate.RunAsync(
+            () => SourceHitsAsync(s, actor.MayClassifiedRead(), actor.GetAgentId(), cancellationToken), cancellationToken);
         await Task.WhenAll(investigationTask, recordTask, agentTask, sourceTask);
 
         var investigationHits = investigationTask.Result;

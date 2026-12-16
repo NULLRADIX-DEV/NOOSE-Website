@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NOOSE_Website.Data;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Services.Search;
 
@@ -19,9 +20,11 @@ public class SearchService(
     IPartnerVisibilityPolicyService partnerPolicy,
     IOptions<SearchOptions> options,
     ILogger<SearchService> logger,
-    ITestLockService? testLocks = null) : ISearchService
+    ITestLockService? testLocks = null,
+    DbFanOutGate? gate = null) : ISearchService
 {
     private readonly SearchOptions _options = options.Value;
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
 
     // catalog order, not registration order: the facet bar, the result list and a saved facet read one sequence
     private readonly IReadOnlyList<ISearchProvider> _providers = providers
@@ -153,7 +156,7 @@ public class SearchService(
         }
         try
         {
-            var hits = await provider.QuickAsync(query, max, budget);
+            var hits = await _gate.RunAsync(() => provider.QuickAsync(query, max, budget), budget);
             return SearchRelevance.RankQuick(text, hits.ToList());
         }
         catch (OperationCanceledException)
@@ -239,7 +242,7 @@ public class SearchService(
         own.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(250, _options.ProviderBudgetMs)));
         try
         {
-            return await provider.SearchAsync(query, own.Token);
+            return await _gate.RunAsync(() => provider.SearchAsync(query, own.Token), own.Token);
         }
         catch (OperationCanceledException)
         {

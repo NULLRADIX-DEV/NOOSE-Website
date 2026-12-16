@@ -19,9 +19,12 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="INotificationService" />
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
-    IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes)
+    IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes,
+    DbFanOutGate? gate = null)
     : INotificationService
 {
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
         CancellationToken cancellationToken = default)
     {
@@ -223,11 +226,11 @@ public class NotificationService(
             // own context each
             await Parallel.ForEachAsync(Enumerable.Range(0, recipient.Count),
                 new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
-                async (i, ct) =>
+                async (i, ct) => visible[i] = await _gate.RunAsync(async () =>
                 {
                     await using var check = await dbFactory.CreateDbContextAsync(ct);
-                    visible[i] = await MaySeeAsync(check, recipient[i], targetType, targetId, childType, administrationTarget, ct);
-                });
+                    return await MaySeeAsync(check, recipient[i], targetType, targetId, childType, administrationTarget, ct);
+                }, ct));
         }
 
         var notified = new List<string>();

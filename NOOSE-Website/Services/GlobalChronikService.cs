@@ -13,6 +13,7 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Timeline;
@@ -21,8 +22,11 @@ using NOOSE_Website.Services.Public;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IGlobalChronikService" />
-public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory) : IGlobalChronikService
+public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbFanOutGate? gate = null)
+    : IGlobalChronikService
 {
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
+
     // one day never renders more than this; a busier day shows its newest events
     private const int SliceCap = 500;
     // day probes per page; bounds the work when filters reject nearly everything
@@ -135,11 +139,12 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory) : I
 
         return events.OrderByDescending(e => e.Timestamp).Take(count).ToList();
 
-        async Task<DateTime?> ProbeAsync(Func<AppDbContext, Task<DateTime?>> run, CancellationToken ct)
-        {
-            await using var probeDb = await dbFactory.CreateDbContextAsync(ct);
-            return await run(probeDb);
-        }
+        Task<DateTime?> ProbeAsync(Func<AppDbContext, Task<DateTime?>> run, CancellationToken ct)
+            => _gate.RunAsync(async () =>
+            {
+                await using var probeDb = await dbFactory.CreateDbContextAsync(ct);
+                return await run(probeDb);
+            }, ct);
     }
 
     // nth newest time

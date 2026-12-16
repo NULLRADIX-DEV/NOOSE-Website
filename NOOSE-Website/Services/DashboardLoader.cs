@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Dashboard;
 using NOOSE_Website.Models.Enums;
@@ -90,9 +91,12 @@ public sealed class DashboardLoader(
     IPartnerAgencyProfileService partnerProfiles,
     IInvestigationService investigations,
     IWarrantService warrants,
-    ILogger<DashboardLoader> logger)
+    ILogger<DashboardLoader> logger,
+    DbFanOutGate? gate = null)
 {
     private const int ChronicleCount = 20;
+
+    private readonly DbFanOutGate _gate = gate ?? DbFanOutGate.Unbounded;
 
     private static readonly DashboardSection[] _internalSections =
     [
@@ -137,7 +141,7 @@ public sealed class DashboardLoader(
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,
-            async () => snapshot.DueFollowups = await followups.GetMyDueAsync(user, ct), ct);
+            async () => snapshot.DueFollowups = await Leaf(() => followups.GetMyDueAsync(user, ct), ct), ct);
         var updateNeed = Run(snapshot, DashboardSection.UpdateNeed,
             async () => snapshot.UpdateNeed = await dashboard.GetUpdateNeedAsync(isLeadership, meId, cancellationToken: ct), ct);
         var factions = Run(snapshot, DashboardSection.FactionHazards,
@@ -151,8 +155,8 @@ public sealed class DashboardLoader(
             ct.ThrowIfCancellationRequested();
             var factionRows = snapshot.FactionHazards ?? throw new InvalidOperationException("Faction list unavailable.");
             var peopleRows = snapshot.PeopleHazards ?? throw new InvalidOperationException("People list unavailable.");
-            var factionTrends = trends.GetSparklinesAsync(nameof(Faction), factionRows.Select(f => f.Id).ToList(), cancellationToken: ct);
-            var peopleTrends = trends.GetSparklinesAsync(nameof(Person), peopleRows.Select(p => p.Id).ToList(), cancellationToken: ct);
+            var factionTrends = Leaf(() => trends.GetSparklinesAsync(nameof(Faction), factionRows.Select(f => f.Id).ToList(), cancellationToken: ct), ct);
+            var peopleTrends = Leaf(() => trends.GetSparklinesAsync(nameof(Person), peopleRows.Select(p => p.Id).ToList(), cancellationToken: ct), ct);
             await Task.WhenAll(factionTrends, peopleTrends);
             snapshot.FactionTrends = await factionTrends;
             snapshot.PeopleTrends = await peopleTrends;
@@ -167,19 +171,22 @@ public sealed class DashboardLoader(
 
         var entries = Run(snapshot, DashboardSection.PartnerEntries, async () =>
         {
-            var allowed = partnerPolicy.GetAllowedTypesAsync(user, ct);
-            var features = partnerProfiles.GetFeaturesAsync(user, ct);
+            var allowed = Leaf(() => partnerPolicy.GetAllowedTypesAsync(user, ct), ct);
+            var features = Leaf(() => partnerProfiles.GetFeaturesAsync(user, ct), ct);
             await Task.WhenAll(allowed, features);
             snapshot.PartnerEntries = NavCatalog.PartnerRecordEntries(await allowed, await features);
         }, ct);
         var toSign = Run(snapshot, DashboardSection.ToSign,
-            async () => snapshot.ToSign = await warrants.GetToSignAsync(user, ct), ct);
+            async () => snapshot.ToSign = await Leaf(() => warrants.GetToSignAsync(user, ct), ct), ct);
         var mine = Run(snapshot, DashboardSection.MyInvestigations, async () =>
-            snapshot.MyInvestigations = (await investigations.GetListAsync(user, cancellationToken: ct))
+            snapshot.MyInvestigations = (await Leaf(() => investigations.GetListAsync(user, cancellationToken: ct), ct))
                 .Where(i => InvestigationDisplay.IsOpen(i.Status)).ToList(), ct);
 
         await Task.WhenAll(entries, toSign, mine);
     }
+
+    // ungated services
+    private Task<T> Leaf<T>(Func<Task<T>> query, CancellationToken ct) => _gate.RunAsync(query, ct);
 
     // never throws
     private Task Run(DashboardSnapshot snapshot, DashboardSection section, Func<Task> work, CancellationToken ct)
