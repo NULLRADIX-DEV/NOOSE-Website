@@ -350,7 +350,7 @@ public static class AuditEntityDisplay
     /// <summary>Section that edits a settings key, or null for worker state and keys nobody edits.</summary>
     /// <remarks>
     /// Worker state has no editing section on purpose: the threat-board and bot-board messages and hashes, the role-sync
-    /// and digest and best-agent timestamps, the regulation-post marker, the anomaly-watch arming time, the search
+    /// and digest and best-agent timestamps, the per-job daily-job stamps, the regulation-post marker, the anomaly-watch arming time, the search
     /// backfill marker and the one-shot partner migration markers. Unknown keys fall through to null as well.
     /// </remarks>
     private static string? SystemSettingRoute(string key)
