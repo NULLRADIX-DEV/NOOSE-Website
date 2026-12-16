@@ -232,24 +232,45 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             return await InvestigationReferences.CandidatesAsync(partnerDb, s, ViewerScope.From(actor), contextInvestigationId, cancellationToken);
         }
 
-        var mayClassifiedRead = actor.MayClassifiedRead();
-        var realNames = RealNameScope.For(actor);
-        var meId = actor.GetAgentId();
-        var hit = new List<MentionHit>();
+        var scope = ViewerScope.From(actor);
+        var investigationTask = investigations
+            ? InvestigationHitsAsync(s, scope, contextInvestigationId, cancellationToken)
+            : Task.FromResult(new List<MentionHit>());
+        var recordTask = RecordHitsAsync(s, actor, cancellationToken);
+        var agentTask = source != MentionSource.InvestigationField
+            ? AgentHitsAsync(s, RealNameScope.For(actor), cancellationToken)
+            : Task.FromResult(new List<MentionHit>());
+        var sourceTask = SourceHitsAsync(s, actor.MayClassifiedRead(), actor.GetAgentId(), cancellationToken);
+        await Task.WhenAll(investigationTask, recordTask, agentTask, sourceTask);
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var investigationHits = investigations
-            ? await InvestigationReferences.CandidatesAsync(db, s, ViewerScope.From(actor), contextInvestigationId, cancellationToken)
-            : new List<MentionHit>();
+        var investigationHits = investigationTask.Result;
+        var hit = new List<MentionHit>();
         // inside a file its own references matter most
         if (source == MentionSource.InvestigationField)
         {
             hit.AddRange(investigationHits);
         }
+        hit.AddRange(recordTask.Result);
+        hit.AddRange(agentTask.Result);
+        hit.AddRange(sourceTask.Result);
+        if (source != MentionSource.InvestigationField)
+        {
+            hit.AddRange(investigationHits);
+        }
+        return hit;
+    }
 
+    private async Task<List<MentionHit>> InvestigationHitsAsync(string s, ViewerScope scope, string? contextInvestigationId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await InvestigationReferences.CandidatesAsync(db, s, scope, contextInvestigationId, cancellationToken);
+    }
+
+    private async Task<List<MentionHit>> RecordHitsAsync(string s, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
         // records via quick search, classification- and taskforce-membership-filtered
         var records = await search.QuickSearchAsync(s, actor, 8, cancellationToken);
-        hit.AddRange(records
+        return records
             // not everything the palette offers can carry a mention: the token is @{Typ:GUID}, and an offer the
             // parser cannot match again would be stored raw in the comment and rendered literally. ReferenceTypes
             // names the types that resolve to a reference at all - necessary, but not sufficient: the demo
@@ -257,35 +278,41 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             // the parser's own acceptance condition, so it can only drop offers that were already broken.
             .Where(a => LinkService.ReferenceTypes.Contains(a.Category, StringComparer.Ordinal)
                 && Guid.TryParse(a.TargetId, out _))
-            .Select(a => new MentionHit(a.Category, a.TargetId, a.Name, a.CaseNumber)));
+            .Select(a => new MentionHit(a.Category, a.TargetId, a.Name, a.CaseNumber))
+            .ToList();
+    }
 
-        // an investigation text notifies nobody, so it offers nobody to notify
-        if (source != MentionSource.InvestigationField)
-        {
-            // real name gated by RealNameScope, kept separate from the classified-read flag.
-            // Deliberately NOT AgentSelection.OnlySelectable: partners stay mentionable here.
-            var mayRealName = realNames.Regular;
-            var agents = (await db.Users
-                .Where(u => u.Status == AgentStatus.Active && !u.IsTeamLead
-                    && (u.Codename.Contains(s) || (mayRealName && u.RealName != null && u.RealName.Contains(s))))
-                .OrderBy(u => u.Codename).Take(CandidatesPerGroup * 2)
-                .Select(u => new { u.Id, u.Codename, u.RealName, u.Rank, u.Division, u.IsTRU, u.PartnerAgency })
-                .ToListAsync(cancellationToken))
-                .Select(u => new
-                {
-                    u.Id, u.Codename,
-                    RealName = realNames.Of(u.Id, u.RealName, u.Rank, u.Division, u.IsTRU, u.PartnerAgency is not null),
-                })
-                // a hidden real name must not match either, or the hit would confirm it
-                .Where(u => u.Codename.Contains(s, StringComparison.OrdinalIgnoreCase)
-                    || (u.RealName?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false))
-                .Take(CandidatesPerGroup)
-                .ToList();
-            hit.AddRange(agents.Select(a => new MentionHit(nameof(Agent), a.Id,
-                string.IsNullOrWhiteSpace(a.Codename) ? "(unbenannter Agent)" : a.Codename,
-                a.RealName)));
-        }
+    private async Task<List<MentionHit>> AgentHitsAsync(string s, RealNameScope realNames, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // real name gated by RealNameScope, kept separate from the classified-read flag.
+        // Deliberately NOT AgentSelection.OnlySelectable: partners stay mentionable here.
+        var mayRealName = realNames.Regular;
+        var agents = (await db.Users
+            .Where(u => u.Status == AgentStatus.Active && !u.IsTeamLead
+                && (u.Codename.Contains(s) || (mayRealName && u.RealName != null && u.RealName.Contains(s))))
+            .OrderBy(u => u.Codename).Take(CandidatesPerGroup * 2)
+            .Select(u => new { u.Id, u.Codename, u.RealName, u.Rank, u.Division, u.IsTRU, u.PartnerAgency })
+            .ToListAsync(cancellationToken))
+            .Select(u => new
+            {
+                u.Id, u.Codename,
+                RealName = realNames.Of(u.Id, u.RealName, u.Rank, u.Division, u.IsTRU, u.PartnerAgency is not null),
+            })
+            // a hidden real name must not match either, or the hit would confirm it
+            .Where(u => u.Codename.Contains(s, StringComparison.OrdinalIgnoreCase)
+                || (u.RealName?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false))
+            .Take(CandidatesPerGroup)
+            .ToList();
+        return agents.Select(a => new MentionHit(nameof(Agent), a.Id,
+            string.IsNullOrWhiteSpace(a.Codename) ? "(unbenannter Agent)" : a.Codename,
+            a.RealName)).ToList();
+    }
 
+    private async Task<List<MentionHit>> SourceHitsAsync(string s, bool mayClassifiedRead, string? meId, CancellationToken cancellationToken)
+    {
+        var hit = new List<MentionHit>();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // sources by title; visibility derived from the parent record
         var sourcesRaw = await db.Sources.Where(q => q.Title.Contains(s))
             .OrderByDescending(q => q.ModifiedAt ?? q.CreatedAt).Take(20)
@@ -309,11 +336,6 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
                     break;
                 }
             }
-        }
-
-        if (source != MentionSource.InvestigationField)
-        {
-            hit.AddRange(investigationHits);
         }
         return hit;
     }

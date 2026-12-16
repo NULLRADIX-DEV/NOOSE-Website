@@ -1,5 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
+using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
@@ -205,6 +208,83 @@ public sealed class MentionServiceInvestigationTests : IDisposable
                 }
             }
         }
+    }
+
+    // ---- picker, parallel groups ----
+
+    private const string QuotedSource = "dddddddd-0000-4000-8000-000000000001";
+    private const string RealNamed = "dddddddd-0000-4000-8000-000000000002";
+
+    private void SeedPickerExtras()
+    {
+        using var db = _world.Ctx.NewContext();
+        db.Sources.Add(new Source { Id = QuotedSource, EntityType = "Person", EntityId = W.FilePerson, Title = "Messer-Gutachten" });
+        db.Users.Add(Seed.Agent(RealNamed, Rank.SpecialAgent, configure: a => { a.Codename = "Falke"; a.RealName = "Hans Messerli"; }));
+        db.SaveChanges();
+    }
+
+    private MentionService PickerService(IDbContextFactory<AppDbContext>? factory = null)
+    {
+        var search = Substitute.For<ISearchService>();
+        search.QuickSearchAsync(Arg.Any<string>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<QuickHit> { new("Person", W.FilePerson, "Messer Otto", "FIB-P-2026-0001") });
+        return new MentionService(factory ?? _world.Ctx.Factory, search);
+    }
+
+    private static string Flat(IEnumerable<MentionHit> hits) => string.Join("|", hits.Select(h => $"{h.Type}:{h.Display}{(h.Type == "Agent" ? ":" + h.Sub : "")}"));
+
+    [Theory]
+    [InlineData(MentionSource.Default, "inv", "Person:Messer Otto|Agent:Falke:Hans Messerli|Agent:Messerschmidt:|Source:Messer-Gutachten|Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer")]
+    [InlineData(MentionSource.InvestigationField, "inv", "Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer|Person:Messer Otto|Source:Messer-Gutachten")]
+    [InlineData(MentionSource.Assistant, "inv", "Person:Messer Otto|Agent:Falke:Hans Messerli|Agent:Messerschmidt:|Source:Messer-Gutachten")]
+    [InlineData(MentionSource.Default, "chief", "Person:Messer Otto|Agent:Falke:Hans Messerli|Agent:Messerschmidt:|Source:Messer-Gutachten|Investigation:ER-0042 · Akte Messer|InvestigationEvidence:ER-0042 · Beweismittel #3 Messer")]
+    public async Task Candidates_equal_the_sequential_result(MentionSource source, string viewer, string expected)
+    {
+        SeedPickerExtras();
+
+        var hits = await PickerService().CandidatesAsync("Messer", W.Viewer(viewer), source, W.Inv);
+
+        Assert.Equal(expected.Split('|'), Flat(hits).Split('|'));
+    }
+
+    [Fact]
+    public async Task Candidates_for_partner_stay_investigations_only()
+    {
+        SeedPickerExtras();
+        var factory = new CountingDbContextFactory(_world.Ctx);
+
+        var hits = await PickerService(factory).CandidatesAsync("Messer", W.Viewer("sid"));
+
+        Assert.NotEmpty(hits);
+        Assert.All(hits, h => Assert.True(InvestigationReferences.IsType(h.Type), h.Type));
+        Assert.Equal(1, factory.Created);
+    }
+
+    [Fact]
+    public async Task Candidates_hide_real_names_without_scope()
+    {
+        SeedPickerExtras();
+        var svc = PickerService();
+
+        var plain = await svc.CandidatesAsync("Messerli", ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.Trainee).Build());
+        Assert.DoesNotContain(plain, h => h.Id == RealNamed);
+
+        var lead = await svc.CandidatesAsync("Messerli", W.Viewer("chief"));
+        Assert.Equal("Hans Messerli", lead.Single(h => h.Id == RealNamed).Sub);
+    }
+
+    [Theory]
+    [InlineData(MentionSource.Default, 3)]
+    [InlineData(MentionSource.InvestigationField, 2)]
+    [InlineData(MentionSource.Assistant, 2)]
+    public async Task Candidates_open_independent_contexts(MentionSource source, int groups)
+    {
+        SeedPickerExtras();
+        var factory = new CountingDbContextFactory(_world.Ctx);
+
+        await PickerService(factory).CandidatesAsync("Messer", W.Viewer("inv"), source, W.Inv);
+
+        Assert.Equal(groups, factory.Created);
     }
 
     // ---- FIBI ----
