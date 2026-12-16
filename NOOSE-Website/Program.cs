@@ -505,6 +505,8 @@ builder.Services.AddScoped<IRegulationService, RegulationService>();
 builder.Services.AddHostedService<AcknowledgmentReminderWorker>();
 builder.Services.AddScoped<ISystemSettingService, SystemSettingService>();
 builder.Services.AddScoped<IDemoDataService, DemoDataService>();
+builder.Services.AddSingleton<NavWriteBehind>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NavWriteBehind>());
 builder.Services.AddScoped<INavPreferencesService, NavPreferencesService>();
 builder.Services.AddScoped<INavLabelService, NavLabelService>();
 builder.Services.AddScoped<ICurrentLocation, CurrentLocation>();
