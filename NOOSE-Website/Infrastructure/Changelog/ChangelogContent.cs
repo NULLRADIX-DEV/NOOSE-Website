@@ -1029,6 +1029,11 @@ public static class ChangelogContent
             Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
                 + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
                 + "schneller.", "Akten"),
+            Besser("3.2.01-klick-schneller", "Seiten öffnen schneller, weil Menü, Brotkrumen und „Zuletzt besucht“ "
+                + "nichts mehr nachladen.", "Allgemein"),
+            Besser("3.2.02-dateien-cache", "Nach einem Update lädt der Browser jede Datei nur einmal und fragt danach "
+                + "nicht mehr nach.", "Allgemein"),
+            Besser("3.2.03-vorladen", "Listen beginnen zu laden, sobald du mit der Maus darüber fährst.", "Akten"),
         ]),
     ];
 }

@@ -52,6 +52,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Decorations;
 using NOOSE_Website.Services.Export;
+using NOOSE_Website.Services.Prefetch;
 using NOOSE_Website.Services.Public;
 using NOOSE_Website.Services.Search;
 using NOOSE_Website.Services.Statistics;
@@ -420,6 +421,9 @@ builder.Services.AddScoped<ITrashService, TrashService>();
 builder.Services.AddScoped<IPersonnelFileService, PersonnelFileService>();
 builder.Services.AddScoped<IInactivityRadarService, InactivityRadarService>();
 builder.Services.AddScoped<IRouteAccessService, RouteAccessService>();
+// one per circuit
+builder.Services.AddScoped<PrefetchCache>();
+builder.Services.AddScoped<IPrefetcher, ListFirstPagePrefetcher>();
 builder.Services.AddScoped<IAgentHandoverService, AgentHandoverService>();
 builder.Services.AddScoped<IRecordKeeperService, RecordKeeperService>();
 builder.Services.AddScoped<ISupervisionSheetService, SupervisionSheetService>();
