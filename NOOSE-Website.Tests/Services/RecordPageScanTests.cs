@@ -12,6 +12,10 @@ public sealed class RecordPageScanTests
         Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
         Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
         Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
+        Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
+        Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
+        Path.Combine("Components", "Pages", "DrugRoutes", "DrugRouteDetail.razor"),
+        Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
     private static string Page(string relative, [CallerFilePath] string here = "")
@@ -72,6 +76,20 @@ public sealed class RecordPageScanTests
 
         Assert.NotEmpty(blocks);
         Assert.All(blocks, block => Assert.Contains("Preloaded=\"_header\"", block.Value, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Cases", "CaseDetail", "_case", "Description,Summary,ClosingNote")]
+    [InlineData("Operations", "OperationDetail", "_operation", "Expiry,Result,Remarks,Legitimation,InvolvedAgencies,Evidence")]
+    [InlineData("DrugRoutes", "DrugRouteDetail", "_route", "Description,Findings,Remarks")]
+    [InlineData("Taskforces", "TaskforceDetail", "_taskforce", "Purpose,Remarks")]
+    public void Long_texts_come_from_the_body_not_the_head(string folder, string page, string field, string names)
+    {
+        var text = Page(Path.Combine("Components", "Pages", folder, page + ".razor"));
+
+        Assert.Contains("_bodyLoaded", text, StringComparison.Ordinal);
+        Assert.All(names.Split(','), name =>
+            Assert.DoesNotContain($"{field}.{name}", text, StringComparison.Ordinal));
     }
 
     [Theory]

@@ -1,0 +1,51 @@
+using System.Reflection;
+
+namespace NOOSE_Website.Tests.Infrastructure;
+
+/// <summary>Property-by-property comparison of a detail entity and a head completed with its body.</summary>
+public static class HeadAsserts
+{
+    public static void SameProperties(object expected, object actual, params string[] skip)
+    {
+        foreach (var prop in expected.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name))
+            {
+                continue;
+            }
+            var left = prop.GetValue(expected);
+            var right = prop.GetValue(actual);
+            if (left is System.Collections.IEnumerable lists && left is not string)
+            {
+                var a = lists.Cast<object>().OrderBy(o => ((dynamic)o).Id).ToList();
+                var b = ((System.Collections.IEnumerable)right!).Cast<object>().OrderBy(o => ((dynamic)o).Id).ToList();
+                Assert.True(a.Count == b.Count, $"{expected.GetType().Name}.{prop.Name} count {a.Count} vs {b.Count}");
+                for (var i = 0; i < a.Count; i++)
+                {
+                    SameProperties(a[i], b[i], skip);
+                }
+            }
+            else
+            {
+                Assert.True(Equals(left, right), $"{expected.GetType().Name}.{prop.Name}: {left} vs {right}");
+            }
+        }
+    }
+
+    /// <summary>Every scalar property of the entity carries a non-default value, so a dropped column cannot hide.</summary>
+    public static void AllScalarsSeeded(object entity, params string[] skip)
+    {
+        foreach (var prop in entity.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var type = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
+            var scalar = type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(DateTime) || type == typeof(decimal);
+            if (!scalar || prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name))
+            {
+                continue;
+            }
+            var value = prop.GetValue(entity);
+            var empty = value is null || value is string { Length: 0 } || (type != typeof(string) && Equals(value, Activator.CreateInstance(type)));
+            Assert.False(empty, $"{entity.GetType().Name}.{prop.Name} is not seeded");
+        }
+    }
+}

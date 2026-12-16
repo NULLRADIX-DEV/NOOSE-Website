@@ -10,6 +10,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Operations;
 
@@ -210,6 +211,60 @@ public class OperationService(
         }
         return operation;
     }
+
+    public async Task<Operation?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.Operations.Where(o => o.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns of an operation; no long text.</summary>
+    public static IQueryable<Operation> HeadProjection(IQueryable<Operation> operations) => operations.AsNoTracking()
+        .Select(o => new Operation
+        {
+            Id = o.Id,
+            CaseNumber = o.CaseNumber,
+            Title = o.Title,
+            Type = o.Type,
+            Status = o.Status,
+            Location = o.Location,
+            Start = o.Start,
+            End = o.End,
+            Classification = o.Classification,
+            IsClassified = o.IsClassified,
+            IsTRUClassified = o.IsTRUClassified,
+            IsHRBClassified = o.IsHRBClassified,
+            AgingDisabled = o.AgingDisabled,
+            CreatedAt = o.CreatedAt,
+            CreatedById = o.CreatedById,
+            ModifiedAt = o.ModifiedAt,
+            ModifiedById = o.ModifiedById,
+            IsDeleted = o.IsDeleted,
+            DeletedAt = o.DeletedAt,
+            DeletedById = o.DeletedById,
+            IsArchived = o.IsArchived,
+            ArchivedAt = o.ArchivedAt,
+            ArchivedById = o.ArchivedById,
+            ArchiveReason = o.ArchiveReason,
+        });
+
+    public async Task<OperationBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.Operations.Where(o => o.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>The long-text columns of an operation.</summary>
+    public static IQueryable<OperationBody> BodyProjection(IQueryable<Operation> operations) => operations.AsNoTracking()
+        .Select(o => new OperationBody(o.Expiry, o.Result, o.Remarks, o.Legitimation, o.InvolvedAgencies, o.Evidence));
 
     public async Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -555,6 +610,20 @@ public class OperationService(
     public async Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.OperationAgents
+            .Where(a => a.OperationId == operationId && a.IsInvestigationLead)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), operationId, scope, cancellationToken))
+        {
+            return [];
+        }
         return await db.OperationAgents
             .Where(a => a.OperationId == operationId && a.IsInvestigationLead)
             .Include(a => a.Agent)

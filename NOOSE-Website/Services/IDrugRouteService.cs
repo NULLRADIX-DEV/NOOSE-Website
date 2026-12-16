@@ -5,6 +5,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.DrugRoutes;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
@@ -22,6 +23,12 @@ public interface IDrugRouteService
     Task<IReadOnlyList<DrugRouteListRow>> GetExportAsync(DrugRouteListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The record head without long text; null when the viewer may not see the record.</summary>
+    Task<DrugRoute?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The long-text part of the record; null when the viewer may not see the record.</summary>
+    Task<DrugRouteBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 

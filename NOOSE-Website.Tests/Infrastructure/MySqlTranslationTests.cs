@@ -1912,6 +1912,84 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Case_head_projection_translates()
+    {
+        var sql = CaseService.HeadProjection(_db.Cases.Where(c => c.Id == "c1")).ToQueryString();
+
+        Assert.Contains("`Titel`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zusammenfassung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Abschlussvermerk", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Case_body_projection_translates()
+    {
+        var sql = CaseService.BodyProjection(_db.Cases.Where(c => c.Id == "c1")).ToQueryString();
+
+        Assert.Contains("Abschlussvermerk", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Titel`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_head_projection_translates()
+    {
+        var sql = OperationService.HeadProjection(_db.Operations.Where(o => o.Id == "o1")).ToQueryString();
+
+        Assert.Contains("`Ort`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beweismittel", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Legitimation", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Ablauf`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_body_projection_translates()
+    {
+        var sql = OperationService.BodyProjection(_db.Operations.Where(o => o.Id == "o1")).ToQueryString();
+
+        Assert.Contains("Beweismittel", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Ort`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DrugRoute_head_projection_translates()
+    {
+        var sql = DrugRouteService.HeadProjection(_db.DrugRoutes.Where(r => r.Id == "r1")).ToQueryString();
+
+        Assert.Contains("`Bezeichnung`", sql, StringComparison.Ordinal);
+        Assert.Contains("`Substanz`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Erkenntnisse", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DrugRoute_body_projection_translates()
+    {
+        var sql = DrugRouteService.BodyProjection(_db.DrugRoutes.Where(r => r.Id == "r1")).ToQueryString();
+
+        Assert.Contains("Erkenntnisse", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Bezeichnung`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_head_projection_translates()
+    {
+        var sql = TaskforceService.HeadProjection(_db.Taskforces.Where(t => t.Id == "t1")).ToQueryString();
+
+        Assert.Contains("`Geltungsbereich`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Zweck`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bemerkungen", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_body_projection_translates()
+    {
+        var sql = TaskforceService.BodyProjection(_db.Taskforces.Where(t => t.Id == "t1")).ToQueryString();
+
+        Assert.Contains("`Zweck`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Geltungsbereich`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Compromises_active_filter_translates()
     {
         var sql = AbductionService.ActiveForTarget(_db.AbductionCompromises, "Person", "p1").ToQueryString();

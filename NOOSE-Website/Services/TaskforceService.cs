@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Models.Taskforces;
 
 namespace NOOSE_Website.Services;
@@ -53,6 +54,59 @@ public class TaskforceService(
         }
         return taskforce;
     }
+
+    public async Task<Taskforce?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.Taskforces.Where(t => t.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and partner agencies of a taskforce; no long text.</summary>
+    public static IQueryable<Taskforce> HeadProjection(IQueryable<Taskforce> taskforces) => taskforces.AsNoTracking()
+        .Select(t => new Taskforce
+        {
+            Id = t.Id,
+            CaseNumber = t.CaseNumber,
+            Name = t.Name,
+            Scope = t.Scope,
+            Status = t.Status,
+            IsClassified = t.IsClassified,
+            AgingDisabled = t.AgingDisabled,
+            CreatedAt = t.CreatedAt,
+            CreatedById = t.CreatedById,
+            ModifiedAt = t.ModifiedAt,
+            ModifiedById = t.ModifiedById,
+            IsDeleted = t.IsDeleted,
+            DeletedAt = t.DeletedAt,
+            DeletedById = t.DeletedById,
+            IsArchived = t.IsArchived,
+            ArchivedAt = t.ArchivedAt,
+            ArchivedById = t.ArchivedById,
+            ArchiveReason = t.ArchiveReason,
+            PartnerAgencies = t.PartnerAgencies.Select(p => new TaskforcePartnerAgency
+            {
+                Id = p.Id, TaskforceId = p.TaskforceId, Agency = p.Agency, CreatedAt = p.CreatedAt,
+                CreatedById = p.CreatedById, ModifiedAt = p.ModifiedAt, ModifiedById = p.ModifiedById,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<TaskforceBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.Taskforces.Where(t => t.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Purpose and remarks of a taskforce.</summary>
+    public static IQueryable<TaskforceBody> BodyProjection(IQueryable<Taskforce> taskforces) => taskforces.AsNoTracking()
+        .Select(t => new TaskforceBody(t.Purpose, t.Remarks));
 
     public async Task<List<Taskforce>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -289,6 +343,21 @@ public class TaskforceService(
     public async Task<List<TaskforceAgent>> GetLeadAsync(string taskforceId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.TaskforceAgents
+            .Where(a => a.TaskforceId == taskforceId && a.Role != TaskforceRole.Member)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Role)
+            .ThenBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<TaskforceAgent>> GetLeadAsync(string taskforceId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), taskforceId, scope, cancellationToken))
+        {
+            return [];
+        }
         return await db.TaskforceAgents
             .Where(a => a.TaskforceId == taskforceId && a.Role != TaskforceRole.Member)
             .Include(a => a.Agent)
