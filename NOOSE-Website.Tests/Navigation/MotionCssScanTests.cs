@@ -8,18 +8,26 @@ namespace NOOSE_Website.Tests.Navigation;
 public sealed class MotionCssScanTests
 {
     private const string MotionMarker = "/* === Bewegung === */";
+    private const string FluidityMarker = "/* === Fluidity === */";
     private const string MobileMarker = "/* === Handy-Ansicht === */";
     private const double MinMs = 100;
     private const double MaxMs = 250;
+    private const double FluidMaxMs = 900;
+    private const double ShimmerMaxMs = 1500;
 
     private static readonly string[] AllowedProperties =
         ["opacity", "transform", "background-color", "color", "border-color", "outline-color", "grid-template-rows"];
 
     private static readonly string[] AllowedKeyframeProperties = ["opacity", "transform", "grid-template-rows"];
 
+    private static readonly string[] FluidProperties = ["filter", "clip-path"];
+
+    private static readonly string[] FluidDurationTokens =
+        ["seite", "flug", "dialog", "menue", "gleiten", "druck", "zeile", "badge", "schimmer"];
+
     private sealed record Source(string Name, string Text);
 
-    private sealed record Item(string File, string Kind, string Declaration, List<string> Tokens);
+    private sealed record Item(string File, string Kind, string Declaration, List<string> Tokens, bool Fluid);
 
     private sealed record Waiver(string File, string Property, string Snippet, string Reason);
 
@@ -75,6 +83,21 @@ public sealed class MotionCssScanTests
 
     private static string AppCssText() => File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
 
+    /// <summary>Fluidity section bounds in the comment-stripped text of app.css.</summary>
+    private static readonly Lazy<(int Start, int End)> FluidityBounds = new(FluidityRange);
+
+    private static (int Start, int End) FluidityRange()
+    {
+        var css = AppCssText();
+        var start = css.IndexOf(FluidityMarker, StringComparison.Ordinal);
+        var end = css.IndexOf(MobileMarker, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "Fluidity-Abschnitt fehlt oder steht falsch in app.css");
+        return (StripCssComments(css[..start]).Length, StripCssComments(css[..end]).Length);
+    }
+
+    private static bool InFluiditySection(Source source, int index)
+        => source.Name == "app.css" && FluidityBounds.Value is var (start, end) && index >= start && index < end;
+
     /// <summary>app.css, every scoped stylesheet and every component, comments removed.</summary>
     private static List<Source> StyleSources()
     {
@@ -120,17 +143,19 @@ public sealed class MotionCssScanTests
                 var end = m.Index + m.Length;
                 if (source.Name.EndsWith(".razor", StringComparison.Ordinal) && end < source.Text.Length && source.Text[end] == '{')
                     declaration += " @{";
-                items.AddRange(Split(declaration, ',').Select(part => new Item(source.Name, kind, declaration, Split(part, ' '))));
+                var fluid = InFluiditySection(source, m.Index);
+                items.AddRange(Split(declaration, ',').Select(part => new Item(source.Name, kind, declaration, Split(part, ' '), fluid)));
             }
         }
 
         return items;
     }
 
-    /// <summary>The --noose-dauer tokens as declared in app.css, so tests never repeat the numbers.</summary>
+    /// <summary>The --noose-dauer and --noose-fluss tokens from app.css (larger level value).</summary>
     private static Dictionary<string, double> DurationTokens()
-        => Regex.Matches(AppCssText(), @"(--noose-dauer[\w-]*)\s*:\s*([\d.]+)ms")
-            .ToDictionary(m => m.Groups[1].Value, m => double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+        => Regex.Matches(AppCssText(), @"(--noose-(?:dauer|fluss)[\w-]*)\s*:\s*([\d.]+)ms")
+            .GroupBy(m => m.Groups[1].Value)
+            .ToDictionary(g => g.Key, g => g.Max(m => double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)));
 
     /// <summary>Every time value of one transition or animation part in ms, in order; tokens resolve via :root.</summary>
     private static (List<double> Times, string? Error) Times(Item item, Dictionary<string, double> tokens)
@@ -162,7 +187,10 @@ public sealed class MotionCssScanTests
         return (times, null);
     }
 
-    private static bool InRange(double ms) => ms >= MinMs && ms <= MaxMs;
+    private static bool InRange(double ms, bool fluid = false, bool shimmer = false)
+        => ms >= MinMs && ms <= (fluid ? shimmer ? ShimmerMaxMs : FluidMaxMs : MaxMs);
+
+    private static bool UsesShimmer(Item item) => item.Tokens.Contains("var(--noose-fluss-schimmer)");
 
     /// <summary>The visibility step is 0s, then a --noose-dauer token as delay, per R1.</summary>
     private static bool IsVisibilityStep(Item item, List<double> times)
@@ -181,7 +209,7 @@ public sealed class MotionCssScanTests
         if (times.Count == 0)
             return item.File.EndsWith(".razor", StringComparison.Ordinal) && !NoTimeAllowed(item) ? "keine Zeitangabe" : null;
         if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
-        return InRange(times[0]) ? null : $"{times[0]} ms";
+        return InRange(times[0], item.Fluid, UsesShimmer(item)) ? null : $"{times[0]} ms";
     }
 
     private static bool Waived(Item item, string property)
@@ -235,7 +263,7 @@ public sealed class MotionCssScanTests
         foreach (var item in Items("transition"))
         {
             var property = item.Tokens[0];
-            if (AllowedProperties.Contains(property)) continue;
+            if (AllowedProperties.Contains(property) || item.Fluid && FluidProperties.Contains(property)) continue;
             if (property == "visibility" && Times(item, tokens) is { Error: null } t && IsVisibilityStep(item, t.Times)) continue;
             if (!Waived(item, property)) offenders.Add($"{Describe(item)} animiert {property}");
         }
@@ -243,11 +271,10 @@ public sealed class MotionCssScanTests
         Assert.Empty(offenders);
     }
 
-    [Fact]
-    public void Keyframes_only_animate_opacity_and_transform_and_grid_rows()
+    /// <summary>Every @keyframes block with its name, body and whether it sits in the Fluidity section.</summary>
+    private static List<(string File, string Name, string Body, bool Fluid)> KeyframeBlocks()
     {
-        var offenders = new List<string>();
-
+        var blocks = new List<(string, string, string, bool)>();
         foreach (var source in StyleSources())
         {
             foreach (Match m in Regex.Matches(source.Text, @"@keyframes\s+(?<name>[\w-]+)\s*\{"))
@@ -261,14 +288,27 @@ public sealed class MotionCssScanTests
                     end++;
                 }
 
-                if (KeyframeWaivers.Any(w => w.File == source.Name && w.Name == m.Groups["name"].Value)) continue;
+                blocks.Add((source.Name, m.Groups["name"].Value, source.Text[(m.Index + m.Length)..end], InFluiditySection(source, m.Index)));
+            }
+        }
 
-                var body = source.Text[(m.Index + m.Length)..end];
-                foreach (Match property in Regex.Matches(body, @"(?<![\w-])([a-z][a-z-]*)\s*:"))
-                {
-                    if (!AllowedKeyframeProperties.Contains(property.Groups[1].Value))
-                        offenders.Add($"{source.Name}: @keyframes {m.Groups["name"].Value} animiert {property.Groups[1].Value}");
-                }
+        return blocks;
+    }
+
+    [Fact]
+    public void Keyframes_only_animate_opacity_and_transform_and_grid_rows()
+    {
+        var offenders = new List<string>();
+
+        foreach (var (file, name, body, fluid) in KeyframeBlocks())
+        {
+            if (KeyframeWaivers.Any(w => w.File == file && w.Name == name)) continue;
+
+            foreach (Match property in Regex.Matches(body, @"(?<![\w-])([a-z][a-z-]*)\s*:"))
+            {
+                var allowed = AllowedKeyframeProperties.Contains(property.Groups[1].Value)
+                              || fluid && FluidProperties.Contains(property.Groups[1].Value);
+                if (!allowed) offenders.Add($"{file}: @keyframes {name} animiert {property.Groups[1].Value}");
             }
         }
 
@@ -455,5 +495,115 @@ public sealed class MotionCssScanTests
             .Select(Path.GetFileName);
 
         Assert.Empty(offenders);
+    }
+
+    private static string Block(string section, string selector)
+    {
+        var m = Regex.Match(section, Regex.Escape(selector) + @"\s*\{(?<body>[^{}]*)\}");
+        Assert.True(m.Success, $"{selector} fehlt im Fluidity-Abschnitt");
+        return m.Groups["body"].Value;
+    }
+
+    private static string FluiditySection()
+    {
+        var css = AppCssText();
+        var start = css.IndexOf(FluidityMarker, StringComparison.Ordinal);
+        var end = css.IndexOf(MobileMarker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Abschnitt {FluidityMarker} fehlt in app.css");
+        Assert.True(end > start, $"{FluidityMarker} muss vor {MobileMarker} stehen");
+        return css[start..end];
+    }
+
+    [Fact]
+    public void Fluidity_section_exists_after_motion_section()
+    {
+        var css = AppCssText();
+        var motion = css.IndexOf(MotionMarker, StringComparison.Ordinal);
+        var fluidity = css.IndexOf(FluidityMarker, StringComparison.Ordinal);
+        var mobile = css.IndexOf(MobileMarker, StringComparison.Ordinal);
+        Assert.True(motion >= 0 && fluidity > motion, $"{FluidityMarker} muss nach {MotionMarker} stehen");
+        Assert.True(mobile > fluidity, $"{FluidityMarker} muss vor {MobileMarker} stehen");
+
+        var section = StripCssComments(css[(fluidity + FluidityMarker.Length)..mobile]);
+        var offenders = new List<string>();
+        var i = 0;
+        while (i < section.Length)
+        {
+            var open = section.IndexOf('{', i);
+            if (open < 0)
+            {
+                if (!string.IsNullOrWhiteSpace(section[i..])) offenders.Add($"Text außerhalb einer Regel: {section[i..].Trim()}");
+                break;
+            }
+
+            var depth = 0;
+            var close = open;
+            for (; close < section.Length; close++)
+            {
+                if (section[close] == '{') depth++;
+                else if (section[close] == '}' && --depth == 0) break;
+            }
+
+            Assert.True(close < section.Length, "Ungeschlossene Klammer im Fluidity-Abschnitt");
+            var prelude = Regex.Replace(section[i..open], @"\s+", " ").Trim();
+            if (prelude != "@media screen") offenders.Add($"Regel ohne @media screen: {prelude}");
+            i = close + 1;
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Fluidity_tokens_cover_both_levels()
+    {
+        var section = StripCssComments(FluiditySection());
+        var krass = Block(section, ":root");
+        var mittel = Block(section, "[data-fluid=mittel]");
+        var offenders = new List<string>();
+
+        foreach (var name in FluidDurationTokens)
+        {
+            var token = $"--noose-fluss-{name}";
+            foreach (var (level, body) in new[] { ("Krass", krass), ("Mittel", mittel) })
+            {
+                var m = Regex.Match(body, Regex.Escape(token) + @"\s*:\s*(?<n>[\d.]+)ms");
+                if (!m.Success)
+                {
+                    offenders.Add($"{token} fehlt bei {level}");
+                    continue;
+                }
+
+                var ms = double.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (!InRange(ms, true, name == "schimmer")) offenders.Add($"{token} ({level}) hat {ms} ms");
+            }
+        }
+
+        foreach (var token in new[] { "--noose-feder", "--noose-feder-ruhig" })
+            if (!Regex.IsMatch(krass, Regex.Escape(token) + @"\s*:\s*linear\(")) offenders.Add($"{token} fehlt bei Krass");
+
+        foreach (var token in new[] { "--noose-feder", "--noose-feder-ruhig" })
+            if (!Regex.IsMatch(mittel, Regex.Escape(token) + @"\s*:\s*linear\(")) offenders.Add($"{token} fehlt bei Mittel");
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Fluidity_exceptions_stay_inside_their_section()
+    {
+        var offenders = new List<string>();
+
+        foreach (var item in Items("transition").Where(i => !i.Fluid))
+            if (item.Tokens.Any(t => FluidProperties.Contains(t))) offenders.Add($"{Describe(item)} animiert filter oder clip-path");
+
+        foreach (var (file, name, body, fluid) in KeyframeBlocks().Where(b => !b.Fluid))
+            if (Regex.IsMatch(body, @"(?<![\w-])(filter|clip-path)\s*:")) offenders.Add($"{file}: @keyframes {name} animiert filter oder clip-path");
+
+        foreach (var source in StyleSources())
+        {
+            foreach (Match m in Regex.Matches(source.Text, "::view-transition"))
+                if (!InFluiditySection(source, m.Index)) offenders.Add($"{source.Name}: ::view-transition außerhalb des Fluidity-Abschnitts");
+        }
+
+        Assert.Empty(offenders.Distinct());
     }
 }
