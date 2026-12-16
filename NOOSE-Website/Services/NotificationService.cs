@@ -554,8 +554,7 @@ public class NotificationService(
             return 0;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Notifications
-            .CountAsync(n => n.RecipientId == agentId && n.ReadAt == null, cancellationToken);
+        return await CompiledQueries.UnreadCount(db, agentId, cancellationToken);
     }
 
     public async Task AsReadMarkAsync(string notificationId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

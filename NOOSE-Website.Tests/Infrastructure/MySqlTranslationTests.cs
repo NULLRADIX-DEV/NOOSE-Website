@@ -187,15 +187,37 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
-    public void Agent_session_projection_translates()
+    public void Compiled_session_row_translates()
     {
-        var sql = _db.Users.AsNoTracking()
-            .Where(a => a.Id == "a1")
-            .Select(a => new { a.Status, a.SecurityStamp })
-            .ToQueryString();
+        var sql = CompiledQueries.SessionRowSource.Compile()(_db, "a1").ToQueryString();
 
         Assert.Contains("SecurityStamp", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("Codename", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compiled_record_name_translates()
+    {
+        Assert.Equal(10, CompiledQueries.RecordNameSource.Count);
+        foreach (var (typeKey, source) in CompiledQueries.RecordNameSource)
+        {
+            var sql = source.Compile()(_db, "x1").ToQueryString();
+            var select = sql[sql.IndexOf("SELECT", StringComparison.Ordinal)..sql.IndexOf("FROM", StringComparison.Ordinal)];
+
+            Assert.DoesNotContain(",", select, StringComparison.Ordinal);
+            Assert.True(sql.Contains("IstGeloescht", StringComparison.Ordinal), typeKey);
+            Assert.Contains("`Id` = ", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Compiled_unread_count_translates()
+    {
+        var sql = CompiledQueries.UnreadSource.Compile()(_db, "a1").ToQueryString();
+
+        Assert.Contains("`GelesenAm` IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("`EmpfaengerId` = ", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1839,9 +1861,9 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
-    public void Running_test_attempts_translate()
+    public void Compiled_running_tests_translates()
     {
-        var sql = TestLockService.Running(_db, "a1", new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)).ToQueryString();
+        var sql = CompiledQueries.RunningTestsSource.Compile()(_db, "a1", new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)).ToQueryString();
 
         Assert.Contains("JOIN", sql, StringComparison.Ordinal);
     }

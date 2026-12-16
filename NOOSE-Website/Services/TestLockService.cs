@@ -50,7 +50,11 @@ public class TestLockService(IDbContextFactory<AppDbContext> dbFactory, TimeProv
         }
         var openFrom = _clock.GetUtcNow().UtcDateTime - TestDeadline.SubmitGrace;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var running = await Running(db, agentId, openFrom).ToListAsync(cancellationToken);
+        var running = new List<RunningAttempt>();
+        await foreach (var attempt in CompiledQueries.RunningTests(db, agentId, openFrom).WithCancellation(cancellationToken))
+        {
+            running.Add(attempt);
+        }
 
         var keys = running.SelectMany(r => TestLockRules.Parse(r.BlockedPages)).Distinct(StringComparer.Ordinal).ToList();
         if (keys.Count == 0)
@@ -63,14 +67,6 @@ public class TestLockService(IDbContextFactory<AppDbContext> dbFactory, TimeProv
             ReleasesAt = running.Where(r => r.DeadlineAt is not null).Select(r => r.DeadlineAt + TestDeadline.SubmitGrace).Min(),
         };
     }
-
-    /// <summary>Started, not handed in and inside the grace, joined to a test that locks pages.</summary>
-    public static IQueryable<RunningAttempt> Running(AppDbContext db, string agentId, DateTime openFrom)
-        => db.AgentTestAssignments.AsNoTracking()
-            .Where(a => a.AgentId == agentId && a.StartedAt != null && a.CompletedAt == null
-                && (a.DeadlineAt == null || a.DeadlineAt > openFrom))
-            .Join(db.BewerbungTests.Where(t => t.BlockedPages != null), a => a.TestId, t => t.Id,
-                (a, t) => new RunningAttempt(a.Id, a.StartedAt, t.Title, t.BlockedPages, a.DeadlineAt));
 
     /// <summary>A running attempt and the test whose pages it locks.</summary>
     public sealed record RunningAttempt(string Id, DateTime? StartedAt, string Title, string? BlockedPages, DateTime? DeadlineAt);

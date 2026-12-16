@@ -35,10 +35,7 @@ public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, I
             }
 
             await using var db = await factory.CreateDbContextAsync(cancellationToken);
-            var row = await db.Users.AsNoTracking()
-                .Where(a => a.Id == id)
-                .Select(a => new { a.Status, a.SecurityStamp })
-                .FirstOrDefaultAsync(cancellationToken);
+            var row = await CompiledQueries.SessionRow(db, id, cancellationToken);
 
             // applicants hold sessions
             if (row is null || !AgentStatusRules.MayHoldSession(row.Status))
