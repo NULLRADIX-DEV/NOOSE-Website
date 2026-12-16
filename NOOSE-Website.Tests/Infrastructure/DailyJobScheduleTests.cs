@@ -160,7 +160,7 @@ public sealed class DailyJobScheduleTests
         Assert.Equal(noon.AddHours(1), DailyJobRunner.NextAttemptUtc(noon, 1, Night));
         Assert.Equal(noon.AddHours(1), DailyJobRunner.NextAttemptUtc(noon, 2, Night));
         Assert.Equal(Utc("2026-06-11T01:10:00Z"), DailyJobRunner.NextAttemptUtc(noon, 3, Night));
-        // before tonight's target the same night counts
+        // same night
         Assert.Equal(Utc("2026-06-10T01:10:00Z"), DailyJobRunner.NextAttemptUtc(Utc("2026-06-09T22:30:00Z"), 3, Night));
     }
 

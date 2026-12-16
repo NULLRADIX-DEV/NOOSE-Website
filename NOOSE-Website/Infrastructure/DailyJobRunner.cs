@@ -39,7 +39,7 @@ public static class DailyJobRunner
         await job(cancellationToken);
         try
         {
-            // not cancellable: a finished job keeps its stamp on shutdown
+            // not cancellable
             await writeStamp(nowUtc, CancellationToken.None);
         }
         catch (Exception ex)
