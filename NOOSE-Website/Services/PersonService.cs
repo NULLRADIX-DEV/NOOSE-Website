@@ -242,21 +242,17 @@ public class PersonService(
         {
             return null;
         }
-        var raw = await ProfileProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
-        return raw is null ? null : new PersonProfile(raw.Description, raw.Vehicles, raw.Weapons, raw.Locations);
+        return await ProfileProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>Long text and child lists of a person in one split query.</summary>
-    public static IQueryable<PersonProfileRaw> ProfileProjection(IQueryable<Person> people) => people.AsNoTracking()
-        .Select(p => new PersonProfileRaw(
+    public static IQueryable<PersonProfile> ProfileProjection(IQueryable<Person> people) => people.AsNoTracking()
+        .Select(p => new PersonProfile(
             p.Description,
             p.Vehicles.Select(v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate }).ToList(),
             p.Weapons.Select(w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text }).ToList(),
             p.Locations.Select(l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note }).ToList()))
         .AsSplitQuery();
-
-    public sealed record PersonProfileRaw(string? Description, List<PersonVehicle> Vehicles, List<PersonWeapon> Weapons,
-        List<PersonLocation> Locations);
 
     public async Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
