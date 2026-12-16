@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 
+using NOOSE_Website.Tests.Infrastructure;
+
 namespace NOOSE_Website.Tests.Navigation;
 
 /// <summary>The four header blocks take the page's preloaded state and then load nothing themselves.</summary>
@@ -78,13 +80,61 @@ public sealed class RecordHeaderBlockScanTests
 
                 private async Task ManageAsync()
                 {
+                    if (Preloaded is null) { var tags = await TagService.GetForRecordAsync(a, b); }
+                }
+            }
+            """;
+
+        Assert.True(EveryLoadFollowsAGuardInItsMethod(code, "TagService.GetForRecordAsync"));
+    }
+
+    [Fact]
+    public void Guard_check_fails_on_an_empty_guard_before_an_unconditional_load()
+    {
+        const string code = """
+            @code {
+                protected override async Task OnInitializedAsync()
+                {
                     if (Preloaded is null) { }
                     var tags = await TagService.GetForRecordAsync(a, b);
                 }
             }
             """;
 
-        Assert.True(EveryLoadFollowsAGuardInItsMethod(code, "TagService.GetForRecordAsync"));
+        Assert.False(EveryLoadFollowsAGuardInItsMethod(code, "TagService.GetForRecordAsync"));
+    }
+
+    [Fact]
+    public void Guard_check_fails_when_the_preloaded_branch_does_not_return()
+    {
+        const string code = """
+            @code {
+                protected override async Task OnInitializedAsync()
+                {
+                    if (Preloaded is not null) { _x = Preloaded.Tags; }
+                    var tags = await TagService.GetForRecordAsync(a, b);
+                }
+            }
+            """;
+
+        Assert.False(EveryLoadFollowsAGuardInItsMethod(code, "TagService.GetForRecordAsync"));
+    }
+
+    [Theory]
+    [InlineData("FollowButton", "WatchlistService.IsFollowedAsync")]
+    [InlineData("CompromisedBadge", "AbductionService.GetForTargetAsync")]
+    [InlineData("ChannelShareButton", "Shares.GetChannelsAsync")]
+    public void Guard_check_fails_when_the_return_after_the_preloaded_branch_is_removed(string block, string load)
+    {
+        var text = Source(block);
+        var branch = text.IndexOf("Preloaded is not null", StringComparison.Ordinal);
+        var ret = text.IndexOf("return;", text.IndexOf("if (Preloaded is not null)", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.True(branch >= 0 && ret >= 0);
+        // the first return after the check closes the preloaded branch in all three blocks
+        var mutant = text.Remove(ret, "return;".Length);
+
+        Assert.True(EveryLoadFollowsAGuardInItsMethod(text, load));
+        Assert.False(EveryLoadFollowsAGuardInItsMethod(mutant, load));
     }
 
     [Fact]
@@ -132,7 +182,7 @@ public sealed class RecordHeaderBlockScanTests
     /// </summary>
     private static bool EveryLoadFollowsAGuardInItsMethod(string razor, string load)
     {
-        var members = SplitMembers(razor);
+        var members = RazorCode.SplitMembers(razor);
         var found = false;
         foreach (var member in members)
         {
@@ -146,7 +196,7 @@ public sealed class RecordHeaderBlockScanTests
             {
                 continue;
             }
-            var name = System.Text.RegularExpressions.Regex.Match(member, @"(\w+)\s*\([^)]*\)\s*(=>|\{)").Groups[1].Value;
+            var name = RazorCode.MemberName(member);
             var callers = members.Where(m => !ReferenceEquals(m, member)
                 && System.Text.RegularExpressions.Regex.IsMatch(m, $@"\b{name}\s*\(")).ToList();
             if (name.Length == 0 || callers.Count == 0
@@ -158,33 +208,43 @@ public sealed class RecordHeaderBlockScanTests
         return found;
     }
 
+    /// <summary>
+    /// Each use sits inside an <c>if (Preloaded is null)</c> block, or after an <c>if (Preloaded is not null)</c>
+    /// block that ends in <c>return;</c>.
+    /// </summary>
     private static bool GuardedBefore(string member, List<int> uses)
-    {
-        var guard = new[] { member.IndexOf("Preloaded is null", StringComparison.Ordinal), member.IndexOf("Preloaded is not null", StringComparison.Ordinal) }
-            .Where(g => g >= 0).DefaultIfEmpty(-1).Min();
-        return guard >= 0 && uses.All(at => guard < at);
-    }
+        => uses.Count > 0 && uses.All(at => IsGuardedAt(member, at));
 
-    private static List<string> SplitMembers(string razor)
+    private static bool IsGuardedAt(string member, int at)
     {
-        var start = razor.IndexOf('{', razor.IndexOf("@code", StringComparison.Ordinal)) + 1;
-        var members = new List<string>();
-        var depth = 0;
-        var memberStart = start;
-        for (var i = start; i < razor.Length; i++)
+        foreach (var (marker, inside) in new[] { ("Preloaded is null", true), ("Preloaded is not null", false) })
         {
-            if (razor[i] == '}' && depth == 0)
+            var from = 0;
+            while ((from = member.IndexOf(marker, from, StringComparison.Ordinal)) >= 0)
             {
-                break;
-            }
-            depth += razor[i] == '{' ? 1 : razor[i] == '}' ? -1 : 0;
-            if ((razor[i] == '}' || razor[i] == ';') && depth == 0)
-            {
-                members.Add(razor[memberStart..(i + 1)]);
-                memberStart = i + 1;
+                from += marker.Length;
+                var open = member.IndexOf('{', from);
+                if (open < 0)
+                {
+                    break;
+                }
+                var depth = 0;
+                var close = open;
+                for (; close < member.Length; close++)
+                {
+                    depth += member[close] == '{' ? 1 : member[close] == '}' ? -1 : 0;
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+                }
+                if (inside ? at > open && at < close : at > close && member[open..close].TrimEnd().EndsWith("return;", StringComparison.Ordinal))
+                {
+                    return true;
+                }
             }
         }
-        return members;
+        return false;
     }
 
     private static List<int> AllIndexes(string text, string needle)

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -228,30 +229,41 @@ public sealed class RecordPageScanTests
     [Fact]
     public void Members_check_fails_on_a_second_direct_load()
     {
-        const string good = "protected override async Task OnInitializedAsync()\n{\n    _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n}";
-        const string bad = "protected override async Task OnInitializedAsync()\n{\n    _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n    var again = await S.GetMembersAsync(Id, v);\n}";
+        const string good = "@code {\n protected override async Task OnInitializedAsync()\n {\n _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n }\n}";
+        const string bad = "@code {\n protected override async Task OnInitializedAsync()\n {\n _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n var again = await S.GetMembersAsync(Id, v);\n }\n}";
 
         Assert.True(LoadsMembersOnlyThroughOrLoad(good));
         Assert.False(LoadsMembersOnlyThroughOrLoad(bad));
     }
 
-    /// <summary>OnInitializedAsync with the OrLoadAsync call cut out must not mention GetMembersAsync any more.</summary>
+    [Theory]
+    [InlineData("Factions", "MembersPanel")]
+    [InlineData("Parties", "PartyMembersPanel")]
+    public void Members_check_fails_when_OnInitializedAsync_also_calls_a_loading_helper(string folder, string panel)
+    {
+        var panelText = Page(Path.Combine("Components", "Pages", folder, "Shared", panel + ".razor"));
+        const string line = "_adopted = Preloaded;";
+        Assert.Contains(line, panelText, StringComparison.Ordinal);
+        Assert.Contains("GetMembersAsync(", panelText, StringComparison.Ordinal);
+        var helper = RazorCode.SplitMembers(panelText)
+            .Where(m => m.Contains("GetMembersAsync(", StringComparison.Ordinal) && !m.Contains("OnInitializedAsync", StringComparison.Ordinal))
+            .Select(RazorCode.MemberName).First(n => n.Length > 0);
+
+        var mutant = panelText.Replace(line, $"await {helper}();\n        {line}", StringComparison.Ordinal);
+
+        Assert.True(LoadsMembersOnlyThroughOrLoad(panelText));
+        Assert.False(LoadsMembersOnlyThroughOrLoad(mutant));
+    }
+
+    /// <summary>
+    /// OnInitializedAsync with the OrLoadAsync call cut out must not reach GetMembersAsync, neither directly nor through
+    /// a helper member of the panel.
+    /// </summary>
     private static bool LoadsMembersOnlyThroughOrLoad(string panelText)
     {
-        var at = panelText.IndexOf("OnInitializedAsync", StringComparison.Ordinal);
-        Assert.True(at >= 0, "no OnInitializedAsync");
-        var open = panelText.IndexOf('{', at);
-        var depth = 0;
-        var end = open;
-        for (; end < panelText.Length; end++)
-        {
-            depth += panelText[end] == '{' ? 1 : panelText[end] == '}' ? -1 : 0;
-            if (depth == 0)
-            {
-                break;
-            }
-        }
-        var body = panelText[open..(end + 1)];
+        var members = RazorCode.SplitMembers(panelText);
+        var init = members.Single(m => m.Contains("OnInitializedAsync", StringComparison.Ordinal));
+        var body = init;
         var call = body.IndexOf("OrLoadAsync(", StringComparison.Ordinal);
         while (call >= 0)
         {
@@ -268,6 +280,26 @@ public sealed class RecordPageScanTests
             body = body.Remove(call, stop + 1 - call);
             call = body.IndexOf("OrLoadAsync(", StringComparison.Ordinal);
         }
-        return !body.Contains("GetMembersAsync(", StringComparison.Ordinal);
+
+        // members that load, directly or through another member that does
+        var loading = new HashSet<string>();
+        var grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var m in members.Where(m => !ReferenceEquals(m, init)))
+            {
+                var name = RazorCode.MemberName(m);
+                if (name.Length > 0 && !loading.Contains(name)
+                    && (m.Contains("GetMembersAsync(", StringComparison.Ordinal)
+                        || loading.Any(l => Regex.IsMatch(m, $@"\b{l}\s*\("))))
+                {
+                    loading.Add(name);
+                    grew = true;
+                }
+            }
+        }
+        return !body.Contains("GetMembersAsync(", StringComparison.Ordinal)
+            && !loading.Any(l => Regex.IsMatch(body, $@"\b{l}\s*\("));
     }
 }
