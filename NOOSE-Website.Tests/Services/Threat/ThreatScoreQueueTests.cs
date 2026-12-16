@@ -240,6 +240,25 @@ public sealed class ThreatScoreQueueTests
     }
 
     [Fact]
+    public async Task Sweep_worker_ends_cleanly_when_stopping_whatever_the_exception()
+    {
+        // a host that is shutting down can fail the catch-up with something other than a cancellation
+        using var stopping = new CancellationTokenSource();
+        var scopes = Substitute.For<IServiceScopeFactory>();
+        scopes.CreateScope().Returns(_ =>
+        {
+            stopping.Cancel();
+            throw new ObjectDisposedException("services");
+        });
+        var worker = new ThreatScoreSweepWorker(scopes, NullLogger<ThreatScoreSweepWorker>.Instance);
+
+        await worker.StartAsync(stopping.Token);
+        await worker.ExecuteTask!.WaitAsync(Wait);
+
+        Assert.True(worker.ExecuteTask.IsCompletedSuccessfully);
+    }
+
+    [Fact]
     public async Task Calculation_reports_the_person_once()
     {
         using var ctx = new SqliteTestContext();

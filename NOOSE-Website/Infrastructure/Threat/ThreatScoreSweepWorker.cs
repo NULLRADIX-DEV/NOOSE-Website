@@ -26,6 +26,12 @@ public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, IL
         {
             return;
         }
+        catch (Exception ex) when (stoppingToken.IsCancellationRequested)
+        {
+            // a half-disposed host throws all sorts of things; faulting the service would only be noise on shutdown
+            logger.LogWarning(ex, "Threat score catch-up ended by shutdown.");
+            return;
+        }
 
         using var timer = new PeriodicTimer(Interval);
         do
@@ -36,6 +42,11 @@ public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, IL
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
+                return;
+            }
+            catch (Exception ex) when (stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Threat score sweep ended by shutdown.");
                 return;
             }
             catch (Exception ex)
