@@ -187,6 +187,56 @@ public sealed class DailyJobScheduleTests
     }
 
     [Fact]
+    public async Task A_failing_stamp_does_not_rerun_the_job_on_the_next_check()
+    {
+        var store = new Store { Stamp = Utc("2026-06-09T01:10:00Z"), StampFails = true };
+        var first = Utc("2026-06-10T01:15:00Z");
+        var state = new DailyJobRunner.LoopState();
+
+        Assert.True(await TickAsync(store, first));
+        (state, var wait) = DailyJobRunner.AfterCheck(state, first, Night, store.Stamp, ran: true);
+        var again = await DailyJobRunner.TickAsync(first.AddHours(1), Night, false,
+            _ => Task.FromResult(DailyJobRunner.Effective(store.Stamp, state.RanAtUtc)),
+            (_, _) => Task.CompletedTask, _ => { store.Runs++; return Task.CompletedTask; }, _ => { },
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(again);
+        Assert.Equal(1, store.Runs);
+        Assert.Equal(first, state.RanAtUtc);
+        Assert.Equal(TimeSpan.FromHours(1), wait);
+    }
+
+    [Fact]
+    public void A_clean_check_resets_the_failure_count_and_keeps_the_last_run()
+    {
+        var now = Utc("2026-06-10T10:00:00Z");
+        var state = new DailyJobRunner.LoopState(2, Utc("2026-06-10T01:15:00Z"));
+
+        var (after, _) = DailyJobRunner.AfterCheck(state, now, Night, Utc("2026-06-10T01:15:00Z"), ran: false);
+
+        Assert.Equal(0, after.Failures);
+        Assert.Equal(Utc("2026-06-10T01:15:00Z"), after.RanAtUtc);
+        Assert.Equal(now, DailyJobRunner.AfterCheck(state, now, Night, null, ran: true).State.RanAtUtc);
+    }
+
+    [Fact]
+    public void Failures_count_up_and_restart_after_the_third()
+    {
+        var now = Utc("2026-06-10T10:00:00Z");
+        var state = new DailyJobRunner.LoopState();
+
+        (state, var first) = DailyJobRunner.AfterFailure(state, now, Night);
+        (state, var second) = DailyJobRunner.AfterFailure(state, now, Night);
+        Assert.Equal(2, state.Failures);
+        (state, var third) = DailyJobRunner.AfterFailure(state, now, Night);
+
+        Assert.Equal(TimeSpan.FromHours(1), first);
+        Assert.Equal(TimeSpan.FromHours(1), second);
+        Assert.Equal(Utc("2026-06-11T01:10:00Z") - now, third);
+        Assert.Equal(0, state.Failures);
+    }
+
+    [Fact]
     public async Task First_start_runs_even_before_the_night_time_when_asked()
     {
         var early = Utc("2026-06-10T00:30:00Z");
