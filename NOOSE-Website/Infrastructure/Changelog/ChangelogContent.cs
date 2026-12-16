@@ -1033,9 +1033,10 @@ public static class ChangelogContent
                 + "alles zu warten.", "Statistik"),
             Besser("3.2.02-suche-erwaehnungen-schneller", "Suche und Erwähnungen antworten schneller.", "Bedienung"),
             Besser("3.2.03-kommentar-ohne-warten", "Kommentare speichern, ohne auf Discord zu warten.", "Bedienung"),
-            Besser("3.2.04-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Das Alarmbanner "
-                + "aktualisiert sich nur bei Agenten, die der Alarm betrifft. Hinweis- und Ticketlisten laden bei "
-                + "internen Notizen nicht mehr neu und sonst seltener, wenn viel los ist.", "Bedienung"),
+            Besser("3.2.04-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Der Einsatzalarm "
+                + "oben aktualisiert sich nur bei Agenten, die ein Alarm betrifft, bei unklarem Empfängerkreis bei "
+                + "allen. Hinweis- und Ticketlisten laden bei internen Notizen nicht neu und sonst seltener.",
+                "Bedienung"),
             Besser("3.2.05-verlauf-in-abschnitten", "Der Verlauf einer Akte zeigt sich in Abschnitten und bleibt auch bei "
                 + "langen Akten flüssig.", "Akten"),
         ]),
