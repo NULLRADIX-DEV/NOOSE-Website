@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
@@ -33,7 +34,7 @@ public sealed class TaskforceHeadTests : IDisposable
             Status = TaskforceStatus.Approved,
             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
-        taskforce.PartnerAgencies.Add(new TaskforcePartnerAgency { Id = id + "-pa", TaskforceId = id, Agency = PartnerAgency.LSPD });
+        taskforce.PartnerAgencies.Add(new TaskforcePartnerAgency { Id = id + "-pa", TaskforceId = id, Agency = PartnerAgency.LSPD, CreatedById = "creator", CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
         configure?.Invoke(taskforce);
         db.Taskforces.Add(taskforce);
         db.SaveChanges();
@@ -47,6 +48,29 @@ public sealed class TaskforceHeadTests : IDisposable
             db.Users.Add(Seed.Agent(agentId));
         }
         db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = id, AgentId = agentId, Role = role });
+        db.SaveChanges();
+    }
+
+    private TaskforceChatService NewChat()
+        => new(_ctx.Factory, new TaskforceChatBroadcaster(), Substitute.For<INotificationService>());
+
+    private void SeedUnreadChat(string id, string readerId)
+    {
+        using var db = _ctx.NewContext();
+        if (!db.Users.Any(u => u.Id == readerId))
+        {
+            db.Users.Add(Seed.Agent(readerId));
+        }
+        db.TaskforceAgents.Add(new TaskforceAgent
+        {
+            TaskforceId = id, AgentId = readerId, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            LastReadAt = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+        db.TaskforceMessages.Add(new TaskforceMessage
+        {
+            TaskforceId = id, Text = "ungelesen", AuthorName = "Wolf", CreatedById = "lead-1",
+            CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
         db.SaveChanges();
     }
 
@@ -135,18 +159,22 @@ public sealed class TaskforceHeadTests : IDisposable
         {
             SeedMember(id, "lead-1", TaskforceRole.LeadInvestigator);
         }
-        var (scope, id2) = kind switch
+        // the actor is a member with unread messages, so only the visibility gate can keep the chat part empty
+        SeedUnreadChat("t-deleted", "lead");
+        var (actor, id2) = kind switch
         {
-            "non-member" => (NonMember(), "t-closed"),
-            "deleted" => (Leadership(), "t-deleted"),
-            "unknown" => (Leadership(), "t-missing"),
-            _ => (Partner(), "t-open"),
+            "non-member" => (ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build(), "t-closed"),
+            "deleted" => (ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build(), "t-deleted"),
+            "unknown" => (ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build(), "t-missing"),
+            _ => (ClaimsPrincipalBuilder.Agent("pa").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build(), "t-open"),
         };
+        var scope = ViewerScope.From(actor);
         var svc = NewService();
 
         Assert.Null(await svc.GetHeadAsync(id2, scope));
         Assert.Null(await svc.GetBodyAsync(id2, scope));
         Assert.Empty(await svc.GetLeadAsync(id2, scope));
+        Assert.Equal(0, (await NewChat().GetReadStateAsync(id2, actor)).Unread);
     }
 
     [Fact]
@@ -159,6 +187,17 @@ public sealed class TaskforceHeadTests : IDisposable
 
         Assert.Single(await svc.GetLeadAsync("t-open", Leadership()));
         Assert.Single(await svc.GetLeadAsync("t-open", Member()));
+    }
+
+    [Fact]
+    public async Task Chat_read_state_counts_unread_for_a_member_of_a_visible_record()
+    {
+        // positive control for the hidden matrix: the same setup does yield an unread count when the record is visible
+        SeedFull("t-open");
+        SeedUnreadChat("t-open", "lead");
+        var actor = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
+
+        Assert.Equal(1, (await NewChat().GetReadStateAsync("t-open", actor)).Unread);
     }
 
     [Fact]

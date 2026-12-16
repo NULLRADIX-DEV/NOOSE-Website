@@ -38,7 +38,7 @@ public sealed class PartyHeadTests : IDisposable
             Classification = Classification.SuspicionCase,
             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
-        party.Photos.Add(new PartyPhoto { Id = id + "-f1", PartyId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
+        party.Photos.Add(new PartyPhoto { Id = id + "-f1", PartyId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
         party.Photos.Add(new PartyPhoto { Id = id + "-f2", PartyId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, IsDeleted = true });
         configure?.Invoke(party);
         db.Parties.Add(party);
@@ -47,17 +47,17 @@ public sealed class PartyHeadTests : IDisposable
 
     private static void Everything(Party p)
     {
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-            p.IsHRBClassified = true;
-            p.AgingDisabled = true;
-            p.CreatedById = "creator";
-            p.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
-            p.ModifiedById = "modifier";
-            p.IsArchived = true;
-            p.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
-            p.ArchivedById = "archiver";
-            p.ArchiveReason = "Grund";
+        p.IsClassified = true;
+        p.IsTRUClassified = true;
+        p.IsHRBClassified = true;
+        p.AgingDisabled = true;
+        p.CreatedById = "creator";
+        p.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.ModifiedById = "modifier";
+        p.IsArchived = true;
+        p.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.ArchivedById = "archiver";
+        p.ArchiveReason = "Grund";
     }
 
     private void SeedShare(string id, PartnerAgency agency)
@@ -68,7 +68,7 @@ public sealed class PartyHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(

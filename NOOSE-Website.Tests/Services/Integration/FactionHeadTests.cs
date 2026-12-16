@@ -65,7 +65,7 @@ public sealed class FactionHeadTests : IDisposable
             f.Ranks.Add(new FactionRank { Id = id + "-r2", FactionId = id, Designation = "Soldat", Order = 2 });
             f.WeaponStock.Add(new FactionWeaponStock { Id = id + "-w", FactionId = id, Designation = "Pistole", Quantity = "4" });
             f.Inventory.Add(new FactionInventory { Id = id + "-i", FactionId = id, Designation = "Funk", Quantity = "2" });
-            f.Photos.Add(new FactionPhoto { Id = id + "-f1", FactionId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
+            f.Photos.Add(new FactionPhoto { Id = id + "-f1", FactionId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
             f.Photos.Add(new FactionPhoto { Id = id + "-f2", FactionId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, CreatedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc) });
             f.Photos.Add(new FactionPhoto { Id = id + "-f3", FactionId = id, FileNameSaved = "c.png", OriginalName = "c.png", ContentType = "image/png", SizeBytes = 30, IsDeleted = true });
             configure?.Invoke(f);
@@ -76,26 +76,26 @@ public sealed class FactionHeadTests : IDisposable
 
     private static void Everything(Faction f)
     {
-            f.IsClassified = true;
-            f.IsTRUClassified = true;
-            f.IsHRBClassified = true;
-            f.AgingDisabled = true;
-            f.CreatedById = "creator";
-            f.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.ModifiedById = "modifier";
-            f.IsArchived = true;
-            f.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.ArchivedById = "archiver";
-            f.ArchiveReason = "Grund";
-            f.Darkchat = "chat";
-            f.IssuingTimes = "20 Uhr";
-            f.IsStateFaction = true;
-            f.IsBadFaction = true;
-            f.ScoreCalculatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.MembersRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.StockRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.ActivitiesRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-            f.DocsRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.IsClassified = true;
+        f.IsTRUClassified = true;
+        f.IsHRBClassified = true;
+        f.AgingDisabled = true;
+        f.CreatedById = "creator";
+        f.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.ModifiedById = "modifier";
+        f.IsArchived = true;
+        f.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.ArchivedById = "archiver";
+        f.ArchiveReason = "Grund";
+        f.Darkchat = "chat";
+        f.IssuingTimes = "20 Uhr";
+        f.IsStateFaction = true;
+        f.IsBadFaction = true;
+        f.ScoreCalculatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.MembersRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.StockRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.ActivitiesRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        f.DocsRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
     }
 
     private void SeedShare(string id, PartnerAgency agency)
@@ -113,7 +113,7 @@ public sealed class FactionHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(

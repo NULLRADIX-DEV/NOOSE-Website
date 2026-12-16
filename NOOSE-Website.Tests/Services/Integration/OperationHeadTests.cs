@@ -54,7 +54,7 @@ public sealed class OperationHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(
@@ -151,6 +151,42 @@ public sealed class OperationHeadTests : IDisposable
         Assert.Null(await svc.GetBodyAsync(id2, scope));
         Assert.Empty(await svc.GetClassificationHistoryAsync(id2, scope));
         Assert.Empty(await svc.GetInvestigationLeadAsync(id2, scope));
+    }
+
+    [Theory]
+    [InlineData("tru", "visible")]
+    [InlineData("tru", "vs")]
+    [InlineData("tru", "vs-tru")]
+    [InlineData("tru", "vs-hrb")]
+    [InlineData("hrb", "visible")]
+    [InlineData("hrb", "vs")]
+    [InlineData("hrb", "vs-tru")]
+    [InlineData("hrb", "vs-hrb")]
+    public async Task Secrecy_audience_gets_parts_only_when_head_visible(string viewer, string kind)
+    {
+        var (scope, id) = Arrange(viewer, kind);
+        using (var db = _ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("lead-1"));
+            db.ClassificationHistory.Add(new ClassificationHistory { EntityType = nameof(Operation), EntityId = id, Timestamp = DateTime.UtcNow });
+            db.OperationAgents.Add(new OperationAgent { Id = "a-" + id, OperationId = id, AgentId = "lead-1", IsInvestigationLead = true });
+            db.SaveChanges();
+        }
+        var svc = NewService();
+
+        var head = await svc.GetHeadAsync(id, scope);
+        var body = await svc.GetBodyAsync(id, scope);
+        var history = await svc.GetClassificationHistoryAsync(id, scope);
+        var lead = await svc.GetInvestigationLeadAsync(id, scope);
+
+        // the matrix elsewhere pins which audience sees which record; here every part must follow the head
+        Assert.Equal(head is null, body is null);
+        Assert.Equal(head is null, history.Count == 0);
+        Assert.Equal(head is null, lead.Count == 0);
+        if (kind == "visible")
+        {
+            Assert.NotNull(head);
+        }
     }
 
     [Fact]

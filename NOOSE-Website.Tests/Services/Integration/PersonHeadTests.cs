@@ -65,11 +65,30 @@ public sealed class PersonHeadTests : IDisposable
             p.Vehicles.Add(new PersonVehicle { Id = id + "-v", PersonId = id, Designation = "Sultan", LicensePlate = "AB 12" });
             p.Weapons.Add(new PersonWeapon { Id = id + "-w", PersonId = id, Text = "Pistole" });
             p.Locations.Add(new PersonLocation { Id = id + "-l", PersonId = id, Text = "Vinewood", Note = "nachts" });
-            p.Photos.Add(new PersonPhoto { Id = id + "-f1", PersonId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), FocalPointX = 40 });
+            p.Photos.Add(new PersonPhoto { Id = id + "-f1", PersonId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), FocalPointX = 40, CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
             p.Photos.Add(new PersonPhoto { Id = id + "-f2", PersonId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, CreatedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc) });
             p.Photos.Add(new PersonPhoto { Id = id + "-f3", PersonId = id, FileNameSaved = "c.png", OriginalName = "c.png", ContentType = "image/png", SizeBytes = 30, IsDeleted = true });
             configure?.Invoke(p);
         }));
+
+    private static void Everything(Person p)
+    {
+        p.LifeStatus = LifeStatus.Dead;
+        p.DeadUntil = new DateTime(2099, 7, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.IsClassified = true;
+        p.IsTRUClassified = true;
+        p.IsHRBClassified = true;
+        p.AgingDisabled = true;
+        p.ScoreCalculatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.DeputyId = "deputy";
+        p.CreatedById = "creator";
+        p.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.ModifiedById = "modifier";
+        p.IsArchived = true;
+        p.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        p.ArchivedById = "archiver";
+        p.ArchiveReason = "Grund";
+    }
 
     private void SeedShare(string personId, PartnerAgency agency)
     {
@@ -86,7 +105,7 @@ public sealed class PersonHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(
@@ -120,6 +139,7 @@ public sealed class PersonHeadTests : IDisposable
         SeedFull("p-deleted", p => p.IsDeleted = true);
         SeedShare("p-visible", PartnerAgency.LSPD);
         SeedShare("p-vs", PartnerAgency.LSPD);
+        SeedShare("p-deleted", PartnerAgency.LSPD);
         var scope = viewer switch
         {
             "rank2" => Rank2(),
@@ -270,11 +290,12 @@ public sealed class PersonHeadTests : IDisposable
     [Fact]
     public async Task Head_plus_profile_equals_detail()
     {
-        SeedFull("p-open");
+        SeedFull("p-open", Everything);
         var svc = NewService();
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("p-open", scope))!;
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Person.IsDeleted), nameof(Person.DeletedAt), nameof(Person.DeletedById));
         var head = (await svc.GetHeadAsync("p-open", scope))!;
         var profile = (await svc.GetProfileAsync("p-open", scope))!;
         var threat = await svc.GetThreatDetailJsonAsync("p-open", scope);

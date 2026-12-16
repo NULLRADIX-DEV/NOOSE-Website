@@ -44,7 +44,7 @@ public sealed class DrugRouteHeadTests : IDisposable
             Classification = Classification.SuspicionCase,
             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
-        route.Photos.Add(new DrugRoutePhoto { Id = id + "-f1", DrugRouteId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
+        route.Photos.Add(new DrugRoutePhoto { Id = id + "-f1", DrugRouteId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), StationId = "st-1", Caption = "Unterschrift", CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
         route.Photos.Add(new DrugRoutePhoto { Id = id + "-f2", DrugRouteId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, IsDeleted = true });
         configure?.Invoke(route);
         db.DrugRoutes.Add(route);
@@ -59,7 +59,7 @@ public sealed class DrugRouteHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(

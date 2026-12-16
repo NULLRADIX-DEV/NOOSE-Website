@@ -38,7 +38,7 @@ public sealed class GroupHeadTests : IDisposable
             EstimatedMemberCount = 8,
             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
-        group.Photos.Add(new PersonGroupPhoto { Id = id + "-f1", PersonGroupId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
+        group.Photos.Add(new PersonGroupPhoto { Id = id + "-f1", PersonGroupId = id, FileNameSaved = "a.png", OriginalName = "a.png", ContentType = "image/png", SizeBytes = 10, IsTitleImage = true, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), CreatedById = "creator", ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), ModifiedById = "modifier" });
         group.Photos.Add(new PersonGroupPhoto { Id = id + "-f2", PersonGroupId = id, FileNameSaved = "b.png", OriginalName = "b.png", ContentType = "image/png", SizeBytes = 20, IsDeleted = true });
         configure?.Invoke(group);
         db.PersonGroups.Add(group);
@@ -47,18 +47,18 @@ public sealed class GroupHeadTests : IDisposable
 
     private static void Everything(PersonGroup g)
     {
-            g.IsClassified = true;
-            g.IsTRUClassified = true;
-            g.IsHRBClassified = true;
-            g.AgingDisabled = true;
-            g.CreatedById = "creator";
-            g.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
-            g.ModifiedById = "modifier";
-            g.IsArchived = true;
-            g.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
-            g.ArchivedById = "archiver";
-            g.ArchiveReason = "Grund";
-            g.Kind = GroupsKind.Personality;
+        g.IsClassified = true;
+        g.IsTRUClassified = true;
+        g.IsHRBClassified = true;
+        g.AgingDisabled = true;
+        g.CreatedById = "creator";
+        g.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+        g.ModifiedById = "modifier";
+        g.IsArchived = true;
+        g.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        g.ArchivedById = "archiver";
+        g.ArchiveReason = "Grund";
+        g.Kind = GroupsKind.Personality;
     }
 
     private void SeedShare(string id, PartnerAgency agency)
@@ -69,7 +69,7 @@ public sealed class GroupHeadTests : IDisposable
     }
 
     private static ViewerScope Rank2() => ViewerScope.From(
-        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.Trainee).Build());
+        ClaimsPrincipalBuilder.Agent("r2").WithRank(Rank.SpecialAgent).Build());
     private static ViewerScope Leadership() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
     private static ViewerScope Aufsicht() => ViewerScope.From(
