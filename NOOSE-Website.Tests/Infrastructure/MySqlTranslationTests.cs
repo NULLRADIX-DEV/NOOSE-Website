@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
@@ -1788,22 +1788,18 @@ public sealed class MySqlTranslationTests : IDisposable
     public void Timeline_window_where_translates()
     {
         var since = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
-        string[] types = ["Person", "PersonDoc"];
-        string[] ids = ["p1", "d1"];
 
         var queries = new[]
         {
-            _db.AuditLogs.Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId) && a.Timestamp > since).ToQueryString(),
-            _db.ClassificationHistory.Where(e => e.EntityType == "Person" && e.EntityId == "p1" && e.Timestamp > since).ToQueryString(),
-            _db.Comments.Where(k => k.EntityType == "Person" && k.EntityId == "p1" && k.CreatedAt > since).ToQueryString(),
-            _db.Sources.Where(q => q.EntityType == "Person" && q.EntityId == "p1" && q.CreatedAt > since).ToQueryString(),
-            _db.Followups.Where(w => w.EntityType == "Person" && w.EntityId == "p1"
-                && (w.CreatedAt > since || (w.Done && w.DoneAt > since))).ToQueryString(),
-            _db.Links.IgnoreQueryFilters().Where(v => !v.Automatic && v.SourceId == "p1"
-                && (v.CreatedAt > since || (v.IsDeleted && v.DeletedAt > since))).ToQueryString(),
-            _db.Observations.Where(o => o.PersonId == "p1" && (o.CreatedAt > since || o.Start > since)).ToQueryString(),
-            _db.PersonRelations.Where(b => (b.PersonAId == "p1" || b.PersonBId == "p1") && b.CreatedAt > since).ToQueryString(),
-            _db.AgentActivities.Where(a => ids.Contains(a.Id) && (a.CreatedAt > since || a.ActivityDate > since)).ToQueryString(),
+            TimelineService.SinceWindow(_db.AuditLogs, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.ClassificationHistory, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Comments, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Sources, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Followups, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Links.IgnoreQueryFilters(), since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Observations, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.PersonRelations, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.AgentActivities, since).ToQueryString(),
         };
 
         Assert.All(queries, sql =>
@@ -1812,6 +1808,26 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.Contains("@__since", sql, StringComparison.Ordinal);
         });
         Assert.Contains(" OR ", queries[4], StringComparison.Ordinal);
+        Assert.Contains(" OR ", queries[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Timeline_audit_subquery_translates()
+    {
+        foreach (var type in new[] { "Person", "Faction", "Meeting", "AdministrationWorkspace", "Job" })
+        {
+            var (types, children) = TimelineService.AuditSource(_db, type, "r1");
+            var sql = _db.AuditLogs
+                .Where(a => types.Contains(a.EntityType) && (a.EntityId == "r1" || children.Contains(a.EntityId)))
+                .ToQueryString();
+
+            Assert.Contains("IN (", sql, StringComparison.Ordinal);
+            Assert.Contains("SELECT", sql[(sql.IndexOf("IN (", StringComparison.Ordinal))..], StringComparison.Ordinal);
+        }
+
+        // a person fans out over several tables; they are unioned inside the one statement
+        var (_, personChildren) = TimelineService.AuditSource(_db, "Person", "p1");
+        Assert.Contains("UNION", personChildren.ToQueryString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

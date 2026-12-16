@@ -12,6 +12,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -1080,6 +1081,35 @@ public sealed class TimelineServiceTests
         Assert.NotEmpty(expected);
         Assert.True(expected.Select(e => e.Category).Distinct().Count() >= 7);
         Assert.Equal(Shape(expected), Shape(actual));
+    }
+
+    [Fact]
+    public async Task NewSince_audit_fan_out_is_one_command()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            SeedPersonEvents(db);
+            db.SaveChanges();
+        }
+        var counter = new QueryCounter();
+        var svc = new TimelineService(counter.FactoryFor(ctx));
+        counter.Reset();
+
+        await svc.GetNewSinceAsync("Person", "p1", Leader(), Since);
+
+        // child ids are sub-queries of the audit statement, never a statement of their own
+        string Table<T>() where T : class
+        {
+            using var db = ctx.NewContext();
+            return db.Model.FindEntityType(typeof(T))!.GetTableName()!;
+        }
+        var auditTable = Table<AuditLog>();
+        foreach (var child in new[] { Table<PersonDoc>(), Table<PersonPhoto>(), Table<OeffentlicheFahndung>() })
+        {
+            Assert.All(counter.CommandTexts.Where(t => t.Contains(child, StringComparison.Ordinal)),
+                t => Assert.Contains(auditTable, t, StringComparison.Ordinal));
+        }
     }
 
     [Fact]
