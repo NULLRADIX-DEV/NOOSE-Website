@@ -6,6 +6,9 @@ public interface ICurrentLocation
     /// <summary>Location of the latest resolved path; default until the first resolution.</summary>
     NavLocation Current { get; }
 
+    /// <summary>The path <see cref="Current"/> was resolved for; null until then.</summary>
+    string? ResolvedPath { get; }
+
     /// <summary>Address path without query and fragment, trimmed of slashes.</summary>
     string Path { get; }
 

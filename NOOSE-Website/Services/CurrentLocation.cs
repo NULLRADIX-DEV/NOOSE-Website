@@ -12,14 +12,17 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
     private string? _resolvedPath;
     private Task _pending = Task.CompletedTask;
     private int _generation;
+    private CancellationTokenSource? _cts;
 
     public NavLocation Current { get; private set; }
+
+    public string? ResolvedPath { get; private set; }
 
     public string Path => Clean(nav.ToBaseRelativePath(nav.Uri));
 
     public event Action? Changed;
 
-    public Task InitializeAsync(ViewerScope scope)
+    public async Task InitializeAsync(ViewerScope scope)
     {
         if (!_hasScope || _scope != scope)
         {
@@ -27,25 +30,45 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
             _scope = scope;
             _hasScope = true;
             _resolvedPath = null;
-            _generation++;
+            Supersede();
             Current = default;
+            ResolvedPath = null;
         }
         if (!_subscribed)
         {
             nav.LocationChanged += OnLocationChanged;
             _subscribed = true;
         }
-        return ResolveCurrent();
+        var task = ResolveCurrent();
+        await task;
+        // newer one pending
+        while (!ReferenceEquals(task, _pending))
+        {
+            task = _pending;
+            await task;
+        }
     }
 
     public void Dispose()
     {
         nav.LocationChanged -= OnLocationChanged;
         _subscribed = false;
-        _generation++;
+        Supersede();
+        _cts?.Dispose();
+        _cts = null;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = ResolveCurrent();
+
+    // cancel older run
+    private CancellationToken Supersede()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _generation++;
+        _cts = new CancellationTokenSource();
+        return _cts.Token;
+    }
 
     private Task ResolveCurrent()
     {
@@ -55,15 +78,16 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
             return _pending;
         }
         _resolvedPath = path;
-        return _pending = ResolveAsync(path, _scope, ++_generation);
+        var token = Supersede();
+        return _pending = ResolveAsync(path, _scope, _generation, token);
     }
 
-    private async Task ResolveAsync(string path, ViewerScope scope, int generation)
+    private async Task ResolveAsync(string path, ViewerScope scope, int generation, CancellationToken token)
     {
         NavLocation location;
         try
         {
-            location = await labels.ResolveAsync(path, scope);
+            location = await labels.ResolveAsync(path, scope, token);
         }
         catch
         {
@@ -72,15 +96,18 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
             {
                 _resolvedPath = null;
                 Current = default;
+                ResolvedPath = null;
+                Changed?.Invoke();
             }
             return;
         }
         // stale result
-        if (generation != _generation)
+        if (generation != _generation || token.IsCancellationRequested)
         {
             return;
         }
         Current = location;
+        ResolvedPath = path;
         Changed?.Invoke();
     }
 

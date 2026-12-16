@@ -36,10 +36,10 @@
         {
             return;
         }
-        // resolved path only
+        // paired snapshot
         var loc = Location.Current;
-        var key = loc.Route;
-        if (string.IsNullOrEmpty(key) || key == _lastPath || ShouldSkip(key))
+        var key = Location.ResolvedPath;
+        if (string.IsNullOrEmpty(key) || key == _lastPath || RecentsRules.ShouldSkip(key))
         {
             return;
         }
@@ -72,22 +72,6 @@
         {
             /* best effort */
         }
-    }
-
-    // don't record search/edit/admin churn
-    private static bool ShouldSkip(string path)
-    {
-        var p = path.Trim('/').ToLowerInvariant();
-        if (p.Length == 0)
-        {
-            return true;
-        }
-        return p == "suche" || p.StartsWith("suche/", StringComparison.Ordinal)
-            // the audit and counter-intelligence surfaces were never recorded while they sat in settings
-            || p == "papierkorb" || p == "einstellungen" || p == "nachweis"
-            || p.EndsWith("/neu", StringComparison.Ordinal) || p.EndsWith("/bearbeiten", StringComparison.Ordinal)
-            || p.EndsWith("/druck", StringComparison.Ordinal) || p.EndsWith("/papierkorb", StringComparison.Ordinal)
-            || p.StartsWith("admin/", StringComparison.Ordinal) || p.StartsWith("account/", StringComparison.Ordinal);
     }
 
     public void Dispose() => Location.Changed -= OnLocationChanged;

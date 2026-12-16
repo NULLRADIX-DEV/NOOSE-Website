@@ -171,4 +171,58 @@ public class CurrentLocationTests
 
         await labels.Received(1).ResolveAsync(Arg.Any<string?>(), Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Resolved_path_keeps_the_full_path_of_the_result()
+    {
+        using var location = new CurrentLocation(new FakeNav("personen/abc/bearbeiten"), Labels(_ => Record("Max")));
+
+        await location.InitializeAsync(Scope);
+
+        Assert.Equal("personen/abc/bearbeiten", location.ResolvedPath);
+        Assert.Equal("/personen/abc", location.Current.Route);
+    }
+
+    [Fact]
+    public async Task A_superseded_resolution_is_cancelled_and_silent()
+    {
+        var nav = new FakeNav("personen/abc");
+        var first = new TaskCompletionSource<NavLocation>();
+        CancellationToken seen = default;
+        var labels = Substitute.For<INavLabelService>();
+        labels.ResolveAsync("personen/abc", Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
+            .Returns(call => { seen = call.ArgAt<CancellationToken>(2); return first.Task; });
+        labels.ResolveAsync("personen/def", Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Record("Moritz", "def")));
+        using var location = new CurrentLocation(nav, labels);
+        var initial = location.InitializeAsync(Scope);
+
+        nav.Go("personen/def");
+        Assert.True(seen.IsCancellationRequested);
+        first.SetCanceled();
+        await initial;
+
+        Assert.Equal("Moritz", location.Current.RecordName);
+        Assert.Equal("personen/def", location.ResolvedPath);
+    }
+
+    [Fact]
+    public async Task A_failed_resolution_clears_the_location_and_raises_changed()
+    {
+        var nav = new FakeNav("personen/abc");
+        var labels = Substitute.For<INavLabelService>();
+        labels.ResolveAsync("personen/abc", Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(Record("Max")));
+        labels.ResolveAsync("personen/def", Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<NavLocation>(new InvalidOperationException()));
+        using var location = new CurrentLocation(nav, labels);
+        await location.InitializeAsync(Scope);
+        var changes = 0;
+        location.Changed += () => changes++;
+
+        nav.Go("personen/def");
+
+        Assert.Null(location.Current.RecordName);
+        Assert.Null(location.ResolvedPath);
+        Assert.Equal(1, changes);
+    }
 }
