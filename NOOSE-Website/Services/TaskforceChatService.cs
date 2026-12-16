@@ -14,11 +14,13 @@ namespace NOOSE_Website.Services;
 public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, TaskforceChatBroadcaster broadcaster,
     INotificationService notifications) : ITaskforceChatService
 {
+    /// <summary>Most messages one append fetch returns.</summary>
+    public const int AfterCap = 100;
+
     public async Task<List<TaskforceMessage>> GetMessagesAsync(string taskforceId, ViewerScope scope, int limit = 100, DateTime? olderAs = null, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // partners read the chat on a taskforce released to them
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), taskforceId, scope, cancellationToken))
+        if (!await CanReadAsync(db, taskforceId, scope, cancellationToken))
         {
             return new();
         }
@@ -36,6 +38,26 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         latest.Reverse();
         return latest;
     }
+
+    public async Task<List<TaskforceMessage>> GetMessagesAfterAsync(string taskforceId, ViewerScope scope, DateTime afterUtc, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await CanReadAsync(db, taskforceId, scope, cancellationToken))
+        {
+            return new();
+        }
+
+        // inclusive for ties
+        return await db.TaskforceMessages
+            .Where(n => n.TaskforceId == taskforceId && n.CreatedAt >= afterUtc)
+            .OrderBy(n => n.CreatedAt).ThenBy(n => n.Id)
+            .Take(AfterCap)
+            .ToListAsync(cancellationToken);
+    }
+
+    // partners read the chat on a taskforce released to them
+    private static Task<bool> CanReadAsync(AppDbContext db, string taskforceId, ViewerScope scope, CancellationToken cancellationToken)
+        => Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), taskforceId, scope, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>
@@ -165,7 +187,7 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         db.TaskforceMessages.Add(message);
         await db.SaveChangesAsync(cancellationToken);
 
-        broadcaster.Report(taskforceId);
+        broadcaster.ReportAdded(taskforceId, message.Id);
 
         try
         {
@@ -261,6 +283,6 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         db.TaskforceMessages.Remove(message);
         await db.SaveChangesAsync(cancellationToken);
 
-        broadcaster.Report(message.TaskforceId);
+        broadcaster.ReportRemoved(message.TaskforceId, message.Id);
     }
 }

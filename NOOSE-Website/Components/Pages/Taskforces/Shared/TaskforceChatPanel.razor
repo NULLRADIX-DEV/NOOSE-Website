@@ -18,7 +18,7 @@
             @foreach (var e in _entries.AsEnumerable().Reverse())
             {
                 var own = e.Msg.CreatedById == _myId;
-                <div style="@(own ? "align-self:flex-end;" : "align-self:flex-start;")max-width:80%;">
+                <div @key="e.Msg.Id" style="@(own ? "align-self:flex-end;" : "align-self:flex-start;")max-width:80%;">
                     <MudPaper Class="pa-2" Elevation="@(own ? 0 : 1)" Outlined="@(!own)"
                               Style="@(own ? "background-color:var(--mud-palette-primary-hover);" : "")">
                         @* noose-eintrag: below 600px the date wraps under a long name inside the narrow bubble *@
@@ -112,7 +112,7 @@
         // partners may post but not retract; delete stays gated on _mayWrite
         _mayPost = User.MayContribute();
         _myId = User.GetAgentId();
-        Broadcaster.Modified += OnModified;
+        Broadcaster.Changed += OnChanged;
         _state = await ChatService.GetReadStateAsync(TaskforceId, User);
         await LoadAsync();
     }
@@ -231,16 +231,27 @@
         }
     }
 
-    // Marshal cross-circuit signal into own circuit, reload
-    private void OnModified(string taskforceId)
+    // marshal into own circuit
+    private void OnChanged(ChatChange change)
     {
-        if (taskforceId != TaskforceId)
+        if (change.RoomId != TaskforceId)
         {
             return;
         }
         _ = InvokeAsync(async () =>
         {
-            await LoadAsync();
+            if (_load)
+            {
+                return;
+            }
+            if (change.Kind == ChatChangeKind.Removed)
+            {
+                _entries = _entries.Where(e => e.Msg.Id != change.MessageId).ToList();
+            }
+            else if (_entries.All(e => e.Msg.Id != change.MessageId))
+            {
+                await AppendNewAsync();
+            }
             StateHasChanged();
             // seen as it arrives, once the chat is really on screen
             if (_marked)
@@ -250,9 +261,31 @@
         });
     }
 
+    // skips known ids
+    private async Task AppendNewAsync()
+    {
+        if (_entries.Count == 0)
+        {
+            await LoadAsync();
+            return;
+        }
+        var fresh = await ChatService.GetMessagesAfterAsync(TaskforceId, ViewerScope.From(User), _entries[^1].Msg.CreatedAt);
+        if (fresh.Count >= TaskforceChatService.AfterCap)
+        {
+            await LoadAsync();
+            return;
+        }
+        var known = _entries.Select(e => e.Msg.Id).ToHashSet();
+        var added = fresh.Where(m => !known.Contains(m.Id)).ToList();
+        if (added.Count > 0)
+        {
+            _entries = _entries.Concat(await ToEntriesAsync(added)).ToList();
+        }
+    }
+
     public ValueTask DisposeAsync()
     {
-        Broadcaster.Modified -= OnModified;
+        Broadcaster.Changed -= OnChanged;
         if (_entered is { } watched)
         {
             Broadcaster.Leave(watched.TaskforceId, watched.AgentId);

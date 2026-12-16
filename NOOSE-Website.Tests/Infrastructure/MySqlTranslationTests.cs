@@ -1802,6 +1802,19 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.Contains("COALESCE", stale.ToQueryString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Taskforce_chat_messages_after_translates()
+    {
+        var after = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var sql = _db.TaskforceMessages.Where(m => m.TaskforceId == "tf" && m.CreatedAt >= after)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Take(100)
+            .ToQueryString();
+
+        Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+        Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;
