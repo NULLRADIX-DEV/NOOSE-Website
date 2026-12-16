@@ -10,18 +10,24 @@ namespace NOOSE_Website.Tests.Services;
 public sealed class PrintPageScanTests
 {
     /// <summary>
-    /// Calls a page can make that write an access-log row: the log itself, the service ID card read
-    /// (ServiceIdService.GetAsync logs the agent) and the record open service.
+    /// Every service file that writes access-log rows. PageCall is how a page reaches the row (null when no page
+    /// can), so the drift test and the page scan share one list.
     /// </summary>
-    private static readonly string[] LoggingCalls = ["LogViewAsync(", "ServiceIds.GetAsync(", "OpenAsync("];
+    private static readonly (string File, string? PageCall)[] Writers =
+    [
+        ("AccessLogService.cs", "LogViewAsync("),
+        ("RecordOpenService.cs", "OpenAsync("),
+        // the service ID card read logs the agent whose card is opened
+        ("ServiceIdService.cs", "ServiceIds.GetAsync("),
+        ("ChannelShareService.cs", null),
+        (Path.Combine("Discord", "Bot", "BotCall.cs"), null),
+        (Path.Combine("Export", "RecordExportService.cs"), null),
+        (Path.Combine("Llm", "Tools", "ReadRecordTool.cs"), null),
+        // one row per day for a calendar feed fetch, an endpoint no page calls
+        ("CalendarFeedService.cs", null),
+    ];
 
-    /// <summary>Services that write access-log rows; a new one has to be added here and to <see cref="LoggingCalls"/>.</summary>
-    private static readonly HashSet<string> LoggingServices = new(StringComparer.Ordinal)
-    {
-        "AccessLogService.cs", "ChannelShareService.cs", "RecordOpenService.cs", "ServiceIdService.cs",
-        Path.Combine("Discord", "Bot", "BotCall.cs"), Path.Combine("Export", "RecordExportService.cs"),
-        Path.Combine("Llm", "Tools", "ReadRecordTool.cs"),
-    };
+    private static readonly string[] LoggingCalls = Writers.Where(w => w.PageCall is not null).Select(w => w.PageCall!).ToArray();
 
     public static TheoryData<string> Pages => new(LoggingPages().Select(p => p.Name));
 
@@ -87,13 +93,16 @@ public sealed class PrintPageScanTests
     {
         var services = Path.Combine(Root(), "Services");
         var found = Directory.EnumerateFiles(services, "*.cs", SearchOption.AllDirectories)
-            .Where(f => File.ReadAllText(f).Contains("IAccessLogService", StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f) is var s && (s.Contains("IAccessLogService", StringComparison.Ordinal)
+                || s.Contains("AccessLogs.Add", StringComparison.Ordinal)))
             .Select(f => Path.GetRelativePath(services, f))
             .Where(f => f != "IAccessLogService.cs")
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.True(found.SetEquals(LoggingServices),
-            $"logging services changed: {string.Join(", ", found.Except(LoggingServices).Concat(LoggingServices.Except(found)))}");
+        var listed = Writers.Select(w => w.File).ToHashSet(StringComparer.Ordinal);
+
+        Assert.True(found.SetEquals(listed),
+            $"logging services changed: {string.Join(", ", found.Except(listed).Concat(listed.Except(found)))}");
     }
 
     [Theory]
@@ -149,23 +158,68 @@ public sealed class PrintPageScanTests
     /// <summary>The flag that gates the record output; it is cleared only after the row is written.</summary>
     private static string LoadFlag(string text) => Regex.Match(text, @"private bool (_load|_loading) = true;").Groups[1].Value;
 
+    /// <summary>The flag falls only on the success path after the row: not in a finally, not before the call.</summary>
+    private static bool ClearsOnlyAfterTheRow(string text)
+    {
+        var method = LoadMethod(text);
+        var clear = method.IndexOf($"{LoadFlag(text)} = false;", StringComparison.Ordinal);
+        return !method.Contains("finally", StringComparison.Ordinal) && clear > FirstCall(method) && FirstCall(method) >= 0;
+    }
+
+    /// <summary>Every expression in a title waits for the flag; a pure literal title is fine.</summary>
+    private static bool TitlesAreGated(string text)
+    {
+        var flag = LoadFlag(text);
+        return Regex.Matches(text, @"<PageTitle>(.*?)</PageTitle>", RegexOptions.Singleline)
+            .All(m => !m.Groups[1].Value.Contains('@') || (Regex.Matches(m.Groups[1].Value, "@").Count == 1
+                && m.Groups[1].Value.Contains($"@({flag} || ", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// No record markup before the gate opens. The title is checked on its own; the system logo is no record.
+    /// </summary>
+    private static bool NoRecordBeforeTheGate(string text)
+    {
+        var flag = LoadFlag(text);
+        var markup = text[..text.IndexOf("@code", StringComparison.Ordinal)];
+        var gate = markup.IndexOf($"@if ({flag})", StringComparison.Ordinal);
+        var before = gate >= 0 ? markup[..gate] : markup;
+        before = Regex.Replace(before, @"<PageTitle>.*?</PageTitle>", "", RegexOptions.Singleline);
+        before = Regex.Replace(before, @"@\*.*?\*@", "", RegexOptions.Singleline);
+        before = Regex.Replace(before, @"^@(page|attribute|layout|inject|using|implements|inherits)\b.*$", "", RegexOptions.Multiline);
+        before = before.Replace("@_logo", "", StringComparison.Ordinal);
+        // a child that gets the record while loading takes only expressions that wait for the flag
+        before = Regex.Replace(before, $@"@\({flag} \|\| [^""]*", "", RegexOptions.None);
+        return !before.Contains('@');
+    }
+
     [Theory]
     [MemberData(nameof(Pages))]
-    public void Page_title_and_flag_show_no_record_before_the_row(string page)
+    public void Flag_falls_only_after_the_row_and_nothing_shows_a_record_before(string page)
     {
         var text = LoggingPages().Single(p => p.Name == page).Text;
         var flag = LoadFlag(text);
-        var method = LoadMethod(text);
 
-        // the flag falls only after the row, so nothing gated by it shows a record earlier
-        Assert.True(method.IndexOf($"{flag} = false;", StringComparison.Ordinal) > FirstCall(method),
-            $"{flag} is cleared before the row");
-        foreach (Match title in Regex.Matches(text, @"<PageTitle>(.*?)</PageTitle>"))
-        {
-            // a title that reads the record has to wait for the flag
-            Assert.True(!title.Value.Contains("@(_", StringComparison.Ordinal)
-                || title.Value.Contains($"@({flag} || ", StringComparison.Ordinal), $"{page} title shows the record early");
-        }
+        Assert.True(ClearsOnlyAfterTheRow(text), $"{page} clears {flag} outside the success path after the row");
+        Assert.True(TitlesAreGated(text), $"{page} title shows the record early");
+        Assert.True(NoRecordBeforeTheGate(text), $"{page} renders record markup before the gate");
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Record_checks_fail_for_each_mutant(string page)
+    {
+        var text = LoggingPages().Single(p => p.Name == page).Text;
+        var flag = LoadFlag(text);
+        var clear = $"{flag} = false;";
+
+        Assert.False(ClearsOnlyAfterTheRow(text.Replace(clear, $"try {{ }} finally {{ {clear} }}", StringComparison.Ordinal)));
+        Assert.False(ClearsOnlyAfterTheRow(Regex.Replace(text, @"(protected override async Task On\w+\(\)\s*\{)", $"$1 {clear}")));
+        Assert.False(TitlesAreGated(text.Replace("</PageTitle>", " @Title</PageTitle>", StringComparison.Ordinal)));
+        Assert.False(TitlesAreGated(text.Replace("<PageTitle>", "<PageTitle>\n  @_record.Name ", StringComparison.Ordinal)));
+        Assert.False(TitlesAreGated(text.Replace($"@({flag} || ", "@(", StringComparison.Ordinal).Replace("<PageTitle>", "<PageTitle>@_x", StringComparison.Ordinal)));
+        Assert.False(NoRecordBeforeTheGate(text.Replace("<PageTitle>", "<p>@_record.Name</p><PageTitle>", StringComparison.Ordinal)));
+        Assert.False(NoRecordBeforeTheGate(text.Replace("<PageTitle>", "<p>@Title</p><PageTitle>", StringComparison.Ordinal)));
     }
 
     [Fact]
