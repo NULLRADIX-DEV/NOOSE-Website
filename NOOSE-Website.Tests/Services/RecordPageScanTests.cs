@@ -18,10 +18,11 @@ public sealed class RecordPageScanTests
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
-    /// <summary>Every page with the section rail, found by scanning.</summary>
-    public static TheoryData<string> RailPages => new(DetailPages()
-        .Where(p => p.Text.Contains("<RecordSectionRail", StringComparison.Ordinal))
-        .Select(p => p.Name));
+    /// <summary>Every record page with the section rail, found by scanning.</summary>
+    public static TheoryData<string> RailPages => new(RecordRailPages().Select(p => p.Name));
+
+    /// <summary>Rail record pages that may skip the phases, each with its reason.</summary>
+    private static readonly Dictionary<string, string> PhaseExceptions = new(StringComparer.Ordinal);
 
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
@@ -34,6 +35,19 @@ public sealed class RecordPageScanTests
         return Directory
             .EnumerateFiles(Path.Combine(root, "Components", "Pages"), "*Detail.razor", SearchOption.AllDirectories)
             .Select(f => (Name: Path.GetRelativePath(root, f), Text: File.ReadAllText(f)))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>Pages with the rail and a route to one record; list pages use the rail for navigation only.</summary>
+    private static List<(string Name, string Text)> RecordRailPages()
+    {
+        var root = Root();
+        return Directory
+            .EnumerateFiles(Path.Combine(root, "Components", "Pages"), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetRelativePath(root, f), Text: File.ReadAllText(f)))
+            .Where(p => p.Text.Contains("<RecordSectionRail", StringComparison.Ordinal)
+                && Regex.IsMatch(p.Text, @"@page ""[^""]*\{[A-Za-z]*Id[}:]"))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
     }
@@ -120,10 +134,14 @@ public sealed class RecordPageScanTests
     [Fact]
     public void Every_rail_detail_page_uses_phases()
     {
-        var rail = DetailPages().Where(p => p.Text.Contains("<RecordSectionRail", StringComparison.Ordinal)).ToList();
+        var rail = RecordRailPages();
 
-        Assert.Equal(20, rail.Count);
-        Assert.Empty(rail.Where(p => !p.Text.Contains("new RecordPhases(", StringComparison.Ordinal)).Select(p => p.Name));
+        Assert.True(rail.Count >= 21, $"only {rail.Count} rail record pages found");
+        Assert.Contains(rail, p => p.Name.EndsWith("InvestigationFile.razor", StringComparison.Ordinal));
+        Assert.Empty(rail
+            .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))
+            .Where(p => !p.Text.Contains("new RecordPhases(", StringComparison.Ordinal))
+            .Select(p => p.Name));
     }
 
     [Theory]
