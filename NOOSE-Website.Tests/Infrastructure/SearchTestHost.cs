@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NOOSE_Website.Infrastructure;
@@ -60,6 +61,24 @@ public static class SearchTestHost
             new FullSearchLimit(int.MaxValue),
             testLocks);
     }
+
+    /// <summary>Fake providers without a database, so concurrency stays as given.</summary>
+    public static SearchService WithoutDatabase(
+        IEnumerable<ISearchProvider> providers,
+        SearchOptions options,
+        ILogger<SearchService>? log = null,
+        DbFanOutGate? gate = null,
+        FullSearchLimit? limit = null,
+        ITestLockService? testLocks = null)
+        => new(
+            providers,
+            null!,
+            new UnrestrictedPartnerPolicy(),
+            Options.Create(options),
+            log ?? NullLogger<SearchService>.Instance,
+            gate ?? DbFanOutGate.Unbounded,
+            limit ?? new FullSearchLimit(int.MaxValue),
+            testLocks);
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>
     public static IReadOnlyList<ISearchProvider> Providers(SqliteTestContext ctx)

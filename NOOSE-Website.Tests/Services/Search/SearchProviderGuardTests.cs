@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
@@ -20,9 +19,8 @@ public class SearchProviderGuardTests
     private static SearchService Svc(
         IEnumerable<ISearchProvider> providers, ListLogger log, DbFanOutGate? gate = null, FullSearchLimit? limit = null,
         int quickBudgetMs = 2_000)
-        => new(providers, null!, new SearchTestHost.UnrestrictedPartnerPolicy(),
-            Options.Create(new SearchOptions { MaxConcurrency = 4, QuickBudgetMs = quickBudgetMs }),
-            log, gate ?? DbFanOutGate.Unbounded, limit ?? new FullSearchLimit(int.MaxValue));
+        => SearchTestHost.WithoutDatabase(providers,
+            new SearchOptions { MaxConcurrency = 4, QuickBudgetMs = quickBudgetMs }, log, gate, limit);
 
     [Fact]
     public async Task Quick_provider_cancel_without_a_cancelled_budget_is_logged()
