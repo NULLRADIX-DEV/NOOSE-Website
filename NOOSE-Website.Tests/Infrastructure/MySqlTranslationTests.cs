@@ -1909,23 +1909,14 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
-    public void Person_head_child_selects_translate()
+    public void Person_profile_child_selects_translate()
     {
         // a split query prints only its main statement, so each child select is translated on its own
         var statements = new[]
         {
-            _db.PersonAliases.Where(a => a.PersonId == "p1")
-                .Select(a => new PersonAlias { Id = a.Id, PersonId = a.PersonId, AliasName = a.AliasName }).ToQueryString(),
-            _db.PersonPhones.Where(t => t.PersonId == "p1")
-                .Select(t => new PersonPhone { Id = t.Id, PersonId = t.PersonId, Number = t.Number, Designation = t.Designation }).ToQueryString(),
-            _db.PersonPhotos.Where(f => f.PersonId == "p1")
-                .Select(f => new PersonPhoto { Id = f.Id, PersonId = f.PersonId, FileNameSaved = f.FileNameSaved, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY, IsDeleted = f.IsDeleted }).ToQueryString(),
-            _db.PersonVehicles.Where(v => v.PersonId == "p1")
-                .Select(v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate }).ToQueryString(),
-            _db.PersonWeapons.Where(w => w.PersonId == "p1")
-                .Select(w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text }).ToQueryString(),
-            _db.PersonLocations.Where(l => l.PersonId == "p1")
-                .Select(l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note }).ToQueryString(),
+            _db.PersonVehicles.Where(v => v.PersonId == "p1").Select(PersonService.VehicleSelect).ToQueryString(),
+            _db.PersonWeapons.Where(w => w.PersonId == "p1").Select(PersonService.WeaponSelect).ToQueryString(),
+            _db.PersonLocations.Where(l => l.PersonId == "p1").Select(PersonService.LocationSelect).ToQueryString(),
         };
 
         Assert.All(statements, sql => Assert.Contains("'p1'", sql, StringComparison.Ordinal));

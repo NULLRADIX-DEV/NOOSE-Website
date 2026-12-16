@@ -249,10 +249,18 @@ public class PersonService(
     public static IQueryable<PersonProfile> ProfileProjection(IQueryable<Person> people) => people.AsNoTracking()
         .Select(p => new PersonProfile(
             p.Description,
-            p.Vehicles.Select(v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate }).ToList(),
-            p.Weapons.Select(w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text }).ToList(),
-            p.Locations.Select(l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note }).ToList()))
+            p.Vehicles.AsQueryable().Select(VehicleSelect).ToList(),
+            p.Weapons.AsQueryable().Select(WeaponSelect).ToList(),
+            p.Locations.AsQueryable().Select(LocationSelect).ToList()))
         .AsSplitQuery();
+
+    // public so the translation test runs the real child selects
+    public static readonly Expression<Func<PersonVehicle, PersonVehicle>> VehicleSelect =
+        v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate };
+    public static readonly Expression<Func<PersonWeapon, PersonWeapon>> WeaponSelect =
+        w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text };
+    public static readonly Expression<Func<PersonLocation, PersonLocation>> LocationSelect =
+        l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note };
 
     public async Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
