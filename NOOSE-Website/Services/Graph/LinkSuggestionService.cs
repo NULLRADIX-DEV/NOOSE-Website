@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -12,6 +13,11 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 {
     private const int MaxSuggestions = 12;
 
+    // keeps one IN list well below any statement or parameter limit
+    private const int HopChunk = 500;
+
+    private const string SqliteProvider = "Microsoft.EntityFrameworkCore.Sqlite";
+
     public async Task<List<LinkSuggestion>> GetSuggestionsAsync(string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
         // only person records yield suggestions; the signals are person-centric
@@ -22,6 +28,8 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var isLeadership = viewer.IsLeadership();
+        // MariaDB's case- and accent-insensitive collation lets a literal letter match its variants; SQLite does not
+        var literalNonAscii = db.Database.ProviderName != SqliteProvider;
 
         // candidate person -> set of matching reasons
         var candidates = new Dictionary<string, HashSet<string>>();
@@ -47,7 +55,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         {
             foreach (var digits in ownNumbersNorm)
             {
-                var pattern = SubsequencePattern(digits);
+                var pattern = SubsequencePattern(digits, literalNonAscii);
                 var other = await db.PersonPhones
                     .Where(t => t.PersonId != entityId && EF.Functions.Like(t.Number, pattern, "\\"))
                     .Select(t => new { t.PersonId, t.Number }).ToListAsync(cancellationToken);
@@ -154,20 +162,23 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
         foreach (var (type, idSet) in neighborIds)
         {
-            var hopIds = idSet.ToList();
-            var outgoing = await db.Links
-                .Where(v => v.SourceType == type && hopIds.Contains(v.SourceId) && v.TargetType == nameof(Person))
-                .Select(v => v.TargetId).ToListAsync(cancellationToken);
-            foreach (var personId in outgoing)
+            // chunked: a large neighbourhood must not become one giant IN list
+            foreach (var hopIds in idSet.Chunk(HopChunk))
             {
-                Add(personId, "gemeinsame Verknüpfung");
-            }
-            var incoming = await db.Links
-                .Where(v => v.TargetType == type && hopIds.Contains(v.TargetId) && v.SourceType == nameof(Person))
-                .Select(v => v.SourceId).ToListAsync(cancellationToken);
-            foreach (var personId in incoming)
-            {
-                Add(personId, "gemeinsame Verknüpfung");
+                var outgoing = await db.Links
+                    .Where(v => v.SourceType == type && hopIds.Contains(v.SourceId) && v.TargetType == nameof(Person))
+                    .Select(v => v.TargetId).ToListAsync(cancellationToken);
+                foreach (var personId in outgoing)
+                {
+                    Add(personId, "gemeinsame Verknüpfung");
+                }
+                var incoming = await db.Links
+                    .Where(v => v.TargetType == type && hopIds.Contains(v.TargetId) && v.SourceType == nameof(Person))
+                    .Select(v => v.SourceId).ToListAsync(cancellationToken);
+                foreach (var personId in incoming)
+                {
+                    Add(personId, "gemeinsame Verknüpfung");
+                }
             }
         }
 
@@ -215,7 +226,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
             var otherAliases = new List<(string PersonId, string AliasName)>();
             foreach (var token in tokenReason.Keys)
             {
-                var pattern = SubsequencePattern(token);
+                var pattern = SubsequencePattern(token, literalNonAscii);
                 var names = await db.People.OnlyActive()
                     .Where(p => p.Id != entityId && EF.Functions.Like(p.Name, pattern, "\\"))
                     .Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken);
@@ -303,15 +314,15 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         => string.IsNullOrEmpty(number) ? string.Empty : new string(number.Where(char.IsDigit).ToArray());
 
     /// <summary>Builds a LIKE pattern for the characters in order.</summary>
-    private static string SubsequencePattern(string normalized)
+    public static string SubsequencePattern(string normalized, bool literalNonAscii = false)
     {
-        var pattern = new System.Text.StringBuilder("%");
+        var pattern = new StringBuilder("%");
         foreach (var c in normalized)
         {
             pattern.Append(c switch
             {
                 '%' or '_' or '\\' => "\\" + c,
-                > '\u007f' => "_",
+                > '\u007f' when !literalNonAscii => "_",
                 _ => c.ToString(),
             }).Append('%');
         }

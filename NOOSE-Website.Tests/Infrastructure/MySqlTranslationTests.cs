@@ -1833,7 +1833,8 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void LinkSuggestion_neighbour_hop_translates()
     {
-        var ids = new List<string> { "a", "b" };
+        // a chunk as the service cuts it
+        var ids = Enumerable.Range(0, 1200).Select(i => $"a{i}").Chunk(500).First();
         var own = _db.Links
             .Where(v => (v.SourceType == "Person" && v.SourceId == "p1") || (v.TargetType == "Person" && v.TargetId == "p1"))
             .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId }).ToQueryString();
@@ -1852,7 +1853,8 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void LinkSuggestion_subsequence_like_translates()
     {
-        const string pattern = "%m%_%l%l%e%r%";
+        // the MariaDB shape: non-ASCII letters stay literal
+        var pattern = LinkSuggestionService.SubsequencePattern("m\u00fcller", literalNonAscii: true);
         var names = _db.People.OnlyActive()
             .Where(p => p.Id != "p1" && EF.Functions.Like(p.Name, pattern, "\\"))
             .Select(p => new { p.Id, p.Name }).ToQueryString();
@@ -1860,7 +1862,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .Where(a => a.PersonId != "p1" && EF.Functions.Like(a.AliasName, pattern, "\\"))
             .Select(a => new { a.Id, a.PersonId, a.AliasName }).ToQueryString();
         var phones = _db.PersonPhones
-            .Where(t => t.PersonId != "p1" && EF.Functions.Like(t.Number, "%4%9%", "\\"))
+            .Where(t => t.PersonId != "p1" && EF.Functions.Like(t.Number, LinkSuggestionService.SubsequencePattern("49"), "\\"))
             .Select(t => new { t.PersonId, t.Number }).ToQueryString();
 
         Assert.All(new[] { names, aliases, phones }, sql =>

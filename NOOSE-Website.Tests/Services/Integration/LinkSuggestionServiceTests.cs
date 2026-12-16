@@ -498,4 +498,72 @@ public sealed class LinkSuggestionServiceTests
         Assert.Equal("gleiche Telefonnummer (49 151 234)", s.Reason);
         Assert.True(counter.RowsRead < 100, $"{counter.RowsRead} rows");
     }
+
+    [Fact]
+    public void LinkSuggestion_non_ascii_pattern_keeps_letters_on_mariadb()
+    {
+        // utf8mb4_general_ci compares case- and accent-insensitively, so the literal letter is a superset
+        Assert.Equal("%\u043f%\u0440%\u0438%", LinkSuggestionService.SubsequencePattern("\u043f\u0440\u0438", literalNonAscii: true));
+        Assert.Equal("%\\%%\\_%a%", LinkSuggestionService.SubsequencePattern("%_a", literalNonAscii: true));
+        // SQLite folds only ASCII case, so a non-ASCII letter stays a wildcard there
+        Assert.Equal("%_%_%", LinkSuggestionService.SubsequencePattern("\u043f\u0440"));
+    }
+
+    [Fact]
+    public async Task Multi_reason_candidate_keeps_reason_order()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max Mueller"));
+            db.People.Add(Seed.Person("p2", "Anna Mueller"));
+            db.PersonPhones.Add(new PersonPhone { PersonId = "p1", Number = "555 12" });
+            db.PersonPhones.Add(new PersonPhone { PersonId = "p2", Number = "55512" });
+            db.PersonAliases.Add(new PersonAlias { PersonId = "p1", AliasName = "Ghost" });
+            db.PersonAliases.Add(new PersonAlias { PersonId = "p2", AliasName = "Ghost" });
+            db.SaveChanges();
+        }
+
+        var result = await NewService(ctx).GetSuggestionsAsync("Person", "p1", Leader());
+
+        var s = Assert.Single(result);
+        Assert.Equal(3, s.Strength);
+        Assert.Equal("gleiche Telefonnummer (55512) \u00b7 gleicher Nachname: Mueller \u00b7 gemeinsamer Alias: Ghost", s.Reason);
+    }
+
+    [Fact]
+    public async Task Shared_neighbour_hop_chunks_large_neighbourhoods()
+    {
+        async Task<(int Commands, string[] Targets)> RunAsync(int neighbours)
+        {
+            using var ctx = new SqliteTestContext();
+            using (var db = ctx.NewContext())
+            {
+                db.People.Add(Seed.Person("p1", "Max Mueller"));
+                for (var i = 1; i <= neighbours; i++)
+                {
+                    db.Factions.Add(Seed.Faction($"f{i}", $"Fraktion {i}"));
+                    db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = $"f{i}" });
+                }
+                // one person in the first, the last and a middle chunk
+                foreach (var (person, faction) in new[] { ("q1", 1), ("q2", neighbours / 2), ("q3", neighbours) })
+                {
+                    db.People.Add(Seed.Person(person, $"Zora {person}"));
+                    db.Links.Add(new Link { SourceType = "Person", SourceId = person, TargetType = "Faction", TargetId = $"f{faction}" });
+                }
+                db.SaveChanges();
+            }
+            var (svc, counter) = CountedService(ctx);
+            var result = await svc.GetSuggestionsAsync("Person", "p1", Leader());
+            return (counter.Commands, result.Select(r => r.TargetId).Order().ToArray());
+        }
+
+        var small = await RunAsync(400);
+        var large = await RunAsync(1200);
+
+        Assert.Equal(["q1", "q2", "q3"], small.Targets);
+        Assert.Equal(["q1", "q2", "q3"], large.Targets);
+        // each 500 neighbours of a type cost one outgoing and one incoming statement: 1 chunk vs 3
+        Assert.Equal(2 * (3 - 1), large.Commands - small.Commands);
+    }
 }
