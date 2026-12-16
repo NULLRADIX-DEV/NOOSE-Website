@@ -52,7 +52,7 @@ public sealed class RecordFixWaveScanTests
         var load = Method(text, "private async Task LoadAsync()");
         var parts = Method(text, "private RecordPart[] Parts(");
 
-        var banner = Regex.Match(load, @"_publicBanner = (_isPartner \? null : )?await");
+        var banner = Regex.Match(load, @"var banner = (_isPartner \? null : )?await");
         var shown = load.IndexOf("_load = false", StringComparison.Ordinal);
         Assert.True(banner.Success, "banner not loaded in LoadAsync");
         Assert.True(banner.Index < shown, "banner loads after the head is shown");
@@ -65,7 +65,7 @@ public sealed class RecordFixWaveScanTests
     {
         var load = Method(Page(FactionPage), "private async Task LoadAsync()");
 
-        Assert.Contains("_publicBanner = _isPartner ? null : await", load, StringComparison.Ordinal);
+        Assert.Contains("var banner = _isPartner ? null : await", load, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -116,5 +116,15 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("_chatRead = false;", text, StringComparison.Ordinal);
         Assert.Matches(@"Read=""@\(\(\) => \{ _chatRead = true; _chatUnread = 0; \}\)""", text);
         Assert.Matches(@"state =>\s*\{\s*if \(!_chatRead\)", text);
+    }
+
+    [Theory]
+    [MemberData(nameof(BannerPages))]
+    public void Banner_is_assigned_only_after_the_cancel_check(string page)
+    {
+        var load = Method(Page(page), "private async Task LoadAsync()");
+
+        Assert.DoesNotMatch(@"_publicBanner = [^;]*await", load);
+        Assert.Matches(@"var banner = [^;]*await BannerAsync\(id, run\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}\s*_publicBanner = banner;", load);
     }
 }

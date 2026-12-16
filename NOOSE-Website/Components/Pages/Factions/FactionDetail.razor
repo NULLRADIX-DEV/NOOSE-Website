@@ -471,11 +471,12 @@ else
         if (_faction is not null)
         {
             // after visibility
-            _publicBanner = _isPartner ? null : await BannerAsync(id, run);
+            var banner = _isPartner ? null : await BannerAsync(id, run);
             if (run.IsCancellationRequested)
             {
                 return;
             }
+            _publicBanner = banner;
         }
         _load = false;
         if (_faction is null)

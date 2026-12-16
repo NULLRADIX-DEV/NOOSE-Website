@@ -441,11 +441,12 @@ else
         if (_person is not null)
         {
             // after visibility
-            _publicBanner = await BannerAsync(id, run);
+            var banner = await BannerAsync(id, run);
             if (run.IsCancellationRequested)
             {
                 return;
             }
+            _publicBanner = banner;
         }
         _load = false;
         if (_person is null)
