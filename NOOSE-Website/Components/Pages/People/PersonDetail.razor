@@ -515,12 +515,16 @@ else
     {
         var parts = new List<RecordPart>
         {
-            RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
             RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), affiliations => _affiliations = affiliations),
             RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
             RecordPart.Of(c => PersonService.GetScoreAsync(id, scope, c), ApplyScore),
             HeaderPart(id),
         };
+        // the release is known from the head: no tab, no load
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
         if (_threatOpen)
         {
             parts.Add(ThreatPart(id, scope));

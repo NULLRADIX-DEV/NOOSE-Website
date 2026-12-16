@@ -431,9 +431,13 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => GroupService.GetBodyAsync(id, scope, c), ApplyBody),
-            RecordPart.Of(c => GroupService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
             HeaderPart(id),
         };
+        // the release is known from the head: no tab, no load
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => GroupService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
         // internal only
         if (!_isPartner)
         {

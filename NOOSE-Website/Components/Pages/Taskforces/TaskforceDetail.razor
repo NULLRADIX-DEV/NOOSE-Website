@@ -417,8 +417,9 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
-            HeaderPart(id),
         };
+        // partners get no header block
+        if (!_isPartner) parts.Add(HeaderPart(id));
         // no partner lead
         if (!_isPartner)
         {

@@ -407,9 +407,14 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody),
-            RecordPart.Of(c => CaseService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
-            HeaderPart(id),
         };
+        // partners get no header block
+        if (!_isPartner) parts.Add(HeaderPart(id));
+        // the release is known from the head: no tab, no load
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => CaseService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
         // no partner lead
         if (!_isPartner)
         {

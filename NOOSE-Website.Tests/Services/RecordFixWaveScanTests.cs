@@ -16,6 +16,27 @@ public sealed class RecordFixWaveScanTests
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
+    public static TheoryData<string> HistoryPages => new()
+    {
+        PersonPageOf("People", "PersonDetail"),
+        PersonPageOf("Factions", "FactionDetail"),
+        PersonPageOf("Groups", "GroupDetail"),
+        PersonPageOf("Parties", "PartyDetail"),
+        PersonPageOf("Cases", "CaseDetail"),
+        PersonPageOf("Operations", "OperationDetail"),
+        PersonPageOf("DrugRoutes", "DrugRouteDetail"),
+    };
+
+    public static TheoryData<string> NoHeaderForPartnerPages => new()
+    {
+        PersonPageOf("Parties", "PartyDetail"),
+        PersonPageOf("Cases", "CaseDetail"),
+        PersonPageOf("DrugRoutes", "DrugRouteDetail"),
+        PersonPageOf("Taskforces", "TaskforceDetail"),
+    };
+
+    private static string PersonPageOf(string folder, string page) => Path.Combine("Components", "Pages", folder, page + ".razor");
+
     private static readonly string PersonPage = Path.Combine("Components", "Pages", "People", "PersonDetail.razor");
 
     private static readonly string FactionPage = Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor");
@@ -206,5 +227,43 @@ public sealed class RecordFixWaveScanTests
         var check = first.IndexOf("VersionExistsAsync(", StringComparison.Ordinal);
         Assert.True(check >= 0 && check < first.IndexOf("OpenService.OpenAsync(", StringComparison.Ordinal));
         Assert.Matches(@"version is \{ \} v && !await RegulationService\.VersionExistsAsync\(id, v, _user, run\)\s*\?", first);
+    }
+
+    private static string PartsOf(string path)
+    {
+        var text = Page(path);
+        var start = text.IndexOf("private RecordPart[] Parts(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Parts() not found");
+        return text[start..text.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+    }
+
+    [Theory]
+    [MemberData(nameof(HistoryPages))]
+    public void Partner_history_loads_only_when_released(string path)
+    {
+        var parts = PartsOf(path);
+
+        // the service is not the page's concern here: the part must not exist for a partner without the tab
+        Assert.DoesNotMatch(@"(?m)^\s+RecordPart\.Of\(c => \w+\.GetClassificationHistoryAsync", parts);
+        Assert.Matches(@"if \(!_isPartner \|\| TabOn\(""einstufung""\)\)\s*\{\s*parts\.Add\(RecordPart\.Of\(c => \w+\.GetClassificationHistoryAsync\(id, scope, c\)", parts);
+    }
+
+    [Theory]
+    [MemberData(nameof(NoHeaderForPartnerPages))]
+    public void Header_part_skipped_for_partners_without_header_blocks(string path)
+    {
+        var parts = PartsOf(path);
+
+        Assert.DoesNotMatch(@"(?m)^\s+HeaderPart\(id\),", parts);
+        Assert.Matches(@"if \(!_isPartner\)\s*\{?\s*parts\.Add\(HeaderPart\(id\)\);", parts);
+    }
+
+    [Fact]
+    public void Faction_routes_load_through_the_faction_service()
+    {
+        var parts = PartsOf(FactionPage);
+
+        Assert.Contains("FactionService.GetRoutesAsync(id, scope, c)", parts, StringComparison.Ordinal);
+        Assert.DoesNotContain("DrugRouteService.GetForFactionAsync", parts, StringComparison.Ordinal);
     }
 }
