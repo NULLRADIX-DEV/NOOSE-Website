@@ -10,6 +10,7 @@ using NOOSE_Website.Services;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -23,10 +24,11 @@ public sealed class PersonListPageTests
         var recency = Substitute.For<IRecencyService>();
         recency.GetSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new RecencySettings(30, 90, false));
+        var threat = Substitute.For<IThreatScoreService>();
         return new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
-            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>(), recency);
+            threat, Substitute.For<INotificationService>(),
+            Substitute.For<IPublicWantedService>(), recency, new InlineThreatScoreQueue(threat));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

@@ -10,6 +10,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Infrastructure.Threat;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
@@ -22,7 +23,7 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted, IRecencyService recency) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -368,7 +369,7 @@ public class PersonService(
 
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
-        await threat.NewCalculatePersonScoreAsync(id, cancellationToken);
+        scoreQueue.Enqueue(id);
         await MentionNotify.DeltaAsync(notifications, oldMentions, person.Description, "einer Personenakte",
             nameof(Person), id, actor, cancellationToken);
 

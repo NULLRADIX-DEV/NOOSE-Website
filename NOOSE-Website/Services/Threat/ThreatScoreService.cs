@@ -7,6 +7,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Infrastructure.Threat;
 using NOOSE_Website.Models.Threat;
 using NOOSE_Website.Models.Enums;
 
@@ -15,7 +16,7 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IThreatScoreService" />
 public class ThreatScoreService(
     IDbContextFactory<AppDbContext> dbFactory, IThreatScoreConfigService configService, INotificationService notifications,
-    ThreatScoreRecalculationGate? recalculationGate = null)
+    ThreatScoreRecalculationGate? recalculationGate = null, PersonScoreBroadcaster? broadcaster = null)
     : IThreatScoreService
 {
     // the app shares one gate (singleton); a service built without one, e.g. in a test, gets its own
@@ -549,6 +550,7 @@ public class ThreatScoreService(
         var result = CalculatePerson(input, DateTime.UtcNow, config);
         await PersistPersonAsync(db, personId, result, ct);
         await AppendHistoryAndAlarmAsync(db, nameof(Person), personId, result, config, ct);
+        broadcaster?.Report(personId);
     }
 
     // append a snapshot only when score/confidence changed; alert leadership on a significant rise

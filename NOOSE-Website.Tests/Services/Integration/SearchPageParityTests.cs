@@ -113,9 +113,13 @@ public class SearchPageParityTests
     // ---- the canonical list services, built for real: the visibility under test lives inside them ----
 
     private static PersonService People(SqliteTestContext ctx)
-        => new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
-            Substitute.For<ICaseNumberService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
+    {
+        var threat = Substitute.For<IThreatScoreService>();
+        return new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
+            Substitute.For<ICaseNumberService>(), threat,
+            Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
+            new InlineThreatScoreQueue(threat));
+    }
 
     private static async Task<IReadOnlyList<string>> CanonicalAsync(
         string category, SqliteTestContext ctx, ClaimsPrincipal user)

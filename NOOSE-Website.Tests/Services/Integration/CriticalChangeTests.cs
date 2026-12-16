@@ -652,9 +652,13 @@ public sealed class CriticalChangeTests
     // ---------- harness ----------
 
     private static PersonService People(SqliteTestContext ctx)
-        => new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
-            CaseNo(), Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>());
+    {
+        var threat = Substitute.For<IThreatScoreService>();
+        return new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
+            CaseNo(), threat, Substitute.For<INotificationService>(),
+            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
+            new InlineThreatScoreQueue(threat));
+    }
 
     private static FactionService Factions(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
