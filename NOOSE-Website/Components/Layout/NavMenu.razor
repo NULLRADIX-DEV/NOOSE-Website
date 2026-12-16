@@ -605,8 +605,8 @@ else
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch (OperationCanceledException) { /* reopened or disposed */ }
-        catch (ObjectDisposedException) { /* circuit gone */ }
+        catch (OperationCanceledException) { /* ignore */ }
+        catch (ObjectDisposedException) { /* ignore */ }
         finally
         {
             if (_settles.TryGetValue(group, out var current) && current == cts)
