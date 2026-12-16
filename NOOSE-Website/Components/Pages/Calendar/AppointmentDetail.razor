@@ -1,6 +1,6 @@
 @page "/kalender/{Id}"
 @inject IAppointmentService AppointmentService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -173,7 +173,8 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
@@ -182,15 +183,13 @@ else
         _appointment = null;
         _activeTab = TabUrlState.Read(Nav, _tabs);
         await LoadAsync();
-        if (_appointment is not null)
-        {
-            await AccessLog.LogViewAsync(nameof(Appointment), _appointment.Id);
-        }
     }
 
     private async Task LoadAsync()
     {
-        _appointment = await AppointmentService.GetDetailAsync(Id, _user);
+        var id = Id;
+        _appointment = (await OpenService.OpenAsync(nameof(Appointment), id, ViewerScope.From(_user),
+            c => AppointmentService.GetDetailAsync(id, _user, c))).Head;
         if (_appointment is not null)
         {
             _participant = await AppointmentService.GetParticipantAsync(_appointment.Id);

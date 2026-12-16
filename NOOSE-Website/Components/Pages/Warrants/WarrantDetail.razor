@@ -5,12 +5,13 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject SharesBroadcaster SharesBroadcaster
+@implements IDisposable
 
 <PageTitle>@(_view?.Warrant.CaseNumber ?? "Anordnung") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_view is null)
 {
@@ -208,6 +209,7 @@ else
     private bool _load = true;
     private WarrantView? _view;
     private string? _loadedId;
+    private RecordPhases _phases = default!;
 
     // computed by the service per warrant
     private bool MayDelete => _view?.MayDelete == true;
@@ -232,25 +234,45 @@ else
         _ => Severity.Warning,
     };
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     // the page is reused across ids, so loading follows the parameter
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
+        _view = null;
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        _view = await WarrantService.GetAsync(Id, _user);
+        var run = _phases.Begin();
+        WarrantView? view;
+        try
+        {
+            view = await WarrantService.GetAsync(Id, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _view = view;
         _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task ReloadAsync()
     {

@@ -6,12 +6,13 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <PageTitle>@(_request?.CaseNumber ?? "Finanzierungsantrag") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_request is null)
 {
@@ -31,11 +32,11 @@ else
             @if (_mayDecide && _request.Status is FinancingStatus.Requested or FinancingStatus.Rejected)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check"
-                           OnClick="ApproveAsync">Annehmen</MudButton>
+                           Disabled="@(!_decisionReady)" OnClick="ApproveAsync">Annehmen</MudButton>
             }
             @if (_mayDecide && _request.Status == FinancingStatus.Approved)
             {
-                <MudTooltip Text="@PayoutHint" Disabled="@CanPay">
+                <MudTooltip Text="@PayoutHint" Disabled="@(CanPay || !_decisionReady)">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments"
                                Disabled="@(!CanPay)" OnClick="PayAsync">Auszahlen</MudButton>
                 </MudTooltip>
@@ -226,6 +227,9 @@ else
     private bool _mayWrite;
     private bool _isOwner;
     private string? _loadedId;
+    // gates approve, pay
+    private bool _decisionReady;
+    private RecordPhases _phases = default!;
 
     /// <summary>The requester's own controls; read-only supervision and partners never get them.</summary>
     private bool _mayActAsOwner => _isOwner && _mayWrite;
@@ -236,23 +240,30 @@ else
 
     private decimal PayoutAmount => _request?.ApprovedSubsidy ?? 0m;
 
-    private bool CanPay => PayoutAmount > 0 && _gruengeld >= PayoutAmount;
+    private bool CanPay => _decisionReady && PayoutAmount > 0 && _gruengeld >= PayoutAmount;
 
     private string PayoutHint => PayoutAmount <= 0
         ? "Für diesen Antrag ist kein Zuschuss genehmigt."
         : $"Grüngeld-Bestand {Money.Format(_gruengeld)} — benötigt {Money.Format(PayoutAmount)}, es fehlen {Money.Format(PayoutAmount - _gruengeld)}.";
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayWrite();
+        _mayDecide = _user.IsLeadership() && _mayWrite;
+    }
+
     // both routes bind the same component type, so loading belongs here with an id guard
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
-        _user = (await AuthStateTask).User;
-        _mayWrite = _user.MayWrite();
-        _mayDecide = _user.IsLeadership() && _mayWrite;
         await ReloadAsync();
     }
 
@@ -260,33 +271,66 @@ else
     {
         // record-to-record navigation reuses this component, so blank the view while the new one loads —
         // otherwise the old request stays on screen while the action buttons already act on the new Id.
-        // The request is published only once budget and balance match it, so no action ever reads a mix.
         _load = true;
         _request = null;
+        _decisionReady = false;
+        _budget = FinancingBudgetStatus.Empty;
+        _gruengeld = 0m;
 
-        var loaded = await Financing.GetAsync(Id, _user);
+        var id = Id;
+        var run = _phases.Begin();
+        FinancingRequest? loaded;
+        try
+        {
+            loaded = await Financing.GetAsync(id, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         if (loaded is not null)
         {
             _agentCodename = loaded.Agent?.Codename ?? "(unbekannt)";
             _isOwner = loaded.AgentId == _user.GetAgentId();
-            if (_mayDecide)
-            {
-                // an orphaned request has no requester left, so there is no budget to fold
-                if (loaded.AgentId is not null)
-                {
-                    _budget = await Budgets.GetStatusAsync(loaded.AgentId);
-                }
-                // read once per load: the balance is a fold over the whole ledger
-                _gruengeld = await Kasse.GetBalanceAsync(KassenKonto.Gruengeld);
-            }
         }
         _request = loaded;
+        _decisionReady = !_mayDecide;
         _load = false;
+        if (loaded is null || !_mayDecide)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, RecordPart.Of(c => DecisionBasisAsync(loaded.AgentId, c), basis =>
+        {
+            _budget = basis.Budget;
+            _gruengeld = basis.Balance;
+            _decisionReady = true;
+        }));
     }
+
+    /// <summary>Requester budget and Grüngeld balance for the decisions.</summary>
+    private async Task<(FinancingBudgetStatus Budget, decimal Balance)> DecisionBasisAsync(string? agentId, CancellationToken cancellationToken)
+    {
+        // an orphaned request has no requester left, so there is no budget to fold
+        var budget = agentId is null
+            ? Task.FromResult(FinancingBudgetStatus.Empty)
+            : Budgets.GetStatusAsync(agentId, cancellationToken);
+        // read once per load: the balance is a fold over the whole ledger
+        var balance = Kasse.GetBalanceAsync(KassenKonto.Gruengeld, cancellationToken);
+        await Task.WhenAll(budget, balance);
+        return (await budget, await balance);
+    }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task ApproveAsync()
     {
-        if (_request is null)
+        if (_request is null || !_decisionReady)
         {
             return;
         }

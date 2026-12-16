@@ -6,12 +6,13 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <PageTitle>@(_view?.Row.CaseNumber ?? "Disziplinarverfahren") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_view is null)
 {
@@ -207,15 +208,22 @@ else
     private TextDraft? _noticeDraft;
     private string? _loadedId;
     private int _historyKey;
+    private RecordPhases _phases = default!;
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
-        _user = (await AuthStateTask).User;
+        _load = true;
+        _view = null;
         _closing = false;
         _decide = false;
         _measure = null;
@@ -225,18 +233,34 @@ else
         await LoadAsync();
     }
 
+    // rail stays mounted
     private async Task LoadAsync()
     {
-        _load = true;
-        _view = await Disciplinary.GetAsync(Id, _user);
-        _own = _view is not null && string.Equals(_view.Row.AgentId, _user.GetAgentId(), StringComparison.OrdinalIgnoreCase);
-        if (_view?.Row.RightsNotice is { Length: > 0 } notice)
+        var run = _phases.Begin();
+        DisciplinaryView? view;
+        try
+        {
+            view = await Disciplinary.GetAsync(Id, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _view = view;
+        _own = view is not null && string.Equals(view.Row.AgentId, _user.GetAgentId(), StringComparison.OrdinalIgnoreCase);
+        if (view?.Row.RightsNotice is { Length: > 0 } notice)
         {
             _notice = notice;
         }
         _historyKey++;
         _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private static string Stripe(DisciplinaryProceeding row)
         => row.ProvisionallySuspended || row.Status == DisciplinaryStatus.Decided ? "noose-karte-fehler"

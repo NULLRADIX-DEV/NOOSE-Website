@@ -18,8 +18,38 @@ public sealed class RecordPageScanTests
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
-    private static string Page(string relative, [CallerFilePath] string here = "")
-        => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", relative)));
+    /// <summary>Every page with the section rail, found by scanning.</summary>
+    public static TheoryData<string> RailPages => new(DetailPages()
+        .Where(p => p.Text.Contains("<RecordSectionRail", StringComparison.Ordinal))
+        .Select(p => p.Name));
+
+    private static string Root([CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+
+    private static string Page(string relative) => File.ReadAllText(Path.Combine(Root(), relative));
+
+    private static List<(string Name, string Text)> DetailPages()
+    {
+        var root = Root();
+        return Directory
+            .EnumerateFiles(Path.Combine(root, "Components", "Pages"), "*Detail.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetRelativePath(root, f), Text: File.ReadAllText(f)))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>The prerender guard comes before the first await of the parameter load.</summary>
+    private static bool GuardsBeforeFirstAwait(string text)
+    {
+        var load = text.IndexOf("OnParametersSetAsync()", StringComparison.Ordinal);
+        if (load < 0)
+        {
+            return false;
+        }
+        var guard = text.IndexOf("RendererInfo.IsInteractive", load, StringComparison.Ordinal);
+        var firstAwait = text.IndexOf("await ", load, StringComparison.Ordinal);
+        return guard >= 0 && firstAwait >= 0 && guard < firstAwait;
+    }
 
     /// <summary>The prerender guard of the parameter load comes before the open call.</summary>
     private static bool LoadsOnlyInTheCircuit(string text)
@@ -58,13 +88,53 @@ public sealed class RecordPageScanTests
     }
 
     [Theory]
-    [MemberData(nameof(Pages))]
+    [MemberData(nameof(RailPages))]
     public void Record_page_shows_the_skeleton_while_loading(string page)
     {
         var text = Page(page);
 
         Assert.Contains("<RecordHeadSkeleton />", text, StringComparison.Ordinal);
         Assert.DoesNotContain("MudProgressLinear", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_rail_detail_page_calls_LogViewAsync_directly()
+    {
+        var pages = DetailPages();
+        var opening = pages.Where(p => p.Text.Contains("IRecordOpenService", StringComparison.Ordinal)).ToList();
+
+        Assert.Empty(pages.Where(p => p.Text.Contains("LogViewAsync(", StringComparison.Ordinal)).Select(p => p.Name));
+        Assert.Subset(opening.Select(p => Path.GetFileName(p.Name)).ToHashSet(),
+            new HashSet<string>
+            {
+                "InformantDetail.razor", "RegulationParagraphDetail.razor", "AppointmentDetail.razor",
+                "JobDetail.razor", "MeetingDetail.razor", "PresentationDetail.razor",
+            });
+        Assert.All(opening, p =>
+        {
+            Assert.Single(Regex.Matches(p.Text, Regex.Escape("OpenAsync(")));
+            Assert.True(LoadsOnlyInTheCircuit(p.Text), $"{p.Name} loads before the prerender guard");
+        });
+    }
+
+    [Fact]
+    public void Every_rail_detail_page_uses_phases()
+    {
+        var rail = DetailPages().Where(p => p.Text.Contains("<RecordSectionRail", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(20, rail.Count);
+        Assert.Empty(rail.Where(p => !p.Text.Contains("new RecordPhases(", StringComparison.Ordinal)).Select(p => p.Name));
+    }
+
+    [Theory]
+    [MemberData(nameof(RailPages))]
+    public void Rail_page_loads_nothing_while_prerendering(string page)
+    {
+        var text = Page(page);
+
+        Assert.True(GuardsBeforeFirstAwait(text), "awaits before the prerender guard");
+        Assert.False(GuardsBeforeFirstAwait(text.Replace("!RendererInfo.IsInteractive || ", "", StringComparison.Ordinal)),
+            "guard check passes without the guard");
     }
 
     [Theory]

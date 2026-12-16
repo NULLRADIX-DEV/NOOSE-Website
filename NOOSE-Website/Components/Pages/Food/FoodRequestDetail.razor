@@ -6,12 +6,13 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <PageTitle>@(_request?.CaseNumber ?? "Verpflegungsanforderung") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_request is null)
 {
@@ -30,11 +31,11 @@ else
             @if (_mayDecide && _request.Status is FoodRequestStatus.Requested or FoodRequestStatus.Rejected)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check"
-                           OnClick="ApproveAsync">Annehmen</MudButton>
+                           Disabled="@(!_decisionReady)" OnClick="ApproveAsync">Annehmen</MudButton>
             }
             @if (_mayIssue && _request.Status == FoodRequestStatus.Approved)
             {
-                <MudTooltip Text="@IssueHint" Disabled="@CanIssue">
+                <MudTooltip Text="@IssueHint" Disabled="@(CanIssue || _stockPending)">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Restaurant"
                                Disabled="@(!CanIssue)" OnClick="IssueAsync">Ausgeben</MudButton>
                 </MudTooltip>
@@ -97,7 +98,7 @@ else
                             <tr>
                                 <th>Position</th>
                                 <th class="noose-mobil-aus">Art</th>
-                                @if (_onHand is not null)
+                                @if (_onHand is not null || _stockPending)
                                 {
                                     <th class="noose-mobil-aus" style="text-align:right">Bestand</th>
                                 }
@@ -116,7 +117,13 @@ else
                                         </MudStack>
                                     </td>
                                     <td class="noose-mobil-aus">@FoodKindDisplay.Name(line.Kind)</td>
-                                    @if (_onHand is not null)
+                                    @if (_stockPending)
+                                    {
+                                        <td class="noose-mobil-aus" style="text-align:right">
+                                            <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="2rem" Class="ml-auto" />
+                                        </td>
+                                    }
+                                    else if (_onHand is not null)
                                     {
                                         var stock = StockOf(line);
                                         <td class="noose-mobil-aus" style="text-align:right">
@@ -199,7 +206,7 @@ else
                             <MudText Typo="Typo.body2">
                                 Ausgegeben von @(_request.IssuedByName ?? "—") am
                                 @issuedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                @if (_mayOpenEvidence && !string.IsNullOrEmpty(_request.EvidenceEntryId))
+                                @if (_mayOpenEvidence && !string.IsNullOrEmpty(_request.EvidenceEntryId) && !_entryPending)
                                 {
                                     <MudLink Href="@($"/asservatenkammer/eintrag/{_request.EvidenceEntryId}")" Class="ml-1">
                                         @(_entryCaseNumber is null ? "zur Herausnahme" : $"Herausnahme {_entryCaseNumber}")
@@ -240,6 +247,11 @@ else
     private bool _mayOpenEvidence;
     private bool _isOwner;
     private string? _loadedId;
+    // gates approve
+    private bool _decisionReady;
+    private bool _stockPending;
+    private bool _entryPending;
+    private RecordPhases _phases = default!;
 
     /// <summary>The requester's own controls; read-only supervision and partners never get them.</summary>
     private bool _mayActAsOwner => _isOwner && _mayWrite;
@@ -291,19 +303,26 @@ else
     private int StockOf(FoodRequestLine line)
         => line.EvidenceItemId is { } itemId && _onHand is not null ? _onHand.GetValueOrDefault(itemId) : 0;
 
-    // record-to-record navigation reuses this component, so loading belongs here with an id guard
-    protected override async Task OnParametersSetAsync()
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync()
     {
-        if (_loadedId == Id)
-        {
-            return;
-        }
-        _loadedId = Id;
         _user = (await AuthStateTask).User;
         _mayWrite = _user.MayWrite();
         _mayDecide = _user.IsLeadership() && _mayWrite;
         _mayIssue = _user.MayEvidenceWithdraw() && _mayWrite;
         _mayOpenEvidence = _user.IsInternalAgent();
+    }
+
+    // record-to-record navigation reuses this component, so loading belongs here with an id guard
+    protected override async Task OnParametersSetAsync()
+    {
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
         await ReloadAsync();
     }
 
@@ -315,16 +334,38 @@ else
         _onHand = null;
         _entryCaseNumber = null;
         _limit = FoodLimitStatus.Empty;
+        _decisionReady = false;
+        _stockPending = false;
+        _entryPending = false;
 
-        var loaded = await FoodRequests.GetAsync(Id, _user);
+        var id = Id;
+        var run = _phases.Begin();
+        FoodRequest? loaded;
+        try
+        {
+            loaded = await FoodRequests.GetAsync(id, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var parts = new List<RecordPart>();
         if (loaded is not null)
         {
             _agentCodename = loaded.Agent?.Codename ?? "(unbekannt)";
             _isOwner = loaded.AgentId == _user.GetAgentId();
             // an orphaned request has no requester left, so there is no limit to fold
-            if (_mayDecide && loaded.AgentId is not null)
+            if (_mayDecide && loaded.AgentId is { } agentId)
             {
-                _limit = await Limits.GetStatusAsync(loaded.AgentId);
+                parts.Add(RecordPart.Of(c => Limits.GetStatusAsync(agentId, c), limit =>
+                {
+                    _limit = limit;
+                    _decisionReady = true;
+                }));
             }
             if (_mayIssue && loaded.Status == FoodRequestStatus.Approved)
             {
@@ -333,20 +374,39 @@ else
                     .OfType<string>()
                     .Distinct()
                     .ToList();
-                _onHand = await Evidence.GetOnHandManyAsync(itemIds);
+                _stockPending = true;
+                parts.Add(RecordPart.Of(c => Evidence.GetOnHandManyAsync(itemIds, c), stock =>
+                {
+                    _onHand = stock;
+                    _stockPending = false;
+                }));
             }
-            if (_mayOpenEvidence && !string.IsNullOrEmpty(loaded.EvidenceEntryId))
+            if (_mayOpenEvidence && loaded.EvidenceEntryId is { Length: > 0 } entryId)
             {
-                _entryCaseNumber = (await Evidence.GetEntryAsync(loaded.EvidenceEntryId))?.CaseNumber;
+                _entryPending = true;
+                parts.Add(RecordPart.Of(c => Evidence.GetEntryAsync(entryId, c), entry =>
+                {
+                    _entryCaseNumber = entry?.CaseNumber;
+                    _entryPending = false;
+                }));
             }
         }
         _request = loaded;
+        _decisionReady = !(_mayDecide && loaded?.AgentId is not null);
         _load = false;
+        if (parts.Count == 0)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, [.. parts]);
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task ApproveAsync()
     {
-        if (_request is null)
+        if (_request is null || !_decisionReady)
         {
             return;
         }

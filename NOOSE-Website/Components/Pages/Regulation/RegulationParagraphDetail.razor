@@ -1,16 +1,17 @@
 @page "/dienstverordnung/absatz/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @inject IRegulationService RegulationService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@(_detail is null ? "Dienstverordnung" : _detail.Row.Heading) · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_detail is null)
 {
@@ -180,6 +181,7 @@ else
     private RegulationParagraphView? _detail;
     private string? _loadedId;
     private int? _loadedVersion;
+    private RecordPhases _phases = default!;
     // quota panel reloads with every load of the page
     private int _revision;
 
@@ -198,12 +200,15 @@ else
         ? "/dienstverordnung?tab=aufgehoben"
         : _detail is { } d ? $"/dienstverordnung?tab=vorschriften&absatz={d.Row.Id}" : "/dienstverordnung";
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     // the page is reused across ids and versions, so loading follows the parameters
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id && _loadedVersion == Version)
+        // circuit only
+        if (!RendererInfo.IsInteractive || (_loadedId == Id && _loadedVersion == Version))
         {
             return;
         }
@@ -211,26 +216,65 @@ else
         _loadedId = Id;
         _loadedVersion = Version;
         _load = true;
-        await LoadAsync();
-        if (firstOfId && _detail is not null)
+        if (firstOfId)
         {
-            try
-            {
-                await AccessLog.LogViewAsync(nameof(RegulationParagraph), Id);
-            }
-            catch
-            {
-                /* best effort */
-            }
+            _detail = null;
+            await FirstLoadAsync();
+        }
+        else
+        {
+            await LoadAsync();
+        }
+    }
+
+    // logs the view
+    private async Task FirstLoadAsync()
+    {
+        var id = Id;
+        var version = Version;
+        var run = _phases.Begin();
+        RecordOpenResult<RegulationParagraphView> opened;
+        try
+        {
+            opened = await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
+                c => RegulationService.GetParagraphAsync(id, version, _user, c), run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (!run.IsCancellationRequested)
+        {
+            Apply(opened.Head);
         }
     }
 
     private async Task LoadAsync()
     {
-        _detail = await RegulationService.GetParagraphAsync(Id, Version, _user);
+        var run = _phases.Begin();
+        RegulationParagraphView? detail;
+        try
+        {
+            detail = await RegulationService.GetParagraphAsync(Id, Version, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (!run.IsCancellationRequested)
+        {
+            Apply(detail);
+        }
+    }
+
+    private void Apply(RegulationParagraphView? detail)
+    {
+        _detail = detail;
         _revision++;
         _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task AcknowledgeAsync()
     {

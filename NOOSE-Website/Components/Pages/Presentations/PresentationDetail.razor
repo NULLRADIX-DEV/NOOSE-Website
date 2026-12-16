@@ -4,7 +4,7 @@
 @inject IPresentationService Presentations
 @inject PresentationLiveRegistry Registry
 @inject PresentationBroadcaster Broadcaster
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject PresentationScript Script
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
@@ -140,7 +140,8 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Id == _loadedId)
+        // circuit only
+        if (!RendererInfo.IsInteractive || Id == _loadedId)
         {
             return;
         }
@@ -148,13 +149,11 @@ else
         _loading = true;
         _user = (await AuthStateTask).User;
         _me = _user.GetAgentId();
-        _view = await Presentations.GetAsync(Id, _user);
+        var id = Id;
+        _view = (await OpenService.OpenAsync(nameof(Presentation), id, ViewerScope.From(_user),
+            c => Presentations.GetAsync(id, _user, c))).Head;
         _index = 0;
         _live = _view is null ? null : Registry.Get(Id);
-        if (_view is not null)
-        {
-            await AccessLog.LogViewAsync(nameof(Presentation), Id);
-        }
         _loading = false;
     }
 

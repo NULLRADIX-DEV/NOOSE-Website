@@ -5,12 +5,13 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@(_display?.Entry.CaseNumber ?? "Eintrag") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_display is null)
 {
@@ -150,21 +151,49 @@ else
     private ClaimsPrincipal _user = default!;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    private RecordPhases _phases = default!;
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
-        _display = await Evidence.GetEntryDisplayAsync(Id);
-        _foodRequest = _display is null ? null : await FoodRequests.GetByEvidenceEntryAsync(Id, _user);
+        _display = null;
+        _foodRequest = null;
+        var id = Id;
+        var run = _phases.Begin();
+        EvidenceEntryDisplay? display;
+        try
+        {
+            display = await Evidence.GetEntryDisplayAsync(id, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _display = display;
         _load = false;
+        if (display is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, RecordPart.Of(c => FoodRequests.GetByEvidenceEntryAsync(id, _user, c), food => _foodRequest = food));
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task DeleteAsync()
     {

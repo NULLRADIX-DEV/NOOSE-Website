@@ -1,6 +1,6 @@
 @page "/aufgaben/{Id}"
 @inject IJobService JobService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -206,7 +206,8 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
@@ -214,16 +215,17 @@ else
         _load = true;
         _job = null;
         _activeTab = TabUrlState.Read(Nav, _tabs);
-        await LoadAsync();
-        if (_job is not null)
-        {
-            await AccessLog.LogViewAsync(nameof(Job), _job.Id);
-        }
+        var id = Id;
+        var opened = await OpenService.OpenAsync(nameof(Job), id, ViewerScope.From(_user),
+            c => JobService.GetDetailAsync(id, _user, c));
+        await ApplyAsync(opened.Head);
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync() => await ApplyAsync(await JobService.GetDetailAsync(Id, _user));
+
+    private async Task ApplyAsync(Job? job)
     {
-        _job = await JobService.GetDetailAsync(Id, _user);
+        _job = job;
         if (_job is not null)
         {
             await AssignmentsLoadAsync();
