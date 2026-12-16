@@ -27,7 +27,18 @@ public sealed class OberflaecheScriptScanTests
     }
 
     private static string Normalise(string selector)
-        => Regex.Replace(selector.Replace(":not([data-noose-text])", ""), @"\s+", "");
+        => Regex.Replace(Regex.Replace(Regex.Replace(selector, @"\s+", " "), @"\s*([,>(])\s*", "$1"), @"\s+\)", ")").Trim();
+
+    private static string CssRuleBefore(string css, string declaration)
+    {
+        var at = css.IndexOf(CssMarker, StringComparison.Ordinal);
+        Assert.True(at >= 0, "CSS-Regel icon-only buttons fehlt");
+        var body = css.IndexOf(declaration, at, StringComparison.Ordinal);
+        Assert.True(body > at, $"{declaration} fehlt hinter dem Marker");
+        var open = css.LastIndexOf('{', body);
+        var close = css.LastIndexOf('}', open);
+        return css[(close + 1)..open];
+    }
 
     [Fact]
     public void Icon_base_replacement_changes_the_selector()
@@ -39,6 +50,14 @@ public sealed class OberflaecheScriptScanTests
         Assert.NotEmpty(only);
         Assert.NotEmpty(replace);
         Assert.Contains(replace, only);
+    }
+
+    [Fact]
+    public void Has_selector_is_guarded_by_a_support_check()
+    {
+        var script = Script();
+        Assert.Matches(@"HAS_SUPPORT\s*=[^;]*CSS\.supports\(\s*'selector\(:has\(", script);
+        Assert.Matches(@"HAS_SUPPORT\s*&&\s*button\.matches\(ICON_BASE\)", script);
     }
 
     [Fact]
@@ -73,8 +92,12 @@ public sealed class OberflaecheScriptScanTests
         Assert.True(at >= 0, "CSS-Regel icon-only buttons fehlt");
         var rest = css[(at + CssMarker.Length)..];
         var selector = rest[..rest.IndexOf('{')];
+        var label = CssRuleBefore(css, "font-size: 0;");
+        var jsSelector = Normalise(js.Groups["s"].Value);
 
-        Assert.Equal(Normalise(selector), Normalise(js.Groups["s"].Value));
+        Assert.Contains(":not([data-noose-text])", jsSelector);
+        Assert.Equal(Normalise(selector), jsSelector);
+        Assert.Equal(Normalise(label), jsSelector + ">.mud-button-label");
         Assert.Matches(@"\.matches\(\s*ICON_", Script());
     }
 
@@ -84,6 +107,7 @@ public sealed class OberflaecheScriptScanTests
         var script = Script();
         var observer = Between(script, "new MutationObserver(", ".observe(");
         Assert.Matches(@"characterData:\s*true", script);
+        Assert.Matches(@"record\.type\s*===\s*'characterData'[^\n]*closest\('\.mud-button-label'\)", observer);
         var filter = observer.IndexOf("closest('.mud-button-label')", StringComparison.Ordinal);
         var collect = observer.IndexOf("collect(record.target", StringComparison.Ordinal);
         Assert.True(filter >= 0, "closest('.mud-button-label') fehlt im Observer");
