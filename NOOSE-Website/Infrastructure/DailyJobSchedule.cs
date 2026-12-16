@@ -1,13 +1,10 @@
+using NOOSE_Website.Services.Discord.Bot;
+
 namespace NOOSE_Website.Infrastructure;
 
 /// <summary>Fixed Berlin night time per daily job; one run per Berlin day, DST-safe.</summary>
 public static class DailyJobSchedule
 {
-    private static readonly Lazy<TimeZoneInfo> Berlin = new(FindBerlin);
-
-    /// <summary>Europe/Berlin, or the Windows id when the IANA one is unknown.</summary>
-    public static TimeZoneInfo BerlinZone => Berlin.Value;
-
     /// <summary>The next due moment.</summary>
     public static DateTime NextRunUtc(DateTime nowUtc, DateTime? lastRunUtc, TimeSpan berlinTimeOfDay)
     {
@@ -21,12 +18,12 @@ public static class DailyJobSchedule
         => nowUtc >= NextRunUtc(nowUtc, lastRunUtc, berlinTimeOfDay);
 
     private static DateTime LocalDay(DateTime utc)
-        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), BerlinZone).Date;
+        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), BerlinTime.Zone).Date;
 
     private static DateTime TargetUtc(DateTime localDay, TimeSpan timeOfDay)
     {
         var local = DateTime.SpecifyKind(localDay.Add(timeOfDay), DateTimeKind.Unspecified);
-        var zone = BerlinZone;
+        var zone = BerlinTime.Zone;
         if (zone.IsInvalidTime(local))
         {
             // skipped hour
@@ -36,17 +33,5 @@ public static class DailyJobSchedule
             ? zone.GetAmbiguousTimeOffsets(local).Max()
             : zone.GetUtcOffset(local);
         return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
-    }
-
-    private static TimeZoneInfo FindBerlin()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
-        }
     }
 }
