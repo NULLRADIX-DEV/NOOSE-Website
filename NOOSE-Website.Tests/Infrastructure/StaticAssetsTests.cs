@@ -35,14 +35,21 @@ public partial class StaticAssetsTests
     [Fact]
     public void Roboto_files_are_woff2_and_cover_umlauts()
     {
-        var path = Path.Combine(Web, "wwwroot", RobotoFonts.FontPath);
-        Assert.True(File.Exists(path), RobotoFonts.FontPath);
-        var bytes = File.ReadAllBytes(path);
-        Assert.Equal("wOF2", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
-        Assert.True(bytes.Length <= 150 * 1024, $"Roboto takes {bytes.Length} bytes");
+        var total = 0;
+        foreach (var file in new[] { RobotoFonts.FontPath, RobotoFonts.ExtPath })
+        {
+            var path = Path.Combine(Web, "wwwroot", file);
+            Assert.True(File.Exists(path), file);
+            var bytes = File.ReadAllBytes(path);
+            Assert.Equal("wOF2", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+            total += bytes.Length;
+        }
+
+        Assert.True(total <= 150 * 1024, $"Roboto takes {total} bytes");
         var fonts = Fonts();
         Assert.Contains("font-display: swap", fonts);
         Assert.Contains("U+0000-00FF", fonts);
+        Assert.Contains("U+0100-02BA", fonts);
         Assert.Contains("@font-face", fonts);
         Assert.Equal([300, 400, 500, 700], RobotoFonts.Weights);
     }
@@ -61,8 +68,10 @@ public partial class StaticAssetsTests
         Assert.Contains("as=\"font\"", preload.Value);
         Assert.Contains("type=\"font/woff2\"", preload.Value);
         Assert.Contains("crossorigin", preload.Value);
-        Assert.Contains("src: url({FontUrl})", fonts);
+        Assert.Contains("src: url({url})", fonts);
         Assert.Contains("FontUrl => Assets[FontPath]", fonts);
+        Assert.Contains("Faces(Assets[ExtPath], ExtRange)", fonts);
+        Assert.Contains("Faces(FontUrl, LatinRange)", fonts);
     }
 
     [Fact]
@@ -77,11 +86,17 @@ public partial class StaticAssetsTests
             (await renderer.RenderComponentAsync<RobotoFonts>()).ToHtmlString());
 
         Assert.Contains($"<link rel=\"preload\" href=\"{RobotoFonts.FontPath}\"", html);
-        Assert.Equal(4, Regex.Matches(html, "@font-face").Count);
-        Assert.Equal(4, Regex.Matches(html, Regex.Escape($"src: url({RobotoFonts.FontPath})")).Count);
-        foreach (var weight in RobotoFonts.Weights)
+        Assert.Single(Regex.Matches(html, "rel=\"preload\""));
+        Assert.Equal(8, Regex.Matches(html, "@font-face").Count);
+        foreach (var file in new[] { RobotoFonts.FontPath, RobotoFonts.ExtPath })
         {
-            Assert.Contains($"font-weight: {weight};", html);
+            var faces = Regex.Matches(html, $@"@font-face \{{[^}}]*src: url\({Regex.Escape(file)}\)[^}}]*\}}").Select(m => m.Value).ToList();
+            Assert.Equal(4, faces.Count);
+            Assert.All(faces, face => Assert.Contains(file == RobotoFonts.ExtPath ? "unicode-range: U+0100-02BA" : "unicode-range: U+0000-00FF", face));
+            foreach (var weight in RobotoFonts.Weights)
+            {
+                Assert.Contains(faces, face => face.Contains($"font-weight: {weight};", StringComparison.Ordinal));
+            }
         }
     }
 
@@ -132,6 +147,7 @@ public partial class StaticAssetsTests
         var roboto = notices[notices.IndexOf("## Roboto", StringComparison.Ordinal)..];
         Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", roboto);
         Assert.Contains("Copyright 2011 The Roboto Project Authors", roboto);
+        Assert.Contains("`latin-ext`", roboto);
     }
 
     private static (int Width, int Height) PngSize(string path)
