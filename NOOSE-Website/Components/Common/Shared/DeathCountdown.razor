@@ -1,0 +1,67 @@
+@implements IDisposable
+
+@if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.UtcNow)
+     && LifeStatusLogic.RemainingMinutes(DeadUntil, DateTime.UtcNow) is { } restMin)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+        Aktuell „Tot" (temporär) – Respawn in ca. @restMin&nbsp;Min. Der Score wertet den Tod statusneutral.
+    </MudAlert>
+}
+
+@code {
+    [Parameter] public LifeStatus Status { get; set; }
+    [Parameter] public DateTime? DeadUntil { get; set; }
+
+    /// <summary>Shows the respawn hint instead of only waiting for the expiry.</summary>
+    [Parameter] public bool Visible { get; set; }
+
+    /// <summary>Raised once at the end of the death window.</summary>
+    [Parameter] public EventCallback Expired { get; set; }
+
+    private Timer? _timer;
+    private (LifeStatus, DateTime?, bool)? _armedFor;
+    private bool _disposed;
+
+    protected override void OnParametersSet()
+    {
+        // nothing ticks prerendered
+        if (!RendererInfo.IsInteractive || _armedFor == (Status, DeadUntil, Visible))
+        {
+            return;
+        }
+        _armedFor = (Status, DeadUntil, Visible);
+        Arm();
+    }
+
+    private void Arm()
+    {
+        _timer?.Dispose();
+        _timer = CountdownRules.NextDelay(Status, DeadUntil, DateTime.UtcNow, Visible) is { } delay
+            ? new Timer(_ => _ = InvokeAsync(TickAsync), null, delay, Timeout.InfiniteTimeSpan)
+            : null;
+    }
+
+    private async Task TickAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.UtcNow))
+        {
+            Arm();
+            StateHasChanged();
+            return;
+        }
+        _timer?.Dispose();
+        _timer = null;
+        StateHasChanged();
+        await Expired.InvokeAsync();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _timer?.Dispose();
+    }
+}

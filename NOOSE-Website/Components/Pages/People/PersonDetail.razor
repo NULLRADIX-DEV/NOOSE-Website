@@ -1,6 +1,9 @@
 @page "/personen/{Id}"
+@using NOOSE_Website.Models.Records
 @inject IPersonService PersonService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
+@inject IRecordHeaderService HeaderService
+@inject NOOSE_Website.Infrastructure.Threat.PersonScoreBroadcaster ScoreBroadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -13,7 +16,7 @@
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_person is null)
 {
@@ -60,10 +63,14 @@ else
         </MudAlert>
     }
 
+    <DeathCountdown Status="_person.LifeStatus" DeadUntil="_person.DeadUntil" Expired="StateHasChanged" />
     <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync"
                   Footer="@(_isPartner ? null : Tags)">
         <Actions>
-            <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" />
+            @if (_header is not null)
+            {
+                <CompromisedBadge EntityType="@nameof(Person)" EntityId="@_person.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+            }
             <div class="d-contents noose-schmal-aus">
                 <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
                     <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
@@ -73,10 +80,17 @@ else
                 <DossierExportButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
                 @if (!_isPartner)
                 {
-                    <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+                    @if (_header is not null)
+                    {
+                        <FollowButton EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+                    }
                     <JobCreateButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                    <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_person)" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" />
+                    }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
                     <PartnerShareButton EntityType="@nameof(Person)" EntityId="@_person.Id" />
@@ -102,10 +116,17 @@ else
                 <DossierExportButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
                 @if (!_isPartner)
                 {
-                    <FollowButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" />
+                    @if (_header is not null)
+                    {
+                        <FollowButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+                    }
                     <JobCreateButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
-                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_person)" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_person)" Preloaded="_header" />
+                    }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
                     <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Person)" EntityId="@_person.Id" />
@@ -150,7 +171,11 @@ else
                     || _person.Aliases.Count > 0 || _person.PhoneNumbers.Count > 0
                     || _person.Vehicles.Count > 0 || _person.Weapons.Count > 0 || _person.Locations.Count > 0;
             }
-            @if (!hasProfile)
+            @if (!_profileLoaded)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="8rem" />
+            }
+            else if (!hasProfile)
             {
                 <EmptyState Icon="@Icons.Material.Filled.ContactPage" Title="Noch keine Steckbrief-Daten erfasst." />
             }
@@ -225,15 +250,17 @@ else
         @if (TabOn("gefaehrdung"))
         {
         <RecordSection Group="Akte" Slug="gefaehrdung" Label="Gefährdung" Icon="@Icons.Material.Filled.Warning">
-            @if (LifeStatusLogic.IsDeadWindow(_person.LifeStatus, _person.DeadUntil, DateTime.UtcNow)
-                 && LifeStatusLogic.RemainingMinutes(_person.DeadUntil, DateTime.UtcNow) is { } restMin)
+            <SectionShown Shown="ThreatShownAsync" Hidden="ThreatHidden" />
+            <DeathCountdown Status="_person.LifeStatus" DeadUntil="_person.DeadUntil" Visible="true" />
+            @if (_threatLoaded)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                    Aktuell „Tot" (temporär) – Respawn in ca. @restMin&nbsp;Min. Der Score wertet den Tod statusneutral.
-                </MudAlert>
+                <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
+                                  DetailJson="@_person.ThreatDetailJson" />
             }
-            <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
-                              DetailJson="@_person.ThreatDetailJson" />
+            else
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="10rem" />
+            }
             <MudDivider Class="my-4" />
             <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@_person.Id" />
         </RecordSection>
@@ -311,17 +338,29 @@ else
     private bool _load = true;
     private bool _isPartner;
     private Person? _person;
+    private bool _profileLoaded;
+    private bool _threatLoaded;
+    private bool _threatOpen;
+    private RecordHeaderState? _header;
     private List<ClassificationHistory> _classificationHistory = new();
     private List<PersonAffiliation> _affiliations = new();
     private ClaimsPrincipal _user = default!;
-    private Timer? _timer;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
+    private bool _disposed;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
     private PublicWantedBanner? _publicBanner;
 
-    private RenderFragment Tags => @<TagChips EntityType="@nameof(Person)" EntityId="@_person!.Id" User="_user" />;
+    private RenderFragment Tags => __builder =>
+    {
+        if (_header is not null)
+        {
+            <TagChips EntityType="@nameof(Person)" EntityId="@_person!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+    };
 
     // Slugs of every section on this page; the rail owns which one is active.
     private static readonly string[] _tabs =
@@ -336,59 +375,243 @@ else
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(TabOn).ToList();
 
+    protected override void OnInitialized()
+    {
+        _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+        if (RendererInfo.IsInteractive)
+        {
+            ScoreBroadcaster.Changed += OnScoreChanged;
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _isPartner = _user.IsPartner();
-        // Keeps the death countdown ticking.
-        _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
     // Component is reused across /personen/{A} → /personen/{B}, so OnInitializedAsync does not re-run; react to the Id change here or the old record stays.
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
         _person = null;
+        _header = null;
+        _classificationHistory = new();
+        _affiliations = new();
+        _publicBanner = null;
+        _profileLoaded = false;
+        _threatLoaded = false;
         _since = null;
         await LoadAsync();
-        if (_person is not null)
-        {
-            _since = await AccessLog.PreviousVisitAsync(nameof(Person), _person.Id);
-            await AccessLog.LogViewAsync(nameof(Person), _person.Id);
-        }
     }
 
     private async Task LoadAsync()
     {
-        // Don't set _load=true on reload: it would unmount the rail and reset to the first section.
+        var run = _run = _phases.Begin();
+        var id = Id;
         var scope = ViewerScope.From(_user);
-        _person = await PersonService.GetDetailAsync(Id, scope);
-        _classificationHistory = _person is null
-            ? new()
-            : await PersonService.GetClassificationHistoryAsync(_person.Id, scope);
-        _affiliations = _person is null
-            ? new()
-            : await PersonService.GetAffiliationsAsync(_person.Id, scope);
-        _visibleTabs = _isPartner && _person is not null
-            ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Person), _person.Id)
-            : null;
-        RebuildRenderTabs();
-        // dictionary lookup on the cached public snapshot in the steady state, one indexed query per cache window
+        var opened = OpenService.OpenAsync(nameof(Person), id, scope, c => PersonService.GetHeadAsync(id, scope, c), run);
+        var tabs = VisibleTabsAsync(id, run);
         try
         {
-            _publicBanner = _person is null ? null : await PublicWanted.GetBannerForPersonAsync(_person.Id);
+            await Task.WhenAll(opened, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        _person = result.Head;
+        _since = result.PreviousVisit;
+        _visibleTabs = _person is null ? null : await tabs;
+        RebuildRenderTabs();
+        _load = false;
+        if (_person is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, Parts(id, scope));
+    }
+
+    // rail stays mounted
+    private async Task NewLoadAsync()
+    {
+        if (_person is null)
+        {
+            return;
+        }
+        var run = _run = _phases.Begin();
+        var id = _person.Id;
+        var scope = ViewerScope.From(_user);
+        var head = PersonService.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        try
+        {
+            await Task.WhenAll(head, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        if (fresh is not null && _person is { } shown)
+        {
+            // no flicker meanwhile
+            fresh.Description = shown.Description;
+            fresh.Vehicles = shown.Vehicles;
+            fresh.Weapons = shown.Weapons;
+            fresh.Locations = shown.Locations;
+            fresh.ThreatDetailJson = shown.ThreatDetailJson;
+        }
+        _person = fresh;
+        _visibleTabs = fresh is null ? null : await tabs;
+        RebuildRenderTabs();
+        _historyKey = Guid.NewGuid();
+        StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        // reload when shown
+        _threatLoaded = _threatOpen && _threatLoaded;
+        await _phases.RunAsync(run, Parts(id, scope));
+    }
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Person), id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope)
+    {
+        var parts = new List<RecordPart>
+        {
+            RecordPart.Of(c => PersonService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
+            RecordPart.Of(c => PersonService.GetAffiliationsAsync(id, scope, c), affiliations => _affiliations = affiliations),
+            RecordPart.Of(c => PersonService.GetProfileAsync(id, scope, c), ApplyProfile),
+            RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner),
+            HeaderPart(id),
+        };
+        if (_threatOpen)
+        {
+            parts.Add(ThreatPart(id, scope));
+        }
+        return [.. parts];
+    }
+
+    private void ApplyProfile(PersonProfile? profile)
+    {
+        if (profile is not null && _person is not null)
+        {
+            _person.Description = profile.Description;
+            _person.Vehicles = profile.Vehicles;
+            _person.Weapons = profile.Weapons;
+            _person.Locations = profile.Locations;
+        }
+        _profileLoaded = true;
+    }
+
+    private async Task<PublicWantedBanner?> BannerAsync(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await PublicWanted.GetBannerForPersonAsync(id, cancellationToken);
         }
         catch
         {
             /* best effort */
-            _publicBanner = null;
+            return null;
         }
-        _load = false;
+    }
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(nameof(Person), id, _user, c), header => _header = header);
+
+    private RecordPart ThreatPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => PersonService.GetThreatDetailJsonAsync(id, scope, c), json =>
+        {
+            if (_person is not null)
+            {
+                _person.ThreatDetailJson = json;
+            }
+            _threatLoaded = true;
+        });
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_person is { } person)
+        {
+            await _phases.RunAsync(_run, HeaderPart(person.Id));
+        }
+    }
+
+    private async Task ThreatShownAsync()
+    {
+        _threatOpen = true;
+        if (!_threatLoaded && _person is { } person)
+        {
+            await _phases.RunAsync(_run, ThreatPart(person.Id, ViewerScope.From(_user)));
+        }
+    }
+
+    private void ThreatHidden() => _threatOpen = false;
+
+    private void OnScoreChanged(string personId)
+    {
+        if (!_disposed)
+        {
+            _ = InvokeAsync(() => RefreshScoreAsync(personId));
+        }
+    }
+
+    private async Task RefreshScoreAsync(string personId)
+    {
+        try
+        {
+            if (_disposed || _person?.Id != personId)
+            {
+                return;
+            }
+            var scope = ViewerScope.From(_user);
+            var score = RecordPart.Of(c => PersonService.GetScoreAsync(personId, scope, c), ApplyScore);
+            if (_threatOpen)
+            {
+                await _phases.RunAsync(_run, score, ThreatPart(personId, scope));
+            }
+            else
+            {
+                _threatLoaded = false;
+                await _phases.RunAsync(_run, score);
+            }
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    private void ApplyScore(PersonScore? score)
+    {
+        if (score is not null && _person is not null)
+        {
+            _person.ThreatScore = score.Score;
+            _person.ThreatConfidence = score.Confidence;
+        }
     }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
@@ -409,13 +632,6 @@ else
         => _person!.Vehicles.Select(f => f.LicensePlate is null ? f.Designation : $"{f.Designation} – {f.LicensePlate}");
     private IEnumerable<string> LocationTexts()
         => _person!.Locations.Select(o => o.Note is null ? o.Text : $"{o.Text} ({o.Note})");
-
-    private async Task NewLoadAsync()
-    {
-        await LoadAsync();
-        _historyKey = Guid.NewGuid();
-        StateHasChanged();
-    }
 
     private async Task ArchiveAsync()
     {
@@ -471,7 +687,9 @@ else
 
     public ValueTask DisposeAsync()
     {
-        _timer?.Dispose();
+        _disposed = true;
+        ScoreBroadcaster.Changed -= OnScoreChanged;
+        _phases?.Dispose();
         return ValueTask.CompletedTask;
     }
 }
