@@ -38,9 +38,9 @@ public sealed class AgentRealNamesTests
     public async Task Lists_released_in_house_accounts_only()
     {
         using var ctx = await SeededAsync();
-        await using var db = ctx.NewContext();
 
-        var map = await AgentRealNames.LoadAsync(db, new RealNameScope(Regular: true));
+        var map = await AgentRealNames.LoadCachedAsync(new MemoryCache(new MemoryCacheOptions()), ctx.Factory,
+            new RealNameScope(Regular: true));
 
         Assert.Equal(new[] { "agent", "board", "fired", "hrt" }, map.Keys.Order().ToArray());
         Assert.Equal("Klara Klarname", map["agent"]);

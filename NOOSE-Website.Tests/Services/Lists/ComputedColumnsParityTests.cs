@@ -29,6 +29,21 @@ public sealed class ComputedColumnsParityTests
     }
 
     [Fact]
+    public async Task Splice_rebinds_nested_lambdas_and_a_twice_used_argument()
+    {
+        using var ctx = new SqliteTestContext();
+        await using var db = ctx.Factory.CreateDbContext();
+        db.People.AddRange(Seed.Person("p1", configure: x => x.Name = "same"), Seed.Person("p2", configure: x => x.Name = "same"),
+            Seed.Person("p3", configure: x => x.Name = "other"));
+        await db.SaveChangesAsync();
+
+        var shape = ComputedColumns.Splice<Person, int, int>((p, n) => n + n, p => db.People.Count(q => q.Name == p.Name));
+        var rows = await db.People.OrderBy(p => p.Id).Select(shape).ToListAsync();
+
+        Assert.Equal([4, 4, 2], rows);
+    }
+
+    [Fact]
     public async Task Recency_level_matches_assessment_for_every_case()
     {
         const int warn = 14, stale = 30;

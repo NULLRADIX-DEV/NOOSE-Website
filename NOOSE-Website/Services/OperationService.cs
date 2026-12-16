@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
@@ -18,7 +19,8 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IOperationService" />
 public class OperationService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
-    INotificationService notifications, IRecencyService recency, IThreatScoreService? threat = null) : IOperationService
+    INotificationService notifications, IRecencyService recency, IMemoryCache cache,
+    IThreatScoreService? threat = null) : IOperationService
 {
     private static string MentionScope(Operation o)
         => MentionNotify.Scope(o.Expiry, o.Result, o.Remarks, o.Legitimation, o.InvolvedAgencies, o.Evidence);
@@ -72,7 +74,7 @@ public class OperationService(
     {
         var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var ordered = ListQuery(db, query, scope, cutoffs, await RealNameHitsAsync(db, query, scope, cancellationToken));
+        var ordered = ListQuery(db, query, scope, cutoffs, await RealNameHitsAsync(query, scope, cancellationToken));
         var total = await ordered.CountAsync(cancellationToken);
         var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)))
             .ToListAsync(cancellationToken);
@@ -84,12 +86,12 @@ public class OperationService(
     {
         var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var hits = await RealNameHitsAsync(db, query, scope, cancellationToken);
+        var hits = await RealNameHitsAsync(query, scope, cancellationToken);
         var rows = await Project(ListQuery(db, query, scope, cutoffs, hits)).ToListAsync(cancellationToken);
         return await ToRowsAsync(db, rows, scope, cutoffs, cancellationToken);
     }
 
-    private static async Task<IReadOnlyCollection<string>> RealNameHitsAsync(AppDbContext db, OperationListQuery query,
+    private async Task<IReadOnlyCollection<string>> RealNameHitsAsync(OperationListQuery query,
         ViewerScope scope, CancellationToken cancellationToken)
     {
         var text = query.Request.Search?.Trim();
@@ -97,8 +99,8 @@ public class OperationService(
         {
             return [];
         }
-        var names = await AgentRealNames.LoadAsync(db, RealNameScope.For(scope), cancellationToken);
-        return names.Where(n => n.Value.Contains(text, StringComparison.OrdinalIgnoreCase)).Select(n => n.Key).ToList();
+        var names = await AgentRealNames.LoadCachedAsync(cache, dbFactory, RealNameScope.For(scope), cancellationToken);
+        return names.Where(n => AgentRealNames.Matches(n.Value, text)).Select(n => n.Key).ToList();
     }
 
     private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
