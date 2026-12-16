@@ -4,8 +4,7 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Threat;
 
-/// <summary>Daily background sweep; recalculates threat scores.</summary>
-/// <remarks>Catches up stale scores first, then waits for the full sweep.</remarks>
+/// <summary>Daily threat score sweep, after a catch-up of stale scores.</summary>
 public sealed class ThreatScoreSweepWorker(
     IServiceScopeFactory scopeFactory, ILogger<ThreatScoreSweepWorker> logger, TimeProvider? timeProvider = null)
     : BackgroundService

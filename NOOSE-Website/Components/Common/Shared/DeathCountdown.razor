@@ -22,7 +22,7 @@ else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.Utc
     /// <summary>Raised once at the end of the death window.</summary>
     [Parameter] public EventCallback Expired { get; set; }
 
-    /// <summary>Tick time; changes every tick to force a redraw.</summary>
+    /// <summary>Content drawn with the tick time on every tick.</summary>
     [Parameter] public RenderFragment<DateTime>? ChildContent { get; set; }
 
     private Timer? _timer;

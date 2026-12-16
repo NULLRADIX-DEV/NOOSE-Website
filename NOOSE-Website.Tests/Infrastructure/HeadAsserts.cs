@@ -32,7 +32,7 @@ public static class HeadAsserts
         }
     }
 
-    /// <summary>Scalars and child columns hold non-default values; empty lists fail.</summary>
+    /// <summary>Scalars and child columns hold non-default values; empty lists fail unless skipped.</summary>
     public static void AllScalarsSeeded(object entity, params string[] skip)
     {
         var missing = new List<string>();

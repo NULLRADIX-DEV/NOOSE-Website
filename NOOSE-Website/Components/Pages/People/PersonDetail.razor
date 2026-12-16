@@ -354,9 +354,9 @@ else
     private bool _disposed;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
     // head-loaded, no pop-in
     private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
     private PublicWantedBanner? _publicBanner;

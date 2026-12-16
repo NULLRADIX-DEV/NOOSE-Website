@@ -22,7 +22,7 @@ public interface IPersonService
 
     Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Light person head without long text or child lists; null if hidden.</summary>
+    /// <summary>Light person head without long text and heavy lists; null if hidden.</summary>
     Task<Person?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Description, vehicles, weapons and locations; null if not visible.</summary>

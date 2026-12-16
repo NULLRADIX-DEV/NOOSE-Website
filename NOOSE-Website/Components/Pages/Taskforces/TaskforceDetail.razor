@@ -274,9 +274,9 @@ else
     private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
     // head-loaded, no pop-in
     private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
     private int _chatUnread;
@@ -434,7 +434,7 @@ else
         {
             RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
         };
-        // no partner block
+        // no partner header, lead
         if (!_isPartner)
         {
             parts.Add(HeaderPart(id).Keyed("header"));

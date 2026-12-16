@@ -313,8 +313,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
     private static string Normalize(string? number)
         => string.IsNullOrEmpty(number) ? string.Empty : new string(number.Where(char.IsDigit).ToArray());
 
-    /// <summary>Builds a LIKE pattern for the characters in order.</summary>
-    /// <remarks>A few rare pairs fold differently in utf8mb4_general_ci and are missed.</remarks>
+    /// <summary>Builds a LIKE pattern for the characters in order; rare fold pairs are missed.</summary>
     public static string SubsequencePattern(string normalized, bool literalNonAscii = false)
     {
         var pattern = new StringBuilder("%");
