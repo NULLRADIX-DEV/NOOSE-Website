@@ -48,7 +48,7 @@ else
         </MudAlert>
     }
 
-        <TaskforceCard Taskforce="_taskforce" Lead="_lead" User="_user" Changed="NewLoadAsync"
+        <TaskforceCard Taskforce="_taskforce" Lead="_lead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
             <div class="d-contents noose-schmal-aus">
@@ -187,7 +187,7 @@ else
         @if (TabOn("chat"))
         {
         <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
-            <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => _chatUnread = 0)" />
+            <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => { _chatRead = true; _chatUnread = 0; })" />
         </RecordSection>
         }
         @if (TabOn("ermittlungen"))
@@ -261,6 +261,8 @@ else
     };
 
     private bool _isPartner;
+    private bool _leadLoaded;
+    private bool _chatRead;
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
@@ -315,7 +317,9 @@ else
         _body = EmptyBody;
         _bodyLoaded = false;
         _lead = new();
+        _leadLoaded = false;
         _chatUnread = 0;
+        _chatRead = false;
         _since = null;
         await LoadAsync();
     }
@@ -410,7 +414,13 @@ else
         // first open only
         if (opening)
         {
-            parts.Add(RecordPart.Of(c => ChatService.GetReadStateAsync(id, _user, c), state => _chatUnread = state.Unread));
+            parts.Add(RecordPart.Of(c => ChatService.GetReadStateAsync(id, _user, c), state =>
+            {
+                if (!_chatRead)
+                {
+                    _chatUnread = state.Unread;
+                }
+            }));
         }
         return [.. parts];
     }
@@ -423,7 +433,11 @@ else
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => TaskforceService.GetLeadAsync(id, scope, c),
-            lead => _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList());
+            lead =>
+            {
+                _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
+                _leadLoaded = true;
+            });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Taskforce), id, _user, c), header => _header = header);

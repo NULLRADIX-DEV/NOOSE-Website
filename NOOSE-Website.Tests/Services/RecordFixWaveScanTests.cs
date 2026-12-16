@@ -1,0 +1,119 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+namespace NOOSE_Website.Tests.Services;
+
+/// <summary>Record page loading order: score, banner, lead cells and chat badge.</summary>
+public sealed class RecordFixWaveScanTests
+{
+    public static TheoryData<string> LeadPages => new()
+    {
+        Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
+        Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
+        Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
+        Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
+        Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
+        Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
+    };
+
+    private static readonly string PersonPage = Path.Combine("Components", "Pages", "People", "PersonDetail.razor");
+
+    private static readonly string FactionPage = Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor");
+
+    public static TheoryData<string> BannerPages => new() { PersonPage, FactionPage };
+
+    private static string Root([CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+
+    private static string Page(string relative) => File.ReadAllText(Path.Combine(Root(), relative));
+
+    private static string Method(string text, string signature)
+    {
+        var start = text.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{signature} not found");
+        var end = text.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        return text[start..end];
+    }
+
+    [Fact]
+    public void Person_always_loads_the_score_part()
+    {
+        var parts = Method(Page(PersonPage), "private RecordPart[] Parts(");
+
+        Assert.Matches(@"RecordPart\.Of\(c => PersonService\.GetScoreAsync\(id, scope, c\), ApplyScore\)", parts);
+    }
+
+    [Theory]
+    [MemberData(nameof(BannerPages))]
+    public void Banner_loads_with_the_head_not_as_an_opening_part(string page)
+    {
+        var text = Page(page);
+        var load = Method(text, "private async Task LoadAsync()");
+        var parts = Method(text, "private RecordPart[] Parts(");
+
+        var banner = Regex.Match(load, @"_publicBanner = (_isPartner \? null : )?await");
+        var shown = load.IndexOf("_load = false", StringComparison.Ordinal);
+        Assert.True(banner.Success, "banner not loaded in LoadAsync");
+        Assert.True(banner.Index < shown, "banner loads after the head is shown");
+        Assert.DoesNotContain("BannerAsync", parts, StringComparison.Ordinal);
+        Assert.DoesNotContain("BannerPart", parts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Faction_banner_stays_internal_only()
+    {
+        var load = Method(Page(FactionPage), "private async Task LoadAsync()");
+
+        Assert.Contains("_publicBanner = _isPartner ? null : await", load, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(LeadPages))]
+    public void Lead_cell_waits_for_the_lead_part(string page)
+    {
+        var text = Page(page);
+
+        Assert.Contains("private bool _leadLoaded;", text, StringComparison.Ordinal);
+        Assert.Contains("_leadLoaded = false;", text, StringComparison.Ordinal);
+        Assert.Matches(@"_leadLoaded = true;", text);
+        var loading = Regex.IsMatch(text, @"(Loading|LeadLoading)=""@\(!_isPartner && !_leadLoaded\)""");
+        Assert.True(loading, "card does not get the loading flag");
+    }
+
+    [Fact]
+    public void Lead_display_renders_a_still_skeleton_while_loading()
+    {
+        var text = Page(Path.Combine("Components", "Common", "Shared", "InvestigationLeadDisplay.razor"));
+        var card = Page(Path.Combine("Components", "Pages", "Taskforces", "Shared", "TaskforceCard.razor"));
+
+        Assert.Contains("[Parameter] public bool Loading", text, StringComparison.Ordinal);
+        Assert.Contains("Animation=\"Animation.False\"", text, StringComparison.Ordinal);
+        Assert.Contains("[Parameter] public bool LeadLoading", card, StringComparison.Ordinal);
+        Assert.Contains("Animation=\"Animation.False\"", card, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Factions", "FactionCard", "Loading")]
+    [InlineData("Groups", "GroupCard", "Loading")]
+    [InlineData("Parties", "PartyCard", "Loading")]
+    [InlineData("Cases", "CaseCard", "Loading")]
+    [InlineData("Operations", "OperationCard", "Loading")]
+    public void Card_passes_the_flag_to_the_lead_display(string folder, string card, string flag)
+    {
+        var text = Page(Path.Combine("Components", "Pages", folder, "Shared", card + ".razor"));
+
+        Assert.Matches($@"<InvestigationLeadDisplay [^>]*{flag}=""LeadLoading""", text);
+        Assert.Contains("[Parameter] public bool LeadLoading", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_chat_state_never_overwrites_a_read_badge()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"));
+
+        Assert.Contains("private bool _chatRead;", text, StringComparison.Ordinal);
+        Assert.Contains("_chatRead = false;", text, StringComparison.Ordinal);
+        Assert.Matches(@"Read=""@\(\(\) => \{ _chatRead = true; _chatUnread = 0; \}\)""", text);
+        Assert.Matches(@"state =>\s*\{\s*if \(!_chatRead\)", text);
+    }
+}
