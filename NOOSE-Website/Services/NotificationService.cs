@@ -223,11 +223,11 @@ public class NotificationService(
         }
         else
         {
-            // own context each
             await Parallel.ForEachAsync(Enumerable.Range(0, recipient.Count),
                 new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
                 async (i, ct) => visible[i] = await _gate.RunAsync(async () =>
                 {
+                    // own context each
                     await using var check = await dbFactory.CreateDbContextAsync(ct);
                     return await MaySeeAsync(check, recipient[i], targetType, targetId, childType, administrationTarget, ct);
                 }, ct));

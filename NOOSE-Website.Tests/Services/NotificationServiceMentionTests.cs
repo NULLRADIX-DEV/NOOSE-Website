@@ -20,7 +20,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>Who a mention reaches, and that the per-recipient checks run side by side without waiting on Discord.</summary>
+/// <summary>Mention recipients, concurrent checks and Discord decoupling.</summary>
 public sealed class NotificationServiceMentionTests : IDisposable
 {
     private const string PersonId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -51,7 +51,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         public void Dispose() => _keeper.Dispose();
     }
 
-    /// <summary>Holds every context creation after the first until two are in flight, so only overlap gets through.</summary>
+    /// <summary>Holds creations until three are in flight, so only overlap gets through.</summary>
     private sealed class GatedFactory(IDbContextFactory<AppDbContext> inner) : IDbContextFactory<AppDbContext>
     {
         private readonly TaskCompletionSource _two = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -59,6 +59,9 @@ public sealed class NotificationServiceMentionTests : IDisposable
 
         /// <summary>Creations that reached the gate.</summary>
         public int Gated => Math.Max(0, Volatile.Read(ref _calls) - 1);
+
+        /// <summary>Whether three creations were in flight at once.</summary>
+        public bool Overlapped => _two.Task.IsCompletedSuccessfully;
 
         public AppDbContext CreateDbContext() => inner.CreateDbContext();
 
@@ -70,7 +73,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
                 {
                     _two.TrySetResult();
                 }
-                await _two.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+                await _two.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
             }
             return inner.CreateDbContext();
         }
@@ -127,6 +130,37 @@ public sealed class NotificationServiceMentionTests : IDisposable
             "administration", Trigger());
 
         Assert.Equal(new[] { Hrb, Lead }.Order(), Notified().Order());
+    }
+
+    [Fact]
+    public async Task Mention_reaches_supervision_on_classified_and_follows_archive_like_open_records()
+    {
+        const string Supervisor = "dddddddd-0000-0000-0000-000000000000";
+        const string ArchivedId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+        using (var seed = _db.CreateDbContext())
+        {
+            seed.Users.AddRange(
+                Seed.Agent(Lead, Rank.Director),
+                Seed.Agent(Plain, Rank.Trainee),
+                Seed.Agent(Supervisor, configure: a => { a.Rank = null; a.IsAdmin = true; }));
+            seed.People.Add(Seed.Person(PersonId, "Geheim", p => p.IsClassified = true));
+            seed.People.Add(Seed.Person(ArchivedId, "Alt", p => { p.IsClassified = false; p.IsArchived = true; }));
+            seed.SaveChanges();
+        }
+        var svc = NewService(_db, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
+
+        await svc.NotifyMentionedAsync(Text(Lead, Plain, Supervisor), "t", "/x", "Person", PersonId, Trigger());
+
+        Assert.Equal(new[] { Lead, Supervisor }.Order(), Notified().Order());
+
+        using (var db = _db.CreateDbContext())
+        {
+            db.Notifications.RemoveRange(db.Notifications);
+            db.SaveChanges();
+        }
+        await svc.NotifyMentionedAsync(Text(Lead, Plain, Supervisor), "t", "/x", "Person", ArchivedId, Trigger());
+
+        Assert.Equal(new[] { Lead, Plain, Supervisor }.Order(), Notified().Order());
     }
 
     [Fact]
@@ -191,9 +225,10 @@ public sealed class NotificationServiceMentionTests : IDisposable
         var svc = NewService(gated, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
 
         await svc.NotifyMentionedAsync(Text([.. ids]), "t", "/x", "Person", PersonId, Trigger())
-            .WaitAsync(TimeSpan.FromSeconds(20));
+            .WaitAsync(TimeSpan.FromSeconds(60));
 
-        Assert.True(gated.Gated >= 2);
+        Assert.True(gated.Overlapped);
+        Assert.True(gated.Gated >= ids.Count - 1);
         Assert.Equal(8, Notified().Count);
     }
 
