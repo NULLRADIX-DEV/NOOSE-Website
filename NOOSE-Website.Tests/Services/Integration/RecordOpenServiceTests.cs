@@ -112,9 +112,14 @@ public sealed class RecordOpenServiceTests : IDisposable
     {
         Seed(Infrastructure.Seed.Person("p-1"));
         var release = new TaskCompletionSource();
+        var logEntered = new TaskCompletionSource();
         var headDone = new TaskCompletionSource();
         var accessLog = Substitute.For<IAccessLogService>();
-        accessLog.LogViewAsync(default!, default!, default).ReturnsForAnyArgs(_ => release.Task);
+        accessLog.LogViewAsync(default!, default!, default).ReturnsForAnyArgs(_ =>
+        {
+            logEntered.SetResult();
+            return release.Task;
+        });
 
         var open = NewService(accessLog).OpenAsync("Person", "p-1", Leader, ct =>
         {
@@ -122,15 +127,16 @@ public sealed class RecordOpenServiceTests : IDisposable
             return Task.FromResult<Head?>(new Head("head"));
         });
 
-        await headDone.Task;
-        await Task.Delay(100);
+        // both parts have started and the head is finished, only the log write is still pending
+        await Task.WhenAll(logEntered.Task, headDone.Task);
         Assert.False(open.IsCompleted);
+        await accessLog.Received(1).LogViewAsync("Person", "p-1", Arg.Any<CancellationToken>());
         release.SetResult();
         Assert.Equal("head", (await open).Head?.Name);
     }
 
     [Fact]
-    public async Task Previous_visit_ignores_the_row_written_in_parallel()
+    public async Task Previous_visit_ignores_a_row_of_the_current_session()
     {
         Seed(Infrastructure.Seed.Person("p-1"));
         var earlier = DateTime.UtcNow.AddDays(-3);
@@ -138,6 +144,8 @@ public sealed class RecordOpenServiceTests : IDisposable
         {
             db.AccessLogs.Add(new AccessLog { Timestamp = earlier.AddHours(-1), AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
             db.AccessLogs.Add(new AccessLog { Timestamp = earlier, AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
+            // stands in for the row the other tab or the circuit pass wrote a moment ago
+            db.AccessLogs.Add(new AccessLog { Timestamp = DateTime.UtcNow, AgentId = "agent-1", AgentName = "Falke", EntityType = "Person", EntityId = "p-1" });
             db.SaveChanges();
         }
 
@@ -145,7 +153,7 @@ public sealed class RecordOpenServiceTests : IDisposable
 
         Assert.Equal(earlier, result.PreviousVisit);
         using var check = _ctx.NewContext();
-        Assert.Equal(3, await check.AccessLogs.CountAsync());
+        Assert.Equal(4, await check.AccessLogs.CountAsync());
     }
 
     [Fact]
