@@ -29,6 +29,7 @@
         registry.delete(id);
         state.mutations.disconnect();
         state.resizes.disconnect();
+        state.pill.removeEventListener('transitionend', state.onEnd);
         window.clearTimeout(state.timer);
         state.container.classList.remove('gleitet', 'gleiter-ende');
     }
@@ -47,7 +48,7 @@
 
         var state = {
             container: container, kind: kind, pill: pill,
-            last: null, gliding: false, timer: 0, mutations: null, resizes: null
+            last: null, gliding: false, timer: 0, mutations: null, resizes: null, onEnd: null
         };
 
         function find() { return container.querySelector(selector); }
@@ -144,9 +145,10 @@
         });
         state.resizes.observe(container);
 
-        pill.addEventListener('transitionend', function (e) {
+        state.onEnd = function (e) {
             if (e.propertyName === 'transform') { finish(); }
-        });
+        };
+        pill.addEventListener('transitionend', state.onEnd);
 
         registry.set(containerId, state);
         var first = find();

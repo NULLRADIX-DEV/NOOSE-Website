@@ -28,6 +28,18 @@ public sealed class GleiterWiringScanTests
     }
 
     [Fact]
+    public void Release_drops_the_transition_listener()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "gleiter.js"));
+        var release = Regex.Match(script, @"function release\(id\) \{(?<body>.*?)\n    \}", RegexOptions.Singleline);
+
+        Assert.True(release.Success, "release() fehlt");
+        Assert.Contains("state.pill.removeEventListener('transitionend', state.onEnd);", release.Groups["body"].Value);
+        Assert.Contains("pill.addEventListener('transitionend', state.onEnd);", script);
+        Assert.DoesNotContain("addEventListener('transitionend', function", script);
+    }
+
+    [Fact]
     public void Every_attach_has_a_pill_and_a_stable_id()
     {
         var attaches = 0;
