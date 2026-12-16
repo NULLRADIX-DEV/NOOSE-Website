@@ -213,7 +213,7 @@
         }
         _candidates = found;
         _pickerOpen = _candidates.Count > 0;
-        await InvokeAsync(StateHasChanged);
+        StateHasChanged();
     }
 
     private void ClosePicker()
