@@ -492,7 +492,7 @@ else
     private Task ReloadAsync()
     {
         var id = AgentId;
-        return _phases.RunAsync(_run, RecordPart.Of(c => AgentService.FindAsync(id, c), agent =>
+        return _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => AgentService.FindAsync(id, c), agent =>
         {
             _agent = agent;
             _reloadKey = Guid.NewGuid();

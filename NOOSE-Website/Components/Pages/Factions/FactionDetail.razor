@@ -609,7 +609,7 @@ else
     {
         if (_faction is { } faction)
         {
-            await _phases.RunAsync(_run, HeaderPart(faction.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(faction.Id));
         }
     }
 
@@ -618,7 +618,7 @@ else
         _threatOpen = true;
         if (!_threatLoaded && _faction is { } faction)
         {
-            await _phases.RunAsync(_run, ThreatPart(faction.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("threat", _run, ThreatPart(faction.Id, ViewerScope.From(_user)));
         }
     }
 
@@ -628,7 +628,7 @@ else
     {
         if (_faction is { } faction)
         {
-            await _phases.RunAsync(_run, BannerPart(faction.Id));
+            await _phases.RunLatestAsync("banner", _run, BannerPart(faction.Id));
         }
     }
 
@@ -636,7 +636,7 @@ else
     {
         if (_faction is { } faction)
         {
-            await _phases.RunAsync(_run, LeadPart(faction.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("lead", _run, LeadPart(faction.Id, ViewerScope.From(_user)));
         }
     }
 
@@ -644,7 +644,7 @@ else
     {
         if (_faction is { } faction)
         {
-            await _phases.RunAsync(_run, MembersPart(faction.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("members", _run, MembersPart(faction.Id, ViewerScope.From(_user)));
         }
     }
 

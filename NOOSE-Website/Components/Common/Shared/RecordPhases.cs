@@ -7,6 +7,16 @@ public sealed class RecordPart
 
     internal Func<CancellationToken, Task<Action>> Run { get; }
 
+    // the result is applied only while the guard still holds
+    internal RecordPart Guarded(Func<bool> stillCurrent) => new(async ct =>
+    {
+        var apply = await Run(ct);
+        return () =>
+        {
+            if (stillCurrent()) apply();
+        };
+    });
+
     public static RecordPart Of<T>(Func<CancellationToken, Task<T>> load, Action<T> apply)
         => new(async ct =>
         {
@@ -20,6 +30,7 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 {
     private readonly object _gate = new();
     private CancellationTokenSource? _current;
+    private readonly Dictionary<string, int> _latest = [];
     private bool _disposed;
 
     public CancellationToken Begin()
@@ -41,17 +52,26 @@ public sealed class RecordPhases(Func<Task> rerender) : IDisposable
 
     public async Task RunAsync(CancellationToken ct, params RecordPart[] parts)
     {
-        var tasks = parts.Select(part => RunPartAsync(part, ct)).ToArray();
-        try
+        if (ct.IsCancellationRequested) return;
+        await Task.WhenAll(parts.Select(part => RunPartAsync(part, ct)));
+    }
+
+    /// <summary>Reload of one part: of two runs with the same key only the newest may apply its result.</summary>
+    public Task RunLatestAsync(string key, CancellationToken ct, RecordPart part)
+    {
+        int mine;
+        lock (_gate)
         {
-            await Task.WhenAll(tasks);
+            _latest[key] = mine = _latest.GetValueOrDefault(key) + 1;
         }
-        catch
+
+        return RunAsync(ct, part.Guarded(() =>
         {
-            var failure = tasks.Select(t => t.Exception?.InnerException).FirstOrDefault(e => e is not null);
-            if (failure is null) throw;
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-        }
+            lock (_gate)
+            {
+                return _latest[key] == mine;
+            }
+        }));
     }
 
     public void Dispose()

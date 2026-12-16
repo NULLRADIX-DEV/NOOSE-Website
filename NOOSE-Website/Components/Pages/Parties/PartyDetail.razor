@@ -468,7 +468,7 @@ else
     {
         if (_party is { } party)
         {
-            await _phases.RunAsync(_run, HeaderPart(party.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(party.Id));
         }
     }
 
@@ -476,7 +476,7 @@ else
     {
         if (_party is { } party)
         {
-            await _phases.RunAsync(_run, LeadPart(party.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("lead", _run, LeadPart(party.Id, ViewerScope.From(_user)));
         }
     }
 
@@ -484,7 +484,7 @@ else
     {
         if (_party is { } party)
         {
-            await _phases.RunAsync(_run, MembersPart(party.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("members", _run, MembersPart(party.Id, ViewerScope.From(_user)));
         }
     }
 

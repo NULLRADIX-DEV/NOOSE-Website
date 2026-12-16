@@ -423,7 +423,7 @@ else
     {
         if (_route is { } record)
         {
-            await _phases.RunAsync(_run, HeaderPart(record.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
         }
     }
 

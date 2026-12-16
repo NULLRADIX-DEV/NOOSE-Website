@@ -459,7 +459,7 @@ else
     {
         if (_taskforce is { } taskforce)
         {
-            await _phases.RunAsync(_run, HeaderPart(taskforce.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(taskforce.Id));
         }
     }
 
@@ -467,7 +467,7 @@ else
     {
         if (_taskforce is { } taskforce)
         {
-            await _phases.RunAsync(_run, LeadPart(taskforce.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("lead", _run, LeadPart(taskforce.Id, ViewerScope.From(_user)));
         }
     }
 

@@ -570,7 +570,7 @@ else
     {
         if (_person is { } person)
         {
-            await _phases.RunAsync(_run, HeaderPart(person.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(person.Id));
         }
     }
 
@@ -579,7 +579,7 @@ else
         _threatOpen = true;
         if (!_threatLoaded && _person is { } person)
         {
-            await _phases.RunAsync(_run, ThreatPart(person.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("threat", _run, ThreatPart(person.Id, ViewerScope.From(_user)));
         }
     }
 

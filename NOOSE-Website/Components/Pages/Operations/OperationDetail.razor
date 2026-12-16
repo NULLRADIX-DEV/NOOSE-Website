@@ -467,7 +467,7 @@ else
     {
         if (_operation is { } record)
         {
-            await _phases.RunAsync(_run, HeaderPart(record.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
         }
     }
 
@@ -475,7 +475,7 @@ else
     {
         if (_operation is { } record)
         {
-            await _phases.RunAsync(_run, LeadPart(record.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
         }
     }
 

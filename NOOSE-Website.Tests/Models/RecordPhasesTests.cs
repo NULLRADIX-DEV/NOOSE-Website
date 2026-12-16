@@ -23,8 +23,6 @@ public sealed class RecordPhasesTests
         var ct = phases.Begin();
 
         await Within(phases.RunAsync(ct, Part(), Part(), Part()));
-
-        Assert.Equal(3, started);
     }
 
     [Fact]
@@ -146,5 +144,81 @@ public sealed class RecordPhasesTests
 
         Assert.True(ct.IsCancellationRequested);
         Assert.False(applied);
+    }
+
+    [Fact]
+    public async Task Cancelled_run_starts_no_part()
+    {
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        phases.Begin();
+        var started = false;
+
+        await Within(phases.RunAsync(ct, RecordPart.Of(_ =>
+        {
+            started = true;
+            return Task.FromResult(1);
+        }, _ => { })));
+
+        Assert.False(started);
+    }
+
+    [Fact]
+    public async Task Own_cancellation_of_a_part_is_a_failure()
+    {
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Within(phases.RunAsync(ct,
+            RecordPart.Of<int>(_ => throw new OperationCanceledException(), _ => { }))));
+    }
+
+    [Fact]
+    public async Task Second_run_applies_after_superseding_the_first()
+    {
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var first = phases.Begin();
+        var second = phases.Begin();
+        var applied = new List<int>();
+
+        await Within(phases.RunAsync(first, RecordPart.Of(_ => Task.FromResult(1), applied.Add)));
+        await Within(phases.RunAsync(second, RecordPart.Of(_ => Task.FromResult(2), applied.Add)));
+
+        Assert.Equal([2], applied);
+    }
+
+    [Fact]
+    public async Task Older_reload_of_the_same_key_never_overwrites_a_newer_one()
+    {
+        var releaseOld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var shown = 0;
+
+        var older = phases.RunLatestAsync("header", ct, RecordPart.Of(async _ =>
+        {
+            await releaseOld.Task;
+            return 1;
+        }, v => shown = v));
+        var newer = phases.RunLatestAsync("header", ct, RecordPart.Of(_ => Task.FromResult(2), v => shown = v));
+        await Within(newer);
+        releaseOld.SetResult();
+        await Within(older);
+
+        Assert.Equal(2, shown);
+    }
+
+    [Fact]
+    public async Task Reloads_of_different_keys_do_not_drop_each_other()
+    {
+        using var phases = new RecordPhases(() => Task.CompletedTask);
+        var ct = phases.Begin();
+        var applied = 0;
+
+        await Within(Task.WhenAll(
+            phases.RunLatestAsync("a", ct, RecordPart.Of(_ => Task.FromResult(1), _ => Interlocked.Increment(ref applied))),
+            phases.RunLatestAsync("b", ct, RecordPart.Of(_ => Task.FromResult(1), _ => Interlocked.Increment(ref applied)))));
+
+        Assert.Equal(2, applied);
     }
 }

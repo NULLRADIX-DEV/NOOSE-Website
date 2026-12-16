@@ -471,7 +471,7 @@ else
     {
         if (_group is { } group)
         {
-            await _phases.RunAsync(_run, HeaderPart(group.Id));
+            await _phases.RunLatestAsync("header", _run, HeaderPart(group.Id));
         }
     }
 
@@ -479,7 +479,7 @@ else
     {
         if (_group is { } group)
         {
-            await _phases.RunAsync(_run, LeadPart(group.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("lead", _run, LeadPart(group.Id, ViewerScope.From(_user)));
         }
     }
 
@@ -487,7 +487,7 @@ else
     {
         if (_group is { } group)
         {
-            await _phases.RunAsync(_run, ProgressPart(group.Id, ViewerScope.From(_user)));
+            await _phases.RunLatestAsync("progress", _run, ProgressPart(group.Id, ViewerScope.From(_user)));
         }
     }
 
