@@ -211,12 +211,15 @@ public sealed class RecordHeaderServiceTests : IDisposable
         var id = SeedPerson("p-r", released: true);
         var reader = ClaimsPrincipalBuilder.Agent("agent").WithRank(Rank.SpecialAgent).AsTeamLead();
         var watchlist = Substitute.For<IWatchlistService>();
-        var service = new RecordHeaderService(_tags, watchlist, _shares, _abductions, _ctx.Factory,
+        var untouched = Substitute.For<IDbContextFactory<AppDbContext>>();
+        var service = new RecordHeaderService(_tags, watchlist, _shares, _abductions, untouched,
             new RecordOpenOptions(MaxConcurrency: 1));
 
         Assert.False(await service.IsFollowedAsync(nameof(Person), id, reader));
 
+        // neither the watchlist nor the visibility check (the database) is read
         await watchlist.DidNotReceiveWithAnyArgs().IsFollowedAsync(default!, default!, default!, default);
+        await untouched.DidNotReceiveWithAnyArgs().CreateDbContextAsync(default);
     }
 
     [Fact]

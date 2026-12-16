@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Jobs;
@@ -654,12 +654,8 @@ public sealed class LinkServiceTests
         var commands = await CommandsAsync(svc, counter);
 
         Assert.DoesNotContain(counter.CommandTexts, sql => sql.Contains($"\"{table}\"", StringComparison.Ordinal));
-        // the same data as the person-only case, so an absent type must cost exactly nothing extra
-        using var baselineCtx = new SqliteTestContext();
-        SeedPeopleLinks(baselineCtx, 2);
-        var (baselineSvc, baselineCounter) = CountedService(baselineCtx);
-        var baseline = await CommandsAsync(baselineSvc, baselineCounter);
-        Assert.Equal(baseline, commands);
+        // the person-only shape; a per-row or per-type query coming back raises the count
+        Assert.Equal(3, commands);
     }
 
     [Theory]

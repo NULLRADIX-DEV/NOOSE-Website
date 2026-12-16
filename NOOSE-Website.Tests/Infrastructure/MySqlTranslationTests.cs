@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
@@ -1812,28 +1812,34 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
-    public void Timeline_audit_subquery_translates()
+    public void Timeline_audit_branches_keep_the_type_index()
     {
         foreach (var type in new[] { "Person", "Faction", "Meeting", "AdministrationWorkspace", "Job" })
         {
-            var (types, children) = TimelineService.AuditSource(_db, type, "r1");
-            var sql = _db.AuditLogs
-                .Where(a => types.Contains(a.EntityType) && (a.EntityId == "r1" || children.Contains(a.EntityId)))
-                .ToQueryString();
+            var sql = TimelineService.AuditQuery(_db, type, "r1", selfOnly: false, q => q).ToQueryString();
 
-            Assert.Contains("IN (", sql, StringComparison.Ordinal);
-            Assert.Contains("SELECT", sql[(sql.IndexOf("IN (", StringComparison.Ordinal))..], StringComparison.Ordinal);
+            // one branch per audited type; a plain UNION or an OR around an IN (SELECT) would cost the index
+            var branches = sql.Split("UNION ALL", StringSplitOptions.None);
+            Assert.True(branches.Length > 1, type);
+            Assert.DoesNotContain(" OR ", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("UNION", sql.Replace("UNION ALL", ""), StringComparison.Ordinal);
+            Assert.All(branches, branch =>
+            {
+                var where = branch[branch.IndexOf("WHERE", StringComparison.Ordinal)..];
+                Assert.Contains("`EntitaetTyp` = '", where, StringComparison.Ordinal);
+                Assert.Contains("`EntitaetId`", where, StringComparison.Ordinal);
+            });
         }
 
-        // a person fans out over several tables; they are unioned inside the one statement
-        var (_, personChildren) = TimelineService.AuditSource(_db, "Person", "p1");
-        Assert.Contains("UNION", personChildren.ToQueryString(), StringComparison.OrdinalIgnoreCase);
+        // a partner reads the record itself only: no children, no union
+        var self = TimelineService.AuditQuery(_db, "Person", "p1", selfOnly: true, q => q).ToQueryString();
+        Assert.DoesNotContain("UNION", self, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Stale_score_sweep_translates()
     {
-        var sql = NOOSE_Website.Infrastructure.Threat.ThreatScoreWorker.StaleScoreIds(_db).ToQueryString();
+        var sql = NOOSE_Website.Infrastructure.Threat.ThreatScoreSweepWorker.StaleScoreIds(_db).ToQueryString();
 
         Assert.Contains("`Personen`", sql, StringComparison.Ordinal);
         Assert.Contains(" OR ", sql, StringComparison.Ordinal);

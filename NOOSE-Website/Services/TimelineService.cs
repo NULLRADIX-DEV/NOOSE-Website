@@ -112,31 +112,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 1) audit base ----
-        string[] types;
-        IQueryable<string>? childIds;
-        if (isPartner)
+        var auditQuery = AuditQuery(db, entityType, entityId, selfOnly: isPartner, q =>
         {
-            // record-self audit only, no child fan-out
-            types = new[] { entityType };
-            childIds = null;
-        }
-        else
-        {
-            (types, childIds) = AuditSource(db, entityType, entityId);
-        }
-        var auditQuery = db.AuditLogs
-            .Where(a => types.Contains(a.EntityType)
-                && a.EntityType != nameof(Link)
+            q = q.Where(a => a.EntityType != nameof(Link)
                 // a written reason is for internal supervision, not for a partner agency
                 && (!isPartner || a.Action != AuditAction.Justified));
-        // child ids stay a sub-query, so the fan-out is one statement however many children there are
-        auditQuery = childIds is null
-            ? auditQuery.Where(a => a.EntityId == entityId)
-            : auditQuery.Where(a => a.EntityId == entityId || childIds.Contains(a.EntityId));
-        if (window is not null)
-        {
-            auditQuery = SinceWindow(auditQuery, window.SinceUtc);
-        }
+            return window is null ? q : SinceWindow(q, window.SinceUtc);
+        });
         var auditRows = await auditQuery
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
@@ -434,123 +416,122 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return text.Length == 0 ? null : text.Length > max ? text[..max] + "…" : text;
     }
 
-    // the audited children of a record as one composable id query (never materialised), plus the audit types to read;
-    // a common tail fans in polymorphic per-record custom-field values
-    public static (string[] Types, IQueryable<string> ChildIds) AuditSource(AppDbContext db, string type, string id)
+    // the audited children of a record, one id sub-query per audited type (never materialised). Each pair becomes its own
+    // audit branch with an equality on the type, so MariaDB can range-scan (EntityType, EntityId) per branch
+    public static IReadOnlyList<(string Type, IQueryable<string> Ids)> AuditChildren(AppDbContext db, string type, string id)
     {
-        var children = new List<IQueryable<string>>();
-        var types = new List<string> { type };
+        var branches = new List<(string Type, IQueryable<string> Ids)>();
+        void Child(string childType, IQueryable<string> ids) => branches.Add((childType, ids));
         switch (type)
         {
             case nameof(Person):
-                children.Add(db.PersonDocs.IgnoreQueryFilters().Where(d => d.PersonId == id).Select(d => d.Id));
-                children.Add(db.PersonPhotos.IgnoreQueryFilters().Where(f => f.PersonId == id).Select(f => f.Id));
+                Child(nameof(PersonDoc), db.PersonDocs.IgnoreQueryFilters().Where(d => d.PersonId == id).Select(d => d.Id));
+                Child(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(f => f.PersonId == id).Select(f => f.Id));
                 var noticeIds = db.OeffentlicheFahndungen.IgnoreQueryFilters()
                     .Where(f => f.PersonId == id).Select(f => f.Id);
-                children.Add(noticeIds);
+                Child(nameof(OeffentlicheFahndung), noticeIds);
                 // second hop: the money on a head hangs off the notice, not off the file
                 var shareIds = db.FahndungKopfgeldAnteile
                     .Where(k => noticeIds.Contains(k.WantedId)).Select(k => k.Id);
-                children.Add(shareIds);
+                Child(nameof(FahndungKopfgeldAnteil), shareIds);
                 // second hop as well; the messages are left out on purpose, a conversation is not file history
-                children.Add(db.Hinweise.IgnoreQueryFilters()
+                Child(nameof(Hinweis), db.Hinweise.IgnoreQueryFilters()
                     .Where(h => h.WantedId != null && noticeIds.Contains(h.WantedId)).Select(h => h.Id));
                 // second hop as well: an objection disputes the notice, so it belongs to the file behind it
-                children.Add(db.FahndungEinsprueche.IgnoreQueryFilters()
+                Child(nameof(FahndungEinspruch), db.FahndungEinsprueche.IgnoreQueryFilters()
                     .Where(e => noticeIds.Contains(e.WantedId)).Select(e => e.Id));
                 // third hop: the reward hangs off a share, which hangs off the notice
-                children.Add(db.HinweisBelohnungen
+                Child(nameof(HinweisBelohnung), db.HinweisBelohnungen
                     .Where(b => shareIds.Contains(b.ShareId)).Select(b => b.Id));
-                types.AddRange([nameof(PersonDoc), nameof(PersonPhoto), nameof(OeffentlicheFahndung),
-                    nameof(FahndungKopfgeldAnteil), nameof(Hinweis), nameof(HinweisBelohnung),
-                    nameof(FahndungEinspruch)]);
                 break;
             case nameof(Faction):
-                children.Add(db.FactionMembers.IgnoreQueryFilters().Where(m => m.FactionId == id).Select(m => m.Id));
-                children.Add(db.FactionAgents.IgnoreQueryFilters().Where(a => a.FactionId == id).Select(a => a.Id));
-                children.Add(db.FactionPhotos.IgnoreQueryFilters().Where(f => f.FactionId == id).Select(f => f.Id));
-                children.Add(db.OeffentlicheFraktionsprofile.IgnoreQueryFilters().Where(p => p.FactionId == id).Select(p => p.Id));
-                types.AddRange([nameof(FactionMember), nameof(FactionAgent), nameof(FactionPhoto),
-                    nameof(OeffentlichesFraktionsprofil)]);
+                Child(nameof(FactionMember), db.FactionMembers.IgnoreQueryFilters().Where(m => m.FactionId == id).Select(m => m.Id));
+                Child(nameof(FactionAgent), db.FactionAgents.IgnoreQueryFilters().Where(a => a.FactionId == id).Select(a => a.Id));
+                Child(nameof(FactionPhoto), db.FactionPhotos.IgnoreQueryFilters().Where(f => f.FactionId == id).Select(f => f.Id));
+                Child(nameof(OeffentlichesFraktionsprofil), db.OeffentlicheFraktionsprofile.IgnoreQueryFilters().Where(p => p.FactionId == id).Select(p => p.Id));
                 break;
             case nameof(PersonGroup):
-                children.Add(db.PersonGroupMembers.IgnoreQueryFilters().Where(m => m.PersonGroupId == id).Select(m => m.Id));
-                children.Add(db.PersonGroupAgents.IgnoreQueryFilters().Where(a => a.PersonGroupId == id).Select(a => a.Id));
-                children.Add(db.PersonGroupPhotos.IgnoreQueryFilters().Where(f => f.PersonGroupId == id).Select(f => f.Id));
-                types.AddRange([nameof(PersonGroupMember), nameof(PersonGroupAgent), nameof(PersonGroupPhoto)]);
+                Child(nameof(PersonGroupMember), db.PersonGroupMembers.IgnoreQueryFilters().Where(m => m.PersonGroupId == id).Select(m => m.Id));
+                Child(nameof(PersonGroupAgent), db.PersonGroupAgents.IgnoreQueryFilters().Where(a => a.PersonGroupId == id).Select(a => a.Id));
+                Child(nameof(PersonGroupPhoto), db.PersonGroupPhotos.IgnoreQueryFilters().Where(f => f.PersonGroupId == id).Select(f => f.Id));
                 break;
             case nameof(Party):
-                children.Add(db.PartyMembers.IgnoreQueryFilters().Where(m => m.PartyId == id).Select(m => m.Id));
-                children.Add(db.PartyAgents.IgnoreQueryFilters().Where(a => a.PartyId == id).Select(a => a.Id));
-                children.Add(db.PartyPhotos.IgnoreQueryFilters().Where(f => f.PartyId == id).Select(f => f.Id));
-                types.AddRange([nameof(PartyMember), nameof(PartyAgent), nameof(PartyPhoto)]);
+                Child(nameof(PartyMember), db.PartyMembers.IgnoreQueryFilters().Where(m => m.PartyId == id).Select(m => m.Id));
+                Child(nameof(PartyAgent), db.PartyAgents.IgnoreQueryFilters().Where(a => a.PartyId == id).Select(a => a.Id));
+                Child(nameof(PartyPhoto), db.PartyPhotos.IgnoreQueryFilters().Where(f => f.PartyId == id).Select(f => f.Id));
                 break;
             case nameof(DrugRoute):
-                children.Add(db.DrugRouteStations.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id));
-                children.Add(db.DrugRoutePeople.IgnoreQueryFilters().Where(p => p.DrugRouteId == id).Select(p => p.Id));
-                children.Add(db.DrugRoutePhotos.IgnoreQueryFilters().Where(f => f.DrugRouteId == id).Select(f => f.Id));
-                types.AddRange([nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(DrugRoutePhoto)]);
+                Child(nameof(DrugRouteStation), db.DrugRouteStations.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id));
+                Child(nameof(DrugRoutePerson), db.DrugRoutePeople.IgnoreQueryFilters().Where(p => p.DrugRouteId == id).Select(p => p.Id));
+                Child(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters().Where(f => f.DrugRouteId == id).Select(f => f.Id));
                 break;
             case nameof(Operation):
-                children.Add(db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id));
-                types.Add(nameof(OperationAgent));
+                Child(nameof(OperationAgent), db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id));
                 break;
             case nameof(AgentAbduction):
-                children.Add(db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id));
-                types.Add(nameof(AbductionCompromise));
+                Child(nameof(AbductionCompromise), db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id));
                 break;
             case nameof(Case):
-                children.Add(db.CaseAgents.IgnoreQueryFilters().Where(a => a.CaseId == id).Select(a => a.Id));
-                types.Add(nameof(CaseAgent));
+                Child(nameof(CaseAgent), db.CaseAgents.IgnoreQueryFilters().Where(a => a.CaseId == id).Select(a => a.Id));
                 break;
             case nameof(Taskforce):
-                children.Add(db.TaskforceAgents.IgnoreQueryFilters().Where(a => a.TaskforceId == id).Select(a => a.Id));
-                types.Add(nameof(TaskforceAgent));
+                Child(nameof(TaskforceAgent), db.TaskforceAgents.IgnoreQueryFilters().Where(a => a.TaskforceId == id).Select(a => a.Id));
                 break;
             case nameof(Job):
-                children.Add(db.JobAssignments.IgnoreQueryFilters().Where(z => z.JobId == id).Select(z => z.Id));
-                types.Add(nameof(JobAssignment));
+                Child(nameof(JobAssignment), db.JobAssignments.IgnoreQueryFilters().Where(z => z.JobId == id).Select(z => z.Id));
                 break;
             case nameof(Appointment):
-                children.Add(db.AppointmentAssignments.IgnoreQueryFilters().Where(z => z.AppointmentId == id).Select(z => z.Id));
-                types.Add(nameof(AppointmentAssignment));
+                Child(nameof(AppointmentAssignment), db.AppointmentAssignments.IgnoreQueryFilters().Where(z => z.AppointmentId == id).Select(z => z.Id));
                 break;
             case nameof(Meeting):
-                children.Add(db.MeetingAgendaItems.IgnoreQueryFilters().Where(x => x.MeetingId == id).Select(x => x.Id));
-                children.Add(db.MeetingAttendances.Where(x => x.MeetingId == id).Select(x => x.Id));
-                children.Add(db.MeetingSignOffs.Where(x => x.MeetingId == id).Select(x => x.Id));
-                types.AddRange([nameof(MeetingAgendaItem), nameof(MeetingAttendance), nameof(MeetingSignOff)]);
+                Child(nameof(MeetingAgendaItem), db.MeetingAgendaItems.IgnoreQueryFilters().Where(x => x.MeetingId == id).Select(x => x.Id));
+                Child(nameof(MeetingAttendance), db.MeetingAttendances.Where(x => x.MeetingId == id).Select(x => x.Id));
+                Child(nameof(MeetingSignOff), db.MeetingSignOffs.Where(x => x.MeetingId == id).Select(x => x.Id));
                 break;
             case nameof(FinancingRequest):
                 // lines are not soft-deletable, so no filter to ignore; quantity cuts show as line changes
-                children.Add(db.FinancingRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
-                types.Add(nameof(FinancingRequestLine));
+                Child(nameof(FinancingRequestLine), db.FinancingRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
                 break;
             case nameof(FoodRequest):
                 // lines never soft-deleted
-                children.Add(db.FoodRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
-                types.Add(nameof(FoodRequestLine));
+                Child(nameof(FoodRequestLine), db.FoodRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
                 break;
             // the workspace gathers its registers; proceedings keep their own timeline and stay out
             case nameof(Data.Entities.Administration.AdministrationWorkspace):
-                children.Add(db.TransferRequests.IgnoreQueryFilters().Select(t => t.Id));
-                children.Add(db.ServiceReferences.IgnoreQueryFilters().Select(r => r.Id));
-                children.Add(db.AgentRelationships.IgnoreQueryFilters().Select(r => r.Id));
-                children.Add(db.DecorationProposals.IgnoreQueryFilters().Select(p => p.Id));
-                children.Add(db.ParliamentaryInquiries.IgnoreQueryFilters().Select(p => p.Id));
-                types.AddRange([nameof(Data.Entities.Administration.TransferRequest), nameof(Data.Entities.Administration.ServiceReference),
-                    nameof(Data.Entities.Administration.AgentRelationship), nameof(Data.Entities.Administration.DecorationProposal),
-                    nameof(Data.Entities.Administration.ParliamentaryInquiry)]);
+                Child(nameof(Data.Entities.Administration.TransferRequest), db.TransferRequests.IgnoreQueryFilters().Select(t => t.Id));
+                Child(nameof(Data.Entities.Administration.ServiceReference), db.ServiceReferences.IgnoreQueryFilters().Select(r => r.Id));
+                Child(nameof(Data.Entities.Administration.AgentRelationship), db.AgentRelationships.IgnoreQueryFilters().Select(r => r.Id));
+                Child(nameof(Data.Entities.Administration.DecorationProposal), db.DecorationProposals.IgnoreQueryFilters().Select(p => p.Id));
+                Child(nameof(Data.Entities.Administration.ParliamentaryInquiry), db.ParliamentaryInquiries.IgnoreQueryFilters().Select(p => p.Id));
                 break;
         }
 
         // polymorphic attachment: custom-field values on any record type
-        children.Add(db.CustomFieldValues
+        Child(nameof(CustomFieldValue), db.CustomFieldValues
             .Where(v => v.EntityType == type && v.EntityId == id)
             .Select(v => v.Id));
-        types.Add(nameof(CustomFieldValue));
+        return branches;
+    }
 
-        return (types.ToArray(), children.Aggregate((all, next) => all.Union(next)));
+    /// <summary>
+    /// The audit rows of a record and its children as one statement of UNION ALL branches, each
+    /// <c>EntityType = X AND EntityId IN (single SELECT)</c>; an OR or a UNION inside the IN would cost the index.
+    /// Cross-type id matches are gone with this shape, which only mattered on an id collision between two types.
+    /// </summary>
+    public static IQueryable<AuditLog> AuditQuery(AppDbContext db, string type, string id, bool selfOnly,
+        Func<IQueryable<AuditLog>, IQueryable<AuditLog>> refine)
+    {
+        var all = refine(db.AuditLogs.Where(a => a.EntityType == type && a.EntityId == id));
+        if (selfOnly)
+        {
+            return all;
+        }
+        foreach (var (childType, ids) in AuditChildren(db, type, id))
+        {
+            var branchType = childType;
+            all = all.Concat(refine(db.AuditLogs.Where(a => a.EntityType == branchType && ids.Contains(a.EntityId))));
+        }
+        return all;
     }
 
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids

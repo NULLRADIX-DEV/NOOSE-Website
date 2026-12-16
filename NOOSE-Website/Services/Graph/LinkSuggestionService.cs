@@ -314,6 +314,10 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         => string.IsNullOrEmpty(number) ? string.Empty : new string(number.Where(char.IsDigit).ToArray());
 
     /// <summary>Builds a LIKE pattern for the characters in order.</summary>
+    /// <remarks>
+    /// A literal letter on MariaDB is a superset only where utf8mb4_general_ci folds the same pairs as the exact
+    /// match later; a few rare pairs (capital sharp s, Georgian Mtavruli) fold differently and are then missed.
+    /// </remarks>
     public static string SubsequencePattern(string normalized, bool literalNonAscii = false)
     {
         var pattern = new StringBuilder("%");

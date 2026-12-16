@@ -26,10 +26,9 @@ public sealed class ThreatScoreQueueTests
             Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(), queue);
 
     private static ThreatScoreWorker BuildWorker(ThreatScoreQueue queue, IThreatScoreService threat,
-        SqliteTestContext ctx, ILogger<ThreatScoreWorker>? logger = null)
+        ILogger<ThreatScoreWorker>? logger = null)
     {
-        var services = new ServiceCollection().AddScoped(_ => threat)
-            .AddSingleton<IDbContextFactory<AppDbContext>>(ctx.Factory).BuildServiceProvider();
+        var services = new ServiceCollection().AddScoped(_ => threat).BuildServiceProvider();
         return new ThreatScoreWorker(queue, services.GetRequiredService<IServiceScopeFactory>(),
             logger ?? NullLogger<ThreatScoreWorker>.Instance);
     }
@@ -60,24 +59,21 @@ public sealed class ThreatScoreQueueTests
         }
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var finished = false;
         var threat = Substitute.For<IThreatScoreService>();
         threat.NewCalculatePersonScoreAsync("p1", Arg.Any<CancellationToken>()).Returns(async _ =>
         {
             started.TrySetResult();
             await release.Task;
-            finished = true;
         });
         var queue = new ThreatScoreQueue();
-        var worker = BuildWorker(queue, threat, ctx);
+        var worker = BuildWorker(queue, threat);
         await worker.StartAsync(CancellationToken.None);
         try
         {
-            // bounded, so a refresh that starts waiting for the score fails instead of hanging the run
+            // the score is held back until the finally block, so a refresh that waits for it can only time out here
             await BuildPeople(ctx, queue).RefreshAsync("p1", Input(), Leader()).WaitAsync(Wait);
 
             await started.Task.WaitAsync(Wait);
-            Assert.False(finished);
             await threat.Received(1).NewCalculatePersonScoreAsync("p1", Arg.Any<CancellationToken>());
         }
         finally
@@ -155,7 +151,6 @@ public sealed class ThreatScoreQueueTests
     [Fact]
     public async Task Worker_survives_a_failing_calculation()
     {
-        using var ctx = new SqliteTestContext();
         var logger = Substitute.For<ILogger<ThreatScoreWorker>>();
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var threat = Substitute.For<IThreatScoreService>();
@@ -167,7 +162,7 @@ public sealed class ThreatScoreQueueTests
             return Task.CompletedTask;
         });
         var queue = new ThreatScoreQueue();
-        var worker = BuildWorker(queue, threat, ctx, logger);
+        var worker = BuildWorker(queue, threat, logger);
         await worker.StartAsync(CancellationToken.None);
         try
         {
@@ -187,7 +182,7 @@ public sealed class ThreatScoreQueueTests
     }
 
     [Fact]
-    public async Task Worker_recalculates_people_changed_after_their_score()
+    public async Task Sweep_worker_recalculates_people_changed_after_their_score_before_sweeping()
     {
         using var ctx = new SqliteTestContext();
         var scored = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
@@ -198,7 +193,8 @@ public sealed class ThreatScoreQueueTests
                 Seed.Person("unscored", configure: p => p.ModifiedAt = scored),
                 Seed.Person("fresh", configure: p => { p.ScoreCalculatedAt = scored; p.ModifiedAt = scored.AddHours(-1); }),
                 Seed.Person("untouched", configure: p => p.ScoreCalculatedAt = scored),
-                Seed.Person("new"));
+                Seed.Person("new"),
+                Seed.Person("archived", configure: p => { p.IsArchived = true; p.ModifiedAt = scored; }));
             db.SaveChanges();
         }
         var seen = new List<string>();
@@ -216,7 +212,10 @@ public sealed class ThreatScoreQueueTests
             }
             return Task.CompletedTask;
         });
-        var worker = BuildWorker(new ThreatScoreQueue(), threat, ctx);
+        var services = new ServiceCollection().AddScoped(_ => threat)
+            .AddSingleton<IDbContextFactory<AppDbContext>>(ctx.Factory).BuildServiceProvider();
+        var worker = new ThreatScoreSweepWorker(services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ThreatScoreSweepWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);
         try
@@ -228,7 +227,12 @@ public sealed class ThreatScoreQueueTests
             await worker.StopAsync(CancellationToken.None);
         }
 
-        // only what changed after its score, not every person on every boot
+        // only what changed after its score, not every person on every boot; asserted on the set itself as well,
+        // because a stray extra id could still be queued behind the two awaited ones
+        using (var db = ctx.NewContext())
+        {
+            Assert.Equal(["stale", "unscored"], ThreatScoreSweepWorker.StaleScoreIds(db).ToList().Order().ToArray());
+        }
         lock (seen)
         {
             Assert.Equal(["stale", "unscored"], seen.Order().ToArray());
