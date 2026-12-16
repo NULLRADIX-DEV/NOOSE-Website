@@ -32,7 +32,7 @@ public class LiveReloadRulesTests
     [Fact]
     public void Internal_note_event_never_hides_a_listed_change()
     {
-        // Intern tags real changes
+        // Intern means more
         Assert.True(LiveReloadRules.Affects(Listed, "a", false, TipMessageAudience.Intern));
         Assert.True(LiveReloadRules.Affects(Listed, "a", false, TicketMessageAudience.Intern));
     }

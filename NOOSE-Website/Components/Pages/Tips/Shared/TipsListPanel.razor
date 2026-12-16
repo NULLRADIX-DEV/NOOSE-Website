@@ -101,7 +101,8 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TipRow> _rows = Array.Empty<TipRow>();
-    private IReadOnlySet<string> _listedIds = new HashSet<string>();
+    private static readonly IReadOnlySet<string> NoIds = new HashSet<string>();
+    private bool _disposed;
     private string? _search;
     private bool _onlyMine;
     private bool _collapse;
@@ -133,8 +134,15 @@ else
         _user = (await AuthStateTask).User;
         _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
         {
+            if (_disposed)
+            {
+                return;
+            }
             await ReloadAsync();
-            StateHasChanged();
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
         }));
         Broadcaster.Modified += OnModified;
         await ReloadAsync();
@@ -146,7 +154,6 @@ else
         try
         {
             _rows = await Tips.GetInboxAsync(Scope, _search, _onlyMine, _user);
-            _listedIds = _rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         }
         catch (Exception ex)
         {
@@ -161,7 +168,7 @@ else
     private void OnModified(string rowId, string caseNumber, TipMessageAudience? audience)
     {
         // thread state counts
-        if (LiveReloadRules.Affects(_listedIds, rowId, true, audience))
+        if (LiveReloadRules.Affects(NoIds, rowId, true, audience))
         {
             _live?.Request();
         }
@@ -169,6 +176,7 @@ else
 
     public void Dispose()
     {
+        _disposed = true;
         Broadcaster.Modified -= OnModified;
         _live?.Dispose();
     }

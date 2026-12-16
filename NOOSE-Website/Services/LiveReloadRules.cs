@@ -2,7 +2,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Conservative filter for list reloads: Intern also tags status, priority and creation changes.</summary>
+/// <summary>Placeholder: always true until note-only events carry their own signal.</summary>
 public static class LiveReloadRules
 {
     /// <summary>True when a tip event may change the list.</summary>

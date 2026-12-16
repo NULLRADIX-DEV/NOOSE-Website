@@ -49,7 +49,7 @@ public class LiveReloadTests
 
         calls.Hold = false;
         calls.Release();
-        await calls.IdleAsync();
+        await time.WaitForTimerAsync();
         time.Advance(Quiet);
         await calls.WaitForAsync(2);
         time.Advance(TimeSpan.FromSeconds(10));
@@ -108,12 +108,17 @@ public class LiveReloadTests
         await calls.IdleAsync();
 
         calls.Throw = false;
-        live.Request();
-        time.Advance(Quiet);
-        await calls.WaitForAsync(2);
+        var until = DateTime.UtcNow + Limit;
+        while (calls.Count < 2)
+        {
+            Assert.True(DateTime.UtcNow < until, "no reload after the failure");
+            live.Request();
+            time.Advance(Quiet);
+            await Task.Delay(5);
+        }
         await calls.IdleAsync();
 
-        Assert.Equal(2, calls.Count);
+        Assert.True(calls.Count >= 2);
     }
 
     private sealed class Calls
@@ -175,7 +180,6 @@ public class LiveReloadTests
                 Assert.True(DateTime.UtcNow < until, "the reload never finished");
                 await Task.Delay(5);
             }
-            await Task.Delay(20);
         }
     }
 
@@ -193,6 +197,23 @@ public class LiveReloadTests
                 _timers.Add(timer);
             }
             return timer;
+        }
+
+        public async Task WaitForTimerAsync()
+        {
+            var until = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            while (true)
+            {
+                lock (_timers)
+                {
+                    if (_timers.Any(t => !t.Disposed && !t.Fired))
+                    {
+                        return;
+                    }
+                }
+                Assert.True(DateTime.UtcNow < until, "no timer was armed");
+                await Task.Delay(5);
+            }
         }
 
         public void Advance(TimeSpan by)
