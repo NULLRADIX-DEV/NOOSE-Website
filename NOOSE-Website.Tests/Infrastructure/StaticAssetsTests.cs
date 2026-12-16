@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
+using NOOSE_Website.Components.Layout;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Tests.Infrastructure;
@@ -15,13 +16,9 @@ public partial class StaticAssetsTests
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(Web, relative));
 
-    private static string[] CssFonts()
-        => UrlRegex().Matches(Read("wwwroot/lib/roboto/roboto.css")).Select(m => m.Groups[1].Value).Distinct().ToArray();
+    private static string Fonts() => Read("Components/Layout/RobotoFonts.razor");
 
-    [GeneratedRegex(@"src:\s*url\(([^)]+)\)")]
-    private static partial Regex UrlRegex();
-
-    [GeneratedRegex(@"<link rel=""preload""[^>]*href=""([^""]+\.woff2)""[^>]*>")]
+    [GeneratedRegex(@"<link rel=""preload""[^>]*href=""@FontUrl""[^>]*>")]
     private static partial Regex PreloadRegex();
 
     [Fact]
@@ -36,36 +33,34 @@ public partial class StaticAssetsTests
     [Fact]
     public void Roboto_files_are_woff2_and_cover_umlauts()
     {
-        var files = CssFonts();
-        Assert.NotEmpty(files);
-        long total = 0;
-        foreach (var file in files)
-        {
-            var path = Path.Combine(Web, "wwwroot", "lib", "roboto", file);
-            Assert.True(File.Exists(path), file);
-            var bytes = File.ReadAllBytes(path);
-            Assert.Equal("wOF2", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
-            total += bytes.Length;
-        }
-        Assert.True(total <= 150 * 1024, $"Roboto files take {total} bytes");
-        var css = Read("wwwroot/lib/roboto/roboto.css");
-        Assert.Contains("font-display: swap", css);
-        Assert.Contains("U+0000-00FF", css);
-        Assert.Equal(4, Regex.Matches(css, "@font-face").Count);
+        var path = Path.Combine(Web, "wwwroot", RobotoFonts.FontPath);
+        Assert.True(File.Exists(path), RobotoFonts.FontPath);
+        var bytes = File.ReadAllBytes(path);
+        Assert.Equal("wOF2", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+        Assert.True(bytes.Length <= 150 * 1024, $"Roboto takes {bytes.Length} bytes");
+        var fonts = Fonts();
+        Assert.Contains("font-display: swap", fonts);
+        Assert.Contains("U+0000-00FF", fonts);
+        Assert.Contains("@font-face", fonts);
+        Assert.Equal([300, 400, 500, 700], RobotoFonts.Weights);
     }
 
     [Fact]
-    public void Preload_path_equals_css_path()
+    public void Font_is_preloaded_and_served_fingerprinted()
     {
         var app = Read("Components/App.razor");
-        var preload = PreloadRegex().Match(app);
-        Assert.True(preload.Success, "No woff2 preload in App.razor");
+        Assert.Contains("<RobotoFonts />", app);
+        Assert.DoesNotContain("lib/roboto/", app);
+        Assert.False(File.Exists(Path.Combine(Web, "wwwroot", "lib", "roboto", "roboto.css")), "roboto.css would revalidate");
+
+        var fonts = Fonts();
+        var preload = PreloadRegex().Match(fonts);
+        Assert.True(preload.Success, "No font preload in RobotoFonts.razor");
         Assert.Contains("as=\"font\"", preload.Value);
         Assert.Contains("type=\"font/woff2\"", preload.Value);
         Assert.Contains("crossorigin", preload.Value);
-        Assert.Contains("@Assets[\"lib/roboto/roboto.css\"]", app);
-        Assert.Contains("lib/roboto/" + CssFonts()[0], preload.Groups[1].Value);
-        Assert.Equal("lib/roboto/" + CssFonts()[0], preload.Groups[1].Value);
+        Assert.Contains("src: url({FontUrl})", fonts);
+        Assert.Contains("FontUrl => Assets[FontPath]", fonts);
     }
 
     [Fact]
