@@ -62,7 +62,7 @@ public sealed class DiscordRoleSyncWorker(
     {
         try
         {
-            await Task.Delay(FirstRunDelay, stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(DiscordRoleSyncWorker), FirstRunDelay), stoppingToken);
         }
         catch (OperationCanceledException)
         {

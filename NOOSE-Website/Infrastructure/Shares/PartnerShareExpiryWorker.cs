@@ -16,7 +16,7 @@ public sealed class PartnerShareExpiryWorker(IServiceScopeFactory scopeFactory, 
         try
         {
             // after the migrations and the seeders
-            await Task.Delay(TimeSpan.FromSeconds(55), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(PartnerShareExpiryWorker), TimeSpan.FromSeconds(55)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

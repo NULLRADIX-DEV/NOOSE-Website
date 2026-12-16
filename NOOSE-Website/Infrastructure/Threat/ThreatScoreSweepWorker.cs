@@ -2,58 +2,21 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Threat;
 
-/// <summary>Daily background sweep; recalculates threat scores.</summary>
+/// <summary>Nightly background sweep; recalculates threat scores.</summary>
 public sealed class ThreatScoreSweepWorker(IServiceScopeFactory scopeFactory, ILogger<ThreatScoreSweepWorker> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+    /// <summary>Berlin time of day the sweep is due.</summary>
+    public static readonly TimeSpan RunAt = new(3, 10, 0);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        // first-start seed
+        => DailyJobRunner.RunLoopAsync(nameof(ThreatScoreSweepWorker), TimeSpan.FromSeconds(60), RunAt,
+            runWithoutStamp: true, scopeFactory, SweepAsync, logger, stoppingToken);
+
+    private async Task SweepAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        using var timer = new PeriodicTimer(Interval);
-        do
-        {
-            try
-            {
-                await SweepAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Threat score sweep failed.");
-            }
-        }
-        while (await SafeWaitAsync(timer, stoppingToken));
-    }
-
-    private static async Task<bool> SafeWaitAsync(PeriodicTimer timer, CancellationToken stoppingToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-
-    private async Task SweepAsync(CancellationToken cancellationToken)
-    {
-        using var scope = scopeFactory.CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IThreatScoreService>();
+        var service = services.GetRequiredService<IThreatScoreService>();
         var factions = await service.NewCalculateAllAsync(cancellationToken);
         var people = await service.NewCalculateAllPeopleScoresAsync(cancellationToken);
         logger.LogInformation("Threat sweep: {Fraktionen} factions + {Personen} people recalculated.",

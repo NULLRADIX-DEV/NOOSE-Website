@@ -13,7 +13,7 @@ public sealed class PingDigestWorker(IServiceScopeFactory scopeFactory, ILogger<
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(PingDigestWorker), TimeSpan.FromSeconds(60)), stoppingToken);
         }
         catch (OperationCanceledException)
         {
