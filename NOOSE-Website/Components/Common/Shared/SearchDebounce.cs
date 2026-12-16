@@ -1,7 +1,7 @@
 namespace NOOSE_Website.Components.Common.Shared;
 
 /// <summary>Delays a search and lets only the newest input publish its result.</summary>
-public sealed class SearchDebounce(TimeSpan delay) : IDisposable
+public sealed class SearchDebounce(TimeSpan delay, TimeProvider? time = null) : IDisposable
 {
     private readonly Lock _gate = new();
     private CancellationTokenSource? _current;
@@ -10,17 +10,17 @@ public sealed class SearchDebounce(TimeSpan delay) : IDisposable
     /// <summary>Cancels the previous run and returns the token of the new one.</summary>
     public CancellationToken Begin()
     {
+        CancellationTokenSource? old;
+        CancellationToken token;
         lock (_gate)
         {
-            _current?.Cancel();
-            _current?.Dispose();
-            if (_disposed)
-            {
-                return new CancellationToken(true);
-            }
-            _current = new CancellationTokenSource();
-            return _current.Token;
+            old = _current;
+            _current = _disposed ? null : new CancellationTokenSource();
+            token = _current?.Token ?? new CancellationToken(true);
         }
+        // outside the lock: cancel callbacks run synchronously
+        Release(old);
+        return token;
     }
 
     /// <summary>Waits the delay; false when a newer run began meanwhile.</summary>
@@ -28,7 +28,7 @@ public sealed class SearchDebounce(TimeSpan delay) : IDisposable
     {
         try
         {
-            await Task.Delay(delay, ct);
+            await Task.Delay(delay, time ?? TimeProvider.System, ct);
         }
         catch (OperationCanceledException)
         {
@@ -48,12 +48,19 @@ public sealed class SearchDebounce(TimeSpan delay) : IDisposable
 
     public void Dispose()
     {
+        CancellationTokenSource? old;
         lock (_gate)
         {
             _disposed = true;
-            _current?.Cancel();
-            _current?.Dispose();
+            old = _current;
             _current = null;
         }
+        Release(old);
+    }
+
+    private static void Release(CancellationTokenSource? source)
+    {
+        source?.Cancel();
+        source?.Dispose();
     }
 }
