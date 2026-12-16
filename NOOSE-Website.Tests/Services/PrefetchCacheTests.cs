@@ -183,6 +183,31 @@ public sealed class PrefetchCacheTests
         Assert.Equal(PrefetchCache.MaxWarmPaths, started);
     }
 
+    [Fact]
+    public void Code_navigation_clears_and_a_link_click_keeps()
+    {
+        var (cache, _, _) = New();
+        cache.Put("k", Viewer, () => Task.FromResult(1));
+
+        cache.Navigating(linkClick: true);
+        Assert.Equal(1, cache.Count);
+
+        cache.Navigating(linkClick: false);
+        Assert.Equal(0, cache.Count);
+        Assert.False(cache.TryTake<int>("k", Viewer, out _));
+    }
+
+    [Fact]
+    public void Code_navigation_keeps_the_warm_limit()
+    {
+        var (cache, _, _) = New();
+        Assert.True(cache.TryBeginWarm("/personen"));
+
+        cache.Navigating(linkClick: false);
+
+        Assert.False(cache.TryBeginWarm("/personen"));
+    }
+
     [Theory]
     [InlineData("/personen", true)]
     [InlineData("/personen/abc-1", true)]
@@ -194,6 +219,7 @@ public sealed class PrefetchCacheTests
     [InlineData("/Personen", false)]
     [InlineData("/personen/..%2fadmin", false)]
     [InlineData("/personen\\x", false)]
+    [InlineData("/personen\n", false)]
     [InlineData("/", false)]
     [InlineData("", false)]
     [InlineData(null, false)]

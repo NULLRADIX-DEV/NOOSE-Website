@@ -34,7 +34,7 @@ public sealed partial class PrefetchCache(PartnerReleaseGeneration partnerReleas
     /// <summary>Whether a path from the browser is a plain local path without query, fragment or escapes.</summary>
     public static bool IsPlainPath(string? path) => path is not null && PlainPath().IsMatch(path);
 
-    [GeneratedRegex("^/[a-z0-9][a-z0-9/_-]{0,127}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^/[a-z0-9][a-z0-9/_-]{0,127}\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainPath();
 
     /// <summary>Starts the load and keeps its task under the key for this viewer.</summary>
@@ -148,6 +148,20 @@ public sealed partial class PrefetchCache(PartnerReleaseGeneration partnerReleas
             }
             _warmedAt[path] = now;
             return true;
+        }
+    }
+
+    /// <summary>Drops every entry unless the navigation is a link click; code navigates after a write.</summary>
+    public void Navigating(bool linkClick)
+    {
+        if (linkClick)
+        {
+            return;
+        }
+        // rate limit stays
+        lock (_gate)
+        {
+            _entries.Clear();
         }
     }
 

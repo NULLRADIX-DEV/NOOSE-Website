@@ -95,7 +95,6 @@ public sealed class ListFirstPagePrefetcherTests
         var prefetcher = Build(Cases(ctx));
         var cache = NewCache();
 
-        await prefetcher.WarmAsync(ListFirstPagePrefetcher.Cases, Partner, cache, CancellationToken.None);
         await prefetcher.WarmAsync(ListFirstPagePrefetcher.Cases, Agent, cache, CancellationToken.None);
         var agent = await TakeAsync(cache, Agent);
 
@@ -208,6 +207,30 @@ public sealed class ListFirstPagePrefetcherTests
         await cases.DidNotReceiveWithAnyArgs().GetPageAsync(default!, default, default);
     }
 
+    [Theory]
+    [InlineData(ListFirstPagePrefetcher.People)]
+    [InlineData(ListFirstPagePrefetcher.Factions)]
+    [InlineData(ListFirstPagePrefetcher.Cases)]
+    [InlineData(ListFirstPagePrefetcher.Operations)]
+    [InlineData(ListFirstPagePrefetcher.Groups)]
+    [InlineData(ListFirstPagePrefetcher.Parties)]
+    public void Every_default_query_has_a_key(string route)
+    {
+        var key = route switch
+        {
+            ListFirstPagePrefetcher.People => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.PeopleQuery(Leader)),
+            ListFirstPagePrefetcher.Factions => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.FactionsQuery()),
+            ListFirstPagePrefetcher.Cases => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.CasesQuery()),
+            ListFirstPagePrefetcher.Operations => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.OperationsQuery()),
+            ListFirstPagePrefetcher.Groups => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.GroupsQuery()),
+            _ => ListFirstPagePrefetcher.KeyFor(route, ListFirstPagePrefetcher.PartiesQuery()),
+        };
+
+        Assert.StartsWith(route + "\n{", key);
+        Assert.Contains("\"PageSize\":10", key);
+        Assert.Contains("\"Archive\":0", key);
+    }
+
     [Fact]
     public void A_list_opened_with_other_state_has_another_key()
     {
@@ -285,6 +308,11 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.Contains("[JSInvokable]", host);
         Assert.Contains("PrefetchCache.IsPlainPath(", host);
         Assert.Contains("Cache.TryBeginWarm(", host);
+        Assert.Contains("_ = WarmQuietlyAsync(", host);
+        Assert.DoesNotContain("await prefetcher.WarmAsync(path!", host);
+        Assert.Contains("Nav.RegisterLocationChangingHandler(", host);
+        Assert.Contains("Cache.Navigating(context.IsNavigationIntercepted)", host);
+        Assert.Contains("_navigating?.Dispose();", host);
         Assert.Contains("<PrefetchHost />", layout);
     }
 
