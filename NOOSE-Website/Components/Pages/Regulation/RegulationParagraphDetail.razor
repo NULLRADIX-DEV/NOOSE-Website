@@ -213,16 +213,16 @@ else
         {
             return;
         }
-        var firstOfId = _loadedId != Id;
+        var idChanged = _loadedId != Id;
         _loadedId = Id;
         _loadedVersion = Version;
         _load = true;
-        if (firstOfId)
+        if (_opening.NeedsOpen(idChanged))
         {
             _detail = null;
             await FirstLoadAsync();
         }
-        else if (_opening.ShouldLoad(versionChanged: true))
+        else if (_opening.ShouldLoad())
         {
             await LoadAsync();
         }
@@ -237,13 +237,20 @@ else
         var run = _phases.Begin();
         _opening.StartOpen();
         RecordOpenResult<RegulationParagraphView> opened;
+        var ran = false;
         try
         {
             // an unknown or invisible version opens nothing, so it leaves no row either
-            opened = version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run)
-                ? new RecordOpenResult<RegulationParagraphView>(null, null)
-                : await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
+            if (version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run))
+            {
+                opened = new RecordOpenResult<RegulationParagraphView>(null, null);
+            }
+            else
+            {
+                ran = true;
+                opened = await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
                     c => RegulationService.GetParagraphAsync(id, version, _user, c), run);
+            }
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -258,9 +265,14 @@ else
         {
             return;
         }
+        // only an open that ran wrote its row; without one the new version must open too
+        if (ran)
+        {
+            _opening.MarkOpened();
+        }
         if (Version != version)
         {
-            await LoadAsync();
+            await (ran ? LoadAsync() : FirstLoadAsync());
             return;
         }
         Apply(opened.Head);

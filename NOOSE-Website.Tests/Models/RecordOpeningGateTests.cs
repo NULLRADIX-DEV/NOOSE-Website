@@ -2,7 +2,7 @@ using NOOSE_Website.Components.Common.Shared;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>The flag that keeps a running first open (and its log row) from being cancelled by a later load.</summary>
+/// <summary>The state that keeps a running first open (and its log row) from being cancelled, and content from showing without a row.</summary>
 public sealed class RecordOpeningGateTests
 {
     [Fact]
@@ -11,27 +11,57 @@ public sealed class RecordOpeningGateTests
         var gate = new RecordOpeningGate();
         gate.StartOpen();
 
-        Assert.False(gate.ShouldLoad(versionChanged: true));
+        Assert.False(gate.NeedsOpen(idChanged: false));
+        Assert.False(gate.ShouldLoad());
     }
 
     [Fact]
-    public void Version_change_without_open_loads()
+    public void Opened_id_loads_instead_of_opening_again()
     {
         var gate = new RecordOpeningGate();
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+        gate.MarkOpened();
 
-        Assert.True(gate.ShouldLoad(versionChanged: true));
-        Assert.False(gate.ShouldLoad(versionChanged: false));
+        Assert.False(gate.NeedsOpen(idChanged: false));
+        Assert.True(gate.ShouldLoad());
     }
 
     [Fact]
-    public void Foreign_load_clears_the_gate()
+    public void Id_that_was_never_opened_needs_an_open_even_for_a_version_change()
+    {
+        // an unknown ?fassung= writes no row: showing content later would go without one
+        var gate = new RecordOpeningGate();
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+
+        Assert.True(gate.NeedsOpen(idChanged: false));
+    }
+
+    [Fact]
+    public void New_id_needs_an_open_and_forgets_the_old_row()
+    {
+        var gate = new RecordOpeningGate();
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+        gate.MarkOpened();
+
+        Assert.True(gate.NeedsOpen(idChanged: true));
+        gate.StartOpen();
+        gate.Finished(CancellationToken.None);
+
+        Assert.True(gate.NeedsOpen(idChanged: false));
+    }
+
+    [Fact]
+    public void Foreign_load_clears_the_running_flag()
     {
         var gate = new RecordOpeningGate();
         gate.StartOpen();
 
         gate.Supersede();
 
-        Assert.True(gate.ShouldLoad(versionChanged: true));
+        Assert.True(gate.ShouldLoad());
     }
 
     [Fact]
@@ -41,11 +71,11 @@ public sealed class RecordOpeningGateTests
         gate.StartOpen();
 
         Assert.True(gate.Finished(CancellationToken.None));
-        Assert.True(gate.ShouldLoad(versionChanged: true));
+        Assert.True(gate.ShouldLoad());
     }
 
     [Fact]
-    public void Stale_failure_keeps_newer_gate()
+    public void Superseded_open_does_not_clear_the_newer_open()
     {
         var gate = new RecordOpeningGate();
         gate.StartOpen();
@@ -55,6 +85,6 @@ public sealed class RecordOpeningGateTests
         gate.StartOpen();
 
         Assert.False(gate.Finished(stale.Token));
-        Assert.False(gate.ShouldLoad(versionChanged: true));
+        Assert.False(gate.ShouldLoad());
     }
 }
