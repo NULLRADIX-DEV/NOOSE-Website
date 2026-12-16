@@ -19,6 +19,7 @@ RUN if [ -n "$BUILD_NUMBER" ]; then echo $((BUILD_NUMBER - 1)) > NOOSE-Website/B
 # Pflicht-Assets im Artefakt pruefen: Blazor-Skript und die selbst gehosteten Quill-/Tabellen-Assets
 # (sonst fehlt im Editor der Tabellen-Button bzw. die Lese-Ansicht bricht).
 RUN test -f /app/wwwroot/_framework/blazor.web.js || { echo "Publish-Output unvollstaendig: wwwroot/_framework/blazor.web.js fehlt"; exit 1; } \
+ && test -f /app/libSkiaSharp.so || { echo "Publish-Output unvollstaendig: libSkiaSharp.so fehlt"; exit 1; } \
  && for f in quill.min.js quill.snow.css table-module.js table-module.css quill-global.mjs; do \
         test -f "/app/wwwroot/lib/quill/$f" || { echo "Publish-Output unvollstaendig: wwwroot/lib/quill/$f fehlt"; exit 1; }; \
     done

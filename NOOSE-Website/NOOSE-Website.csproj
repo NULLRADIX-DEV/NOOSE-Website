@@ -32,7 +32,7 @@
     </PropertyGroup>
     <WriteLinesToFile File="$(BuildNumberFile)" Lines="$(_NextBuildNumber)" Overwrite="true" />
   </Target>
-  <Target Name="TrimPublishRuntimes" AfterTargets="ComputeResolvedFilesToPublishList">
+  <Target Name="TrimPublishRuntimes" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' == ''">
     <ItemGroup>
       <_TrimmedRuntimeFile Include="@(ResolvedFileToPublish)"
                            Condition="$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And ((!$([System.String]::new('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/linux-x64/'))) Or $([System.String]::new('%(RelativePath)').EndsWith('.pdb')))" />

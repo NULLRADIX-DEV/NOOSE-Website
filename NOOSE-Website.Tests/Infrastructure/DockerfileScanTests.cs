@@ -45,6 +45,14 @@ public class DockerfileScanTests
     }
 
     [Fact]
+    public void Skia_native_check_survives()
+    {
+        var text = string.Join('\n', Code());
+
+        Assert.Contains("test -f /app/libSkiaSharp.so", text);
+    }
+
+    [Fact]
     public void Version_check_survives()
     {
         var text = string.Join('\n', Code());
