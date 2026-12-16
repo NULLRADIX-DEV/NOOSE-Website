@@ -597,6 +597,11 @@ else
         try
         {
             await Task.Delay(FoldMs, cts.Token);
+            if (cts.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (_fold.Settle(group))
             {
                 await InvokeAsync(StateHasChanged);
