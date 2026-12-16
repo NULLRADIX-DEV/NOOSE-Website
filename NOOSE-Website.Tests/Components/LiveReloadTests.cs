@@ -108,17 +108,14 @@ public class LiveReloadTests
         await calls.IdleAsync();
 
         calls.Throw = false;
-        var until = DateTime.UtcNow + Limit;
-        while (calls.Count < 2)
-        {
-            Assert.True(DateTime.UtcNow < until, "no reload after the failure");
-            live.Request();
-            time.Advance(Quiet);
-            await Task.Delay(5);
-        }
+        live.Request();
+        await time.WaitForTimerAsync();
+        time.Advance(Quiet);
+        await calls.WaitForAsync(2);
         await calls.IdleAsync();
+        time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.True(calls.Count >= 2);
+        Assert.Equal(2, calls.Count);
     }
 
     private sealed class Calls
