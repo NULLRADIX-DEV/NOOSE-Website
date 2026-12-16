@@ -3,9 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Components;
 
-/// <summary>Main and print layout keep a partner's body closed until his rights are loaded.</summary>
+/// <summary>Both layouts hold a partner's body until rights load.</summary>
 public sealed class LayoutGateScanTests
 {
+    private static readonly Regex GateCheck = new(@"[!=]=\s*PartnerGate\.\w+", RegexOptions.Compiled);
+
     private static string Source(string relative, [CallerFilePath] string here = "")
         => File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", relative)));
 
@@ -45,9 +47,9 @@ public sealed class LayoutGateScanTests
 
         Assert.True(body > 0, $"{file} rendert keinen Body.");
         Assert.Equal(body, text.LastIndexOf("@Body", StringComparison.Ordinal));
-        var gate = text.LastIndexOf("PartnerGate.", body, StringComparison.Ordinal);
-        Assert.True(gate > 0, $"{file} rendert den Body ohne Partner-Gate.");
-        Assert.StartsWith("PartnerGate.Open", text[gate..]);
+        var gate = GateCheck.Matches(text[..body]).LastOrDefault();
+        Assert.True(gate is not null, $"{file} rendert den Body ohne Partner-Gate.");
+        Assert.Equal("== PartnerGate.Open", Regex.Replace(gate.Value, @"\s+", " "));
     }
 
     [Theory]
