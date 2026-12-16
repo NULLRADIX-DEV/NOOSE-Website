@@ -3,6 +3,7 @@ using System.Text.Json;
 using NOOSE_Website.Components.Common.Shared;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
@@ -23,13 +24,15 @@ public sealed class FactionHeadTests : IDisposable
 
     public void Dispose() => _ctx.Dispose();
 
-    private static FactionService NewService(Microsoft.EntityFrameworkCore.IDbContextFactory<AppDbContext> factory)
+    private static FactionService NewService(Microsoft.EntityFrameworkCore.IDbContextFactory<AppDbContext> factory,
+        IDrugRouteService? routes = null)
         => new(factory, Substitute.For<ICaseNumberService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<IPersonService>(), Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>());
+            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
+            routes ?? Substitute.For<IDrugRouteService>());
 
-    private FactionService NewService() => NewService(_ctx.Factory);
+    private FactionService NewService(IDrugRouteService? routes = null) => NewService(_ctx.Factory, routes);
 
     private static readonly string DetailJson = JsonSerializer.Serialize(new ThreatScoreDetail
     {
@@ -203,7 +206,10 @@ public sealed class FactionHeadTests : IDisposable
             "unknown" => (Leadership(), "f-missing"),
             _ => (Partner(), "f-open"),
         };
-        var svc = NewService();
+        // the route service answers for any faction id, as it does in production: only the faction check holds it back
+        var routes = Substitute.For<IDrugRouteService>();
+        routes.GetForFactionAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromResult(new List<DrugRoute> { new() { Id = "r-1" } }));
+        var svc = NewService(routes);
 
         Assert.Null(await svc.GetHeadAsync(id2, scope));
         Assert.Null(await svc.GetBodyAsync(id2, scope));
@@ -211,6 +217,8 @@ public sealed class FactionHeadTests : IDisposable
         Assert.Empty(await svc.GetClassificationHistoryAsync(id2, scope));
         Assert.Empty(await svc.GetMembersAsync(id2, scope));
         Assert.Empty(await svc.GetInvestigationLeadAsync(id2, scope));
+        Assert.Empty(await svc.GetRoutesAsync(id2, scope));
+        await routes.DidNotReceiveWithAnyArgs().GetForFactionAsync(default!, default!, default);
     }
 
     [Fact]
@@ -224,12 +232,15 @@ public sealed class FactionHeadTests : IDisposable
             db.FactionAgents.Add(new FactionAgent { Id = "a-1", FactionId = "f-open", AgentId = "lead-1", IsInvestigationLead = true });
             db.SaveChanges();
         }
-        var svc = NewService();
+        var routes = Substitute.For<IDrugRouteService>();
+        routes.GetForFactionAsync("f-open", default!, default).ReturnsForAnyArgs(Task.FromResult(new List<DrugRoute> { new() { Id = "r-1" } }));
+        var svc = NewService(routes);
 
         Assert.NotNull(await svc.GetHeadAsync("f-open", scope));
         Assert.NotNull(await svc.GetBodyAsync("f-open", scope));
         Assert.Equal(DetailJson, await svc.GetThreatDetailJsonAsync("f-open", scope));
         Assert.Single(await svc.GetInvestigationLeadAsync("f-open", scope));
+        Assert.Single(await svc.GetRoutesAsync("f-open", scope));
     }
 
     [Fact]

@@ -3,7 +3,6 @@
 @inject IFactionService FactionService
 @inject IRecordOpenService OpenService
 @inject IRecordHeaderService HeaderService
-@inject IDrugRouteService DrugRouteService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -537,15 +536,19 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => FactionService.GetBodyAsync(id, scope, c), ApplyBody),
-            RecordPart.Of(c => FactionService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history),
             MembersPart(id, scope),
-            RecordPart.Of(c => DrugRouteService.GetForFactionAsync(id, scope, c), routes =>
+            RecordPart.Of(c => FactionService.GetRoutesAsync(id, scope, c), routes =>
             {
                 _routes = routes;
                 _routesLoaded = true;
             }),
             HeaderPart(id),
         };
+        // the release is known from the head: no tab, no load
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => FactionService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
         // internal only
         if (!_isPartner)
         {

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
@@ -21,7 +22,8 @@ namespace NOOSE_Website.Services;
 public class FactionService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
     IPersonService personService, IFactionPhotoStorageService photoStorage, IThreatScoreService threat,
-    INotificationService notifications, IPublicFactionProfileService publicProfiles, IRecencyService recency) : IFactionService
+    INotificationService notifications, IPublicFactionProfileService publicProfiles, IRecencyService recency,
+    IDrugRouteService drugRoutes) : IFactionService
 {
     private static string MentionScope(Faction f) => MentionNotify.Scope(f.Description, f.Targets, f.Estate);
 
@@ -578,6 +580,17 @@ public class FactionService(
         => scope.PartnerAgency is { } agency
             ? db.Factions.OnlyPartnerVisible(db, agency, scope.MeId)
             : db.Factions.OnlyVisible(scope);
+
+    // the route service filters by route visibility only, so the faction must pass first
+    public async Task<List<DrugRoute>> GetRoutesAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await VisibleFactions(db, scope).AnyAsync(f => f.Id == factionId, cancellationToken))
+        {
+            return [];
+        }
+        return await drugRoutes.GetForFactionAsync(factionId, scope, cancellationToken);
+    }
 
     public async Task<List<FactionMember>> GetMembersAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
