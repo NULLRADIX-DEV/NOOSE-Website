@@ -6,7 +6,6 @@ using NOOSE_Website.Services.Handbook;
 namespace NOOSE_Website.Infrastructure;
 
 /// <summary>Remembers the glossary pass per html text and glossary generation.</summary>
-/// <remarks>The output depends on the text and the glossary only, never on who views it.</remarks>
 public sealed class GlossaryAnnotateCache : IDisposable
 {
     public const int MaxEntries = 2000;

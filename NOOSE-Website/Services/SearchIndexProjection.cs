@@ -55,7 +55,7 @@ public static class SearchIndexProjection
         Job j => Build(nameof(Job), j.Id, j.Id,
             new[] { j.Title }, new[] { j.Title, j.Description, j.CaseNumber }),
         // codename only: the real name is leadership-exclusive and this table carries no visibility gate.
-        // two short fields; do not grow it.
+        // keep it small
         Agent a => Build(nameof(Agent), a.Id, a.Id,
             new[] { a.Codename }, new[] { a.Codename, a.BadgeNumber }),
         // the paragraph is misremembered, not misspelled — the title is what needs the phonetic pass

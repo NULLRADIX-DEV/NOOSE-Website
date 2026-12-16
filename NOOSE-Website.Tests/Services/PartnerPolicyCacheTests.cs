@@ -131,7 +131,7 @@ public sealed class PartnerPolicyCacheTests : IDisposable
         Share("Faction", validUntil: _clock.GetUtcNow().UtcDateTime.AddSeconds(20));
         Assert.Contains("Faction", (await Service().GetAllowedTypesAsync(partner))!);
 
-        // ends before the bound
+        // before expiry
         _clock.Advance(TimeSpan.FromSeconds(19));
         _commands.Commands.Clear();
         Assert.Contains("Faction", (await Service().GetAllowedTypesAsync(partner))!);

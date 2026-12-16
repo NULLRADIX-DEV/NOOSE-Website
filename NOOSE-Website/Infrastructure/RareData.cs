@@ -4,7 +4,6 @@ using Microsoft.Extensions.Caching.Memory;
 namespace NOOSE_Website.Infrastructure;
 
 /// <summary>Process-wide cache for lists that change a few times a month, keyed by area and a per-area generation.</summary>
-/// <remarks>A write retires its area after saving; services hand out copies, never the cached object.</remarks>
 public sealed class RareData(IMemoryCache cache)
 {
     /// <summary>Area names, one per cached list.</summary>

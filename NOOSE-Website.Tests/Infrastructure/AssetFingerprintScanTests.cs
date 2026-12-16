@@ -6,10 +6,6 @@ using NOOSE_Website.Infrastructure;
 namespace NOOSE_Website.Tests.Infrastructure;
 
 /// <summary>Every script and style is served under a fingerprinted name; no hand-kept version query is left.</summary>
-/// <remarks>
-/// The import map only rewrites addresses without a query, so a <c>?v=</c> on a module import bypasses the hash and
-/// loads the unfingerprinted file without a long cache lifetime.
-/// </remarks>
 public sealed class AssetFingerprintScanTests
 {
     private static readonly Regex VersionQuery = new(@"\.js\?v=", RegexOptions.Compiled);

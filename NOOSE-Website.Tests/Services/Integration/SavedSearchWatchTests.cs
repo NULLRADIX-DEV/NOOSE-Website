@@ -170,7 +170,7 @@ public sealed class SavedSearchWatchTests : IDisposable
         SeedPerson("Ballas Jim");
         await watch.RunDueAsync(T0.AddHours(2));
 
-        // the watch writes bulk; edit audited
+        // audited edit
         await using (var edit = new AppDbContext(audited))
         {
             var search = await edit.SavedSearch.SingleAsync();

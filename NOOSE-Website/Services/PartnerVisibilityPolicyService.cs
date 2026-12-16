@@ -11,8 +11,6 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IPartnerVisibilityPolicyService" />
-/// <remarks>The allowed types are kept per account and <see cref="PartnerReleaseGeneration"/>: every write to an input
-/// retires them, a share's end date or 30 seconds at the latest let them run out.</remarks>
 public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFactory, IPartnerUnitService units,
     IMemoryCache cache, PartnerReleaseGeneration generation, TimeProvider? clock = null)
     : IPartnerVisibilityPolicyService
@@ -141,7 +139,7 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         return new AllowedTypes(agency, allowed.ToFrozenSet(), expiresAt);
     }
 
-    /// <summary>The account's unit row, read with the other inputs rather than from the unit list cache, which may lag a generation.</summary>
+    /// <summary>The account's unit row, read fresh.</summary>
     public static IQueryable<PartnerUnit> UnitOf(AppDbContext db, string? meId)
         => db.PartnerUnits.Where(pu => db.Users.Any(u => u.Id == meId && u.PartnerAgency != null && u.PartnerUnitId == pu.Id));
 

@@ -10,11 +10,6 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Infrastructure;
 
 /// <summary>Bumps <see cref="PartnerReleaseGeneration"/> after a save that touched an input of the partner release sets.</summary>
-/// <remarks>
-/// Bumps after the save and again when an explicit transaction around it commits: before that commit a fresh read
-/// still sees the old rows. A rollback costs at most one needless reload. Bulk SQL passes no interceptor, so
-/// those paths call <see cref="PartnerReleaseGeneration.Bump"/> themselves.
-/// </remarks>
 public sealed class PartnerReleaseInterceptor(PartnerReleaseGeneration generation) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     /// <summary>Entity types whose rows feed the release sets; every investigation type counts as well.</summary>

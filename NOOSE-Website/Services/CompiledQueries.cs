@@ -8,10 +8,10 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Lookups that run on every navigation or circuit tick, compiled once; each keeps its source for translation tests.</summary>
+/// <summary>Hot-path lookups, compiled once.</summary>
 internal static class CompiledQueries
 {
-    /// <summary>Display-name query per nav record type; the soft-delete filter applies.</summary>
+    /// <summary>Display-name query per nav record type.</summary>
     internal static readonly IReadOnlyDictionary<string, Expression<Func<AppDbContext, string, IQueryable<string?>>>> RecordNameSource =
         new Dictionary<string, Expression<Func<AppDbContext, string, IQueryable<string?>>>>(StringComparer.Ordinal)
         {

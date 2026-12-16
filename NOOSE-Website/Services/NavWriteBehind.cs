@@ -6,12 +6,6 @@ using NOOSE_Website.Models.Navigation;
 namespace NOOSE_Website.Services;
 
 /// <summary>Buffers navigation writes per agent and flushes them as one read-modify-write.</summary>
-/// <remarks>
-/// A flush runs <see cref="NavPreferencesService.FlushPendingAsync"/>, which takes the same striped agent lock and
-/// writes the same cache as every direct mutation, so it cannot lose or be lost against one. The writes touch only
-/// the preferences column of an existing row, through ExecuteUpdate, which never reaches the save interceptors:
-/// the barrier and the audit trail see a direct write no more than a flushed one.
-/// </remarks>
 public sealed class NavWriteBehind(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache,
     ILogger<NavWriteBehind> logger) : IHostedService
 {
@@ -35,7 +29,7 @@ public sealed class NavWriteBehind(IDbContextFactory<AppDbContext> dbFactory, IM
     /// <summary>Time between two background flushes.</summary>
     public TimeSpan Quiet { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Adds an opaque operation to the end of this agent's queue; the preferences service calls it under its agent lock.</summary>
+    /// <summary>Queues an operation; called under the agent lock.</summary>
     public void Queue(string agentId, Action<NavPreferences> op) => Add(agentId, new PendingOp(op));
 
     internal void QueueRecent(string agentId, string recentKey, Action<NavPreferences> op)
@@ -57,7 +51,7 @@ public sealed class NavWriteBehind(IDbContextFactory<AppDbContext> dbFactory, IM
         }
     }
 
-    /// <summary>Folds a long list: later pushes of a key supersede earlier ones, a step is kept once, the rest is capped.</summary>
+    /// <summary>Folds a long list down to the cap.</summary>
     private static void Compact(List<PendingOp> list)
     {
         if (list.Count <= MaxPendingPerAgent)

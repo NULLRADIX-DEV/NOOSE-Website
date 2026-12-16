@@ -134,7 +134,7 @@ public sealed class NavBadgeState(
             parts.Add(CountOfAsync(agentService.GetPendingAvatarsAsync()));
             parts.Add(CountOfAsync(taskforceService.GetRequestedAsync()));
             parts.Add(personnelFileService.CountOpenPromotionRequestsAsync(user));
-            // zero for anyone who may not sign
+            // non-signers: zero
             parts.Add(warrantService.GetOpenCountAsync(user));
         }
         return (await Task.WhenAll(parts)).Sum();
@@ -150,7 +150,7 @@ public sealed class NavBadgeState(
     private Task LoadFoodAsync(ClaimsPrincipal user)
         => LoadSharedAsync(NavBadgeHub.Food, user, "Verpflegungs-Badge");
 
-    // every internal agent works the tip inbox
+    // all internal agents
     private Task LoadTipsAsync(ClaimsPrincipal user)
         => LoadSharedAsync(NavBadgeHub.Tips, user, "Hinweis-Badge");
 

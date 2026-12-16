@@ -37,7 +37,7 @@ public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, I
             await using var db = await factory.CreateDbContextAsync(cancellationToken);
             var row = await CompiledQueries.SessionRow(db, id, cancellationToken);
 
-            // applicants hold sessions
+            // missing or barred
             if (row is null || !AgentStatusRules.MayHoldSession(row.Status))
             {
                 return false;
@@ -47,7 +47,7 @@ public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, I
         }
         catch
         {
-            /* transient DB fault: keep the session, the next tick decides */
+            /* best effort */
             return true;
         }
     }

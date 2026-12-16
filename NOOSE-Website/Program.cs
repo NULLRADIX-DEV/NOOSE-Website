@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -133,7 +133,7 @@ builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
                sp.GetRequiredService<RichTextHtmlInterceptor>(),
                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                sp.GetRequiredService<WatchlistChangeInterceptor>(),
-               sp.GetRequiredService<SearchIndexInterceptor>(), // last: rebuilds the search side-index from final state
+               sp.GetRequiredService<SearchIndexInterceptor>(), // reads final state
                sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>(),
                sp.GetRequiredService<NOOSE_Website.Infrastructure.PartnerReleaseInterceptor>())
            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));

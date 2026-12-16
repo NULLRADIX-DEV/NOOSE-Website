@@ -101,13 +101,13 @@ function install() {
     document.addEventListener('focusout', onLeave, true);
 }
 
-/** Connects the warmer; called once per circuit after the first interactive render. */
+// once per circuit
 export function connect(ref) {
     dotnet = ref;
     install();
 }
 
-/** Disconnects when the layout goes away. */
+// layout gone
 export function disconnect() {
     cancel();
     dotnet = null;

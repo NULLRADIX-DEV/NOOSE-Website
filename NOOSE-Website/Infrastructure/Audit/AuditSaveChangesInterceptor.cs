@@ -10,7 +10,6 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Infrastructure.Audit;
 
 /// <summary>Stamps auditable entities, converts hard-deletes to soft-deletes, and writes audit logs in the same save.</summary>
-/// <remarks>Rows whose key the database hands out are written in a second save after the first one.</remarks>
 public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService) : SaveChangesInterceptor
 {
     private readonly ConditionalWeakTable<DbContext, PerSave> _pending = new();

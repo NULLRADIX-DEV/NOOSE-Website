@@ -18,7 +18,7 @@ public sealed class RareDataTests
     private static CustomFieldDefinitionInput Input(string name, string entityType = "Person", bool active = true, int order = 0)
         => new() { Name = name, EntityType = entityType, FieldType = CustomFieldType.Text, Order = order, IsActive = active };
 
-    // --- the cache itself -------------------------------------------------
+    // cache itself
 
     [Fact]
     public async Task Second_read_does_not_load_again()
@@ -128,7 +128,7 @@ public sealed class RareDataTests
         Assert.Equal("v2", next);
     }
 
-    // --- tags ---------------------------------------------------------------
+    // tags
 
     [Fact]
     public async Task Tag_list_reflects_a_rename_at_once()
@@ -194,7 +194,7 @@ public sealed class RareDataTests
         Assert.Equal("Primary", second[0].Colour);
     }
 
-    // --- custom fields ------------------------------------------------------
+    // custom fields
 
     [Fact]
     public async Task Custom_field_list_reflects_create_refresh_delete_at_once()

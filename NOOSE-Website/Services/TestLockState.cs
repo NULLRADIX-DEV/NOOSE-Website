@@ -3,12 +3,6 @@ using NOOSE_Website.Infrastructure.Chat;
 namespace NOOSE_Website.Services;
 
 /// <summary>The circuit's own test lock, held in memory so a click decides without a query.</summary>
-/// <remarks>
-/// Read again on every test event of this agent, when the earliest running attempt passes its deadline plus grace,
-/// and in the background after a click once the last read is older than <see cref="StaleAfter"/>. Every re-read
-/// asks <see cref="ITestLockService"/>, so a lock never ends earlier than the service says. <see cref="Changed"/>
-/// fires on any thread; a component marshals it with InvokeAsync.
-/// </remarks>
 public sealed class TestLockState(ITestLockService locks, AgentTestBroadcaster broadcaster, TimeProvider clock) : IDisposable
 {
     /// <summary>A click after this long re-reads, for edits to the test itself, which send no event.</summary>
