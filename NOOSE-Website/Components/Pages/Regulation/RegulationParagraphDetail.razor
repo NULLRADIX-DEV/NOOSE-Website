@@ -181,7 +181,7 @@ else
     private RegulationParagraphView? _detail;
     private string? _loadedId;
     private int? _loadedVersion;
-    private bool _opening;
+    private readonly RecordOpeningGate _opening = new();
     private RecordPhases _phases = default!;
     // quota panel reloads with every load of the page
     private int _revision;
@@ -222,7 +222,7 @@ else
             _detail = null;
             await FirstLoadAsync();
         }
-        else if (!_opening)
+        else if (_opening.ShouldLoad(versionChanged: true))
         {
             await LoadAsync();
         }
@@ -235,12 +235,15 @@ else
         var id = Id;
         var version = Version;
         var run = _phases.Begin();
-        _opening = true;
+        _opening.StartOpen();
         RecordOpenResult<RegulationParagraphView> opened;
         try
         {
-            opened = await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
-                c => RegulationService.GetParagraphAsync(id, version, _user, c), run);
+            // an unknown or invisible version opens nothing, so it leaves no row either
+            opened = version is { } v && !await RegulationService.VersionExistsAsync(id, v, _user, run)
+                ? new RecordOpenResult<RegulationParagraphView>(null, null)
+                : await OpenService.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(_user),
+                    c => RegulationService.GetParagraphAsync(id, version, _user, c), run);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -248,14 +251,13 @@ else
         }
         catch when (!run.IsCancellationRequested)
         {
-            _opening = false;
+            _opening.Finished(run);
             throw;
         }
-        if (run.IsCancellationRequested)
+        if (!_opening.Finished(run))
         {
             return;
         }
-        _opening = false;
         if (Version != version)
         {
             await LoadAsync();
@@ -268,7 +270,7 @@ else
     {
         var run = _phases.Begin();
         // this run supersedes a running open
-        _opening = false;
+        _opening.Supersede();
         RegulationParagraphView? detail;
         try
         {

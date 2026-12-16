@@ -13,6 +13,7 @@ public interface IRegulationService
 
     /// <summary>One paragraph with the shown version, or null when it is missing, hidden or the version is unknown; no version shows the valid one.</summary>
     Task<RegulationParagraphView?> GetParagraphAsync(string id, int? version, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task<bool> VersionExistsAsync(string id, int version, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Word comparison of two versions, or null when the paragraph is hidden or a version does not exist.</summary>
     Task<RegulationComparison?> CompareAsync(string id, int fromVersion, int toVersion, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

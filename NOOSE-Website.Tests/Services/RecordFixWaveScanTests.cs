@@ -188,11 +188,23 @@ public sealed class RecordFixWaveScanTests
         var parameters = Method(text, "protected override async Task OnParametersSetAsync()");
         var first = Method(text, "private async Task FirstLoadAsync()");
 
-        Assert.Matches(@"else if \(!_opening\)\s*\{\s*await LoadAsync\(\);", parameters);
-        Assert.True(first.IndexOf("_opening = true;", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
-        Assert.Matches(@"_opening = false;\s*if \(Version != version\)\s*\{\s*await LoadAsync\(\);", first);
+        Assert.Matches(@"else if \(_opening\.ShouldLoad\(versionChanged: true\)\)\s*\{\s*await LoadAsync\(\);", parameters);
+        Assert.True(first.IndexOf("_opening.StartOpen();", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
+        Assert.Matches(@"_opening\.Finished\(run\)\)\s*\{\s*return;\s*\}\s*if \(Version != version\)\s*\{\s*await LoadAsync\(\);", first);
         Assert.Contains("catch when (!run.IsCancellationRequested)", first, StringComparison.Ordinal);
         var load = Method(text, "private async Task LoadAsync()");
-        Assert.Matches(@"_phases\.Begin\(\);\s*(//[^\n]*\s*)?_opening = false;", load);
+        Assert.Matches(@"_phases\.Begin\(\);\s*(//[^\n]*\s*)?_opening\.Supersede\(\);", load);
+    }
+
+    [Fact]
+    public void Regulation_unknown_version_opens_nothing()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
+        var first = Method(text, "private async Task FirstLoadAsync()");
+
+        // the version check sits in front of the open, which is what writes the row
+        var check = first.IndexOf("VersionExistsAsync(", StringComparison.Ordinal);
+        Assert.True(check >= 0 && check < first.IndexOf("OpenService.OpenAsync(", StringComparison.Ordinal));
+        Assert.Matches(@"version is \{ \} v && !await RegulationService\.VersionExistsAsync\(id, v, _user, run\)\s*\?", first);
     }
 }
