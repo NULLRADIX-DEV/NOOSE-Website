@@ -173,10 +173,5 @@ public sealed class TestLockTests
     }
 
     private static SearchService NewSearch(SqliteTestContext ctx)
-    {
-        var plain = SearchTestHost.Providers(ctx);
-        return new SearchService(plain, ctx.Factory, new SearchTestHost.UnrestrictedPartnerPolicy(),
-            Options.Create(new SearchOptions { MaxConcurrency = 1 }), NullLogger<SearchService>.Instance,
-            new TestLockService(ctx.Factory));
-    }
+        => SearchTestHost.NewService(ctx, testLocks: new TestLockService(ctx.Factory));
 }

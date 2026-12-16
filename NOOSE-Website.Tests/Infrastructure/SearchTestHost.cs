@@ -20,25 +20,42 @@ namespace NOOSE_Website.Tests.Infrastructure;
 /// </remarks>
 public static class SearchTestHost
 {
+    private const int GenerousMs = 30_000;
+
+    /// <summary>Test settings: budgets no load reaches, one provider at a time.</summary>
+    public static SearchOptions Settings() => new()
+    {
+        BudgetMs = GenerousMs,
+        ProviderBudgetMs = GenerousMs,
+        QuickBudgetMs = GenerousMs,
+        MaxConcurrency = 1,
+    };
+
     public static SearchService NewService(
         SqliteTestContext ctx,
         IPartnerVisibilityPolicyService? partnerPolicy = null,
-        SearchOptions? options = null)
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<IDbContextFactory<AppDbContext>>(ctx.Factory);
-        services.AddSearchProviders();
-        var resolved = services.BuildServiceProvider().GetServices<ISearchProvider>().ToList();
+        SearchOptions? options = null,
+        ITestLockService? testLocks = null)
+        => NewService(Providers(ctx), ctx, partnerPolicy, options, testLocks);
 
-        var settings = options ?? new SearchOptions();
+    /// <summary>Same over a given provider set.</summary>
+    public static SearchService NewService(
+        IEnumerable<ISearchProvider> providers,
+        SqliteTestContext ctx,
+        IPartnerVisibilityPolicyService? partnerPolicy = null,
+        SearchOptions? options = null,
+        ITestLockService? testLocks = null)
+    {
+        var settings = options ?? Settings();
         settings.MaxConcurrency = 1;
 
         return new SearchService(
-            resolved,
+            providers,
             ctx.Factory,
             partnerPolicy ?? new UnrestrictedPartnerPolicy(),
             Options.Create(settings),
-            NullLogger<SearchService>.Instance);
+            NullLogger<SearchService>.Instance,
+            testLocks);
     }
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>
