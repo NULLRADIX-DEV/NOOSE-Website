@@ -18,4 +18,7 @@ public interface IRecordHeaderService
 {
     /// <summary>Empty for an invisible or missing record; partners get no follow state and no channels.</summary>
     Task<RecordHeaderState> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the viewer has any share channel; a viewer property, so the page can reserve the button slot with the head.</summary>
+    Task<bool> HasShareChannelsAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 }

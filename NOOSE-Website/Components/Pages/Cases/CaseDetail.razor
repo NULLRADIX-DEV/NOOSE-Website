@@ -1,4 +1,5 @@
 @page "/vorgaenge/{Id}"
+@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject ICaseService CaseService
 @inject IRecordOpenService OpenService
@@ -77,7 +78,7 @@ else
                     }
                     else if (_user.MayWrite())
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                        <FollowButtonPlaceholder />
                     }
                     <JobCreateButton EntityType="@nameof(Case)" EntityId="@_case.Id" />
                     @if (_header is not null)
@@ -85,9 +86,9 @@ else
                         <ChannelShareButton EntityType="@nameof(Case)" EntityId="@_case.Id"
                                             Restricted="@ChannelShareRules.IsRestricted(_case)" Preloaded="_header" />
                     }
-                    else if (_user.MayWrite())
+                    else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="40px" Height="40px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="48px" Height="48px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -277,6 +278,8 @@ else
     };
 
     private bool _isPartner;
+    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    private bool _hasChannels;
     private bool _leadLoaded;
     private Case? _case;
     private CaseBody _body = EmptyBody;
@@ -291,7 +294,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
-    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
 
     private static readonly CaseBody EmptyBody = new(null, null, null);
 
@@ -333,6 +336,7 @@ else
         _caseLead = new();
         _leadLoaded = false;
         _classificationHistory = new();
+        _hasChannels = false;
         _since = null;
         _sinceEntries = null;
         await LoadAsync();
@@ -345,9 +349,10 @@ else
         var scope = ViewerScope.From(_user);
         var opened = OpenService.OpenAsync(nameof(Case), id, scope, c => CaseService.GetHeadAsync(id, scope, c), run);
         var tabs = VisibleTabsAsync(id, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
         try
         {
-            await Task.WhenAll(opened, tabs);
+            await Task.WhenAll(opened, tabs, channels);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -359,6 +364,7 @@ else
         }
         var result = await opened;
         _case = result.Head;
+        _hasChannels = await channels;
         _since = result.PreviousVisit;
         _visibleTabs = _case is null ? null : await tabs;
         RebuildRenderTabs();

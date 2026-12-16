@@ -36,6 +36,23 @@ public sealed class RecordHeaderService(
         return new RecordHeaderState(await tagRows, await followed, await channels, await compromises);
     }
 
+    public async Task<bool> HasShareChannelsAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
+    {
+        if (viewer.IsPartner())
+        {
+            return false;
+        }
+        try
+        {
+            return (await shares.GetChannelsAsync(viewer, cancellationToken)).Count > 0;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            /* best effort */
+            return false;
+        }
+    }
+
     private async Task<bool> IsVisibleAsync(string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

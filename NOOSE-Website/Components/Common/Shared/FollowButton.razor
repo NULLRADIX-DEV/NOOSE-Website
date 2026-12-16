@@ -12,7 +12,7 @@
 }
 else if (_mayWrite)
 {
-    <MudButton Variant="@(_followed ? Variant.Filled : Variant.Outlined)"
+    <MudButton Variant="@(_followed ? Variant.Filled : Variant.Outlined)" Style="@MinWidth"
                Color="@(_followed ? Color.Warning : Color.Default)"
                StartIcon="@(_followed ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
                OnClick="ToggleAsync" Disabled="_busy"
@@ -22,6 +22,9 @@ else if (_mayWrite)
 }
 
 @code {
+    /// <summary>Fits "Beobachtet", so the button keeps its width in both states and while the page reserves its slot.</summary>
+    public const string MinWidth = "min-width: 9.5rem;";
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;

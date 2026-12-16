@@ -178,4 +178,11 @@ public sealed class RecordHeaderServiceTests : IDisposable
             Assert.False(s.Followed);
         });
     }
+
+    [Fact]
+    public async Task Share_channels_are_known_before_the_head_arrives_for_internal_viewers_only()
+    {
+        Assert.True(await _service.HasShareChannelsAsync(Internal));
+        Assert.False(await _service.HasShareChannelsAsync(Partner));
+    }
 }

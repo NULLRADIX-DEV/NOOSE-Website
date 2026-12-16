@@ -69,22 +69,17 @@
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
 
-    private IReadOnlyList<string> PendingMetrics()
-    {
-        var list = new List<string>();
-        if (CountsLoading && StationCount is null)
-        {
-            list.Add("Stationen");
-        }
-        if (CountsLoading && PersonCount is null)
-        {
-            list.Add("Personen");
-        }
-        return list;
-    }
+    // both counts arrive independently; showing one early would swap the slots when the other lands
+    private bool Loading => CountsLoading && (StationCount is null || PersonCount is null);
+
+    private IReadOnlyList<string> PendingMetrics() => Loading ? ["Stationen", "Personen"] : [];
 
     private IReadOnlyList<(int Value, string Label)> Metrics()
     {
+        if (Loading)
+        {
+            return [];
+        }
         var list = new List<(int Value, string Label)>();
         if (StationCount is { } stations)
         {

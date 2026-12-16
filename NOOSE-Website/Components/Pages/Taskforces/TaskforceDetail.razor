@@ -1,4 +1,5 @@
 @page "/taskforces/{Id}"
+@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject ITaskforceService TaskforceService
 @inject IRecordOpenService OpenService
@@ -67,7 +68,7 @@ else
                     }
                     else if (_user.MayWrite())
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                        <FollowButtonPlaceholder />
                     }
                     <JobCreateButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 }
@@ -282,7 +283,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
-    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
     private int _chatUnread;
 
     private static readonly TaskforceBody EmptyBody = new(null, null);

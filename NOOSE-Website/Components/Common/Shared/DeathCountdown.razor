@@ -22,9 +22,7 @@ else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.Utc
     /// <summary>Raised once at the end of the death window.</summary>
     [Parameter] public EventCallback Expired { get; set; }
 
-    /// <summary>Drawn at every tick in place of the respawn hint, with the tick time.
-    /// Passing it explicitly matters: enum and DateTime parameters of the child count as
-    /// unchanged for Blazor, so the child would never re-render on its own.</summary>
+    /// <summary>Drawn at every tick with the tick time, because enum and DateTime parameters never count as changed.</summary>
     [Parameter] public RenderFragment<DateTime>? ChildContent { get; set; }
 
     private Timer? _timer;

@@ -1,4 +1,5 @@
 @page "/operationen/{Id}"
+@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject IOperationService OperationService
 @inject IRecordOpenService OpenService
@@ -73,7 +74,7 @@ else
                     }
                     else if (_user.MayWrite())
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                        <FollowButtonPlaceholder />
                     }
                     <JobCreateButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
                     @if (_header is not null)
@@ -81,9 +82,9 @@ else
                         <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
                                             Restricted="@ChannelShareRules.IsRestricted(_operation)" Preloaded="_header" />
                     }
-                    else if (_user.MayWrite())
+                    else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="40px" Height="40px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="48px" Height="48px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -285,6 +286,8 @@ else
     };
 
     private bool _isPartner;
+    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    private bool _hasChannels;
     private bool _leadLoaded;
     private bool _mayInline;
     private IReadOnlyList<(string Value, string Label)> _secrecyOptions = [];
@@ -303,7 +306,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
-    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
 
     private static readonly OperationBody EmptyBody = new(null, null, null, null, null, null);
 
@@ -346,6 +349,7 @@ else
         _investigationLead = new();
         _leadLoaded = false;
         _classificationHistory = new();
+        _hasChannels = false;
         _since = null;
         _sinceEntries = null;
         await LoadAsync();
@@ -358,10 +362,11 @@ else
         var scope = ViewerScope.From(_user);
         var opened = OpenService.OpenAsync(nameof(Operation), id, scope, c => OperationService.GetHeadAsync(id, scope, c), run);
         var tabs = VisibleTabsAsync(id, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
         var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, settings);
+            await Task.WhenAll(opened, tabs, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -373,6 +378,7 @@ else
         }
         var result = await opened;
         _operation = result.Head;
+        _hasChannels = await channels;
         _since = result.PreviousVisit;
         _visibleTabs = _operation is null ? null : await tabs;
         ApplyInlineMode((await settings).InlineEditing);

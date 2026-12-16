@@ -1,4 +1,5 @@
 @page "/fraktionen/{Id}"
+@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
 @inject IFactionService FactionService
 @inject IRecordOpenService OpenService
@@ -83,7 +84,7 @@ else
                     }
                     else if (_user.MayWrite())
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6.5rem" Height="36px" />
+                        <FollowButtonPlaceholder />
                     }
                     <JobCreateButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
                     @if (_header is not null)
@@ -91,9 +92,9 @@ else
                         <ChannelShareButton EntityType="@nameof(Faction)" EntityId="@_faction.Id"
                                             Restricted="@ChannelShareRules.IsRestricted(_faction)" Preloaded="_header" />
                     }
-                    else if (_user.MayWrite())
+                    else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="40px" Height="40px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="48px" Height="48px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -374,6 +375,8 @@ else
     };
 
     private bool _isPartner;
+    // viewer property, loaded with the head so the channel button slot is never a pop-in
+    private bool _hasChannels;
     private bool _leadLoaded;
     private Faction? _faction;
     private FactionBody _body = EmptyBody;
@@ -397,7 +400,7 @@ else
     private string? _loadedId;
     // last view of the previous visit, read before this one is logged
     private DateTime? _since;
-    private IReadOnlyList<NOOSE_Website.Models.Timeline.TimelineEntry>? _sinceEntries;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
 
     private static readonly FactionBody EmptyBody = new(null, null, null, [], [], []);
 
@@ -449,6 +452,7 @@ else
         _publicBanner = null;
         _threatJson = null;
         _threatLoaded = false;
+        _hasChannels = false;
         _since = null;
         _sinceEntries = null;
         await LoadAsync();
@@ -461,9 +465,10 @@ else
         var scope = ViewerScope.From(_user);
         var opened = OpenService.OpenAsync(nameof(Faction), id, scope, c => FactionService.GetHeadAsync(id, scope, c), run);
         var tabs = VisibleTabsAsync(id, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
         try
         {
-            await Task.WhenAll(opened, tabs);
+            await Task.WhenAll(opened, tabs, channels);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -475,27 +480,24 @@ else
         }
         var result = await opened;
         _faction = result.Head;
+        _hasChannels = await channels;
         _since = result.PreviousVisit;
         _visibleTabs = _faction is null ? null : await tabs;
         RebuildRenderTabs();
-        if (_faction is not null && TabOn("historie"))
-        {
-            // the bar sits between head and rail; its line must not arrive after the page showed
-            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Faction), id, _user, _since, run);
-            if (run.IsCancellationRequested)
-            {
-                return;
-            }
-            _sinceEntries = fresh;
-        }
         if (_faction is not null)
         {
-            // after visibility
-            var banner = _isPartner ? null : await BannerAsync(id, run);
+            // both only read after visibility, so they run side by side
+            var sinceTask = TabOn("historie")
+                ? RecordVisits.PreloadNewAsync(TimelineService, nameof(Faction), id, _user, _since, run)
+                : Task.FromResult<IReadOnlyList<TimelineEntry>?>(null);
+            var bannerTask = _isPartner ? Task.FromResult<PublicFactionProfileBanner?>(null) : BannerAsync(id, run);
+            await Task.WhenAll(sinceTask, bannerTask);
             if (run.IsCancellationRequested)
             {
                 return;
             }
+            _sinceEntries = await sinceTask;
+            var banner = _isPartner ? null : await bannerTask;
             _publicBanner = banner;
         }
         _load = false;

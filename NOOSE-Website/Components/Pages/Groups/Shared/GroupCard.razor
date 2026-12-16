@@ -28,7 +28,11 @@
     </Markers>
     <Facts>
         <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
-        @if (Settled)
+        @if (!ShowProgress)
+        {
+            @* partners load no progress; a 0 would be wrong information *@
+        }
+        else if (Settled)
         {
             <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
                 @if (Progress.Estimated is > 0)
@@ -46,7 +50,7 @@
         {
             @* the fact keeps its row while the progress loads *@
             <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="12rem" Height="2.5rem" />
+                <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="12rem" />
             </RecordFact>
         }
         <RecordRecencyFact RecordsType="@nameof(PersonGroup)" ReferenceUtc="@(Group.ModifiedAt ?? Group.CreatedAt)"
@@ -58,6 +62,9 @@
 @code {
     [Parameter, EditorRequired] public PersonGroup Group { get; set; } = default!;
     [Parameter, EditorRequired] public PersonGroupProgress Progress { get; set; } = default!;
+
+    /// <summary>False for partners: they get no progress, not even a zero.</summary>
+    [Parameter] public bool ShowProgress { get; set; } = true;
 
     /// <summary>False while the progress is still loading.</summary>
     [Parameter] public bool Settled { get; set; } = true;

@@ -80,6 +80,7 @@ public static class RecordVisits
         }
         catch
         {
+            /* best effort */
             return null;
         }
     }

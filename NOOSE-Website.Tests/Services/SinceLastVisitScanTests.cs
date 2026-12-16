@@ -55,7 +55,7 @@ public sealed class SinceLastVisitScanTests
         var offenders = RecordsWithATimelineSection()
             .Where(r => !ReadsThePreviousVisit(r.Text)
                 // the page is reused across ids; a missing reset would carry A's visit onto B
-                || !Regex.IsMatch(r.Text, @"_since = null;\s*await LoadAsync\(\);"))
+                || !Regex.IsMatch(r.Text, @"_since = null;\s*(?:_sinceEntries = null;\s*)?await LoadAsync\(\);"))
             .Select(r => r.Name)
             .ToArray();
 
