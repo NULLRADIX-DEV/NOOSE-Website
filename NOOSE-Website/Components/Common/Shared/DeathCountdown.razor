@@ -1,6 +1,10 @@
 @implements IDisposable
 
-@if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.UtcNow)
+@if (ChildContent is not null)
+{
+    @ChildContent
+}
+else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.UtcNow)
      && LifeStatusLogic.RemainingMinutes(DeadUntil, DateTime.UtcNow) is { } restMin)
 {
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
@@ -12,11 +16,14 @@
     [Parameter] public LifeStatus Status { get; set; }
     [Parameter] public DateTime? DeadUntil { get; set; }
 
-    /// <summary>Shows the respawn hint instead of only waiting for the expiry.</summary>
+    /// <summary>Ticks every 30 seconds instead of only waiting for the expiry.</summary>
     [Parameter] public bool Visible { get; set; }
 
     /// <summary>Raised once at the end of the death window.</summary>
     [Parameter] public EventCallback Expired { get; set; }
+
+    /// <summary>Drawn at every tick in place of the respawn hint.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private Timer? _timer;
     private (LifeStatus, DateTime?, bool)? _armedFor;

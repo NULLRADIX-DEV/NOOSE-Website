@@ -63,7 +63,6 @@ else
         </MudAlert>
     }
 
-    <DeathCountdown Status="_person.LifeStatus" DeadUntil="_person.DeadUntil" Expired="StateHasChanged" />
     <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync"
                   Footer="@(_isPartner ? null : Tags)">
         <Actions>
@@ -359,6 +358,10 @@ else
         if (_header is not null)
         {
             <TagChips EntityType="@nameof(Person)" EntityId="@_person!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="12rem" Height="32px" />
         }
     };
 
