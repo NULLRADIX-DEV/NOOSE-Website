@@ -157,9 +157,10 @@ public sealed class SavedSearchWatchTests : IDisposable
             .UseSqlite(_ctx.Connection)
             .AddInterceptors(new AuditSaveChangesInterceptor(new SystemUser()))
             .Options;
-        var notifications = new NotificationService(new TestDbContextFactory(audited), new NotificationBroadcaster(), _discord,
+        var auditedFactory = new TestDbContextFactory(audited);
+        var notifications = new NotificationService(auditedFactory, new NotificationBroadcaster(), _discord,
             Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
-        var watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
+        var watch = new SavedSearchWatchService(auditedFactory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();
         SeedWatched(new SearchCriteria { Text = "Ballas" });
@@ -169,9 +170,20 @@ public sealed class SavedSearchWatchTests : IDisposable
         SeedPerson("Ballas Jim");
         await watch.RunDueAsync(T0.AddHours(2));
 
+        // the watch writes bulk; edit audited
+        await using (var edit = new AppDbContext(audited))
+        {
+            var search = await edit.SavedSearch.SingleAsync();
+            search.KnownHitsJson += " Ballas Joe";
+            search.UnseenHitsJson += " Ballas Jim";
+            await edit.SaveChangesAsync();
+        }
+
         using var db = _ctx.NewContext();
         Assert.Empty(db.AuditLogs.Where(a => a.EntityType == nameof(Notification)));
-        Assert.All(db.AuditLogs.ToList(), r => Assert.DoesNotContain("Ballas", r.ChangesJson ?? string.Empty));
+        var rows = db.AuditLogs.ToList();
+        Assert.Contains(rows, r => r.EntityType == nameof(SavedSearch));
+        Assert.All(rows, r => Assert.DoesNotContain("Ballas", r.ChangesJson ?? string.Empty));
     }
 
     [Fact]
