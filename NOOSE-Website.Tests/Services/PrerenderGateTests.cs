@@ -190,6 +190,58 @@ public sealed class PrerenderGateTests
     }
 
     [Fact]
+    public async Task Snapshot_load_that_failed_is_never_joined()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent("a1");
+        _settings.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SystemConfiguration>(new InvalidOperationException("db down")), Task.FromResult(Configuration));
+        var loader = NewLoader();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => loader.RefreshAsync(user));
+
+        Assert.False(loader.TryJoin(user, out _));
+        // next load joins
+        var fresh = await loader.RefreshAsync(user);
+        Assert.True(loader.TryJoin(user, out var joined));
+        Assert.Same(fresh, await joined);
+    }
+
+    [Fact]
+    public async Task Snapshot_load_that_was_cancelled_is_never_joined()
+    {
+        ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent("a1");
+        _settings.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromCanceled<SystemConfiguration>(new CancellationToken(true)));
+        var loader = NewLoader();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loader.LoadAsync(user));
+
+        Assert.False(loader.TryJoin(user, out _));
+    }
+
+    [Fact]
+    public async Task Snapshot_joiner_of_a_load_that_fails_later_loads_its_own()
+    {
+        ClaimsPrincipal partner = ClaimsPrincipalBuilder.Agent("p1").AsPartner(PartnerAgency.LSPD, PartnerRank.Member);
+        _partnerPolicy.GetAllowedTypesAsync(partner, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string> { "Person" }.ToFrozenSet());
+        var hiccup = new TaskCompletionSource<SystemConfiguration>();
+        _settings.GetAsync(Arg.Any<CancellationToken>()).Returns(hiccup.Task, Task.FromResult(Configuration));
+        var loader = NewLoader();
+        var layout = loader.LoadAsync(partner);
+
+        Assert.True(loader.TryJoin(partner, out var bell));
+        hiccup.SetException(new InvalidOperationException("db down"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => layout);
+        var own = await bell;
+        Assert.Equal(Configuration, own.Configuration);
+        // rights from services
+        Assert.Equal(["Person"], own.AllowedPartnerTypes!);
+        await _partnerPolicy.Received(1).GetAllowedTypesAsync(partner, Arg.Any<CancellationToken>());
+        Assert.False(loader.TryJoin(partner, out _));
+    }
+
+    [Fact]
     public async Task Snapshot_is_adopted_once_per_circuit()
     {
         ClaimsPrincipal user = ClaimsPrincipalBuilder.Agent("a1");
