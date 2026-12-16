@@ -4,7 +4,7 @@ using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Search tests never race the wall clock; only these budget tests set a short budget, against a provider that blocks.</summary>
+/// <summary>Only these tests set a short search budget.</summary>
 public sealed class SearchBudgetTests : IDisposable
 {
     private readonly SqliteTestContext _ctx = new();
@@ -56,8 +56,10 @@ public sealed class SearchBudgetTests : IDisposable
     [Fact]
     public async Task Quick_budget_keeps_what_finished_before_it()
     {
-        var fast = new StubProvider("Person", blocks: false);
-        var slow = new StubProvider("Faction", blocks: true);
+        // fast runs first
+        var order = new[] { "Faction", "Person" }.OrderBy(SearchCatalog.Index).ToArray();
+        var fast = new StubProvider(order[0], blocks: false);
+        var slow = new StubProvider(order[1], blocks: true);
         var tight = SearchTestHost.Settings();
         tight.QuickBudgetMs = 100;
 
@@ -65,7 +67,7 @@ public sealed class SearchBudgetTests : IDisposable
             .QuickSearchAsync("Max", ClaimsPrincipalBuilder.Agent("a1"));
 
         var hit = Assert.Single(hits);
-        Assert.Equal("Person", hit.Category);
+        Assert.Equal(fast.Category, hit.Category);
         Assert.True(slow.Seen.IsCancellationRequested);
     }
 
@@ -88,7 +90,7 @@ public sealed class SearchBudgetTests : IDisposable
     private static string TestsRoot([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    // blocks until cancelled
+    // optionally blocks
     private sealed class StubProvider(string category, bool blocks) : ISearchProvider
     {
         public CancellationToken Seen { get; private set; }

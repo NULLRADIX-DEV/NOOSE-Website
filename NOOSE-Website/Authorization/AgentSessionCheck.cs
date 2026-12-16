@@ -49,7 +49,7 @@ public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, I
         catch
         {
             /* best effort */
-            // open until next tick
+            // fail open
             if (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning("Sitzungsprüfung: Datenbank nicht erreichbar, Sitzung bleibt bis zur nächsten Prüfung bestehen.");

@@ -22,7 +22,7 @@ public static class SearchTestHost
 {
     private const int GenerousMs = 30_000;
 
-    /// <summary>Test settings: budgets no load reaches, one provider at a time.</summary>
+    /// <summary>Budgets no load reaches, one provider at a time.</summary>
     public static SearchOptions Settings() => new()
     {
         BudgetMs = GenerousMs,

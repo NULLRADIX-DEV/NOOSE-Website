@@ -50,12 +50,12 @@ public sealed class LayoutSnapshotLoader(ISystemSettingService settings, INavPre
     public Task<LayoutSnapshot> RefreshAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
         => LoadAsync(user, cancellationToken);
 
-    /// <summary>The load the layout started for this viewer, if there is one and it has not failed.</summary>
+    /// <summary>The layout's load for this viewer, unless it failed.</summary>
     public bool TryJoin(ClaimsPrincipal user, [NotNullWhen(true)] out Task<LayoutSnapshot>? load)
     {
         var agentId = user.GetAgentId() ?? string.Empty;
         var current = _current;
-        // never a failed load
+        // never failed loads
         load = current is not null && !current.IsFaulted && !current.IsCanceled
             && string.Equals(_currentFor, agentId, StringComparison.Ordinal)
                 ? current.IsCompletedSuccessfully ? current : JoinAsync(current, user, agentId)
@@ -88,7 +88,7 @@ public sealed class LayoutSnapshotLoader(ISystemSettingService settings, INavPre
         };
     }
 
-    // own load on failure
+    // retry on failure
     private async Task<LayoutSnapshot> JoinAsync(Task<LayoutSnapshot> current, ClaimsPrincipal user, string agentId)
     {
         try

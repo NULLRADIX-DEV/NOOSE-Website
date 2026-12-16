@@ -132,6 +132,18 @@ public sealed class AgentSessionCheckTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancelled_check_logs_nothing()
+    {
+        var logger = new ListLogger();
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        Assert.True(await Check(new ThrowingFactory(), logger).IsValidAsync(Cookie("a1"), cancelled.Token));
+
+        Assert.Empty(logger.Entries);
+    }
+
+    [Fact]
     public async Task Check_reads_one_row_without_the_full_agent()
     {
         var id = Add(AgentStatus.Active);
