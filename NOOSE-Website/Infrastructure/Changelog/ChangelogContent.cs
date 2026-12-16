@@ -1033,6 +1033,8 @@ public static class ChangelogContent
                 + "zu, und neue Abschnitte blenden kurz ein.", "Bedienung"),
             Besser("3.2.02-bilder-schneller", "Fotos in Listen laden als kleine Vorschau, und die Schrift kommt vom "
                 + "eigenen Server, die Seite baut sich dadurch schneller auf.", "Bedienung"),
+            Besser("3.2.03-server-schneller", "Die Seite startet nach einem Update schneller und antwortet nach "
+                + "Ruhephasen zügiger.", "Bedienung"),
         ]),
     ];
 }
