@@ -250,7 +250,7 @@ else
         {
             return;
         }
-        catch
+        catch when (!run.IsCancellationRequested)
         {
             _reloads = false;
             throw;
