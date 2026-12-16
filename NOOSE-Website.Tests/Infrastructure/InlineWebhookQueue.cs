@@ -14,11 +14,10 @@ public sealed class InlineWebhookQueue(IHttpClientFactory factory) : IDiscordWeb
         => throw new NotSupportedException();
 
     public void Enqueue(DiscordWebhookJob job, bool urgent = false)
-        => PostAsync(job).GetAwaiter().GetResult();
+        => Task.Run(() => PostAsync(job)).GetAwaiter().GetResult();
 
     private async Task PostAsync(DiscordWebhookJob job)
     {
-        await Task.Yield();
         using var response = await factory.CreateClient("discord").PostAsJsonAsync(job.Url, job.Payload);
     }
 }

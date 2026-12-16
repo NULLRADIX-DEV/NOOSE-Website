@@ -311,10 +311,18 @@ public sealed class DashboardLoaderTests
         rig.Authorization.AuthorizeAsync(default!, default, default(string)!).ReturnsForAnyArgs(share.Task);
         rig.Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(figures.Task);
         var loader = rig.Build();
+        var seven = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        loader.SectionReady += _ =>
+        {
+            if (rig.Ready.Count >= 7)
+            {
+                seven.TrySetResult();
+            }
+        };
         using var cts = new CancellationTokenSource();
 
         var load = loader.LoadAsync(Internal(), cts.Token);
-        await UntilAsync(() => rig.Ready.Count >= 7);
+        await seven.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
         share.SetException(new InvalidOperationException("left"));
         figures.SetCanceled(cts.Token);
