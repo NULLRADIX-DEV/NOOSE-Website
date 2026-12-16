@@ -111,10 +111,30 @@ public sealed class RecordPageScanTests
     [MemberData(nameof(RailPages))]
     public void Record_page_shows_the_skeleton_while_loading(string page)
     {
-        var text = Page(page);
+        var branch = LoadBranch(Page(page));
 
-        Assert.Contains("<RecordHeadSkeleton />", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("MudProgressLinear", text, StringComparison.Ordinal);
+        Assert.Contains("<RecordHeadSkeleton />", branch, StringComparison.Ordinal);
+        Assert.DoesNotContain("MudProgressLinear", branch, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Skeleton_check_looks_only_at_the_load_branch()
+    {
+        const string page = "@if (_load)\n{\n    <MudProgressLinear />\n}\nelse\n{\n    <MudProgressLinear Value=\"3\" />\n}";
+        const string fine = "@if (_load)\n{\n    <RecordHeadSkeleton />\n}\nelse\n{\n    <MudProgressLinear Value=\"3\" />\n}";
+
+        Assert.Contains("MudProgressLinear", LoadBranch(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("MudProgressLinear", LoadBranch(fine), StringComparison.Ordinal);
+    }
+
+    /// <summary>The markup between <c>@if (_load)</c> and its <c>else</c>; a progress bar elsewhere on the page is legitimate.</summary>
+    private static string LoadBranch(string razor)
+    {
+        var start = razor.IndexOf("@if (_load)", StringComparison.Ordinal);
+        Assert.True(start >= 0, "no @if (_load) branch");
+        var end = razor.IndexOf("else", start, StringComparison.Ordinal);
+        Assert.True(end > start, "@if (_load) has no else");
+        return razor[start..end];
     }
 
     [Fact]
@@ -202,5 +222,52 @@ public sealed class RecordPageScanTests
         Assert.Contains($"<{panel} ", text, StringComparison.Ordinal);
         Assert.Contains("Preloaded=\"", text[text.IndexOf($"<{panel} ", StringComparison.Ordinal)..], StringComparison.Ordinal);
         Assert.Contains("PreloadedList.OrLoadAsync(Preloaded,", panelText, StringComparison.Ordinal);
+        Assert.True(LoadsMembersOnlyThroughOrLoad(panelText), $"{panel}: OnInitializedAsync calls GetMembersAsync outside OrLoadAsync");
+    }
+
+    [Fact]
+    public void Members_check_fails_on_a_second_direct_load()
+    {
+        const string good = "protected override async Task OnInitializedAsync()\n{\n    _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n}";
+        const string bad = "protected override async Task OnInitializedAsync()\n{\n    _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n    var again = await S.GetMembersAsync(Id, v);\n}";
+
+        Assert.True(LoadsMembersOnlyThroughOrLoad(good));
+        Assert.False(LoadsMembersOnlyThroughOrLoad(bad));
+    }
+
+    /// <summary>OnInitializedAsync with the OrLoadAsync call cut out must not mention GetMembersAsync any more.</summary>
+    private static bool LoadsMembersOnlyThroughOrLoad(string panelText)
+    {
+        var at = panelText.IndexOf("OnInitializedAsync", StringComparison.Ordinal);
+        Assert.True(at >= 0, "no OnInitializedAsync");
+        var open = panelText.IndexOf('{', at);
+        var depth = 0;
+        var end = open;
+        for (; end < panelText.Length; end++)
+        {
+            depth += panelText[end] == '{' ? 1 : panelText[end] == '}' ? -1 : 0;
+            if (depth == 0)
+            {
+                break;
+            }
+        }
+        var body = panelText[open..(end + 1)];
+        var call = body.IndexOf("OrLoadAsync(", StringComparison.Ordinal);
+        while (call >= 0)
+        {
+            var parens = 0;
+            var stop = call + "OrLoadAsync".Length;
+            for (; stop < body.Length; stop++)
+            {
+                parens += body[stop] == '(' ? 1 : body[stop] == ')' ? -1 : 0;
+                if (parens == 0)
+                {
+                    break;
+                }
+            }
+            body = body.Remove(call, stop + 1 - call);
+            call = body.IndexOf("OrLoadAsync(", StringComparison.Ordinal);
+        }
+        return !body.Contains("GetMembersAsync(", StringComparison.Ordinal);
     }
 }
