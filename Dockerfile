@@ -13,7 +13,7 @@ COPY NOOSE-Website/ NOOSE-Website/
 # Die Nummer landet unter Einstellungen -> Status und stempelt den neuesten Changelog-Eintrag.
 ARG BUILD_NUMBER=
 RUN if [ -n "$BUILD_NUMBER" ]; then echo $((BUILD_NUMBER - 1)) > NOOSE-Website/BuildNumber.txt; fi \
- && dotnet publish NOOSE-Website/NOOSE-Website.csproj -c Release -o /app --nologo -r linux-x64 --self-contained false -p:PublishReadyToRun=true \
+ && dotnet publish NOOSE-Website/NOOSE-Website.csproj -c Release -o /app --nologo -r linux-x64 --self-contained false -p:PublishReadyToRun=true -p:UseAppHost=false \
  && if [ -n "$BUILD_NUMBER" ]; then grep -aq "1\.0\.$BUILD_NUMBER" /app/NOOSE-Website.dll || { echo "Version 1.0.$BUILD_NUMBER fehlt in der DLL"; exit 1; }; fi
 
 # Pflicht-Assets im Artefakt pruefen: Blazor-Skript und die selbst gehosteten Quill-/Tabellen-Assets

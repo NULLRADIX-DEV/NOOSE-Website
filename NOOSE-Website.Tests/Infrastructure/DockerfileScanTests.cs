@@ -11,8 +11,8 @@ public class DockerfileScanTests
         var publish = PublishLine();
 
         Assert.Contains("-r linux-x64", publish);
-        Assert.Contains("--self-contained false", publish);
         Assert.Contains("-p:PublishReadyToRun=true", publish);
+        Assert.Contains("-p:UseAppHost=false", publish);
     }
 
     [Fact]

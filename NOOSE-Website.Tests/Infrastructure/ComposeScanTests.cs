@@ -24,6 +24,17 @@ public class ComposeScanTests
     }
 
     [Fact]
+    public void Demo_limits_are_unchanged()
+    {
+        var compose = File.ReadAllText(Path.Combine(DeployRoot(), "demo", "compose.yml"));
+
+        Assert.Equal("1", Limit(compose, "web", "cpus"));
+        Assert.Equal("512m", Limit(compose, "web", "mem_limit"));
+        Assert.Equal("1", Limit(compose, "db", "cpus"));
+        Assert.Equal("384m", Limit(compose, "db", "mem_limit"));
+    }
+
+    [Fact]
     public void Compose_files_carry_no_comments()
     {
         var files = Directory.GetFiles(DeployRoot(), "compose.yml", SearchOption.AllDirectories);
