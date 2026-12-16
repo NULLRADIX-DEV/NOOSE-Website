@@ -75,7 +75,7 @@ public sealed class RecordFixWaveScanTests
         var text = Page(page);
 
         Assert.Contains("private bool _leadLoaded;", text, StringComparison.Ordinal);
-        Assert.Contains("_leadLoaded = false;", text, StringComparison.Ordinal);
+        Assert.Contains("_leadLoaded = false;", Method(text, "protected override async Task OnParametersSetAsync()"), StringComparison.Ordinal);
         Assert.Matches(@"_leadLoaded = true;", text);
         var loading = Regex.IsMatch(text, @"(Loading|LeadLoading)=""@\(!_isPartner && !_leadLoaded\)""");
         Assert.True(loading, "card does not get the loading flag");
