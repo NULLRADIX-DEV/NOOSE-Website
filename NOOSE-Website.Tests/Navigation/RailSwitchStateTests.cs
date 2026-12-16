@@ -34,4 +34,17 @@ public sealed class RailSwitchStateTests
 
         Assert.False(state.Switched);
     }
+
+    [Fact]
+    public void Seeded_default_then_other_key_is_a_switch()
+    {
+        var state = new RailSwitchState();
+
+        state.Observe("erste");
+        state.Observe("erste");
+        Assert.False(state.Switched);
+
+        state.Observe("zweite");
+        Assert.True(state.Switched);
+    }
 }

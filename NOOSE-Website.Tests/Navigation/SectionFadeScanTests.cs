@@ -42,12 +42,32 @@ public sealed class SectionFadeScanTests
     [Fact]
     public void Press_feedback_is_transform_only()
     {
-        var press = Regex.Match(MotionSection(), @"\.mud-button-root:not\(:disabled\):not\(\.mud-disabled\):active[^{]*\{(?<body>[^}]*)\}");
+        var press = Regex.Match(MotionSection(), @"\.mud-button-root:not\(:disabled\):not\(\.mud-disabled\)[^{]*:active[^{]*\{(?<body>[^}]*)\}");
 
         Assert.True(press.Success, "Druck-Regel fehlt");
         var body = press.Groups["body"].Value.Trim();
         Assert.Equal("transform: scale(0.97);", body);
-        Assert.Contains(".mud-icon-button:not(:disabled):not(.mud-disabled):active", MotionSection());
+        var selector = Regex.Match(MotionSection(), @"(?<s>\.mud-button-root:not[^{]*)\{[^}]*scale").Groups["s"].Value;
+        Assert.Contains(".mud-icon-button:not(:disabled)", selector);
+
+        foreach (var excluded in new[] { ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)", ":not(.record-rail .mud-button-root)", ":not(.noose-nav-rail .mud-icon-button)" })
+        {
+            Assert.Equal(2, Regex.Matches(selector, Regex.Escape(excluded)).Count);
+        }
+    }
+
+    [Fact]
+    public void Section_switch_is_wired_in_all_three_entry_points()
+    {
+        var rail = Rail();
+
+        foreach (var method in new[] { "private async Task ActivateAsync", "public void Show", "private void OnLocationChanged|=> _ = InvokeAsync" })
+        {
+            var start = rail.IndexOf(method.Split('|')[0], StringComparison.Ordinal);
+            if (start < 0) start = rail.IndexOf(method.Split('|')[1], StringComparison.Ordinal);
+            Assert.True(start >= 0, method);
+            Assert.Contains("SetActive(", rail[start..Math.Min(rail.Length, start + 400)]);
+        }
     }
 
     [Fact]
