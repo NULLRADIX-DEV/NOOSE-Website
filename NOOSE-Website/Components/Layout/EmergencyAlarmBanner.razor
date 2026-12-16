@@ -42,11 +42,9 @@
     // alarm ids this circuit has already seen a load for
     private readonly HashSet<string> _known = [];
     private bool _disposed;
-    // reload after load
-    private bool _loading;
-    private bool _pending;
-    // last load failed
-    private bool _stale;
+    private SerialLoad? _serial;
+
+    private SerialLoad Serial => _serial ??= new(LoadAndShowAsync);
 
     // the alarm's own page asks the same question
     private IEnumerable<EmergencyAlarmSummary> Shown
@@ -74,7 +72,7 @@
         Nav.LocationChanged += OnLocationChanged;
         try
         {
-            await LoadSerialisedAsync();
+            await Serial.RunAsync();
         }
         catch (Exception)
         {
@@ -91,47 +89,13 @@
         }
     }
 
-    // false: queued
-    private async Task<bool> LoadSerialisedAsync()
+    private async Task LoadAndShowAsync()
     {
-        if (_loading)
+        await LoadAsync();
+        if (!_disposed)
         {
-            _pending = true;
-            return false;
+            StateHasChanged();
         }
-        _loading = true;
-        try
-        {
-            do
-            {
-                _pending = false;
-                try
-                {
-                    await LoadAsync();
-                    _stale = false;
-                    if (!_disposed)
-                    {
-                        StateHasChanged();
-                    }
-                }
-                catch (Exception) when (_pending)
-                {
-                    // follow-up retries
-                    _stale = true;
-                }
-                catch (Exception)
-                {
-                    _stale = true;
-                    throw;
-                }
-            }
-            while (_pending && !_disposed);
-        }
-        finally
-        {
-            _loading = false;
-        }
-        return true;
     }
 
     private async Task RespondAsync(string alarmId, EmergencyAlarmAnswer answer)
@@ -143,12 +107,12 @@
         try
         {
             await AlarmService.RespondAsync(alarmId, answer, _user);
-            await LoadSerialisedAsync();
+            await Serial.RunAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
-            try { await LoadSerialisedAsync(); } catch { /* best effort */ }
+            try { await Serial.RunAsync(); } catch { /* best effort */ }
         }
         finally
         {
@@ -169,24 +133,23 @@
                     return;
                 }
                 // reload afterwards
-                if (_loading)
+                if (Serial.QueueFollowUp())
                 {
-                    _pending = true;
                     return;
                 }
                 var shown = _alarms.Select(a => a.Id).ToHashSet();
-                if (!_stale && !EmergencyAlarmRelevance.AffectsBanner(change, _user?.GetAgentId(), shown))
+                if (!Serial.Stale && !EmergencyAlarmRelevance.AffectsBanner(change, _user?.GetAgentId(), shown))
                 {
                     return;
                 }
                 // answered or not called: stays hidden
-                if (!_stale && _known.Contains(alarmId) && !shown.Contains(alarmId))
+                if (!Serial.Stale && _known.Contains(alarmId) && !shown.Contains(alarmId))
                 {
                     return;
                 }
                 try
                 {
-                    if (await LoadSerialisedAsync())
+                    if (await Serial.RunAsync())
                     {
                         _known.Add(alarmId);
                     }
@@ -218,6 +181,7 @@
     public void Dispose()
     {
         _disposed = true;
+        Serial.Stop();
         Broadcaster.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }
