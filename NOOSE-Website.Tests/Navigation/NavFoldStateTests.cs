@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using NOOSE_Website.Navigation;
 
 namespace NOOSE_Website.Tests.Navigation;
@@ -5,6 +7,9 @@ namespace NOOSE_Website.Tests.Navigation;
 /// <summary>A folding group stays rendered until its fold has settled.</summary>
 public sealed class NavFoldStateTests
 {
+    private static string ProjectDir([CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
+
     private static NavFoldState OpenWith(string group)
     {
         var state = new NavFoldState();
@@ -115,6 +120,32 @@ public sealed class NavFoldStateTests
         Assert.Equal(FoldPhase.Open, state.Phase("Berichte"));
         Assert.True(state.AnimatesIn("Berichte"));
         Assert.False(state.AnimatesIn("Akten"));
+    }
+
+    [Fact]
+    public void Played_ends_the_opening_fold_quietly()
+    {
+        var state = OpenWith("Akten");
+        state.Toggle("Berichte");
+        var version = state.Version;
+
+        state.Played("Berichte");
+
+        Assert.False(state.AnimatesIn("Berichte"));
+        Assert.Equal(FoldPhase.Open, state.Phase("Berichte"));
+        Assert.Equal(version, state.Version);
+    }
+
+    [Fact]
+    public void Menu_ends_the_opening_fold_after_it_played()
+    {
+        var menu = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Layout", "NavMenu.razor"));
+        var toggle = Regex.Match(menu, @"private async Task ToggleAsync\(string group\)\s*\{(?<body>.*?)\n    \}", RegexOptions.Singleline);
+
+        Assert.True(toggle.Success, "ToggleAsync fehlt");
+        Assert.Contains("_ = SettleAfterAsync(group);", toggle.Groups["body"].Value);
+        Assert.DoesNotContain("if (!open)", toggle.Groups["body"].Value);
+        Assert.Contains("_fold.Played(group);", menu);
     }
 
     [Fact]

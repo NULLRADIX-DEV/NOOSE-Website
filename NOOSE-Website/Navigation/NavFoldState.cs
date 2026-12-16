@@ -49,6 +49,9 @@ public sealed class NavFoldState
         }
     }
 
+    /// <summary>Ends the opening fold, so a remounted group shows at rest.</summary>
+    public void Played(string group) => _animateIn.Remove(group);
+
     /// <summary>Drops a closing group from the markup; false when nothing was closing.</summary>
     public bool Settle(string group)
     {

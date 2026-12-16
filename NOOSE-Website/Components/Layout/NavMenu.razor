@@ -583,10 +583,7 @@ else
         CancelSettle(group);
         _fold.Toggle(group);
         var open = IsOpen(group);
-        if (!open)
-        {
-            _ = SettleAfterAsync(group);
-        }
+        _ = SettleAfterAsync(group);
         if (!string.IsNullOrEmpty(_agentId))
         {
             await NavPrefs.SetGroupOpenAsync(_agentId, group, open);
@@ -603,6 +600,10 @@ else
             if (_fold.Settle(group))
             {
                 await InvokeAsync(StateHasChanged);
+            }
+            else
+            {
+                _fold.Played(group);
             }
         }
         catch (OperationCanceledException) { /* ignore */ }
