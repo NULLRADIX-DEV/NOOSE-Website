@@ -151,6 +151,16 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Single((await svc.GetAsync("A1")).Favorites);
     }
 
+    [Fact]
+    public void Writer_stripe_ignores_id_case()
+    {
+        var writerFor = typeof(NavPreferencesService).GetMethod("WriterFor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+
+        // the cache key is case-insensitive, so the lock must be too, or a reader and a writer could interleave
+        Assert.Same(writerFor.Invoke(null, ["Agent-1"]), writerFor.Invoke(null, ["agent-1"]));
+    }
+
     // ---------------------------------------------------------------- ToggleFavoriteAsync
 
     [Fact]

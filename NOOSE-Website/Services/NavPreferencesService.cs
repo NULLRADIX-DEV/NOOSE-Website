@@ -308,7 +308,7 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
 
     private static SemaphoreSlim WriterFor(string agentId)
-        => Writers[(int)((uint)StringComparer.Ordinal.GetHashCode(agentId) % Writers.Length)];
+        => Writers[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(agentId) % Writers.Length)];
 
     // read-modify-write of the JSON column; ExecuteUpdate bypasses the read-only barrier (pure UI prefs)
     private async Task MutateAsync(string agentId, Action<NavPreferences> mutate, CancellationToken cancellationToken, bool notify = true)

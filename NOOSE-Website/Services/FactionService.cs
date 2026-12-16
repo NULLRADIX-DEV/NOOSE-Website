@@ -584,8 +584,13 @@ public class FactionService(
     // the route service filters by route visibility only, so the faction must pass first
     public async Task<List<DrugRoute>> GetRoutesAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await VisibleFactions(db, scope).AnyAsync(f => f.Id == factionId, cancellationToken))
+        // closed before the route service opens its own context
+        bool visible;
+        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        {
+            visible = await VisibleFactions(db, scope).AnyAsync(f => f.Id == factionId, cancellationToken);
+        }
+        if (!visible)
         {
             return [];
         }
