@@ -30,6 +30,18 @@ public sealed class OberflaecheScriptScanTests
         => Regex.Replace(selector.Replace(":not([data-noose-text])", ""), @"\s+", "");
 
     [Fact]
+    public void Icon_base_replacement_changes_the_selector()
+    {
+        var script = Script();
+        var only = Regex.Match(script, @"var ICON_ONLY = '([^']*)';").Groups[1].Value;
+        var replace = Regex.Match(script, @"ICON_BASE = ICON_ONLY\.replace\('([^']*)'").Groups[1].Value;
+
+        Assert.NotEmpty(only);
+        Assert.NotEmpty(replace);
+        Assert.Contains(replace, only);
+    }
+
+    [Fact]
     public void No_computed_style_in_the_flush_path()
     {
         var script = Script();
