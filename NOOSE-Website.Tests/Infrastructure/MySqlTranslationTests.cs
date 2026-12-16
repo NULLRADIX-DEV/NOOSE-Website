@@ -1854,6 +1854,25 @@ public sealed class MySqlTranslationTests : IDisposable
         });
     }
 
+    [Fact]
+    public void Person_head_projection_translates()
+    {
+        var sql = PersonService.HeadProjection(_db.People.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("`Personen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Person_profile_split_query_translates()
+    {
+        var sql = PersonService.ProfileProjection(_db.People.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;
