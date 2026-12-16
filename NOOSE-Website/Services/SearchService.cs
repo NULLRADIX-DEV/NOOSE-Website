@@ -21,12 +21,12 @@ public class SearchService(
     IOptions<SearchOptions> options,
     ILogger<SearchService> logger,
     DbFanOutGate gate,
-    ITestLockService? testLocks = null,
-    FullSearchLimit? fullLimit = null) : ISearchService
+    FullSearchLimit fullLimit,
+    ITestLockService? testLocks = null) : ISearchService
 {
     private readonly SearchOptions _options = options.Value;
     private readonly DbFanOutGate _gate = gate;
-    private readonly FullSearchLimit _fullLimit = fullLimit ?? FullSearchLimit.Shared;
+    private readonly FullSearchLimit _fullLimit = fullLimit;
 
     // catalog order, not registration order: the facet bar, the result list and a saved facet read one sequence
     private readonly IReadOnlyList<ISearchProvider> _providers = providers

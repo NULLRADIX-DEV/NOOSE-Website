@@ -28,7 +28,7 @@ public class QuickSearchParallelTests
         IEnumerable<ISearchProvider> providers, int concurrency = 4, int budgetMs = 2_000, ITestLockService? locks = null)
         => new(providers, null!, new SearchTestHost.UnrestrictedPartnerPolicy(),
             Options.Create(new SearchOptions { MaxConcurrency = concurrency, QuickBudgetMs = budgetMs }),
-            NullLogger<SearchService>.Instance, DbFanOutGate.Unbounded, locks);
+            NullLogger<SearchService>.Instance, DbFanOutGate.Unbounded, new FullSearchLimit(int.MaxValue), locks);
 
     private static Func<SearchQuery, int, CancellationToken, Task<IReadOnlyList<QuickHit>>> Hits(
         string category, int delayMs, params string[] names)

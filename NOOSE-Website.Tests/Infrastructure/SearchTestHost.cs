@@ -39,7 +39,7 @@ public static class SearchTestHost
             ctx.Factory,
             partnerPolicy ?? new UnrestrictedPartnerPolicy(),
             Options.Create(settings),
-            NullLogger<SearchService>.Instance, DbFanOutGate.Unbounded);
+            NullLogger<SearchService>.Instance, DbFanOutGate.Unbounded, new FullSearchLimit(int.MaxValue));
     }
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>

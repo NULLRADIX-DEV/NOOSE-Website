@@ -178,6 +178,6 @@ public sealed class TestLockTests
         var plain = SearchTestHost.Providers(ctx);
         return new SearchService(plain, ctx.Factory, new SearchTestHost.UnrestrictedPartnerPolicy(),
             Options.Create(new SearchOptions { MaxConcurrency = 1 }), NullLogger<SearchService>.Instance,
-            DbFanOutGate.Unbounded, new TestLockService(ctx.Factory));
+            DbFanOutGate.Unbounded, new FullSearchLimit(int.MaxValue), new TestLockService(ctx.Factory));
     }
 }

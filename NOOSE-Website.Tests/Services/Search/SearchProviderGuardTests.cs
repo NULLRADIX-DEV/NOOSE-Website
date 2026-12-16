@@ -18,10 +18,11 @@ public class SearchProviderGuardTests
     private static ClaimsPrincipal Lead() => ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
 
     private static SearchService Svc(
-        IEnumerable<ISearchProvider> providers, ListLogger log, DbFanOutGate? gate = null, FullSearchLimit? limit = null)
+        IEnumerable<ISearchProvider> providers, ListLogger log, DbFanOutGate? gate = null, FullSearchLimit? limit = null,
+        int quickBudgetMs = 2_000)
         => new(providers, null!, new SearchTestHost.UnrestrictedPartnerPolicy(),
-            Options.Create(new SearchOptions { MaxConcurrency = 4, QuickBudgetMs = 2_000 }),
-            log, gate ?? DbFanOutGate.Unbounded, null, limit);
+            Options.Create(new SearchOptions { MaxConcurrency = 4, QuickBudgetMs = quickBudgetMs }),
+            log, gate ?? DbFanOutGate.Unbounded, limit ?? new FullSearchLimit(int.MaxValue));
 
     [Fact]
     public async Task Quick_provider_cancel_without_a_cancelled_budget_is_logged()
@@ -60,7 +61,7 @@ public class SearchProviderGuardTests
             }),
         };
 
-        await Svc(providers, log).QuickSearchAsync("anna", Lead(), 5, CancellationToken.None);
+        await Svc(providers, log, quickBudgetMs: 100).QuickSearchAsync("anna", Lead(), 5, CancellationToken.None);
         Assert.Empty(log.Lines);
     }
 
@@ -137,8 +138,11 @@ public class SearchProviderGuardTests
         public Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
             => search(query, cancellationToken);
 
-        public Task<IReadOnlyList<QuickHit>> QuickAsync(SearchQuery query, int max, CancellationToken cancellationToken = default)
-            => search(query, cancellationToken).ContinueWith(
-                t => (IReadOnlyList<QuickHit>)[], TaskScheduler.Default);
+        public async Task<IReadOnlyList<QuickHit>> QuickAsync(
+            SearchQuery query, int max, CancellationToken cancellationToken = default)
+        {
+            await search(query, cancellationToken);
+            return [];
+        }
     }
 }

@@ -425,6 +425,8 @@ builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DashboardCache>();
 builder.Services.AddSingleton(sp => new DbFanOutGate(
     DbFanOutGate.DefaultSlots, sp.GetRequiredService<ILogger<DbFanOutGate>>()));
+builder.Services.AddSingleton(sp => new FullSearchLimit(
+    FullSearchLimit.DefaultSlots, sp.GetRequiredService<ILogger<FullSearchLimit>>()));
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<DashboardLoader>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
