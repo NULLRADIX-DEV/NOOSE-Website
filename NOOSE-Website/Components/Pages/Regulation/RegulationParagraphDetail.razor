@@ -266,13 +266,15 @@ else
             return;
         }
         // only an open that ran wrote its row; without one the new version must open too
-        if (ran)
+        // a null head means hidden at open time: no row was written
+        var wrote = ran && opened.Head is not null;
+        if (wrote)
         {
             _opening.MarkOpened();
         }
         if (Version != version)
         {
-            await (ran ? LoadAsync() : FirstLoadAsync());
+            await (wrote ? LoadAsync() : FirstLoadAsync());
             return;
         }
         Apply(opened.Head);
@@ -314,9 +316,10 @@ else
             return;
         }
         _acknowledging = true;
+        var id = Id;
         try
         {
-            await RegulationService.AcknowledgeAsync(Id, _detail.ShownVersion, _user);
+            await RegulationService.AcknowledgeAsync(id, _detail.ShownVersion, _user);
             Snackbar.Add("Zur Kenntnis genommen.", Severity.Success);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
@@ -328,6 +331,10 @@ else
             _acknowledging = false;
         }
         // also after a refusal: a newer version may be what the refusal is about
+        if (Id != id)
+        {
+            return;
+        }
         await LoadAsync();
     }
 
@@ -341,10 +348,16 @@ else
         {
             return;
         }
+        var id = Id;
         try
         {
-            await RegulationService.RepealParagraphAsync(Id, reason, _user);
+            await RegulationService.RepealParagraphAsync(id, reason, _user);
             Snackbar.Add("Absatz aufgehoben.", Severity.Success);
+            // a reload for the old id would cancel the open of the paragraph the agent moved to
+            if (Id != id)
+            {
+                return;
+            }
             await LoadAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)

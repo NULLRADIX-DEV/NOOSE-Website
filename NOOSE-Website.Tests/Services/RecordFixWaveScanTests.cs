@@ -212,7 +212,7 @@ public sealed class RecordFixWaveScanTests
 
         Assert.Matches(@"else if \(_opening\.ShouldLoad\(\)\)\s*\{\s*await LoadAsync\(\);", parameters);
         Assert.True(first.IndexOf("_opening.StartOpen();", StringComparison.Ordinal) < first.IndexOf("OpenAsync(", StringComparison.Ordinal));
-        Assert.Matches(@"_opening\.Finished\(run\)\)\s*\{\s*return;\s*\}[^}]*\}\s*if \(Version != version\)\s*\{\s*await \(ran \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
+        Assert.Matches(@"_opening\.Finished\(run\)\)\s*\{\s*return;\s*\}[^}]*\}\s*if \(Version != version\)\s*\{\s*await \(wrote \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
         Assert.Contains("catch when (!run.IsCancellationRequested)", first, StringComparison.Ordinal);
         var load = Method(text, "private async Task LoadAsync()");
         Assert.Matches(@"_phases\.Begin\(\);\s*(//[^\n]*\s*)?_opening\.Supersede\(\);", load);
@@ -303,8 +303,40 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("_opening.NeedsOpen(", parameters, StringComparison.Ordinal);
         Assert.DoesNotContain("firstOfId = _loadedId != Id;", parameters, StringComparison.Ordinal);
         Assert.Matches(@"ran = true;\s*opened = await OpenService\.OpenAsync\(", first);
-        Assert.Matches(@"if \(ran\)\s*\{\s*_opening\.MarkOpened\(\);", first);
+        Assert.Matches(@"if \(wrote\)\s*\{\s*_opening\.MarkOpened\(\);", first);
         // a version change during the check must open (with its row), never load without one
-        Assert.Matches(@"if \(Version != version\)\s*\{\s*await \(ran \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
+        Assert.Matches(@"if \(Version != version\)\s*\{\s*await \(wrote \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
+    }
+
+    [Fact]
+    public void Regulation_marks_opened_only_when_a_row_was_written()
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
+        var first = Method(text, "private async Task FirstLoadAsync()");
+
+        // a null head means the paragraph was hidden at open time: no row, so no "opened"
+        Assert.Matches(@"var wrote = ran && opened\.Head is not null;\s*if \(wrote\)\s*\{\s*_opening\.MarkOpened\(\);", first);
+        Assert.Matches(@"await \(wrote \? LoadAsync\(\) : FirstLoadAsync\(\)\);", first);
+    }
+
+    [Theory]
+    [InlineData("private async Task AcknowledgeAsync()")]
+    [InlineData("private async Task RepealAsync()")]
+    public void Regulation_reload_after_a_write_never_follows_a_navigation(string signature)
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Regulation", "RegulationParagraphDetail.razor"));
+        var method = Method(text, signature);
+
+        // a reload for the old id would cancel the open of the paragraph the agent moved to
+        Assert.Matches(@"var id = Id;", method);
+        Assert.Matches(@"if \(Id != id\)\s*\{\s*return;\s*\}\s*await LoadAsync\(\);", method);
+    }
+
+    [Fact]
+    public void Person_score_refresh_with_closed_threat_panel_invalidates_the_threat_turn()
+    {
+        var refresh = Method(Page(PersonPage), "private async Task RefreshScoreAsync(string personId)");
+
+        Assert.Matches(@"_threatLoaded = false;\s*(//[^\n]*\s*)?_phases\.Invalidate\(""threat""\);", refresh);
     }
 }
