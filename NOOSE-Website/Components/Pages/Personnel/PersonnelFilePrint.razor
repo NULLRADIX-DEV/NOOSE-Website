@@ -259,6 +259,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // prerender loads and logs nothing; the circuit pass writes the one row
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         _realNames = RealNameScope.For(user);
         _isLeadership = user.IsLeadership();
