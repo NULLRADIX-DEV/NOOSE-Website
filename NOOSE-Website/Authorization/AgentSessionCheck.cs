@@ -14,7 +14,8 @@ public interface IAgentSessionCheck
 }
 
 /// <summary>Reads only status and security stamp of one agent row.</summary>
-public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, IOptions<IdentityOptions> options)
+public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, IOptions<IdentityOptions> options,
+    ILogger<AgentSessionCheck> logger)
     : IAgentSessionCheck
 {
     public async Task<bool> IsValidAsync(ClaimsPrincipal principal, CancellationToken cancellationToken = default)
@@ -48,6 +49,11 @@ public sealed class AgentSessionCheck(IDbContextFactory<AppDbContext> factory, I
         catch
         {
             /* best effort */
+            // open until next tick
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Sitzungsprüfung: Datenbank nicht erreichbar, Sitzung bleibt bis zur nächsten Prüfung bestehen.");
+            }
             return true;
         }
     }
