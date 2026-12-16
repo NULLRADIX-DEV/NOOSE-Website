@@ -1,5 +1,7 @@
+using System.Collections.Frozen;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
@@ -9,9 +11,17 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IPartnerVisibilityPolicyService" />
-public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFactory, IPartnerUnitService units)
+/// <remarks>The allowed types are kept per account and <see cref="PartnerReleaseGeneration"/>: every write to an input
+/// retires them, a share's end date or 30 seconds at the latest let them run out.</remarks>
+public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFactory, IPartnerUnitService units,
+    IMemoryCache cache, PartnerReleaseGeneration generation, TimeProvider? clock = null)
     : IPartnerVisibilityPolicyService
 {
+    /// <summary>Upper bound for one entry, whatever else happens.</summary>
+    public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     public async Task<IReadOnlySet<string>?> GetAllowedTypesAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
     {
         if (user.GetPartnerAgency() is not { } agency)
@@ -19,18 +29,52 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
             return null;
         }
         var meId = user.GetAgentId();
+        // nothing to key
+        if (meId is null)
+        {
+            return (await ComputeAsync(user, agency, meId, _clock.GetUtcNow(), cancellationToken)).Types;
+        }
+
+        // generation before load
+        var key = $"partner:allowed:{meId}:{generation.Value}";
+        var now = _clock.GetUtcNow();
+        if (cache.TryGetValue(key, out AllowedTypes? hit) && hit is not null && hit.Agency == agency && now < hit.ExpiresAt)
+        {
+            return hit.Types;
+        }
+        var computed = await ComputeAsync(user, agency, meId, now, cancellationToken);
+        var lifetime = computed.ExpiresAt - now;
+        if (lifetime > TimeSpan.Zero)
+        {
+            cache.Set(key, computed, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime });
+        }
+        return computed.Types;
+    }
+
+    /// <summary>One computed set; it runs out at the first end date among the shares it rests on, or after <see cref="Lifetime"/>.</summary>
+    private sealed record AllowedTypes(PartnerAgency Agency, IReadOnlySet<string> Types, DateTimeOffset ExpiresAt);
+
+    private async Task<AllowedTypes> ComputeAsync(ClaimsPrincipal user, PartnerAgency agency, string? meId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var at = now.UtcDateTime;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         // released types
-        var shared = await PartnerVisibility.ActiveShares(db)
+        var shared = await PartnerVisibility.ActiveShares(db, at)
             .Where(s => s.Agency == agency && (s.PartnerAgentId == null || s.PartnerAgentId == meId))
-            .Select(s => new { s.EntityType, Individual = s.PartnerAgentId != null })
+            .Select(s => new { s.EntityType, Individual = s.PartnerAgentId != null, s.ValidUntil })
             .Distinct()
             .ToListAsync(cancellationToken);
-        var unitShared = await PartnerVisibility.ActiveUnitShares(db, meId)
-            .Select(s => s.EntityType)
+        var unitShared = await PartnerVisibility.ActiveUnitShares(db, meId, at)
+            .Select(s => new { s.EntityType, s.ValidUntil })
             .Distinct()
             .ToListAsync(cancellationToken);
+        var expiresAt = shared.Select(s => s.ValidUntil).Concat(unitShared.Select(s => s.ValidUntil))
+            .OfType<DateTime>()
+            .Select(end => new DateTimeOffset(DateTime.SpecifyKind(end, DateTimeKind.Utc)))
+            .Append(now + Lifetime)
+            .Min();
         var ruled = await db.PartnerReleaseRules
             .Where(r => r.Agency == agency)
             .Select(r => r.EntityType)
@@ -39,7 +83,8 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
             .Where(r => db.Users.Any(u => u.Id == meId && u.PartnerUnitId == r.PartnerUnitId))
             .Select(r => r.EntityType)
             .ToListAsync(cancellationToken);
-        var released = new HashSet<string>(shared.Select(s => s.EntityType).Concat(unitShared).Concat(ruled).Concat(unitRuled))
+        var released = new HashSet<string>(shared.Select(s => s.EntityType).Concat(unitShared.Select(s => s.EntityType))
+            .Concat(ruled).Concat(unitRuled))
         {
             nameof(Document),
         };
@@ -51,7 +96,8 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         }
 
         // the unit from the account row, not the claim: a moved account must not keep its old unit's allowlist
-        var unit = await units.GetAsync(await UnitIdAsync(db, meId, cancellationToken), cancellationToken);
+        var unitRow = await UnitOf(db, meId).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        var unit = unitRow is null ? null : PartnerUnitService.ToView(unitRow);
         var entry = unit?.Visibility;
         // investigations: in the menu for whoever takes part in one or may open one
         var investigations = await db.Investigations.OnlyVisible(db, ViewerScope.From(user)).AnyAsync(cancellationToken)
@@ -69,7 +115,7 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
             {
                 all.Add(Navigation.NavCatalog.ParliamentTypeKey);
             }
-            return all;
+            return new AllowedTypes(agency, all.ToFrozenSet(), expiresAt);
         }
 
         var allowed = new HashSet<string>(entry.Types);
@@ -92,8 +138,12 @@ public class PartnerVisibilityPolicyService(IDbContextFactory<AppDbContext> dbFa
         {
             allowed.Add(Navigation.NavCatalog.ParliamentTypeKey);
         }
-        return allowed;
+        return new AllowedTypes(agency, allowed.ToFrozenSet(), expiresAt);
     }
+
+    /// <summary>The account's unit row, read with the other inputs rather than from the unit list cache, which may lag a generation.</summary>
+    public static IQueryable<PartnerUnit> UnitOf(AppDbContext db, string? meId)
+        => db.PartnerUnits.Where(pu => db.Users.Any(u => u.Id == meId && u.PartnerAgency != null && u.PartnerUnitId == pu.Id));
 
     public async Task<IReadOnlySet<string>?> GetVisibleTabsAsync(ClaimsPrincipal user, string typeKey, string recordId, CancellationToken cancellationToken = default)
     {

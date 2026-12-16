@@ -106,7 +106,8 @@ public sealed class GraphServiceTests
                 new NOOSE_Website.Models.Common.PartnerUnitVisibility { Types = { "Person", "Taskforce" } });
             db.SaveChanges();
         }
-        var policy = new PartnerVisibilityPolicyService(ctx.Factory, new PartnerUnitService(ctx.Factory, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())));
+        var policy = new PartnerVisibilityPolicyService(ctx.Factory, new PartnerUnitService(ctx.Factory, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())),
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), new PartnerReleaseGeneration());
 
         var result = await new GraphService(ctx.Factory, policy).GetGraphAsync(new GraphQuery(), Partner());
 

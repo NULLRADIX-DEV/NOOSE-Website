@@ -1818,6 +1818,34 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.Contains("NavPreferencesJson", sql, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Partner_allowed_types_inputs_translate()
+    {
+        var at = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var shared = PartnerVisibility.ActiveShares(_db, at)
+            .Where(s => s.Agency == PartnerAgency.LSPD && (s.PartnerAgentId == null || s.PartnerAgentId == "p1"))
+            .Select(s => new { s.EntityType, Individual = s.PartnerAgentId != null, s.ValidUntil })
+            .Distinct()
+            .ToQueryString();
+        var unitShared = PartnerVisibility.ActiveUnitShares(_db, "p1", at)
+            .Select(s => new { s.EntityType, s.ValidUntil })
+            .Distinct()
+            .ToQueryString();
+        var unit = PartnerVisibilityPolicyService.UnitOf(_db, "p1").AsNoTracking().Take(1).ToQueryString();
+
+        Assert.Contains("DISTINCT", shared, StringComparison.Ordinal);
+        Assert.Contains("DISTINCT", unitShared, StringComparison.Ordinal);
+        Assert.Contains("EXISTS", unit, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Running_test_attempts_translate()
+    {
+        var sql = TestLockService.Running(_db, "a1", new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)).ToQueryString();
+
+        Assert.Contains("JOIN", sql, StringComparison.Ordinal);
+    }
+
     private static int Occurrences(string text, string needle)
     {
         var count = 0;

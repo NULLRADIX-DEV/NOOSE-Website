@@ -23,16 +23,16 @@ public static class PartnerVisibility
         or nameof(Taskforce);
 
     /// <summary>Share rows that still grant access: no end date, or one in the future. Every read of a release goes through here.</summary>
-    public static IQueryable<PartnerShare> ActiveShares(AppDbContext db)
+    public static IQueryable<PartnerShare> ActiveShares(AppDbContext db, DateTime? at = null)
     {
-        var now = DateTime.UtcNow;
+        var now = at ?? DateTime.UtcNow;
         return db.PartnerShares.Where(s => s.ValidUntil == null || s.ValidUntil > now);
     }
 
     /// <summary>Active unit share rows reaching this account through its unit; the unit is read from the account row, never a claim.</summary>
-    public static IQueryable<PartnerUnitShare> ActiveUnitShares(AppDbContext db, string? partnerAgentId)
+    public static IQueryable<PartnerUnitShare> ActiveUnitShares(AppDbContext db, string? partnerAgentId, DateTime? at = null)
     {
-        var now = DateTime.UtcNow;
+        var now = at ?? DateTime.UtcNow;
         return db.PartnerUnitShares.Where(s => (s.ValidUntil == null || s.ValidUntil > now)
             && db.Users.Any(u => u.Id == partnerAgentId && u.PartnerUnitId == s.PartnerUnitId));
     }

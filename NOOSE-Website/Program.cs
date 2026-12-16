@@ -8,6 +8,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components;
@@ -119,6 +120,8 @@ builder.Services.AddSingleton<AuditSaveChangesInterceptor>();
 builder.Services.AddSingleton<WatchlistChangeInterceptor>();
 builder.Services.AddSingleton<SearchIndexInterceptor>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>();
+builder.Services.AddSingleton<PartnerReleaseGeneration>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.PartnerReleaseInterceptor>();
 
 // Singleton factory so created contexts don't hang off the circuit scope (avoids ObjectDisposedException on dialog/nav refresh)
 builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
@@ -130,7 +133,8 @@ builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                sp.GetRequiredService<WatchlistChangeInterceptor>(),
                sp.GetRequiredService<SearchIndexInterceptor>(), // last: rebuilds the search side-index from final state
-               sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>())
+               sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>(),
+               sp.GetRequiredService<NOOSE_Website.Infrastructure.PartnerReleaseInterceptor>())
            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
 builder.Services.AddHealthChecks()
@@ -542,6 +546,9 @@ builder.Services.AddHostedService<BewerbungTestExpiryWorker>();
 // internal tests: the same catalog, assigned to agents and graded by HRB/leadership
 builder.Services.AddScoped<IAgentTestService, AgentTestService>();
 builder.Services.AddScoped<ITestLockService, TestLockService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+// one per circuit
+builder.Services.AddScoped<TestLockState>();
 builder.Services.AddScoped<IAgentTestExpiryService, AgentTestExpiryService>();
 builder.Services.AddHostedService<AgentTestWorker>();
 builder.Services.AddScoped<IBewerbungTemplateService, BewerbungTemplateService>();
