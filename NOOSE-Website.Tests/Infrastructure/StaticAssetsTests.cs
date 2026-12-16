@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
+using NOOSE_Website.Services.Public;
+
 namespace NOOSE_Website.Tests.Infrastructure;
 
 /// <summary>Guards self-hosted Roboto and the small header logo.</summary>
@@ -91,6 +93,18 @@ public partial class StaticAssetsTests
         Assert.DoesNotContain("„Roboto“ von den Servern von Google", text);
         Assert.Contains("„Roboto“ von unserem eigenen Server", text);
         Assert.DoesNotContain("Google beim Laden der Schriftarten (Ziffer 8)", text);
+    }
+
+    [Fact]
+    public void Small_logo_is_a_public_asset() => Assert.True(PublicRoutes.IsPublic("/FibIcon-128.png"));
+
+    [Fact]
+    public void Roboto_notice_names_the_font_licence()
+    {
+        var notices = File.ReadAllText(Path.Combine(Web, "..", "THIRD-PARTY-NOTICES.md"));
+        var roboto = notices[notices.IndexOf("## Roboto", StringComparison.Ordinal)..];
+        Assert.Contains("SIL OPEN FONT LICENSE Version 1.1", roboto);
+        Assert.Contains("Copyright 2011 The Roboto Project Authors", roboto);
     }
 
     private static (int Width, int Height) PngSize(string path)
