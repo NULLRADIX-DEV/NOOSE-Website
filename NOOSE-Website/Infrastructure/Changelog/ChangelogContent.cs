@@ -1029,6 +1029,10 @@ public static class ChangelogContent
             Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
                 + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
                 + "schneller.", "Akten"),
+            Neu("3.2.01-bewegung", "Menü und Akten haben eine gleitende Markierung, Menügruppen klappen weich auf und "
+                + "zu, und neue Abschnitte blenden kurz ein.", "Bedienung"),
+            Besser("3.2.02-bilder-schneller", "Fotos in Listen laden als kleine Vorschau, und die Schrift kommt vom "
+                + "eigenen Server, die Seite baut sich dadurch schneller auf.", "Bedienung"),
         ]),
     ];
 }
