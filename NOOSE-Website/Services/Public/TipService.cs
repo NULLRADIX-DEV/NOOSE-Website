@@ -813,7 +813,7 @@ public class TipService(
             AuthorAgentId = actor.GetAgentId(),
         });
         await db.SaveChangesAsync(cancellationToken);
-        Report(row, TipMessageAudience.Intern);
+        Report(row, TipMessageAudience.Intern, noteOnly: true);
     }
 
     public async Task AskCitizenAsync(string id, string text, ClaimsPrincipal actor,
@@ -882,7 +882,7 @@ public class TipService(
         var row = await GetOrThrowAsync(db, message.HinweisId, cancellationToken);
         message.Text = body;
         await db.SaveChangesAsync(cancellationToken);
-        Report(row, message.Audience);
+        Report(row, message.Audience, noteOnly: message.Audience == TipMessageAudience.Intern);
     }
 
     public async Task ResolveAnonymityAsync(string id, string reason, ClaimsPrincipal actor,
@@ -1186,8 +1186,8 @@ public class TipService(
         => TipAnonymity.IsHidden(wantsAnonymity, resolvedAt);
 
     // both handles at once: the desk addresses a tip by row id, the citizen page only by case number
-    private void Report(Hinweis row, TipMessageAudience? audience = null)
-        => broadcaster.Report(row.Id, row.CaseNumber, audience);
+    private void Report(Hinweis row, TipMessageAudience? audience = null, bool noteOnly = false)
+        => broadcaster.Report(row.Id, row.CaseNumber, audience, noteOnly);
 
     private static string? Name(string? first, string? last)
     {

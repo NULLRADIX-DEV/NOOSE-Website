@@ -18,6 +18,15 @@ public sealed class TicketBroadcaster
     /// <summary>Fired with the affected ticket's row id, case number and the thread it concerns.</summary>
     public event Action<string, string, TicketMessageAudience?>? Modified;
 
-    public void Report(string ticketId, string caseNumber, TicketMessageAudience? audience = null)
-        => Modified?.Invoke(ticketId, caseNumber, audience);
+    /// <summary>Fired with the row id unless the event was an internal note, which no list column shows.</summary>
+    public event Action<string>? ListModified;
+
+    public void Report(string ticketId, string caseNumber, TicketMessageAudience? audience = null, bool noteOnly = false)
+    {
+        Modified?.Invoke(ticketId, caseNumber, audience);
+        if (!noteOnly)
+        {
+            ListModified?.Invoke(ticketId);
+        }
+    }
 }

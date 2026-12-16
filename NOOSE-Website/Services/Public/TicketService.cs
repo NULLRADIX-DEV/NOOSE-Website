@@ -916,7 +916,7 @@ public class TicketService(
 
         await NotifyInternalAsync(db, row, me, cancellationToken);
         await NotifyNamedAsync(row, named, cancellationToken);
-        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern);
+        broadcaster.Report(row.Id, row.CaseNumber, TicketMessageAudience.Intern, noteOnly: true);
     }
 
     /// <summary>Validates and stores a file arriving with a message; returns the three columns to write.</summary>
@@ -1151,7 +1151,8 @@ public class TicketService(
         var row = await GetOrThrowAsync(db, message.TicketId, cancellationToken);
         message.Text = body;
         await db.SaveChangesAsync(cancellationToken);
-        broadcaster.Report(row.Id, row.CaseNumber, message.Audience);
+        broadcaster.Report(row.Id, row.CaseNumber, message.Audience,
+            noteOnly: message.Audience == TicketMessageAudience.Intern);
     }
 
     /// <inheritdoc />

@@ -101,7 +101,6 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TipRow> _rows = Array.Empty<TipRow>();
-    private static readonly IReadOnlySet<string> NoIds = new HashSet<string>();
     private bool _disposed;
     private string? _search;
     private bool _onlyMine;
@@ -144,7 +143,7 @@ else
                 StateHasChanged();
             }
         }));
-        Broadcaster.Modified += OnModified;
+        Broadcaster.ListModified += OnListModified;
         await ReloadAsync();
     }
 
@@ -165,19 +164,13 @@ else
         }
     }
 
-    private void OnModified(string rowId, string caseNumber, TipMessageAudience? audience)
-    {
-        // thread state counts
-        if (LiveReloadRules.Affects(NoIds, rowId, true, audience))
-        {
-            _live?.Request();
-        }
-    }
+    // internal notes skipped
+    private void OnListModified(string rowId) => _live?.Request();
 
     public void Dispose()
     {
         _disposed = true;
-        Broadcaster.Modified -= OnModified;
+        Broadcaster.ListModified -= OnListModified;
         _live?.Dispose();
     }
 

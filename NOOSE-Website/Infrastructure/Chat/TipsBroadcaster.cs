@@ -19,6 +19,15 @@ public sealed class TipsBroadcaster
     /// <summary>Fired with the affected tip's row id, case number and the thread it concerns.</summary>
     public event Action<string, string, TipMessageAudience?>? Modified;
 
-    public void Report(string tipId, string caseNumber, TipMessageAudience? audience = null)
-        => Modified?.Invoke(tipId, caseNumber, audience);
+    /// <summary>Fired with the row id unless the event was an internal note, which no list column shows.</summary>
+    public event Action<string>? ListModified;
+
+    public void Report(string tipId, string caseNumber, TipMessageAudience? audience = null, bool noteOnly = false)
+    {
+        Modified?.Invoke(tipId, caseNumber, audience);
+        if (!noteOnly)
+        {
+            ListModified?.Invoke(tipId);
+        }
+    }
 }
