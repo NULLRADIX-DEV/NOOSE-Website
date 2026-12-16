@@ -119,7 +119,7 @@ public sealed class IsolatedPdfInspector(PdfInspectorCommand command, ILogger<Is
             }
             start.ArgumentList.Add(PdfInspectorProcess.Switch);
             start.ArgumentList.Add(path);
-            // 256 MB heap cap
+            // 256 MB cap
             start.Environment["DOTNET_GCHeapHardLimit"] = HeapLimit;
 
             using var process = Process.Start(start) ?? throw new GoogleExportException(Unreadable);

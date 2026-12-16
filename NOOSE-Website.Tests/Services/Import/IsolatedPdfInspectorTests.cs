@@ -26,6 +26,15 @@ public sealed class IsolatedPdfInspectorTests
     {
         Assert.Equal("0x10000000", IsolatedPdfInspector.HeapLimit);
         Assert.Equal(268435456L, Convert.ToInt64(IsolatedPdfInspector.HeapLimit, 16));
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NOOSE-Website", "Services", "Import", "PdfInspector.cs")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir.FullName, "NOOSE-Website", "Services", "Import", "PdfInspector.cs"));
+        Assert.Contains("start.Environment[\"DOTNET_GCHeapHardLimit\"] = HeapLimit;", source);
     }
 
     private static IsolatedPdfInspector Build()

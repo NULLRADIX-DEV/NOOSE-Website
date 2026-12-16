@@ -1,9 +1,7 @@
-using Microsoft.Extensions.Logging;
 using MySqlConnector;
 using NOOSE_Website.Data;
-using NSubstitute;
 
-namespace NOOSE_Website.Tests.Infrastructure;
+namespace NOOSE_Website.Tests.Infrastructure; // avoids Data shadowing
 
 public sealed class DatabaseConnectionResolverTests
 {
@@ -52,13 +50,10 @@ public sealed class DatabaseConnectionResolverTests
     }
 
     [Fact]
-    public void Does_not_log_or_expose_the_password()
+    public void Keeps_the_password_unchanged()
     {
-        var logger = Substitute.For<ILogger>();
-
         var result = DatabaseConnectionResolver.WithPoolDefaults(Plain);
 
         Assert.Equal("p4ss-w0rd", new MySqlConnectionStringBuilder(result).Password);
-        Assert.Empty(logger.ReceivedCalls());
     }
 }
