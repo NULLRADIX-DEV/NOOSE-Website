@@ -73,9 +73,65 @@ public sealed class ImageVariantServiceTests : IDisposable
         Assert.StartsWith(Path.Combine(_root, "fraktionen", "128"), first.Path);
         Assert.EndsWith("abc.png.webp", first.Path);
         using var decoded = SKBitmap.Decode(first.Path);
-        Assert.Equal(128, decoded.Width);
-        Assert.Equal(85, decoded.Height);
+        Assert.Equal(192, decoded.Width);
+        Assert.Equal(128, decoded.Height);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(first.Path)!, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData(3000, 2000, 128, 192, 128)]
+    [InlineData(2000, 3000, 128, 128, 192)]
+    [InlineData(2000, 400, 128, 640, 128)]
+    [InlineData(4000, 200, 128, 1024, 51)]
+    [InlineData(4000, 3000, 384, 512, 384)]
+    public void Fit_covers_the_width_with_the_short_side(int width, int height, int target, int fitWidth, int fitHeight)
+    {
+        Assert.Equal((fitWidth, fitHeight), ImageVariants.Fit(width, height, target));
+    }
+
+    [Theory]
+    [InlineData(100, 80, 128)]
+    [InlineData(500, 128, 128)]
+    [InlineData(0, 100, 128)]
+    public void Fit_refuses_what_would_not_shrink(int width, int height, int target)
+    {
+        Assert.Null(ImageVariants.Fit(width, height, target));
+    }
+
+    [Fact]
+    public async Task Panorama_keeps_a_sharp_short_side()
+    {
+        var original = new Opens(Image(2000, 400));
+
+        var variant = await Service().GetAsync("personen", "pano.png", original.Open, "image/png", 128);
+
+        Assert.NotNull(variant);
+        using var decoded = SKBitmap.Decode(variant.Path);
+        Assert.Equal(640, decoded.Width);
+        Assert.Equal(128, decoded.Height);
+    }
+
+    [Fact]
+    public async Task Large_jpeg_decodes_scaled_to_the_right_size()
+    {
+        var original = new Opens(Image(4000, 3000, SKEncodedImageFormat.Jpeg));
+
+        var variant = await Service().GetAsync("asservate", "big.jpg", original.Open, "image/jpeg", 128);
+
+        Assert.NotNull(variant);
+        using var decoded = SKBitmap.Decode(variant.Path);
+        Assert.Equal(171, decoded.Width);
+        Assert.Equal(128, decoded.Height);
+    }
+
+    [Fact]
+    public void Jpeg_codec_offers_a_scaled_decode()
+    {
+        using var codec = SKCodec.Create(new MemoryStream(Image(4000, 3000, SKEncodedImageFormat.Jpeg)));
+
+        var scaled = codec.GetScaledDimensions(171 / 4000f);
+
+        Assert.True(scaled.Width < 4000 && scaled.Width >= 171, $"scaled to {scaled}");
     }
 
     [Fact]
@@ -102,7 +158,7 @@ public sealed class ImageVariantServiceTests : IDisposable
         var files = Directory.GetFiles(Path.GetDirectoryName(results[0]!.Path)!);
         Assert.Single(files);
         using var decoded = SKBitmap.Decode(files[0]);
-        Assert.Equal(384, decoded.Width);
+        Assert.Equal(384, decoded.Height);
     }
 
     [Fact]

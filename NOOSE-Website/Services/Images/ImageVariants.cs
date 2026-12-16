@@ -17,6 +17,28 @@ public static class ImageVariants
     /// <summary>True for a width the service creates.</summary>
     public static bool IsSupported(int width) => width is Thumb or Medium;
 
+    /// <summary>Longest side as a multiple of the width, so panoramas stay bounded.</summary>
+    public const int MaxStretch = 8;
+
+    /// <summary>Preview size whose short side covers the width; null when it would not shrink.</summary>
+    public static (int Width, int Height)? Fit(int shownWidth, int shownHeight, int width)
+    {
+        if (shownWidth <= 0 || shownHeight <= 0 || width <= 0)
+        {
+            return null;
+        }
+
+        var scale = Math.Min(
+            width / (double)Math.Min(shownWidth, shownHeight),
+            MaxStretch * width / (double)Math.Max(shownWidth, shownHeight));
+        if (scale >= 1)
+        {
+            return null;
+        }
+
+        return (Math.Max(1, (int)Math.Round(shownWidth * scale)), Math.Max(1, (int)Math.Round(shownHeight * scale)));
+    }
+
     /// <summary>Appends the width to a serving route.</summary>
     public static string Url(string url, int width)
         => $"{url}{(url.Contains('?') ? '&' : '?')}w={width.ToString(CultureInfo.InvariantCulture)}";

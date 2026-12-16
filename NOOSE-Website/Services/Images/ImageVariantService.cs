@@ -162,15 +162,15 @@ public sealed class ImageVariantService : IImageVariantService
             or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
         var shownWidth = swapped ? info.Height : info.Width;
         var shownHeight = swapped ? info.Width : info.Height;
-        if (shownWidth <= width)
+        if (ImageVariants.Fit(shownWidth, shownHeight, width) is not { } fit)
         {
             return Refuse(target);
         }
 
-        var targetHeight = Math.Max(1, (int)Math.Round(shownHeight * (double)width / shownWidth));
-        var rawSize = swapped ? new SKSizeI(targetHeight, width) : new SKSizeI(width, targetHeight);
+        var rawSize = swapped ? new SKSizeI(fit.Height, fit.Width) : new SKSizeI(fit.Width, fit.Height);
+        var decodeSize = DecodeSize(codec, rawSize);
 
-        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(decodeSize.Width, decodeSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
         if (decoded is null)
         {
             _logger.LogWarning("Preview skipped, image not decodable: {File}", fileNameSaved);
@@ -196,6 +196,16 @@ public sealed class ImageVariantService : IImageVariantService
 
         Save(target, data);
         return new ImageVariant(target, "image/webp");
+    }
+
+    /// <summary>Smallest size the codec decodes natively that still covers the preview.</summary>
+    private static SKSizeI DecodeSize(SKCodec codec, SKSizeI rawSize)
+    {
+        var full = codec.Info.Size;
+        var scaled = codec.GetScaledDimensions(Math.Max(rawSize.Width / (float)full.Width, rawSize.Height / (float)full.Height));
+        return scaled.Width >= rawSize.Width && scaled.Height >= rawSize.Height && scaled.Width <= full.Width && scaled.Height <= full.Height
+            ? scaled
+            : full;
     }
 
     private ImageVariant? Refuse(string target)
