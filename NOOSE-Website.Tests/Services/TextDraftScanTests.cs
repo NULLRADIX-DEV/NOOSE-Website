@@ -1,3 +1,4 @@
+using NOOSE_Website.Infrastructure;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
@@ -271,22 +272,20 @@ public sealed class TextDraftScanTests
     }
 
     [Fact]
-    public void Each_draft_module_is_loaded_under_one_version()
+    public void Each_draft_module_is_loaded_from_one_address()
     {
-        // Two different ?v= load two copies of a module, and two copies of entwurf.js keep two field registries.
-        // An import without any ?v= is a third address, so it counts as a version of its own.
         var sources = RazorFiles().Select(f => f.Text)
             .Concat(Directory.EnumerateFiles(Path.Combine(WebRoot(), "js"), "*.js").Select(File.ReadAllText))
             .ToList();
 
         foreach (var module in new[] { "entwurf.js", "richtext.js" })
         {
-            var versions = sources
-                .SelectMany(s => Regex.Matches(s, Regex.Escape(module) + @"(?:\?v=(\d+))?[""']")
-                    .Select(m => m.Groups[1].Success ? m.Groups[1].Value : "(ohne)"))
-                .Distinct()
-                .ToList();
-            Assert.True(versions.Count == 1, $"{module}: {string.Join(", ", versions)}");
+            // one address only
+            Assert.DoesNotContain(sources, s => Regex.IsMatch(s, Regex.Escape(module) + @"\?"));
         }
+
+        Assert.Equal("./js/entwurf.js", ModuleImports.Entwurf);
+        Assert.Equal("./js/richtext.js", ModuleImports.RichText);
+        Assert.Contains(sources, s => s.Contains("} from './entwurf.js';", StringComparison.Ordinal));
     }
 }

@@ -43,7 +43,7 @@ function ladeVisNetwork() {
             document.head.appendChild(link);
         }
         const script = document.createElement('script');
-        script.src = 'lib/vis-network/vis-network.min.js';
+        script.src = window.nooseAsset('lib/vis-network/vis-network.min.js');
         script.onload = () => resolve();
         script.onerror = () => reject(new Error('vis-network konnte nicht geladen werden.'));
         document.head.appendChild(script);

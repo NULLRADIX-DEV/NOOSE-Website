@@ -14,7 +14,8 @@ public interface IPartnerShareExpiryService
 /// <inheritdoc cref="IPartnerShareExpiryService" />
 /// <remarks>No actor and no guard: nobody is acting. Not a security control either, because
 /// <see cref="PartnerVisibility.ActiveShares"/> filters by date, so a late worker leaks nothing.</remarks>
-public class PartnerShareExpiryService(IDbContextFactory<AppDbContext> dbFactory) : IPartnerShareExpiryService
+public class PartnerShareExpiryService(IDbContextFactory<AppDbContext> dbFactory, PartnerReleaseGeneration? partnerRelease = null)
+    : IPartnerShareExpiryService
 {
     /// <summary>Rows per pass; a backlog drains over the next ticks.</summary>
     private const int Batch = 200;
@@ -56,6 +57,8 @@ public class PartnerShareExpiryService(IDbContextFactory<AppDbContext> dbFactory
                 "freigegeben, " + PartnerShareExpiry.Until(share.ValidUntil), "abgelaufen"));
         }
         await db.SaveChangesAsync(cancellationToken);
+        // after the save
+        partnerRelease?.Bump();
         return due.Count + dueUnits.Count;
     }
 }

@@ -43,22 +43,9 @@ public class NavLabelService(IDbContextFactory<AppDbContext> dbFactory) : INavLa
         }
     }
 
-    // cheap PK lookup of the record's display name (soft-deleted filtered out by the global filter)
+    // compiled PK lookup
     private static async Task<string?> ResolveNameAsync(AppDbContext db, string typeKey, string id, CancellationToken cancellationToken)
-    {
-        return typeKey switch
-        {
-            "Person" => await db.People.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken),
-            "Faction" => await db.Factions.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken),
-            "PersonGroup" => await db.PersonGroups.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken),
-            "Party" => await db.Parties.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken),
-            "DrugRoute" => await db.DrugRoutes.Where(x => x.Id == id).Select(x => x.Designation).FirstOrDefaultAsync(cancellationToken),
-            "Operation" => await db.Operations.Where(x => x.Id == id).Select(x => x.Title).FirstOrDefaultAsync(cancellationToken),
-            "Case" => await db.Cases.Where(x => x.Id == id).Select(x => x.Title).FirstOrDefaultAsync(cancellationToken),
-            "Document" => await db.Documents.Where(x => x.Id == id).Select(x => x.Title).FirstOrDefaultAsync(cancellationToken),
-            "Law" => await db.Laws.Where(x => x.Id == id).Select(x => x.Title).FirstOrDefaultAsync(cancellationToken),
-            "Taskforce" => await db.Taskforces.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken),
-            _ => null,
-        };
-    }
+        => CompiledQueries.RecordName.TryGetValue(typeKey, out var lookup)
+            ? await lookup(db, id, cancellationToken)
+            : null;
 }

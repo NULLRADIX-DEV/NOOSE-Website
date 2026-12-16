@@ -410,7 +410,7 @@ else
             if (key != _highlighted)
             {
                 _highlighted = key;
-                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/textsearch.js?v=3");
+                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.TextSearch);
                 if (key is null)
                 {
                     await _module.InvokeVoidAsync("clearHighlight");
@@ -423,7 +423,7 @@ else
             if (!_load && _scrollTo is { } target)
             {
                 _scrollTo = null;
-                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/textsearch.js?v=3");
+                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.TextSearch);
                 // the rail mounts its sections over a couple of renders; wait for the paragraph briefly
                 for (var attempt = 0; attempt < 40; attempt++)
                 {

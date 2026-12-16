@@ -6,7 +6,7 @@ namespace NOOSE_Website.Data.Entities.Notifications;
 
 /// <summary>In-app notification for one recipient agent; uses a direct Href rather than a polymorphic target (targets are heterogeneous).</summary>
 [Table("Benachrichtigungen")]
-public class Notification : IAuditable, ISoftDelete
+public class Notification : ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

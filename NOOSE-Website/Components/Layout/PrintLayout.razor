@@ -1,5 +1,6 @@
 @* Minimal layout for print views: light theme, no navigation; the page itself is the document. *@
 @inherits LayoutComponentBase
+@using System.Collections.Frozen
 @inject NavigationManager Nav
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
@@ -10,11 +11,12 @@
 <MudSnackbarProvider />
 
 <div class="druck-seite">
-    @if (PartnerBlocked(Nav.ToBaseRelativePath(Nav.Uri)))
+    @{ var gate = GateFor(Nav.ToBaseRelativePath(Nav.Uri)); }
+    @if (gate == PartnerGate.Blocked)
     {
         <p>Kein Zugriff – dieser Bereich ist für Partnerbehörden nicht freigegeben.</p>
     }
-    else
+    else if (gate == PartnerGate.Open)
     {
         @Body
     }
@@ -24,24 +26,27 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
     private bool _isPartner;
-    private IReadOnlySet<string>? _allowedPartnerTypes;
-    private PartnerFeature _partnerFeatures;
+    // held until known
+    private bool _signInKnown;
+    private bool _rightsLoaded;
+    // closed until loaded
+    private IReadOnlySet<string>? _allowedPartnerTypes = FrozenSet<string>.Empty;
+    private PartnerFeature _partnerFeatures = PartnerFeature.None;
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthStateTask is not null)
+        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        _isPartner = user.IsPartner();
+        _signInKnown = true;
+        if (_isPartner)
         {
-            var user = (await AuthStateTask).User;
-            _isPartner = user.IsPartner();
-            if (_isPartner)
-            {
-                _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
-                _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
-            }
+            _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
+            _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
         }
+        _rightsLoaded = true;
     }
 
     // partner gate
-    private bool PartnerBlocked(string path)
-        => _isPartner && PartnerRoutes.IsBlocked(path, _partnerFeatures, _allowedPartnerTypes);
+    private PartnerGate GateFor(string path)
+        => PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null, _rightsLoaded, path, _partnerFeatures, _allowedPartnerTypes);
 }

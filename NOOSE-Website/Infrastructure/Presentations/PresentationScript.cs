@@ -8,7 +8,7 @@ namespace NOOSE_Website.Infrastructure.Presentations;
 public sealed class PresentationScript(IJSRuntime js) : IAsyncDisposable
 {
     /// <summary>Every page imports the module under this one URL, so the browser keeps a single instance of it.</summary>
-    public const string ModulePath = "./js/praesentation.js?v=3";
+    public const string ModulePath = ModuleImports.Praesentation;
 
     private Task<IJSObjectReference>? _module;
 

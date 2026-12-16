@@ -387,7 +387,7 @@ else
         _protectionTried = true;
         try
         {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/pruefung.js?v=2");
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Pruefung);
             if (_guarded)
             {
                 // forgets the element of the previous attempt, which is gone from the page

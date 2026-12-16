@@ -123,7 +123,7 @@ public sealed class AuditCoverageTests
             db.Tags.Add(new Tag { Id = "t1", Name = "Verdächtig" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.SetAsync(nameof(Person), "p1", new[] { "t1" }, Leader());
 

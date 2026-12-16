@@ -113,6 +113,8 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             // the router's test-lock gate wraps every page
             builder.Services.AddSingleton(Substitute.For<ITestLockService>());
             builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Chat.AgentTestBroadcaster>();
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddScoped<TestLockState>();
 
             _app = builder.Build();
             // the part of the Program.cs pipeline a 404 runs through

@@ -1,8 +1,6 @@
 // ECharts wrapper for the four statistics charts MudBlazor cannot draw (or cannot draw predictably):
 // a calendar heatmap, a treemap, the score race and the classification-flow sankey. Everything else on
 // /statistik is MudChart - this boundary is deliberate, so we do not maintain two full chart systems.
-// Bump the ?v= in EChartsCanvas.razor whenever this file changes; dynamic imports skip Blazor's
-// asset fingerprinting.
 
 let loadPromise = null;
 const instances = new Map();
@@ -12,7 +10,7 @@ function loadLib() {
     if (loadPromise) { return loadPromise; }
     loadPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'lib/echarts/echarts.min.js';
+        script.src = window.nooseAsset('lib/echarts/echarts.min.js');
         script.onload = () => resolve();
         script.onerror = () => reject(new Error('ECharts konnte nicht geladen werden.'));
         document.head.appendChild(script);

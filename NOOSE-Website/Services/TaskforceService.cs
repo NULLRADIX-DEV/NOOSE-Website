@@ -12,7 +12,8 @@ namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="ITaskforceService" />
 public class TaskforceService(
-    IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, INotificationService notifications)
+    IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, INotificationService notifications,
+    PartnerReleaseGeneration? partnerRelease = null)
     : ITaskforceService
 {
     private static string MentionScope(Taskforce t) => MentionNotify.Scope(t.Purpose, t.Remarks);
@@ -251,6 +252,8 @@ public class TaskforceService(
         {
             return;
         }
+        // archive feeds partners
+        partnerRelease?.Bump();
         // ExecuteUpdate bypasses the audit interceptor, so the row is written by hand
         var note = archived && !string.IsNullOrWhiteSpace(reason)
             ? ManualAudit.Change("Archivgrund", null, reason.Trim())

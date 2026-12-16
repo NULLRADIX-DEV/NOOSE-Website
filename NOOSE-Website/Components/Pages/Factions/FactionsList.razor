@@ -1,8 +1,10 @@
 @page "/fraktionen"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Navigation
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @inject IFactionService FactionService
+@inject PrefetchCache Prefetch
 @inject IThreatTrendService Trends
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -301,7 +303,10 @@
         return _loader.LoadAsync(async (ct, isNewest) =>
         {
             var user = (await AuthStateTask).User;
-            var page = await FactionService.GetPageAsync(query, ViewerScope.From(user), ct);
+            var scope = ViewerScope.From(user);
+            var page = await Prefetch.TakeOrLoadAsync(
+                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Factions, query), scope,
+                c => FactionService.GetPageAsync(query, scope, c), ct);
             // scored ids only
             var trends = await Trends.GetSparklinesAsync(nameof(Faction),
                 page.Items.Where(f => f.ThreatScore is not null).Select(f => f.Id).ToList(), cancellationToken: ct);

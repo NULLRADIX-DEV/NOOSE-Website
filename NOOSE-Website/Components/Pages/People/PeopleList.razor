@@ -1,6 +1,8 @@
 @page "/personen"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Navigation
 @inject IPersonService PersonService
+@inject PrefetchCache Prefetch
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @inject IThreatTrendService Trends
@@ -300,7 +302,10 @@
         return _loader.LoadAsync(async (ct, isNewest) =>
         {
             var user = (await AuthStateTask).User;
-            var page = await PersonService.GetPageAsync(query, ViewerScope.From(user), ct);
+            var scope = ViewerScope.From(user);
+            var page = await Prefetch.TakeOrLoadAsync(
+                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, query), scope,
+                c => PersonService.GetPageAsync(query, scope, c), ct);
             // page ids only
             var trends = await Trends.GetSparklinesAsync(nameof(Person), page.Items.Select(p => p.Id).ToList(), cancellationToken: ct);
             if (isNewest())

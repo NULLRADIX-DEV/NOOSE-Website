@@ -18,7 +18,7 @@ public sealed class PartnerVisibilityPolicyServiceTests : IDisposable
 
     // Fresh cache per service instance keeps the 10s cache isolated per test.
     private PartnerVisibilityPolicyService NewService()
-        => new(_ctx.Factory, Units());
+        => new(_ctx.Factory, Units(), new MemoryCache(new MemoryCacheOptions()), new PartnerReleaseGeneration());
 
     private PartnerUnitService Units() => new(_ctx.Factory, new MemoryCache(new MemoryCacheOptions()));
 

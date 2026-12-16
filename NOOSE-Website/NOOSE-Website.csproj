@@ -33,6 +33,9 @@
     <WriteLinesToFile File="$(BuildNumberFile)" Lines="$(_NextBuildNumber)" Overwrite="true" />
   </Target>
   <ItemGroup>
+    <InternalsVisibleTo Include="NOOSE-Website.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Content Remove="appsettings.json" />
   </ItemGroup>
   <ItemGroup>

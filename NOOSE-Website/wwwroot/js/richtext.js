@@ -2,7 +2,7 @@
 import {
     ladeEntwurfsDb, entwurfSchreiben, entwurfLesen, entwurfLoeschen, entwurfAufraeumen, istAbgelaufen,
     vormerken, abmelden, ENTWURF_VERZOEGERUNG,
-} from './entwurf.js?v=1';
+} from './entwurf.js';
 
 let quillLadenPromise = null;
 let tabellenModulPromise = null; // table handler
@@ -682,7 +682,7 @@ function ladeQuill() {
             document.head.appendChild(link);
         }
         const script = document.createElement('script');
-        script.src = 'lib/quill/quill.min.js';
+        script.src = window.nooseAsset('lib/quill/quill.min.js');
         script.onload = () => resolve();
         script.onerror = () => reject(new Error('Quill konnte nicht geladen werden.'));
         document.head.appendChild(script);

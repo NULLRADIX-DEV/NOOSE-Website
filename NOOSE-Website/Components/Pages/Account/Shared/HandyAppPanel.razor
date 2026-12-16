@@ -49,7 +49,7 @@ else
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/handy.js?v=1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Handy);
             _self = DotNetObjectReference.Create(this);
             _state = await _module.InvokeAsync<HandyState>("init", _host, _self);
             StateHasChanged();

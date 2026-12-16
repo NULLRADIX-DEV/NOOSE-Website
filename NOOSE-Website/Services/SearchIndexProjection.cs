@@ -26,7 +26,7 @@ public static class SearchIndexProjection
 {
     /// <summary>Index contribution for an entity, or null when the type is not search-indexed.</summary>
     /// <remarks>
-    /// Called for every tracked entry of every <c>SaveChangesAsync</c> in the app, so what goes in here is names
+    /// Called on every save for each added, removed or changed record of an indexed type, so what goes in here is names
     /// and identifiers only — never a longtext body. Stemming a document would write thousands of rows inside the
     /// user's transaction, which is why <c>SideIndexed</c> and <c>Heavy</c> are mutually exclusive in the catalog.
     /// </remarks>
@@ -55,8 +55,7 @@ public static class SearchIndexProjection
         Job j => Build(nameof(Job), j.Id, j.Id,
             new[] { j.Title }, new[] { j.Title, j.Description, j.CaseNumber }),
         // codename only: the real name is leadership-exclusive and this table carries no visibility gate.
-        // Note the cost — Identity writes the user row on every login, so this re-tokenises inside that transaction.
-        // It is two short fields; do not grow it.
+        // keep it small
         Agent a => Build(nameof(Agent), a.Id, a.Id,
             new[] { a.Codename }, new[] { a.Codename, a.BadgeNumber }),
         // the paragraph is misremembered, not misspelled — the title is what needs the phonetic pass
@@ -78,6 +77,44 @@ public static class SearchIndexProjection
         // an exact case number is already found by the LIKE recall.
         _ => null,
     };
+
+    private static readonly Dictionary<Type, IReadOnlySet<string>> Fields = new()
+    {
+        [typeof(Person)] = Set(nameof(Person.Name), nameof(Person.Description), nameof(Person.WantedReason), nameof(Person.CaseNumber)),
+        [typeof(PersonAlias)] = Set(nameof(PersonAlias.PersonId), nameof(PersonAlias.AliasName)),
+        [typeof(Faction)] = Set(nameof(Faction.Name), nameof(Faction.Kind), nameof(Faction.Radio), nameof(Faction.Darkchat),
+            nameof(Faction.IssuingTimes), nameof(Faction.Estate), nameof(Faction.Targets), nameof(Faction.Description), nameof(Faction.CaseNumber)),
+        [typeof(PersonGroup)] = Set(nameof(PersonGroup.Name), nameof(PersonGroup.Description), nameof(PersonGroup.Targets), nameof(PersonGroup.CaseNumber)),
+        [typeof(Party)] = Set(nameof(Party.Name), nameof(Party.Description), nameof(Party.Targets), nameof(Party.Remarks), nameof(Party.CaseNumber)),
+        [typeof(DrugRoute)] = Set(nameof(DrugRoute.Designation), nameof(DrugRoute.Substance), nameof(DrugRoute.Description),
+            nameof(DrugRoute.Findings), nameof(DrugRoute.Remarks), nameof(DrugRoute.CaseNumber)),
+        [typeof(Operation)] = Set(nameof(Operation.Title), nameof(Operation.Type), nameof(Operation.Location), nameof(Operation.Expiry),
+            nameof(Operation.Result), nameof(Operation.Remarks), nameof(Operation.CaseNumber)),
+        [typeof(Taskforce)] = Set(nameof(Taskforce.Name), nameof(Taskforce.Purpose), nameof(Taskforce.Remarks), nameof(Taskforce.CaseNumber)),
+        [typeof(Case)] = Set(nameof(Case.Title), nameof(Case.Type), nameof(Case.Description), nameof(Case.Summary),
+            nameof(Case.ClosingNote), nameof(Case.CaseNumber)),
+        [typeof(Job)] = Set(nameof(Job.Title), nameof(Job.Description), nameof(Job.CaseNumber)),
+        [typeof(Agent)] = Set(nameof(Agent.Codename), nameof(Agent.BadgeNumber)),
+        [typeof(Law)] = Set(nameof(Law.Paragraph), nameof(Law.Title), nameof(Law.LawBook)),
+        [typeof(EvidenceItem)] = Set(nameof(EvidenceItem.Name), nameof(EvidenceItem.Category)),
+        [typeof(HandbookArticle)] = Set(nameof(HandbookArticle.Title), nameof(HandbookArticle.Summary), nameof(HandbookArticle.Slug)),
+        [typeof(GlossaryTerm)] = Set(nameof(GlossaryTerm.Term), nameof(GlossaryTerm.Synonyms), nameof(GlossaryTerm.ShortDefinition)),
+    };
+
+    /// <summary>Property names that feed <see cref="For"/> (never visibility), or null when the type is not indexed.</summary>
+    public static IReadOnlySet<string>? IndexedFields(Type entityType)
+    {
+        for (var type = entityType; type is not null; type = type.BaseType)
+        {
+            if (Fields.TryGetValue(type, out var fields))
+            {
+                return fields;
+            }
+        }
+        return null;
+    }
+
+    private static IReadOnlySet<string> Set(params string[] names) => new HashSet<string>(names, StringComparer.Ordinal);
 
     private static SearchIndexRow Build(string type, string id, string sourceId, string?[] names, string?[] texts)
         => new(type, id, sourceId, SearchTokenizer.PhoneticKeys(names), SearchTokenizer.Stems(texts));

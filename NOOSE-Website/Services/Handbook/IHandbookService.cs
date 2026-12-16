@@ -26,6 +26,9 @@ public interface IHandbookService
     /// <summary>Every term including withdrawn ones; for the editor, which is the only way back from hiding.</summary>
     Task<List<GlossaryTermView>> GetAllTermsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Changes with every handbook write; keys anything derived from the glossary.</summary>
+    long GlossaryGeneration { get; }
+
     /// <summary>The glossary prepared for matching, cached: every rich-text block on a page asks for it.</summary>
     Task<GlossaryMatcher> GetGlossaryMatcherAsync(CancellationToken cancellationToken = default);
 

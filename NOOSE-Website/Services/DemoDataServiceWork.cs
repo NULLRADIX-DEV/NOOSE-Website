@@ -459,7 +459,7 @@ public partial class DemoDataService
 
     /// <summary>Seed inbox entries for the demo agent.</summary>
     private static async Task<int> SeedNotificationsAsync(
-        AppDbContext db, Dictionary<string, Person> people, DemoRecords records, List<Restamp> restamps, CancellationToken ct)
+        AppDbContext db, Dictionary<string, Person> people, DemoRecords records, CancellationToken ct)
     {
         var job = await db.Jobs.Where(j => j.Title == JobBriefing).Select(j => j.Id).FirstOrDefaultAsync(ct)
             ?? db.Jobs.Local.FirstOrDefault(j => j.Title == JobBriefing)?.Id;
@@ -497,9 +497,9 @@ public partial class DemoDataService
                 Title = title,
                 Href = href,
                 ReadAt = read ? at.AddHours(1) : null,
+                CreatedAt = at,
             };
             db.Notifications.Add(notification);
-            restamps.Add(new Restamp(typeof(Notification), notification.Id, at, DemoIdentity.AgentId));
             added++;
         }
         return added;

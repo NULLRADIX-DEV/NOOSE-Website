@@ -1,7 +1,9 @@
 @page "/operationen"
 @inject IOperationService OperationService
+@inject PrefetchCache Prefetch
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Navigation
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
@@ -318,7 +320,10 @@
         return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            return await OperationService.GetPageAsync(query, ViewerScope.From(user), ct);
+            var scope = ViewerScope.From(user);
+            return await Prefetch.TakeOrLoadAsync(
+                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Operations, query), scope,
+                c => OperationService.GetPageAsync(query, scope, c), ct);
         }, query.Request.Sorts, ct);
     }
 

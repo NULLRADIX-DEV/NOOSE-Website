@@ -1,8 +1,10 @@
 @page "/parteien"
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Navigation
 @using NOOSE_Website.Models.Lists
 @using NOOSE_Website.Services.Lists
 @inject IPartyService PartyService
+@inject PrefetchCache Prefetch
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -201,7 +203,10 @@
         return _loader.LoadAsync(async ct =>
         {
             var user = (await AuthStateTask).User;
-            return await PartyService.GetPageAsync(query, ViewerScope.From(user), ct);
+            var scope = ViewerScope.From(user);
+            return await Prefetch.TakeOrLoadAsync(
+                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Parties, query), scope,
+                c => PartyService.GetPageAsync(query, scope, c), ct);
         }, query.Request.Sorts, ct);
     }
 

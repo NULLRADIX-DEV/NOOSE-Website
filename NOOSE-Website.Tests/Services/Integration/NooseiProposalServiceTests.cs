@@ -38,7 +38,7 @@ public sealed class NooseiProposalServiceTests
         var notifications = Substitute.For<INotificationService>();
         return new NooseiProposalExecutor(ctx.Factory,
             new FollowupService(ctx.Factory, notifications),
-            tags ?? new TagService(ctx.Factory),
+            tags ?? new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()),
             watchlist ?? new WatchlistService(ctx.Factory),
             new LinkService(ctx.Factory, Substitute.For<IThreatScoreService>()),
             new JobService(ctx.Factory, caseNo, notifications),

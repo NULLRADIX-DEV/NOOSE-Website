@@ -9,10 +9,10 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Infrastructure.Audit;
 
-/// <summary>Stamps auditable entities, converts hard-deletes to soft-deletes, and writes audit logs (two-phase).</summary>
+/// <summary>Stamps auditable entities, converts hard-deletes to soft-deletes, and writes audit logs in the same save.</summary>
 public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService) : SaveChangesInterceptor
 {
-    private readonly ConditionalWeakTable<DbContext, List<PendingAudit>> _pending = new();
+    private readonly ConditionalWeakTable<DbContext, PerSave> _pending = new();
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -20,7 +20,7 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
         if (eventData.Context is not null)
         {
             var user = await currentUserService.GetAsync();
-            _pending.AddOrUpdate(eventData.Context, StampAndCollect(eventData.Context, user));
+            Collect(eventData.Context, user);
         }
 
         return await base.SavingChangesAsync(eventData, result, cancellationToken);
@@ -32,7 +32,7 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
         if (eventData.Context is not null)
         {
             var user = currentUserService.Get();
-            _pending.AddOrUpdate(eventData.Context, StampAndCollect(eventData.Context, user));
+            Collect(eventData.Context, user);
         }
 
         return base.SavingChanges(eventData, result);
@@ -49,6 +49,47 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
     {
         WritePending(eventData.Context);
         return base.SavedChanges(eventData, result);
+    }
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+    {
+        Discard(eventData.Context);
+        base.SaveChangesFailed(eventData);
+    }
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Discard(eventData.Context);
+        return base.SaveChangesFailedAsync(eventData, cancellationToken);
+    }
+
+    /// <summary>Drops what an earlier attempt left on the context: its tracked audit rows and its deferred entries.</summary>
+    private void Discard(DbContext? context)
+    {
+        if (context is null || !_pending.TryGetValue(context, out var state))
+        {
+            return;
+        }
+        _pending.Remove(context);
+        foreach (var row in state.Rows)
+        {
+            var entry = context.Entry(row);
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+    }
+
+    private void Collect(DbContext context, CurrentUserInfo user)
+    {
+        Discard(context);
+        var state = StampAndCollect(context, user);
+        context.Set<AuditLog>().AddRange(state.Rows);
+        if (state.Rows.Count > 0 || state.Deferred.Count > 0)
+        {
+            _pending.AddOrUpdate(context, state);
+        }
     }
 
     private async Task WritePendingAsync(DbContext? context, CancellationToken cancellationToken)
@@ -71,7 +112,7 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
         ctx.SaveChanges();
     }
 
-    /// <summary>Takes pending audit entries for a context exactly once; re-entrant saves return an empty list.</summary>
+    /// <summary>Takes deferred audit entries for a context exactly once; re-entrant saves return an empty list.</summary>
     private bool TryTakePending(DbContext? context, out DbContext ctx, out List<AuditLog> logs)
     {
         ctx = context!;
@@ -81,21 +122,21 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
             return false;
         }
         _pending.Remove(context);
-        if (pending.Count == 0)
+        if (pending.Deferred.Count == 0)
         {
             return false;
         }
-        logs = pending.Select(p => p.ToAuditLog()).ToList();
+        logs = pending.Deferred.Select(p => p.ToAuditLog()).ToList();
         return true;
     }
 
-    private static List<PendingAudit> StampAndCollect(DbContext context, CurrentUserInfo user)
+    private static PerSave StampAndCollect(DbContext context, CurrentUserInfo user)
     {
         context.ChangeTracker.DetectChanges();
         var now = DateTime.UtcNow;
-        var pending = new List<PendingAudit>();
+        var state = new PerSave();
 
-        foreach (var entry in context.ChangeTracker.Entries())
+        foreach (var entry in context.ChangeTracker.Entries().ToList())
         {
             if (entry.Entity is AuditLog or AccessLog)
             {
@@ -148,16 +189,34 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 _ => (AuditAction?)null,
             };
 
-            if (action is not null)
+            if (action is null)
             {
-                pending.Add(new PendingAudit(entry, action.Value, now, user));
+                continue;
+            }
+
+            var audit = new PendingAudit(entry, action.Value, now, user);
+            if (audit.KeyIsFinal)
+            {
+                state.Rows.Add(audit.ToAuditLog());
+            }
+            else
+            {
+                state.Deferred.Add(audit);
             }
         }
 
-        return pending;
+        return state;
     }
 
-    /// <summary>Captures changed fields before save; resolves the final primary key after save.</summary>
+    /// <summary>Audit rows added to one save, plus the entries whose key exists only after it.</summary>
+    private sealed class PerSave
+    {
+        public List<AuditLog> Rows { get; } = [];
+
+        public List<PendingAudit> Deferred { get; } = [];
+    }
+
+    /// <summary>Captures changed fields before save; reads the primary key when the row is built.</summary>
     private sealed class PendingAudit
     {
         private readonly EntityEntry _entry;
@@ -187,6 +246,9 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 }
             }
         }
+
+        /// <summary>False while the database still has to assign part of the primary key.</summary>
+        public bool KeyIsFinal => !_entry.Properties.Any(p => p.Metadata.IsPrimaryKey() && p.IsTemporary);
 
         public AuditLog ToAuditLog() => new()
         {
