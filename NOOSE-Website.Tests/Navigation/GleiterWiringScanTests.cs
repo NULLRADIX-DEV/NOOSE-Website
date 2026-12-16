@@ -40,6 +40,37 @@ public sealed class GleiterWiringScanTests
     }
 
     [Fact]
+    public void Glide_writes_the_end_state_on_a_later_frame_without_a_forced_reflow()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "gleiter.js"));
+        var glide = Regex.Match(script, @"function glide\(from, to\) \{(?<body>.*?)\n        \}", RegexOptions.Singleline);
+
+        Assert.True(glide.Success, "glide() fehlt");
+        var body = glide.Groups["body"].Value;
+        var start = body.IndexOf("pill.style.transform = 'translate(' + from.x", StringComparison.Ordinal);
+        var frame = body.IndexOf("requestAnimationFrame", StringComparison.Ordinal);
+        var end = body.IndexOf("pill.style.transform = state.end;", StringComparison.Ordinal);
+
+        Assert.True(start >= 0 && frame > start && end > frame, "Endzustand wird nicht nach dem Startzustand im Folgebild geschrieben");
+        Assert.Equal(2, Regex.Matches(body, "requestAnimationFrame").Count);
+        Assert.DoesNotContain("offsetWidth", body);
+        Assert.DoesNotContain("getBoundingClientRect", body.Substring(start));
+        Assert.Contains("window.setTimeout(finish, FALLBACK_MS)", body);
+    }
+
+    [Fact]
+    public void Finish_keeps_the_last_known_position_without_an_active_element()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "gleiter.js"));
+        var finish = Regex.Match(script, @"function finish\(\) \{(?<body>.*?)\n        \}", RegexOptions.Singleline);
+
+        Assert.True(finish.Success, "finish() fehlt");
+        Assert.DoesNotContain("state.last = null", finish.Groups["body"].Value);
+        Assert.DoesNotContain(": null;\n            state.last", finish.Groups["body"].Value);
+        Assert.Contains("if (current && position) { state.last = { el: current, pos: position }; }", finish.Groups["body"].Value);
+    }
+
+    [Fact]
     public void Every_attach_has_a_pill_and_a_stable_id()
     {
         var attaches = 0;

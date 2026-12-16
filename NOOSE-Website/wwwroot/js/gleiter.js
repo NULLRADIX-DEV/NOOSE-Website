@@ -31,6 +31,7 @@
         state.resizes.disconnect();
         state.pill.removeEventListener('transitionend', state.onEnd);
         window.clearTimeout(state.timer);
+        state.cancelStart();
         state.container.classList.remove('gleitet', 'gleiter-ende');
     }
 
@@ -48,7 +49,8 @@
 
         var state = {
             container: container, kind: kind, pill: pill,
-            last: null, gliding: false, timer: 0, mutations: null, resizes: null, onEnd: null
+            last: null, gliding: false, timer: 0, frame: 0, mutations: null, resizes: null, onEnd: null, end: '',
+            cancelStart: function () { window.cancelAnimationFrame(state.frame); state.frame = 0; }
         };
 
         function find() { return container.querySelector(selector); }
@@ -63,6 +65,7 @@
             if (!state.gliding) { return; }
             state.gliding = false;
             window.clearTimeout(state.timer);
+            if (state.frame) { state.cancelStart(); pill.style.transition = ''; pill.style.transform = state.end; }
             container.classList.remove('gleitet');
             container.classList.add('gleiter-ende');
             requestAnimationFrame(function () {
@@ -70,11 +73,12 @@
             });
             var current = find();
             var position = current ? measure(current) : null;
-            state.last = current && position ? { el: current, pos: position } : null;
+            if (current && position) { state.last = { el: current, pos: position }; }
         }
 
         function glide(from, to) {
             window.clearTimeout(state.timer);
+            state.cancelStart();
             state.gliding = true;
             container.classList.remove('gleiter-ende');
             container.classList.add('gleitet');
@@ -82,9 +86,14 @@
             pill.style.width = to.w + 'px';
             pill.style.height = to.h + 'px';
             pill.style.transform = 'translate(' + from.x + 'px, ' + from.y + 'px)';
-            void pill.offsetWidth;
-            pill.style.transition = '';
-            pill.style.transform = 'translate(' + to.x + 'px, ' + to.y + 'px)';
+            state.end = 'translate(' + to.x + 'px, ' + to.y + 'px)';
+            state.frame = requestAnimationFrame(function () {
+                state.frame = requestAnimationFrame(function () {
+                    state.frame = 0;
+                    pill.style.transition = '';
+                    pill.style.transform = state.end;
+                });
+            });
             state.timer = window.setTimeout(finish, FALLBACK_MS);
         }
 
