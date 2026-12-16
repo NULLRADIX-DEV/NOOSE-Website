@@ -1982,7 +1982,7 @@ div.vis-tooltip {
     }
 }
 
-/* icon-only buttons, label as tooltip; filled, counts, save keep text */
+/* icon-only buttons, label as tooltip; filled, counts, save, lone keep text */
 body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *) {
     min-width: 0;
     padding-left: 6px;
