@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
 using NOOSE_Website.Components.Layout;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Services;
@@ -12,7 +13,7 @@ namespace NOOSE_Website.Tests.Components;
 public sealed class PersistentStateScanTests
 {
     private static readonly Regex PersistentSnapshot = new(
-        @"\[PersistentState\]\s*public\s+LayoutSnapshot\?\s+\w+\s*\{\s*get;\s*set;\s*\}", RegexOptions.Compiled);
+        @"\[PersistentState(\([^)]*\))?\]\s*public\s+LayoutSnapshot\?\s+\w+\s*\{\s*get;\s*set;\s*\}", RegexOptions.Compiled);
 
     private static string SourceRoot([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
@@ -38,6 +39,31 @@ public sealed class PersistentStateScanTests
             Assert.True(text.Contains("TryJoin(", StringComparison.Ordinal),
                 $"{child} übernimmt den geladenen Zustand des Layouts nicht.");
         }
+    }
+
+    [Fact]
+    public void Layout_snapshot_skips_the_paused_circuit_copy()
+    {
+        var attribute = typeof(MainLayout).GetProperty(nameof(MainLayout.Snapshot))!.GetCustomAttribute<PersistentStateAttribute>();
+
+        Assert.NotNull(attribute);
+        Assert.True(attribute.RestoreBehavior.HasFlag(RestoreBehavior.SkipLastSnapshot),
+            "MainLayout übernimmt beim Fortsetzen eines Circuits einen alten Snapshot.");
+    }
+
+    [Fact]
+    public void Layout_adopts_the_snapshot_in_the_interactive_branch()
+        => Assert.Matches(
+            new Regex(@"if \(RendererInfo\.IsInteractive\)\s*\{\s*state = await Loader\.AdoptAsync\(Snapshot,"),
+            Source("Components/Layout/MainLayout.razor"));
+
+    [Fact]
+    public void Layout_stale_check_waits_for_state_and_survives_faults()
+    {
+        var text = Source("Components/Layout/MainLayout.razor");
+
+        Assert.DoesNotContain("!firstRender", text, StringComparison.Ordinal);
+        Assert.Matches(new Regex(@"try\s*\{[^}]*Loader\.RefreshAsync\("), text);
     }
 
     [Fact]

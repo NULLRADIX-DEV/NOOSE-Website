@@ -271,10 +271,11 @@
     private string CurrentPath => Nav.ToBaseRelativePath(Nav.Uri);
 
     /// <summary>What the prerender loaded; the circuit adopts it instead of loading again.</summary>
-    [PersistentState]
+    [PersistentState(RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
     public LayoutSnapshot? Snapshot { get; set; }
 
     private LayoutSnapshot? _state;
+    private bool _staleChecked;
 
     protected override async Task OnInitializedAsync()
     {
@@ -307,13 +308,22 @@
     // prerender-to-connect gap
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || _state is null || !Loader.IsStale(_state))
+        if (_staleChecked || _state is null)
         {
             return;
         }
-        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
-        Apply(await Loader.RefreshAsync(user), user);
-        StateHasChanged();
+        _staleChecked = true;
+        if (!Loader.IsStale(_state))
+        {
+            return;
+        }
+        try
+        {
+            var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+            Apply(await Loader.RefreshAsync(user), user);
+            StateHasChanged();
+        }
+        catch { /* best effort */ }
     }
 
     private void Apply(LayoutSnapshot state, ClaimsPrincipal user)
