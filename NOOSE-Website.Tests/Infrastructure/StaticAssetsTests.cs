@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
+using Microsoft.Extensions.DependencyInjection;
+
 using NOOSE_Website.Components.Layout;
 using NOOSE_Website.Services.Public;
 
@@ -61,6 +63,26 @@ public partial class StaticAssetsTests
         Assert.Contains("crossorigin", preload.Value);
         Assert.Contains("src: url({FontUrl})", fonts);
         Assert.Contains("FontUrl => Assets[FontPath]", fonts);
+    }
+
+    [Fact]
+    public async Task Rendered_faces_and_preload_share_one_url()
+    {
+        await using var services = new ServiceCollection()
+            .AddLogging()
+            .BuildServiceProvider();
+        await using var renderer = new Microsoft.AspNetCore.Components.Web.HtmlRenderer(services, services.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<RobotoFonts>()).ToHtmlString());
+
+        Assert.Contains($"<link rel=\"preload\" href=\"{RobotoFonts.FontPath}\"", html);
+        Assert.Equal(4, Regex.Matches(html, "@font-face").Count);
+        Assert.Equal(4, Regex.Matches(html, Regex.Escape($"src: url({RobotoFonts.FontPath})")).Count);
+        foreach (var weight in RobotoFonts.Weights)
+        {
+            Assert.Contains($"font-weight: {weight};", html);
+        }
     }
 
     [Fact]
