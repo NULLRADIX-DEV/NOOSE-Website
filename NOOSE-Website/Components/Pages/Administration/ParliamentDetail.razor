@@ -44,9 +44,9 @@ else
             @if (_view.MayAnswer && open)
             {
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Undo" Class="noose-schmal-aus"
-                           OnClick="WithdrawAsync">Zurückziehen</MudButton>
+                           OnClick="WithdrawAsync" Disabled="_reloads">Zurückziehen</MudButton>
                 <HeaderMenu>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Undo" OnClick="WithdrawAsync">Zurückziehen</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Undo" OnClick="WithdrawAsync" Disabled="_reloads">Zurückziehen</MudMenuItem>
                 </HeaderMenu>
             }
         </Actions>
@@ -84,7 +84,7 @@ else
                     <SectionHeader Title="Antwort vorbereiten" Icon="@Icons.Material.Filled.Edit">
                         <Actions>
                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PersonAdd"
-                                       OnClick="AssignMeAsync">Übernehmen</MudButton>
+                                       OnClick="AssignMeAsync" Disabled="_reloads">Übernehmen</MudButton>
                         </Actions>
                     </SectionHeader>
                     <TextDraft @ref="_draft" DraftKey="@($"parlament:{Id}:antwort")" OnRestore="@(t => _answer = t)">
@@ -92,9 +92,9 @@ else
                                       MaxLength="@ParliamentRules.MaxTextLength" Immediate="true" />
                     </TextDraft>
                     <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd" Wrap="Wrap.Wrap">
-                        <MudButton Variant="Variant.Outlined" OnClick="@(() => AnswerAsync(false))" Disabled="_saves">Entwurf speichern</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => AnswerAsync(false))" Disabled="@(_saves || _reloads)">Entwurf speichern</MudButton>
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                                   OnClick="@(() => AnswerAsync(true))" Disabled="@(_saves || string.IsNullOrWhiteSpace(_answer))">
+                                   OnClick="@(() => AnswerAsync(true))" Disabled="@(_saves || _reloads || string.IsNullOrWhiteSpace(_answer))">
                             Antwort freigeben
                         </MudButton>
                     </MudStack>
@@ -143,6 +143,7 @@ else
     private bool _load = true;
     private bool _partner;
     private bool _saves;
+    private bool _reloads;
     private string? _answer;
     private TextDraft? _draft;
     private string? _loadedId;
@@ -173,6 +174,9 @@ else
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
+        // buttons of the previous state stay off until the new one is in
+        _reloads = true;
+        StateHasChanged();
         ParliamentView? view;
         try
         {
@@ -182,6 +186,11 @@ else
         {
             return;
         }
+        catch
+        {
+            _reloads = false;
+            throw;
+        }
         if (run.IsCancellationRequested)
         {
             return;
@@ -189,6 +198,7 @@ else
         _view = view;
         _answer = view?.Row.Answer;
         _load = false;
+        _reloads = false;
     }
 
     public void Dispose() => _phases.Dispose();

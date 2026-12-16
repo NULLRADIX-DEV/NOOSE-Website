@@ -138,4 +138,21 @@ public sealed class RecordFixWaveScanTests
         Assert.DoesNotMatch(@"_publicBanner = [^;]*await", load);
         Assert.Matches(@"var banner = [^;]*await BannerAsync\(id, run\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}\s*_publicBanner = banner;", load);
     }
+
+    [Theory]
+    [InlineData("ParliamentDetail.razor", new[] { "OnClick=\"WithdrawAsync\" Disabled=\"_reloads\"", "OnClick=\"AssignMeAsync\" Disabled=\"_reloads\"", "_saves || _reloads" })]
+    [InlineData("DisciplinaryDetail.razor", new[] { "OnClick=\"ToggleSuspendAsync\" Disabled=\"_reloads\"", "OnClick=\"DeleteAsync\" Disabled=\"_reloads\"", "_saves || _reloads", "Disabled=\"_reloads\">Abschließen" })]
+    public void Action_buttons_are_off_while_the_record_reloads(string file, string[] disabled)
+    {
+        var text = Page(Path.Combine("Components", "Pages", "Administration", file));
+        var load = Method(text, "private async Task LoadAsync()");
+
+        foreach (var marker in disabled)
+        {
+            Assert.Contains(marker, text, StringComparison.Ordinal);
+        }
+        Assert.Contains("private bool _reloads;", text, StringComparison.Ordinal);
+        Assert.True(load.IndexOf("_reloads = true;", StringComparison.Ordinal) < load.IndexOf("GetAsync(", StringComparison.Ordinal));
+        Assert.Contains("_reloads = false;", load, StringComparison.Ordinal);
+    }
 }

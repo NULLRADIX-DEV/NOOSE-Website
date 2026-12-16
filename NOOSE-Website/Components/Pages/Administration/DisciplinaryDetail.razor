@@ -57,14 +57,14 @@ else
             {
                 <MudButton Variant="Variant.Outlined" Class="noose-schmal-aus"
                            StartIcon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                           OnClick="ToggleSuspendAsync">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudButton>
+                           OnClick="ToggleSuspendAsync" Disabled="_reloads">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TaskAlt"
-                           OnClick="@(() => _closing = !_closing)">Abschließen</MudButton>
+                           OnClick="@(() => _closing = !_closing)" Disabled="_reloads">Abschließen</MudButton>
             }
             @if (_view.MayHandle)
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" Class="noose-schmal-aus"
-                           OnClick="DeleteAsync">Löschen</MudButton>
+                           OnClick="DeleteAsync" Disabled="_reloads">Löschen</MudButton>
             }
             @if (DisciplinaryRules.IsClosed(row.Status) || _view.MayHandle)
             {
@@ -76,12 +76,12 @@ else
                     @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
                     {
                         <MudMenuItem Icon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                                     OnClick="ToggleSuspendAsync">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudMenuItem>
+                                     OnClick="ToggleSuspendAsync" Disabled="_reloads">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudMenuItem>
                     }
                     @if (_view.MayHandle)
                     {
                         <MudDivider />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync" Disabled="_reloads">Löschen</MudMenuItem>
                     }
                 </HeaderMenu>
             }
@@ -141,7 +141,7 @@ else
                 }
                 <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd">
                     <MudButton Variant="Variant.Text" OnClick="@(() => _closing = false)">Abbrechen</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="@(_decide ? Color.Error : Color.Success)" OnClick="CloseAsync" Disabled="_saves">
+                    <MudButton Variant="Variant.Filled" Color="@(_decide ? Color.Error : Color.Success)" OnClick="CloseAsync" Disabled="@(_saves || _reloads)">
                         @(_decide ? "Verfügung erlassen" : "Einstellen")
                     </MudButton>
                 </MudStack>
@@ -198,6 +198,7 @@ else
     private bool _own;
     private bool _closing;
     private bool _saves;
+    private bool _reloads;
     private bool _decide;
     private DisciplinaryMeasure? _measure;
     private string? _facts;
@@ -237,6 +238,9 @@ else
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
+        // buttons of the previous state stay off until the new one is in
+        _reloads = true;
+        StateHasChanged();
         DisciplinaryView? view;
         try
         {
@@ -245,6 +249,11 @@ else
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
             return;
+        }
+        catch
+        {
+            _reloads = false;
+            throw;
         }
         if (run.IsCancellationRequested)
         {
@@ -258,6 +267,7 @@ else
         }
         _historyKey++;
         _load = false;
+        _reloads = false;
     }
 
     public void Dispose() => _phases.Dispose();
