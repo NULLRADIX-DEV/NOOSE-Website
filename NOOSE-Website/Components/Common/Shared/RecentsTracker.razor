@@ -1,10 +1,8 @@
 @* No-render: records recently visited list/detail pages on navigation (cheap, deduped). *@
 @implements IDisposable
 @using NOOSE_Website.Models.Navigation
-@using Microsoft.AspNetCore.Components.Routing
-@inject INavLabelService LabelService
+@inject ICurrentLocation Location
 @inject INavPreferencesService NavPrefs
-@inject NavigationManager Nav
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
@@ -25,11 +23,12 @@
             _intern = user.IsInternalAgent();
             _scope = ViewerScope.From(user);
         }
-        Nav.LocationChanged += OnLocationChanged;
+        await Location.InitializeAsync(_scope);
+        Location.Changed += OnLocationChanged;
         await TrackAsync();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(TrackAsync);
+    private void OnLocationChanged() => _ = InvokeAsync(TrackAsync);
 
     private async Task TrackAsync()
     {
@@ -37,15 +36,15 @@
         {
             return;
         }
-        var path = Nav.ToBaseRelativePath(Nav.Uri);
-        var key = path.Split('?')[0];
-        if (key == _lastPath || ShouldSkip(key))
+        // resolved path only
+        var loc = Location.Current;
+        var key = loc.Route;
+        if (string.IsNullOrEmpty(key) || key == _lastPath || ShouldSkip(key))
         {
             return;
         }
         _lastPath = key;
 
-        var loc = await LabelService.ResolveAsync(path, _scope);
         // unknown route, or a record we cannot name (deleted/not visible) → skip
         if (loc.Section is null && !loc.IsRecord)
         {
@@ -91,5 +90,5 @@
             || p.StartsWith("admin/", StringComparison.Ordinal) || p.StartsWith("account/", StringComparison.Ordinal);
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose() => Location.Changed -= OnLocationChanged;
 }

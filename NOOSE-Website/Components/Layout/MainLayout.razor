@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NavigationManager Nav
+@inject ICurrentLocation CurrentLocation
 @inject ISystemSettingService SettingService
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
@@ -191,7 +192,7 @@
                 @* someone presents live: a notice with a way in, for whoever may watch *@
                 <LivePresentationBanner />
                 @* safety net: a single page error must not kill the whole circuit *@
-                <ErrorBoundary @key="CurrentPath">
+                <ErrorBoundary @key="CurrentLocation.Path">
                     <ChildContent>
                         @Body
                     </ChildContent>

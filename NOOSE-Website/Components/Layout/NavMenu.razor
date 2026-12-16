@@ -8,6 +8,7 @@
 @inject INavPreferencesService NavPrefs
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@inject ICurrentLocation Location
 @inject NavBadgeState Badges
 
 @if (_prefs.UsesClassicNav)
@@ -419,7 +420,7 @@ else
     // the area holding the current page wins over the remembered one
     private void SyncRailArea()
     {
-        var entry = NavCatalog.ByRoute(Nav.ToBaseRelativePath(Nav.Uri));
+        var entry = _currentEntry;
         if (entry is not null && _areas.Contains(entry.Area))
         {
             _favoritesOpen = false;
@@ -491,8 +492,19 @@ else
         return result;
     }
 
-    private bool IsCurrent(NavEntry entry)
-        => NavCatalog.ByRoute(Nav.ToBaseRelativePath(Nav.Uri))?.Key == entry.Key;
+    private bool IsCurrent(NavEntry entry) => _currentKey == entry.Key;
+
+    // once per navigation
+    private NavEntry? _currentEntry;
+    private string? _currentKey;
+    private string _currentPath = string.Empty;
+
+    private void RefreshCurrent()
+    {
+        _currentPath = Location.Path;
+        _currentEntry = NavCatalog.ByRoute(_currentPath);
+        _currentKey = _currentEntry?.Key;
+    }
 
     private RenderFragment NavLink(NavEntry entry) =>@<MudNavLink Href="@entry.Route" Match="@entry.Match" Icon="@entry.Icon"
                                                                   title="@entry.Description"
@@ -581,7 +593,7 @@ else
     // the group holding the current page opens, without being remembered beyond this visit
     private void OpenCurrentGroup()
     {
-        var entry = NavCatalog.ByRoute(Nav.ToBaseRelativePath(Nav.Uri));
+        var entry = _currentEntry;
         if (_user?.IsPartner() == true)
         {
             _open.Add(NavArea.Partner.ToString());
@@ -595,9 +607,15 @@ else
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         => _ = InvokeAsync(() =>
         {
+            var before = (_currentPath, _currentKey, _railArea, _favoritesOpen, _open.Count);
+            RefreshCurrent();
             OpenCurrentGroup();
             SyncRailArea();
-            StateHasChanged();
+            // skip query-only changes
+            if (before != (_currentPath, _currentKey, _railArea, _favoritesOpen, _open.Count))
+            {
+                StateHasChanged();
+            }
         });
 
     private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
@@ -621,6 +639,7 @@ else
             }
         }
         await BuildAreasAsync();
+        RefreshCurrent();
         OpenCurrentGroup();
         if (Enum.TryParse<NavArea>(_prefs.LastArea, out var remembered) && _areas.Contains(remembered))
         {
