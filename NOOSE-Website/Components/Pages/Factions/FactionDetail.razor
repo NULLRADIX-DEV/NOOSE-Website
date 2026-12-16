@@ -471,8 +471,9 @@ else
         {
             return;
         }
+        var parts = Parts(id, scope);
         StateHasChanged();
-        await _phases.RunAsync(run, Parts(id, scope));
+        await _phases.RunAsync(run, parts);
     }
 
     // rail stays mounted
