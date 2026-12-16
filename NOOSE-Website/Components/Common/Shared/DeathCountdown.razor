@@ -19,9 +19,6 @@ else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.Utc
     /// <summary>Ticks every 30 seconds instead of only waiting for the expiry.</summary>
     [Parameter] public bool Visible { get; set; }
 
-    /// <summary>Raised once at the end of the death window.</summary>
-    [Parameter] public EventCallback Expired { get; set; }
-
     /// <summary>Content drawn with the tick time on every tick.</summary>
     [Parameter] public RenderFragment<DateTime>? ChildContent { get; set; }
 
@@ -44,11 +41,11 @@ else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.Utc
     {
         _timer?.Dispose();
         _timer = CountdownRules.NextDelay(Status, DeadUntil, DateTime.UtcNow, Visible) is { } delay
-            ? new Timer(_ => _ = InvokeAsync(TickAsync), null, delay, Timeout.InfiniteTimeSpan)
+            ? new Timer(_ => _ = InvokeAsync(Tick), null, delay, Timeout.InfiniteTimeSpan)
             : null;
     }
 
-    private async Task TickAsync()
+    private void Tick()
     {
         if (_disposed)
         {
@@ -63,7 +60,6 @@ else if (Visible && LifeStatusLogic.IsDeadWindow(Status, DeadUntil, DateTime.Utc
         _timer?.Dispose();
         _timer = null;
         StateHasChanged();
-        await Expired.InvokeAsync();
     }
 
     public void Dispose()
