@@ -559,6 +559,15 @@ public sealed class MotionTests(E2EFixture fixture)
 
             await page.WaitForFunctionAsync("() => window.__fade === 'noose-einblenden'", null, Wait);
             await Assertions.Expect(page.Locator(".record-rail-leiste .record-rail-leiste-titel")).Not.ToHaveTextAsync(before);
+
+            // no breakpoint replay
+            await Assertions.Expect(page.Locator(".noose-einblenden")).ToHaveCountAsync(0);
+            await page.EvaluateAsync("() => { window.__fade = ''; }");
+            var size = page.ViewportSize!;
+            await page.SetViewportSizeAsync(1280, size.Height);
+            await page.SetViewportSizeAsync(size.Width, size.Height);
+            await page.WaitForTimeoutAsync(500);
+            Assert.Equal("", await page.EvaluateAsync<string>("() => window.__fade"));
         }
         finally
         {

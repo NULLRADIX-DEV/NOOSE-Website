@@ -155,5 +155,12 @@
         return true;
     }
 
+    // fade plays once
+    function settleFade(e) {
+        if (e.animationName === 'noose-einblenden') { e.target.classList.remove('noose-einblenden'); }
+    }
+    document.addEventListener('animationend', settleFade, true);
+    document.addEventListener('animationcancel', settleFade, true);
+
     window.nooseGleiter = { attach: attach };
 })();

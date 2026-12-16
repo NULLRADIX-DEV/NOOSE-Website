@@ -31,6 +31,17 @@ public sealed class SectionFadeScanTests
     }
 
     [Fact]
+    public void Fade_class_leaves_once_the_fade_ends()
+    {
+        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "gleiter.js"));
+
+        Assert.Matches(@"e\.animationName === 'noose-einblenden'\)\s*\{\s*e\.target\.classList\.remove\('noose-einblenden'\)", script);
+        Assert.Contains("document.addEventListener('animationend', settleFade, true);", script);
+        Assert.Contains("document.addEventListener('animationcancel', settleFade, true);", script);
+        Assert.Contains("@Assets[\"js/gleiter.js\"]", File.ReadAllText(Path.Combine(ProjectDir(), "Components", "App.razor")));
+    }
+
+    [Fact]
     public void Hover_block_uses_the_shared_tokens()
     {
         var css = Css();
