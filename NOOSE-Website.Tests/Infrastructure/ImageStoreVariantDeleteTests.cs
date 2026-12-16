@@ -6,7 +6,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>Every photo store drops its previews with the original, each in a folder of its own.</summary>
+/// <summary>Every photo store drops its previews with the original.</summary>
 public sealed class ImageStoreVariantDeleteTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "noose-store-tests", Guid.NewGuid().ToString("N"));

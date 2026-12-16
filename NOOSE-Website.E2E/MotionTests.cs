@@ -566,7 +566,11 @@ public sealed class MotionTests(E2EFixture fixture)
             var size = page.ViewportSize!;
             await page.SetViewportSizeAsync(1280, size.Height);
             await page.SetViewportSizeAsync(size.Width, size.Height);
-            await page.WaitForTimeoutAsync(500);
+            var replays = await page.EvaluateAsync<int>("""
+                () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() =>
+                  done(document.getAnimations().filter(a => a.animationName === 'noose-einblenden').length))))
+                """);
+            Assert.Equal(0, replays);
             Assert.Equal("", await page.EvaluateAsync<string>("() => window.__fade"));
         }
         finally

@@ -38,7 +38,7 @@ public class ComposeScanTests
     public void Previews_live_on_the_persistent_volume()
     {
         Assert.StartsWith("App_Data/", new NOOSE_Website.Infrastructure.Storage.FileUploadOptions().VariantsPath);
-        foreach (var file in new[] { Path.Combine("fib", "compose.yml"), "compose.yml" })
+        foreach (var file in new[] { Path.Combine("fib", "compose.yml"), Path.Combine("demo", "compose.yml"), "compose.yml" })
         {
             Assert.Contains("- ./data:/app/App_Data", File.ReadAllText(Path.Combine(DeployRoot(), file)));
         }
