@@ -25,20 +25,27 @@ public sealed class MotionCssScanTests
 
     private static readonly Waiver[] PropertyWaivers =
     [
-        new("ReconnectModal.razor.css", "display", "", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "overlay", "", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "display", "display 0.5s allow-discrete", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "overlay", "overlay 0.5s allow-discrete", "Reconnect dialog"),
     ];
 
-    private static readonly (string File, string Reason)[] DurationWaivers =
+    private static readonly Waiver[] DurationWaivers =
     [
-        ("ReconnectModal.razor.css", "Reconnect dialog"),
-        ("BarChartRace.razor", "Chart race"),
-        ("TestQuestionnaire.razor", "Restzeit pulse"),
+        new("ReconnectModal.razor.css", "", "display 0.5s allow-discrete", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeOutOpacity 0.5s", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "", "components-reconnect-modal-slideUp 1.5s", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
+        new("ReconnectModal.razor.css", "", "components-rejoining-animation 1.5s", "Reconnect dialog"),
+        new("BarChartRace.razor", "", "transform .8s ease", "Chart race"),
+        new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
 
-    private static readonly (string File, string Reason)[] KeyframeWaivers =
+    private static readonly (string File, string Name, string Reason)[] KeyframeWaivers =
     [
-        ("ReconnectModal.razor.css", "Reconnect dialog"),
+        ("ReconnectModal.razor.css", "components-reconnect-modal-slideUp", "Reconnect dialog"),
+        ("ReconnectModal.razor.css", "components-reconnect-modal-fadeInOpacity", "Reconnect dialog"),
+        ("ReconnectModal.razor.css", "components-reconnect-modal-fadeOutOpacity", "Reconnect dialog"),
+        ("ReconnectModal.razor.css", "components-rejoining-animation", "Reconnect dialog"),
     ];
 
     private static string ProjectDir([CallerFilePath] string here = "")
@@ -98,10 +105,13 @@ public sealed class MotionCssScanTests
         var items = new List<Item>();
         foreach (var source in StyleSources())
         {
-            foreach (Match m in Regex.Matches(source.Text, $@"(?<![\w-]){kind}\s*:\s*(?<v>[^;{{}}""]+)"))
+            foreach (Match m in Regex.Matches(source.Text, $@"(?<![\w-]){kind}\s*:\s*(?<v>[^;{{}}""']+)"))
             {
                 var declaration = Regex.Replace(m.Groups["v"].Value, @"\s+", " ").Trim();
                 if (declaration == "none") continue;
+                var end = m.Index + m.Length;
+                if (source.Name.EndsWith(".razor", StringComparison.Ordinal) && end < source.Text.Length && source.Text[end] == '{')
+                    declaration += " @{";
                 items.AddRange(Split(declaration, ',').Select(part => new Item(source.Name, kind, declaration, Split(part, ' '))));
             }
         }
@@ -114,35 +124,57 @@ public sealed class MotionCssScanTests
         => Regex.Matches(AppCssText(), @"(--noose-dauer[\w-]*)\s*:\s*([\d.]+)ms")
             .ToDictionary(m => m.Groups[1].Value, m => double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
 
-    /// <summary>The first time value of one transition or animation, in milliseconds; null when it has none.</summary>
-    private static (double? Ms, string? Error) Duration(Item item, Dictionary<string, double> tokens)
+    /// <summary>Every time value of one transition or animation part in ms, in order; tokens resolve via :root.</summary>
+    private static (List<double> Times, string? Error) Times(Item item, Dictionary<string, double> tokens)
     {
-        double? first = null;
+        var times = new List<double>();
         foreach (var token in item.Tokens)
         {
+            if (token.Contains('@', StringComparison.Ordinal)) return (times, $"interpolierte Dauer {token}");
+
             var time = Regex.Match(token, @"^(?<n>\d*\.?\d+)(?<u>ms|s)$");
-            double? value = null;
             if (time.Success)
             {
-                value = double.Parse(time.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture)
-                        * (time.Groups["u"].Value == "s" ? 1000 : 1);
+                times.Add(double.Parse(time.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture)
+                          * (time.Groups["u"].Value == "s" ? 1000 : 1));
             }
             else if (token.StartsWith("var(", StringComparison.Ordinal))
             {
                 var name = Regex.Match(token, @"^var\((--[\w-]+)\)$").Groups[1].Value;
                 if (name == "--noose-kurve") continue;
-                if (!tokens.TryGetValue(name, out var resolved)) return (null, $"unbekannte Variable {token}");
-                value = resolved;
+                if (!tokens.TryGetValue(name, out var resolved)) return (times, $"unbekannte Variable {token}");
+                times.Add(resolved);
             }
-
-            first ??= value;
+            else if (token.StartsWith("calc(", StringComparison.Ordinal))
+            {
+                return (times, $"nicht prüfbare Zeit {token}");
+            }
         }
 
-        return (first, null);
+        return (times, null);
+    }
+
+    private static bool InRange(double ms) => ms >= MinMs && ms <= MaxMs;
+
+    /// <summary>The visibility step: 0s duration, delayed by a token in range (ruling R1).</summary>
+    private static bool IsVisibilityStep(Item item, List<double> times)
+        => item.Kind == "transition" && item.Tokens[0] == "visibility" && times.Count == 2 && times[0] == 0 && InRange(times[1]);
+
+    /// <summary>The first problem of a part's time values, or null.</summary>
+    private static string? TimeProblem(Item item, Dictionary<string, double> tokens)
+    {
+        var (times, error) = Times(item, tokens);
+        if (error is not null) return error;
+        if (times.Count == 0 || IsVisibilityStep(item, times)) return null;
+        if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
+        return InRange(times[0]) ? null : $"{times[0]} ms";
     }
 
     private static bool Waived(Item item, string property)
         => PropertyWaivers.Any(w => w.File == item.File && w.Property == property && item.Declaration.Contains(w.Snippet, StringComparison.Ordinal));
+
+    private static bool DurationWaived(Item item)
+        => DurationWaivers.Any(w => w.File == item.File && item.Declaration.Contains(w.Snippet, StringComparison.Ordinal));
 
     private static string Describe(Item item) => $"{item.File}: {item.Kind}: {item.Declaration}";
 
@@ -161,9 +193,16 @@ public sealed class MotionCssScanTests
     public void Razor_comment_stripping_never_removes_markup()
     {
         var offenders = Files("*.razor")
-            .SelectMany(p => Regex.Matches(File.ReadAllText(p), @"@\*.*?\*@", RegexOptions.Singleline)
-                .Where(m => Regex.IsMatch(m.Value, @"</[A-Za-z]|^\s*@(code|page|inject)\b", RegexOptions.Multiline))
-                .Select(m => $"{Path.GetFileName(p)}: {m.Value[..Math.Min(40, m.Value.Length)]}"))
+            .SelectMany(p =>
+            {
+                var raw = File.ReadAllText(p);
+                var rest = StripComments(p, raw);
+                return Regex.Matches(raw, @"</[A-Za-z]|^\s*@(code|page|inject)\b", RegexOptions.Multiline)
+                    .Select(m => m.Value.Trim())
+                    .GroupBy(v => v)
+                    .Where(g => Regex.Matches(rest, Regex.Escape(g.Key), RegexOptions.Multiline).Count < g.Count())
+                    .Select(g => $"{Path.GetFileName(p)}: {g.Key}");
+            })
             .ToList();
 
         Assert.Empty(offenders);
@@ -179,7 +218,7 @@ public sealed class MotionCssScanTests
         {
             var property = item.Tokens[0];
             if (AllowedProperties.Contains(property)) continue;
-            if (property == "visibility" && Duration(item, tokens).Ms == 0) continue;
+            if (property == "visibility" && TimeProblem(item, tokens) is null) continue;
             if (!Waived(item, property)) offenders.Add($"{Describe(item)} animiert {property}");
         }
 
@@ -191,7 +230,7 @@ public sealed class MotionCssScanTests
     {
         var offenders = new List<string>();
 
-        foreach (var source in StyleSources().Where(s => KeyframeWaivers.All(w => w.File != s.Name)))
+        foreach (var source in StyleSources())
         {
             foreach (Match m in Regex.Matches(source.Text, @"@keyframes\s+(?<name>[\w-]+)\s*\{"))
             {
@@ -203,6 +242,8 @@ public sealed class MotionCssScanTests
                     else if (source.Text[end] == '}') depth--;
                     end++;
                 }
+
+                if (KeyframeWaivers.Any(w => w.File == source.Name && w.Name == m.Groups["name"].Value)) continue;
 
                 var body = source.Text[(m.Index + m.Length)..end];
                 foreach (Match property in Regex.Matches(body, @"(?<![\w-])([a-z][a-z-]*)\s*:"))
@@ -234,12 +275,10 @@ public sealed class MotionCssScanTests
 
         foreach (var item in Items("transition").Concat(Items("animation")))
         {
-            if (DurationWaivers.Any(w => w.File == item.File)) continue;
+            if (DurationWaived(item)) continue;
 
-            var (ms, error) = Duration(item, tokens);
-            if (error is not null) offenders.Add($"{Describe(item)}: {error}");
-            else if (ms is null || (item.Kind == "transition" && item.Tokens[0] == "visibility" && ms == 0)) continue;
-            else if (ms < MinMs || ms > MaxMs) offenders.Add($"{Describe(item)}: {ms} ms");
+            var problem = TimeProblem(item, tokens);
+            if (problem is not null) offenders.Add($"{Describe(item)}: {problem}");
         }
 
         Assert.Empty(offenders);
