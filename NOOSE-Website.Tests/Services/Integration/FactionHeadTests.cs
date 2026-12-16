@@ -71,6 +71,30 @@ public sealed class FactionHeadTests : IDisposable
         db.SaveChanges();
     }
 
+    private static void Everything(Faction f)
+    {
+            f.IsClassified = true;
+            f.IsTRUClassified = true;
+            f.IsHRBClassified = true;
+            f.AgingDisabled = true;
+            f.CreatedById = "creator";
+            f.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.ModifiedById = "modifier";
+            f.IsArchived = true;
+            f.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.ArchivedById = "archiver";
+            f.ArchiveReason = "Grund";
+            f.Darkchat = "chat";
+            f.IssuingTimes = "20 Uhr";
+            f.IsStateFaction = true;
+            f.IsBadFaction = true;
+            f.ScoreCalculatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.MembersRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.StockRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.ActivitiesRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+            f.DocsRefreshedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+    }
+
     private void SeedShare(string id, PartnerAgency agency)
     {
         using var db = _ctx.NewContext();
@@ -231,11 +255,12 @@ public sealed class FactionHeadTests : IDisposable
     [Fact]
     public async Task Head_plus_body_equals_detail()
     {
-        SeedFull("f-open");
+        SeedFull("f-open", Everything);
         var svc = NewService();
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("f-open", scope))!;
+        HeadAsserts.AllScalarsSeeded(detail, nameof(Faction.IsDeleted), nameof(Faction.DeletedAt), nameof(Faction.DeletedById));
         var head = (await svc.GetHeadAsync("f-open", scope))!;
         var body = (await svc.GetBodyAsync("f-open", scope))!;
         head.Estate = body.Estate;

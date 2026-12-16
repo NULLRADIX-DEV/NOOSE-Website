@@ -45,6 +45,22 @@ public sealed class GroupHeadTests : IDisposable
         db.SaveChanges();
     }
 
+    private static void Everything(PersonGroup g)
+    {
+            g.IsClassified = true;
+            g.IsTRUClassified = true;
+            g.IsHRBClassified = true;
+            g.AgingDisabled = true;
+            g.CreatedById = "creator";
+            g.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+            g.ModifiedById = "modifier";
+            g.IsArchived = true;
+            g.ArchivedAt = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            g.ArchivedById = "archiver";
+            g.ArchiveReason = "Grund";
+            g.Kind = GroupsKind.Personality;
+    }
+
     private void SeedShare(string id, PartnerAgency agency)
     {
         using var db = _ctx.NewContext();
@@ -174,11 +190,12 @@ public sealed class GroupHeadTests : IDisposable
     [Fact]
     public async Task Head_plus_body_equals_detail()
     {
-        SeedFull("g-open");
+        SeedFull("g-open", Everything);
         var svc = NewService();
         var scope = Leadership();
 
         var detail = (await svc.GetDetailAsync("g-open", scope))!;
+        HeadAsserts.AllScalarsSeeded(detail, nameof(PersonGroup.IsDeleted), nameof(PersonGroup.DeletedAt), nameof(PersonGroup.DeletedById));
         var head = (await svc.GetHeadAsync("g-open", scope))!;
         var body = (await svc.GetBodyAsync("g-open", scope))!;
         head.Description = body.Description;
