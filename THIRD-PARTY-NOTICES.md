@@ -56,3 +56,25 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Die mitgelieferte native Bibliothek enthält außerdem Skia (BSD-3-Clause), libwebp, libjpeg-turbo, libpng, zlib,
 FreeType, HarfBuzz und expat unter deren eigenen Lizenzen, aufgeführt in der `THIRD-PARTY-NOTICES.txt` des Pakets
 `skiasharp.nativeassets.linux.nodependencies` (NuGet-Paketordner, Datei im Wurzelverzeichnis).
+
+## Roboto
+
+`NOOSE-Website/wwwroot/lib/roboto` enthält die Schriftart Roboto (Teilmenge `latin`, WOFF2), die ohne Änderung von
+Google Fonts übernommen wurde (https://fonts.google.com/specimen/Roboto). Sie steht unter der Apache-Lizenz 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+```
+Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-3-classic)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
