@@ -1831,6 +1831,16 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Stale_score_sweep_translates()
+    {
+        var sql = NOOSE_Website.Infrastructure.Threat.ThreatScoreWorker.StaleScoreIds(_db).ToQueryString();
+
+        Assert.Contains("`Personen`", sql, StringComparison.Ordinal);
+        Assert.Contains(" OR ", sql, StringComparison.Ordinal);
+        Assert.Contains("IS NOT NULL", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LinkSuggestion_neighbour_hop_translates()
     {
         // a chunk as the service cuts it

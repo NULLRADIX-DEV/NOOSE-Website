@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Data;
 using NOOSE_Website.Infrastructure.Threat;
@@ -13,6 +14,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Threat;
 
+/// <summary>The score queue, its worker and the catch-up of scores that went stale while the app was down.</summary>
 public sealed class ThreatScoreQueueTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
@@ -23,11 +25,13 @@ public sealed class ThreatScoreQueueTests
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
             Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(), queue);
 
-    private static ThreatScoreWorker BuildWorker(ThreatScoreQueue queue, IThreatScoreService threat)
+    private static ThreatScoreWorker BuildWorker(ThreatScoreQueue queue, IThreatScoreService threat,
+        SqliteTestContext ctx, ILogger<ThreatScoreWorker>? logger = null)
     {
-        var services = new ServiceCollection().AddScoped(_ => threat).BuildServiceProvider();
+        var services = new ServiceCollection().AddScoped(_ => threat)
+            .AddSingleton<IDbContextFactory<AppDbContext>>(ctx.Factory).BuildServiceProvider();
         return new ThreatScoreWorker(queue, services.GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<ThreatScoreWorker>.Instance);
+            logger ?? NullLogger<ThreatScoreWorker>.Instance);
     }
 
     private static async Task<string> TakeAsync(ThreatScoreQueue queue)
@@ -56,21 +60,24 @@ public sealed class ThreatScoreQueueTests
         }
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = false;
         var threat = Substitute.For<IThreatScoreService>();
         threat.NewCalculatePersonScoreAsync("p1", Arg.Any<CancellationToken>()).Returns(async _ =>
         {
             started.TrySetResult();
             await release.Task;
+            finished = true;
         });
         var queue = new ThreatScoreQueue();
-        var worker = BuildWorker(queue, threat);
+        var worker = BuildWorker(queue, threat, ctx);
         await worker.StartAsync(CancellationToken.None);
         try
         {
-            await BuildPeople(ctx, queue).RefreshAsync("p1", Input(), Leader());
+            // bounded, so a refresh that starts waiting for the score fails instead of hanging the run
+            await BuildPeople(ctx, queue).RefreshAsync("p1", Input(), Leader()).WaitAsync(Wait);
 
             await started.Task.WaitAsync(Wait);
-            Assert.False(release.Task.IsCompleted);
+            Assert.False(finished);
             await threat.Received(1).NewCalculatePersonScoreAsync("p1", Arg.Any<CancellationToken>());
         }
         finally
@@ -148,6 +155,8 @@ public sealed class ThreatScoreQueueTests
     [Fact]
     public async Task Worker_survives_a_failing_calculation()
     {
+        using var ctx = new SqliteTestContext();
+        var logger = Substitute.For<ILogger<ThreatScoreWorker>>();
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var threat = Substitute.For<IThreatScoreService>();
         threat.NewCalculatePersonScoreAsync("bad", Arg.Any<CancellationToken>())
@@ -158,7 +167,7 @@ public sealed class ThreatScoreQueueTests
             return Task.CompletedTask;
         });
         var queue = new ThreatScoreQueue();
-        var worker = BuildWorker(queue, threat);
+        var worker = BuildWorker(queue, threat, ctx, logger);
         await worker.StartAsync(CancellationToken.None);
         try
         {
@@ -170,6 +179,59 @@ public sealed class ThreatScoreQueueTests
         finally
         {
             await worker.StopAsync(CancellationToken.None);
+        }
+
+        // the failure is logged once, as a warning, and does not stop the loop
+        Assert.Single(logger.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ILogger.Log)
+            && (LogLevel)c.GetArguments()[0]! == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Worker_recalculates_people_changed_after_their_score()
+    {
+        using var ctx = new SqliteTestContext();
+        var scored = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(
+                Seed.Person("stale", configure: p => { p.ScoreCalculatedAt = scored; p.ModifiedAt = scored.AddHours(1); }),
+                Seed.Person("unscored", configure: p => p.ModifiedAt = scored),
+                Seed.Person("fresh", configure: p => { p.ScoreCalculatedAt = scored; p.ModifiedAt = scored.AddHours(-1); }),
+                Seed.Person("untouched", configure: p => p.ScoreCalculatedAt = scored),
+                Seed.Person("new"));
+            db.SaveChanges();
+        }
+        var seen = new List<string>();
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var threat = Substitute.For<IThreatScoreService>();
+        threat.NewCalculatePersonScoreAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            lock (seen)
+            {
+                seen.Add(call.Arg<string>());
+                if (seen.Count == 2)
+                {
+                    both.TrySetResult();
+                }
+            }
+            return Task.CompletedTask;
+        });
+        var worker = BuildWorker(new ThreatScoreQueue(), threat, ctx);
+
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            await both.Task.WaitAsync(Wait);
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
+
+        // only what changed after its score, not every person on every boot
+        lock (seen)
+        {
+            Assert.Equal(["stale", "unscored"], seen.Order().ToArray());
         }
     }
 

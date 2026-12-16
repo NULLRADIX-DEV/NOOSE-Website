@@ -366,11 +366,11 @@ builder.Services.AddSingleton<ThreatScoreRecalculationGate>();
 builder.Services.AddScoped<IThreatScoreService, ThreatScoreService>();
 builder.Services.AddScoped<IThreatTrendService, ThreatTrendService>();
 builder.Services.AddHostedService<ThreatScoreSweepWorker>();
-builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Threat.ThreatScoreQueue>();
-builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Threat.IThreatScoreQueue>(sp =>
-    sp.GetRequiredService<NOOSE_Website.Infrastructure.Threat.ThreatScoreQueue>());
-builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Threat.PersonScoreBroadcaster>();
-builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Threat.ThreatScoreWorker>();
+builder.Services.AddSingleton<ThreatScoreQueue>();
+builder.Services.AddSingleton<IThreatScoreQueue>(sp =>
+    sp.GetRequiredService<ThreatScoreQueue>());
+builder.Services.AddSingleton<PersonScoreBroadcaster>();
+builder.Services.AddHostedService<ThreatScoreWorker>();
 builder.Services.AddScoped<IFactionThreatBoardService, FactionThreatBoardService>();
 builder.Services.AddHostedService<FactionThreatBoardWorker>();
 builder.Services.AddScoped<IGamificationService, GamificationService>();
