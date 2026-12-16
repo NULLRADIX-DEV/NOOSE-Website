@@ -103,6 +103,16 @@ public partial class StaticAssetsTests
     public void Headers_use_the_small_logo(string file)
         => Assert.Contains("FibIcon-128.png", Read(file));
 
+    [Theory]
+    [InlineData("Components/Account/Pages/Login.razor", "Src=\"FibIcon.png\"")]
+    [InlineData("Components/Common/Shared/LinkPreview.razor", "Mark = \"FibIcon.png\"")]
+    public void Login_and_link_preview_keep_the_full_logo(string file, string pinned)
+    {
+        var source = Read(file);
+        Assert.Contains(pinned, source);
+        Assert.DoesNotContain("FibIcon-128.png", source);
+    }
+
     [Fact]
     public void Privacy_no_longer_claims_roboto_comes_from_google()
     {
