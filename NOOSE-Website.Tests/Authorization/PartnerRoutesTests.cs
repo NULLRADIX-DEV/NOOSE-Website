@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Enums;
 
@@ -280,6 +281,33 @@ public class PartnerRoutesTests
         Assert.True(PartnerRoutes.IsBlocked("graph", PartnerFeature.None, null));
         Assert.False(PartnerRoutes.IsBlocked("graph", PartnerFeature.Graph, null));
     }
+
+    [Theory]
+    [InlineData("graph")]
+    [InlineData("personen/abc")]
+    [InlineData("dashboard")]
+    public void LayoutGate_PartnerBeforeRightsLoad_ShowsNoBody(string path)
+        => Assert.Equal(PartnerGate.Pending,
+            PartnerRoutes.LayoutGate(true, false, path, PartnerFeature.None, FrozenSet<string>.Empty));
+
+    [Theory]
+    [InlineData("graph")]
+    [InlineData("personen/abc")]
+    public void IsBlocked_UnloadedDefaults_FailClosed(string path)
+        => Assert.True(PartnerRoutes.IsBlocked(path, PartnerFeature.None, FrozenSet<string>.Empty));
+
+    [Theory]
+    [InlineData("graph", PartnerGate.Blocked)]
+    [InlineData("personen/abc", PartnerGate.Open)]
+    [InlineData("fraktionen/abc", PartnerGate.Blocked)]
+    public void LayoutGate_PartnerWithLoadedRights_FollowsTheRouteList(string path, PartnerGate expected)
+        => Assert.Equal(expected,
+            PartnerRoutes.LayoutGate(true, true, path, PartnerFeature.None, new HashSet<string> { "Person" }));
+
+    [Fact]
+    public void LayoutGate_NonPartner_IsOpenWhileLoading()
+        => Assert.Equal(PartnerGate.Open,
+            PartnerRoutes.LayoutGate(false, false, "graph", PartnerFeature.None, FrozenSet<string>.Empty));
 
     private const PartnerFeature AllFeatures = PartnerFeature.Noosei | PartnerFeature.Graph | PartnerFeature.Radio
         | PartnerFeature.SituationReports | PartnerFeature.ShareRequests;

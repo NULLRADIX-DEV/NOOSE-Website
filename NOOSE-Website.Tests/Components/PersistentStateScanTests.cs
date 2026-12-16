@@ -41,6 +41,19 @@ public sealed class PersistentStateScanTests
     }
 
     [Fact]
+    public void Layout_takes_the_partner_flag_from_claims_before_loading()
+    {
+        var text = Source("Components/Layout/MainLayout.razor");
+        var init = text.IndexOf("OnInitializedAsync()", StringComparison.Ordinal);
+        var claim = text.IndexOf("_isPartner = user.IsPartner();", init, StringComparison.Ordinal);
+        var load = text.IndexOf("await Loader.", init, StringComparison.Ordinal);
+
+        Assert.True(claim > init && claim < load, "MainLayout setzt _isPartner erst nach dem Laden.");
+        Assert.Matches(new Regex(@"_allowedPartnerTypes\s*=\s*FrozenSet<string>\.Empty;"), text);
+        Assert.Contains("PartnerRoutes.LayoutGate(", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Banners_skip_data_loading_while_prerendering()
     {
         foreach (var file in new[]

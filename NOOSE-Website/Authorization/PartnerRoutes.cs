@@ -105,6 +105,14 @@ public static class PartnerRoutes
         return typeKey is not null && allowedTypes is not null && !allowedTypes.Contains(typeKey);
     }
 
+    /// <summary>Layout gate; a partner sees no body until his rights are loaded.</summary>
+    public static PartnerGate LayoutGate(bool isPartner, bool rightsLoaded, string? relativePath, PartnerFeature features,
+        IReadOnlySet<string>? allowedTypes)
+        => !isPartner ? PartnerGate.Open
+            : !rightsLoaded ? PartnerGate.Pending
+            : IsBlocked(relativePath, features, allowedTypes) ? PartnerGate.Blocked
+            : PartnerGate.Open;
+
     /// <summary>Strips query/fragment, trims slashes, lowercases.</summary>
     private static string Normalize(string? relativePath)
         => (relativePath ?? string.Empty).Split('?')[0].Split('#')[0].Trim('/').ToLowerInvariant();

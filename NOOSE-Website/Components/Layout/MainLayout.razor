@@ -171,7 +171,7 @@
                     </MudText>
                 </MudStack>
             }
-            else if (PartnerBlocked(CurrentPath))
+            else if (GateFor(CurrentPath) == PartnerGate.Blocked)
             {
                 @* partner read access: released areas only *@
                 <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
@@ -184,7 +184,7 @@
                     <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
                 </MudStack>
             }
-            else
+            else if (GateFor(CurrentPath) == PartnerGate.Open)
             {
                 <NavBreadcrumbs />
                 @* once after an update: what changed since the last visit; not over the maintenance page *@
@@ -262,8 +262,9 @@
     private bool _isAdmin;
     private bool _isPartner;
     private bool _isDemo;
-    private IReadOnlySet<string>? _allowedPartnerTypes;
-    private PartnerFeature _partnerFeatures;
+    // closed until loaded
+    private IReadOnlySet<string>? _allowedPartnerTypes = FrozenSet<string>.Empty;
+    private PartnerFeature _partnerFeatures = PartnerFeature.None;
     private string? _avatarUrl;
 
     // re-evaluated each render
@@ -278,6 +279,9 @@
     protected override async Task OnInitializedAsync()
     {
         var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        _isAdmin = user.IsAdmin();
+        _isDemo = user.IsDemo();
+        _isPartner = user.IsPartner();
         LayoutSnapshot state;
         if (RendererInfo.IsInteractive)
         {
@@ -348,8 +352,8 @@
     }
 
     // partner gate
-    private bool PartnerBlocked(string path)
-        => _isPartner && PartnerRoutes.IsBlocked(path, _partnerFeatures, _allowedPartnerTypes);
+    private PartnerGate GateFor(string path)
+        => PartnerRoutes.LayoutGate(_isPartner, _state is not null, path, _partnerFeatures, _allowedPartnerTypes);
 
     private Severity BannerSeverity => _configuration?.BannerLevel switch
     {
