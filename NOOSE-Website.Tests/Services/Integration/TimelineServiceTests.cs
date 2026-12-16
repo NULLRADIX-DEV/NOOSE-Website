@@ -924,8 +924,6 @@ public sealed class TimelineServiceTests
         Assert.Empty(result);
     }
 
-    // ---------- since-last-visit window ----------
-
     private static readonly DateTime Since = Utc(10);
 
     private static void AddAudit(AppDbContext db, string type, string id, AuditAction action, DateTime at, string? agentId = null)

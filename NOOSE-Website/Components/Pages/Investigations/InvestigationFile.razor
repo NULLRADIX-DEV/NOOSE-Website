@@ -248,7 +248,7 @@ else
         await _phases.RunAsync(_run, RecordPart.Of(c => Investigations.GetAsync(id, _user, c), detail =>
         {
             _detail = detail;
-            // an edit keeps the mark where it was, but does not jump back to it
+            // keep mark
             ReadHighlight(scroll: false);
         }));
     }

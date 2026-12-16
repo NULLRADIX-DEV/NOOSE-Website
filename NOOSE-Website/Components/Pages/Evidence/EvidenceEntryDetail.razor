@@ -174,7 +174,7 @@ else
         FoodRequest? food;
         try
         {
-            // head card whole
+            // head and link
             var head = Evidence.GetEntryDisplayAsync(id, run);
             var link = FoodRequests.GetByEvidenceEntryAsync(id, _user, run);
             await Task.WhenAll(head, link);
