@@ -101,12 +101,14 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TipRow> _rows = Array.Empty<TipRow>();
+    private IReadOnlySet<string> _listedIds = new HashSet<string>();
     private string? _search;
     private bool _onlyMine;
     private bool _collapse;
     // client-side, on the rows already loaded: a second axis next to the status tabs, not a fourth tab
     private bool _onlyCaptures;
     private bool _load = true;
+    private LiveReload? _live;
     private bool _filtersOpen;
 
     private int ActiveFilters => (_onlyMine ? 1 : 0) + (_collapse ? 1 : 0) + (_onlyCaptures ? 1 : 0);
@@ -129,6 +131,11 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            await ReloadAsync();
+            StateHasChanged();
+        }));
         Broadcaster.Modified += OnModified;
         await ReloadAsync();
     }
@@ -139,6 +146,7 @@ else
         try
         {
             _rows = await Tips.GetInboxAsync(Scope, _search, _onlyMine, _user);
+            _listedIds = _rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         }
         catch (Exception ex)
         {
@@ -150,10 +158,20 @@ else
         }
     }
 
-    private void OnModified(string tipId, string caseNumber, TipMessageAudience? audience)
-        => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
+    private void OnModified(string rowId, string caseNumber, TipMessageAudience? audience)
+    {
+        // thread state counts
+        if (LiveReloadRules.Affects(_listedIds, rowId, true, audience))
+        {
+            _live?.Request();
+        }
+    }
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    public void Dispose()
+    {
+        Broadcaster.Modified -= OnModified;
+        _live?.Dispose();
+    }
 
     private static string PriorityClass(int priority) => priority switch
     {

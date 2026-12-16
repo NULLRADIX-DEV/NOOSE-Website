@@ -131,11 +131,13 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TicketRow> _rows = Array.Empty<TicketRow>();
+    private IReadOnlySet<string> _listedIds = new HashSet<string>();
     private string? _search;
     private TicketKategorie? _category;
     private bool _onlyMine;
     private bool _byPriority;
     private bool _load = true;
+    private LiveReload? _live;
     private bool _filtersOpen;
 
     private int ActiveFilters => (_category is null ? 0 : 1) + (_onlyMine ? 1 : 0) + (_byPriority ? 1 : 0);
@@ -159,6 +161,11 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            await ReloadAsync();
+            StateHasChanged();
+        }));
         Broadcaster.Modified += OnModified;
         await ReloadAsync();
     }
@@ -169,6 +176,7 @@ else
         try
         {
             _rows = await Tickets.GetInboxAsync(Scope, _search, _onlyMine, _user, _category, _byPriority);
+            _listedIds = _rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         }
         catch (Exception ex)
         {
@@ -188,10 +196,20 @@ else
         }
     }
 
-    private void OnModified(string ticketId, string caseNumber, TicketMessageAudience? audience)
-        => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
+    private void OnModified(string rowId, string caseNumber, TicketMessageAudience? audience)
+    {
+        // thread state counts
+        if (LiveReloadRules.Affects(_listedIds, rowId, true, audience))
+        {
+            _live?.Request();
+        }
+    }
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    public void Dispose()
+    {
+        Broadcaster.Modified -= OnModified;
+        _live?.Dispose();
+    }
 
     /// <summary>Bands of the computed range, so the colour means the same thing on every tab.</summary>
     private static Color PriorityColour(int priority) => priority switch
