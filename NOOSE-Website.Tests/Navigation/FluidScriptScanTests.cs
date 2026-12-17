@@ -87,4 +87,97 @@ public sealed class FluidScriptScanTests
         Assert.Contains("var ROW_FADE = 120;", script);
         Assert.Contains("inPrint(", script);
     }
+
+    [Fact]
+    public void MainLayout_reports_page_ready()
+    {
+        var layout = Read(Path.Combine("Components", "Layout", "MainLayout.razor"));
+        var ready = Read(Path.Combine("Components", "Layout", "FluidPageReady.razor"));
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Contains("<FluidPageReady Path=\"@CurrentLocation.Path\" />", layout);
+        Assert.Contains("noose-seite-inhalt", layout);
+        Assert.Contains("OnAfterRenderAsync", ready);
+        Assert.Contains("\"nooseFluid.pageReady\"", ready);
+        Assert.Contains("pageReady: pageReady,", script);
+        Assert.DoesNotContain("pageReady: noop", script);
+    }
+
+    [Fact]
+    public void Every_layout_but_print_reports_page_ready()
+    {
+        // status shell nests
+        string[] exempt = ["PrintLayout.razor", "StatusPageLayout.razor"];
+        var layouts = Directory.EnumerateFiles(Path.Combine(ProjectDir(), "Components"), "*.razor", SearchOption.AllDirectories)
+            .Where(p => File.ReadAllText(p).Contains("@inherits LayoutComponentBase", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Contains(layouts, p => Path.GetFileName(p) == "MainLayout.razor");
+        var offenders = layouts
+            .Where(p => !exempt.Contains(Path.GetFileName(p)) && !File.ReadAllText(p).Contains("<FluidPageReady Path=", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.Empty(offenders);
+        Assert.DoesNotContain("FluidPageReady", Read(Path.Combine("Components", "Layout", "PrintLayout.razor")));
+    }
+
+    [Fact]
+    public void Print_layout_opts_out_of_transitions()
+    {
+        var print = Read(Path.Combine("Components", "Layout", "PrintLayout.razor"));
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Contains("<div class=\"druck-seite\" data-fluid-aus>", print);
+        Assert.Contains("!document.querySelector('[data-fluid-aus]')", script);
+        Assert.Contains("/(^|\\/)druck$/.test(path)", script);
+        Assert.Contains("path.indexOf('urkunden/') === 0", script);
+        Assert.Contains("isPrint(to) || isPrint(from)", script);
+    }
+
+    [Fact]
+    public void Page_change_never_waits_longer_than_250_ms()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Contains("var WAIT_MAX = 250;", script);
+        Assert.Contains("window.setTimeout(function () { settle(state); }, WAIT_MAX);", script);
+        Assert.Contains("typeof document.startViewTransition === 'function'", script);
+        Assert.Contains("state.transition.skipTransition()", script);
+        Assert.DoesNotContain("preventDefault", script);
+        Assert.DoesNotContain("stopPropagation", script);
+
+        var replace = script[script.IndexOf("history.replaceState = function", StringComparison.Ordinal)..];
+        replace = replace[..replace.IndexOf("};", StringComparison.Ordinal)];
+        Assert.DoesNotContain("begin(", replace);
+    }
+
+    [Fact]
+    public void Script_names_only_the_record_card()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var names = System.Text.RegularExpressions.Regex.Matches(script, @"'view-transition-name', '([\w-]+)'")
+            .Select(m => m.Groups[1].Value).ToList();
+
+        Assert.Equal(["noose-akte"], names);
+        Assert.Contains("el.style.removeProperty('view-transition-name')", script);
+    }
+
+    [Fact]
+    public void Eintauchen_types_have_a_list_and_a_record_route()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var m = System.Text.RegularExpressions.Regex.Match(script, @"var LIST_TYPES = \[(?<v>[^\]]+)\];");
+        Assert.True(m.Success);
+        var types = m.Groups["v"].Value.Split(',').Select(t => t.Trim().Trim('\'')).ToList();
+        Assert.Equal(8, types.Count);
+
+        var pages = Directory.EnumerateFiles(Path.Combine(ProjectDir(), "Components", "Pages"), "*.razor", SearchOption.AllDirectories)
+            .Select(File.ReadAllText).ToList();
+        foreach (var type in types)
+        {
+            Assert.Contains(pages, p => p.Contains($"@page \"/{type}\"", StringComparison.Ordinal) && p.Contains("<MudDataGrid", StringComparison.Ordinal));
+            Assert.Contains(pages, p => p.Contains($"@page \"/{type}/{{Id}}\"", StringComparison.Ordinal));
+        }
+    }
 }

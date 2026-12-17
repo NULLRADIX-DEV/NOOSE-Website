@@ -382,15 +382,246 @@
 
     if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }
 
+    var WAIT_MAX = 250;
+    var REPEAT_GAP = 3000;
+    var LIST_TYPES = ['personen', 'fraktionen', 'vorgaenge', 'operationen', 'personengruppen', 'parteien', 'drogenrouten', 'taskforces'];
+    var vt = null;
+    var lastBegin = null;
+    var interactive = false;
+    var readyPath = null;
+    var currentPath = norm(location.pathname);
+
+    function norm(path) {
+        var p = String(path || '').split('?')[0].split('#')[0];
+        try { p = decodeURI(p); } catch (e) { /* ignore */ }
+        return p.replace(/^\/+|\/+$/g, '').toLowerCase();
+    }
+
+    function recordType(path) {
+        var parts = path.split('/');
+        return parts.length === 2 && parts[1] && parts[1] !== 'neu' && LIST_TYPES.indexOf(parts[0]) >= 0 ? parts[0] : null;
+    }
+
+    function isPrint(path) {
+        return /(^|\/)druck$/.test(path) || path === 'urkunden' || path.indexOf('urkunden/') === 0;
+    }
+
+    function content() {
+        return document.querySelector('.noose-seite-inhalt') || document.body;
+    }
+
+    function canRun() {
+        return interactive && typeof document.startViewTransition === 'function'
+            && document.visibilityState !== 'hidden' && !document.querySelector('[data-fluid-aus]');
+    }
+
+    function pathOf(href) {
+        var url;
+        try { url = new URL(href, location.href); } catch (e) { return null; }
+        return url.origin === location.origin ? norm(url.pathname) : null;
+    }
+
+    function recordLink(row, type) {
+        return [].filter.call(row.querySelectorAll('a[href]'), function (a) {
+            var p = pathOf(a.href);
+            return p && recordType(p) === type;
+        })[0] || null;
+    }
+
+    function findRow(path) {
+        return [].filter.call(content().querySelectorAll('tr.mud-table-row a[href]'), function (a) {
+            return pathOf(a.href) === path;
+        }).map(function (a) { return a.closest('tr'); })[0] || null;
+    }
+
+    function name(state, el) {
+        el.style.setProperty('view-transition-name', 'noose-akte');
+        state.named.push(el);
+    }
+
+    function unname(state) {
+        state.named.forEach(function (el) {
+            el.style.removeProperty('view-transition-name');
+            el.classList.remove('noose-akte-zeile');
+        });
+        state.named = [];
+    }
+
+    function counterpart(state) {
+        if (state.mode === 'ein') { return content().querySelector('.noose-aktenkopf'); }
+        if (state.mode === 'aus') { return findRow(state.from); }
+        return null;
+    }
+
+    function settle(state) {
+        if (state.settled) { return; }
+        state.settled = true;
+        window.clearTimeout(state.timer);
+        if (state.observer) { state.observer.disconnect(); }
+        if (state.dead) { if (state.resolve) { state.resolve(); } return; }
+        var el = counterpart(state);
+        if (el) {
+            name(state, el);
+            el.getAnimations().forEach(function (a) {
+                try { a.finish(); } catch (x) { /* ignore */ }
+            });
+        } else if (state.mode === 'aus') {
+            root.classList.remove('noose-auftauchen');
+        }
+        var box = content();
+        if (box !== document.body) {
+            root.style.setProperty('--noose-seite-versatz', Math.round(state.oldTop - box.getBoundingClientRect().top) + 'px');
+        }
+        if (state.resolve) { state.resolve(); }
+    }
+
+    function waitFor(state) {
+        if (state.settled || !state.resolve || !state.ready) { return; }
+        if (state.mode === 'seite' || counterpart(state)) { settle(state); return; }
+        if (!state.observer) {
+            state.observer = new MutationObserver(function () { if (counterpart(state)) { settle(state); } });
+            state.observer.observe(content(), { childList: true, subtree: true });
+        }
+    }
+
+    function tuneFlight() {
+        var s = getComputedStyle(root);
+        var ms = parseFloat(s.getPropertyValue('--noose-fluss-flug'));
+        var ease = s.getPropertyValue('--noose-feder').trim();
+        if (!ms) { return; }
+        document.getAnimations().forEach(function (a) {
+            var e = a.effect;
+            if (!e || e.pseudoElement !== '::view-transition-group(noose-akte)') { return; }
+            try { e.updateTiming({ duration: ms, easing: ease || 'ease' }); } catch (x) { /* ignore */ }
+        });
+    }
+
+    function cleanup(state) {
+        unname(state);
+        if (vt !== state) { return; }
+        vt = null;
+        root.classList.remove('noose-uebergang', 'noose-eintauchen', 'noose-auftauchen');
+        root.style.removeProperty('--noose-seite-versatz');
+    }
+
+    function stop(state) {
+        state.dead = true;
+        unname(state);
+        settle(state);
+        try { state.transition.skipTransition(); } catch (e) { /* ignore */ }
+    }
+
+    function begin(from, to, row) {
+        if (!canRun() || to === from || isPrint(to) || isPrint(from)) { return; }
+        if (vt && vt.to === to) { return; }
+        var now = performance.now();
+        if (!vt && lastBegin && lastBegin.from === from && lastBegin.to === to && now - lastBegin.t < REPEAT_GAP) { return; }
+        lastBegin = { from: from, to: to, t: now };
+        if (vt) { var old = vt; vt = null; stop(old); }
+
+        var state = { from: from, to: to, mode: 'seite', named: [], ready: false, settled: false };
+        var type = recordType(to);
+        var head = recordType(from) && from.split('/')[0] === to ? content().querySelector('.noose-aktenkopf') : null;
+        if (row && type && type === from) {
+            state.mode = 'ein';
+            row.classList.add('noose-akte-zeile');
+            name(state, row);
+        } else if (head) {
+            state.mode = 'aus';
+            name(state, head);
+        }
+        root.style.removeProperty('--noose-seite-versatz');
+        root.classList.remove('noose-eintauchen', 'noose-auftauchen');
+        root.classList.add('noose-uebergang');
+        if (state.mode === 'ein') { root.classList.add('noose-eintauchen'); }
+        if (state.mode === 'aus') { root.classList.add('noose-auftauchen'); }
+        vt = state;
+
+        try {
+            state.transition = document.startViewTransition(function () {
+                state.oldTop = content().getBoundingClientRect().top;
+                return new Promise(function (resolve) {
+                    state.resolve = resolve;
+                    if (state.dead) { resolve(); return; }
+                    state.timer = window.setTimeout(function () { settle(state); }, WAIT_MAX);
+                    waitFor(state);
+                });
+            });
+        } catch (e) {
+            cleanup(state);
+            return;
+        }
+        state.transition.ready.then(function () { if (state.mode !== 'seite') { tuneFlight(); } }, noop);
+        state.transition.finished.then(function () { cleanup(state); }, function () { cleanup(state); });
+    }
+
+    function pageReady(path) {
+        interactive = true;
+        readyPath = norm(path);
+        if (vt && vt.to === readyPath) {
+            vt.ready = true;
+            waitFor(vt);
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+        var t = e.target && e.target.closest ? e.target : null;
+        if (!t) { return; }
+        var a = t.closest('a[href]');
+        var row = t.closest('tr.mud-table-row');
+        var to;
+        if (a) {
+            if ((a.target && a.target !== '_self') || a.hasAttribute('download')) { return; }
+            to = pathOf(a.href);
+        } else if (row && LIST_TYPES.indexOf(currentPath) >= 0) {
+            if (t.closest('button, input, select, textarea, label, [role=button], [role=checkbox], [role=menuitem], .mud-menu')) { return; }
+            var link = recordLink(row, currentPath);
+            to = link ? pathOf(link.href) : null;
+        }
+        if (to === null || to === undefined || to === currentPath) { return; }
+        begin(currentPath, to, row && LIST_TYPES.indexOf(currentPath) >= 0 ? row : null);
+    }, true);
+
+    var pushState = history.pushState;
+    var replaceState = history.replaceState;
+
+    history.pushState = function () {
+        var from = currentPath;
+        var result = pushState.apply(this, arguments);
+        currentPath = norm(location.pathname);
+        if (currentPath !== from) { begin(from, currentPath, null); }
+        return result;
+    };
+
+    history.replaceState = function () {
+        var result = replaceState.apply(this, arguments);
+        currentPath = norm(location.pathname);
+        return result;
+    };
+
+    window.addEventListener('popstate', function () {
+        var from = currentPath;
+        currentPath = norm(location.pathname);
+        if (currentPath !== from) { begin(from, currentPath, null); }
+    });
+
+    if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+        window.navigation.addEventListener('navigate', function (e) {
+            if (vt && e.destination && e.destination.sameDocument === false) { var old = vt; stop(old); cleanup(old); }
+        });
+    }
+
     function noop() { }
 
     window.nooseFluid = {
         setLevel: setLevel,
         level: level,
         spring: spring,
-        pageReady: noop,
+        pageReady: pageReady,
         attachDrops: noop,
         detachDrops: noop,
-        bumpBadge: bumpBadge
+        bumpBadge: bumpBadge,
+        get transitioning() { return vt !== null; }
     };
 })();

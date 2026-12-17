@@ -1,0 +1,26 @@
+@inject IJSRuntime JS
+
+@code {
+    /// <summary>Current address; a new value means a new page.</summary>
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = string.Empty;
+
+    private string? _sent;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Path == _sent)
+        {
+            return;
+        }
+        _sent = Path;
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.pageReady", Path);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            /* ignore */
+        }
+    }
+}

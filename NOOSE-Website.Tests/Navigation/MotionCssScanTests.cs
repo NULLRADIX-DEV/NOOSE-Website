@@ -23,7 +23,7 @@ public sealed class MotionCssScanTests
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
 
     private static readonly string[] FluidDurationTokens =
-        ["seite", "flug", "dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
+        ["seite", "seite-weg", "flug", "tiefe", "dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
 
     private sealed record Source(string Name, string Text);
 
@@ -616,5 +616,25 @@ public sealed class MotionCssScanTests
         }
 
         Assert.Empty(offenders.Distinct());
+    }
+
+    [Fact]
+    public void View_transition_names_stay_in_the_fluidity_section()
+    {
+        var offenders = new List<string>();
+        var found = 0;
+
+        foreach (var source in StyleSources())
+        {
+            foreach (Match m in Regex.Matches(source.Text, @"view-transition-name\s*:\s*(?<v>[^;}]+)"))
+            {
+                found++;
+                if (!InFluiditySection(source, m.Index)) offenders.Add($"{source.Name}: view-transition-name außerhalb des Fluidity-Abschnitts");
+                else if (m.Groups["v"].Value.Trim() != "noose-seite") offenders.Add($"{source.Name}: view-transition-name {m.Groups["v"].Value.Trim()}");
+            }
+        }
+
+        Assert.Equal(1, found);
+        Assert.Empty(offenders);
     }
 }

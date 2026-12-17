@@ -4644,7 +4644,9 @@ button.noose-zeile {
 @media screen {
     :root {
         --noose-fluss-seite: 760ms;
+        --noose-fluss-seite-weg: 380ms;
         --noose-fluss-flug: 700ms;
+        --noose-fluss-tiefe: 560ms;
         --noose-fluss-dialog: 900ms;
         --noose-fluss-menue: 640ms;
         --noose-fluss-gleiten: 760ms;
@@ -4655,13 +4657,20 @@ button.noose-zeile {
         --noose-fluss-schimmer: 1300ms;
         --noose-gleiter-dehnung: 1.14;
         --noose-richtung-weg: 14px;
+        --noose-seite-weg-y: -50px;
+        --noose-seite-ein-y: 70px;
+        --noose-seite-skala: 0.96;
+        --noose-tiefe-skala: 0.86;
+        --noose-tiefe-filter: blur(4px) brightness(0.5);
         --noose-feder: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
         --noose-feder-ruhig: linear(0, 0.0447, 0.1323, 0.237, 0.3439, 0.4449, 0.536, 0.6157, 0.6841, 0.7417, 0.7899, 0.8297, 0.8623, 0.889, 0.9107, 0.9283, 0.9425, 0.9539, 0.9631, 0.9705, 0.9765, 0.9812, 0.985, 0.988, 0.9905, 0.9924, 0.9939, 0.9952, 0.9961, 0.9969, 0.9976, 0.9981, 0.9985, 0.9988, 0.999, 0.9992, 0.9994, 0.9995, 0.9996, 1);
     }
 
     [data-fluid=mittel] {
         --noose-fluss-seite: 420ms;
+        --noose-fluss-seite-weg: 210ms;
         --noose-fluss-flug: 667ms;
+        --noose-fluss-tiefe: 530ms;
         --noose-fluss-dialog: 640ms;
         --noose-fluss-menue: 520ms;
         --noose-fluss-gleiten: 420ms;
@@ -4672,6 +4681,11 @@ button.noose-zeile {
         --noose-fluss-schimmer: 1300ms;
         --noose-gleiter-dehnung: 1;
         --noose-richtung-weg: 0px;
+        --noose-seite-weg-y: -14px;
+        --noose-seite-ein-y: 30px;
+        --noose-seite-skala: 1;
+        --noose-tiefe-skala: 0.97;
+        --noose-tiefe-filter: none;
         --noose-feder: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
     }
 
@@ -4929,6 +4943,92 @@ button.noose-zeile {
     @keyframes noose-nachbild-aus {
         from { opacity: 1; transform: none; }
         to { opacity: 0; transform: scale(0.96); }
+    }
+}
+
+@media screen {
+    html.noose-uebergang .noose-seite-inhalt {
+        view-transition-name: noose-seite;
+    }
+
+    .noose-akte-zeile {
+        background-color: var(--mud-palette-surface);
+    }
+
+    ::view-transition {
+        pointer-events: none;
+    }
+
+    ::view-transition-old(root) {
+        animation: none;
+        opacity: 0;
+    }
+
+    ::view-transition-new(root),
+    ::view-transition-group(noose-seite) {
+        animation: none;
+    }
+
+    ::view-transition-old(noose-seite),
+    ::view-transition-old(noose-akte):only-child {
+        animation: noose-seite-weg var(--noose-fluss-seite-weg) ease-in both;
+    }
+
+    [data-fluid=mittel]::view-transition-old(noose-seite),
+    [data-fluid=mittel]::view-transition-old(noose-akte):only-child {
+        animation: noose-seite-weg var(--noose-fluss-seite-weg) var(--noose-kurve) both;
+    }
+
+    ::view-transition-new(noose-seite),
+    ::view-transition-new(noose-akte):only-child {
+        animation: noose-seite-ein var(--noose-fluss-seite) var(--noose-feder) both;
+    }
+
+    html.noose-eintauchen::view-transition-old(noose-seite) {
+        animation: noose-tiefe-weg var(--noose-fluss-tiefe) cubic-bezier(0.3, 0, 0.2, 1) both;
+    }
+
+    html.noose-eintauchen::view-transition-new(noose-seite) {
+        animation: noose-abschnitte-ein var(--noose-fluss-flug) var(--noose-feder-ruhig) both;
+    }
+
+    html.noose-auftauchen::view-transition-old(noose-seite) {
+        animation: noose-abschnitte-aus 140ms ease-out both;
+    }
+
+    html.noose-auftauchen::view-transition-new(noose-seite) {
+        animation: noose-tiefe-ein var(--noose-fluss-tiefe) cubic-bezier(0.3, 0, 0.2, 1) both;
+    }
+
+    @keyframes noose-seite-weg {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); }
+        to { opacity: 0; transform: translateY(calc(var(--noose-seite-versatz, 0px) + var(--noose-seite-weg-y))) scale(var(--noose-seite-skala)); }
+    }
+
+    @keyframes noose-seite-ein {
+        from { opacity: 0; transform: translateY(var(--noose-seite-ein-y)) scale(var(--noose-seite-skala)); }
+        to { opacity: 1; transform: none; }
+    }
+
+    @keyframes noose-tiefe-weg {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); filter: none; }
+        to { opacity: 0; transform: translateY(var(--noose-seite-versatz, 0px)) scale(var(--noose-tiefe-skala)); filter: var(--noose-tiefe-filter); }
+    }
+
+    @keyframes noose-tiefe-ein {
+        from { opacity: 0; transform: scale(var(--noose-tiefe-skala)); filter: var(--noose-tiefe-filter); }
+        to { opacity: 1; transform: none; filter: none; }
+    }
+
+    @keyframes noose-abschnitte-ein {
+        0% { opacity: 0; transform: translateY(6px); }
+        40% { opacity: 0; transform: translateY(6px); }
+        100% { opacity: 1; transform: none; }
+    }
+
+    @keyframes noose-abschnitte-aus {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); }
+        to { opacity: 0; transform: translateY(var(--noose-seite-versatz, 0px)); }
     }
 }
 
