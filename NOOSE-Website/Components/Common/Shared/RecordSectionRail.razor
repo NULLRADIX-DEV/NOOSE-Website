@@ -86,7 +86,7 @@ else
         </div>
     </nav>
     @* fresh per section *@
-    <div class="flex-grow-1 record-rail-content@(_switch.Switched ? " noose-einblenden" : "")" @key="Active?.Slug">
+    <div class="flex-grow-1 record-rail-content@(_switch.Switched ? " noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : "")" @key="Active?.Slug">
         @Active?.ChildContent
     </div>
 </MudPaper>
@@ -126,11 +126,13 @@ else
 
     private bool IsActive(RecordSection section) => ReferenceEquals(section, Active);
 
+    private int IndexOfActive() => Active is { } active ? _sections.IndexOf(active) : -1;
+
     private void SetActive(string? slug)
     {
-        _switch.Observe(Active?.Slug);
+        _switch.Observe(Active?.Slug, IndexOfActive());
         _activeSlug = slug;
-        _switch.Observe(Active?.Slug);
+        _switch.Observe(Active?.Slug, IndexOfActive());
     }
 
     protected override void OnInitialized()

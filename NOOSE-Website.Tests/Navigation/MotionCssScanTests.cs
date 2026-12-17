@@ -35,6 +35,8 @@ public sealed class MotionCssScanTests
     [
         new("ReconnectModal.razor.css", "display", "display 0.5s allow-discrete", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "overlay", "overlay 0.5s allow-discrete", "Reconnect dialog"),
+        new("app.css", "left", "left var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by left"),
+        new("app.css", "top", "top var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by top"),
     ];
 
     private static readonly Waiver[] DurationWaivers =

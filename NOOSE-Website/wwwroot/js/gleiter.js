@@ -6,7 +6,7 @@
         'nav': '.mud-nav-link.active',
         'klassik-rail': '.noose-nav-rail-active'
     };
-    var FALLBACK_MS = 300;
+    var FALLBACK_MS = 1000;
     var registry = new Map();
 
     function offsetIn(container, rect, box) {

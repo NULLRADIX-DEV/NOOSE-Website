@@ -4652,6 +4652,8 @@ button.noose-zeile {
         --noose-fluss-zeile: 800ms;
         --noose-fluss-badge: 850ms;
         --noose-fluss-schimmer: 1300ms;
+        --noose-gleiter-dehnung: 1.14;
+        --noose-richtung-weg: 14px;
         --noose-feder: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
         --noose-feder-ruhig: linear(0, 0.0447, 0.1323, 0.237, 0.3439, 0.4449, 0.536, 0.6157, 0.6841, 0.7417, 0.7899, 0.8297, 0.8623, 0.889, 0.9107, 0.9283, 0.9425, 0.9539, 0.9631, 0.9705, 0.9765, 0.9812, 0.985, 0.988, 0.9905, 0.9924, 0.9939, 0.9952, 0.9961, 0.9969, 0.9976, 0.9981, 0.9985, 0.9988, 0.999, 0.9992, 0.9994, 0.9995, 0.9996, 1);
     }
@@ -4666,6 +4668,8 @@ button.noose-zeile {
         --noose-fluss-zeile: 380ms;
         --noose-fluss-badge: 380ms;
         --noose-fluss-schimmer: 1300ms;
+        --noose-gleiter-dehnung: 1;
+        --noose-richtung-weg: 0px;
         --noose-feder: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
     }
 
@@ -4768,6 +4772,79 @@ button.noose-zeile {
     @keyframes noose-eintritt {
         from { opacity: 0; transform: translateY(6px); }
         to { opacity: 1; transform: none; }
+    }
+
+    .gleitet > .noose-gleiter {
+        transition: transform var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .gleitet > .noose-gleiter[data-art] {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet > .noose-gleiter::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        animation: noose-gleiter-dehnen var(--noose-fluss-gleiten) var(--noose-kurve) both;
+    }
+
+    .gleitet > .noose-gleiter[data-art="rail"]::before {
+        background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
+    }
+
+    .gleitet > .noose-gleiter[data-art="nav"]::before {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset -2px 0 0 var(--mud-palette-primary);
+    }
+
+    .gleitet > .noose-gleiter[data-art="klassik-rail"]::before {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
+    }
+
+    @keyframes noose-gleiter-dehnen {
+        0% { transform: scaleY(1); }
+        35% { transform: scaleY(var(--noose-gleiter-dehnung)); }
+        100% { transform: scaleY(1); }
+    }
+
+    .mud-tabs .mud-tab-slider.mud-tab-slider-horizontal {
+        transition: left var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .mud-tabs .mud-tab-slider.mud-tab-slider-vertical {
+        transition: top var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .mud-tabs-panels > * {
+        animation: noose-tab-ein 420ms var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-tab-ein {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .record-rail-content.noose-einblenden {
+        animation: noose-einblenden 420ms var(--noose-kurve) both, noose-richtung-vor 420ms var(--noose-feder-ruhig) backwards;
+    }
+
+    .record-rail-content.noose-einblenden.noose-zurueck {
+        animation: noose-einblenden 420ms var(--noose-kurve) both, noose-richtung-zurueck 420ms var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-richtung-vor {
+        from { transform: translateY(var(--noose-richtung-weg)); }
+        to { transform: none; }
+    }
+
+    @keyframes noose-richtung-zurueck {
+        from { transform: translateY(calc(var(--noose-richtung-weg) * -1)); }
+        to { transform: none; }
     }
 }
 

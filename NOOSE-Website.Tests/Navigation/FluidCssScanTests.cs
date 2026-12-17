@@ -184,4 +184,19 @@ public class FluidCssScanTests
         Assert.Contains("transform", frames);
         Assert.DoesNotMatch(@"(?<![-\w])(width|height|left|top|background|margin|box-shadow)\s*:", frames);
     }
+
+    [Fact]
+    public void Tab_slider_and_rail_share_the_fluid_glide()
+    {
+        var slider = Rules(".mud-tab-slider");
+        Assert.NotEmpty(slider);
+        Assert.All(slider, r => Assert.Contains("var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", r.Body));
+
+        var pill = Rules(".noose-gleiter").Single(r => r.Selector == ".gleitet > .noose-gleiter");
+        Assert.Contains("transform var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", pill.Body);
+
+        var stretch = Rules("::before").Single(r => r.Selector.Contains(".gleitet > .noose-gleiter", StringComparison.Ordinal) && r.Body.Contains("animation", StringComparison.Ordinal));
+        Assert.Contains("noose-gleiter-dehnen var(--noose-fluss-gleiten)", stretch.Body);
+        Assert.Contains("--noose-gleiter-dehnung: 1;", Rules("[data-fluid=mittel]").First(r => r.Body.Contains("--noose-gleiter-dehnung")).Body);
+    }
 }
