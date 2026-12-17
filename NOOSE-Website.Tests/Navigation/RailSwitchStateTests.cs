@@ -60,4 +60,18 @@ public sealed class RailSwitchStateTests
         state.Observe("b", 1);
         Assert.True(state.Backwards);
     }
+
+    [Fact]
+    public void Unknown_index_is_never_backwards()
+    {
+        var state = new RailSwitchState();
+        state.Observe("a", 3);
+        state.Observe("b", -1);
+        Assert.False(state.Backwards);
+
+        var other = new RailSwitchState();
+        other.Observe("a", -1);
+        other.Observe("b", 1);
+        Assert.False(other.Backwards);
+    }
 }

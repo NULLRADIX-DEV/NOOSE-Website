@@ -123,6 +123,10 @@ public sealed class MotionTests(E2EFixture fixture)
             $"kein Bild mit der Markierung zwischen {from:0.#} und {to:0.#}: {string.Join(", ", glide.Select(s => s.Y.ToString("0.#")))}");
     }
 
+    private static Task WaitForGlideEndAsync(IPage page, string container) =>
+        page.WaitForFunctionAsync("c => !document.querySelector(c).classList.contains('gleitet')", container,
+            new PageWaitForFunctionOptions { Timeout = 1200 });
+
     private static async Task<bool> HasClassAsync(IPage page, string selector, string name) =>
         await page.EvaluateAsync<bool>("([s, n]) => document.querySelector(s).classList.contains(n)", new[] { selector, name });
 
@@ -141,9 +145,9 @@ public sealed class MotionTests(E2EFixture fixture)
 
             var from = await GlideAsync(page, RailList, RailActive, ".record-rail",
                 () => page.Locator(RailEntry).First.ClickAsync());
-            await page.WaitForTimeoutAsync(400);
+            await WaitForGlideEndAsync(page, RailList);
 
-            Assert.False(await HasClassAsync(page, RailList, "gleitet"), "gleitet bleibt nach 400 ms stehen");
+            Assert.False(await HasClassAsync(page, RailList, "gleitet"), "gleitet bleibt nach dem Gleiten stehen");
             Assert.True(await page.EvaluateAsync<bool>(
                 "() => getComputedStyle(document.querySelector('.record-rail-liste > .noose-gleiter')).display === 'none'"),
                 "die Überlagerung bleibt nach dem Gleiten sichtbar");
@@ -236,7 +240,7 @@ public sealed class MotionTests(E2EFixture fixture)
 
             var lower = links.Last;
             var from = await GlideAsync(page, NavList, NavActive, NavList, () => lower.ClickAsync());
-            await page.WaitForTimeoutAsync(400);
+            await WaitForGlideEndAsync(page, NavList);
             var samples = await ReadProbeAsync<GlideSample>(page);
 
             AssertGlides(from, samples, true);

@@ -199,4 +199,25 @@ public class FluidCssScanTests
         Assert.Contains("noose-gleiter-dehnen var(--noose-fluss-gleiten)", stretch.Body);
         Assert.Contains("--noose-gleiter-dehnung: 1;", Rules("[data-fluid=mittel]").First(r => r.Body.Contains("--noose-gleiter-dehnung")).Body);
     }
+
+    [Fact]
+    public void Tab_panel_fade_only_runs_on_a_tab_switch()
+    {
+        var fade = Rules(".noose-reiter-wechsel").Where(r => r.Body.Contains("animation", StringComparison.Ordinal)).ToList();
+        Assert.Single(fade);
+        Assert.Contains(".noose-reiter-wechsel > .mud-tabs-panels", fade[0].Selector);
+        Assert.Contains(":not(.noose-eintritt):not(.noose-einblenden)", fade[0].Selector);
+        Assert.DoesNotContain(Rules(".mud-tabs-panels"), r => !r.Selector.Contains(".noose-reiter-wechsel", StringComparison.Ordinal) && r.Body.Contains("animation", StringComparison.Ordinal));
+        Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-seite)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Glide_fallback_outlasts_the_glide()
+    {
+        var css = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
+        var krass = double.Parse(Regex.Match(css, @":root\s*\{[^}]*--noose-fluss-gleiten:\s*(\d+)ms").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "gleiter.js"));
+        var fallback = double.Parse(Regex.Match(script, @"FALLBACK_MS\s*=\s*(\d+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(fallback > krass + 100, $"FALLBACK_MS {fallback} liegt nicht über {krass} ms plus 100");
+    }
 }

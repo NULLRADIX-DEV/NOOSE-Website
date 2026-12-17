@@ -63,6 +63,24 @@
 
     document.addEventListener('animationend', function (e) {
         if (tracked.has(e.target)) { remember(e.target); }
+        if (e.animationName === 'noose-tab-ein') { endTabSwitch(e.target.closest('.mud-tabs')); }
+    }, true);
+
+    function endTabSwitch(tabs) {
+        if (tabs) { tabs.classList.remove('noose-reiter-wechsel'); }
+    }
+
+    function startTabSwitch(e) {
+        var tab = e.target && e.target.closest ? e.target.closest('.mud-tab') : null;
+        var tabs = tab ? tab.closest('.mud-tabs') : null;
+        if (!tabs) { return; }
+        tabs.classList.add('noose-reiter-wechsel');
+        window.setTimeout(function () { endTabSwitch(tabs); }, 1000);
+    }
+
+    document.addEventListener('click', startTabSwitch, true);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) { startTabSwitch(e); }
     }, true);
 
     function refreshAll() {

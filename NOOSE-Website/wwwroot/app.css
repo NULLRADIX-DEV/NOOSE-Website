@@ -4820,8 +4820,8 @@ button.noose-zeile {
         transition: top var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
     }
 
-    .mud-tabs-panels > * {
-        animation: noose-tab-ein 420ms var(--noose-feder-ruhig) backwards;
+    .noose-reiter-wechsel > .mud-tabs-panels > :not(.noose-eintritt):not(.noose-einblenden) {
+        animation: noose-tab-ein var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
     }
 
     @keyframes noose-tab-ein {
@@ -4830,11 +4830,11 @@ button.noose-zeile {
     }
 
     .record-rail-content.noose-einblenden {
-        animation: noose-einblenden 420ms var(--noose-kurve) both, noose-richtung-vor 420ms var(--noose-feder-ruhig) backwards;
+        animation: noose-einblenden var(--noose-fluss-seite) var(--noose-kurve) both, noose-richtung-vor var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
     }
 
     .record-rail-content.noose-einblenden.noose-zurueck {
-        animation: noose-einblenden 420ms var(--noose-kurve) both, noose-richtung-zurueck 420ms var(--noose-feder-ruhig) backwards;
+        animation: noose-einblenden var(--noose-fluss-seite) var(--noose-kurve) both, noose-richtung-zurueck var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
     }
 
     @keyframes noose-richtung-vor {
