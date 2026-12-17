@@ -226,6 +226,7 @@ public sealed class FluidScriptScanTests
         Assert.DoesNotContain("d.el.classList", drops);
         Assert.Contains("d.el.toggleAttribute('data-tropfen-da', st.open && rest < 8);", drops);
         Assert.Contains("placeField(st, targets.length ? f : null);", drops);
+        Assert.Contains("var away = !host.contains(e.target) || e.target === st.field;", drops);
     }
 
     [Fact]

@@ -25,6 +25,20 @@ public class FluidCssScanTests
             .ToList();
 
     [Fact]
+    public void Flying_drops_never_take_clicks()
+    {
+        var css = Regex.Replace(File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
+        var open = Regex.Matches(css, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Where(m => Regex.IsMatch(m.Groups["body"].Value, @"pointer-events:\s*auto"))
+            .SelectMany(m => m.Groups["sel"].Value.Split(','))
+            .Select(s => s.Trim())
+            .Where(s => s.Contains("noose-tropfen-eintrag", StringComparison.Ordinal))
+            .ToList();
+        Assert.NotEmpty(open);
+        Assert.All(open, s => Assert.Contains("[data-tropfen-da]", s));
+    }
+
+    [Fact]
     public void Press_effect_uses_spring_token()
     {
         Assert.Contains(Rules(":active"), r => r.Body.Contains("scale("));

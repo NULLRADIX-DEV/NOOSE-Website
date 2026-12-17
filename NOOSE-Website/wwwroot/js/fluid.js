@@ -409,7 +409,7 @@
             anchor: host.querySelector('.noose-tropfen-anker'),
             field: host.querySelector('.noose-tropfen-feld'),
             drops: [], open: false, hovered: false, running: false, last: 0, timer: 0,
-            mode: 'links', gl: 0, gt: 0, off: [], dead: false
+            mode: 'links', gl: 0, gt: 0, off: [], dead: false, titleBottom: null
         };
         if (!st.trig || !st.list || !st.goo) { return; }
         dropHosts.set(id, st);
@@ -427,7 +427,8 @@
             if (entry && !entry.querySelector('.mud-menu')) { window.setTimeout(function () { closeDrops(st, false); }, 0); }
         });
         listen(st, document, 'pointerdown', function (e) {
-            if (st.open && !host.contains(e.target) && !(e.target.closest && e.target.closest('.noose-tropfen-menue'))) { closeDrops(st, false); }
+            var away = !host.contains(e.target) || e.target === st.field;
+            if (st.open && away && !(e.target.closest && e.target.closest('.noose-tropfen-menue'))) { closeDrops(st, false); }
         }, true);
         listen(st, host, 'keydown', function (e) { dropKey(st, e); });
         listen(st, host, 'focusout', function (e) {
@@ -529,11 +530,13 @@
         var head = headOf(st);
         var title = head ? head.querySelector('.noose-aktenkopf-titel h1, .mud-typography-h4') : null;
         var y = DROP_D + DROP_GAP * 2 + 6;
+        st.titleBottom = null;
         if (title) {
             var range = document.createRange();
             range.selectNodeContents(title);
             var tr = range.getBoundingClientRect();
             y = Math.max(y, tr.bottom + DROP_GAP / 2 + DROP_D / 2 - (hr.top + hr.height / 2));
+            st.titleBottom = tr.bottom - hr.top;
         }
         return y;
     }
@@ -590,6 +593,8 @@
             b = Math.max(b, pb);
             f = { l: Math.min(f.l, pl), t: Math.min(f.t, pt), r: Math.max(f.r, pr), b: Math.max(f.b, pb) };
         });
+        // never over title
+        if (st.mode === 'reihe' && st.titleBottom !== null) { f.t = Math.max(f.t, st.titleBottom); }
         placeField(st, targets.length ? f : null);
         st.gl = l;
         st.gt = t;

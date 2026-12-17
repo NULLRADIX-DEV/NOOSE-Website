@@ -5139,12 +5139,9 @@ button.noose-zeile {
         transition: opacity var(--noose-dauer) var(--noose-kurve);
     }
 
-    .noose-tropfen-offen .noose-tropfen-eintrag {
-        pointer-events: auto;
-    }
-
     .noose-tropfen-offen .noose-tropfen-eintrag[data-tropfen-da] {
         opacity: 1;
+        pointer-events: auto;
     }
 
     .noose-tropfen-eintrag.noose-tropfen-an .mud-icon-button {
