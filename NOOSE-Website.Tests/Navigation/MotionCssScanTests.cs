@@ -23,7 +23,7 @@ public sealed class MotionCssScanTests
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
 
     private static readonly string[] FluidDurationTokens =
-        ["seite", "seite-weg", "flug", "tiefe", "dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
+        ["dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
 
     private sealed record Source(string Name, string Text);
 
@@ -592,7 +592,7 @@ public sealed class MotionCssScanTests
     public void Spring_tokens_resolve_only_in_the_fluidity_section()
     {
         var tokens = DurationTokens();
-        List<string> parts = ["transform", "var(--noose-fluss-seite)", "var(--noose-feder)"];
+        List<string> parts = ["transform", "var(--noose-fluss-gleiten)", "var(--noose-feder)"];
 
         Assert.Null(TimeProblem(new Item("app.css", "transition", "x", parts, true), tokens));
         Assert.Contains("unbekannte Variable", TimeProblem(new Item("app.css", "transition", "x", parts, false), tokens));
@@ -616,25 +616,5 @@ public sealed class MotionCssScanTests
         }
 
         Assert.Empty(offenders.Distinct());
-    }
-
-    [Fact]
-    public void View_transition_names_stay_in_the_fluidity_section()
-    {
-        var offenders = new List<string>();
-        var found = 0;
-
-        foreach (var source in StyleSources())
-        {
-            foreach (Match m in Regex.Matches(source.Text, @"view-transition-name\s*:\s*(?<v>[^;}]+)"))
-            {
-                found++;
-                if (!InFluiditySection(source, m.Index)) offenders.Add($"{source.Name}: view-transition-name außerhalb des Fluidity-Abschnitts");
-                else if (m.Groups["v"].Value.Trim() is not ("noose-seite" or "noose-schnell")) offenders.Add($"{source.Name}: view-transition-name {m.Groups["v"].Value.Trim()}");
-            }
-        }
-
-        Assert.Equal(2, found);
-        Assert.Empty(offenders);
     }
 }

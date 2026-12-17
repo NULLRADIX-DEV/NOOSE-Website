@@ -227,140 +227,34 @@ public sealed class FluidTests(E2EFixture fixture)
         }
     }
 
-    private const string RowLink = ".mud-table-body tr.mud-table-row a[href^='/personen/']";
-    private static readonly PageWaitForFunctionOptions Long = new() { Timeout = 15_000 };
-
-    // timers outlive freeze
-    private const string CollectorScript = """
-        ms => {
-          const s = { names: [], busy: false, clickAt: null, firstAt: null, done: false };
-          window.__vt = s;
-          document.addEventListener('click', () => { if (s.clickAt === null) s.clickAt = performance.now(); }, { capture: true, once: true });
-          const end = performance.now() + ms;
-          const tick = () => {
-            for (const a of document.getAnimations()) {
-              const p = a.effect && a.effect.pseudoElement;
-              if (!p || !p.startsWith('::view-transition')) continue;
-              if (s.firstAt === null) s.firstAt = performance.now();
-              if (!s.names.includes(p)) s.names.push(p);
-            }
-            if (window.nooseFluid && window.nooseFluid.transitioning) s.busy = true;
-            if (performance.now() < end) setTimeout(tick, 5); else s.done = true;
-          };
-          tick();
-        }
-        """;
-
-    private const string GoScript = """
-        path => {
-          const a = document.createElement('a');
-          a.href = path;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        }
-        """;
-
-    private const string LeftoversScript = """
-        () => document.querySelectorAll('[style*="view-transition-name"]').length
-          + (document.documentElement.classList.contains('noose-uebergang') ? 100 : 0)
-        """;
-
-    private static Task StartCollectorAsync(IPage page, int ms) => page.EvaluateAsync(CollectorScript, ms);
-
-    private static async Task<string[]> CollectedAsync(IPage page)
-    {
-        await page.WaitForFunctionAsync("() => window.__vt.done", null, Long);
-        return await page.EvaluateAsync<string[]>("() => window.__vt.names");
-    }
-
-    private static Task WaitForPathAsync(IPage page, string path) =>
-        page.WaitForURLAsync(u => new Uri(u).AbsolutePath == path, new PageWaitForURLOptions { Timeout = 15_000 });
-
-    private static async Task<(ILocator Link, string Href)> FirstRowLinkAsync(IPage page)
-    {
-        await RecordLinks.OpenAsync(page, "/personen");
-        var link = page.Locator(RowLink).First;
-        await link.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-        var href = await link.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(href), "/personen: keine Zeile in den Demo-Daten");
-        return (link, href!);
-    }
-
     [E2EFact]
-    public async Task Row_click_opens_record_with_a_transition()
+    public async Task Row_click_opens_record_without_a_transition()
     {
         var page = await fixture.NewPageAsync(1280, 800);
         try
         {
-            var (link, href) = await FirstRowLinkAsync(page);
-            await StartCollectorAsync(page, 4000);
+            await RecordLinks.OpenAsync(page, "/personen");
+            var link = page.Locator(".mud-table-body tr.mud-table-row a[href^='/personen/']").First;
+            await link.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+            var href = await link.GetAttributeAsync("href");
+            Assert.False(string.IsNullOrEmpty(href), "/personen: keine Zeile in den Demo-Daten");
+            await page.EvaluateAsync("""
+                () => {
+                  window.__vt = 0;
+                  const end = performance.now() + 3000;
+                  const tick = () => {
+                    if (document.getAnimations().some(a => a.effect && (a.effect.pseudoElement || '').startsWith('::view-transition'))) window.__vt++;
+                    if (performance.now() < end) setTimeout(tick, 5);
+                  };
+                  tick();
+                }
+                """);
 
             await link.ClickAsync();
-            await WaitForPathAsync(page, href);
-            var names = await CollectedAsync(page);
-
-            Assert.Contains("::view-transition-group(noose-akte)", names);
-            Assert.Contains("::view-transition-old(noose-akte)", names);
-            Assert.Contains("::view-transition-old(noose-seite)", names);
+            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == href, new PageWaitForURLOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
-            await page.WaitForFunctionAsync("() => !window.nooseFluid.transitioning", null, Long);
-            Assert.Equal(0, await page.EvaluateAsync<int>(LeftoversScript));
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
 
-    [E2EFact]
-    public async Task Slow_page_never_freezes_more_than_250_ms()
-    {
-        var page = await fixture.NewPageAsync(1280, 800);
-        try
-        {
-            var (link, href) = await FirstRowLinkAsync(page);
-            // never ready
-            await page.EvaluateAsync("() => { window.nooseFluid.pageReady = function () { }; }");
-            await StartCollectorAsync(page, 3000);
-
-            await link.ClickAsync();
-            await WaitForPathAsync(page, href);
-            await CollectedAsync(page);
-
-            var timing = await page.EvaluateAsync<double[]>("() => [window.__vt.clickAt ?? -1, window.__vt.firstAt ?? -1]");
-            Assert.True(timing[0] >= 0 && timing[1] >= 0, "kein Seitenwechsel gestartet");
-            // CI headroom
-            Assert.InRange(timing[1] - timing[0], 0, 600);
-            await page.WaitForFunctionAsync("() => !window.nooseFluid.transitioning", null, Long);
-            await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [E2EFact]
-    public async Task Rapid_navigation_ends_on_the_last_target()
-    {
-        var page = await fixture.NewPageAsync(1280, 800);
-        try
-        {
-            await RecordLinks.OpenAsync(page, "/dashboard");
-
-            await page.EvaluateAsync(GoScript, "/personen");
-            await page.WaitForTimeoutAsync(40);
-            await page.EvaluateAsync(GoScript, "/fraktionen");
-
-            await WaitForPathAsync(page, "/fraktionen");
-            await page.WaitForFunctionAsync("() => !window.nooseFluid.transitioning", null, Long);
-            await Assertions.Expect(page.Locator(".mud-table-body tr.mud-table-row a[href^='/fraktionen/']").First)
-                .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
-            await page.WaitForTimeoutAsync(1000);
-
-            Assert.Equal("/fraktionen", new Uri(page.Url).AbsolutePath);
-            Assert.Equal(0, await page.EvaluateAsync<int>(LeftoversScript));
+            Assert.Equal(0, await page.EvaluateAsync<int>("() => window.__vt"));
         }
         finally
         {
@@ -608,30 +502,6 @@ public sealed class FluidTests(E2EFixture fixture)
             await page.EvaluateAsync("() => document.body.insertAdjacentHTML('beforeend', '<div class=\"noose-formleiste\"></div>')");
             var bottom = await page.EvaluateAsync<double>("() => innerHeight - document.querySelector('#noose-tropfen-e2e').getBoundingClientRect().bottom");
             Assert.True(bottom >= 72, $"Schnellknopf nur {bottom} px über dem Rand, die Speichern-Leiste liegt darunter");
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [E2EFact]
-    public async Task Print_page_has_no_transition()
-    {
-        var page = await fixture.NewPageAsync(1280, 800);
-        try
-        {
-            var (_, href) = await FirstRowLinkAsync(page);
-            var print = href + "/druck";
-            await StartCollectorAsync(page, 2500);
-
-            await page.EvaluateAsync(GoScript, print);
-            await WaitForPathAsync(page, print);
-            var names = await CollectedAsync(page);
-
-            Assert.Empty(names);
-            Assert.False(await page.EvaluateAsync<bool>("() => window.__vt.busy"));
-            await Assertions.Expect(page.Locator("[data-fluid-aus]")).ToHaveCountAsync(1, Settle);
         }
         finally
         {

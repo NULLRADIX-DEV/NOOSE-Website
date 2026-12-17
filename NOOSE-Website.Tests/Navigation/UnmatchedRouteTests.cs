@@ -63,7 +63,7 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
         Assert.Equal(typeof(BareLayout), typeof(UnmatchedRoute).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
         var markup = Regex.Replace(File.ReadAllText(Component("Layout", "BareLayout.razor")), @"@\*.*?\*@", "",
             RegexOptions.Singleline);
-        Assert.Matches(new Regex(@"^\s*@inherits LayoutComponentBase\s*@inject NavigationManager Nav\s*@Body\s*<FluidPageReady Path=""@Nav\.ToBaseRelativePath\(Nav\.Uri\)"" />\s*$"), markup);
+        Assert.Matches(new Regex(@"^\s*@inherits LayoutComponentBase\s*@Body\s*$"), markup);
     }
 
     private static string Component(string folder, string file, [CallerFilePath] string here = "")

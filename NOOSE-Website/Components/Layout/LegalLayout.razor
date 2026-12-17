@@ -1,5 +1,4 @@
 @inherits LayoutComponentBase
-@inject NavigationManager Nav
 
 @* Public shell for the legal texts (no nav/drawer, narrow column); static SSR, theme provider only. *@
 <MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
@@ -23,7 +22,6 @@
         @* pa-sm-8 from 600px up as before; a phone keeps the text column instead of 32px of padding each side *@
         <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
             @Body
-            <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
         </MudPaper>
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="mt-4">
