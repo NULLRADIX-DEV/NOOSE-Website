@@ -551,19 +551,11 @@ public sealed class NavPreferencesServiceTests : IDisposable
     }
 
     [Fact]
-    public void Bewegung_defaults_to_mittel_for_a_blob_written_before_it_existed()
+    public void Bewegung_defaults_to_krass_for_a_blob_written_before_it_existed()
     {
         SeedAgent("a1", new NavPreferences { StartRoute = "/personen" });
 
-        Assert.Equal(FluidLevel.Mittel, Stored("a1").Bewegung);
-    }
-
-    [Theory]
-    [InlineData("""{"Bewegung":0}""")]
-    [InlineData("""{"Bewegung":1}""")]
-    public void Earlier_stored_levels_read_as_mittel(string json)
-    {
-        Assert.NotEqual(FluidLevel.Krass, NavPreferences.FromJson(json).Bewegung);
+        Assert.Equal(FluidLevel.Krass, Stored("a1").Bewegung);
     }
 
     [Fact]

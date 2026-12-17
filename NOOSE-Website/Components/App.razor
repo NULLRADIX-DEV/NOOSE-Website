@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="@Assets["NOOSE-Website.styles.css"]" />
     <ImportMap />
     <script>
-        var f = null; try { f = localStorage.getItem('noose-fluid-stufe'); } catch (e) { /* ignore */ } document.documentElement.setAttribute('data-fluid', f === 'krass' ? 'krass' : 'mittel');
+        try { var f = localStorage.getItem('noose-fluid'); if (f === 'mittel' || f === 'krass') { document.documentElement.setAttribute('data-fluid', f); } } catch (e) { /* ignore */ }
     </script>
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />

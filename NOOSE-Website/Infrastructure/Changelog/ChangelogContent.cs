@@ -1084,7 +1084,7 @@ public static class ChangelogContent
             Besser("3.2.26-erster-klick", "Nach einem Update reagieren die Listen schon beim ersten Klick "
                 + "schnell.", "Bedienung"),
             Besser("3.2.27-seitenwechsel-ruhig", "Der Seitenwechsel ist jetzt nur noch ein kurzes, ruhiges "
-                + "Einblenden, und die Bewegung steht von Haus aus auf Mittel.", "Bedienung"),
+                + "Einblenden, und die Markierung im Menü springt kurz und glatt.", "Bedienung"),
             Fix("3.2.28-symbole-farbig", "Löschen ist wieder rot, Bearbeiten und Wiederherstellen haben wieder "
                 + "ihre Farben, auch in den Aktionsmenüs.", "Bedienung"),
             Fix("3.2.29-aktionen-einzeln", "Die Knöpfe hinter ⋯ gleiten einzeln heraus und kleben nicht mehr "

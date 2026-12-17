@@ -1,15 +1,15 @@
 (function () {
     'use strict';
 
-    var KEY = 'noose-fluid-stufe';
+    var KEY = 'noose-fluid';
     var root = document.documentElement;
 
     function level() {
-        return root.getAttribute('data-fluid') === 'krass' ? 'krass' : 'mittel';
+        return root.getAttribute('data-fluid') === 'mittel' ? 'mittel' : 'krass';
     }
 
     function setLevel(next) {
-        var value = next === 'krass' ? 'krass' : 'mittel';
+        var value = next === 'mittel' ? 'mittel' : 'krass';
         root.setAttribute('data-fluid', value);
         try { localStorage.setItem(KEY, value); } catch (e) { /* ignore */ }
     }

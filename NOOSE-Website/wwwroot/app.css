@@ -4654,13 +4654,13 @@ button.noose-zeile {
         --noose-fluss-tiefe: 180ms;
         --noose-fluss-dialog: 900ms;
         --noose-fluss-menue: 640ms;
-        --noose-fluss-gleiten: 760ms;
+        --noose-fluss-gleiten: 220ms;
         --noose-fluss-eintritt: 300ms;
         --noose-fluss-druck: 850ms;
         --noose-fluss-zeile: 800ms;
         --noose-fluss-badge: 850ms;
         --noose-fluss-schimmer: 1300ms;
-        --noose-gleiter-dehnung: 1.14;
+        --noose-gleiter-dehnung: 1;
         --noose-richtung-weg: 14px;
         --noose-seite-weg-y: 0px;
         --noose-seite-ein-y: 4px;
@@ -4678,7 +4678,7 @@ button.noose-zeile {
         --noose-fluss-tiefe: 180ms;
         --noose-fluss-dialog: 640ms;
         --noose-fluss-menue: 520ms;
-        --noose-fluss-gleiten: 420ms;
+        --noose-fluss-gleiten: 180ms;
         --noose-fluss-eintritt: 240ms;
         --noose-fluss-druck: 500ms;
         --noose-fluss-zeile: 380ms;
