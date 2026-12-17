@@ -23,5 +23,12 @@
 
     [Parameter] public string? Style { get; set; }
 
-    private string CssClass => string.IsNullOrWhiteSpace(Class) ? "noose-formleiste" : $"noose-formleiste {Class}";
+    /// <summary>True while the page saves; dims the primary button.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Set after a successful save for a short flash, never on failure.</summary>
+    [Parameter] public bool Saved { get; set; }
+
+    private string CssClass => string.Join(" ", new[] { "noose-formleiste", Busy ? "noose-speichert" : null, Saved && !Busy ? "noose-gespeichert" : null, Class }
+        .Where(c => !string.IsNullOrWhiteSpace(c)));
 }
