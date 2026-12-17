@@ -558,7 +558,10 @@
         if (st.up) {
             st.mode = 'oben';
             var lead = Math.max(0, (hr.height - DROP_D) / 2);
-            for (i = 0; i < n; i++) { targets.push({ x: 0, y: -((i + 1) * step + 4 + lead) }); }
+            var bar = document.querySelector('.mud-appbar');
+            var space = hr.top - (bar ? bar.getBoundingClientRect().bottom : 0) - DROP_GAP - 4;
+            var rise = Math.max(DROP_D + 4, Math.min(step, space / Math.max(n, 1)));
+            for (i = 0; i < n; i++) { targets.push({ x: 0, y: -((i + 1) * rise + 4 + lead) }); }
             st.host.style.setProperty('--noose-tropfen-text-max', Math.max(40, Math.floor(hr.left + hr.width / 2 - DROP_D / 2 - DROP_GAP - 14)) + 'px');
         } else if (phoneQuery && phoneQuery.matches) {
             st.mode = 'unten';

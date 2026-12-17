@@ -4951,6 +4951,11 @@ button.noose-zeile {
         view-transition-name: noose-seite;
     }
 
+    /* quick create holds still */
+    html.noose-uebergang .noose-schnell {
+        view-transition-name: noose-schnell;
+    }
+
     .noose-akte-zeile {
         background-color: var(--mud-palette-surface);
     }
@@ -4971,6 +4976,20 @@ button.noose-zeile {
 
     ::view-transition-group(noose-seite) {
         clip-path: inset(var(--noose-seite-kante, 0px) 0 -100vh 0);
+    }
+
+    ::view-transition-group(noose-schnell) {
+        z-index: 1;
+        animation: none;
+    }
+
+    ::view-transition-old(noose-schnell) {
+        animation: none;
+        opacity: 0;
+    }
+
+    ::view-transition-new(noose-schnell) {
+        animation: none;
     }
 
     html.noose-eintauchen .noose-aktenkopf.noose-eintritt {
@@ -5212,11 +5231,6 @@ button.noose-zeile {
     /* the last row scrolls clear of it */
     body:has(.noose-schnell) .mud-main-content {
         padding-bottom: 88px;
-    }
-
-    /* never under a glossary bubble */
-    body:has(.dokument-html .glossar:is(:hover, :focus)) .noose-schnell {
-        visibility: hidden;
     }
 }
 
@@ -6035,6 +6049,13 @@ button.noose-zeile {
 
     body:has(.noose-formleiste) .noose-tropfen.noose-schnell {
         bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+}
+
+/* phone bubble sits low */
+@media screen and (max-width: 599.98px) {
+    body:has(.dokument-html .glossar:is(:hover, :focus)) .noose-schnell {
+        visibility: hidden;
     }
 }
 

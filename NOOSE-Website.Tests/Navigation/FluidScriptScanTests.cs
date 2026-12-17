@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace NOOSE_Website.Tests.Navigation;
 
@@ -256,13 +257,54 @@ public sealed class FluidScriptScanTests
         // upward beats phone
         var up = drops.IndexOf("if (st.up) {", StringComparison.Ordinal);
         Assert.True(up > 0 && up < drops.IndexOf("phoneQuery.matches", StringComparison.Ordinal));
-        Assert.Contains("targets.push({ x: 0, y: -((i + 1) * step + 4 + lead) });", drops);
+        Assert.Contains("targets.push({ x: 0, y: -((i + 1) * rise + 4 + lead) });", drops);
+        // stays below app bar
+        Assert.Contains("var space = hr.top - (bar ? bar.getBoundingClientRect().bottom : 0) - DROP_GAP - 4;", drops);
+        Assert.Contains("var rise = Math.max(DROP_D + 4, Math.min(step, space / Math.max(n, 1)));", drops);
 
         var host = Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor"));
         Assert.Contains("data-tropfen-richtung=\"@Direction\" data-tropfen-stufe=\"@Level\"", host);
         var quick = Read(Path.Combine("Components", "Common", "Shared", "QuickCreateButton.razor"));
         Assert.Contains("Direction=\"oben\" Level=\"mittel\"", quick);
         Assert.Contains("<ErrorContent />", quick);
+    }
+
+    [Fact]
+    public void Quick_markup_in_the_phone_test_matches_the_components()
+    {
+        var test = File.ReadAllText(Path.Combine(ProjectDir(), "..", "NOOSE-Website.E2E", "FluidTests.cs"));
+        var markup = Regex.Match(test, "QuickMarkup = \"\"\"(?<m>.*?)\"\"\";", RegexOptions.Singleline).Groups["m"].Value;
+        Assert.False(string.IsNullOrWhiteSpace(markup), "QuickMarkup fehlt in FluidTests.cs");
+        var drops = Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor"));
+        var drop = Read(Path.Combine("Components", "Common", "Shared", "ActionDrop.razor"));
+        var quick = Read(Path.Combine("Components", "Common", "Shared", "QuickCreateButton.razor"));
+        drops = drops[..drops.IndexOf("@code", StringComparison.Ordinal)];
+
+        static List<string> Classes(string text) => Regex.Matches(text, @"\bnoose-tropfen(?:-[a-z]+)?\b")
+            .Select(m => m.Value).Distinct().ToList();
+        var injected = Classes(markup);
+        Assert.Contains("? \"noose-tropfen\" : \"noose-tropfen \" + Class", Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor")));
+        List<string> host = ["noose-tropfen", .. Classes(drops)];
+        Assert.Equal(host, injected.Take(host.Count));
+        string[] menuOnly = ["noose-tropfen-an", "noose-tropfen-menue"];
+        Assert.Equal(Classes(drop).Except(menuOnly).Order(), injected.Skip(host.Count).Order());
+
+        // root attributes
+        Assert.Contains("data-tropfen-richtung=\"@Direction\" data-tropfen-stufe=\"@Level\"", drops);
+        var root = Regex.Match(markup, "<div class=\"noose-tropfen (?<c>[^\"]+)\"[^>]*data-tropfen-richtung=\"(?<r>\\w+)\" data-tropfen-stufe=\"(?<s>\\w+)\">");
+        Assert.True(root.Success, "Wurzel von QuickMarkup weicht ab");
+        Assert.Contains($"Class=\"{root.Groups["c"].Value}\" Direction=\"{root.Groups["r"].Value}\" Level=\"{root.Groups["s"].Value}\"", quick);
+        foreach (var part in new[] { "aria-haspopup=\"true\" aria-expanded=\"false\"", "role=\"menu\"", "aria-hidden=\"true\" inert" })
+        {
+            Assert.Contains(part, drops);
+            Assert.Contains(part, markup);
+        }
+
+        var entries = Regex.Matches(markup, "href=\"(?<h>[^\"]+)\" aria-label=\"(?<l>[^\"]+)\" role=\"menuitem\"");
+        Assert.Equal(4, entries.Count);
+        foreach (Match e in entries)
+            Assert.Contains($"Label=\"{e.Groups["l"].Value}\" Href=\"{e.Groups["h"].Value}\"", quick);
+        Assert.Contains("role=\"menuitem\"", drop);
     }
 
     [Fact]
@@ -274,6 +316,12 @@ public sealed class FluidScriptScanTests
 
         Assert.Equal(["noose-akte"], names);
         Assert.Contains("el.style.removeProperty('view-transition-name')", script);
+
+        // transition-only css names
+        var css = Regex.Replace(Read(Path.Combine("wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
+        var named = Regex.Matches(css, @"(?<sel>[^{}]+)\{\s*view-transition-name:\s*(?<n>[\w-]+);\s*\}")
+            .Select(m => $"{m.Groups["sel"].Value.Trim()} => {m.Groups["n"].Value}").ToList();
+        Assert.Equal(["html.noose-uebergang .noose-seite-inhalt => noose-seite", "html.noose-uebergang .noose-schnell => noose-schnell"], named);
     }
 
     [Fact]

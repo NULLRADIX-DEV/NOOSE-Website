@@ -127,7 +127,29 @@ public class FluidCssScanTests
         Assert.Contains(goo, r => r.Selector.Split(',').Any(s => !s.Contains("[data-fluid", StringComparison.Ordinal)));
         Assert.DoesNotContain(Rules(".noose-schnell"), r => r.Body.Contains("noose-goo-k", StringComparison.Ordinal));
         Assert.Contains("position: fixed", Body(".noose-tropfen.noose-schnell"));
-        Assert.Contains(Rules(".noose-schnell"), r => r.Selector.Contains(".glossar", StringComparison.Ordinal) && r.Body.Contains("visibility: hidden", StringComparison.Ordinal));
+        Assert.DoesNotContain(Rules(".noose-schnell"), r => r.Selector.Contains(".glossar", StringComparison.Ordinal));
+
+        // phone only
+        var css = Regex.Replace(File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
+        var hide = Regex.Matches(css, @"@media screen and \(max-width: 599\.98px\) \{\s*body:has\(\.dokument-html \.glossar:is\(:hover, :focus\)\) \.noose-schnell \{\s*visibility: hidden;\s*\}\s*\}");
+        Assert.Single(hide);
+        Assert.Single(Regex.Matches(css, @"\.glossar[^{}]*\.noose-schnell"));
+    }
+
+    [Fact]
+    public void Quick_create_holds_still_during_page_changes()
+    {
+        Assert.Contains("view-transition-name: noose-schnell;", Body("html.noose-uebergang .noose-schnell"));
+        var group = Body("::view-transition-group(noose-schnell)");
+        Assert.Contains("animation: none;", group);
+        Assert.Contains("z-index: 1;", group);
+        var old = Body("::view-transition-old(noose-schnell)");
+        Assert.Contains("animation: none;", old);
+        Assert.Contains("opacity: 0;", old);
+        Assert.Contains("animation: none;", Body("::view-transition-new(noose-schnell)"));
+        Assert.Equal(
+            ["::view-transition-group(noose-schnell)", "::view-transition-new(noose-schnell)", "::view-transition-old(noose-schnell)"],
+            Regex.Matches(Section(), @"::view-transition-\w+\(noose-schnell\)").Select(m => m.Value).Order(StringComparer.Ordinal));
     }
 
     private static readonly string[] OverlayParts = [".mud-dialog", ".mud-popover", ".mud-snackbar", ".noose-palette"];

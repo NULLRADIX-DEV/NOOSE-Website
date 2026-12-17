@@ -444,7 +444,7 @@ public sealed class FluidTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task Quick_button_is_absent_for_read_only_supervision()
+    public async Task Quick_button_is_absent_for_the_demo_visitor()
     {
         // demo principal only
         var page = await fixture.NewPageAsync(1280, 800);

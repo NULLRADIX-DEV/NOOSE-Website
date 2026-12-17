@@ -630,11 +630,11 @@ public sealed class MotionCssScanTests
             {
                 found++;
                 if (!InFluiditySection(source, m.Index)) offenders.Add($"{source.Name}: view-transition-name außerhalb des Fluidity-Abschnitts");
-                else if (m.Groups["v"].Value.Trim() != "noose-seite") offenders.Add($"{source.Name}: view-transition-name {m.Groups["v"].Value.Trim()}");
+                else if (m.Groups["v"].Value.Trim() is not ("noose-seite" or "noose-schnell")) offenders.Add($"{source.Name}: view-transition-name {m.Groups["v"].Value.Trim()}");
             }
         }
 
-        Assert.Equal(1, found);
+        Assert.Equal(2, found);
         Assert.Empty(offenders);
     }
 }

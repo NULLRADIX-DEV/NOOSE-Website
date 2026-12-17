@@ -1,7 +1,8 @@
 @* Bottom right on list and record pages: new person, faction, case or operation, each behind its list's own check. *@
 @using NOOSE_Website.Navigation
 
-<ErrorBoundary>
+@* retry per page *@
+<ErrorBoundary @key="Path">
     <ChildContent>
         @if (_show)
         {
