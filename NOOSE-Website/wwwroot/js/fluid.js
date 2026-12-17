@@ -170,10 +170,14 @@
         [].forEach.call(node.querySelectorAll(selector), fn);
     }
 
+    var addedSelector = '[data-fluid-zahl], .mud-dialog, .mud-popover-open';
     var hadOpen = /(^|\s)mud-popover-open(\s|$)/;
     var ROW_STEP = 30;
     var ROW_MAX = 8;
-    var ROW_TOTAL = 300;
+    var ROW_TOTAL = 280;
+    var ROW_LIVE = 3;
+    var ROW_FADE_MAX = 3;
+    var bumps = new WeakMap();
     var ROW_FADE = 120;
     var rowEase = null;
     var badgeSpring = null;
@@ -202,48 +206,63 @@
         var text = el.textContent;
         var before = lastText.get(el);
         lastText.set(el, text);
-        if (before === text) { return; }
-        var target = el.querySelector('.mud-badge') || el;
+        if (before === text || !text.trim()) { return; }
+        var target = el.querySelector('.mud-badge');
+        if (!target && el.classList.contains('mud-badge-root')) { return; }
+        target = target || el;
         if (!target.animate) { return; }
         if (!badgeSpring) { badgeSpring = spring(15, 0.3); }
         var up = !(parseInt(text, 10) < parseInt(before, 10));
-        var base = getComputedStyle(target).transform;
-        base = base && base !== 'none' ? base + ' ' : '';
-        target.animate(
-            [{ transform: base + (up ? 'scale(1.3, 0.7)' : 'scale(0.7, 1.3)') }, { transform: base + 'scale(1, 1)' }],
-            { duration: 800, easing: badgeSpring.easing }
-        );
+        var last = bumps.get(target);
+        if (last) { last.cancel(); }
+        bumps.set(target, target.animate(
+            [{ transform: up ? 'scale(1.3, 0.7)' : 'scale(0.7, 1.3)' }, { transform: 'scale(1, 1)' }],
+            { duration: 850, easing: badgeSpring.easing }
+        ));
     }
 
-    function enterRows(rows) {
+    function enterRows(rows, live) {
+        if (live) {
+            rows.forEach(function (r) {
+                r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', fill: 'backwards' });
+            });
+            return;
+        }
         if (!rowEase) {
             rowEase = getComputedStyle(root).getPropertyValue('--noose-feder-ruhig').trim() || 'ease-out';
         }
-        var n = Math.min(rows.length, ROW_MAX);
-        for (var i = 0; i < n; i++) {
-            var delay = i * ROW_STEP;
-            rows[i].animate(
+        rows.forEach(function (r, i) {
+            var delay = Math.min(i, ROW_MAX - 1) * ROW_STEP;
+            r.animate(
                 [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
                 { duration: ROW_TOTAL - delay, delay: delay, easing: rowEase, fill: 'backwards' }
             );
-        }
+        });
     }
 
-    function fadeRow(row, next, prev, body) {
-        var ref = next && next.isConnected ? next : (prev && prev.isConnected ? prev : null);
-        if (!ref) { return; }
-        var br = body.getBoundingClientRect();
+    function readFade(x, body, br) {
+        var ref = x.next && x.next.isConnected ? x.next : (x.prev && x.prev.isConnected ? x.prev : null);
+        if (!ref || x.node.querySelector('input[type=password]')) { return null; }
         var rr = ref.getBoundingClientRect();
-        if (rr.height < 1 || br.width < 1) { return; }
-        var g = row.cloneNode(true);
+        if (rr.height < 1) { return null; }
+        return {
+            node: x.node,
+            top: ref === x.next ? rr.top : rr.bottom,
+            height: rr.height,
+            widths: [].map.call(ref.children, function (c) { return c.getBoundingClientRect().width; })
+        };
+    }
+
+    function writeFade(f, br) {
+        var g = f.node.cloneNode(true);
         g.removeAttribute('id');
         [].forEach.call(g.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        [].forEach.call(g.querySelectorAll('iframe, video, audio, object, embed'), function (n) { n.remove(); });
         g.classList.add('noose-nachbild');
         g.setAttribute('aria-hidden', 'true');
         g.setAttribute('inert', '');
-        var widths = [].map.call(ref.children, function (c) { return c.getBoundingClientRect().width; });
         [].forEach.call(g.children, function (c, i) {
-            c.style.flex = '0 0 ' + (widths[i] || 0) + 'px';
+            c.style.flex = '0 0 ' + (f.widths[i] || 0) + 'px';
             c.style.boxSizing = 'border-box';
             c.style.overflow = 'hidden';
         });
@@ -251,9 +270,9 @@
         s.display = 'flex';
         s.position = 'fixed';
         s.left = br.left + 'px';
-        s.top = (ref === next ? rr.top : rr.bottom) + 'px';
+        s.top = f.top + 'px';
         s.width = br.width + 'px';
-        s.height = rr.height + 'px';
+        s.height = f.height + 'px';
         s.margin = '0';
         s.pointerEvents = 'none';
         document.body.appendChild(g);
@@ -264,10 +283,12 @@
     function settleRows(batch, body) {
         if (!body.isConnected || inPrint(body)) { return; }
         var added = batch.added.filter(function (r) { return r.isConnected; });
-        if (added.length) { enterRows(added); return; }
-        if (batch.removed.length) {
-            batch.removed.forEach(function (x) { fadeRow(x.node, x.next, x.prev, body); });
-        }
+        if (added.length) { enterRows(added, !batch.removed.length && added.length <= ROW_LIVE); return; }
+        if (!batch.removed.length || batch.removed.length > ROW_FADE_MAX) { return; }
+        var br = body.getBoundingClientRect();
+        if (br.width < 1) { return; }
+        var reads = batch.removed.map(function (x) { return readFade(x, body, br); }).filter(Boolean);
+        reads.forEach(function (f) { writeFade(f, br); });
     }
 
     function onMutations(records) {
@@ -297,9 +318,11 @@
             }
             [].forEach.call(rec.addedNodes, function (n) {
                 if (n.nodeType !== 1 || n.classList.contains('noose-nachbild')) { return; }
-                eachMatch(n, '[data-fluid-zahl]', watchBadge);
-                eachMatch(n, '.mud-dialog:not(.noose-nachbild)', function (d) { opened(d, false); });
-                eachMatch(n, '.mud-popover-open', function (p) { if (p.matches(popoverSelector)) { opened(p, true); } });
+                eachMatch(n, addedSelector, function (m) {
+                    if (m.hasAttribute('data-fluid-zahl')) { watchBadge(m); }
+                    if (m.matches('.mud-dialog:not(.noose-nachbild)')) { opened(m, false); }
+                    else if (m.matches('.mud-popover-open') && m.matches(popoverSelector)) { opened(m, true); }
+                });
             });
             if (!tracked.size) { return; }
             [].forEach.call(rec.removedNodes, function (n) {

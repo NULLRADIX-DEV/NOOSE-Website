@@ -82,10 +82,9 @@ public sealed class FluidScriptScanTests
 
         Assert.Contains("var ROW_STEP = 30;", script);
         Assert.Contains("var ROW_MAX = 8;", script);
-        Assert.Contains("var ROW_TOTAL = 300;", script);
+        Assert.Contains("var ROW_TOTAL = 280;", script);
         Assert.Contains("duration: ROW_TOTAL - delay", script);
         Assert.Contains("var ROW_FADE = 120;", script);
-        Assert.True((8 - 1) * 30 < 300);
         Assert.Contains("inPrint(", script);
     }
 }

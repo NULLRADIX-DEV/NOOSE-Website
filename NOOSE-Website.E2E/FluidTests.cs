@@ -85,15 +85,14 @@ public sealed class FluidTests(E2EFixture fixture)
             await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             var first = await rows.First.InnerTextAsync();
 
-            var next = page.Locator(".mud-table-pagination-actions button:not([disabled])").Nth(2);
-            if (await next.CountAsync() > 0 && await next.IsEnabledAsync())
-                await next.ClickAsync();
-            else
-                await page.Locator(".mud-table-head th").Nth(2).ClickAsync();
-
+            var next = page.Locator(".mud-table-pagination-actions button").Nth(2);
+            await next.ClickAsync();
             await page.WaitForFunctionAsync(
                 "first => { const r = document.querySelector('.mud-table-body tr'); return !!r && r.innerText !== first; }",
                 first, new PageWaitForFunctionOptions { Timeout = 15_000 });
+            var running = await page.EvaluateAsync<bool>(
+                "() => [...document.querySelectorAll('.mud-table-body tr')].some(r => r.getAnimations().length > 0)");
+            Assert.True(running);
             await page.WaitForTimeoutAsync(300);
 
             var unsettled = await page.EvaluateAsync<int>("""
