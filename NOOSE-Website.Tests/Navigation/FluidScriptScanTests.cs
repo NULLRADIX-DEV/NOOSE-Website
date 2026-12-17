@@ -62,5 +62,6 @@ public sealed class FluidScriptScanTests
         Assert.Contains("s.pointerEvents = 'none'", script);
         Assert.Contains("setTimeout(function () { g.remove(); }, 180)", script);
         Assert.Contains("--noose-ursprung-x", script);
+        Assert.Contains("iframe, video, audio, object, embed", script);
     }
 }

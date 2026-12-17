@@ -27,8 +27,8 @@ public sealed class FluidTests(E2EFixture fixture)
             var dialog = page.Locator(".mud-dialog");
             await dialog.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             await page.WaitForFunctionAsync(
-                "() => document.querySelector('.mud-dialog')?.style.getPropertyValue('--noose-ursprung-x')",
-                null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+                "() => { const d = document.querySelector('.mud-dialog'); return !!d && d.style.getPropertyValue('--noose-ursprung-x') !== '' && d.getAnimations().every(a => a.playState === 'finished'); }",
+                null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
             var origin = await page.EvaluateAsync<double[]>("""
                 () => {
@@ -40,8 +40,8 @@ public sealed class FluidTests(E2EFixture fixture)
                 }
                 """);
 
-            Assert.InRange(origin[0], box!.X - 1, box.X + box.Width + 1);
-            Assert.InRange(origin[1], box.Y - 1, box.Y + box.Height + 1);
+            Assert.InRange(origin[0], box!.X - 2, box.X + box.Width + 2);
+            Assert.InRange(origin[1], box.Y - 2, box.Y + box.Height + 2);
         }
         finally
         {

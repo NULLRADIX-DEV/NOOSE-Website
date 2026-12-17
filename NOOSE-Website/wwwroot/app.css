@@ -4763,8 +4763,8 @@ button.noose-zeile {
 
     .mud-dialog.noose-palette:not(.noose-nachbild) {
         --noose-dialog-start: 0.2;
-        animation: noose-dialog-auf 900ms backwards, noose-aufblenden 200ms ease-out backwards;
-        animation-timing-function: var(--noose-feder-fest-krass), ease-out;
+        --noose-feder: var(--noose-feder-fest-krass);
+        animation: noose-dialog-auf 900ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
     }
 
     @keyframes noose-dialog-auf {
@@ -4792,8 +4792,8 @@ button.noose-zeile {
     }
 
     .mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild) {
-        animation: noose-glocke-auf 640ms backwards, noose-aufblenden 200ms ease-out backwards;
-        animation-timing-function: var(--noose-feder-fest-mittel), ease-out;
+        --noose-feder: var(--noose-feder-fest-mittel);
+        animation: noose-glocke-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
         transform-origin: 100% 0;
     }
 
@@ -4803,8 +4803,8 @@ button.noose-zeile {
     }
 
     .mud-snackbar:not(.noose-nachbild) {
-        animation: noose-meldung-auf 640ms backwards, noose-aufblenden 200ms ease-out backwards;
-        animation-timing-function: var(--noose-feder-fest-mittel), ease-out;
+        --noose-feder: var(--noose-feder-fest-mittel);
+        animation: noose-meldung-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
     }
 
     @keyframes noose-meldung-auf {

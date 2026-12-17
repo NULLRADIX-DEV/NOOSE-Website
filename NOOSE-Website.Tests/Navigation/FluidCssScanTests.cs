@@ -161,4 +161,8 @@ public class FluidCssScanTests
         Assert.Contains("pointer-events: none", ghost);
         Assert.Matches(@"noose-nachbild-aus 1[0-8]0ms", ghost);
     }
+
+    [Fact]
+    public void Fluidity_section_uses_only_the_animation_shorthand()
+        => Assert.DoesNotContain("animation-timing-function", Section(), StringComparison.Ordinal);
 }
