@@ -151,7 +151,7 @@ public sealed class MotionCssScanTests
         return items;
     }
 
-    /// <summary>The --noose-dauer and --noose-fluss tokens from app.css (larger level value).</summary>
+    /// <summary>Duration tokens from app.css, larger level wins.</summary>
     private static Dictionary<string, double> DurationTokens()
         => Regex.Matches(AppCssText(), @"(--noose-(?:dauer|fluss)[\w-]*)\s*:\s*([\d.]+)ms")
             .GroupBy(m => m.Groups[1].Value)
@@ -174,7 +174,7 @@ public sealed class MotionCssScanTests
             else if (token.StartsWith("var(", StringComparison.Ordinal))
             {
                 var name = Regex.Match(token, @"^var\((--[\w-]+)\)$").Groups[1].Value;
-                if (name == "--noose-kurve") continue;
+                if (name == "--noose-kurve" || item.Fluid && name is "--noose-feder" or "--noose-feder-ruhig") continue;
                 if (!tokens.TryGetValue(name, out var resolved)) return (times, $"unbekannte Variable {token}");
                 times.Add(resolved);
             }
@@ -578,13 +578,22 @@ public sealed class MotionCssScanTests
             }
         }
 
-        foreach (var token in new[] { "--noose-feder", "--noose-feder-ruhig" })
-            if (!Regex.IsMatch(krass, Regex.Escape(token) + @"\s*:\s*linear\(")) offenders.Add($"{token} fehlt bei Krass");
+        foreach (var (level, body) in new[] { ("Krass", krass), ("Mittel", mittel) })
+            if (!Regex.IsMatch(body, @"--noose-feder\s*:\s*linear\(")) offenders.Add($"--noose-feder fehlt bei {level}");
 
-        foreach (var token in new[] { "--noose-feder", "--noose-feder-ruhig" })
-            if (!Regex.IsMatch(mittel, Regex.Escape(token) + @"\s*:\s*linear\(")) offenders.Add($"{token} fehlt bei Mittel");
+        if (!Regex.IsMatch(krass, @"--noose-feder-ruhig\s*:\s*linear\(")) offenders.Add("--noose-feder-ruhig fehlt bei Krass");
 
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Spring_tokens_resolve_only_in_the_fluidity_section()
+    {
+        var tokens = DurationTokens();
+        List<string> parts = ["transform", "var(--noose-fluss-seite)", "var(--noose-feder)"];
+
+        Assert.Null(TimeProblem(new Item("app.css", "transition", "x", parts, true), tokens));
+        Assert.Contains("unbekannte Variable", TimeProblem(new Item("app.css", "transition", "x", parts, false), tokens));
     }
 
     [Fact]
