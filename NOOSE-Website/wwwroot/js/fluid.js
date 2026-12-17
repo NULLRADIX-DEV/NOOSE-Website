@@ -454,6 +454,7 @@
         var boxes = null;
         records.forEach(function (rec) {
             if (tracked.size) { markDirty(rec.target); }
+            if (rec.type === 'characterData') { return; }
             if (rec.type === 'childList' && rec.target.id === 'mud-snackbar-container') {
                 if (!boxes) { boxes = new Set(); }
                 boxes.add(rec.target);
@@ -506,7 +507,7 @@
 
     function watchOverlays() {
         new MutationObserver(onMutations).observe(document.body, {
-            childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true
+            childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true
         });
     }
 
@@ -1112,6 +1113,8 @@
         window.setTimeout(function () {
             if (intent !== hint || e.defaultPrevented) { return; }
             intent = null;
+            // native load
+            if (a) { return; }
             if (hint.from === currentPath) { safeBegin(hint.from, hint.to, hint.row); }
         }, 0);
     }, true);

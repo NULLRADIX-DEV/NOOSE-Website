@@ -77,6 +77,7 @@ public sealed class FluidScriptScanTests
         Assert.Contains("entries.forEach(function (e) { remember(e.target, true); });", script);
         Assert.Contains("if (tracked.has(e.target)) { remember(e.target, true); }", script);
         Assert.Contains("if (tracked.size) { markDirty(rec.target); }", script);
+        Assert.Contains("childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class']", script);
         Assert.Contains("show(info.snap !== undefined ? place(info.snap, info.rect) : build(el, info.rect));", script);
         Assert.Equal(2, Regex.Matches(script, @"\.cloneNode\(").Count);
 
@@ -115,6 +116,8 @@ public sealed class FluidScriptScanTests
         Assert.True(click.IndexOf("window.setTimeout(function () {", StringComparison.Ordinal) < click.IndexOf("safeBegin(", StringComparison.Ordinal),
             "der Seitenwechsel startet vor den Seiten-Handlern");
         Assert.Contains("if (intent !== hint || e.defaultPrevented) { return; }", click);
+        Assert.True(click.IndexOf("if (a) { return; }", StringComparison.Ordinal) is > 0 and var i && i < click.IndexOf("safeBegin(", StringComparison.Ordinal),
+            "ein nativer Link startet keinen Seitenwechsel");
         Assert.Contains("var INTENT_MAX = 1000;", script);
         Assert.Contains("return hint.row && hint.row.isConnected ? hint.row : null;", script);
 

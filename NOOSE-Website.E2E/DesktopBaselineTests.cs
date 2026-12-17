@@ -179,7 +179,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForRestAsync(page);
     }
 
-    /// <summary>Wait until only the shimmer runs, so the photo shows the rest state.</summary>
+    /// <summary>Wait until only the shimmer runs; the photo shows the rest state.</summary>
     private static Task<IJSHandle> WaitForRestAsync(IPage page) =>
         page.WaitForFunctionAsync("document.getAnimations().every(a => a.animationName === 'noose-schimmer')", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
