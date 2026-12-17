@@ -84,7 +84,6 @@ public class FoodCatalogService(
         var cached = await rare.GetAsync(RareData.Areas.FoodCatalog, async ct =>
         {
             await using var catalogDb = await dbFactory.CreateDbContextAsync(ct);
-            // no Include here
             return await catalogDb.FoodItems.AsNoTracking().ToListAsync(ct);
         }, cancellationToken);
         var items = cached.Where(i => !activeOnly || i.IsActive).Select(Copy).ToList();

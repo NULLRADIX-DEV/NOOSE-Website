@@ -115,7 +115,8 @@ public sealed class StartupWarmupTests
         using var ctx = new SqliteTestContext();
         var started = new CancellationTokenSource();
         var life = Substitute.For<Microsoft.Extensions.Hosting.IHostApplicationLifetime>();
-        life.ApplicationStarted.Returns(started.Token);
+        using var got = new ManualResetEventSlim();
+        life.ApplicationStarted.Returns(_ => { got.Set(); return started.Token; });
         using var entered = new ManualResetEventSlim();
         var warmupThread = 0;
         var scope = Substitute.For<IServiceScope>();
@@ -133,8 +134,8 @@ public sealed class StartupWarmupTests
         var warmup = new StartupWarmup(factory, life, NullLogger<StartupWarmup>.Instance);
         // no sync context
         await Task.Run(() => warmup.StartAsync(CancellationToken.None));
-        // let it register
-        await Task.Delay(500);
+        // token read first
+        Assert.True(got.Wait(TimeSpan.FromSeconds(10)));
 
         var callbackThread = 0;
         var caller = new Thread(() =>

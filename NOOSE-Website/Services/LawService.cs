@@ -234,7 +234,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
             return await LoadBookAsync(key, partnerAgency, partnerAgentId, cancellationToken);
         }
         // canonical key only
-        var content = await rare.GetAsync(RareData.Areas.LawBooks, key,
+        var content = await rare.GetAsync(RareData.Areas.LawBooks, $"book:{key}",
             ct => LoadBookAsync(key, null, null, ct),
             c => c.Book.Abbreviation.Trim().ToLower() == key, cancellationToken);
         return content is null ? null : content with { Paragraphs = [.. content.Paragraphs.Select(Copy)] };

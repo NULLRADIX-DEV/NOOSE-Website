@@ -46,7 +46,7 @@ public sealed class RareData(IMemoryCache cache)
     public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
         => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct);
 
-    /// <summary>Part overload that caches only values passing the check.</summary>
+    /// <summary>Cached part, stored only when kept.</summary>
     public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, Func<T, bool> keep, CancellationToken ct = default)
         => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct, keep);
 
