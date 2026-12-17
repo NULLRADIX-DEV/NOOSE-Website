@@ -1077,6 +1077,12 @@ public static class ChangelogContent
                 + "Seite bewegt: Krass oder ruhiger mit Mittel.", "Bedienung"),
             Besser("3.2.23-meldungen-glocke", "Meldungen unten gleiten beim Schließen weg, und die Glocke wackelt kurz, "
                 + "wenn eine neue Benachrichtigung kommt.", "Bedienung"),
+            Besser("3.2.24-gegenaufklaerung-schneller", "Die Gegenaufklärung und ihre Agentenprofile laden "
+                + "deutlich schneller.", "Bedienung"),
+            Besser("3.2.25-vorschau-sofort", "Neue Fotos erscheinen in Listen und Akten gleich nach dem "
+                + "Hochladen als schnelle Vorschau.", "Bedienung"),
+            Besser("3.2.26-erster-klick", "Nach einem Update reagieren die Listen schon beim ersten Klick "
+                + "schnell.", "Bedienung"),
         ]),
     ];
 }
