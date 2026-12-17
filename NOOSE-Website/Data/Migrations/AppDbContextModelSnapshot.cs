@@ -15520,7 +15520,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Timestamp");
+                    b.HasIndex("Timestamp", "AgentId", "AgentName", "EntityType", "EntityId");
 
                     b.HasIndex("AgentId", "Timestamp");
 
