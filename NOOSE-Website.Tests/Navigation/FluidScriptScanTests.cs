@@ -245,6 +245,27 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
+    public void Quick_create_drops_open_upward_at_mittel()
+    {
+        var drops = DropsCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
+
+        Assert.Contains("up: host.getAttribute('data-tropfen-richtung') === 'oben',", drops);
+        Assert.Contains("return DROP_LEVEL[st.fixed || level()];", drops);
+        Assert.DoesNotContain("DROP_LEVEL[level()]", drops);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(drops, @"var cfg = dropCfg\(st\);").Count);
+        // upward beats phone
+        var up = drops.IndexOf("if (st.up) {", StringComparison.Ordinal);
+        Assert.True(up > 0 && up < drops.IndexOf("phoneQuery.matches", StringComparison.Ordinal));
+        Assert.Contains("targets.push({ x: 0, y: -((i + 1) * step + 4 + lead) });", drops);
+
+        var host = Read(Path.Combine("Components", "Common", "Shared", "ActionDrops.razor"));
+        Assert.Contains("data-tropfen-richtung=\"@Direction\" data-tropfen-stufe=\"@Level\"", host);
+        var quick = Read(Path.Combine("Components", "Common", "Shared", "QuickCreateButton.razor"));
+        Assert.Contains("Direction=\"oben\" Level=\"mittel\"", quick);
+        Assert.Contains("<ErrorContent />", quick);
+    }
+
+    [Fact]
     public void Script_names_only_the_record_card()
     {
         var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));

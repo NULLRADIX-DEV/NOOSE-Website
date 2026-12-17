@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using NOOSE_Website.Navigation;
 
 namespace NOOSE_Website.Tests.Navigation;
 
@@ -202,6 +203,14 @@ public sealed class PageHeaderScanTests
     /// <summary>Checks each moved action had before, outermost first.</summary>
     private static readonly Dictionary<string, string[]> FormerGuards = new(StringComparer.Ordinal)
     {
+        // pinned to lists
+        ["Components/Common/Shared/QuickCreateButton.razor"] =
+        [
+            "CreateNewFolder | if (_show) > Policy @Policies.WriteAccess",
+            "GroupAdd | if (_show) > Policy @Policies.WriteAccess",
+            "PersonAdd | if (_show) > Policy @Policies.WriteAccess",
+            "Radar | if (_show) > Policy @Policies.WriteAccess",
+        ],
         ["Components/Pages/Administration/DisciplinaryDetail.razor"] =
         [
             "Delete | else von else von if (_load), if (_view is null) > if (_view.MayHandle)",
@@ -399,13 +408,12 @@ public sealed class PageHeaderScanTests
     {
         foreach (var name in new[] { "Drops", "ActionDrops" })
         {
-            var at = 0;
-            while ((at = razor.IndexOf($"<{name}>", at, StringComparison.Ordinal)) >= 0)
+            // attributes allowed
+            foreach (Match open in Regex.Matches(razor, $@"<{name}(?:\s(?:""[^""]*""|[^>""])*)?>"))
             {
-                var end = razor.IndexOf($"</{name}>", at, StringComparison.Ordinal);
-                Assert.True(end > at, $"<{name}> ohne Ende");
-                yield return (at, at + name.Length + 2, end);
-                at = end;
+                var end = razor.IndexOf($"</{name}>", open.Index, StringComparison.Ordinal);
+                Assert.True(end > open.Index, $"<{name}> ohne Ende");
+                yield return (open.Index, open.Index + open.Length, end);
             }
         }
     }
@@ -615,6 +623,39 @@ public sealed class PageHeaderScanTests
         offenders.AddRange(FormerGuards.Keys.Where(k => !seen.Contains(k)).Select(k => $"{k}: in {nameof(FormerGuards)}, aber ohne Tropfen"));
 
         Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void Quick_create_keeps_the_list_gates()
+    {
+        const string quickPath = "Components/Common/Shared/QuickCreateButton.razor";
+        var files = RazorFiles().ToDictionary(f => f.Path, f => f.Text, StringComparer.Ordinal);
+        var quick = files[quickPath];
+        var region = Assert.Single(DropRegions(quick));
+        var outer = Walk(quick[..region.Start], drops: false).Open;
+        Assert.Equal(["if (_show)"], outer);
+        Assert.Matches(@"_show = user is not null && QuickCreateRules\.Shows\(Path\) && user\.IsInternalAgent\(\) && user\.MayWrite\(\);", quick);
+        Assert.Equal(QuickCreateRules.Types.Count, Regex.Matches(quick, @"<ActionDrop\b").Count);
+
+        foreach (var type in QuickCreateRules.Types)
+        {
+            var href = $"Href=\"/{type}/neu\"";
+            var list = Assert.Single(files, f => Regex.IsMatch(f.Value, $"@page \"/{type}\"\\r?\\n"));
+            var listAt = list.Value.IndexOf(href, StringComparison.Ordinal);
+            Assert.True(listAt > 0, $"{list.Key}: kein Neu-Knopf");
+            var label = Regex.Match(list.Value[listAt..], @">(?<t>[^<]+)</MudButton>").Groups["t"].Value.Trim();
+
+            var at = quick.IndexOf(href, StringComparison.Ordinal);
+            Assert.True(at > 0 && at == quick.LastIndexOf(href, StringComparison.Ordinal), $"{type}: Eintrag fehlt oder doppelt");
+            Assert.Equal([.. outer, .. Walk(list.Value[..listAt], drops: false).Open], Walk(quick[..at], drops: false).Open);
+            var tag = quick[quick.LastIndexOf("<ActionDrop", at, StringComparison.Ordinal)..at];
+            Assert.Contains($"Label=\"{label}\"", tag);
+        }
+
+        var layout = files["Components/Layout/MainLayout.razor"];
+        var button = layout.IndexOf("<QuickCreateButton", StringComparison.Ordinal);
+        Assert.True(button > layout.IndexOf("</ErrorBoundary>", StringComparison.Ordinal), "Knopf in der ErrorBoundary der Seite");
+        Assert.Equal(button, layout.LastIndexOf("<QuickCreateButton", StringComparison.Ordinal));
     }
 
     [Fact]

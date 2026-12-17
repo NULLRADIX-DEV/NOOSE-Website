@@ -224,6 +224,12 @@
 
     <FluidPageReady Path="@CurrentLocation.Path" />
 
+    @* outside the page's error boundary *@
+    @if (_configuration?.MaintenanceModeActive != true || _isAdmin)
+    {
+        <QuickCreateButton Path="@CurrentLocation.Path" />
+    }
+
     @* Command palette (Ctrl+K) and the keyboard shortcuts, only for active agents. *@
     <AuthorizeView Policy="@Policies.ActiveAgent">
         <Authorized Context="cp">

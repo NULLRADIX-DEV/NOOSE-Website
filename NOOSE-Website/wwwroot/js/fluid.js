@@ -409,7 +409,9 @@
             anchor: host.querySelector('.noose-tropfen-anker'),
             field: host.querySelector('.noose-tropfen-feld'),
             drops: [], open: false, hovered: false, running: false, last: 0, timer: 0,
-            mode: 'links', gl: 0, gt: 0, off: [], dead: false, titleBottom: null
+            mode: 'links', gl: 0, gt: 0, off: [], dead: false, titleBottom: null,
+            up: host.getAttribute('data-tropfen-richtung') === 'oben',
+            fixed: DROP_LEVEL[host.getAttribute('data-tropfen-stufe')] ? host.getAttribute('data-tropfen-stufe') : null
         };
         if (!st.trig || !st.list || !st.goo) { return; }
         dropHosts.set(id, st);
@@ -454,6 +456,11 @@
         if (st.observer) { st.observer.disconnect(); }
         st.off.forEach(function (f) { f(); });
         st.off = [];
+    }
+
+    // fixed level wins
+    function dropCfg(st) {
+        return DROP_LEVEL[st.fixed || level()];
     }
 
     function listen(st, target, type, fn, capture) {
@@ -548,7 +555,12 @@
         var targets = [];
         var i;
         st.host.classList.remove('noose-tropfen-rechts');
-        if (phoneQuery && phoneQuery.matches) {
+        if (st.up) {
+            st.mode = 'oben';
+            var lead = Math.max(0, (hr.height - DROP_D) / 2);
+            for (i = 0; i < n; i++) { targets.push({ x: 0, y: -((i + 1) * step + 4 + lead) }); }
+            st.host.style.setProperty('--noose-tropfen-text-max', Math.max(40, Math.floor(hr.left + hr.width / 2 - DROP_D / 2 - DROP_GAP - 14)) + 'px');
+        } else if (phoneQuery && phoneQuery.matches) {
             st.mode = 'unten';
             var below = window.innerHeight - hr.bottom - DROP_GAP;
             var above = hr.top - DROP_GAP;
@@ -629,7 +641,7 @@
         if (st.dead) { st.running = false; return; }
         var total = Math.min((now - st.last) / 1000, 0.1);
         st.last = now;
-        var cfg = DROP_LEVEL[level()];
+        var cfg = dropCfg(st);
         var moving = false;
         st.drops.forEach(function (d) {
             if (now < d.start) { drawDrop(st, d, 0, 0); moving = true; return; }
@@ -673,7 +685,7 @@
         st.list.removeAttribute('aria-hidden');
         dropButtons(st).forEach(function (b) { b.removeAttribute('tabindex'); });
         layoutDrops(st);
-        var cfg = DROP_LEVEL[level()];
+        var cfg = dropCfg(st);
         var now = performance.now();
         st.drops.forEach(function (d, i) { d.start = now + i * cfg.stagger; });
         runDrops(st);
@@ -691,7 +703,7 @@
         st.list.setAttribute('inert', '');
         st.list.setAttribute('aria-hidden', 'true');
         if (inside || focusTrigger) { st.trig.focus(); }
-        var cfg = DROP_LEVEL[level()];
+        var cfg = dropCfg(st);
         var now = performance.now();
         var n = st.drops.length;
         st.drops.forEach(function (d, i) {
@@ -723,7 +735,9 @@
         e.preventDefault();
         var ahead = st.mode === 'unten'
             ? e.key === 'ArrowDown' || e.key === 'ArrowRight'
-            : e.key === 'ArrowLeft' || e.key === 'ArrowDown';
+            : st.mode === 'oben'
+                ? e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+                : e.key === 'ArrowLeft' || e.key === 'ArrowDown';
         var i = items.indexOf(document.activeElement);
         items[i < 0 ? 0 : (i + (ahead ? 1 : items.length - 1)) % items.length].focus();
     }

@@ -5157,6 +5157,67 @@ button.noose-zeile {
     .noose-tropfen-text {
         display: none;
     }
+
+    /* quick create: fixed bottom right, drops open upward */
+    .noose-tropfen.noose-schnell {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+    }
+
+    .noose-tropfen.noose-schnell,
+    .noose-tropfen.noose-schnell.noose-tropfen-offen {
+        z-index: 1000;
+    }
+
+    .noose-schnell .noose-tropfen-knopf {
+        width: 56px;
+        height: 56px;
+        padding: 16px;
+        background-color: var(--mud-palette-primary);
+        color: var(--mud-palette-primary-text);
+        box-shadow: var(--mud-elevation-6);
+    }
+
+    .noose-schnell .noose-tropfen-knopf:hover,
+    .noose-schnell .noose-tropfen-knopf:focus-visible {
+        background-color: var(--mud-palette-primary-darken);
+    }
+
+    .noose-schnell.noose-tropfen-offen .noose-tropfen-knopf .mud-icon-root {
+        transform: rotate(45deg);
+    }
+
+    .noose-schnell .noose-tropfen-anker {
+        width: 56px;
+        height: 56px;
+        margin: -8px 0 0 -8px;
+    }
+
+    .noose-schnell .noose-tropfen-anker,
+    .noose-schnell .noose-tropfen-blase {
+        background-color: var(--mud-palette-primary);
+    }
+
+    .noose-schnell .noose-tropfen-eintrag .mud-icon-button {
+        color: var(--mud-palette-primary-text);
+    }
+
+    /* Mittel on both levels */
+    .noose-schnell.noose-tropfen-fliesst > .noose-tropfen-goo,
+    [data-fluid=mittel] .noose-schnell.noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-m);
+    }
+
+    /* the last row scrolls clear of it */
+    body:has(.noose-schnell) .mud-main-content {
+        padding-bottom: 88px;
+    }
+
+    /* never under a glossary bubble */
+    body:has(.dokument-html .glossar:is(:hover, :focus)) .noose-schnell {
+        visibility: hidden;
+    }
 }
 
 /* === Handy-Ansicht === */
@@ -5962,6 +6023,18 @@ button.noose-zeile {
 
     .mud-main-content .mud-table-root .mud-table-cell:first-child {
         padding-inline-start: 12px;
+    }
+}
+
+/* quick create below 960px: clear of the home bar and above a pinned form bar */
+@media screen and (max-width: 959.98px) {
+    .noose-tropfen.noose-schnell {
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+
+    body:has(.noose-formleiste) .noose-tropfen.noose-schnell {
+        bottom: calc(80px + env(safe-area-inset-bottom));
     }
 }
 

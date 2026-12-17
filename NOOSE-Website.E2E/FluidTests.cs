@@ -444,6 +444,90 @@ public sealed class FluidTests(E2EFixture fixture)
     }
 
     [E2EFact]
+    public async Task Quick_button_is_absent_for_read_only_supervision()
+    {
+        // demo principal only
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            await ReadyDropAsync(page);
+            await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator("[aria-label='Neu anlegen']")).ToHaveCountAsync(0);
+
+            var record = await RecordLinks.FindDetailPathAsync(page, "/personen");
+            Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
+            await RecordLinks.OpenAsync(page, record!);
+            await ReadyDropAsync(page);
+            await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator("a[href$='/neu'][role='menuitem']")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    // markup of ActionDrops
+    private const string QuickMarkup = """
+        <div class="noose-tropfen noose-schnell no-print" id="noose-tropfen-e2e" data-tropfen-richtung="oben" data-tropfen-stufe="mittel">
+          <div class="noose-tropfen-goo" aria-hidden="true"><span class="noose-tropfen-anker"></span></div>
+          <span class="noose-tropfen-feld" aria-hidden="true"></span>
+          <button type="button" class="mud-button-root mud-icon-button mud-inherit-text noose-tropfen-knopf" aria-label="Neu anlegen" aria-haspopup="true" aria-expanded="false"><span class="mud-icon-button-label"><svg class="mud-icon-root mud-svg-icon mud-icon-size-medium" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span></button>
+          <div class="noose-tropfen-liste" id="noose-tropfen-e2e-liste" role="menu" aria-label="Neu anlegen" aria-hidden="true" inert>
+            <div class="noose-tropfen-eintrag"><a class="mud-button-root mud-icon-button" href="/personen/neu" aria-label="Neue Person" role="menuitem">P</a><span class="noose-tropfen-text" aria-hidden="true">Neue Person</span></div>
+            <div class="noose-tropfen-eintrag"><a class="mud-button-root mud-icon-button" href="/fraktionen/neu" aria-label="Neue Fraktion" role="menuitem">F</a><span class="noose-tropfen-text" aria-hidden="true">Neue Fraktion</span></div>
+            <div class="noose-tropfen-eintrag"><a class="mud-button-root mud-icon-button" href="/vorgaenge/neu" aria-label="Neuer Vorgang" role="menuitem">V</a><span class="noose-tropfen-text" aria-hidden="true">Neuer Vorgang</span></div>
+            <div class="noose-tropfen-eintrag"><a class="mud-button-root mud-icon-button" href="/operationen/neu" aria-label="Neue Operation" role="menuitem">O</a><span class="noose-tropfen-text" aria-hidden="true">Neue Operation</span></div>
+          </div>
+        </div>
+        """;
+
+    [E2EFact]
+    public async Task Quick_button_stays_on_screen_on_phone()
+    {
+        var page = await fixture.NewPhonePageAsync(375, 812);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            await ReadyDropAsync(page);
+            // demo lacks it
+            await page.EvaluateAsync("html => document.body.insertAdjacentHTML('beforeend', html)", QuickMarkup);
+            await page.EvaluateAsync("() => window.nooseFluid.attachDrops('noose-tropfen-e2e')");
+            var root = page.Locator("#noose-tropfen-e2e");
+            await Assertions.Expect(root).ToHaveAttributeAsync("data-tropfen-bereit", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+
+            var trigger = root.Locator(".noose-tropfen-knopf");
+            await trigger.TapAsync();
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
+            await Assertions.Expect(root.Locator(".noose-tropfen-eintrag[data-tropfen-da]")).ToHaveCountAsync(4, Settle);
+            await page.WaitForFunctionAsync(SettledScript, null, Settled);
+
+            var outside = await page.EvaluateAsync<string[]>("""
+                () => [...document.querySelectorAll('#noose-tropfen-e2e .noose-tropfen-knopf, #noose-tropfen-e2e .noose-tropfen-eintrag, #noose-tropfen-e2e .noose-tropfen-text')]
+                  .filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; })
+                  .map(e => e.getAttribute('aria-label') || e.textContent || e.className)
+                """);
+            Assert.True(outside.Length == 0, $"Schnellknopf außerhalb des Bildschirms: {string.Join(", ", outside)}");
+            var tops = await page.EvaluateAsync<double[]>(
+                "() => [...document.querySelectorAll('#noose-tropfen-e2e .noose-tropfen-eintrag')].map(e => e.getBoundingClientRect().top)");
+            var knob = await trigger.BoundingBoxAsync();
+            Assert.All(tops, t => Assert.True(t < knob!.Y, "Tropfen geht nicht nach oben auf"));
+            var overflow = await OverflowProbe.MeasureAsync(page);
+            Assert.True(overflow.Fits, $"seitliches Scrollen: {string.Join("; ", overflow.Offenders)}");
+
+            // above form bar
+            await page.EvaluateAsync("() => document.body.insertAdjacentHTML('beforeend', '<div class=\"noose-formleiste\"></div>')");
+            var bottom = await page.EvaluateAsync<double>("() => innerHeight - document.querySelector('#noose-tropfen-e2e').getBoundingClientRect().bottom");
+            Assert.True(bottom >= 72, $"Schnellknopf nur {bottom} px über dem Rand, die Speichern-Leiste liegt darunter");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
     public async Task Print_page_has_no_transition()
     {
         var page = await fixture.NewPageAsync(1280, 800);

@@ -1,0 +1,48 @@
+@* Bottom right on list and record pages: new person, faction, case or operation, each behind its list's own check. *@
+@using NOOSE_Website.Navigation
+
+<ErrorBoundary>
+    <ChildContent>
+        @if (_show)
+        {
+            <ActionDrops Label="Neu anlegen" Icon="@Icons.Material.Filled.Add" Class="noose-schnell no-print" Direction="oben" Level="mittel">
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="person">
+                    <ActionDrop Icon="@Icons.Material.Filled.PersonAdd" Label="Neue Person" Href="/personen/neu" TooltipPlacement="Placement.Left" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="fraktion">
+                    <ActionDrop Icon="@Icons.Material.Filled.GroupAdd" Label="Neue Fraktion" Href="/fraktionen/neu" TooltipPlacement="Placement.Left" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="vorgang">
+                    <ActionDrop Icon="@Icons.Material.Filled.CreateNewFolder" Label="Neuer Vorgang" Href="/vorgaenge/neu" TooltipPlacement="Placement.Left" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="operation">
+                    <ActionDrop Icon="@Icons.Material.Filled.Radar" Label="Neue Operation" Href="/operationen/neu" TooltipPlacement="Placement.Left" />
+                </AuthorizeView>
+            </ActionDrops>
+        }
+    </ChildContent>
+    <ErrorContent />
+</ErrorBoundary>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    /// <summary>Current path; the button decides with <see cref="QuickCreateRules.Shows"/>.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = string.Empty;
+
+    private bool _show;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var user = AuthStateTask is null ? null : (await AuthStateTask).User;
+            // writers only
+            _show = user is not null && QuickCreateRules.Shows(Path) && user.IsInternalAgent() && user.MayWrite();
+        }
+        catch (Exception)
+        {
+            _show = false;
+        }
+    }
+}
