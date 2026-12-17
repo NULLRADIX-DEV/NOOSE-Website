@@ -1058,25 +1058,23 @@ public static class ChangelogContent
                 + "der Rest lädt nebenher.", "Akten"),
             Besser("3.2.13-gefaehrdung-nebenher", "Das Speichern einer Person wartet nicht mehr auf die "
                 + "Neuberechnung der Gefährdung, der Wert erscheint danach von selbst.", "Akten"),
-            Besser("3.2.14-knoepfe-federn", "Knöpfe geben beim Drücken federnd nach, und Dialoge und Menüs wachsen "
-                + "weich aus der Stelle, an der du geklickt hast.", "Bedienung"),
-            Besser("3.2.15-seitenwechsel", "Beim Wechsel der Seite gleitet die alte sanft weg und die neue schwingt "
-                + "herein, ohne dass du länger wartest.", "Bedienung"),
-            Neu("3.2.16-akte-aus-liste", "Ein Klick auf eine Zeile in einer Liste lässt die Akte direkt aus dieser "
-                + "Zeile aufgehen. Gehst du zurück, taucht sie wieder in die Liste ein.", "Akten"),
-            Besser("3.2.17-zeilen-und-zaehler", "Listenzeilen fliegen beim Laden der Reihe nach herein, und Zähler im "
-                + "Menü und an den Abschnitten hüpfen kurz, wenn sich ihre Zahl ändert.", "Bedienung"),
-            Besser("3.2.18-ladeschimmer", "Solange etwas lädt, läuft ein Lichtstreifen über die Platzhalter, damit du "
-                + "siehst, dass gleich etwas kommt.", "Bedienung"),
-            Besser("3.2.19-markierung-gleitet", "Die Markierung unter Reitern und in der Abschnittsleiste einer Akte "
-                + "gleitet zum neuen Abschnitt, und sein Inhalt blendet weich ein.", "Bedienung"),
-            Neu("3.2.20-weitere-aktionen", "Im Kopf vieler Akten und Listen stecken die selteneren Aktionen hinter dem "
-                + "Knopf ⋯. Fährst du darüber oder klickst ihn, lösen sie sich als runde Tropfen. Es fehlt keine, und "
-                + "du siehst wie bisher nur, wofür deine Rechte reichen.", "Bedienung"),
-            Neu("3.2.21-schnell-anlegen", "Auf den Listen und Akten von Personen, Fraktionen, Vorgängen und "
-                + "Operationen öffnet der runde Plus-Knopf unten rechts „Neu anlegen“ für genau diese vier.", "Akten"),
-            Neu("3.2.22-bewegung-waehlbar", "Wie kräftig sich die Seite bewegt, stellst du unter Navigation anpassen "
-                + "im Reiter Lesen ein: Krass oder ruhiger mit Mittel.", "Bedienung"),
+            Besser("3.2.14-knoepfe-federn", "Knöpfe federn beim Drücken nach, und Dialoge und Menüs wachsen aus der "
+                + "Stelle, an der du klickst.", "Bedienung"),
+            Besser("3.2.15-seitenwechsel", "Beim Seitenwechsel gleitet die alte Seite weg und die neue schwingt herein, "
+                + "ohne dass du länger wartest.", "Bedienung"),
+            Neu("3.2.16-akte-aus-liste", "Aus den Aktenlisten geht eine Akte direkt aus ihrer Zeile auf und taucht beim "
+                + "Zurückgehen wieder dorthin ein.", "Akten"),
+            Besser("3.2.17-zeilen-und-zaehler", "Listenzeilen fliegen beim Laden nacheinander herein, und Zähler hüpfen "
+                + "kurz, wenn sich ihre Zahl ändert.", "Bedienung"),
+            Besser("3.2.18-ladeschimmer", "Solange etwas lädt, läuft ein Lichtstreifen über die Platzhalter.", "Bedienung"),
+            Besser("3.2.19-markierung-gleitet", "Die Markierung unter Reitern gleitet jetzt auch, und neuer Inhalt schwingt "
+                + "aus der Richtung herein, in die du wechselst.", "Bedienung"),
+            Neu("3.2.20-weitere-aktionen", "Seltenere Aktionen im Kopf vieler Akten und Listen stecken hinter ⋯ und gehen "
+                + "beim Darüberfahren oder Klicken als runde Knöpfe auf.", "Bedienung"),
+            Neu("3.2.21-schnell-anlegen", "Wenn du Akten anlegen darfst, öffnet der runde Plus-Knopf unten rechts auf den "
+                + "Seiten der Personen, Fraktionen, Vorgänge und Operationen „Neu anlegen“.", "Akten"),
+            Neu("3.2.22-bewegung-waehlbar", "Unter Navigation anpassen wählst du im Reiter Lesen, wie kräftig sich die "
+                + "Seite bewegt: Krass oder ruhiger mit Mittel.", "Bedienung"),
             Besser("3.2.23-meldungen-glocke", "Meldungen unten gleiten beim Schließen weg, und die Glocke wackelt kurz, "
                 + "wenn eine neue Benachrichtigung kommt.", "Bedienung"),
         ]),

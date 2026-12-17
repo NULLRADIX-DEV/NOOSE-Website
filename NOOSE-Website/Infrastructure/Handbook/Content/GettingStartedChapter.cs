@@ -288,9 +288,10 @@ internal static class GettingStartedChapter
                 <em>Schnellerfassung</em>, und die hat drei Reiter: <em>Neue Akte</em>, <em>Vermerk</em> und
                 <em>Aktivität</em>. Auf dem Handy steht sie im Menü hinter deinem Profilbild.</p>
                 <p>Unter <em>Neue Akte</em> wählst du den Aktentyp, tippst die Bezeichnung, fertig. Danach
-                stehst du auf der neuen Akte und füllst sie in Ruhe aus. Auf den Listen und Akten von Personen,
-                Fraktionen, Vorgängen und Operationen sitzt zusätzlich unten rechts ein runder Plus-Knopf: Er öffnet
-                <em>Neu anlegen</em> und führt dich mit einem Klick zum Formular für eine neue Akte dieser vier Typen.</p>
+                stehst du auf der neuen Akte und füllst sie in Ruhe aus. Darfst du Akten anlegen, sitzt auf den Listen
+                und Akten von Personen, Fraktionen, Vorgängen und Operationen zusätzlich unten rechts ein runder
+                Plus-Knopf: Er öffnet <em>Neu anlegen</em>
+                und führt dich mit einem Klick zum Formular für eine neue Akte dieser vier Typen.</p>
                 <p>Unter <em>Vermerk</em> hängst du einen Kommentar an eine Akte, ohne sie zu öffnen. Erst
                 suchst du die Akte und wählst sie aus, dann tippst du den Text. Diese Reihenfolge ist so
                 gewollt: Jemanden mit dem <strong>@</strong> dazuziehen und ein Bild mit
