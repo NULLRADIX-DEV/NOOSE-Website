@@ -1,0 +1,112 @@
+@* No-render: warms what a hovered link opens, for this circuit's viewer only. *@
+@implements IAsyncDisposable
+@using NOOSE_Website.Services.Prefetch
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject PrefetchCache Cache
+@inject IEnumerable<IPrefetcher> Prefetchers
+@inject ILogger<PrefetchHost> Log
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private readonly CancellationTokenSource _stop = new();
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<PrefetchHost>? _self;
+    private IDisposable? _navigating;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // interactive only
+        if (!firstRender || !RendererInfo.IsInteractive || AuthStateTask is null)
+        {
+            return;
+        }
+        try
+        {
+            var user = (await AuthStateTask).User;
+            if (user.Identity?.IsAuthenticated != true || user.IsDemo())
+            {
+                return;
+            }
+            // before router renders
+            _navigating = Nav.RegisterLocationChangingHandler(context =>
+            {
+                Cache.Navigating(context.IsNavigationIntercepted);
+                return ValueTask.CompletedTask;
+            });
+            _self = DotNetObjectReference.Create(this);
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Vorladen);
+            await _module.InvokeVoidAsync("connect", _self);
+        }
+        catch (JSDisconnectedException)
+        {
+            /* ignore */
+        }
+        catch (Exception ex)
+        {
+            Log.LogDebug(ex, "Prefetch host failed to start.");
+        }
+    }
+
+    /// <summary>Starts warming a hovered path and returns at once; false when no prefetcher knows it.</summary>
+    [JSInvokable]
+    public async Task<bool> WarmAsync(string? path)
+    {
+        if (AuthStateTask is null || _stop.IsCancellationRequested || !PrefetchCache.IsPlainPath(path))
+        {
+            return false;
+        }
+        var prefetcher = Prefetchers.FirstOrDefault(p => p.Matches(path!));
+        if (prefetcher is null)
+        {
+            return false;
+        }
+        try
+        {
+            var user = (await AuthStateTask).User;
+            if (user.Identity?.IsAuthenticated != true || user.IsDemo() || !Cache.TryBeginWarm(path!))
+            {
+                return true;
+            }
+            _ = WarmQuietlyAsync(prefetcher, path!, user, _stop.Token);
+        }
+        catch
+        {
+            /* best effort */
+        }
+        return true;
+    }
+
+    private async Task WarmQuietlyAsync(IPrefetcher prefetcher, string path, ClaimsPrincipal user, CancellationToken ct)
+    {
+        try
+        {
+            await prefetcher.WarmAsync(path, user, Cache, ct);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _navigating?.Dispose();
+        _stop.Cancel();
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("disconnect");
+                await _module.DisposeAsync();
+            }
+        }
+        catch
+        {
+            /* ignore */
+        }
+        _self?.Dispose();
+        _stop.Dispose();
+    }
+}

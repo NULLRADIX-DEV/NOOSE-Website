@@ -23,16 +23,16 @@ public static class PartnerVisibility
         or nameof(Taskforce);
 
     /// <summary>Share rows that still grant access: no end date, or one in the future. Every read of a release goes through here.</summary>
-    public static IQueryable<PartnerShare> ActiveShares(AppDbContext db)
+    public static IQueryable<PartnerShare> ActiveShares(AppDbContext db, DateTime? at = null)
     {
-        var now = DateTime.UtcNow;
+        var now = at ?? DateTime.UtcNow;
         return db.PartnerShares.Where(s => s.ValidUntil == null || s.ValidUntil > now);
     }
 
     /// <summary>Active unit share rows reaching this account through its unit; the unit is read from the account row, never a claim.</summary>
-    public static IQueryable<PartnerUnitShare> ActiveUnitShares(AppDbContext db, string? partnerAgentId)
+    public static IQueryable<PartnerUnitShare> ActiveUnitShares(AppDbContext db, string? partnerAgentId, DateTime? at = null)
     {
-        var now = DateTime.UtcNow;
+        var now = at ?? DateTime.UtcNow;
         return db.PartnerUnitShares.Where(s => (s.ValidUntil == null || s.ValidUntil > now)
             && db.Users.Any(u => u.Id == partnerAgentId && u.PartnerUnitId == s.PartnerUnitId));
     }
@@ -338,8 +338,21 @@ public static class PartnerVisibility
         => db.PartnerReleaseRules.Where(r => r.Agency == agency && r.EntityType == entityType).Select(r => r.Scope)
             .Concat(UnitRules(db, partnerAgentId, entityType).Select(r => r.Scope));
 
+    /// <summary>Parent ids of one type released whole by a share.</summary>
+    public static IQueryable<string> WholeSharedIds(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
+        => ActiveShares(db)
+            .Where(s => s.EntityType == entityType && s.Agency == agency && s.IncludesChildren
+                && (s.PartnerAgentId == null || s.PartnerAgentId == partnerAgentId))
+            .Select(s => s.EntityId)
+            .Concat(ActiveUnitShares(db, partnerAgentId).Where(s => s.EntityType == entityType && s.IncludesChildren).Select(s => s.EntityId));
+
+    /// <summary>Whole-release rule scopes of one type.</summary>
+    public static IQueryable<PartnerRuleScope> WholeRuleScopes(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
+        => db.PartnerReleaseRules.Where(r => r.Agency == agency && r.EntityType == entityType && r.IncludesChildren).Select(r => r.Scope)
+            .Concat(UnitRules(db, partnerAgentId, entityType).Where(r => r.IncludesChildren).Select(r => r.Scope));
+
     /// <summary>Record ids of one type released by a share to the agency, the viewer's unit or account.</summary>
-    private static IQueryable<string> SharedIds(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
+    public static IQueryable<string> SharedIds(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
         => ActiveShares(db)
             .Where(s => s.EntityType == entityType && s.Agency == agency && (s.PartnerAgentId == null || s.PartnerAgentId == partnerAgentId))
             .Select(s => s.EntityId)

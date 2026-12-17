@@ -1,7 +1,7 @@
 @* The count chip next to a navigation entry or a collapsed group; nothing when there is nothing open. *@
 @if (Count > 0)
 {
-    <MudChip T="string" Size="Size.Small" Color="@ColorOf(BadgeKey)" Variant="Variant.Filled" Class="ml-2 noose-nav-badge">@Count</MudChip>
+    <MudChip T="string" Size="Size.Small" Color="@ColorOf(BadgeKey)" Variant="Variant.Filled" Class="ml-2 noose-nav-badge" data-fluid-zahl="true">@Count</MudChip>
 }
 
 @code {

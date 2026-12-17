@@ -17,7 +17,7 @@ public sealed class MeetingReminderWorker(IServiceScopeFactory scopeFactory, ILo
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(MeetingReminderWorker), TimeSpan.FromSeconds(30)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

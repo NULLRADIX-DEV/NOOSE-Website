@@ -21,7 +21,7 @@ public sealed class PublicWantedExpiryWorker(IServiceScopeFactory scopeFactory, 
         try
         {
             // longer than the other workers: migrations and the four seeders run first
-            await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(PublicWantedExpiryWorker), TimeSpan.FromSeconds(45)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

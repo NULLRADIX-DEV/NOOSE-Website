@@ -1,8 +1,10 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 
 @* Standalone shell for the account pages (no nav/drawer); static SSR, theme provider only. *@
 <MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
 
 <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--mud-palette-background,#1C1C1C);">
     @Body
+    <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 </div>

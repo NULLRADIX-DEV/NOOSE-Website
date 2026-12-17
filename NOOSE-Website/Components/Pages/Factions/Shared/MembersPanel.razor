@@ -72,14 +72,30 @@
     [Parameter] public IReadOnlyList<string> Ranks { get; set; } = Array.Empty<string>();
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>Members the page already loaded; without them the panel loads its own.</summary>
+    [Parameter] public IReadOnlyList<FactionMember>? Preloaded { get; set; }
+
     private bool _load = true;
     private bool _mayWrite;
     private List<FactionMember> _members = new();
+    private IReadOnlyList<FactionMember>? _adopted;
 
     protected override async Task OnInitializedAsync()
     {
         _mayWrite = User.MayWrite();
-        await LoadAsync();
+        _members = await PreloadedList.OrLoadAsync(Preloaded, () => FactionService.GetMembersAsync(FactionId, ViewerScope.From(User)));
+        _adopted = Preloaded;
+        _load = false;
+    }
+
+    protected override void OnParametersSet()
+    {
+        // fresh page copy
+        if (Preloaded is not null && !ReferenceEquals(Preloaded, _adopted))
+        {
+            _members = Preloaded.ToList();
+            _adopted = Preloaded;
+        }
     }
 
     private async Task LoadAsync()

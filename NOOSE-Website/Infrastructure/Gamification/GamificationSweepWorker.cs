@@ -2,57 +2,23 @@ using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Gamification;
 
-/// <summary>Daily background sweep; awards newly-earned milestone badges to agents.</summary>
+/// <summary>Nightly background sweep; awards newly-earned milestone badges to agents.</summary>
 public sealed class GamificationSweepWorker(IServiceScopeFactory scopeFactory, ILogger<GamificationSweepWorker> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+    /// <summary>Berlin time of day the sweep is due.</summary>
+    public static readonly TimeSpan RunAt = new(3, 25, 0);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => DailyJobRunner.RunLoopAsync(nameof(GamificationSweepWorker), TimeSpan.FromSeconds(90), RunAt,
+            runWithoutStamp: false, scopeFactory, SweepAsync, logger, stoppingToken);
+
+    private async Task SweepAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        try
+        var awarded = await services.GetRequiredService<IGamificationService>().SweepAsync(cancellationToken);
+        if (awarded > 0)
         {
-            await Task.Delay(TimeSpan.FromSeconds(90), stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        using var timer = new PeriodicTimer(Interval);
-        do
-        {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var service = scope.ServiceProvider.GetRequiredService<IGamificationService>();
-                var awarded = await service.SweepAsync(stoppingToken);
-                if (awarded > 0)
-                {
-                    logger.LogInformation("Gamification sweep: {Count} badges awarded.", awarded);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Gamification sweep failed.");
-            }
-        }
-        while (await SafeWaitAsync(timer, stoppingToken));
-    }
-
-    private static async Task<bool> SafeWaitAsync(PeriodicTimer timer, CancellationToken stoppingToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
+            logger.LogInformation("Gamification sweep: {Count} badges awarded.", awarded);
         }
     }
 }

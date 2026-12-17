@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 @inject IPublicModuleService ModuleService
 
 @* Public site shell (landing, career, every outward page); one header and one tab bar with the citizen shells. *@
@@ -27,9 +28,10 @@
             </MudAlert>
         }
 
-        <div class="mt-4">
+        <div class="mt-4 noose-seite-inhalt">
             @Body
         </div>
+        <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 
         <LegalFooter />
     </div>

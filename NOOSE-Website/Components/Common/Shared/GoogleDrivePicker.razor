@@ -18,7 +18,7 @@
 }
 
 @code {
-    private const string ModulePath = "./js/google-drive.js?v=1";
+    private const string ModulePath = ModuleImports.GoogleDrive;
 
     [Parameter, EditorRequired] public GoogleFileKind Kind { get; set; }
 

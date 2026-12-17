@@ -1,6 +1,7 @@
 @* Renders stored WYSIWYG HTML, resolves its @-mention tokens and marks glossary terms for the viewer. *@
 @inject IMentionService MentionService
 @inject IHandbookService HandbookService
+@inject NOOSE_Website.Infrastructure.GlossaryAnnotateCache AnnotateCache
 @inject INavPreferencesService NavPrefs
 
 <div class="@($"dokument-html {Class}")">@((MarkupString)(_rendered ?? Html ?? string.Empty))</div>
@@ -68,7 +69,9 @@
         {
             try
             {
-                html = GlossaryHtml.Annotate(html, await HandbookService.GetGlossaryMatcherAsync());
+                // generation first
+                var generation = HandbookService.GlossaryGeneration;
+                html = AnnotateCache.Annotate(html, await HandbookService.GetGlossaryMatcherAsync(), generation);
             }
             catch
             {

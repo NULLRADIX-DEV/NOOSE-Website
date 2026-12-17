@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Financing;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Financing;
 
@@ -10,19 +11,44 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IFinancingCatalogService" />
 public class FinancingCatalogService(
     IDbContextFactory<AppDbContext> dbFactory,
-    IProfileSuggestionService suggestions) : IFinancingCatalogService
+    IProfileSuggestionService suggestions,
+    RareData rare) : IFinancingCatalogService
 {
     public async Task<List<FinancingItem>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await Ordered(db.FinancingItems.AsNoTracking()).ToListAsync(cancellationToken);
+        var items = await rare.GetAsync(RareData.Areas.FinancingCatalog, async ct =>
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            return await Ordered(db.FinancingItems.AsNoTracking()).ToListAsync(ct);
+        }, cancellationToken);
+        return items.Select(Copy).ToList();
     }
 
     public async Task<List<FinancingItem>> GetActiveAsync(CancellationToken cancellationToken = default)
+        => (await GetAllAsync(cancellationToken)).Where(i => i.IsActive).ToList();
+
+    private static FinancingItem Copy(FinancingItem i) => new()
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await Ordered(db.FinancingItems.AsNoTracking().Where(i => i.IsActive)).ToListAsync(cancellationToken);
-    }
+        Id = i.Id,
+        Name = i.Name,
+        Category = i.Category,
+        Description = i.Description,
+        UnitPrice = i.UnitPrice,
+        SubsidyPercent = i.SubsidyPercent,
+        MinimumRank = i.MinimumRank,
+        MinimumRankCtd = i.MinimumRankCtd,
+        MinimumRankHrt = i.MinimumRankHrt,
+        MaxQuantity = i.MaxQuantity,
+        IsActive = i.IsActive,
+        Sorting = i.Sorting,
+        CreatedAt = i.CreatedAt,
+        CreatedById = i.CreatedById,
+        ModifiedAt = i.ModifiedAt,
+        ModifiedById = i.ModifiedById,
+        IsDeleted = i.IsDeleted,
+        DeletedAt = i.DeletedAt,
+        DeletedById = i.DeletedById,
+    };
 
     public async Task<List<FinancingItem>> GetActiveForAsync(Rank? rank, Division? division, CancellationToken cancellationToken = default)
     {
@@ -57,6 +83,7 @@ public class FinancingCatalogService(
         // stage the category so a new value is learned atomically with the position
         await StageCategoryAsync(db, item.Category, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FinancingCatalog);
         return item;
     }
 
@@ -73,6 +100,7 @@ public class FinancingCatalogService(
         Apply(item, input);
         await StageCategoryAsync(db, item.Category, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FinancingCatalog);
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -87,6 +115,7 @@ public class FinancingCatalogService(
         // soft-delete only: filed request lines keep pointing here, and their snapshot stays readable
         db.FinancingItems.Remove(item);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FinancingCatalog);
     }
 
     private static IQueryable<FinancingItem> Ordered(IQueryable<FinancingItem> query)

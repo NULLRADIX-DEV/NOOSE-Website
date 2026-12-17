@@ -46,7 +46,7 @@
                                                 <div class="org-card">
                                                     @if (card.PhotoUrl is { } photo)
                                                     {
-                                                        <img class="org-card-foto" src="@photo" alt="@card.Name" loading="lazy" />
+                                                        <img class="org-card-foto" src="@ImageVariants.Url(photo, ImageVariants.Medium)" alt="@card.Name" loading="lazy" decoding="async" />
                                                     }
                                                     else
                                                     {

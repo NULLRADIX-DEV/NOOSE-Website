@@ -105,7 +105,7 @@
     {
         if (firstRender)
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./app.js?v=4");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
             _ref = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("registerShortcuts", _ref);
         }

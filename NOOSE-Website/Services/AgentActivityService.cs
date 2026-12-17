@@ -7,6 +7,8 @@ using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Models.Activities;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -24,6 +26,134 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
             .ToListAsync(cancellationToken);
         return await ProjectAsync(db, activities, scope, cancellationToken);
     }
+
+    public async Task<ListPage<ActivityListRow>> GetPageAsync(ActivityListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)), db)
+            .ToListAsync(cancellationToken);
+        return new ListPage<ActivityListRow>(await WithOrgsAsync(db, rows, scope, cancellationToken), total);
+    }
+
+    public async Task<IReadOnlyList<ActivityListRow>> GetExportAsync(ActivityListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(ListQuery(db, query, scope), db).ToListAsync(cancellationToken);
+        return await WithOrgsAsync(db, rows, scope, cancellationToken);
+    }
+
+    public async Task<List<(string Id, string Name)>> GetOwnersAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ids = await db.AgentActivities.Where(a => a.CreatedById != null && a.CreatedById != "")
+            .Select(a => a.CreatedById!).Distinct().ToListAsync(cancellationToken);
+        var owners = await OwnerNamesAsync(db, ids, cancellationToken);
+        return ids.Select(id => (Id: id, Name: OwnerName(owners, id))).OrderBy(a => a.Name).ToList();
+    }
+
+    /// <summary>Filtered, searched and ordered activity query of one list request.</summary>
+    public static IOrderedQueryable<AgentActivity> ListQuery(AppDbContext db, ActivityListQuery q, ViewerScope scope)
+    {
+        var map = new ListSortMap<AgentActivity>()
+            .Add("datum", a => a.ActivityDate)
+            .Add("titel", a => a.Title)
+            .Add("art", a => a.Kind)
+            .Add("agent", a => db.Users.Where(u => u.Id == a.CreatedById).Select(u => u.Codename).FirstOrDefault() ?? NoOwner);
+
+        var activities = db.AgentActivities.AsNoTracking();
+        if (q.From is { } from)
+        {
+            var fromUtc = LocalDayStartUtc(from);
+            activities = activities.Where(a => a.ActivityDate >= fromUtc);
+        }
+        if (q.To is { } to)
+        {
+            var toUtc = LocalDayStartUtc(to.AddDays(1));
+            activities = activities.Where(a => a.ActivityDate < toUtc);
+        }
+        if (!string.IsNullOrEmpty(q.OwnerId))
+        {
+            var owner = q.OwnerId;
+            activities = activities.Where(a => a.CreatedById == owner);
+        }
+        if (!string.IsNullOrEmpty(q.Kind))
+        {
+            var kind = q.Kind;
+            activities = activities.Where(a => a.Kind == kind);
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            var factions = db.Factions.OnlyVisible(scope);
+            var groups = db.PersonGroups.OnlyVisible(scope);
+            activities = activities.Where(a => EF.Functions.Like(a.Title, pattern, ListSearch.Escape)
+                || (a.Kind != null && EF.Functions.Like(a.Kind, pattern, ListSearch.Escape))
+                || EF.Functions.Like(db.Users.Where(u => u.Id == a.CreatedById).Select(u => u.Codename).FirstOrDefault() ?? NoOwner,
+                    pattern, ListSearch.Escape)
+                || EF.Functions.Like(a.ContentHtml, pattern, ListSearch.Escape)
+                || db.AgentActivityLinks.Any(l => l.AgentActivityId == a.Id
+                    && ((l.TargetType == nameof(Faction) && factions.Any(f => f.Id == l.TargetId && EF.Functions.Like(f.Name, pattern, ListSearch.Escape)))
+                        || (l.TargetType == nameof(PersonGroup) && groups.Any(g => g.Id == l.TargetId && EF.Functions.Like(g.Name, pattern, ListSearch.Escape))))));
+        }
+
+        return (IOrderedQueryable<AgentActivity>)map.Apply(activities, q.Request.Sorts, a => a.Id, a => a.ActivityDate);
+    }
+
+    /// <summary>Row projection without the body.</summary>
+    public static IQueryable<ActivityListRaw> Project(IQueryable<AgentActivity> activities, AppDbContext db)
+        => activities.Select(a => new ActivityListRaw(a.Id, a.Title, a.Kind, a.ActivityDate, a.CreatedById,
+            db.Users.Where(u => u.Id == a.CreatedById).Select(u => u.Codename).FirstOrDefault() ?? NoOwner));
+
+    public sealed record ActivityListRaw(string Id, string Title, string? Kind, DateTime ActivityDate, string? OwnerId,
+        string OwnerName);
+
+    private const string NoOwner = "—";
+
+    /// <summary>Visible org links of the given activities.</summary>
+    public static IQueryable<OrgRaw> OrgLinks(AppDbContext db, List<string> ids, ViewerScope scope)
+    {
+        var links = db.AgentActivityLinks.Where(l => ids.Contains(l.AgentActivityId));
+        var factions = links.Where(l => l.TargetType == nameof(Faction))
+            .Join(db.Factions.OnlyVisible(scope), l => l.TargetId, f => f.Id,
+                (l, f) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = f.Name });
+        var groups = links.Where(l => l.TargetType == nameof(PersonGroup))
+            .Join(db.PersonGroups.OnlyVisible(scope), l => l.TargetId, g => g.Id,
+                (l, g) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = g.Name });
+        return factions.Concat(groups);
+    }
+
+    /// <summary>One visible org link.</summary>
+    public sealed record OrgRaw
+    {
+        public string ActivityId { get; init; } = "";
+        public string LinkId { get; init; } = "";
+        public string TargetType { get; init; } = "";
+        public string TargetId { get; init; } = "";
+        public string Name { get; init; } = "";
+    }
+
+    private static async Task<List<ActivityListRow>> WithOrgsAsync(AppDbContext db, List<ActivityListRaw> rows,
+        ViewerScope scope, CancellationToken cancellationToken)
+    {
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+        var ids = rows.Select(r => r.Id).ToList();
+        var orgs = (await OrgLinks(db, ids, scope).ToListAsync(cancellationToken))
+            .OrderBy(o => o.LinkId, StringComparer.Ordinal)
+            .ToLookup(o => o.ActivityId);
+        return rows.Select(r => new ActivityListRow(r.Id, r.Title, r.Kind, r.ActivityDate, r.OwnerId, r.OwnerName,
+            orgs[r.Id].Select(o => new AgentActivityOrgRef { TargetType = o.TargetType, TargetId = o.TargetId, DisplayName = o.Name }).ToList()))
+            .ToList();
+    }
+
+    /// <summary>UTC instant a local calendar day starts.</summary>
+    private static DateTime LocalDayStartUtc(DateTime day)
+        => DateTime.SpecifyKind(day.Date, DateTimeKind.Local).ToUniversalTime();
 
     public async Task<AgentActivityDetailView?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {

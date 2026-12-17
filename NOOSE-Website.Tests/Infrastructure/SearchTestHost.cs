@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Models.Common;
@@ -20,26 +22,63 @@ namespace NOOSE_Website.Tests.Infrastructure;
 /// </remarks>
 public static class SearchTestHost
 {
+    private const int GenerousMs = 30_000;
+
+    /// <summary>Budgets no load reaches, one provider at a time.</summary>
+    public static SearchOptions Settings() => new()
+    {
+        BudgetMs = GenerousMs,
+        ProviderBudgetMs = GenerousMs,
+        QuickBudgetMs = GenerousMs,
+        MaxConcurrency = 1,
+    };
+
     public static SearchService NewService(
         SqliteTestContext ctx,
         IPartnerVisibilityPolicyService? partnerPolicy = null,
-        SearchOptions? options = null)
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<IDbContextFactory<AppDbContext>>(ctx.Factory);
-        services.AddSearchProviders();
-        var resolved = services.BuildServiceProvider().GetServices<ISearchProvider>().ToList();
+        SearchOptions? options = null,
+        ITestLockService? testLocks = null)
+        => NewService(Providers(ctx), ctx, partnerPolicy, options, testLocks);
 
-        var settings = options ?? new SearchOptions();
+    /// <summary>Same over a given provider set.</summary>
+    public static SearchService NewService(
+        IEnumerable<ISearchProvider> providers,
+        SqliteTestContext ctx,
+        IPartnerVisibilityPolicyService? partnerPolicy = null,
+        SearchOptions? options = null,
+        ITestLockService? testLocks = null)
+    {
+        var settings = options ?? Settings();
         settings.MaxConcurrency = 1;
 
         return new SearchService(
-            resolved,
+            providers,
             ctx.Factory,
             partnerPolicy ?? new UnrestrictedPartnerPolicy(),
             Options.Create(settings),
-            NullLogger<SearchService>.Instance);
+            NullLogger<SearchService>.Instance,
+            DbFanOutGate.Unbounded,
+            new FullSearchLimit(int.MaxValue),
+            testLocks);
     }
+
+    /// <summary>Fake providers without a database, so concurrency stays as given.</summary>
+    public static SearchService WithoutDatabase(
+        IEnumerable<ISearchProvider> providers,
+        SearchOptions options,
+        ILogger<SearchService>? log = null,
+        DbFanOutGate? gate = null,
+        FullSearchLimit? limit = null,
+        ITestLockService? testLocks = null)
+        => new(
+            providers,
+            null!,
+            new UnrestrictedPartnerPolicy(),
+            Options.Create(options),
+            log ?? NullLogger<SearchService>.Instance,
+            gate ?? DbFanOutGate.Unbounded,
+            limit ?? new FullSearchLimit(int.MaxValue),
+            testLocks);
 
     /// <summary>All providers the composition root registers, for tests that assert over the roster.</summary>
     public static IReadOnlyList<ISearchProvider> Providers(SqliteTestContext ctx)

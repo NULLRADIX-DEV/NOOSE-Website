@@ -347,7 +347,7 @@ public sealed class NooseiCoverageToolTests
             });
             db.SaveChanges();
         }
-        var tool = NooseiToolHost.Filter(laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>()));
+        var tool = NooseiToolHost.Filter(laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()));
 
         var result = await tool.InvokeAsync(
             Args("""{"typ":"Gesetz"}"""), NooseiToolContext.From(Junior()));
@@ -362,7 +362,7 @@ public sealed class NooseiCoverageToolTests
     public async Task FilterRecords_NamesWhatItCanEnumerate_WhenAskedForSomethingElse()
     {
         using var ctx = new SqliteTestContext();
-        var tool = NooseiToolHost.Filter(laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>()));
+        var tool = NooseiToolHost.Filter(laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()));
 
         // an appointment is readable but has no plain list service; lies_kalender is what answers about it
         var result = await tool.InvokeAsync(

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Infrastructure.Storage;
 
@@ -7,10 +8,14 @@ public class EvidenceImageStorageService : IEvidenceImageStorageService
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly IImageVariantService _variants;
+    private readonly IImagePreviewQueue? _previews;
 
-    public EvidenceImageStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options)
+    public EvidenceImageStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants, IImagePreviewQueue? previews = null)
     {
         _options = options.Value;
+        _variants = variants;
+        _previews = previews;
         _basePath = Path.IsPathRooted(_options.AsservatePath)
             ? _options.AsservatePath
             : Path.Combine(env.ContentRootPath, _options.AsservatePath);
@@ -27,8 +32,12 @@ public class EvidenceImageStorageService : IEvidenceImageStorageService
         var fileName = $"{Guid.NewGuid():N}{ExtensionFor(contentType)}";
         var target = Path.Combine(_basePath, fileName);
 
-        await using var fs = File.Create(target);
-        await content.CopyToAsync(fs, cancellationToken);
+        await using (var fs = File.Create(target))
+        {
+            await content.CopyToAsync(fs, cancellationToken);
+        }
+
+        _previews?.Enqueue(new(ImageKinds.Evidence, fileName, contentType, () => OpenRead(fileName)));
         return fileName;
     }
 
@@ -42,6 +51,7 @@ public class EvidenceImageStorageService : IEvidenceImageStorageService
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(ImageKinds.Evidence, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

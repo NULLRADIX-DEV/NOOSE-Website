@@ -1,0 +1,71 @@
+@* The ⋯ drop of a head: holds the secondary actions, fluid.js moves them. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="@RootClass" id="@_id" data-tropfen-richtung="@Direction" data-tropfen-stufe="@Level">
+    <div class="noose-tropfen-goo" aria-hidden="true"><span class="noose-tropfen-anker"></span></div>
+    <span class="noose-tropfen-feld" aria-hidden="true"></span>
+    <MudIconButton Icon="@Icon" Color="Color.Inherit" Class="noose-tropfen-knopf"
+                   aria-label="@Label" aria-haspopup="true" aria-expanded="false" aria-controls="@ListId" />
+    <div class="noose-tropfen-liste" id="@ListId" role="menu" aria-label="@Label" aria-hidden="true" inert>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>The drops, each behind its own check.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter] public string Label { get; set; } = "Weitere Aktionen";
+
+    [Parameter] public string Icon { get; set; } = Icons.Material.Filled.MoreHoriz;
+
+    /// <summary>Extra classes on the root.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>"oben" opens the drops upward at every width; null picks by room.</summary>
+    [Parameter] public string? Direction { get; set; }
+
+    /// <summary>"mittel" or "krass" fixes the spring; null follows the chosen level.</summary>
+    [Parameter] public string? Level { get; set; }
+
+    private readonly string _id = "noose-tropfen-" + Guid.NewGuid().ToString("N")[..10];
+    private bool _attached;
+
+    private string ListId => _id + "-liste";
+
+    private string RootClass => string.IsNullOrWhiteSpace(Class) ? "noose-tropfen" : "noose-tropfen " + Class;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.attachDrops", _id);
+            _attached = true;
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            /* ignore */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_attached)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.detachDrops", _id);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            /* ignore */
+        }
+    }
+}

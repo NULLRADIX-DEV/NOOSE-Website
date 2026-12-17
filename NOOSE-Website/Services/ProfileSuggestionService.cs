@@ -2,13 +2,14 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IProfileSuggestionService" />
-public class ProfileSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : IProfileSuggestionService
+public class ProfileSuggestionService(IDbContextFactory<AppDbContext> dbFactory, RareData rare) : IProfileSuggestionService
 {
     public async Task<IReadOnlyList<string>> GetAsync(SuggestionType type, CancellationToken cancellationToken = default)
     {
@@ -114,6 +115,16 @@ public class ProfileSuggestionService(IDbContextFactory<AppDbContext> dbFactory)
         await db.SaveChangesAsync(cancellationToken);
         await PropagateRenameAsync(db, entry.Type, oldValue, newValue, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        RetireCatalogs(entry.Type);
+    }
+
+    // post-commit only
+    private void RetireCatalogs(SuggestionType type)
+    {
+        if (type == SuggestionType.FinancingCategory)
+        {
+            rare.Retire(RareData.Areas.FinancingCatalog);
+        }
     }
 
     public async Task DeleteAsync(string entryId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -130,6 +141,7 @@ public class ProfileSuggestionService(IDbContextFactory<AppDbContext> dbFactory)
         await db.SaveChangesAsync(cancellationToken);
         await PropagateDeleteAsync(db, entry.Type, entry.Value, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        RetireCatalogs(entry.Type);
     }
 
     public async Task<IReadOnlyList<SuggestionEntry>> GetActivityKindsAsync(CancellationToken cancellationToken = default)

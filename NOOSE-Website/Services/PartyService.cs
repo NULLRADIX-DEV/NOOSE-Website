@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -8,8 +9,11 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.Parties;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
 
 namespace NOOSE_Website.Services;
 
@@ -17,7 +21,7 @@ namespace NOOSE_Website.Services;
 public class PartyService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
     IPersonService personService, IThreatScoreService threat, INotificationService notifications,
-    IPartyPhotoStorageService photoStorage) : IPartyService
+    IPartyPhotoStorageService photoStorage, IRecencyService recency) : IPartyService
 {
     private static string MentionScope(Party p) => MentionNotify.Scope(p.Description, p.Targets, p.Remarks);
 
@@ -35,6 +39,86 @@ public class PartyService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<ListPage<PartyListRow>> GetPageAsync(PartyListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(db, ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)), scope)
+            .ToListAsync(cancellationToken);
+        return new ListPage<PartyListRow>(ToRows(rows, cutoffs), total);
+    }
+
+    public async Task<IReadOnlyList<PartyListRow>> GetExportAsync(PartyListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(db, ListQuery(db, query, scope, cutoffs), scope).ToListAsync(cancellationToken);
+        return ToRows(rows, cutoffs);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Party), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered party query of one list request.</summary>
+    public static IOrderedQueryable<Party> ListQuery(AppDbContext db, PartyListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs)
+    {
+        var map = new ListSortMap<Party>()
+            .Add("aktenzeichen", pt => pt.CaseNumber)
+            .Add("name", pt => pt.Name)
+            .Add("mitglieder", MemberCountOf(db, scope))
+            .Add("einstufung", pt => pt.Classification)
+            .Add("verschluss", pt => pt.IsClassified)
+            .Add("aktualitaet", ComputedColumns.RecencyLevelOf<Party>(cutoffs, pt => pt.ModifiedAt ?? pt.CreatedAt,
+                pt => pt.AgingDisabled, pt => pt.IsArchived))
+            .Add("zuletzt", pt => pt.ModifiedAt ?? pt.CreatedAt);
+
+        var parties = VisibleParties(db, scope).Apply(q.Archive).AsNoTracking();
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            parties = parties.Where(pt => EF.Functions.Like(pt.Name, pattern, ListSearch.Escape)
+                || EF.Functions.Like(pt.CaseNumber, pattern, ListSearch.Escape));
+        }
+
+        return (IOrderedQueryable<Party>)map.Apply(parties, q.Request.Sorts, pt => pt.Id, pt => pt.ModifiedAt ?? pt.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<PartyListRaw> Project(AppDbContext db, IQueryable<Party> parties, ViewerScope scope)
+    {
+        return parties.Select(ComputedColumns.Splice<Party, int, PartyListRaw>((pt, members) => new PartyListRaw(
+            pt.Id, pt.CaseNumber, pt.Name, pt.IsArchived, pt.AgingDisabled,
+            members,
+            pt.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+                .Select(p => p.Id).FirstOrDefault(),
+            pt.Classification, pt.IsClassified, pt.IsTRUClassified, pt.IsHRBClassified, pt.ModifiedAt ?? pt.CreatedAt),
+            MemberCountOf(db, scope)));
+    }
+
+    private static Expression<Func<Party, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return pt => partner ? 0
+            : db.PartyMembers.Count(m => m.PartyId == pt.Id && visiblePeople.Any(p => p.Id == m.PersonId));
+    }
+
+    private static List<PartyListRow> ToRows(List<PartyListRaw> rows, RecencyCutoffs c)
+        => rows.Select(r => new PartyListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived, r.MemberCount,
+            r.TitleImagePhotoId, r.Classification, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            c.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
+
+    public sealed record PartyListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
+        bool AgingDisabled, int MemberCount, string? TitleImagePhotoId, Classification Classification,
+        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference);
+
     public async Task<Party?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -48,6 +132,62 @@ public class PartyService(
         }
         return party;
     }
+
+    public async Task<Party?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.Parties.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and photos of a party; no long text.</summary>
+    public static IQueryable<Party> HeadProjection(IQueryable<Party> parties) => parties.AsNoTracking()
+        .Select(g => new Party
+        {
+            Id = g.Id,
+            CaseNumber = g.CaseNumber,
+            Name = g.Name,
+            Classification = g.Classification,
+            IsClassified = g.IsClassified,
+            IsTRUClassified = g.IsTRUClassified,
+            IsHRBClassified = g.IsHRBClassified,
+            AgingDisabled = g.AgingDisabled,
+            CreatedAt = g.CreatedAt,
+            CreatedById = g.CreatedById,
+            ModifiedAt = g.ModifiedAt,
+            ModifiedById = g.ModifiedById,
+            IsDeleted = g.IsDeleted,
+            DeletedAt = g.DeletedAt,
+            DeletedById = g.DeletedById,
+            IsArchived = g.IsArchived,
+            ArchivedAt = g.ArchivedAt,
+            ArchivedById = g.ArchivedById,
+            ArchiveReason = g.ArchiveReason,
+            Photos = g.Photos.Select(p => new PartyPhoto
+            {
+                Id = p.Id, PartyId = p.PartyId, FileNameSaved = p.FileNameSaved, OriginalName = p.OriginalName,
+                ContentType = p.ContentType, SizeBytes = p.SizeBytes, IsTitleImage = p.IsTitleImage, CreatedAt = p.CreatedAt,
+                CreatedById = p.CreatedById, ModifiedAt = p.ModifiedAt, ModifiedById = p.ModifiedById, IsDeleted = p.IsDeleted,
+                DeletedAt = p.DeletedAt, DeletedById = p.DeletedById,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<PartyBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.Parties.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Targets, description and remarks of a party.</summary>
+    public static IQueryable<PartyBody> BodyProjection(IQueryable<Party> parties) => parties.AsNoTracking()
+        .Select(p => new PartyBody(p.Targets, p.Description, p.Remarks));
 
     public async Task<List<Party>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -299,6 +439,10 @@ public class PartyService(
     public async Task<List<PartyMember>> GetMembersAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), partyId, scope, cancellationToken))
+        {
+            return [];
+        }
         var members = await db.PartyMembers
             .Where(m => m.PartyId == partyId)
             .Include(m => m.Person)
@@ -410,6 +554,20 @@ public class PartyService(
     public async Task<List<PartyAgent>> GetInvestigationLeadAsync(string partyId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.PartyAgents
+            .Where(a => a.PartyId == partyId && a.IsInvestigationLead)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<PartyAgent>> GetInvestigationLeadAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), partyId, scope, cancellationToken))
+        {
+            return [];
+        }
         return await db.PartyAgents
             .Where(a => a.PartyId == partyId && a.IsInvestigationLead)
             .Include(a => a.Agent)

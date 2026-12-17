@@ -10,7 +10,8 @@ using NOOSE_Website.Models.Shift;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="INavPreferencesService" />
-public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache) : INavPreferencesService
+public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache,
+    NavWriteBehind? writeBehind = null) : INavPreferencesService
 {
     private const int RecentsCap = 15;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
@@ -21,7 +22,8 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
     private NavPreferences? _demoSession;
     private readonly object _demoSessionGate = new();
 
-    private static string CacheKey(string agentId) => $"nav:{agentId}";
+    // id case-insensitive
+    private static string CacheKey(string agentId) => $"nav:{agentId.ToLowerInvariant()}";
 
     public async Task<NavPreferences> GetAsync(string agentId, CancellationToken cancellationToken = default)
     {
@@ -54,23 +56,139 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             {
                 return filled;
             }
-            NavPreferences prefs;
-            try
+            return await LoadLockedAsync(agentId, cancellationToken) ?? new NavPreferences();
+        }
+        finally
+        {
+            writer.Release();
+        }
+    }
+
+    /// <summary>Cache hit or database fill with the waiting operations replayed; the caller holds the agent lock.</summary>
+    private async Task<NavPreferences?> LoadLockedAsync(string agentId, CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(CacheKey(agentId), out NavPreferences? hit) && hit is not null)
+        {
+            return hit;
+        }
+        NavPreferences prefs;
+        try
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+            var json = await db.Users.AsNoTracking()
+                .Where(a => a.Id == agentId)
+                .Select(a => a.NavPreferencesJson)
+                .FirstOrDefaultAsync(cancellationToken);
+            prefs = Deserialize(json);
+        }
+        catch
+        {
+            /* best effort */
+            return null;
+        }
+        prefs = WithPending(agentId, prefs);
+        cache.Set(CacheKey(agentId), prefs, CacheDuration);
+        return prefs;
+    }
+
+    /// <summary>A copy of the preferences with the waiting operations applied; a throwing one drops the agent's queue.</summary>
+    private NavPreferences WithPending(string agentId, NavPreferences source)
+    {
+        var waiting = writeBehind?.PendingFor(agentId) ?? [];
+        if (waiting.Count == 0)
+        {
+            return source;
+        }
+        try
+        {
+            var copy = Deserialize(JsonSerializer.Serialize(source));
+            foreach (var op in waiting)
             {
-                await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-                var json = await db.Users.AsNoTracking()
-                    .Where(a => a.Id == agentId)
-                    .Select(a => a.NavPreferencesJson)
-                    .FirstOrDefaultAsync(cancellationToken);
-                prefs = Deserialize(json);
+                op(copy);
             }
-            catch
+            return copy;
+        }
+        catch (Exception ex)
+        {
+            writeBehind!.Discard(agentId, ex, "replay failed");
+            return source;
+        }
+    }
+
+    /// <summary>Queues the operation and applies it to a copy of the cached preferences at once.</summary>
+    private async Task BufferAsync(string agentId, Action<NavPreferences> op, Action<NavWriteBehind> queue,
+        CancellationToken cancellationToken)
+    {
+        var writer = WriterFor(agentId);
+        await writer.WaitAsync(cancellationToken);
+        try
+        {
+            var current = await LoadLockedAsync(agentId, cancellationToken);
+            queue(writeBehind!);
+            if (current is not null)
             {
-                /* best effort */
-                return new NavPreferences();
+                var copy = Deserialize(JsonSerializer.Serialize(current));
+                op(copy);
+                cache.Set(CacheKey(agentId), copy, CacheDuration);
             }
-            cache.Set(CacheKey(agentId), prefs, CacheDuration);
-            return prefs;
+        }
+        finally
+        {
+            writer.Release();
+        }
+    }
+
+    /// <summary>Writes the agent's waiting operations in one step, under the lock every mutation takes.</summary>
+    internal async Task FlushPendingAsync(string agentId, CancellationToken cancellationToken)
+    {
+        if (writeBehind is null)
+        {
+            return;
+        }
+        var writer = WriterFor(agentId);
+        await writer.WaitAsync(cancellationToken);
+        var taken = new List<NavWriteBehind.PendingOp>();
+        try
+        {
+            taken = writeBehind.Drain(agentId);
+            if (taken.Count == 0)
+            {
+                return;
+            }
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+            var row = await db.Users.AsNoTracking()
+                .Where(a => a.Id == agentId)
+                .Select(a => new { a.NavPreferencesJson })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (row is null)
+            {
+                // agent gone, skip
+                cache.Remove(CacheKey(agentId));
+                taken = [];
+                return;
+            }
+            var prefs = Deserialize(row.NavPreferencesJson);
+            foreach (var op in taken)
+            {
+                op.Apply(prefs);
+            }
+            var updated = JsonSerializer.Serialize(prefs);
+            var written = await db.Users.Where(a => a.Id == agentId)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.NavPreferencesJson, updated), cancellationToken);
+            if (written == 0)
+            {
+                cache.Remove(CacheKey(agentId));
+            }
+            else
+            {
+                cache.Set(CacheKey(agentId), prefs, CacheDuration);
+            }
+            taken = [];
+        }
+        catch
+        {
+            writeBehind.Requeue(agentId, taken);
+            throw;
         }
         finally
         {
@@ -157,7 +275,8 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
 
     // high-frequency: no broadcast (drawer does not show recents)
     public Task PushRecentAsync(string agentId, RecentItem item, CancellationToken cancellationToken = default)
-        => MutateAsync(agentId, p =>
+    {
+        Action<NavPreferences> op = p =>
         {
             p.Recents.RemoveAll(r => item.EntityId is not null
                 ? r.EntityType == item.EntityType && r.EntityId == item.EntityId
@@ -167,7 +286,18 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             {
                 p.Recents.RemoveRange(RecentsCap, p.Recents.Count - RecentsCap);
             }
-        }, cancellationToken, notify: false);
+        };
+        return CanBuffer(agentId)
+            ? BufferAsync(agentId, op, q => q.QueueRecent(agentId, RecentKey(item), op), cancellationToken)
+            : MutateAsync(agentId, op, cancellationToken, notify: false);
+    }
+
+    private static string RecentKey(RecentItem item)
+        => item.EntityId is not null ? $"e:{item.EntityType}:{item.EntityId}" : $"r:{item.Route}";
+
+    /// <summary>The shared demo account and a blank id never buffer.</summary>
+    private bool CanBuffer(string agentId)
+        => writeBehind is not null && !string.IsNullOrEmpty(agentId) && !IsSharedDemo(agentId);
 
     // page-local marker: no broadcast, the drawer does not show it
     public Task SetChronikLastSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default)
@@ -200,6 +330,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
 
     public Task SetGlossarBlasenAsync(string agentId, bool enabled, CancellationToken cancellationToken = default)
         => MutateAsync(agentId, p => p.GlossarBlasen = enabled, cancellationToken);
+
+    public Task SetBewegungAsync(string agentId, FluidLevel level, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.Bewegung = level, cancellationToken);
 
     // the profile panel reads its own state back, nothing else shows it
     public Task SetUsageStatsOptOutAsync(string agentId, bool optOut, CancellationToken cancellationToken = default)
@@ -235,10 +368,25 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
 
     // one tiny idempotent step per call, not a save-all: the agent is navigating while these land, and the
     // whole blob is last-writer-wins against the recents push that every navigation fires
-    public Task MarkOnboardingStepAsync(string agentId, string stepKey, CancellationToken cancellationToken = default)
-        => string.IsNullOrWhiteSpace(stepKey)
-            ? Task.CompletedTask
-            : MutateAsync(agentId, p => p.OnboardingDone.Add(stepKey), cancellationToken, notify: false);
+    public async Task MarkOnboardingStepAsync(string agentId, string stepKey, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(stepKey))
+        {
+            return;
+        }
+        if (!CanBuffer(agentId))
+        {
+            await MutateAsync(agentId, p => p.OnboardingDone.Add(stepKey), cancellationToken, notify: false);
+            return;
+        }
+        // already ticked
+        if ((await GetAsync(agentId, cancellationToken)).OnboardingDone.Contains(stepKey))
+        {
+            return;
+        }
+        Action<NavPreferences> stamp = p => p.OnboardingDone.Add(stepKey);
+        await BufferAsync(agentId, stamp, q => q.QueueStep(agentId, stepKey, stamp), cancellationToken);
+    }
 
     // notifies: the drawer and the header menus list the views, and both should see a save at once
     public async Task<SavedViewOutcome> SaveViewAsync(string agentId, string label, string route, string icon,
@@ -307,7 +455,7 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
 
     private static SemaphoreSlim WriterFor(string agentId)
-        => Writers[(int)((uint)StringComparer.Ordinal.GetHashCode(agentId) % Writers.Length)];
+        => Writers[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(agentId) % Writers.Length)];
 
     // read-modify-write of the JSON column; ExecuteUpdate bypasses the read-only barrier (pure UI prefs)
     private async Task MutateAsync(string agentId, Action<NavPreferences> mutate, CancellationToken cancellationToken, bool notify = true)
@@ -343,8 +491,8 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
                 var updated = JsonSerializer.Serialize(prefs);
                 await db.Users.Where(a => a.Id == agentId)
                     .ExecuteUpdateAsync(s => s.SetProperty(a => a.NavPreferencesJson, updated), cancellationToken);
-                // inside the lock: a cache write from a mutation that lost the race would resurrect its stale blob
-                cache.Set(CacheKey(agentId), prefs, CacheDuration);
+                // cache under lock
+                cache.Set(CacheKey(agentId), WithPending(agentId, prefs), CacheDuration);
             }
             finally
             {

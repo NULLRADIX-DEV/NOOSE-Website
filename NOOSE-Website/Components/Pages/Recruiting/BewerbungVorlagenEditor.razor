@@ -51,7 +51,7 @@ else
                Groß-/Kleinschreibung — sonst schaltet eine „Korrektur" die Schwärzung still ab. *@
             <RichTextEditor @ref="_editor" Value="@_contentHtml" Ai="TextAssistContext.RecruitingTemplate"
                             DraftKey='@(_edit ? $"bewerbungs-vorlage:{Id}" : "bewerbungs-vorlage:neu")' />
-            <FormActions Class="noose-nur-schmal">
+            <FormActions Busy="@_saves" Class="noose-nur-schmal">
                 <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
                 <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
             </FormActions>

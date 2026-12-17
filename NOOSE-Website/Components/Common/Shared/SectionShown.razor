@@ -1,0 +1,14 @@
+@implements IDisposable
+
+@code {
+    /// <summary>Raised in the circuit on mounting the active section content.</summary>
+    [Parameter, EditorRequired] public EventCallback Shown { get; set; }
+
+    /// <summary>Called when the section content leaves the page.</summary>
+    [Parameter] public Action? Hidden { get; set; }
+
+    protected override Task OnInitializedAsync()
+        => RendererInfo.IsInteractive ? Shown.InvokeAsync() : Task.CompletedTask;
+
+    public void Dispose() => Hidden?.Invoke();
+}

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -9,7 +10,10 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Groups;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
 
 namespace NOOSE_Website.Services;
 
@@ -17,7 +21,7 @@ namespace NOOSE_Website.Services;
 public class PersonGroupService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IPersonService personService,
     IThreatScoreService threat, INotificationService notifications,
-    IPersonGroupPhotoStorageService photoStorage) : IPersonGroupService
+    IPersonGroupPhotoStorageService photoStorage, IRecencyService recency) : IPersonGroupService
 {
     private static string MentionScope(PersonGroup g) => MentionNotify.Scope(g.Description, g.Targets);
 
@@ -35,6 +39,91 @@ public class PersonGroupService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<ListPage<GroupListRow>> GetPageAsync(GroupListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(db, ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)), scope)
+            .ToListAsync(cancellationToken);
+        return new ListPage<GroupListRow>(ToRows(rows, cutoffs), total);
+    }
+
+    public async Task<IReadOnlyList<GroupListRow>> GetExportAsync(GroupListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var cutoffs = await CutoffsAsync(DateTime.UtcNow, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(db, ListQuery(db, query, scope, cutoffs), scope).ToListAsync(cancellationToken);
+        return ToRows(rows, cutoffs);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(PersonGroup), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered group query of one list request.</summary>
+    public static IOrderedQueryable<PersonGroup> ListQuery(AppDbContext db, GroupListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs)
+    {
+        var map = new ListSortMap<PersonGroup>()
+            .Add("aktenzeichen", g => g.CaseNumber)
+            .Add("name", g => g.Name)
+            .Add("kategorie", g => g.Kind)
+            .Add("mitglieder", MemberCountOf(db, scope))
+            .Add("einstufung", g => g.Classification)
+            .Add("verschluss", g => g.IsClassified)
+            .Add("aktualitaet", ComputedColumns.RecencyLevelOf<PersonGroup>(cutoffs, g => g.ModifiedAt ?? g.CreatedAt,
+                g => g.AgingDisabled, g => g.IsArchived))
+            .Add("zuletzt", g => g.ModifiedAt ?? g.CreatedAt);
+
+        var groups = VisiblePersonGroups(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Kind is { } kind)
+        {
+            groups = groups.Where(g => g.Kind == kind);
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            groups = groups.Where(g => EF.Functions.Like(g.Name, pattern, ListSearch.Escape)
+                || EF.Functions.Like(g.CaseNumber, pattern, ListSearch.Escape));
+        }
+
+        return (IOrderedQueryable<PersonGroup>)map.Apply(groups, q.Request.Sorts, g => g.Id, g => g.ModifiedAt ?? g.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<GroupListRaw> Project(AppDbContext db, IQueryable<PersonGroup> groups, ViewerScope scope)
+    {
+        return groups.Select(ComputedColumns.Splice<PersonGroup, int, GroupListRaw>((g, members) => new GroupListRaw(
+            g.Id, g.CaseNumber, g.Name, g.Kind, g.IsArchived, g.AgingDisabled,
+            members,
+            g.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+                .Select(p => p.Id).FirstOrDefault(),
+            g.Classification, g.IsClassified, g.IsTRUClassified, g.IsHRBClassified, g.ModifiedAt ?? g.CreatedAt),
+            MemberCountOf(db, scope)));
+    }
+
+    private static Expression<Func<PersonGroup, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
+    {
+        var partner = scope.IsPartner;
+        var visiblePeople = db.People.OnlyVisible(scope);
+        return g => partner ? 0
+            : db.PersonGroupMembers.Count(m => m.PersonGroupId == g.Id && visiblePeople.Any(p => p.Id == m.PersonId));
+    }
+
+    private static List<GroupListRow> ToRows(List<GroupListRaw> rows, RecencyCutoffs c)
+        => rows.Select(r => new GroupListRow(r.Id, r.CaseNumber, r.Name, r.Kind, r.IsArchived, r.MemberCount,
+            r.TitleImagePhotoId, r.Classification, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            c.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
+
+    public sealed record GroupListRaw(string Id, string CaseNumber, string Name, GroupsKind Kind, bool IsArchived,
+        bool AgingDisabled, int MemberCount, string? TitleImagePhotoId, Classification Classification,
+        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference);
+
     public async Task<PersonGroup?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -48,6 +137,64 @@ public class PersonGroupService(
         }
         return group;
     }
+
+    public async Task<PersonGroup?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.PersonGroups.Where(g => g.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and photos of a group; no long text.</summary>
+    public static IQueryable<PersonGroup> HeadProjection(IQueryable<PersonGroup> groups) => groups.AsNoTracking()
+        .Select(g => new PersonGroup
+        {
+            Id = g.Id,
+            CaseNumber = g.CaseNumber,
+            Name = g.Name,
+            Kind = g.Kind,
+            Classification = g.Classification,
+            EstimatedMemberCount = g.EstimatedMemberCount,
+            IsClassified = g.IsClassified,
+            IsTRUClassified = g.IsTRUClassified,
+            IsHRBClassified = g.IsHRBClassified,
+            AgingDisabled = g.AgingDisabled,
+            CreatedAt = g.CreatedAt,
+            CreatedById = g.CreatedById,
+            ModifiedAt = g.ModifiedAt,
+            ModifiedById = g.ModifiedById,
+            IsDeleted = g.IsDeleted,
+            DeletedAt = g.DeletedAt,
+            DeletedById = g.DeletedById,
+            IsArchived = g.IsArchived,
+            ArchivedAt = g.ArchivedAt,
+            ArchivedById = g.ArchivedById,
+            ArchiveReason = g.ArchiveReason,
+            Photos = g.Photos.Select(p => new PersonGroupPhoto
+            {
+                Id = p.Id, PersonGroupId = p.PersonGroupId, FileNameSaved = p.FileNameSaved, OriginalName = p.OriginalName,
+                ContentType = p.ContentType, SizeBytes = p.SizeBytes, IsTitleImage = p.IsTitleImage, CreatedAt = p.CreatedAt,
+                CreatedById = p.CreatedById, ModifiedAt = p.ModifiedAt, ModifiedById = p.ModifiedById, IsDeleted = p.IsDeleted,
+                DeletedAt = p.DeletedAt, DeletedById = p.DeletedById,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<PersonGroupBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await BodyProjection(db.PersonGroups.Where(g => g.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Targets and description of a group.</summary>
+    public static IQueryable<PersonGroupBody> BodyProjection(IQueryable<PersonGroup> groups) => groups.AsNoTracking()
+        .Select(g => new PersonGroupBody(g.Targets, g.Description));
 
     public async Task<List<PersonGroup>> GetTrashAsync(CancellationToken cancellationToken = default)
     {
@@ -300,6 +447,10 @@ public class PersonGroupService(
     public async Task<List<PersonGroupMember>> GetMembersAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), groupId, scope, cancellationToken))
+        {
+            return [];
+        }
         var members = await db.PersonGroupMembers
             .Where(m => m.PersonGroupId == groupId)
             .Include(m => m.Person)
@@ -417,6 +568,20 @@ public class PersonGroupService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<PersonGroupAgent>> GetInvestigationLeadAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), groupId, scope, cancellationToken))
+        {
+            return [];
+        }
+        return await db.PersonGroupAgents
+            .Where(a => a.PersonGroupId == groupId && a.IsInvestigationLead)
+            .Include(a => a.Agent)
+            .OrderBy(a => a.Agent!.Codename)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AgentAllocateAsync(string groupId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -509,6 +674,14 @@ public class PersonGroupService(
             .Select(g => g.EstimatedMemberCount)
             .FirstOrDefaultAsync(cancellationToken);
         return new PersonGroupProgress(captured, estimated);
+    }
+
+    public async Task<PersonGroupProgress> GetProgressAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), groupId, scope, cancellationToken)
+            ? await GetProgressAsync(groupId, cancellationToken)
+            : new PersonGroupProgress(0, null);
     }
 
     public async Task<List<AuditLog>> GetHistoryAsync(string groupId, bool isLeadership, CancellationToken cancellationToken = default)

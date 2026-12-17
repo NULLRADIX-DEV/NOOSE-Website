@@ -106,4 +106,12 @@ public class AgentAvatarTests
     [InlineData("   ", "?")]
     public void Initials_FallBackToTheCodename(string? codename, string expected)
         => Assert.Equal(expected, AgentAvatar.Initials(codename));
+
+    [Fact]
+    public void Thumb_url_keeps_the_original_route()
+    {
+        Assert.Equal("/dateien/agenten/profilbild/a.png?w=128", AgentAvatar.ThumbUrl("a.png"));
+        Assert.Equal("/dateien/agenten/profilbild/a.png?w=384", AgentAvatar.MediumUrl("a.png"));
+        Assert.Null(AgentAvatar.ThumbUrl(null));
+    }
 }

@@ -1,11 +1,9 @@
 @* Breadcrumb trail derived from the route + a record-name lookup; hosts the universal "pin record" button. *@
 @implements IDisposable
 @using NOOSE_Website.Models.Navigation
-@using Microsoft.AspNetCore.Components.Routing
 @using NOOSE_Website.Navigation
-@inject INavLabelService LabelService
+@inject ICurrentLocation Location
 @inject INavPreferencesService NavPrefs
-@inject NavigationManager Nav
 
 @if (_items.Count > 1)
 {
@@ -42,11 +40,12 @@
             _scope = ViewerScope.From(user);
             _isPartner = user.IsPartner();
         }
-        Nav.LocationChanged += OnLocationChanged;
+        await Location.InitializeAsync(_scope);
+        Location.Changed += OnLocationChanged;
         await BuildAsync();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    private void OnLocationChanged()
         => _ = InvokeAsync(async () =>
         {
             await BuildAsync();
@@ -55,8 +54,7 @@
 
     private async Task BuildAsync()
     {
-        var path = Nav.ToBaseRelativePath(Nav.Uri);
-        _location = await LabelService.ResolveAsync(path, _scope);
+        _location = Location.Current;
 
         var items = new List<BreadcrumbItem> { new("Lagezentrum", "/dashboard") };
         if (_location.Section is { } sec && sec.Key != "dashboard")
@@ -107,5 +105,5 @@
         }
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose() => Location.Changed -= OnLocationChanged;
 }

@@ -20,46 +20,23 @@
             <MudText Typo="Typo.body2" Class="mud-text-secondary">Verknüpfungen &amp; Beziehungen aller Akten als interaktives Lagebild.</MudText>
         </div>
         <MudSpacer />
-        @* the canvas tools stand as buttons from 960px up; below they sit in the ⋮ menu after this row *@
-        <div class="d-contents noose-schmal-aus">
-        <MudTooltip Text="@(_freeMode ? "Graph angehalten – nichts bewegt sich von selbst. Knoten frei ziehen; verbundene Knoten (z. B. die Fraktion) kommen mit. Klicken zum Zurückschalten auf die lebendige Animation." : "Anhalten &amp; frei anordnen: Animation aus, Positionen bleiben stehen – Knoten ziehen nimmt verbundene Knoten mit")">
-            <MudIconButton Icon="@(_freeMode ? Icons.Material.Filled.PanTool : Icons.Material.Outlined.PanTool)"
-                           Color="@(_freeMode ? Color.Primary : Color.Default)"
-                           OnClick="ToggleFreeModeAsync" Disabled="@(!_ready)" />
-        </MudTooltip>
-        <MudTooltip Text="Auf den Bildschirm einpassen">
-            <MudIconButton Icon="@Icons.Material.Filled.CenterFocusStrong" OnClick="CustomizeAsync" Disabled="@(!_ready)" />
-        </MudTooltip>
-        @if (_focus is not null)
-        {
-            <MudTooltip Text="@($"Zur Fokus-Akte springen{(MarkName is null ? string.Empty : $": {MarkName}")}")">
-                <MudIconButton Icon="@Icons.Material.Filled.MyLocation" Color="Color.Secondary"
-                               OnClick="JumpToFocusAsync" Disabled="@(!_ready)" />
-            </MudTooltip>
-        }
-        <MudTooltip Text="Vollbild">
-            <MudIconButton Icon="@Icons.Material.Filled.Fullscreen" OnClick="FullscreenAsync" Disabled="@(!_ready)" />
-        </MudTooltip>
-        <MudTooltip Text="Als Bild (PNG) speichern">
-            <MudIconButton Icon="@Icons.Material.Filled.Download" OnClick="ExportAsync" Disabled="@(!_ready)" />
-        </MudTooltip>
-        <MudButton StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
-                   OnClick="LoadAndDrawAsync" Disabled="@(!_ready)">Neu laden</MudButton>
-        </div>
-        <HeaderMenu>
-            <MudMenuItem Icon="@(_freeMode ? Icons.Material.Filled.PanTool : Icons.Material.Outlined.PanTool)"
-                         OnClick="ToggleFreeModeAsync" Disabled="@(!_ready)">
-                @(_freeMode ? "Animation wieder einschalten" : "Anhalten & frei anordnen")
-            </MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.CenterFocusStrong" OnClick="CustomizeAsync" Disabled="@(!_ready)">Auf den Bildschirm einpassen</MudMenuItem>
+        <ActionDrops>
+            <ActionDrop Icon="@(_freeMode ? Icons.Material.Filled.PanTool : Icons.Material.Outlined.PanTool)"
+                        Label="@(_freeMode ? "Animation wieder einschalten" : "Anhalten & frei anordnen")"
+                        Color="@(_freeMode ? Color.Primary : Color.Default)" Active="_freeMode"
+                        OnClick="ToggleFreeModeAsync" Disabled="@(!_ready)" />
+            <ActionDrop Icon="@Icons.Material.Filled.CenterFocusStrong" Label="Auf den Bildschirm einpassen" OnClick="CustomizeAsync" Disabled="@(!_ready)" />
             @if (_focus is not null)
             {
-                <MudMenuItem Icon="@Icons.Material.Filled.MyLocation" OnClick="JumpToFocusAsync" Disabled="@(!_ready)">Zur Fokus-Akte springen</MudMenuItem>
+                <ActionDrop Icon="@Icons.Material.Filled.MyLocation" Color="Color.Secondary"
+                            Label="@($"Zur Fokus-Akte springen{(MarkName is null ? string.Empty : $": {MarkName}")}")"
+                            OnClick="JumpToFocusAsync" Disabled="@(!_ready)" />
             }
-            <MudMenuItem Icon="@Icons.Material.Filled.Fullscreen" OnClick="FullscreenAsync" Disabled="@(!_ready)">Vollbild</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.Download" OnClick="ExportAsync" Disabled="@(!_ready)">Als Bild (PNG) speichern</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAndDrawAsync" Disabled="@(!_ready)">Neu laden</MudMenuItem>
-        </HeaderMenu>
+            <ActionDrop Icon="@Icons.Material.Filled.Fullscreen" Label="Vollbild" OnClick="FullscreenAsync" Disabled="@(!_ready)" />
+            <ActionDrop Icon="@Icons.Material.Filled.Download" Label="Als Bild (PNG) speichern" OnClick="ExportAsync" Disabled="@(!_ready)" />
+        </ActionDrops>
+        <MudButton StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
+                   OnClick="LoadAndDrawAsync" Disabled="@(!_ready)">Neu laden</MudButton>
     </MudStack>
 
     <MudPaper Class="pa-3" Elevation="1">
@@ -433,8 +410,7 @@
         }
         try
         {
-            // Bump ?v= when graph.js changes
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/graph.js?v=16");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Graph);
             _ref = DotNetObjectReference.Create(this);
             _ready = true;
             await LoadAndDrawAsync();

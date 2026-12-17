@@ -6,7 +6,7 @@
 @inject ICommentService CommentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_group is null ? "Druckansicht" : $"Gruppenakte {_group.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _group is null ? "Druckansicht" : $"Gruppenakte {_group.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -114,6 +114,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();

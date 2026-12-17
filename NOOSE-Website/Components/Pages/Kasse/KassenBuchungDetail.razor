@@ -4,12 +4,13 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@(_display?.Buchung.CaseNumber ?? "Buchung") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_display is null)
 {
@@ -112,20 +113,41 @@ else
     private ClaimsPrincipal _user = default!;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    private RecordPhases _phases = default!;
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
-        _display = await Kasse.GetDisplayAsync(Id);
+        _display = null;
+        var run = _phases.Begin();
+        KassenBuchungDisplay? display;
+        try
+        {
+            display = await Kasse.GetDisplayAsync(Id, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _display = display;
         _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private static string Stripe(KassenBuchungArt kind) => kind switch
     {

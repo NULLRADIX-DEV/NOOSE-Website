@@ -73,7 +73,8 @@ public sealed class TicketServiceTests
         IDiscordWebhookService Discord,
         FakeAttachments Attachments,
         TestDbContextFactory Factory,
-        ICitizenDmService CitizenDm);
+        ICitizenDmService CitizenDm,
+        TicketBroadcaster Broadcaster);
 
     /// <summary>Attachment store in memory; the facts here are about the columns and the gates, not the disk.</summary>
     private sealed class FakeAttachments : ITicketAttachmentStorageService
@@ -130,9 +131,10 @@ public sealed class TicketServiceTests
         var discord = Substitute.For<IDiscordWebhookService>();
         var attachments = new FakeAttachments();
         var citizenDm = Substitute.For<ICitizenDmService>();
+        var broadcaster = new TicketBroadcaster();
         var service = new TicketService(factory, modules, new BuergerService(factory), caseNumbers,
-            notifications, new PublicTemplateService(factory), discord, attachments, new TicketBroadcaster(), citizenDm);
-        return new Host(service, modules, notifications, discord, attachments, factory, citizenDm);
+            notifications, new PublicTemplateService(factory), discord, attachments, broadcaster, citizenDm);
+        return new Host(service, modules, notifications, discord, attachments, factory, citizenDm, broadcaster);
     }
 
     /// <summary>Seeds the module switch and two complete citizen profiles.</summary>
@@ -1689,6 +1691,79 @@ public sealed class TicketServiceTests
         var outside = (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages
             .Single(m => !m.FromCitizen && m.EditedAt is not null);
         Assert.Equal("Ihr Fahrzeug bleibt vorerst ausgeschrieben.", outside.Text);
+    }
+
+    /// <summary>An internal note reaches the open ticket but leaves every list alone.</summary>
+    [Fact]
+    public async Task AnInternalNoteSkipsTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.PostInternalNoteAsync(id, "Alter Wortlaut.", Leader());
+        var message = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+        await host.Service.EditMessageAsync(message.Id, "Neuer Wortlaut.", Leader());
+
+        Assert.Equal([id, id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>The desk list reads no participants, so adding or removing one leaves it alone.</summary>
+    [Fact]
+    public async Task ParticipantChangesSkipTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.AddParticipantAsync(id, "junior", Leader());
+        var participant = Assert.Single(await host.Service.GetParticipantsAsync(id, Leader()));
+        await host.Service.RemoveParticipantAsync(participant.Id, Leader());
+
+        Assert.Equal([id, id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A rewritten citizen line changes only its text, which no list column shows.</summary>
+    [Fact]
+    public async Task ACitizenLineEditSkipsTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.ReplyToCitizenAsync(id, "Ihr Fahrzeug bleibt ausgeschrieben.", Leader());
+        var message = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader()))
+            .Single(m => !m.FromCitizen);
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.EditMessageAsync(message.Id, "Ihr Fahrzeug bleibt vorerst ausgeschrieben.", Leader());
+
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+    }
+
+    /// <summary>A status change moves the row between tabs, so the lists reload.</summary>
+    [Fact]
+    public async Task AStatusChangeReloadsTheLists()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        var lists = new List<string>();
+        host.Broadcaster.ListModified += lists.Add;
+
+        await host.Service.SetStatusAsync(id, TicketStatus.InBearbeitung, Leader());
+
+        Assert.Contains(id, lists);
     }
 
     [Fact]

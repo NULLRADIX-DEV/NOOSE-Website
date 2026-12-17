@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Investigations;
@@ -17,6 +18,7 @@ public static class InvestigationFileEndpointRouteBuilderExtensions
             string photoId,
             [FromServices] IInvestigationService investigations,
             [FromServices] IInvestigationPhotoStorageService storage,
+            [FromServices] IImageVariantService variants,
             [FromServices] IAccessLogService access,
             HttpContext http,
             CancellationToken cancellationToken) =>
@@ -38,7 +40,9 @@ public static class InvestigationFileEndpointRouteBuilderExtensions
             }
 
             await access.LogViewAsync(nameof(InvestigationEvidencePhoto), photoId, cancellationToken);
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, photo.ContentType, photo.FileNameSaved,
+                variants, ImageKinds.Investigations, () => storage.OpenRead(photo.FileNameSaved), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

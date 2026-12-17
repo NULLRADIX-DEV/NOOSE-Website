@@ -138,6 +138,33 @@ public sealed class NavPreferencesServiceTests : IDisposable
         Assert.Equal("/first", second.StartRoute);
     }
 
+    [Fact]
+    public async Task Cache_key_ignores_id_case()
+    {
+        SeedAgent("a1", new NavPreferences { StartRoute = "/first" });
+        var svc = NewService();
+        await svc.GetAsync("A1");
+
+        // canonical id write
+        await svc.ToggleFavoriteAsync("a1", PageFav("people", "Personen", "/personen"));
+
+        Assert.Single((await svc.GetAsync("A1")).Favorites);
+    }
+
+    [Fact]
+    public void Writer_stripe_ignores_id_case()
+    {
+        var writerFor = typeof(NavPreferencesService).GetMethod("WriterFor",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+
+        // case-insensitive lock
+        for (var i = 0; i < 200; i++)
+        {
+            var id = $"agent-{i}-x";
+            Assert.Same(writerFor.Invoke(null, [id]), writerFor.Invoke(null, [id.ToUpperInvariant()]));
+        }
+    }
+
     // ---------------------------------------------------------------- ToggleFavoriteAsync
 
     [Fact]
@@ -511,6 +538,24 @@ public sealed class NavPreferencesServiceTests : IDisposable
         await NewService().SetGlossarBlasenAsync("a1", false);
 
         Assert.False(Stored("a1").GlossarBlasen);
+    }
+
+    [Fact]
+    public async Task SetBewegungAsync_persists_the_level()
+    {
+        SeedAgent("a1");
+
+        await NewService().SetBewegungAsync("a1", FluidLevel.Mittel);
+
+        Assert.Equal(FluidLevel.Mittel, Stored("a1").Bewegung);
+    }
+
+    [Fact]
+    public void Bewegung_defaults_to_krass_for_a_blob_written_before_it_existed()
+    {
+        SeedAgent("a1", new NavPreferences { StartRoute = "/personen" });
+
+        Assert.Equal(FluidLevel.Krass, Stored("a1").Bewegung);
     }
 
     [Fact]

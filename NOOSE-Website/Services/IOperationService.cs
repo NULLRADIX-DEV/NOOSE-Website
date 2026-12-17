@@ -4,6 +4,9 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Records;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Services;
@@ -18,7 +21,19 @@ public interface IOperationService
     Task<List<OperationListItem>> GetListWithAgentsAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
 
+    /// <summary>One page of the operation list with the total of the filtered query.</summary>
+    Task<ListPage<OperationListRow>> GetPageAsync(OperationListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>All rows of the filtered operation list in page order.</summary>
+    Task<IReadOnlyList<OperationListRow>> GetExportAsync(OperationListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The record head without long text; null if hidden.</summary>
+    Task<Operation?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The long-text part of the record; null if hidden.</summary>
+    Task<OperationBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Operation>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -54,6 +69,9 @@ public interface IOperationService
 
     /// <summary>Allocations marked as investigation lead.</summary>
     Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Investigation lead of a record the viewer may see; empty otherwise.</summary>
+    Task<List<OperationAgent>> GetInvestigationLeadAsync(string operationId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Allocate an agent; lead flag is leadership-only.</summary>
     Task AgentAllocateAsync(string operationId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

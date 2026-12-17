@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Requests;
@@ -33,6 +34,63 @@ public sealed class MySqlTranslationTests : IDisposable
         PublicWantedStatus.Beantragt,
         PublicWantedStatus.Gefasst,
     ];
+
+    [Fact]
+    public void Recency_level_case_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var level = NOOSE_Website.Services.Lists.ComputedColumns.RecencyLevelOf<NOOSE_Website.Data.Entities.People.Person>(
+            NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(14, 30, false), false, now),
+            p => p.ModifiedAt ?? p.CreatedAt, p => p.AgingDisabled, p => p.IsArchived);
+        var sql = _db.People.OrderBy(level).ToQueryString();
+
+        Assert.Contains("CASE", sql, StringComparison.Ordinal);
+        Assert.Contains("@__", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("2026-", sql[sql.IndexOf("SELECT", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Recency_level_type_exempt_translates()
+    {
+        var level = NOOSE_Website.Services.Lists.ComputedColumns.RecencyLevelOf<NOOSE_Website.Data.Entities.People.Person>(
+            NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(14, 30, true), false, new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)),
+            p => p.ModifiedAt ?? p.CreatedAt, p => p.AgingDisabled, p => p.IsArchived);
+
+        Assert.NotEmpty(_db.People.OrderBy(level).ToQueryString());
+    }
+
+    [Fact]
+    public void Life_status_rank_translates()
+    {
+        var rank = NOOSE_Website.Services.Lists.ComputedColumns.LifeStatusRank<NOOSE_Website.Data.Entities.People.Person>(
+            p => p.LifeStatus, p => p.DeadUntil, new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc));
+        var sql = _db.People.OrderBy(rank).ToQueryString();
+
+        Assert.Contains("CASE", sql, StringComparison.Ordinal);
+        Assert.Contains("@__", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("2026-", sql[sql.IndexOf("SELECT", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Search_index_ids_by_source_translates()
+    {
+        var sources = new HashSet<string> { "p1", "a1" };
+        var sql = _db.Set<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>()
+            .Where(r => sources.Contains(r.SourceId)).Select(r => r.Id).ToQueryString();
+
+        Assert.Contains("IN (", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("EntitaetId", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ListSearch_like_with_escape_translates()
+    {
+        var pattern = NOOSE_Website.Services.Lists.ListSearch.Pattern("A%B");
+        var sql = _db.People.Where(p => EF.Functions.Like(p.Name, pattern!, "\\")).ToQueryString();
+
+        Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+        Assert.Contains("ESCAPE", sql, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void TheRetractionHooksStatusSet_TranslatesToAnInClause()
@@ -76,6 +134,41 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Chronik_nth_newest_time_translates_for_each_source()
+    {
+        var from = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var to = from.AddYears(1);
+        string[] types = ["Person", "Faction"];
+        var skip = 20 * GlobalChronikService.RecentWindowFactor - 1;
+        var sql = new[]
+        {
+            _db.AuditLogs.Where(a => types.Contains(a.EntityType) && a.Timestamp >= from && a.Timestamp < to)
+                .OrderByDescending(a => a.Timestamp).Skip(skip).Select(a => a.Timestamp).Take(1).ToQueryString(),
+            _db.ClassificationHistory.Where(e => types.Contains(e.EntityType) && e.Timestamp >= from && e.Timestamp < to)
+                .OrderByDescending(e => e.Timestamp).Skip(skip).Select(e => e.Timestamp).Take(1).ToQueryString(),
+            _db.ThreatScoreHistory.Where(h => types.Contains(h.EntityType) && h.Timestamp >= from && h.Timestamp < to)
+                .OrderByDescending(h => h.Timestamp).Skip(skip).Select(h => h.Timestamp).Take(1).ToQueryString(),
+        };
+
+        Assert.All(sql, q => Assert.Contains($"OFFSET {skip}", q, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Sparkline_top_n_per_group_translates()
+    {
+        List<string> ids = ["f1"];
+        var scores = _db.ThreatScoreHistory.Where(h => h.EntityType == "Faction" && ids.Contains(h.EntityId) && h.Score != null);
+        var sql = scores.Select(h => h.EntityId).Distinct()
+            .SelectMany(id => scores.Where(h => h.EntityId == id)
+                .OrderByDescending(h => h.Timestamp).ThenByDescending(h => h.Id).Take(8))
+            .Select(h => new { h.EntityId, h.Timestamp, Score = h.Score!.Value })
+            .ToQueryString();
+
+        Assert.Contains("ROW_NUMBER", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("COUNT(*)", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TheAssignmentNarrowing_TranslatesWithTwoContains()
     {
         List<string> requested = ["w1"];
@@ -112,6 +205,40 @@ public sealed class MySqlTranslationTests : IDisposable
             .ToQueryString();
 
         Assert.Contains("SELECT", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compiled_session_row_translates()
+    {
+        var sql = CompiledQueries.SessionRowSource.Compile()(_db, "a1").ToQueryString();
+
+        Assert.Contains("SecurityStamp", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Codename", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compiled_record_name_translates()
+    {
+        Assert.Equal(10, CompiledQueries.RecordNameSource.Count);
+        foreach (var (typeKey, source) in CompiledQueries.RecordNameSource)
+        {
+            var sql = source.Compile()(_db, "x1").ToQueryString();
+            var select = sql[sql.IndexOf("SELECT", StringComparison.Ordinal)..sql.IndexOf("FROM", StringComparison.Ordinal)];
+
+            Assert.DoesNotContain(",", select, StringComparison.Ordinal);
+            Assert.True(sql.Contains("IstGeloescht", StringComparison.Ordinal), typeKey);
+            Assert.Contains("`Id` = ", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Compiled_unread_count_translates()
+    {
+        var sql = CompiledQueries.UnreadSource.Compile()(_db, "a1").ToQueryString();
+
+        Assert.Contains("`GelesenAm` IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("`EmpfaengerId` = ", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1198,6 +1325,20 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void Link_kinds_contains_translates()
+    {
+        IReadOnlyCollection<LinkKind> kinds = [LinkKind.Conflict, LinkKind.Alliance];
+        var sql = _db.Links.AsNoTracking()
+            .Where(v => (v.SourceType == "Faction" && v.SourceId == "f1") || (v.TargetType == "Faction" && v.TargetId == "f1"))
+            .Where(v => kinds.Contains(v.Kind))
+            .OrderByDescending(v => v.CreatedAt)
+            .ToQueryString();
+
+        Assert.Contains("IN (", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheTipLinkPicker_Translates()
     {
         // the excerpt is a conditional Substring in the projection, and SQLite accepts shapes Pomelo rejects.
@@ -1398,6 +1539,702 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.DoesNotContain("APPLY", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("LATERAL", sql, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Person_list_page_translates()
+    {
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(
+            new RecencySettings(30, 90, false), false, new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc));
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var scope = new ViewerScope(true, true, "me", null);
+        string[] keys = ["aktenzeichen", "name", "aliase", "lebensstatus", "einstufung", "gefaehrdung", "verschluss", "aktualitaet", "zuletzt"];
+
+        foreach (var key in keys)
+        {
+            var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+            var q = new NOOSE_Website.Models.Lists.PersonListQuery(request, ArchiveFilter.Active,
+                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me");
+            var sql = PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25).ToQueryString();
+
+            Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+            Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+            Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+            var count = PersonService.ListQuery(_db, q, scope, cutoffs, now).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+            Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+            var projected = PersonService.Project(PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25)).ToQueryString();
+            Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var partner = new ViewerScope(false, false, "pa", PartnerAgency.Parlament);
+        var byAlias = new NOOSE_Website.Models.Lists.PersonListQuery(
+            new NOOSE_Website.Services.Lists.ListRequest(0, 10, [new NOOSE_Website.Services.Lists.ListSort("aliase", false)], null),
+            ArchiveFilter.Only, null, null, NOOSE_Website.Models.People.KeeperFilter.Unkept, null);
+        Assert.NotEmpty(PersonService.ListQuery(_db, byAlias, partner, cutoffs, now).ToQueryString());
+    }
+
+    [Fact]
+    public void Group_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "name", "kategorie", "mitglieder", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality);
+                var ordered = PersonGroupService.ListQuery(_db, q, scope, cutoffs);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = PersonGroupService.Project(_db, page, scope).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Party_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "name", "mitglieder", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active);
+                var ordered = PartyService.ListQuery(_db, q, scope, cutoffs);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = PartyService.Project(_db, page, scope).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Faction_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "name", "art", "mitglieder", "einstufung", "gefaehrdung", "verschluss", "aktualitaet", "aeltesterstand"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.FactionListQuery(request, ArchiveFilter.Active,
+                    Classification.ReviewCase, RecencyLevel.Stale, true);
+                var page = FactionService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                var count = FactionService.ListQuery(_db, q, scope, cutoffs).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = FactionService.Project(_db, page, scope).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Case_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "titel", "typ", "status", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.CaseListQuery(request, ArchiveFilter.Active, CaseStatus.Open,
+                    Classification.ReviewCase, RecencyLevel.Stale);
+                var page = CaseService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                Assert.Contains("COALESCE", CaseService.Project(page).ToQueryString(), StringComparison.OrdinalIgnoreCase);
+                var count = CaseService.ListQuery(_db, q, scope, cutoffs).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    [Fact]
+    public void Operation_list_page_translates()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
+        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null, MayRealName: true),
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale);
+                var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                Assert.Contains("COALESCE", OperationService.Project(page).ToQueryString(), StringComparison.OrdinalIgnoreCase);
+                var count = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+                if (!scope.IsPartner)
+                {
+                    Assert.Contains("OperationAgenten", sql, StringComparison.Ordinal);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Drug_route_list_page_translates()
+    {
+        string[] keys = ["bezeichnung", "aktenzeichen", "substanz", "fraktion", "stationen", "einstufung", "verschluss", "zuletzt"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.DrugRouteListQuery(request, ArchiveFilter.Active);
+                var ordered = DrugRouteService.ListQuery(_db, q, scope, PartnerContent.None);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = DrugRouteService.Project(_db, page, scope, PartnerContent.None).ToQueryString();
+                Assert.Contains("COUNT", projected, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+                if (scope.IsPartner)
+                {
+                    Assert.Contains("PartnerFreigaben", projected, StringComparison.Ordinal);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Activity_list_page_translates()
+    {
+        string[] keys = ["datum", "titel", "art", "agent"];
+        var scopes = new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        };
+
+        foreach (var scope in scopes)
+        {
+            foreach (var key in keys)
+            {
+                var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
+                    [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
+                var q = new NOOSE_Website.Models.Lists.ActivityListQuery(request, new DateTime(2026, 11, 1), new DateTime(2026, 12, 1), "a1", "Razzia");
+                var ordered = AgentActivityService.ListQuery(_db, q, scope);
+                var page = ordered.Skip(50).Take(25);
+
+                var sql = page.ToQueryString();
+                Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+                Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+                Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+                Assert.Contains("EXISTS", sql, StringComparison.OrdinalIgnoreCase);
+                var count = ordered.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
+                Assert.Contains("COUNT", count, StringComparison.OrdinalIgnoreCase);
+
+                var projected = AgentActivityService.Project(page, _db).ToQueryString();
+                Assert.Contains("COALESCE", projected, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    [Fact]
+    public void Activity_org_links_translate_to_a_union()
+    {
+        foreach (var scope in new[]
+        {
+            new ViewerScope(true, true, "me", null),
+            new ViewerScope(false, false, "pa", PartnerAgency.Parlament),
+        })
+        {
+            var sql = AgentActivityService.OrgLinks(_db, ["a1", "a2"], scope).ToQueryString();
+            Assert.Contains("UNION", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("JOIN", sql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void The_bulk_read_filter_over_notifications_translates()
+    {
+        // filter only
+        var cutoff = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var sql = _db.Notifications
+            .Where(n => n.RecipientId == "a1" && n.Type == NotificationType.Account && n.Href == "/x"
+                        && n.ReadAt == null && n.CreatedAt <= cutoff)
+            .ToQueryString();
+
+        Assert.Contains("IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_mark_all_read_filter_translates()
+    {
+        // filter only
+        var sql = _db.Notifications
+            .Where(n => n.RecipientId == "a1" && n.ReadAt == null)
+            .ToQueryString();
+
+        Assert.Contains("IS NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("IstGeloescht", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Nav_preferences_row_projection_translates()
+    {
+        var sql = _db.Users.AsNoTracking()
+            .Where(a => a.Id == "a1")
+            .Select(a => new { a.NavPreferencesJson })
+            .ToQueryString();
+
+        Assert.Contains("NavPreferencesJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Partner_allowed_types_inputs_translate()
+    {
+        var at = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var shared = PartnerVisibility.ActiveShares(_db, at)
+            .Where(s => s.Agency == PartnerAgency.LSPD && (s.PartnerAgentId == null || s.PartnerAgentId == "p1"))
+            .Select(s => new { s.EntityType, Individual = s.PartnerAgentId != null, s.ValidUntil })
+            .Distinct()
+            .ToQueryString();
+        var unitShared = PartnerVisibility.ActiveUnitShares(_db, "p1", at)
+            .Select(s => new { s.EntityType, s.ValidUntil })
+            .Distinct()
+            .ToQueryString();
+        var unit = PartnerVisibilityPolicyService.UnitOf(_db, "p1").AsNoTracking().Take(1).ToQueryString();
+
+        Assert.Contains("DISTINCT", shared, StringComparison.Ordinal);
+        Assert.Contains("DISTINCT", unitShared, StringComparison.Ordinal);
+        Assert.Contains("EXISTS", unit, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compiled_running_tests_translates()
+    {
+        var sql = CompiledQueries.RunningTestsSource.Compile()(_db, "a1", new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)).ToQueryString();
+
+        Assert.Contains("JOIN", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dashboard_taskforce_counters_translate()
+    {
+        var cutoff = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var requested = _db.Taskforces.OnlyVisible(_db, false, "me").OnlyActive()
+            .Where(t => t.Status == TaskforceStatus.Requested);
+        var stale = _db.Taskforces.OnlyVisible(_db, true, "me").OnlyActive()
+            .Where(t => !t.AgingDisabled && (t.ModifiedAt ?? t.CreatedAt) < cutoff);
+
+        Assert.Contains("EXISTS", requested.ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("COALESCE", stale.ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_chat_messages_after_translates()
+    {
+        var after = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var sql = _db.TaskforceMessages.Where(m => m.TaskforceId == "tf" && m.CreatedAt >= after)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Take(100)
+            .ToQueryString();
+
+        Assert.Contains("`t`.`ErstelltAm` >= @__after_0", sql, StringComparison.Ordinal);
+        Assert.Contains("`t`.`TaskforceId` = ", sql, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY `t`.`ErstelltAm`, `t`.`Id`", sql, StringComparison.Ordinal);
+        Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Timeline_window_where_translates()
+    {
+        var since = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var queries = new[]
+        {
+            TimelineService.SinceWindow(_db.AuditLogs, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.ClassificationHistory, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Comments, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Sources, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Followups, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Links.IgnoreQueryFilters(), since).ToQueryString(),
+            TimelineService.SinceWindow(_db.Observations, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.PersonRelations, since).ToQueryString(),
+            TimelineService.SinceWindow(_db.AgentActivities, since).ToQueryString(),
+        };
+
+        Assert.All(queries, sql =>
+        {
+            Assert.Contains("WHERE", sql, StringComparison.Ordinal);
+            Assert.Contains("@__since", sql, StringComparison.Ordinal);
+        });
+        Assert.Contains(" OR ", queries[4], StringComparison.Ordinal);
+        Assert.Contains(" OR ", queries[5], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Timeline_audit_branches_keep_the_type_index()
+    {
+        foreach (var type in new[] { "Person", "Faction", "Meeting", "AdministrationWorkspace", "Job" })
+        {
+            var sql = TimelineService.AuditQuery(_db, type, "r1", selfOnly: false, q => q).ToQueryString();
+
+            // branch per type
+            var branches = sql.Split("UNION ALL", StringSplitOptions.None);
+            Assert.True(branches.Length > 1, type);
+            Assert.DoesNotContain(" OR ", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("UNION", sql.Replace("UNION ALL", ""), StringComparison.Ordinal);
+            Assert.All(branches, branch =>
+            {
+                var where = branch[branch.IndexOf("WHERE", StringComparison.Ordinal)..];
+                Assert.Contains("`EntitaetTyp` = '", where, StringComparison.Ordinal);
+                Assert.Contains("`EntitaetId`", where, StringComparison.Ordinal);
+            });
+        }
+
+        // partner: record only
+        var self = TimelineService.AuditQuery(_db, "Person", "p1", selfOnly: true, q => q).ToQueryString();
+        Assert.DoesNotContain("UNION", self, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Stale_score_sweep_translates()
+    {
+        var sql = NOOSE_Website.Infrastructure.Threat.ThreatScoreSweepWorker.StaleScoreIds(_db).ToQueryString();
+
+        Assert.Contains("`Personen`", sql, StringComparison.Ordinal);
+        Assert.Contains(" OR ", sql, StringComparison.Ordinal);
+        Assert.Contains("IS NOT NULL", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LinkSuggestion_neighbour_hop_translates()
+    {
+        // service-sized chunk
+        var ids = Enumerable.Range(0, 1200).Select(i => $"a{i}").Chunk(500).First();
+        var own = _db.Links
+            .Where(v => (v.SourceType == "Person" && v.SourceId == "p1") || (v.TargetType == "Person" && v.TargetId == "p1"))
+            .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId }).ToQueryString();
+        var outgoing = _db.Links
+            .Where(v => v.SourceType == "Faction" && ids.Contains(v.SourceId) && v.TargetType == "Person")
+            .Select(v => v.TargetId).ToQueryString();
+        var incoming = _db.Links
+            .Where(v => v.TargetType == "Faction" && ids.Contains(v.TargetId) && v.SourceType == "Person")
+            .Select(v => v.SourceId).ToQueryString();
+
+        Assert.Contains(" OR ", own, StringComparison.Ordinal);
+        Assert.Contains("IN (", outgoing, StringComparison.Ordinal);
+        Assert.Contains("IN (", incoming, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LinkSuggestion_subsequence_like_translates()
+    {
+        // literal non-ASCII
+        var pattern = LinkSuggestionService.SubsequencePattern("m\u00fcller", literalNonAscii: true);
+        var names = _db.People.OnlyActive()
+            .Where(p => p.Id != "p1" && EF.Functions.Like(p.Name, pattern, "\\"))
+            .Select(p => new { p.Id, p.Name }).ToQueryString();
+        var aliases = _db.PersonAliases
+            .Where(a => a.PersonId != "p1" && EF.Functions.Like(a.AliasName, pattern, "\\"))
+            .Select(a => new { a.Id, a.PersonId, a.AliasName }).ToQueryString();
+        var phones = _db.PersonPhones
+            .Where(t => t.PersonId != "p1" && EF.Functions.Like(t.Number, LinkSuggestionService.SubsequencePattern("49"), "\\"))
+            .Select(t => new { t.PersonId, t.Number }).ToQueryString();
+
+        Assert.All(new[] { names, aliases, phones }, sql =>
+        {
+            Assert.Contains("LIKE", sql, StringComparison.Ordinal);
+            Assert.Contains("ESCAPE", sql, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void Person_head_projection_translates()
+    {
+        var sql = PersonService.HeadProjection(_db.People.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("`Personen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Person_profile_split_query_translates()
+    {
+        var sql = PersonService.ProfileProjection(_db.People.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Person_profile_child_selects_translate()
+    {
+        // child selects separately
+        var statements = new[]
+        {
+            _db.PersonVehicles.Where(v => v.PersonId == "p1").Select(PersonService.VehicleSelect).ToQueryString(),
+            _db.PersonWeapons.Where(w => w.PersonId == "p1").Select(PersonService.WeaponSelect).ToQueryString(),
+            _db.PersonLocations.Where(l => l.PersonId == "p1").Select(PersonService.LocationSelect).ToQueryString(),
+        };
+
+        Assert.All(statements, sql => Assert.Contains("'p1'", sql, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Faction_head_projection_translates()
+    {
+        var sql = FactionService.HeadProjection(_db.Factions.Where(f => f.Id == "f1")).ToQueryString();
+
+        Assert.Contains("`Fraktionen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Faction_body_split_query_translates()
+    {
+        var sql = FactionService.BodyProjection(_db.Factions.Where(f => f.Id == "f1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("BedrohungsDetailJson", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Group_head_projection_translates()
+    {
+        var sql = PersonGroupService.HeadProjection(_db.PersonGroups.Where(g => g.Id == "g1")).ToQueryString();
+
+        Assert.Contains("`Personengruppen`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Party_head_projection_translates()
+    {
+        var sql = PartyService.HeadProjection(_db.Parties.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("`Parteien`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bemerkungen", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Group_body_projection_translates()
+    {
+        var sql = PersonGroupService.BodyProjection(_db.PersonGroups.Where(g => g.Id == "g1")).ToQueryString();
+
+        Assert.Contains("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Name`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Party_body_projection_translates()
+    {
+        var sql = PartyService.BodyProjection(_db.Parties.Where(p => p.Id == "p1")).ToQueryString();
+
+        Assert.Contains("Bemerkungen", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Name`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Case_head_projection_translates()
+    {
+        var sql = CaseService.HeadProjection(_db.Cases.Where(c => c.Id == "c1")).ToQueryString();
+
+        Assert.Contains("`Titel`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beschreibung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zusammenfassung", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Abschlussvermerk", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Case_body_projection_translates()
+    {
+        var sql = CaseService.BodyProjection(_db.Cases.Where(c => c.Id == "c1")).ToQueryString();
+
+        Assert.Contains("Abschlussvermerk", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Titel`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_head_projection_translates()
+    {
+        var sql = OperationService.HeadProjection(_db.Operations.Where(o => o.Id == "o1")).ToQueryString();
+
+        Assert.Contains("`Ort`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Beweismittel", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Legitimation", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Ablauf`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_body_projection_translates()
+    {
+        var sql = OperationService.BodyProjection(_db.Operations.Where(o => o.Id == "o1")).ToQueryString();
+
+        Assert.Contains("Beweismittel", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Ort`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DrugRoute_head_projection_translates()
+    {
+        var sql = DrugRouteService.HeadProjection(_db.DrugRoutes.Where(r => r.Id == "r1")).ToQueryString();
+
+        Assert.Contains("`Bezeichnung`", sql, StringComparison.Ordinal);
+        Assert.Contains("`Substanz`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Erkenntnisse", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DrugRoute_body_projection_translates()
+    {
+        var sql = DrugRouteService.BodyProjection(_db.DrugRoutes.Where(r => r.Id == "r1")).ToQueryString();
+
+        Assert.Contains("Erkenntnisse", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Bezeichnung`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_head_projection_translates()
+    {
+        var sql = TaskforceService.HeadProjection(_db.Taskforces.Where(t => t.Id == "t1")).ToQueryString();
+
+        Assert.Contains("`Geltungsbereich`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Zweck`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bemerkungen", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Taskforce_body_projection_translates()
+    {
+        var sql = TaskforceService.BodyProjection(_db.Taskforces.Where(t => t.Id == "t1")).ToQueryString();
+
+        Assert.Contains("`Zweck`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("`Geltungsbereich`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compromises_active_filter_translates()
+    {
+        var sql = AbductionService.ActiveForTarget(_db.AbductionCompromises, "Person", "p1").ToQueryString();
+
+        var where = WhereOf(sql);
+        Assert.Matches(@"`\w+`\.`Status` = ", where);
+        Assert.Matches(@"`\w+`\.`ZielTyp` = ", where);
+        Assert.Contains("ORDER BY", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compromises_without_status_filter_has_none_in_where()
+    {
+        var sql = _db.AbductionCompromises.Include(c => c.Abduction)
+            .Where(c => c.TargetType == "Person" && c.TargetId == "p1").ToQueryString();
+
+        Assert.DoesNotMatch(@"`\w+`\.`Status` = ", WhereOf(sql));
+    }
+
+    private static string WhereOf(string sql) => sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..];
 
     private static int Occurrences(string text, string needle)
     {

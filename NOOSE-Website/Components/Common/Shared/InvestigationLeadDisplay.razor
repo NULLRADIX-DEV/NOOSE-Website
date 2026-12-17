@@ -1,7 +1,11 @@
 @* Investigation lead cell of a record head. *@
 
 <RecordFact Label="@Label" Icon="@Icons.Material.Filled.LocalPolice" IconColour="Color.Warning">
-    @if (Names.Count == 0)
+    @if (Loading)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="8rem" Height="24px" />
+    }
+    else if (Names.Count == 0)
     {
         <span class="mud-text-secondary">— nicht zugewiesen</span>
     }
@@ -19,6 +23,9 @@
 
 @code {
     [Parameter] public IReadOnlyList<string> Names { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool Loading { get; set; }
 
     /// <summary>Cell label; cases say "Fallführer".</summary>
     [Parameter] public string Label { get; set; } = "Ermittlungsleiter";

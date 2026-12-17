@@ -41,7 +41,8 @@ public sealed class LawBookServiceTests
             .Options;
         var factory = new TestDbContextFactory(options);
         var cache = new MemoryCache(new MemoryCacheOptions());
-        return new LawService(factory, new PublicLawService(factory, new PublicModuleService(factory, cache), cache));
+        var rare = NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh();
+        return new LawService(factory, new PublicLawService(factory, new PublicModuleService(factory, cache), cache, rare), rare);
     }
 
     private static LawInput Paragraph(string book, string paragraph, string text = "<p>Wer …</p>") => new()

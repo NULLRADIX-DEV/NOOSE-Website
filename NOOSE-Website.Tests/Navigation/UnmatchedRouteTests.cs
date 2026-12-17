@@ -63,7 +63,7 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
         Assert.Equal(typeof(BareLayout), typeof(UnmatchedRoute).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
         var markup = Regex.Replace(File.ReadAllText(Component("Layout", "BareLayout.razor")), @"@\*.*?\*@", "",
             RegexOptions.Singleline);
-        Assert.Matches(new Regex(@"^\s*@inherits LayoutComponentBase\s*@Body\s*$"), markup);
+        Assert.Matches(new Regex(@"^\s*@inherits LayoutComponentBase\s*@inject NavigationManager Nav\s*@Body\s*<FluidPageReady Path=""@Nav\.ToBaseRelativePath\(Nav\.Uri\)"" />\s*$"), markup);
     }
 
     private static string Component(string folder, string file, [CallerFilePath] string here = "")
@@ -113,6 +113,8 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             // the router's test-lock gate wraps every page
             builder.Services.AddSingleton(Substitute.For<ITestLockService>());
             builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Chat.AgentTestBroadcaster>();
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddScoped<TestLockState>();
 
             _app = builder.Build();
             // the part of the Program.cs pipeline a 404 runs through

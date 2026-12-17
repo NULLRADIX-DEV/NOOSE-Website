@@ -14,6 +14,29 @@ internal sealed class InProcessPdfInspector : IPdfInspector
 /// <summary>Runs the real child process: the web app's own assembly with <c>--pdf-info</c>.</summary>
 public sealed class IsolatedPdfInspectorTests
 {
+    [Fact]
+    public void Only_one_inspection_runs_at_a_time()
+    {
+        Assert.Equal(1, IsolatedPdfInspector.MaxParallel);
+        Assert.Equal(1, IsolatedPdfInspector.FreeSlots);
+    }
+
+    [Fact]
+    public void Child_heap_is_capped_at_256_mb()
+    {
+        Assert.Equal("0x10000000", IsolatedPdfInspector.HeapLimit);
+        Assert.Equal(268435456L, Convert.ToInt64(IsolatedPdfInspector.HeapLimit, 16));
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NOOSE-Website", "Services", "Import", "PdfInspector.cs")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir.FullName, "NOOSE-Website", "Services", "Import", "PdfInspector.cs"));
+        Assert.Contains("start.Environment[\"DOTNET_GCHeapHardLimit\"] = HeapLimit;", source);
+    }
+
     private static IsolatedPdfInspector Build()
     {
         // the app's assembly is copied next to the tests, with its runtimeconfig and deps

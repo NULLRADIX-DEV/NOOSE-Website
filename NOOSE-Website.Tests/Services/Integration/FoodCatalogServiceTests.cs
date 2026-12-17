@@ -34,8 +34,8 @@ public sealed class FoodCatalogServiceTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), "ASS", Arg.Any<CancellationToken>())
             .Returns(_ => $"FIB-ASS-2026-{++seq:0000}");
         var evidence = new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
-        return new Harness(new FoodCatalogService(ctx.Factory, evidence), evidence);
+            new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Substitute.For<IPersonService>());
+        return new Harness(new FoodCatalogService(ctx.Factory, evidence, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), evidence);
     }
 
     private static async Task<string> DepositAsync(EvidenceService evidence, string name, int quantity)

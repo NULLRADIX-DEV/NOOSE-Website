@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for <see cref="LawService"/> against in-memory SQLite.</summary>
 public sealed class LawServiceTests
 {
-    private static LawService NewService(SqliteTestContext ctx) => new(ctx.Factory, Substitute.For<IPublicLawService>());
+    private static LawService NewService(SqliteTestContext ctx) => new(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
     // Director => IsLeadership => passes RequireLeadership.
     private static ClaimsPrincipal Leader()

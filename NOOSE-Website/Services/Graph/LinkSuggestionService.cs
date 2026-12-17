@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -12,6 +13,11 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 {
     private const int MaxSuggestions = 12;
 
+    // bounds IN list
+    private const int HopChunk = 500;
+
+    private const string SqliteProvider = "Microsoft.EntityFrameworkCore.Sqlite";
+
     public async Task<List<LinkSuggestion>> GetSuggestionsAsync(string entityType, string entityId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
         // only person records yield suggestions; the signals are person-centric
@@ -22,6 +28,8 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var isLeadership = viewer.IsLeadership();
+        // collation superset
+        var literalNonAscii = db.Database.ProviderName != SqliteProvider;
 
         // candidate person -> set of matching reasons
         var candidates = new Dictionary<string, HashSet<string>>();
@@ -45,13 +53,18 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         var ownNumbersNorm = ownNumbers.Select(Normalize).Where(n => n.Length > 0).ToHashSet();
         if (ownNumbersNorm.Count > 0)
         {
-            var other = await db.PersonPhones.Where(t => t.PersonId != entityId)
-                .Select(t => new { t.PersonId, t.Number }).ToListAsync(cancellationToken);
-            foreach (var t in other)
+            foreach (var digits in ownNumbersNorm)
             {
-                if (ownNumbersNorm.Contains(Normalize(t.Number)))
+                var pattern = SubsequencePattern(digits, literalNonAscii);
+                var other = await db.PersonPhones
+                    .Where(t => t.PersonId != entityId && EF.Functions.Like(t.Number, pattern, "\\"))
+                    .Select(t => new { t.PersonId, t.Number }).ToListAsync(cancellationToken);
+                foreach (var t in other)
                 {
-                    Add(t.PersonId, $"gleiche Telefonnummer ({t.Number})");
+                    if (ownNumbersNorm.Contains(Normalize(t.Number)))
+                    {
+                        Add(t.PersonId, $"gleiche Telefonnummer ({t.Number})");
+                    }
                 }
             }
         }
@@ -109,17 +122,30 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         // also collects already-linked persons for exclusion
         var meKey = $"{nameof(Person)}:{entityId}";
         var alreadyLinked = new HashSet<string>();
-        var allVk = await db.Links
+        var ownLinks = await db.Links
+            .Where(v => (v.SourceType == nameof(Person) && v.SourceId == entityId)
+                || (v.TargetType == nameof(Person) && v.TargetId == entityId))
             .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId })
             .ToListAsync(cancellationToken);
         var neighbors = new HashSet<string>();
-        foreach (var v in allVk)
+        var neighborIds = new Dictionary<string, HashSet<string>>();
+        void Neighbor(string type, string id)
+        {
+            neighbors.Add($"{type}:{id}");
+            if (!neighborIds.TryGetValue(type, out var set))
+            {
+                set = new();
+                neighborIds[type] = set;
+            }
+            set.Add(id);
+        }
+        foreach (var v in ownLinks)
         {
             var source = $"{v.SourceType}:{v.SourceId}";
             var target = $"{v.TargetType}:{v.TargetId}";
             if (source == meKey)
             {
-                neighbors.Add(target);
+                Neighbor(v.TargetType, v.TargetId);
                 if (v.TargetType == nameof(Person))
                 {
                     alreadyLinked.Add(v.TargetId);
@@ -127,24 +153,32 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
             }
             else if (target == meKey)
             {
-                neighbors.Add(source);
+                Neighbor(v.SourceType, v.SourceId);
                 if (v.SourceType == nameof(Person))
                 {
                     alreadyLinked.Add(v.SourceId);
                 }
             }
         }
-        foreach (var v in allVk)
+        foreach (var (type, idSet) in neighborIds)
         {
-            var source = $"{v.SourceType}:{v.SourceId}";
-            var target = $"{v.TargetType}:{v.TargetId}";
-            if (neighbors.Contains(source) && v.TargetType == nameof(Person) && target != meKey)
+            // chunked IN lists
+            foreach (var hopIds in idSet.Chunk(HopChunk))
             {
-                Add(v.TargetId, "gemeinsame Verknüpfung");
-            }
-            else if (neighbors.Contains(target) && v.SourceType == nameof(Person) && source != meKey)
-            {
-                Add(v.SourceId, "gemeinsame Verknüpfung");
+                var outgoing = await db.Links
+                    .Where(v => v.SourceType == type && hopIds.Contains(v.SourceId) && v.TargetType == nameof(Person))
+                    .Select(v => v.TargetId).ToListAsync(cancellationToken);
+                foreach (var personId in outgoing)
+                {
+                    Add(personId, "gemeinsame Verknüpfung");
+                }
+                var incoming = await db.Links
+                    .Where(v => v.TargetType == type && hopIds.Contains(v.TargetId) && v.SourceType == nameof(Person))
+                    .Select(v => v.SourceId).ToListAsync(cancellationToken);
+                foreach (var personId in incoming)
+                {
+                    Add(personId, "gemeinsame Verknüpfung");
+                }
             }
         }
 
@@ -187,28 +221,48 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         {
             // candidate names, also dropping the first name symmetrically;
             // a filed-away record is not offered as a new link
-            var otherNames = await db.People.OnlyActive().Where(p => p.Id != entityId)
-                .Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken);
-            foreach (var p in otherNames)
+            var seenAliases = new HashSet<string>();
+            var otherNames = new Dictionary<string, string>();
+            var otherAliases = new List<(string PersonId, string AliasName)>();
+            foreach (var token in tokenReason.Keys)
             {
-                foreach (var word in Words(p.Name).Skip(1))
+                var pattern = SubsequencePattern(token, literalNonAscii);
+                var names = await db.People.OnlyActive()
+                    .Where(p => p.Id != entityId && EF.Functions.Like(p.Name, pattern, "\\"))
+                    .Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken);
+                foreach (var p in names)
+                {
+                    otherNames[p.Id] = p.Name;
+                }
+                var aliases = await db.PersonAliases
+                    .Where(a => a.PersonId != entityId && EF.Functions.Like(a.AliasName, pattern, "\\"))
+                    .Select(a => new { a.Id, a.PersonId, a.AliasName }).ToListAsync(cancellationToken);
+                foreach (var a in aliases)
+                {
+                    if (seenAliases.Add(a.Id))
+                    {
+                        otherAliases.Add((a.PersonId, a.AliasName));
+                    }
+                }
+            }
+            foreach (var (id, name) in otherNames)
+            {
+                foreach (var word in Words(name).Skip(1))
                 {
                     if (tokenReason.TryGetValue(NormToken(word), out var reason))
                     {
-                        Add(p.Id, reason);
+                        Add(id, reason);
                     }
                 }
             }
             // candidate aliases (all words; an alias has no first name)
-            var otherAliases = await db.PersonAliases.Where(a => a.PersonId != entityId)
-                .Select(a => new { a.PersonId, a.AliasName }).ToListAsync(cancellationToken);
-            foreach (var a in otherAliases)
+            foreach (var (personId, aliasName) in otherAliases)
             {
-                foreach (var word in Words(a.AliasName))
+                foreach (var word in Words(aliasName))
                 {
                     if (tokenReason.TryGetValue(NormToken(word), out var reason))
                     {
-                        Add(a.PersonId, reason);
+                        Add(personId, reason);
                     }
                 }
             }
@@ -258,6 +312,22 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
     /// <summary>Reduces a phone number to its digits.</summary>
     private static string Normalize(string? number)
         => string.IsNullOrEmpty(number) ? string.Empty : new string(number.Where(char.IsDigit).ToArray());
+
+    /// <summary>Builds a LIKE pattern for the characters in order; rare fold pairs are missed.</summary>
+    public static string SubsequencePattern(string normalized, bool literalNonAscii = false)
+    {
+        var pattern = new StringBuilder("%");
+        foreach (var c in normalized)
+        {
+            pattern.Append(c switch
+            {
+                '%' or '_' or '\\' => "\\" + c,
+                > '\u007f' when !literalNonAscii => "_",
+                _ => c.ToString(),
+            }).Append('%');
+        }
+        return pattern.ToString();
+    }
 
     /// <summary>Splits a name/alias into words at whitespace and common punctuation.</summary>
     private static List<string> Words(string? text)

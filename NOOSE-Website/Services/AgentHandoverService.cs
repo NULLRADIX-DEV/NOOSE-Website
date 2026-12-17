@@ -15,6 +15,8 @@ using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Infrastructure.Financing;
+using NOOSE_Website.Infrastructure.Food;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Personnel;
 
@@ -41,7 +43,9 @@ public interface IAgentHandoverService
 public sealed class AgentHandoverService(
     IDbContextFactory<AppDbContext> dbFactory,
     INotificationService notifications,
-    IRouteAccessService routeAccess) : IAgentHandoverService
+    IRouteAccessService routeAccess,
+    FinancingBroadcaster? financingBroadcaster = null,
+    FoodBroadcaster? foodBroadcaster = null) : IAgentHandoverService
 {
     /// <summary>Decision note on an approved request the departure rejects.</summary>
     public const string DepartureNote = "Antragsteller ausgeschieden";
@@ -107,6 +111,17 @@ public sealed class AgentHandoverService(
         }
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        // nav counts follow
+        var closing = choices.Where(c => listed.Contains((c.Kind, c.Id))).Select(c => c.Kind).ToList();
+        if (closing.Contains(HandoverKind.FinancingRequest))
+        {
+            financingBroadcaster?.Report();
+        }
+        if (closing.Contains(HandoverKind.FoodRequest))
+        {
+            foodBroadcaster?.Report();
+        }
 
         foreach (var (successorId, kinds) in taken.Where(t => t.Key != actor.GetAgentId()))
         {

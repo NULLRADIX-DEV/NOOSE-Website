@@ -55,7 +55,7 @@ public sealed class PersonGroupServiceTests
             person ?? Substitute.For<IPersonService>(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            photo ?? PhotoStorage());
+            photo ?? PhotoStorage(), Substitute.For<IRecencyService>());
     }
 
     private static PersonGroup Group(string id, string name = "Die Bande", Action<PersonGroup>? configure = null)

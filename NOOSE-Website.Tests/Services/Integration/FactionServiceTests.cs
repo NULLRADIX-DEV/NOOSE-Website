@@ -63,7 +63,8 @@ public sealed class FactionServiceTests
             photo ?? PhotoStorage(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            Substitute.For<IPublicFactionProfileService>());
+            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
+            Substitute.For<IDrugRouteService>());
 
     // ==================== GetListAsync ====================
 

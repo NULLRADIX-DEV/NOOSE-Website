@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
@@ -32,7 +33,7 @@ public sealed class OperationServiceTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
               .Returns("FIB-OP-2026-0001");
         var suggestion = Substitute.For<IProfileSuggestionService>();
-        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>());
+        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
         return (svc, suggestion);
     }
 
@@ -531,7 +532,7 @@ public sealed class OperationServiceTests
         using var ctx = new SqliteTestContext();
         var notifications = Substitute.For<INotificationService>();
         var svc = new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), notifications);
+            Substitute.For<IProfileSuggestionService>(), notifications, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
         SeedOp(ctx, Op("op1", configure: o => o.Remarks = "alt"));
 
         await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "neu @{Agent:a1}"), null, Leader());

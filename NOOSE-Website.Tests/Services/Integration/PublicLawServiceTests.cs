@@ -52,8 +52,9 @@ public sealed class PublicLawServiceTests
         var factory = new TestDbContextFactory(options);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var modules = new PublicModuleService(factory, cache);
-        var service = new PublicLawService(factory, modules, cache);
-        return new Host(service, new LawService(factory, service), cache);
+        var rare = NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh();
+        var service = new PublicLawService(factory, modules, cache, rare);
+        return new Host(service, new LawService(factory, service, rare), cache);
     }
 
     private static async Task<SqliteTestContext> SeededAsync(bool lawOn = true)
@@ -103,6 +104,18 @@ public sealed class PublicLawServiceTests
         Assert.Equal("§ 1", entry.Paragraph);
         Assert.Equal("Landfriedensbruch", entry.Title);
         Assert.Equal("bis 5 Jahre", entry.Sentence);
+    }
+
+    [Fact]
+    public async Task ReleasingAParagraph_RetiresTheInternalBookCache()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        Assert.False((await host.Laws.GetBookAsync("StGB"))!.Paragraphs.Single(l => l.Id == "s1").IsPublic);
+
+        await host.Service.SetPublicAsync("s1", true, Leader());
+
+        Assert.True((await host.Laws.GetBookAsync("StGB"))!.Paragraphs.Single(l => l.Id == "s1").IsPublic);
     }
 
     [Fact]

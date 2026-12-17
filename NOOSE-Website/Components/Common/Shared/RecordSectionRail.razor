@@ -1,4 +1,5 @@
 @* Vertical, grouped section rail for record detail pages; keeps the active section in the ?tab= query. *@
+@using NOOSE_Website.Navigation
 @implements IDisposable
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -27,7 +28,7 @@ else
             @* the button keeps the click to itself, so it has to open the menu; the activator never sees the click *@
             <MudButton FullWidth="true" Variant="Variant.Text" Class="record-rail-leiste-knopf" OnClick="@context.ToggleAsync"
                        StartIcon="@Active?.Icon" EndIcon="@Icons.Material.Filled.UnfoldMore">
-                <span class="record-rail-leiste-titel">@Active?.Label</span>
+                <span class="record-rail-leiste-titel@(_switch.Switched ? " noose-einblenden" : "")" @key="Active?.Slug">@Active?.Label</span>
             </MudButton>
         </ActivatorContent>
         <ChildContent>
@@ -45,7 +46,7 @@ else
                         @entry.Label
                         @if (entry.Badge is > 0)
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2 my-0">@entry.Badge</MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2 my-0" data-fluid-zahl="true">@entry.Badge</MudChip>
                         }
                     </MudMenuItem>
                 }
@@ -57,7 +58,7 @@ else
 <MudPaper Elevation="2" id="@_shellId" Class="@((Hidden ? "d-none record-rail-shell" : "d-flex flex-column flex-md-row record-rail-shell") + ShellClass)">
     <nav class="record-rail noose-schmal-aus" aria-label="Abschnitte">
         @* sticky list *@
-        <div class="record-rail-liste">
+        <div class="record-rail-liste noose-gleiter-host" id="@_listeId">
             @foreach (var group in Grouped())
             {
                 @if (!string.IsNullOrWhiteSpace(group.Key))
@@ -76,15 +77,16 @@ else
                         @if (entry.Badge is > 0)
                         {
                             @* badge got clipped *@
-                            <span class="record-rail-badge" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
+                            <span class="record-rail-badge" data-fluid-zahl="true" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
                         }
                     </MudButton>
                 }
             }
+            <span class="noose-gleiter" aria-hidden="true"></span>
         </div>
     </nav>
     @* fresh per section *@
-    <div class="flex-grow-1 record-rail-content" @key="Active?.Slug">
+    <div class="flex-grow-1 record-rail-content@(_switch.Switched ? " noose-einblenden" + (_switch.Backwards ? " noose-zurueck" : "") : "")" @key="Active?.Slug">
         @Active?.ChildContent
     </div>
 </MudPaper>
@@ -112,14 +114,26 @@ else
     private readonly List<RecordSection> _sections = [];
     private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
+    private readonly string _listeId = $"abschnitte-liste-{Guid.NewGuid():N}";
     private string? _activeSlug;
     private bool _redraw;
     private bool _fitted;
+    private bool _gleiter;
+    private readonly RailSwitchState _switch = new();
 
     private RecordSection? Active
         => _sections.FirstOrDefault(s => s.Slug == _activeSlug) ?? _sections.FirstOrDefault();
 
     private bool IsActive(RecordSection section) => ReferenceEquals(section, Active);
+
+    private int IndexOfActive() => Active is { } active ? _sections.IndexOf(active) : -1;
+
+    private void SetActive(string? slug)
+    {
+        _switch.Observe(Active?.Slug, IndexOfActive());
+        _activeSlug = slug;
+        _switch.Observe(Active?.Slug, IndexOfActive());
+    }
 
     protected override void OnInitialized()
     {
@@ -132,7 +146,7 @@ else
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         => _ = InvokeAsync(() =>
         {
-            _activeSlug = QueryState.Read(Nav, "tab");
+            SetActive(QueryState.Read(Nav, "tab"));
             StateHasChanged();
         });
 
@@ -175,6 +189,19 @@ else
             catch (JSDisconnectedException) { /* ignore */ }
             catch (JSException) { /* best effort */ }
         }
+        if (HideRailWhenSingle && _sections.Count <= 1)
+        {
+            _gleiter = false;
+        }
+        else if (!_gleiter)
+        {
+            try
+            {
+                _gleiter = await JS.InvokeAsync<bool>("nooseGleiter.attach", _listeId, "rail");
+            }
+            catch (JSDisconnectedException) { /* ignore */ }
+            catch (JSException) { /* best effort */ }
+        }
     }
 
     // declaration order decides both group order and the order within a group
@@ -184,13 +211,13 @@ else
     /// <summary>Opens a section on behalf of the page, e.g. a search hit's jump; the page writes the address.</summary>
     public void Show(string slug)
     {
-        _activeSlug = slug;
+        SetActive(slug);
         StateHasChanged();
     }
 
     private async Task ActivateAsync(string slug)
     {
-        _activeSlug = slug;
+        SetActive(slug);
         await QueryState.WriteAsync(JS, Nav, ("tab", slug));
         try
         {

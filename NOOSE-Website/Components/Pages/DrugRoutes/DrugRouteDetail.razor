@@ -1,16 +1,23 @@
 @page "/drogenrouten/{Id}"
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Models.Records
 @inject IDrugRouteService RouteService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
+@inject ITimelineService TimelineService
+@inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@implements IDisposable
 
 <PageTitle>@(_route?.Designation ?? "Drogenroute") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_route is null)
 {
@@ -43,68 +50,45 @@ else
         </MudAlert>
     }
 
-        <DrugRouteCard Route="_route" StationCount="@(_isPartner ? null : _stationCount)" PersonCount="@(_isPartner ? null : _personCount)"
+        <DrugRouteCard Route="_route" StationCount="@(_isPartner ? null : _stationCount)" PersonCount="@(_isPartner ? null : _personCount)" CountsLoading="@(!_isPartner)"
                        TitleImagePhotoId="@RecordAvatar.ProfileId(_route.Photos)"
                        User="_user" Changed="NewLoadAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/drogenrouten/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
-                <DossierExportButton EntityType="@nameof(DrugRoute)" EntityId="@Id" />
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/drogenrouten/{Id}/druck")" Target="_blank" />
+                <DossierExportButton AsDrop="true" EntityType="@nameof(DrugRoute)" EntityId="@Id" />
                 @if (!_isPartner)
                 {
-                    <FollowButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                    <JobCreateButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-                    <ChannelShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_route)" />
+                    <FollowButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Followed="_headFollowed"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_route)" Preloaded="_header" AsDrop="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
+                    }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
                 </AuthorizeView>
-            </div>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_route.IsArchived)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.LeadershipWrite">
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
+                </AuthorizeView>
+            </ActionDrops>
             <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
                 <MudButton Href="@($"/drogenrouten/{_route.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
             </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_route.IsArchived)
-                    {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.LeadershipWrite">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-                </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/drogenrouten/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                <DossierExportButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" />
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_route)" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    <MudDivider Class="my-1" />
-                    @if (!_route.IsArchived)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.LeadershipWrite">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
             </Actions>
         </DrugRouteCard>
 
@@ -118,7 +102,7 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("uebersicht"))
@@ -140,30 +124,37 @@ else
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_route.FactionId is null ? "unbekannt" : "nicht einsehbar")</MudText>
                     }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_route.Description))
+                @if (!_bodyLoaded)
                 {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Description" /></MudText>
-                    </div>
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="6rem" />
                 }
-                @if (!string.IsNullOrWhiteSpace(_route.Findings))
+                else
                 {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Erkenntnisse</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Findings" /></MudText>
-                    </div>
-                }
-                @if (!string.IsNullOrWhiteSpace(_route.Remarks))
-                {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_route.Remarks" /></MudText>
-                    </div>
-                }
-                @if (string.IsNullOrWhiteSpace(_route.Description) && string.IsNullOrWhiteSpace(_route.Findings) && string.IsNullOrWhiteSpace(_route.Remarks))
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung und keine Erkenntnisse erfasst.</MudText>
+                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Description" /></MudText>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.Findings))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Erkenntnisse</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Findings" /></MudText>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.Remarks))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Remarks" /></MudText>
+                        </div>
+                    }
+                    @if (string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Findings) && string.IsNullOrWhiteSpace(_body.Remarks))
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung und keine Erkenntnisse erfasst.</MudText>
+                    }
                 }
             </MudStack>
         </RecordSection>
@@ -222,17 +213,41 @@ else
 
     private bool _load = true;
 
-    private RenderFragment Tags => @<TagChips EntityType="@nameof(DrugRoute)" EntityId="@_route!.Id" User="_user" />;
+    private RenderFragment Tags => __builder =>
+    {
+        if (_header is not null)
+        {
+            <TagChips EntityType="@nameof(DrugRoute)" EntityId="@_route!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
+        }
+    };
+
     private bool _isPartner;
+    // slot reserved early
+    private bool _hasChannels;
     private DrugRoute? _route;
-    private int _stationCount;
-    private int _personCount;
+    private DrugRouteBody _body = EmptyBody;
+    private bool _bodyLoaded;
+    // null until loaded
+    private int? _stationCount;
+    private int? _personCount;
     private List<ClassificationHistory> _classificationHistory = new();
+    private RecordHeaderState? _header;
     private ClaimsPrincipal _user = default!;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
+    // head-loaded, no pop-in
+    private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
+
+    private static readonly DrugRouteBody EmptyBody = new(null, null, null);
 
     // section slugs
     private static readonly string[] _tabs =
@@ -246,6 +261,8 @@ else
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(TabOn).ToList();
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
@@ -255,50 +272,159 @@ else
     // reused across ids
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
         _route = null;
+        _header = null;
+        _body = EmptyBody;
+        _bodyLoaded = false;
+        _stationCount = null;
+        _personCount = null;
+        _classificationHistory = new();
+        _hasChannels = false;
+        _headFollowed = false;
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
-        if (_route is not null)
-        {
-            _since = await AccessLog.PreviousVisitAsync(nameof(DrugRoute), _route.Id);
-            await AccessLog.LogViewAsync(nameof(DrugRoute), _route.Id);
-        }
     }
 
     private async Task LoadAsync()
     {
-        // no _load, rail keeps its section
+        var run = _run = _phases.Begin();
+        var id = Id;
         var scope = ViewerScope.From(_user);
-        _route = await RouteService.GetDetailAsync(Id, scope);
-        if (_route is not null)
+        var opened = OpenService.OpenAsync(nameof(DrugRoute), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(DrugRoute), id), scope,
+            c2 => RouteService.GetHeadAsync(id, scope, c2), c), run);
+        var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(nameof(DrugRoute), id, _user, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        try
         {
-            _classificationHistory = await RouteService.GetClassificationHistoryAsync(_route.Id, scope);
-            // no child counts
-            if (!_isPartner)
-            {
-                _stationCount = (await RouteService.GetStationsAsync(_route.Id, ViewerScope.From(_user))).Count;
-                _personCount = (await RouteService.GetPeopleAsync(_route.Id, scope)).Count;
-            }
+            await Task.WhenAll(opened, tabs, followed, channels);
         }
-        _visibleTabs = _isPartner && _route is not null
-            ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(DrugRoute), _route.Id)
-            : null;
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        using var proven = result.Proof?.Enter();
+        _route = result.Head;
+        _hasChannels = await channels;
+        _headFollowed = await followed;
+        _since = result.PreviousVisit;
+        _visibleTabs = _route is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_route is not null && TabOn("historie"))
+        {
+            // bar loads early
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(DrugRoute), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         _load = false;
+        if (_route is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, Parts(id, scope));
     }
 
+    // rail stays mounted
     private async Task NewLoadAsync()
     {
-        await LoadAsync();
+        if (_route is null)
+        {
+            return;
+        }
+        var run = _run = _phases.Begin();
+        var id = _route.Id;
+        var scope = ViewerScope.From(_user);
+        var head = RouteService.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        try
+        {
+            await Task.WhenAll(head, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        _route = fresh;
+        _visibleTabs = fresh is null ? null : await tabs;
+        RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        await _phases.RunAsync(run, Parts(id, scope));
     }
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(DrugRoute), id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope)
+    {
+        var parts = new List<RecordPart>
+        {
+            RecordPart.Of(c => RouteService.GetBodyAsync(id, scope, c), ApplyBody),
+        };
+        // no partner block
+        if (!_isPartner) parts.Add(HeaderPart(id).Keyed("header"));
+        // known from head
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => RouteService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
+        // no child counts
+        if (!_isPartner)
+        {
+            parts.Add(RecordPart.Of(c => RouteService.GetStationsAsync(id, scope, c), stations => _stationCount = stations.Count));
+            parts.Add(RecordPart.Of(c => RouteService.GetPeopleAsync(id, scope, c), people => _personCount = people.Count));
+        }
+        return [.. parts];
+    }
+
+    private void ApplyBody(DrugRouteBody? body)
+    {
+        _body = body ?? EmptyBody;
+        _bodyLoaded = true;
+    }
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(nameof(DrugRoute), id, _user, c), header => _header = header);
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_route is { } record)
+        {
+            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
+        }
+    }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

@@ -52,7 +52,7 @@ services:
     tmpfs:
       - /tmp
     pids_limit: 256
-    cpus: 2
+    cpus: 4
     mem_limit: 1536m
     memswap_limit: 1536m
     restart: unless-stopped

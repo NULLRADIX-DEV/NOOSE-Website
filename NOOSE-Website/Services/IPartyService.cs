@@ -3,7 +3,10 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Models.Parties;
+using NOOSE_Website.Models.Records;
 
 namespace NOOSE_Website.Services;
 
@@ -12,7 +15,20 @@ public interface IPartyService
 {
     Task<List<Party>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the party list, filtered and sorted in the database.</summary>
+    Task<ListPage<PartyListRow>> GetPageAsync(PartyListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered party list in page order.</summary>
+    Task<IReadOnlyList<PartyListRow>> GetExportAsync(PartyListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<Party?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Light party head without long text; null if hidden.</summary>
+    Task<Party?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Targets, description and remarks of the party; null if not visible.</summary>
+    Task<PartyBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Party>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Party>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
 
@@ -43,6 +59,9 @@ public interface IPartyService
 
     /// <summary>Assignments marked as investigation lead (incl. agent data).</summary>
     Task<List<PartyAgent>> GetInvestigationLeadAsync(string partyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Investigation leads of a party the viewer may see; empty otherwise.</summary>
+    Task<List<PartyAgent>> GetInvestigationLeadAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Assign agent. Leadership or record investigation lead; as-lead flag only by leadership.</summary>
     Task AgentAllocateAsync(string partyId, string agentId, bool asInvestigationLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

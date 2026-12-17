@@ -7,7 +7,7 @@
 @if (AssignedRenderMode is not null)
 {
     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Default" AriaLabel="Weitere Aktionen"
-             Class="@($"{VisibleClass} noose-kopfmenue-knopf")" Dense="true"
+             Class="@($"{VisibleClass} noose-kopfmenue-knopf")" PopoverClass="noose-kopfmenue-popover" Dense="true"
              AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
         @ChildContent
     </MudMenu>

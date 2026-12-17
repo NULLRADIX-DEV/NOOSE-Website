@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Regulation;
@@ -269,7 +270,7 @@ public sealed class RegulationLinkTests
             await seed.SaveChangesAsync();
         }
 
-        var mentions = new MentionService(ctx.Factory, Substitute.For<ISearchService>());
+        var mentions = new MentionService(ctx.Factory, Substitute.For<ISearchService>(), DbFanOutGate.Unbounded);
         var text = $"Siehe {MentionParser.Token(nameof(RegulationParagraph), id)}.";
 
         foreach (var (isLeadership, meId) in new[] { (false, "trainee"), (true, "chief") })

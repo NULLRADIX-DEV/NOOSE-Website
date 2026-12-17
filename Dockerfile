@@ -13,12 +13,13 @@ COPY NOOSE-Website/ NOOSE-Website/
 # Die Nummer landet unter Einstellungen -> Status und stempelt den neuesten Changelog-Eintrag.
 ARG BUILD_NUMBER=
 RUN if [ -n "$BUILD_NUMBER" ]; then echo $((BUILD_NUMBER - 1)) > NOOSE-Website/BuildNumber.txt; fi \
- && dotnet publish NOOSE-Website/NOOSE-Website.csproj -c Release -o /app --nologo \
+ && dotnet publish NOOSE-Website/NOOSE-Website.csproj -c Release -o /app --nologo -r linux-x64 --self-contained false -p:PublishReadyToRun=true -p:UseAppHost=false \
  && if [ -n "$BUILD_NUMBER" ]; then grep -aq "1\.0\.$BUILD_NUMBER" /app/NOOSE-Website.dll || { echo "Version 1.0.$BUILD_NUMBER fehlt in der DLL"; exit 1; }; fi
 
 # Pflicht-Assets im Artefakt pruefen: Blazor-Skript und die selbst gehosteten Quill-/Tabellen-Assets
 # (sonst fehlt im Editor der Tabellen-Button bzw. die Lese-Ansicht bricht).
 RUN test -f /app/wwwroot/_framework/blazor.web.js || { echo "Publish-Output unvollstaendig: wwwroot/_framework/blazor.web.js fehlt"; exit 1; } \
+ && test -f /app/libSkiaSharp.so || { echo "Publish-Output unvollstaendig: libSkiaSharp.so fehlt"; exit 1; } \
  && for f in quill.min.js quill.snow.css table-module.js table-module.css quill-global.mjs; do \
         test -f "/app/wwwroot/lib/quill/$f" || { echo "Publish-Output unvollstaendig: wwwroot/lib/quill/$f fehlt"; exit 1; }; \
     done

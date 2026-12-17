@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
@@ -9,7 +10,7 @@ using NOOSE_Website.Services.Public;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="ILawService" />
-public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawService publicLaws) : ILawService
+public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawService publicLaws, RareData rare) : ILawService
 {
     private const int MaxAbbreviationLength = 128;
     private const int MaxNameLength = 256;
@@ -80,7 +81,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         await db.SaveChangesAsync(cancellationToken);
         // after every write, not only after an obviously released one: a corrected or deleted paragraph would
         // otherwise stand outside for a whole cache window, and "this one cannot be public" is a fact about today
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
         return law;
     }
 
@@ -110,7 +111,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
             law.SortOrder = await NextSortOrderAsync(db, book, cancellationToken);
         }
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -126,7 +127,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         // soft-delete (interceptor rewrites Remove)
         db.Laws.Remove(law);
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     public async Task<List<Law>> GetTrashAsync(CancellationToken cancellationToken = default)
@@ -173,10 +174,21 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         law.DeletedById = null;
         law.IsPublic = false;
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     public async Task<List<LawBookSummary>> GetBooksAsync(CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null)
+    {
+        if (partnerAgency is not null)
+        {
+            return await LoadBooksAsync(partnerAgency, partnerAgentId, cancellationToken);
+        }
+        var books = await rare.GetAsync(RareData.Areas.LawBooks, "books",
+            ct => LoadBooksAsync(null, null, ct), cancellationToken);
+        return [.. books];
+    }
+
+    private async Task<List<LawBookSummary>> LoadBooksAsync(PartnerAgency? partnerAgency, string? partnerAgentId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var counts = await Visible(db, partnerAgency, partnerAgentId)
@@ -217,6 +229,19 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
             return null;
         }
 
+        if (partnerAgency is not null)
+        {
+            return await LoadBookAsync(key, partnerAgency, partnerAgentId, cancellationToken);
+        }
+        // canonical key only
+        var content = await rare.GetAsync(RareData.Areas.LawBooks, $"book:{key}",
+            ct => LoadBookAsync(key, null, null, ct),
+            c => c.Book.Abbreviation.Trim().ToLower() == key, cancellationToken);
+        return content is null ? null : content with { Paragraphs = [.. content.Paragraphs.Select(Copy)] };
+    }
+
+    private async Task<LawBookContent?> LoadBookAsync(string key, PartnerAgency? partnerAgency, string? partnerAgentId, CancellationToken cancellationToken)
+    {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var book = await db.LawBooks.AsNoTracking()
             .FirstOrDefaultAsync(b => b.Abbreviation.ToLower() == key, cancellationToken);
@@ -236,6 +261,33 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         return new LawBookContent(summary, paragraphs);
     }
 
+    private static Law Copy(Law l) => new()
+    {
+        Id = l.Id,
+        LawBook = l.LawBook,
+        Paragraph = l.Paragraph,
+        Title = l.Title,
+        Section = l.Section,
+        SortOrder = l.SortOrder,
+        Text = l.Text,
+        Sentence = l.Sentence,
+        IsPublic = l.IsPublic,
+        CreatedAt = l.CreatedAt,
+        CreatedById = l.CreatedById,
+        ModifiedAt = l.ModifiedAt,
+        ModifiedById = l.ModifiedById,
+        IsDeleted = l.IsDeleted,
+        DeletedAt = l.DeletedAt,
+        DeletedById = l.DeletedById,
+    };
+
+    // post-save only
+    private Task AfterWriteAsync()
+    {
+        rare.Retire(RareData.Areas.LawBooks);
+        return publicLaws.InvalidatePublicViewAsync();
+    }
+
     public async Task<LawBook> CreateBookAsync(LawBookInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         RequireLawWrite(actor);
@@ -252,7 +304,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         };
         db.LawBooks.Add(book);
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
         return book;
     }
 
@@ -287,7 +339,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
             book.SortOrder = input.SortOrder;
         }
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     public async Task DeleteBookAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -307,7 +359,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
 
         db.LawBooks.Remove(book);
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     public async Task<List<LawBook>> GetBookTrashAsync(CancellationToken cancellationToken = default)
@@ -335,7 +387,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         book.DeletedAt = null;
         book.DeletedById = null;
         await db.SaveChangesAsync(cancellationToken);
-        await publicLaws.InvalidatePublicViewAsync();
+        await AfterWriteAsync();
     }
 
     // write check ahead of the rank: the read-only supervision carries Director and would otherwise reach the save

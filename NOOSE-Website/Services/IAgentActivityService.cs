@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Activities;
 using NOOSE_Website.Models.Activities;
+using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -9,6 +11,15 @@ public interface IAgentActivityService
 {
     /// <summary>All activities (newest first) with owner name and visible org links.</summary>
     Task<List<AgentActivityListItem>> GetListAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the activity list, filtered and sorted in the database.</summary>
+    Task<ListPage<ActivityListRow>> GetPageAsync(ActivityListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered activity list in page order.</summary>
+    Task<IReadOnlyList<ActivityListRow>> GetExportAsync(ActivityListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Activity authors by codename, for the filter.</summary>
+    Task<List<(string Id, string Name)>> GetOwnersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>A single activity with resolved owner name and visible org links, or null if missing.</summary>
     Task<AgentActivityDetailView?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);

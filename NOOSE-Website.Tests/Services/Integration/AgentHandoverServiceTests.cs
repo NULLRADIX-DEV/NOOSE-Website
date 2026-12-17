@@ -320,6 +320,24 @@ public sealed class AgentHandoverServiceTests
     }
 
     [Fact]
+    public async Task TheDepartureReportsTheClosedRequestsToTheNavCounts()
+    {
+        using var ctx = await SeededAsync();
+        var financing = new NOOSE_Website.Infrastructure.Financing.FinancingBroadcaster();
+        var food = new NOOSE_Website.Infrastructure.Food.FoodBroadcaster();
+        int financed = 0, fed = 0;
+        financing.Modified += () => financed++;
+        food.Modified += () => fed++;
+        var svc = new AgentHandoverService(ctx.Factory, Substitute.For<INotificationService>(),
+            RouteAccessTestHost.Create(), financing, food);
+
+        await svc.ApplyAsync(Gone, AllTo("succ"), Leader());
+
+        Assert.Equal(1, financed);
+        Assert.Equal(1, fed);
+    }
+
+    [Fact]
     public async Task TheDepartureClosesFoodRequestsAndFreesTheLimit()
     {
         using var ctx = await SeededAsync();

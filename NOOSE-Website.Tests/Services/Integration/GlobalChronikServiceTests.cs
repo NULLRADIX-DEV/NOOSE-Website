@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
@@ -48,7 +49,7 @@ public sealed class GlobalChronikServiceTests
             });
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var result = await svc.GetEventsAsync(Window(), Leader());
 
@@ -67,7 +68,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "s1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Single((await svc.GetEventsAsync(Window(), Leader())).Events);
         Assert.Empty((await svc.GetEventsAsync(Window(), Junior())).Events);
@@ -87,7 +88,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "d1", AuditAction.Deleted);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var events = (await svc.GetEventsAsync(Window(), Leader())).Events;
         var e = Assert.Single(events);
@@ -105,7 +106,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Empty((await svc.GetEventsAsync(Window(), Partner())).Events);
     }
@@ -122,7 +123,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(NOOSE_Website.Data.Entities.Factions.Faction), "f1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var events = (await svc.GetEventsAsync(Window(type: nameof(NOOSE_Website.Data.Entities.Factions.Faction)), Leader())).Events;
         var e = Assert.Single(events);
@@ -140,7 +141,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created, agent: "a1");
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var options = await svc.GetFilterOptionsAsync(Leader());
 
@@ -160,7 +161,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created, agent: "a1");
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var options = await svc.GetFilterOptionsAsync(Leader());
 
@@ -185,7 +186,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created, agent: "a1");
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var options = await svc.GetFilterOptionsAsync(Leader());
 
@@ -204,7 +205,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created, agent: "a1");
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var options = await svc.GetFilterOptionsAsync(Leader());
 
@@ -227,7 +228,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(PersonDoc), "d1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var events = (await svc.GetEventsAsync(Window(), Leader())).Events;
 
@@ -252,7 +253,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Single((await svc.GetEventsAsync(Window(), Leader())).Events);
         Assert.Empty((await svc.GetEventsAsync(Window(), Junior())).Events);
@@ -273,7 +274,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var tru = ClaimsPrincipalBuilder.Agent("tru").WithRank(Rank.SpecialAgent).AsTru().Build();
 
@@ -295,7 +296,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Comment), "k2", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var events = (await svc.GetEventsAsync(Window(type: nameof(Faction)), Leader())).Events;
 
@@ -315,7 +316,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(FactionMember), "m1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var e = Assert.Single((await svc.GetEventsAsync(Window(), Leader())).Events);
 
@@ -336,7 +337,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(FactionMember), "m1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var e = Assert.Single((await svc.GetEventsAsync(Window(), Junior())).Events);
 
@@ -356,7 +357,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Link), "v1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Empty((await svc.GetEventsAsync(Window(), Leader())).Events);
     }
@@ -374,7 +375,7 @@ public sealed class GlobalChronikServiceTests
                 changesJson: """{"Name":["Max","Maximilian"],"GeaendertAm":["2026-01-01","2026-08-01"]}""");
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var e = Assert.Single((await svc.GetEventsAsync(Window(), Leader())).Events);
 
@@ -398,7 +399,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Modified, at: Now.AddDays(-2));
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
         var query = Window() with { MinEvents = 1 };
 
         var first = await svc.GetEventsAsync(query, Leader());
@@ -428,7 +429,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var result = await svc.GetEventsAsync(Window(), Leader());
 
@@ -453,7 +454,7 @@ public sealed class GlobalChronikServiceTests
             Score(db, "f2", 44, Now.AddDays(-1));   // +4 → no jump
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var events = (await svc.GetEventsAsync(Window(), Leader())).Events;
 
@@ -479,7 +480,7 @@ public sealed class GlobalChronikServiceTests
             Score(db, "f1", 70, Now.AddDays(-10));
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var query = Window() with { Categories = new[] { TimelineCategory.ThreatScore } };
         var e = Assert.Single((await svc.GetEventsAsync(query, Leader())).Events);
@@ -499,7 +500,7 @@ public sealed class GlobalChronikServiceTests
             Score(db, "f1", 61, Now.AddDays(-1));
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Empty((await svc.GetEventsAsync(Window(agent: "a1"), Leader())).Events);
     }
@@ -518,7 +519,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var query = Window() with { Categories = new[] { TimelineCategory.Comment } };
         var e = Assert.Single((await svc.GetEventsAsync(query, Leader())).Events);
@@ -539,7 +540,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var byName = (await svc.GetEventsAsync(Window() with { Text = "max" }, Leader())).Events;
         Assert.Equal("Max", Assert.Single(byName).Name);
@@ -562,7 +563,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Modified, at: Now.AddDays(-2));
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var density = await svc.GetDensityAsync(Window(), Leader());
 
@@ -586,7 +587,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Modified, at: Now);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var density = await svc.GetDensityAsync(Window(), Leader());
 
@@ -612,7 +613,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created, at: Now);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var density = await svc.GetDensityAsync(Window(), Leader());
         var bucket = Assert.Single(density.Buckets.Where(b => b.Total > 0));
@@ -634,7 +635,7 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "s1", AuditAction.Modified, at: Now);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         // the band used to count raw audit rows, so a bar could exceed the feed below it
         Assert.Equal(1, (await svc.GetDensityAsync(Window(), Leader())).Total);
@@ -656,7 +657,7 @@ public sealed class GlobalChronikServiceTests
             });
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Equal(2, (await svc.GetDensityAsync(Window(), Leader())).Total);
 
@@ -672,7 +673,7 @@ public sealed class GlobalChronikServiceTests
     public async Task GetDensityAsync_DerivesTheBucketUnitFromTheWindow(int days, ChronikBucketUnit expected)
     {
         using var ctx = new SqliteTestContext();
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         var density = await svc.GetDensityAsync(new ChronikQuery(Now.AddDays(-days), Now), Leader());
 
@@ -683,7 +684,7 @@ public sealed class GlobalChronikServiceTests
     public async Task GetDensityAsync_SurvivesAReversedWindow()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         // ?von=/?bis= are not order-checked, so the service must not divide by a negative day count
         var density = await svc.GetDensityAsync(new ChronikQuery(Now, Now.AddDays(-10)), Leader());
@@ -702,9 +703,191 @@ public sealed class GlobalChronikServiceTests
             Audit(db, nameof(Person), "p1", AuditAction.Created);
             db.SaveChanges();
         }
-        var svc = new GlobalChronikService(ctx.Factory);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
 
         Assert.Empty((await svc.GetDensityAsync(Window(), Partner())).Buckets);
+    }
+
+    private static ClaimsPrincipal Supervisor() => ClaimsPrincipalBuilder.Agent("sup").AsTeamLead().Build();
+
+    private static DateTime Ago(int minutes) => DateTime.UtcNow.AddMinutes(-minutes);
+
+    private static string Key(ChronikEvent e) => $"{e.EntityType}|{e.EntityId}|{e.Category}|{e.Timestamp:O}|{e.Title}";
+
+    private static ChronikQuery PagedQuery(int count)
+        => new(DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddMinutes(1), MinEvents: count);
+
+    private static void SeedMixed(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        for (var i = 0; i < 100; i++)
+        {
+            var secret = i % 3 == 0;
+            db.People.Add(Seed.Person(id: $"p{i}", name: $"Person {i}", configure: p => p.IsClassified = secret));
+            Audit(db, nameof(Person), $"p{i}", AuditAction.Created, at: Ago(i * 7 + 1));
+        }
+        for (var k = 0; k < 10; k++)
+        {
+            db.ClassificationHistory.Add(new ClassificationHistory
+            {
+                EntityType = nameof(Person), EntityId = $"p{k}", Value = Classification.SuspicionCase,
+                Timestamp = Ago(k * 7 + 3), AgentId = "a1", AgentName = "a1",
+            });
+            db.Factions.Add(Seed.Faction(id: $"f{k}", name: $"Fraktion {k}"));
+            Score(db, $"f{k}", 20, Ago(k * 7 + 5 + 6 * 24 * 60));
+            Score(db, $"f{k}", 50, Ago(k * 7 + 5));
+        }
+        db.SaveChanges();
+    }
+
+    public static TheoryData<string> Viewers => new() { "lead", "agent", "supervisor" };
+
+    private static ClaimsPrincipal ViewerFor(string kind) => kind switch
+    {
+        "lead" => Leader(),
+        "agent" => Junior(),
+        _ => Supervisor(),
+    };
+
+    [Theory]
+    [MemberData(nameof(Viewers))]
+    public async Task Recent_equals_events_take_n(string kind)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedMixed(ctx);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+        var viewer = ViewerFor(kind);
+
+        var expected = (await svc.GetEventsAsync(PagedQuery(20), viewer)).Events.Take(20).Select(Key).ToList();
+        var actual = (await svc.GetRecentAsync(20, viewer)).Select(Key).ToList();
+
+        Assert.Equal(20, expected.Count);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [MemberData(nameof(Viewers))]
+    public async Task Recent_hides_invisible_records_and_falls_back(string kind)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                db.People.Add(Seed.Person(id: $"s{i}", name: $"Geheim {i}", configure: p => p.IsClassified = true));
+                Audit(db, nameof(Person), $"s{i}", AuditAction.Created, at: Ago(i + 1));
+            }
+            for (var d = 3; d < 10; d++)
+            {
+                for (var i = 0; i < 4; i++)
+                {
+                    var id = $"v{d}-{i}";
+                    db.People.Add(Seed.Person(id: id, name: $"Offen {id}"));
+                    Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-d).AddHours(12).AddMinutes(i));
+                }
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+        var viewer = ViewerFor(kind);
+
+        var expected = (await svc.GetEventsAsync(PagedQuery(20), viewer)).Events.Take(20).Select(Key).ToList();
+        var actual = (await svc.GetRecentAsync(20, viewer)).Select(Key).ToList();
+
+        Assert.Equal(expected, actual);
+        if (kind == "agent")
+        {
+            Assert.Equal(20, actual.Count);
+            Assert.All(actual, k => Assert.StartsWith("Person|v", k, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Recent_is_empty_for_partners()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedMixed(ctx);
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        Assert.Empty(await svc.GetRecentAsync(20, Partner()));
+    }
+
+    [Fact]
+    public async Task Recent_uses_few_queries()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            for (var d = 1; d <= 7; d++)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    var id = $"p{d}-{i}";
+                    db.People.Add(Seed.Person(id: id, name: $"Person {id}"));
+                    Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-d).AddHours(12).AddMinutes(i));
+                }
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        counter.Reset();
+        var walked = (await svc.GetEventsAsync(PagedQuery(20), Leader())).Events.Take(20).Select(Key).ToList();
+        var dayWalk = counter.Commands;
+        counter.Reset();
+        var recent = (await svc.GetRecentAsync(20, Leader())).Select(Key).ToList();
+        var twoRounds = counter.Commands;
+
+        Assert.Equal(walked, recent);
+        Assert.True(twoRounds * 3 <= dayWalk, $"recent {twoRounds} vs day-walk {dayWalk}");
+    }
+
+    [Fact]
+    public async Task Score_lookback_reaches_ninety_days_before_the_local_day_start()
+    {
+        using var ctx = new SqliteTestContext();
+        var dayStart = new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Local).ToUniversalTime();
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
+            Score(db, "f1", 10, dayStart.AddDays(-90).AddHours(2));
+            Score(db, "f1", 60, dayStart.AddHours(8));
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        var query = new ChronikQuery(dayStart.AddHours(6), dayStart.AddDays(1), Categories: new[] { TimelineCategory.ThreatScore });
+        var e = Assert.Single((await svc.GetEventsAsync(query, Leader())).Events);
+
+        Assert.Contains("10 → 60", e.Title);
+    }
+
+    [Fact]
+    public async Task Recent_with_a_full_window_counts_the_threshold_path()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        const int count = 20;
+        var rows = count * GlobalChronikService.RecentWindowFactor + 20;
+        using (var db = ctx.NewContext())
+        {
+            for (var i = 0; i < rows; i++)
+            {
+                var id = $"w{i}";
+                db.People.Add(Seed.Person(id: id, name: $"Person {id}"));
+                Audit(db, nameof(Person), id, AuditAction.Created, at: DateTime.UtcNow.Date.AddDays(-1 - i / 10).AddHours(12).AddMinutes(i % 10));
+            }
+            db.SaveChanges();
+        }
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+
+        var walked = (await svc.GetEventsAsync(PagedQuery(count), Leader())).Events.Take(count).Select(Key).ToList();
+        counter.Reset();
+        var recent = (await svc.GetRecentAsync(count, Leader())).Select(Key).ToList();
+
+        Assert.Equal(walked, recent);
+        Assert.InRange(counter.Commands, 1, 40);
     }
 
     private static void Score(NOOSE_Website.Data.AppDbContext db, string factionId, int score, DateTime at)

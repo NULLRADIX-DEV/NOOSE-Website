@@ -11,7 +11,7 @@ public interface ITimelineService
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Visible events entered after sinceUtc by anyone but the viewer, newest first.</summary>
+    /// <summary>Visible events by others since sinceUtc, newest first; no details or photos.</summary>
     Task<IReadOnlyList<TimelineEntry>> GetNewSinceAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,
         CancellationToken cancellationToken = default);

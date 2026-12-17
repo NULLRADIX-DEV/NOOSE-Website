@@ -28,7 +28,8 @@ public class AgentManagementService(
     IConfiguration configuration,
     IAgentAvatarStorageService avatars,
     IPublicLeadershipPhotoStorageService leadershipPhotos,
-    IDiscordRoleSyncQueue roleSync) : IAgentManagementService
+    IDiscordRoleSyncQueue roleSync,
+    PartnerReleaseGeneration? partnerRelease = null) : IAgentManagementService
 {
     private static readonly SemaphoreSlim BadgeNumberGate = new(1, 1);
 
@@ -1419,6 +1420,8 @@ public class AgentManagementService(
         await db.SaveChangesAsync(cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
+        // bulk deletes above
+        partnerRelease?.Bump();
 
         // after commit only
         if (wasFormerAgent && !string.IsNullOrWhiteSpace(discordId))

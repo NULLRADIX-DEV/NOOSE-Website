@@ -76,7 +76,7 @@
                     <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
                     <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
                                        OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
-                    <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:{ProgressShare}%")"></span></div>
+                    <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:100%;{ProgressStyle.ScaleX(ProgressShare)}")"></span></div>
                 </div>
 
                 <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
@@ -282,7 +282,7 @@
         _protectionTried = true;
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/pruefung.js?v=2");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Pruefung);
             await _module.InvokeVoidAsync("schuetzen", ContainerId);
             _guarded = true;
         }

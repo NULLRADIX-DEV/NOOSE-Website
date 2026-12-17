@@ -101,12 +101,14 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TipRow> _rows = Array.Empty<TipRow>();
+    private bool _disposed;
     private string? _search;
     private bool _onlyMine;
     private bool _collapse;
     // client-side, on the rows already loaded: a second axis next to the status tabs, not a fourth tab
     private bool _onlyCaptures;
     private bool _load = true;
+    private LiveReload? _live;
     private bool _filtersOpen;
 
     private int ActiveFilters => (_onlyMine ? 1 : 0) + (_collapse ? 1 : 0) + (_onlyCaptures ? 1 : 0);
@@ -129,7 +131,19 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        Broadcaster.Modified += OnModified;
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            await ReloadAsync();
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        }));
+        Broadcaster.ListModified += OnListModified;
         await ReloadAsync();
     }
 
@@ -150,10 +164,15 @@ else
         }
     }
 
-    private void OnModified(string tipId, string caseNumber, TipMessageAudience? audience)
-        => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
+    // list-neutral events skipped
+    private void OnListModified(string rowId) => _live?.Request();
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.ListModified -= OnListModified;
+        _live?.Dispose();
+    }
 
     private static string PriorityClass(int priority) => priority switch
     {

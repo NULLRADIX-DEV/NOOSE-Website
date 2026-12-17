@@ -23,7 +23,7 @@
     <DialogContent>
         <MudAutocomplete T="PaletteItem" @ref="_auto" SearchFunc="Search" ToStringFunc="@(i => i?.Label ?? string.Empty)"
                          ValueChanged="SelectedAsync" Placeholder="Akte suchen oder Befehl wählen…"
-                         Variant="Variant.Outlined" MinCharacters="0" Immediate="true" Clearable="true"
+                         Variant="Variant.Outlined" MinCharacters="0" Immediate="true" DebounceInterval="250" Clearable="true"
                          ResetValueOnEmptyText="true" AutoFocus="true" MaxItems="@null"
                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search">
             <ItemTemplate Context="i">
@@ -148,7 +148,7 @@
     {
         if (firstRender)
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./app.js?v=4");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
             _ref = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("registerCommandPalette", _ref);
         }
@@ -249,6 +249,10 @@
                     .Where(t => t.Url is not null)
                     .Select(t => new PaletteItem(t.Name, t.CaseNumber, SearchCatalog.Icon(t.Category), t.Url!,
                         PaletteKind.Record, SearchCatalog.German(t.Category))));
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return result;
             }
             catch (Exception ex)
             {

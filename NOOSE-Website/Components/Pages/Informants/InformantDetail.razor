@@ -5,16 +5,17 @@
 @using NOOSE_Website.Components.Pages.Informants.Shared
 @using NOOSE_Website.Data.Entities.Informants
 @inject IInformantService Service
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@Label · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_detail is null)
 {
@@ -104,26 +105,45 @@ else
     private bool _load = true;
     private string _loadedId = string.Empty;
     private InformantDisplay? _detail;
+    private RecordPhases _phases = default!;
 
     private string Label => _detail?.Name ?? "Informant";
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+
     protected override async Task OnParametersSetAsync()
     {
-        if (Id == _loadedId)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
-        _user = (await AuthStateTask).User;
-        _detail = await Service.GetDetailAsync(Id, _user);
-        _load = false;
-        if (_detail is not null)
+        _detail = null;
+        var id = Id;
+        var run = _phases.Begin();
+        RecordOpenResult<InformantDisplay> opened;
+        try
         {
-            // open to every internal agent now, so who looked is worth keeping
-            await AccessLog.LogViewAsync(nameof(Informant), Id);
+            opened = await OpenService.OpenAsync(nameof(Informant), id, ViewerScope.From(_user),
+                c => Service.GetDetailAsync(id, _user, c), run);
         }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _detail = opened.Head;
+        _load = false;
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task DeleteAsync()
     {

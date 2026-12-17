@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,13 @@ public sealed class AgentRealNames(
         {
             return None;
         }
+        return await LoadCachedAsync(cache, dbFactory, scope, cancellationToken);
+    }
+
+    /// <summary>Real names this scope may read, from the shared cache entry.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> LoadCachedAsync(IMemoryCache cache,
+        IDbContextFactory<AppDbContext> dbFactory, RealNameScope scope, CancellationToken cancellationToken = default)
+    {
         if (!cache.TryGetValue(CacheKey, out IReadOnlyList<Entry>? all) || all is null)
         {
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -64,10 +72,10 @@ public sealed class AgentRealNames(
         return Visible(all, scope);
     }
 
-    /// <summary>Real names this scope may read, by account id.</summary>
-    public static async Task<IReadOnlyDictionary<string, string>> LoadAsync(AppDbContext db, RealNameScope scope,
-        CancellationToken cancellationToken = default)
-        => Visible(await LoadAllAsync(db, cancellationToken), scope);
+    /// <summary>Case- and accent-insensitive substring match.</summary>
+    public static bool Matches(string name, string text)
+        => CultureInfo.InvariantCulture.CompareInfo.IndexOf(name, text,
+            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
     private sealed record Entry(string Id, string RealName, OrgUnit Unit);
 

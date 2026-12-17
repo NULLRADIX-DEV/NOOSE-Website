@@ -100,7 +100,7 @@ else
                                 OnSaveRequested="SaveAsync"
                                 DraftKey="@DraftKey" />
             </div>
-            <FormActions Class="noose-nur-schmal">@SaveButtons</FormActions>
+            <FormActions Busy="@_saves" Class="noose-nur-schmal">@SaveButtons</FormActions>
         </MudStack>
     </MudPaper>
 }

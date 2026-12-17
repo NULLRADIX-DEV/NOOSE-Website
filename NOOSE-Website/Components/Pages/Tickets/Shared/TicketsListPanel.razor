@@ -131,11 +131,13 @@ else
 
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TicketRow> _rows = Array.Empty<TicketRow>();
+    private bool _disposed;
     private string? _search;
     private TicketKategorie? _category;
     private bool _onlyMine;
     private bool _byPriority;
     private bool _load = true;
+    private LiveReload? _live;
     private bool _filtersOpen;
 
     private int ActiveFilters => (_category is null ? 0 : 1) + (_onlyMine ? 1 : 0) + (_byPriority ? 1 : 0);
@@ -159,7 +161,19 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        Broadcaster.Modified += OnModified;
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            await ReloadAsync();
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        }));
+        Broadcaster.ListModified += OnListModified;
         await ReloadAsync();
     }
 
@@ -188,10 +202,15 @@ else
         }
     }
 
-    private void OnModified(string ticketId, string caseNumber, TicketMessageAudience? audience)
-        => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
+    // list-neutral events skipped
+    private void OnListModified(string rowId) => _live?.Request();
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.ListModified -= OnListModified;
+        _live?.Dispose();
+    }
 
     /// <summary>Bands of the computed range, so the colour means the same thing on every tab.</summary>
     private static Color PriorityColour(int priority) => priority switch

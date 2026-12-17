@@ -29,6 +29,10 @@
         <HandbookHelpButton NavKey="@HelpNavKey" />
     }
     <MudSpacer />
+    @if (Drops is not null)
+    {
+        <ActionDrops>@Drops</ActionDrops>
+    }
     @if (MoreActionsLast)
     {
         @Actions
@@ -94,6 +98,9 @@ else if (!Compact)
     /// <c>AsMenuItem</c>) for the ⋮ menu below 960px, each behind the same <c>AuthorizeView</c> as its button.
     /// </summary>
     [Parameter] public RenderFragment? MoreActionsMenu { get; set; }
+
+    /// <summary>Secondary actions as <c>ActionDrop</c>s in the ⋯ drop, at every width.</summary>
+    [Parameter] public RenderFragment? Drops { get; set; }
 
     /// <summary>
     /// Puts the secondary buttons after the main action on wide screens. The default keeps the list layout, where the

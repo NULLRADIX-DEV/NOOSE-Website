@@ -1,11 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 using NOOSE_Website.Authorization;
-using NOOSE_Website.Data.Entities;
-using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Account;
 
@@ -17,12 +13,10 @@ namespace NOOSE_Website.Components.Account;
 /// </remarks>
 internal sealed class DemoAwareAuthenticationStateProvider(
     ILoggerFactory loggerFactory,
-    IServiceScopeFactory scopeFactory,
-    IOptions<IdentityOptions> options)
+    IAgentSessionCheck sessionCheck)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
-    // keep identical to the SecurityStampValidator interval in Program.cs
-    protected override TimeSpan RevalidationInterval => TimeSpan.FromSeconds(30);
+    protected override TimeSpan RevalidationInterval => AuthTimings.CircuitValidation;
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
@@ -43,42 +37,6 @@ internal sealed class DemoAwareAuthenticationStateProvider(
     protected override async Task<bool> ValidateAuthenticationStateAsync(
         AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
-        // the synthetic demo principal is static and always valid
-        if (authenticationState.User.IsDemo())
-        {
-            return true;
-        }
-
-        try
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Agent>>();
-            return await ValidateAsync(userManager, authenticationState.User);
-        }
-        catch
-        {
-            /* transient DB fault: keep the session, the next tick decides */
-            return true;
-        }
-    }
-
-    private async Task<bool> ValidateAsync(UserManager<Agent> userManager, ClaimsPrincipal principal)
-    {
-        var agent = await userManager.GetUserAsync(principal);
-        // not Active-only: an applicant and a citizen hold a real session too, and rejecting them here signed
-        // every civilian circuit out within 30 seconds
-        if (agent is null || !AgentStatusRules.MayHoldSession(agent.Status))
-        {
-            return false;
-        }
-
-        if (!userManager.SupportsUserSecurityStamp)
-        {
-            return true;
-        }
-
-        var stampInCookie = principal.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType);
-        var currentStamp = await userManager.GetSecurityStampAsync(agent);
-        return stampInCookie == currentStamp;
+        return await sessionCheck.IsValidAsync(authenticationState.User, cancellationToken);
     }
 }

@@ -14,7 +14,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for the admin CRUD + record propagation of <see cref="ProfileSuggestionService"/> over in-memory SQLite.</summary>
 public sealed class ProfileSuggestionAdminTests
 {
-    private static ProfileSuggestionService Build(SqliteTestContext ctx) => new(ctx.Factory);
+    private static ProfileSuggestionService Build(SqliteTestContext ctx) => new(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
     private static ClaimsPrincipal Leader
         => ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).Build();

@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 @inject IBewerbungService BewerbungService
 
 @* Shell for the authenticated applicant portal; same header and same tab bar as the public site. *@
@@ -14,9 +15,10 @@
         <MudDivider Class="mb-2" />
         <PublicNav />
 
-        <div class="mt-4">
+        <div class="mt-4 noose-seite-inhalt">
             @Body
         </div>
+        <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 
         <LegalFooter />
         <PushReconcile />

@@ -14,7 +14,7 @@ public sealed class SavedSearchWatchWorker(IServiceScopeFactory scopeFactory, IL
         try
         {
             // after the index backfill and the other workers' first pass
-            await Task.Delay(TimeSpan.FromSeconds(90), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(SavedSearchWatchWorker), TimeSpan.FromSeconds(90)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

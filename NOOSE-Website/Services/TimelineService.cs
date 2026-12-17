@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Abductions;
+using NOOSE_Website.Data.Entities.Activities;
 using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
@@ -20,6 +21,7 @@ using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Warrants;
+using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services.Public;
@@ -34,24 +36,31 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         string? ActorName, string? ActorId, string? Href,
         IReadOnlyList<AuditDisplay.FieldChange>? Changes, DateTime? RecordedAt = null, string? ImageUrl = null);
 
-    public async Task<IReadOnlyList<TimelineEntry>> GetTimelineAsync(
+    private sealed record TimelineWindow(DateTime SinceUtc);
+
+    public Task<IReadOnlyList<TimelineEntry>> GetTimelineAsync(
         string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var raw = new List<Raw>();
-        var actorIds = new HashSet<string>();
-        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken);
-        return await MaterializeAsync(db, raw, actorIds, cancellationToken);
-    }
+        => LoadAsync(entityType, entityId, viewer, null, cancellationToken);
 
     public async Task<IReadOnlyList<TimelineEntry>> GetNewSinceAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,
         CancellationToken cancellationToken = default)
     {
-        var all = await GetTimelineAsync(entityType, entityId, viewer, cancellationToken);
+        var all = await LoadAsync(entityType, entityId, viewer, new TimelineWindow(sinceUtc), cancellationToken);
         var meId = viewer.GetAgentId();
         return all.Where(e => RecordVisits.IsNew(e, sinceUtc, meId)).ToList();
+    }
+
+    private async Task<IReadOnlyList<TimelineEntry>> LoadAsync(
+        string entityType, string entityId, ClaimsPrincipal viewer, TimelineWindow? window,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var raw = new List<Raw>();
+        var actorIds = new HashSet<string>();
+        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, window);
+        return await MaterializeAsync(db, raw, actorIds, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TimelineEntry>> GetTimelineForRecordsAsync(
@@ -72,7 +81,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     // appends the visible events of one record into raw/actorIds; no-op if the viewer may not see it
     private async Task BuildAsync(
         AppDbContext db, string entityType, string entityId, ClaimsPrincipal viewer,
-        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken)
+        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null)
     {
         var scope = ViewerScope.From(viewer);
         var agency = scope.PartnerAgency;
@@ -103,27 +112,19 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 1) audit base ----
-        string[] types;
-        HashSet<string> auditIds;
-        if (isPartner)
+        var auditQuery = AuditQuery(db, entityType, entityId, selfOnly: isPartner, q =>
         {
-            // record-self audit only, no child fan-out
-            types = new[] { entityType };
-            auditIds = new HashSet<string> { entityId };
-        }
-        else
-        {
-            (types, auditIds) = await AuditSourceAsync(db, entityType, entityId, cancellationToken);
-        }
-        var auditRows = await db.AuditLogs
-            .Where(a => types.Contains(a.EntityType) && auditIds.Contains(a.EntityId)
-                && a.EntityType != nameof(Link)
+            q = q.Where(a => a.EntityType != nameof(Link)
                 // a written reason is for internal supervision, not for a partner agency
-                && (!isPartner || a.Action != AuditAction.Justified))
+                && (!isPartner || a.Action != AuditAction.Justified));
+            return window is null ? q : SinceWindow(q, window.SinceUtc);
+        });
+        var auditRows = await auditQuery
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
         var (members, photos) = await AuditSubjectsAsync(
-            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), mayAllTf, meId, cancellationToken);
+            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), mayAllTf, meId,
+            window is null, cancellationToken);
         foreach (var log in auditRows)
         {
             var (kat, title) = TimelineDisplay.MapAudit(log.EntityType, log.Action);
@@ -137,13 +138,17 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 href = member.Href;
             }
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
-                href, AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType),
+                href, window is null ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType) : null,
                 ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 
         // ---- 2) classification history ----
-        foreach (var e in await db.ClassificationHistory
-            .Where(e => e.EntityType == entityType && e.EntityId == entityId)
+        var history = db.ClassificationHistory.Where(e => e.EntityType == entityType && e.EntityId == entityId);
+        if (window is not null)
+        {
+            history = SinceWindow(history, window.SinceUtc);
+        }
+        foreach (var e in await history
             .Select(e => new { e.Value, e.Justification, e.Timestamp, e.AgentName, e.AgentId })
             .ToListAsync(cancellationToken))
         {
@@ -153,8 +158,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 3) comments ----
-        var comments = await db.Comments
-            .Where(k => k.EntityType == entityType && k.EntityId == entityId)
+        var commentQuery = db.Comments.Where(k => k.EntityType == entityType && k.EntityId == entityId);
+        if (window is not null)
+        {
+            commentQuery = SinceWindow(commentQuery, window.SinceUtc);
+        }
+        var comments = await commentQuery
             .Select(k => new { k.Id, k.Text, k.AuthorName, k.CreatedAt, k.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -168,8 +177,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 4) sources/attachments ----
-        var sources = await db.Sources
-            .Where(q => q.EntityType == entityType && q.EntityId == entityId)
+        var sourceQuery = db.Sources.Where(q => q.EntityType == entityType && q.EntityId == entityId);
+        if (window is not null)
+        {
+            sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
+        }
+        var sources = await sourceQuery
             .Select(q => new { q.Id, q.Title, q.Type, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -187,8 +200,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         }
 
         // ---- 5) followups ----
-        var followups = await db.Followups
-            .Where(w => w.EntityType == entityType && w.EntityId == entityId)
+        var followupQuery = db.Followups.Where(w => w.EntityType == entityType && w.EntityId == entityId);
+        if (window is not null)
+        {
+            followupQuery = SinceWindow(followupQuery, window.SinceUtc);
+        }
+        var followups = await followupQuery
             .Select(w => new { w.Id, w.DueAt, w.Note, w.Done, w.DoneAt, w.DoneById, w.CreatedAt, w.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -212,10 +229,15 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
         // ---- 6) links ----
         // cross-ref: skip for partners
-        var link = isPartner ? null : await db.Links.IgnoreQueryFilters()
+        var linkQuery = db.Links.IgnoreQueryFilters()
             .Where(v => !v.Automatic
                 && ((v.SourceType == entityType && v.SourceId == entityId)
-                 || (v.TargetType == entityType && v.TargetId == entityId)))
+                 || (v.TargetType == entityType && v.TargetId == entityId)));
+        if (window is not null)
+        {
+            linkQuery = SinceWindow(linkQuery, window.SinceUtc);
+        }
+        var link = isPartner ? null : await linkQuery
             .Select(v => new { v.SourceType, v.SourceId, v.TargetType, v.TargetId, v.Label, v.CreatedAt, v.CreatedById, v.IsDeleted, v.DeletedAt, v.DeletedById })
             .ToListAsync(cancellationToken);
         if (link is { Count: > 0 })
@@ -265,8 +287,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         // ---- 7) person-specific ----
         if (entityType == nameof(Person))
         {
-            var observations = await db.Observations
-                .Where(o => o.PersonId == entityId)
+            var observationQuery = db.Observations.Where(o => o.PersonId == entityId);
+            if (window is not null)
+            {
+                observationQuery = SinceWindow(observationQuery, window.SinceUtc);
+            }
+            var observations = await observationQuery
                 .Select(o => new { o.Id, o.Start, o.Location, o.Sighting, o.CreatedById, o.CreatedAt })
                 .ToListAsync(cancellationToken);
             if (isPartner)
@@ -285,8 +311,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             // photos now surface via the audit fan-out (Person → PersonPhoto)
 
             // cross-ref: skip for partners
-            var bez = isPartner ? null : await db.PersonRelations
-                .Where(b => b.PersonAId == entityId || b.PersonBId == entityId)
+            var relationQuery = db.PersonRelations.Where(b => b.PersonAId == entityId || b.PersonBId == entityId);
+            if (window is not null)
+            {
+                relationQuery = SinceWindow(relationQuery, window.SinceUtc);
+            }
+            var bez = isPartner ? null : await relationQuery
                 .Select(b => new { b.PersonAId, b.PersonBId, b.Type, b.Note, b.CreatedAt, b.CreatedById })
                 .ToListAsync(cancellationToken);
             if (bez is { Count: > 0 })
@@ -312,8 +342,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 .Where(l => l.TargetType == nameof(Faction) && l.TargetId == entityId)
                 .Select(l => l.AgentActivityId)
                 .ToListAsync(cancellationToken);
-            var activities = await db.AgentActivities
-                .Where(a => activityIds.Contains(a.Id))
+            var activityQuery = db.AgentActivities.Where(a => activityIds.Contains(a.Id));
+            if (window is not null)
+            {
+                activityQuery = SinceWindow(activityQuery, window.SinceUtc);
+            }
+            var activities = await activityQuery
                 .Select(a => new { a.Title, a.Kind, a.ActivityDate, a.ContentHtml, a.CreatedById, a.CreatedAt })
                 .ToListAsync(cancellationToken);
             foreach (var a in activities)
@@ -324,6 +358,34 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             }
         }
     }
+
+    // static for test
+    public static IQueryable<AuditLog> SinceWindow(IQueryable<AuditLog> q, DateTime since)
+        => q.Where(a => a.Timestamp > since);
+
+    public static IQueryable<ClassificationHistory> SinceWindow(IQueryable<ClassificationHistory> q, DateTime since)
+        => q.Where(e => e.Timestamp > since);
+
+    public static IQueryable<Comment> SinceWindow(IQueryable<Comment> q, DateTime since)
+        => q.Where(k => k.CreatedAt > since);
+
+    public static IQueryable<Source> SinceWindow(IQueryable<Source> q, DateTime since)
+        => q.Where(x => x.CreatedAt > since);
+
+    public static IQueryable<Followup> SinceWindow(IQueryable<Followup> q, DateTime since)
+        => q.Where(w => w.CreatedAt > since || (w.Done && w.DoneAt > since));
+
+    public static IQueryable<Link> SinceWindow(IQueryable<Link> q, DateTime since)
+        => q.Where(v => v.CreatedAt > since || (v.IsDeleted && v.DeletedAt > since));
+
+    public static IQueryable<Observation> SinceWindow(IQueryable<Observation> q, DateTime since)
+        => q.Where(o => o.CreatedAt > since || o.Start > since);
+
+    public static IQueryable<PersonRelation> SinceWindow(IQueryable<PersonRelation> q, DateTime since)
+        => q.Where(b => b.CreatedAt > since);
+
+    public static IQueryable<AgentActivity> SinceWindow(IQueryable<AgentActivity> q, DateTime since)
+        => q.Where(a => a.CreatedAt > since || a.ActivityDate > since);
 
     // resolves actor names once, projects + sorts newest first
     private async Task<IReadOnlyList<TimelineEntry>> MaterializeAsync(
@@ -354,134 +416,123 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return text.Length == 0 ? null : text.Length > max ? text[..max] + "…" : text;
     }
 
-    // record self + its audited children; a common tail fans in polymorphic per-record custom-field values
-    private static async Task<(string[] Types, HashSet<string> Ids)> AuditSourceAsync(
-        AppDbContext db, string type, string id, CancellationToken ct)
+    // per-type sub-queries
+    public static IReadOnlyList<(string Type, IQueryable<string> Ids)> AuditChildren(AppDbContext db, string type, string id)
     {
-        var ids = new HashSet<string> { id };
-        var types = new List<string> { type };
+        var branches = new List<(string Type, IQueryable<string> Ids)>();
+        void Child(string childType, IQueryable<string> ids) => branches.Add((childType, ids));
         switch (type)
         {
             case nameof(Person):
-                ids.UnionWith(await db.PersonDocs.IgnoreQueryFilters().Where(d => d.PersonId == id).Select(d => d.Id).ToListAsync(ct));
-                ids.UnionWith(await db.PersonPhotos.IgnoreQueryFilters().Where(f => f.PersonId == id).Select(f => f.Id).ToListAsync(ct));
-                var noticeIds = await db.OeffentlicheFahndungen.IgnoreQueryFilters()
-                    .Where(f => f.PersonId == id).Select(f => f.Id).ToListAsync(ct);
-                ids.UnionWith(noticeIds);
+                Child(nameof(PersonDoc), db.PersonDocs.IgnoreQueryFilters().Where(d => d.PersonId == id).Select(d => d.Id));
+                Child(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(f => f.PersonId == id).Select(f => f.Id));
+                var noticeIds = db.OeffentlicheFahndungen.IgnoreQueryFilters()
+                    .Where(f => f.PersonId == id).Select(f => f.Id);
+                Child(nameof(OeffentlicheFahndung), noticeIds);
                 // second hop: the money on a head hangs off the notice, not off the file
-                ids.UnionWith(await db.FahndungKopfgeldAnteile
-                    .Where(k => noticeIds.Contains(k.WantedId)).Select(k => k.Id).ToListAsync(ct));
+                var shareIds = db.FahndungKopfgeldAnteile
+                    .Where(k => noticeIds.Contains(k.WantedId)).Select(k => k.Id);
+                Child(nameof(FahndungKopfgeldAnteil), shareIds);
                 // second hop as well; the messages are left out on purpose, a conversation is not file history
-                ids.UnionWith(await db.Hinweise.IgnoreQueryFilters()
-                    .Where(h => h.WantedId != null && noticeIds.Contains(h.WantedId)).Select(h => h.Id).ToListAsync(ct));
+                Child(nameof(Hinweis), db.Hinweise.IgnoreQueryFilters()
+                    .Where(h => h.WantedId != null && noticeIds.Contains(h.WantedId)).Select(h => h.Id));
                 // second hop as well: an objection disputes the notice, so it belongs to the file behind it
-                ids.UnionWith(await db.FahndungEinsprueche.IgnoreQueryFilters()
-                    .Where(e => noticeIds.Contains(e.WantedId)).Select(e => e.Id).ToListAsync(ct));
-                // third hop, and staged rather than nested: the reward hangs off a share, which hangs off the notice
-                var shareIds = await db.FahndungKopfgeldAnteile
-                    .Where(k => noticeIds.Contains(k.WantedId)).Select(k => k.Id).ToListAsync(ct);
-                ids.UnionWith(await db.HinweisBelohnungen
-                    .Where(b => shareIds.Contains(b.ShareId)).Select(b => b.Id).ToListAsync(ct));
-                types.AddRange([nameof(PersonDoc), nameof(PersonPhoto), nameof(OeffentlicheFahndung),
-                    nameof(FahndungKopfgeldAnteil), nameof(Hinweis), nameof(HinweisBelohnung),
-                    nameof(FahndungEinspruch)]);
+                Child(nameof(FahndungEinspruch), db.FahndungEinsprueche.IgnoreQueryFilters()
+                    .Where(e => noticeIds.Contains(e.WantedId)).Select(e => e.Id));
+                // reward via share
+                Child(nameof(HinweisBelohnung), db.HinweisBelohnungen
+                    .Where(b => shareIds.Contains(b.ShareId)).Select(b => b.Id));
                 break;
             case nameof(Faction):
-                ids.UnionWith(await db.FactionMembers.IgnoreQueryFilters().Where(m => m.FactionId == id).Select(m => m.Id).ToListAsync(ct));
-                ids.UnionWith(await db.FactionAgents.IgnoreQueryFilters().Where(a => a.FactionId == id).Select(a => a.Id).ToListAsync(ct));
-                ids.UnionWith(await db.FactionPhotos.IgnoreQueryFilters().Where(f => f.FactionId == id).Select(f => f.Id).ToListAsync(ct));
-                ids.UnionWith(await db.OeffentlicheFraktionsprofile.IgnoreQueryFilters().Where(p => p.FactionId == id).Select(p => p.Id).ToListAsync(ct));
-                types.AddRange([nameof(FactionMember), nameof(FactionAgent), nameof(FactionPhoto),
-                    nameof(OeffentlichesFraktionsprofil)]);
+                Child(nameof(FactionMember), db.FactionMembers.IgnoreQueryFilters().Where(m => m.FactionId == id).Select(m => m.Id));
+                Child(nameof(FactionAgent), db.FactionAgents.IgnoreQueryFilters().Where(a => a.FactionId == id).Select(a => a.Id));
+                Child(nameof(FactionPhoto), db.FactionPhotos.IgnoreQueryFilters().Where(f => f.FactionId == id).Select(f => f.Id));
+                Child(nameof(OeffentlichesFraktionsprofil), db.OeffentlicheFraktionsprofile.IgnoreQueryFilters().Where(p => p.FactionId == id).Select(p => p.Id));
                 break;
             case nameof(PersonGroup):
-                ids.UnionWith(await db.PersonGroupMembers.IgnoreQueryFilters().Where(m => m.PersonGroupId == id).Select(m => m.Id).ToListAsync(ct));
-                ids.UnionWith(await db.PersonGroupAgents.IgnoreQueryFilters().Where(a => a.PersonGroupId == id).Select(a => a.Id).ToListAsync(ct));
-                ids.UnionWith(await db.PersonGroupPhotos.IgnoreQueryFilters().Where(f => f.PersonGroupId == id).Select(f => f.Id).ToListAsync(ct));
-                types.AddRange([nameof(PersonGroupMember), nameof(PersonGroupAgent), nameof(PersonGroupPhoto)]);
+                Child(nameof(PersonGroupMember), db.PersonGroupMembers.IgnoreQueryFilters().Where(m => m.PersonGroupId == id).Select(m => m.Id));
+                Child(nameof(PersonGroupAgent), db.PersonGroupAgents.IgnoreQueryFilters().Where(a => a.PersonGroupId == id).Select(a => a.Id));
+                Child(nameof(PersonGroupPhoto), db.PersonGroupPhotos.IgnoreQueryFilters().Where(f => f.PersonGroupId == id).Select(f => f.Id));
                 break;
             case nameof(Party):
-                ids.UnionWith(await db.PartyMembers.IgnoreQueryFilters().Where(m => m.PartyId == id).Select(m => m.Id).ToListAsync(ct));
-                ids.UnionWith(await db.PartyAgents.IgnoreQueryFilters().Where(a => a.PartyId == id).Select(a => a.Id).ToListAsync(ct));
-                ids.UnionWith(await db.PartyPhotos.IgnoreQueryFilters().Where(f => f.PartyId == id).Select(f => f.Id).ToListAsync(ct));
-                types.AddRange([nameof(PartyMember), nameof(PartyAgent), nameof(PartyPhoto)]);
+                Child(nameof(PartyMember), db.PartyMembers.IgnoreQueryFilters().Where(m => m.PartyId == id).Select(m => m.Id));
+                Child(nameof(PartyAgent), db.PartyAgents.IgnoreQueryFilters().Where(a => a.PartyId == id).Select(a => a.Id));
+                Child(nameof(PartyPhoto), db.PartyPhotos.IgnoreQueryFilters().Where(f => f.PartyId == id).Select(f => f.Id));
                 break;
             case nameof(DrugRoute):
-                ids.UnionWith(await db.DrugRouteStations.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id).ToListAsync(ct));
-                ids.UnionWith(await db.DrugRoutePeople.IgnoreQueryFilters().Where(p => p.DrugRouteId == id).Select(p => p.Id).ToListAsync(ct));
-                ids.UnionWith(await db.DrugRoutePhotos.IgnoreQueryFilters().Where(f => f.DrugRouteId == id).Select(f => f.Id).ToListAsync(ct));
-                types.AddRange([nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(DrugRoutePhoto)]);
+                Child(nameof(DrugRouteStation), db.DrugRouteStations.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id));
+                Child(nameof(DrugRoutePerson), db.DrugRoutePeople.IgnoreQueryFilters().Where(p => p.DrugRouteId == id).Select(p => p.Id));
+                Child(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters().Where(f => f.DrugRouteId == id).Select(f => f.Id));
                 break;
             case nameof(Operation):
-                ids.UnionWith(await db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id).ToListAsync(ct));
-                types.Add(nameof(OperationAgent));
+                Child(nameof(OperationAgent), db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id));
                 break;
             case nameof(AgentAbduction):
-                ids.UnionWith(await db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id).ToListAsync(ct));
-                types.Add(nameof(AbductionCompromise));
+                Child(nameof(AbductionCompromise), db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id));
                 break;
             case nameof(Case):
-                ids.UnionWith(await db.CaseAgents.IgnoreQueryFilters().Where(a => a.CaseId == id).Select(a => a.Id).ToListAsync(ct));
-                types.Add(nameof(CaseAgent));
+                Child(nameof(CaseAgent), db.CaseAgents.IgnoreQueryFilters().Where(a => a.CaseId == id).Select(a => a.Id));
                 break;
             case nameof(Taskforce):
-                ids.UnionWith(await db.TaskforceAgents.IgnoreQueryFilters().Where(a => a.TaskforceId == id).Select(a => a.Id).ToListAsync(ct));
-                types.Add(nameof(TaskforceAgent));
+                Child(nameof(TaskforceAgent), db.TaskforceAgents.IgnoreQueryFilters().Where(a => a.TaskforceId == id).Select(a => a.Id));
                 break;
             case nameof(Job):
-                ids.UnionWith(await db.JobAssignments.IgnoreQueryFilters().Where(z => z.JobId == id).Select(z => z.Id).ToListAsync(ct));
-                types.Add(nameof(JobAssignment));
+                Child(nameof(JobAssignment), db.JobAssignments.IgnoreQueryFilters().Where(z => z.JobId == id).Select(z => z.Id));
                 break;
             case nameof(Appointment):
-                ids.UnionWith(await db.AppointmentAssignments.IgnoreQueryFilters().Where(z => z.AppointmentId == id).Select(z => z.Id).ToListAsync(ct));
-                types.Add(nameof(AppointmentAssignment));
+                Child(nameof(AppointmentAssignment), db.AppointmentAssignments.IgnoreQueryFilters().Where(z => z.AppointmentId == id).Select(z => z.Id));
                 break;
             case nameof(Meeting):
-                ids.UnionWith(await db.MeetingAgendaItems.IgnoreQueryFilters().Where(x => x.MeetingId == id).Select(x => x.Id).ToListAsync(ct));
-                ids.UnionWith(await db.MeetingAttendances.Where(x => x.MeetingId == id).Select(x => x.Id).ToListAsync(ct));
-                ids.UnionWith(await db.MeetingSignOffs.Where(x => x.MeetingId == id).Select(x => x.Id).ToListAsync(ct));
-                types.AddRange([nameof(MeetingAgendaItem), nameof(MeetingAttendance), nameof(MeetingSignOff)]);
+                Child(nameof(MeetingAgendaItem), db.MeetingAgendaItems.IgnoreQueryFilters().Where(x => x.MeetingId == id).Select(x => x.Id));
+                Child(nameof(MeetingAttendance), db.MeetingAttendances.Where(x => x.MeetingId == id).Select(x => x.Id));
+                Child(nameof(MeetingSignOff), db.MeetingSignOffs.Where(x => x.MeetingId == id).Select(x => x.Id));
                 break;
             case nameof(FinancingRequest):
                 // lines are not soft-deletable, so no filter to ignore; quantity cuts show as line changes
-                ids.UnionWith(await db.FinancingRequestLines.Where(l => l.RequestId == id).Select(l => l.Id).ToListAsync(ct));
-                types.Add(nameof(FinancingRequestLine));
+                Child(nameof(FinancingRequestLine), db.FinancingRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
                 break;
             case nameof(FoodRequest):
                 // lines never soft-deleted
-                ids.UnionWith(await db.FoodRequestLines.Where(l => l.RequestId == id).Select(l => l.Id).ToListAsync(ct));
-                types.Add(nameof(FoodRequestLine));
+                Child(nameof(FoodRequestLine), db.FoodRequestLines.Where(l => l.RequestId == id).Select(l => l.Id));
                 break;
             // the workspace gathers its registers; proceedings keep their own timeline and stay out
             case nameof(Data.Entities.Administration.AdministrationWorkspace):
-                ids.UnionWith(await db.TransferRequests.IgnoreQueryFilters().Select(t => t.Id).ToListAsync(ct));
-                ids.UnionWith(await db.ServiceReferences.IgnoreQueryFilters().Select(r => r.Id).ToListAsync(ct));
-                ids.UnionWith(await db.AgentRelationships.IgnoreQueryFilters().Select(r => r.Id).ToListAsync(ct));
-                ids.UnionWith(await db.DecorationProposals.IgnoreQueryFilters().Select(p => p.Id).ToListAsync(ct));
-                ids.UnionWith(await db.ParliamentaryInquiries.IgnoreQueryFilters().Select(p => p.Id).ToListAsync(ct));
-                types.AddRange([nameof(Data.Entities.Administration.TransferRequest), nameof(Data.Entities.Administration.ServiceReference),
-                    nameof(Data.Entities.Administration.AgentRelationship), nameof(Data.Entities.Administration.DecorationProposal),
-                    nameof(Data.Entities.Administration.ParliamentaryInquiry)]);
+                Child(nameof(Data.Entities.Administration.TransferRequest), db.TransferRequests.IgnoreQueryFilters().Select(t => t.Id));
+                Child(nameof(Data.Entities.Administration.ServiceReference), db.ServiceReferences.IgnoreQueryFilters().Select(r => r.Id));
+                Child(nameof(Data.Entities.Administration.AgentRelationship), db.AgentRelationships.IgnoreQueryFilters().Select(r => r.Id));
+                Child(nameof(Data.Entities.Administration.DecorationProposal), db.DecorationProposals.IgnoreQueryFilters().Select(p => p.Id));
+                Child(nameof(Data.Entities.Administration.ParliamentaryInquiry), db.ParliamentaryInquiries.IgnoreQueryFilters().Select(p => p.Id));
                 break;
         }
 
         // polymorphic attachment: custom-field values on any record type
-        var customFieldIds = await db.CustomFieldValues
+        Child(nameof(CustomFieldValue), db.CustomFieldValues
             .Where(v => v.EntityType == type && v.EntityId == id)
-            .Select(v => v.Id).ToListAsync(ct);
-        if (customFieldIds.Count > 0)
-        {
-            ids.UnionWith(customFieldIds);
-            types.Add(nameof(CustomFieldValue));
-        }
+            .Select(v => v.Id));
+        return branches;
+    }
 
-        return (types.ToArray(), ids);
+    /// <summary>Audit rows of a record and its children as UNION ALL branches, one per type.</summary>
+    public static IQueryable<AuditLog> AuditQuery(AppDbContext db, string type, string id, bool selfOnly,
+        Func<IQueryable<AuditLog>, IQueryable<AuditLog>> refine)
+    {
+        var all = refine(db.AuditLogs.Where(a => a.EntityType == type && a.EntityId == id));
+        if (selfOnly)
+        {
+            return all;
+        }
+        foreach (var (childType, ids) in AuditChildren(db, type, id))
+        {
+            var branchType = childType;
+            all = all.Concat(refine(db.AuditLogs.Where(a => a.EntityType == branchType && ids.Contains(a.EntityId))));
+        }
+        return all;
     }
 
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids
     private static async Task<(Dictionary<(string, string), (string Name, string? Href)> Members, Dictionary<(string, string), string> Photos)>
         AuditSubjectsAsync(AppDbContext db, string recordType, IReadOnlyList<(string Type, string Id)> rows,
-            bool mayAllTf, string? meId, CancellationToken ct)
+            bool mayAllTf, string? meId, bool withPhotos, CancellationToken ct)
     {
         var members = new Dictionary<(string, string), (string Name, string? Href)>();
         var photos = new Dictionary<(string, string), string>();
@@ -529,6 +580,10 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                     photos[(type, id)] = url;
                 }
             }
+        }
+        if (!withPhotos)
+        {
+            return (members, photos);
         }
         await AddPhotos(nameof(PersonPhoto), ids => db.PersonPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
         await AddPhotos(nameof(FactionPhoto), ids => db.FactionPhotos.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));

@@ -1,17 +1,24 @@
 @page "/vorgaenge/{Id}"
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Models.Records
 @inject ICaseService CaseService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
+@inject ITimelineService TimelineService
+@inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@implements IDisposable
 
 <PageTitle>@(_case?.Title ?? "Vorgang") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_case is null)
 {
@@ -54,71 +61,43 @@ else
         </AuthorizeView>
     }
 
-        <CaseCard Case="_case" CaseLead="_caseLead" User="_user" Changed="NewLoadAsync"
+        <CaseCard Case="_case" CaseLead="_caseLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                   Footer="@(_isPartner ? null : Tags)">
             <Actions>
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/vorgaenge/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
-                <DossierExportButton EntityType="@nameof(Case)" EntityId="@Id" />
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/vorgaenge/{Id}/druck")" Target="_blank" />
+                <DossierExportButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@Id" />
                 @if (!_isPartner)
                 {
-                    <FollowButton EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-                    <JobCreateButton EntityType="@nameof(Case)" EntityId="@_case.Id" />
-                    <ChannelShareButton EntityType="@nameof(Case)" EntityId="@_case.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_case)" />
+                    <FollowButton EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Followed="_headFollowed"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(Case)" EntityId="@_case.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_case)" Preloaded="_header" AsDrop="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
+                    }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(Case)" EntityId="@_case.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
                 </AuthorizeView>
-            </div>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/vorgaenge/{_case.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
                     @if (!_case.IsArchived)
                     {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
                     }
                 </AuthorizeView>
                 <AuthorizeView Policy="@Policies.Leadership">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
                 </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/vorgaenge/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                <DossierExportButton AsMenuItem="true" EntityType="@nameof(Case)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton AsMenuItem="true" EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
-                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(Case)" EntityId="@_case.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_case)" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
-                    @if (!_case.IsArchived)
-                    {
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
-                    @* single divider *@
-                    @if (_case.IsArchived || !_user.MayWrite())
-                    {
-                        <MudDivider Class="my-1" />
-                    }
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
+            </ActionDrops>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/vorgaenge/{_case.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
             </Actions>
         </CaseCard>
 
@@ -132,30 +111,37 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("stammdaten"))
         {
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            <MudStack Spacing="3">
-                @if (!string.IsNullOrWhiteSpace(_case.Description))
-                {
-                    <RecordTextBlock Label="Sachverhalt / Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_case.Description" />
-                }
-                @if (!string.IsNullOrWhiteSpace(_case.Summary))
-                {
-                    <RecordTextBlock Label="Aktueller Stand" Icon="@Icons.Material.Filled.Update" Text="@_case.Summary" />
-                }
-                @if (!string.IsNullOrWhiteSpace(_case.ClosingNote))
-                {
-                    <RecordTextBlock Label="Abschlussvermerk" Icon="@Icons.Material.Filled.TaskAlt" Text="@_case.ClosingNote" />
-                }
-                @if (string.IsNullOrWhiteSpace(_case.Description) && string.IsNullOrWhiteSpace(_case.Summary) && string.IsNullOrWhiteSpace(_case.ClosingNote))
-                {
-                    <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
-                }
-            </MudStack>
+            @if (!_bodyLoaded)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
+            }
+            else
+            {
+                <MudStack Spacing="3">
+                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    {
+                        <RecordTextBlock Label="Sachverhalt / Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_body.Description" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.Summary))
+                    {
+                        <RecordTextBlock Label="Aktueller Stand" Icon="@Icons.Material.Filled.Update" Text="@_body.Summary" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.ClosingNote))
+                    {
+                        <RecordTextBlock Label="Abschlussvermerk" Icon="@Icons.Material.Filled.TaskAlt" Text="@_body.ClosingNote" />
+                    }
+                    @if (string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Summary) && string.IsNullOrWhiteSpace(_body.ClosingNote))
+                    {
+                        <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
+                    }
+                </MudStack>
+            }
         </RecordSection>
         }
         @if (TabOn("inhalt"))
@@ -231,16 +217,40 @@ else
 
     private bool _load = true;
 
-    private RenderFragment Tags => @<TagChips EntityType="@nameof(Case)" EntityId="@_case!.Id" User="_user" />;
+    private RenderFragment Tags => __builder =>
+    {
+        if (_header is not null)
+        {
+            <TagChips EntityType="@nameof(Case)" EntityId="@_case!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
+        }
+    };
+
     private bool _isPartner;
+    // slot reserved early
+    private bool _hasChannels;
+    private bool _leadLoaded;
     private Case? _case;
+    private CaseBody _body = EmptyBody;
+    private bool _bodyLoaded;
     private List<string> _caseLead = new();
     private List<ClassificationHistory> _classificationHistory = new();
+    private RecordHeaderState? _header;
     private ClaimsPrincipal _user = default!;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
+    // head-loaded, no pop-in
+    private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
+
+    private static readonly CaseBody EmptyBody = new(null, null, null);
 
     // every section slug on this page; the rail owns which one is active
     private static readonly string[] _tabs =
@@ -255,6 +265,8 @@ else
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (s != "agents" || !_isPartner) && TabOn(s)).ToList();
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
@@ -264,65 +276,174 @@ else
     // component is reused across Id navigation; OnInitializedAsync won't re-run
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
         _case = null;
+        _header = null;
+        _body = EmptyBody;
+        _bodyLoaded = false;
+        _caseLead = new();
+        _leadLoaded = false;
+        _classificationHistory = new();
+        _hasChannels = false;
+        _headFollowed = false;
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
-        if (_case is not null)
-        {
-            _since = await AccessLog.PreviousVisitAsync(nameof(Case), _case.Id);
-            await AccessLog.LogViewAsync(nameof(Case), _case.Id);
-        }
     }
 
     private async Task LoadAsync()
     {
-        // no _load=true here: remounting the rail would reset to the first section
+        var run = _run = _phases.Begin();
+        var id = Id;
         var scope = ViewerScope.From(_user);
-        _case = await CaseService.GetDetailAsync(Id, scope);
-        if (_case is not null)
+        var opened = OpenService.OpenAsync(nameof(Case), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Case), id), scope,
+            c2 => CaseService.GetHeadAsync(id, scope, c2), c), run);
+        var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(nameof(Case), id, _user, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        try
         {
-            _classificationHistory = await CaseService.GetClassificationHistoryAsync(_case.Id, scope);
-            // partners: skip case-lead fan-out
-            if (!_isPartner)
-            {
-                await CaseLeadLoadAsync();
-            }
+            await Task.WhenAll(opened, tabs, followed, channels);
         }
-        _visibleTabs = _isPartner && _case is not null
-            ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Case), _case.Id)
-            : null;
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        using var proven = result.Proof?.Enter();
+        _case = result.Head;
+        _hasChannels = await channels;
+        _headFollowed = await followed;
+        _since = result.PreviousVisit;
+        _visibleTabs = _case is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_case is not null && TabOn("historie"))
+        {
+            // bar loads early
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Case), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         _load = false;
+        if (_case is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, Parts(id, scope));
     }
 
-    private async Task CaseLeadLoadAsync()
+    // rail stays mounted
+    private async Task NewLoadAsync()
     {
         if (_case is null)
         {
             return;
         }
-        var ff = await CaseService.GetCaseLeadAsync(_case.Id);
-        _caseLead = ff.Select(a => a.Agent?.Codename ?? "?").ToList();
+        var run = _run = _phases.Begin();
+        var id = _case.Id;
+        var scope = ViewerScope.From(_user);
+        var head = CaseService.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        try
+        {
+            await Task.WhenAll(head, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        _case = fresh;
+        _visibleTabs = fresh is null ? null : await tabs;
+        RebuildRenderTabs();
+        _historyKey = Guid.NewGuid();
+        StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        await _phases.RunAsync(run, Parts(id, scope));
+    }
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Case), id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope)
+    {
+        var parts = new List<RecordPart>
+        {
+            RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody),
+        };
+        // no partner block
+        if (!_isPartner) parts.Add(HeaderPart(id).Keyed("header"));
+        // known from head
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => CaseService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
+        // no partner lead
+        if (!_isPartner)
+        {
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
+        }
+        return [.. parts];
+    }
+
+    private void ApplyBody(CaseBody? body)
+    {
+        _body = body ?? EmptyBody;
+        _bodyLoaded = true;
+    }
+
+    private RecordPart LeadPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
+            lead =>
+            {
+                _caseLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(nameof(Case), id, _user, c), header => _header = header);
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_case is { } record)
+        {
+            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
+        }
     }
 
     private async Task CaseLeadRefreshAsync()
     {
-        await CaseLeadLoadAsync();
-        StateHasChanged();
+        if (_case is { } record)
+        {
+            await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
+        }
     }
 
-    private async Task NewLoadAsync()
-    {
-        await LoadAsync();
-        _historyKey = Guid.NewGuid();
-        StateHasChanged();
-    }
+    public void Dispose() => _phases.Dispose();
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

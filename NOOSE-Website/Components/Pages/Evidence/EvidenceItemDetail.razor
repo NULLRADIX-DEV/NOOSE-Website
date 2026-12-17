@@ -4,12 +4,13 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>@(_display?.Item.Name ?? "Item") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_display is null)
 {
@@ -79,7 +80,11 @@ else
 
     <RecordSectionRail>
         <RecordSection Slug="eintraege" Label="Bewegungen" Icon="@Icons.Material.Filled.ReceiptLong">
-            @if (_entries.Count == 0)
+            @if (!_entriesLoaded)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
+            }
+            else if (_entries.Count == 0)
             {
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Ein- oder Auslagerungen für dieses Item.</MudText>
             }
@@ -125,23 +130,57 @@ else
     private bool _load = true;
     private EvidenceItemDisplay? _display;
     private List<EvidenceEntryDisplay> _entries = new();
+    private bool _entriesLoaded;
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
+    private RecordPhases _phases = default!;
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
-        _display = await Evidence.GetItemDisplayAsync(Id);
-        _entries = _display is null ? new() : await Evidence.GetEntriesForItemAsync(Id);
+        _display = null;
+        _entries = new();
+        _entriesLoaded = false;
+        var id = Id;
+        var run = _phases.Begin();
+        EvidenceItemDisplay? display;
+        try
+        {
+            display = await Evidence.GetItemDisplayAsync(id, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _display = display;
         _load = false;
+        if (display is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, c), entries =>
+        {
+            _entries = entries;
+            _entriesLoaded = true;
+        }));
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task DeleteAsync()
     {

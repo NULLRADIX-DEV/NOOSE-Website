@@ -104,10 +104,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     {
         ["/einstellungen"] = "section rail redesigned, the page scrolls as a whole",
         ["/kasse"] = "section rail redesigned, the page scrolls as a whole",
-        ["/personen/{id}"] = "section rail and record card redesigned",
+        ["/personen/{id}"] = "section rail and record card redesigned; secondary actions in a drop menu; quick create button for writers",
         ["/dashboard"] = "card grid and onboarding progress redesigned",
-        ["/personen"] = "icon-only buttons with tooltips",
-        ["/fraktionen"] = "icon-only buttons with tooltips",
+        ["/personen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
+        ["/fraktionen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
         ["/aufgaben"] = "icon-only buttons with tooltips",
         ["/"] = "grouped public tab bar",
         ["/gesucht"] = "grouped public tab bar",
@@ -131,6 +131,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             else
             {
                 await RecordLinks.OpenAsync(page, target.SeedList!);
+                await WaitForGridIdleAsync(page);
                 if (target.SortBy is not null)
                     await SortByAsync(page, target.SortBy);
                 var record = await RecordLinks.FindDetailPathAsync(page, target.SeedPrefix!);
@@ -142,12 +143,16 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             if (target.Print)
                 await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
             await RecordLinks.OpenAsync(page, path);
+            await WaitForGridIdleAsync(page);
+            if (path == "/dashboard")
+                await page.Locator(".dashboard-seite:not([data-geladen='false'])").WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
             // before any click: hiding chrome moves the content, and the mouse would rest on another column per side
             if (HiddenSinceMaster.Length > 0)
                 await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = HiddenSinceMaster });
             if (target.SortBy is not null && target.Route is not null)
                 await SortByAsync(page, target.SortBy);
             await page.EvaluateAsync(MarkMasksScript);
+            await WaitForRestAsync(page);
             var mask = string.Join(", ", ["[data-e2e-mask]", .. MaskedSinceMaster, .. target.Masks ?? []]);
             var png = await page.ScreenshotAsync(new PageScreenshotOptions
             {
@@ -170,7 +175,24 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         var header = page.Locator("th").Filter(new LocatorFilterOptions { HasText = column }).Locator(".sortable-column-header").First;
         await header.ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
         await page.WaitForTimeoutAsync(500);
+        await WaitForGridIdleAsync(page);
+        await WaitForRestAsync(page);
     }
+
+    /// <summary>Wait until only the shimmer runs; the photo shows the rest state.</summary>
+    private static Task<IJSHandle> WaitForRestAsync(IPage page) =>
+        page.WaitForFunctionAsync("document.getAnimations().every(a => a.animationName === 'noose-schimmer')", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+
+    /// <summary>Wait until grids show rows, nothing loads and no record placeholder remains.</summary>
+    private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
+        page.WaitForFunctionAsync("""
+            () => {
+              const loading = '.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row, .mud-main-content .mud-progress-linear';
+              if (document.querySelector(loading)) return false;
+              if (document.querySelector('.noose-aktenkopf[aria-busy="true"], .mud-main-content .mud-skeleton')) return false;
+              return [...document.querySelectorAll('.mud-data-grid')].every(g => g.querySelector('tbody tr'));
+            }
+            """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     // Marks the elements whose own text is a time, a date, a relative time or the build version: the two apps seeded
     // their demo data at different moments and are different builds. The mask covers the element box on both sides,

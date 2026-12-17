@@ -25,7 +25,7 @@ else
     <MudPaper Class="pa-4" Elevation="1" Style="max-width:820px;">
         <MeetingForm @key="_loadedId" Input="_input" ShowStatus="@IsEdit" />
 
-        <FormActions Class="mt-4">
+        <FormActions Busy="@_saving" Class="mt-4">
             <MudButton Href="@BackHref">Abbrechen</MudButton>
             <AuthorizeView Policy="@Policies.WriteAccess">
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"

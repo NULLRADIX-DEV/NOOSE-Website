@@ -19,9 +19,12 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="INotificationService" />
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
-    IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes)
+    IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes,
+    DbFanOutGate gate)
     : INotificationService
 {
+    private readonly DbFanOutGate _gate = gate;
+
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
         CancellationToken cancellationToken = default)
     {
@@ -95,9 +98,9 @@ public class NotificationService(
 
         var now = DateTime.UtcNow;
         open.Title = title;
-        // the bell sorts by CreatedAt, so an unbumped fold would stay buried under newer rows;
-        // the audit interceptor stamps ModifiedAt on an update and leaves CreatedAt alone
+        // bell sort order
         open.CreatedAt = now;
+        open.ModifiedAt = now;
         if (silent)
         {
             open.ReadAt ??= now;
@@ -114,7 +117,6 @@ public class NotificationService(
             Title = title,
             Href = href,
             ReadAt = silent ? DateTime.UtcNow : null,
-            // the audit stamp overwrites it; set anyway, the read-up-to mark compares it
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -209,49 +211,43 @@ public class NotificationService(
         // active recipients only
         var recipient = await db.Users
             .Where(u => agentIds.Contains(u.Id) && u.Status == AgentStatus.Active)
-            .Select(u => new { u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead })
+            .Select(u => new MentionRecipient(u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead))
             .ToListAsync(cancellationToken);
         var administrationTarget = Administration.AdministrationTypes.Contains(targetType);
 
-        var notified = new List<string>();
-        foreach (var e in recipient)
+        var visible = new bool[recipient.Count];
+        if (recipient.Count == 1)
         {
-            // gate on recipient's own visibility, not the trigger's (no record/classification leak)
-            if (e.PartnerAgency is { } agency)
-            {
-                // child release unknown
-                if (childType is not null
-                    || !await Visibility.IsRecordVisibleAsync(db, targetType, targetId,
-                        new ViewerScope(false, false, e.Id, agency), cancellationToken))
+            visible[0] = await MaySeeAsync(db, recipient[0], targetType, targetId, childType, administrationTarget, cancellationToken);
+        }
+        else
+        {
+            await Parallel.ForEachAsync(Enumerable.Range(0, recipient.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
+                async (i, ct) => visible[i] = await _gate.RunAsync(async () =>
                 {
-                    continue;
-                }
-            }
-            else if (administrationTarget)
+                    // own context each
+                    await using var check = await dbFactory.CreateDbContextAsync(ct);
+                    return await MaySeeAsync(check, recipient[i], targetType, targetId, childType, administrationTarget, ct);
+                }, ct));
+        }
+
+        var notified = new List<string>();
+        for (var i = 0; i < recipient.Count; i++)
+        {
+            if (!visible[i])
             {
-                // the bool shim carries no workspace flags and would answer "hidden" for every recipient
-                var scope = Administration.AdministrationTypes.ScopeOf(e.Id, e.Rank, e.IsAdmin, e.IsHRB, e.IsTeamLead);
-                if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, scope, cancellationToken))
-                {
-                    continue;
-                }
-            }
-            else
-            {
-                var recipientIsLeadership = e.IsAdmin || e.Rank is >= RankRules.LeadershipFloor;
-                if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, recipientIsLeadership, cancellationToken, e.Id))
-                {
-                    continue;
-                }
+                continue;
             }
             db.Notifications.Add(new Notification
             {
-                RecipientId = e.Id,
+                RecipientId = recipient[i].Id,
                 Type = NotificationType.Mention,
                 Title = title,
                 Href = href,
+                CreatedAt = DateTime.UtcNow,
             });
-            notified.Add(e.Id);
+            notified.Add(recipient[i].Id);
         }
 
         if (notified.Count == 0)
@@ -267,6 +263,32 @@ public class NotificationService(
 
         // one channel post per mention event; pings the mentioned recipients directly
         await PushAsync(db, NotificationType.Mention, href, notified, headline: null, title, cancellationToken);
+    }
+
+    private const int MentionCheckParallelism = 4;
+
+    private sealed record MentionRecipient(string Id, bool IsAdmin, Rank? Rank, PartnerAgency? PartnerAgency, bool IsHRB, bool IsTeamLead);
+
+    /// <summary>Whether the recipient may see the record, judged on their own scope.</summary>
+    private static async Task<bool> MaySeeAsync(AppDbContext db, MentionRecipient e, string targetType, string targetId,
+        string? childType, bool administrationTarget, CancellationToken cancellationToken)
+    {
+        // recipient's own visibility
+        if (e.PartnerAgency is { } agency)
+        {
+            // child release unknown
+            return childType is null
+                && await Visibility.IsRecordVisibleAsync(db, targetType, targetId,
+                    new ViewerScope(false, false, e.Id, agency), cancellationToken);
+        }
+        if (administrationTarget)
+        {
+            // shim lacks workspace flags
+            var scope = Administration.AdministrationTypes.ScopeOf(e.Id, e.Rank, e.IsAdmin, e.IsHRB, e.IsTeamLead);
+            return await Visibility.IsRecordVisibleAsync(db, targetType, targetId, scope, cancellationToken);
+        }
+        var recipientIsLeadership = e.IsAdmin || e.Rank is >= RankRules.LeadershipFloor;
+        return await Visibility.IsRecordVisibleAsync(db, targetType, targetId, recipientIsLeadership, cancellationToken, e.Id);
     }
 
     public Task NotifyManyAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
@@ -554,8 +576,7 @@ public class NotificationService(
             return 0;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Notifications
-            .CountAsync(n => n.RecipientId == agentId && n.ReadAt == null, cancellationToken);
+        return await CompiledQueries.UnreadCount(db, agentId, cancellationToken);
     }
 
     public async Task AsReadMarkAsync(string notificationId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -568,7 +589,9 @@ public class NotificationService(
         {
             return;
         }
-        n.ReadAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        n.ReadAt = now;
+        n.ModifiedAt = now;
         await db.SaveChangesAsync(cancellationToken);
 
         broadcaster.Report(n.RecipientId);
@@ -583,22 +606,18 @@ public class NotificationService(
             return;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var open = await db.Notifications
+        var now = DateTime.UtcNow;
+        // skips save interceptors
+        var changed = await db.Notifications
             .Where(n => n.RecipientId == agentId && n.Type == type && n.Href == href
                         && n.ReadAt == null && n.CreatedAt <= notAfterUtc)
-            .ToListAsync(cancellationToken);
-        if (open.Count == 0)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.ReadAt, now)
+                .SetProperty(n => n.ModifiedAt, now), cancellationToken);
+        if (changed > 0)
         {
-            return;
+            broadcaster.Report(agentId);
         }
-        var now = DateTime.UtcNow;
-        foreach (var n in open)
-        {
-            n.ReadAt = now;
-        }
-        await db.SaveChangesAsync(cancellationToken);
-
-        broadcaster.Report(agentId);
     }
 
     public async Task AllAsReadAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -609,21 +628,16 @@ public class NotificationService(
             return;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var open = await db.Notifications
-            .Where(n => n.RecipientId == agentId && n.ReadAt == null)
-            .ToListAsync(cancellationToken);
-        if (open.Count == 0)
-        {
-            return;
-        }
         var now = DateTime.UtcNow;
-        foreach (var n in open)
+        var changed = await db.Notifications
+            .Where(n => n.RecipientId == agentId && n.ReadAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.ReadAt, now)
+                .SetProperty(n => n.ModifiedAt, now), cancellationToken);
+        if (changed > 0)
         {
-            n.ReadAt = now;
+            broadcaster.Report(agentId);
         }
-        await db.SaveChangesAsync(cancellationToken);
-
-        broadcaster.Report(agentId);
     }
 
     public async Task<NotificationInboxPage> GetInboxAsync(ClaimsPrincipal actor, NotificationInboxQuery query,

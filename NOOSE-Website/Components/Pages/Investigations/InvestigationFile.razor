@@ -10,7 +10,7 @@
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_detail is null)
 {
@@ -171,18 +171,43 @@ else
     // bumped each time a reference is followed, so the same link opens a folded interrogation again
     private int _highlightRound;
 
-    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
+
+    protected override void OnInitialized()
+    {
+        _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
-        _user = (await AuthStateTask).User;
-        _detail = await Investigations.GetAsync(Id, _user);
+        _detail = null;
+        var id = Id;
+        var run = _run = _phases.Begin();
+        InvestigationDetail? detail;
+        try
+        {
+            detail = await Investigations.GetAsync(id, _user, run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        _detail = detail;
         ReadHighlight(scroll: true);
         _load = false;
     }
@@ -195,7 +220,11 @@ else
             StateHasChanged();
         });
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _phases.Dispose();
+    }
 
     /// <summary>Reads the entry to highlight; an id that is hidden, deleted or made up does nothing and says nothing.</summary>
     private void ReadHighlight(bool scroll)
@@ -215,10 +244,13 @@ else
 
     private async Task ReloadAsync()
     {
-        _detail = await Investigations.GetAsync(Id, _user);
-        // an edit keeps the mark where it was, but does not jump back to it
-        ReadHighlight(scroll: false);
-        StateHasChanged();
+        var id = Id;
+        await _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => Investigations.GetAsync(id, _user, c), detail =>
+        {
+            _detail = detail;
+            // keep mark
+            ReadHighlight(scroll: false);
+        }));
     }
 
     private async Task DeleteAsync()

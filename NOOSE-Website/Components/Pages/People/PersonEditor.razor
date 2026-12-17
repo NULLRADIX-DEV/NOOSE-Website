@@ -81,7 +81,7 @@ else
         <ProfileForm @key="_loadedId" Input="_input" />
     </MudForm>
 
-    <FormActions Justify="Justify.FlexStart" Class="mt-4">
+    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         @if (IsEdit)
         {
             <AuthorizeView Policy="@Policies.WriteAccess">

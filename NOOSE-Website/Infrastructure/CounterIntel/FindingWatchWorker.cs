@@ -14,7 +14,7 @@ public sealed class FindingWatchWorker(IServiceScopeFactory scopeFactory, ILogge
         try
         {
             // after the other workers' first pass
-            await Task.Delay(TimeSpan.FromMinutes(2), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(FindingWatchWorker), TimeSpan.FromMinutes(2)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

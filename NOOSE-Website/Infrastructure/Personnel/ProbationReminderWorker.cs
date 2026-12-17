@@ -13,7 +13,7 @@ public sealed class ProbationReminderWorker(IServiceScopeFactory scopeFactory, I
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(ProbationReminderWorker), TimeSpan.FromSeconds(45)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

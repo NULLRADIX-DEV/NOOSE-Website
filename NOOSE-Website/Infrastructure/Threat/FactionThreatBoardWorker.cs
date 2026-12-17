@@ -15,7 +15,7 @@ public sealed class FactionThreatBoardWorker(IServiceScopeFactory scopeFactory, 
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(90), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(FactionThreatBoardWorker), TimeSpan.FromSeconds(90)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

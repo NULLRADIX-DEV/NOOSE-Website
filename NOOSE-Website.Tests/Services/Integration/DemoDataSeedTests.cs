@@ -62,7 +62,7 @@ public sealed class DemoDataSeedTests
             new IdentityErrorDescriber(), null!, NullLogger<UserManager<Agent>>.Instance);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var situation = new PublicSituationService(factory, new PublicModuleService(factory, cache), cache);
-        return (new DemoDataService(factory, new CountingCaseNumbers(), users, situation), factory, identityDb);
+        return (new DemoDataService(factory, new CountingCaseNumbers(), users, situation, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), factory, identityDb);
     }
 
     [Fact]

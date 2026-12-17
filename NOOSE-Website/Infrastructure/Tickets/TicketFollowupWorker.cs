@@ -28,7 +28,7 @@ public sealed class TicketFollowupWorker(IServiceScopeFactory scopeFactory, ILog
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(TicketFollowupWorker), TimeSpan.FromMinutes(1)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

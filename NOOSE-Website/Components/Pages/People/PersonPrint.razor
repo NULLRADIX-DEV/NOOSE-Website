@@ -13,7 +13,7 @@
 @inject IJSRuntime JS
 @using NOOSE_Website.Models.Informants
 
-<PageTitle>@(_person is null ? "Druckansicht" : $"Personenakte {_person.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _person is null ? "Druckansicht" : $"Personenakte {_person.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -348,6 +348,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();

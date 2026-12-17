@@ -115,7 +115,7 @@ else
             </MudItem>
         </MudGrid>
 
-        <FormActions Justify="Justify.FlexStart" Class="mt-4">
+        <FormActions Busy="@_saving" Justify="Justify.FlexStart" Class="mt-4">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                        OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
         </FormActions>

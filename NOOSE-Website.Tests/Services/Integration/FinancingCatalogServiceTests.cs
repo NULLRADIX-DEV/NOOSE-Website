@@ -21,7 +21,7 @@ public sealed class FinancingCatalogServiceTests
         => ClaimsPrincipalBuilder.Agent("tl").WithRank(Rank.Director).AsTeamLead().Build();
 
     private static FinancingCatalogService Build(SqliteTestContext ctx)
-        => new(ctx.Factory, Substitute.For<IProfileSuggestionService>());
+        => new(ctx.Factory, Substitute.For<IProfileSuggestionService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
     private static FinancingItemInput Input(string name, decimal price = 1_000m, int percent = 100,
         int max = 1, Rank min = Rank.Trainee, bool active = true, string? category = null, int sorting = 0)
@@ -223,7 +223,7 @@ public sealed class FinancingCatalogServiceTests
     {
         using var ctx = new SqliteTestContext();
         var suggestions = Substitute.For<IProfileSuggestionService>();
-        var svc = new FinancingCatalogService(ctx.Factory, suggestions);
+        var svc = new FinancingCatalogService(ctx.Factory, suggestions, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.CreateAsync(Input("Schutzweste", category: "Ausrüstung"), Leader());
 
@@ -239,7 +239,7 @@ public sealed class FinancingCatalogServiceTests
     {
         using var ctx = new SqliteTestContext();
         var suggestions = Substitute.For<IProfileSuggestionService>();
-        var svc = new FinancingCatalogService(ctx.Factory, suggestions);
+        var svc = new FinancingCatalogService(ctx.Factory, suggestions, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.CreateAsync(Input("Ohne Kategorie"), Leader());
 

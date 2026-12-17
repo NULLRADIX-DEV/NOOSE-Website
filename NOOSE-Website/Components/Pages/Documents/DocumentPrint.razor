@@ -4,7 +4,7 @@
 @inject IDocumentService DocumentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_document is null ? "Druckansicht" : _document.Title) · FIB</PageTitle>
+<PageTitle>@(_load || _document is null ? "Druckansicht" : _document.Title) · FIB</PageTitle>
 
 @if (_load)
 {
@@ -77,6 +77,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // row in circuit
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
         var user = (await AuthStateTask).User;
         var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();

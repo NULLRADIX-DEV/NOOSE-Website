@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Account;
@@ -16,6 +17,7 @@ public static class AgentFileEndpointRouteBuilderExtensions
             string fileName,
             [FromServices] IAgentManagementService agents,
             [FromServices] IAgentAvatarStorageService storage,
+            [FromServices] IImageVariantService variants,
             HttpContext http,
             CancellationToken cancellationToken) =>
         {
@@ -37,7 +39,9 @@ public static class AgentFileEndpointRouteBuilderExtensions
                 return Results.NotFound();
             }
 
-            return Results.File(stream, contentType);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, contentType, fileName,
+                variants, ImageKinds.Avatars, () => storage.OpenRead(fileName), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

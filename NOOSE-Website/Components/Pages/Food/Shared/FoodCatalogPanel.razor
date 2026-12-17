@@ -122,8 +122,8 @@
                             <td class="noose-mobil-aus">
                                 @if (row.HasImage && _mayOpenEvidence)
                                 {
-                                    <MudImage Src="@($"/dateien/asservate/{item.EvidenceItemId}")" Height="40" Width="40"
-                                              ObjectFit="ObjectFit.Contain" Class="rounded" loading="lazy" />
+                                    <MudImage Src="@ImageVariants.Url($"/dateien/asservate/{item.EvidenceItemId}", ImageVariants.Thumb)" Height="40" Width="40"
+                                              ObjectFit="ObjectFit.Contain" Class="rounded" loading="lazy" decoding="async" />
                                 }
                                 else
                                 {
@@ -213,8 +213,7 @@
         {
             try
             {
-                // Bump ?v= when app.js changes
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./app.js?v=4");
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
             }
             catch (JSDisconnectedException)
             {

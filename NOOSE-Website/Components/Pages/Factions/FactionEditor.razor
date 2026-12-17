@@ -36,7 +36,7 @@ else
     }
 
     @* pinned to the bottom of the screen below 960px; from 960px up the left-aligned row as before *@
-    <FormActions Justify="Justify.FlexStart" Class="mt-4">
+    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
         <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>

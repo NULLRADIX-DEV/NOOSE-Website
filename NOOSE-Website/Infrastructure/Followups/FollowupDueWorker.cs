@@ -15,7 +15,7 @@ public sealed class FollowupDueWorker(IServiceScopeFactory scopeFactory, ILogger
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(FollowupDueWorker), TimeSpan.FromSeconds(30)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

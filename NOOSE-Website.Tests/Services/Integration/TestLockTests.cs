@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Common;
@@ -173,10 +174,5 @@ public sealed class TestLockTests
     }
 
     private static SearchService NewSearch(SqliteTestContext ctx)
-    {
-        var plain = SearchTestHost.Providers(ctx);
-        return new SearchService(plain, ctx.Factory, new SearchTestHost.UnrestrictedPartnerPolicy(),
-            Options.Create(new SearchOptions { MaxConcurrency = 1 }), NullLogger<SearchService>.Instance,
-            new TestLockService(ctx.Factory));
-    }
+        => SearchTestHost.NewService(ctx, testLocks: new TestLockService(ctx.Factory));
 }

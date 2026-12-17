@@ -1,4 +1,6 @@
 ﻿using System.Security.Claims;
+using NOOSE_Website.Authorization;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Activities;
 using NOOSE_Website.Data.Entities.Common;
@@ -10,6 +12,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
@@ -920,5 +923,260 @@ public sealed class TimelineServiceTests
         var result = await svc.GetNewSinceAsync("Person", "p1", Junior(), Utc(3));
 
         Assert.Empty(result);
+    }
+
+    private static readonly DateTime Since = Utc(10);
+
+    private static void AddAudit(AppDbContext db, string type, string id, AuditAction action, DateTime at, string? agentId = null)
+        => db.AuditLogs.Add(new AuditLog
+        {
+            EntityType = type, EntityId = id, Action = action, Timestamp = at, AgentName = "Falcon", AgentId = agentId,
+            ChangesJson = action == AuditAction.Modified ? "{\"Name\":[\"Alt\",\"Neu\"]}" : null,
+        });
+
+    private static void SeedPersonEvents(AppDbContext db)
+    {
+        db.People.Add(Seed.Person("p1", "Max"));
+        db.People.Add(Seed.Person("p2", "Moritz"));
+        foreach (var day in new[] { 5, 15 })
+        {
+            AddAudit(db, "Person", "p1", AuditAction.Modified, Utc(day));
+            db.ClassificationHistory.Add(new ClassificationHistory
+            {
+                EntityType = "Person", EntityId = "p1", Value = Classification.SuspicionCase,
+                Justification = "Grund", Timestamp = Utc(day), AgentName = "Falcon",
+            });
+            db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "k", CreatedAt = Utc(day), CreatedById = "other" });
+            db.PersonDocs.Add(new PersonDoc { Id = $"d{day}", PersonId = "p1", Timestamp = Utc(day), CreatedAt = Utc(day) });
+            AddAudit(db, "PersonDoc", $"d{day}", AuditAction.Created, Utc(day));
+            db.Sources.Add(new Source
+            {
+                EntityType = "Person", EntityId = "p1", Type = SourceType.Link, Title = $"Q{day}", CreatedAt = Utc(day), CreatedById = "other",
+            });
+            db.Followups.Add(new Followup
+            {
+                EntityType = "Person", EntityId = "p1", DueAt = Utc(20), Note = $"W{day}", CreatedAt = Utc(day), CreatedById = "other",
+            });
+            db.Links.Add(new Link
+            {
+                SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2",
+                Label = $"L{day}", Automatic = false, CreatedAt = Utc(day),
+            });
+            db.PersonPhotos.Add(new PersonPhoto
+            {
+                Id = $"ph{day}", PersonId = "p1", OriginalName = "f.jpg", FileNameSaved = "a.jpg", ContentType = "image/jpeg", CreatedAt = Utc(day),
+            });
+            AddAudit(db, "PersonPhoto", $"ph{day}", AuditAction.Created, Utc(day));
+            db.Observations.Add(new Observation
+            {
+                PersonId = "p1", Start = Utc(day), Location = $"Ort{day}", Sighting = "s", CreatedAt = Utc(day), CreatedById = "other",
+            });
+        }
+        // late entry
+        db.Observations.Add(new Observation
+        {
+            PersonId = "p1", Start = Utc(5), Location = "Nachtrag", Sighting = "s", CreatedAt = Utc(16), CreatedById = "other",
+        });
+        db.Followups.Add(new Followup
+        {
+            EntityType = "Person", EntityId = "p1", DueAt = Utc(20), Note = "erledigt", CreatedAt = Utc(5), CreatedById = "other",
+            Done = true, DoneAt = Utc(15), DoneById = "other",
+        });
+        db.Links.Add(new Link
+        {
+            SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2",
+            Label = "entfernt", Automatic = false, CreatedAt = Utc(5), IsDeleted = true, DeletedAt = Utc(15),
+        });
+        db.PersonRelations.Add(new PersonRelation
+        {
+            PersonAId = "p1", PersonBId = "p2", Type = RelationType.Known, CreatedAt = Utc(15), CreatedById = "other",
+        });
+        db.PersonRelations.Add(new PersonRelation
+        {
+            PersonAId = "p2", PersonBId = "p1", Type = RelationType.Known, CreatedAt = Utc(5), CreatedById = "other",
+        });
+    }
+
+    private static void SeedFactionEvents(AppDbContext db)
+    {
+        db.Factions.Add(Seed.Faction("f1"));
+        db.People.Add(Seed.Person("pm", "Member"));
+        db.People.Add(Seed.Person("p2", "Moritz"));
+        foreach (var day in new[] { 5, 15 })
+        {
+            AddAudit(db, "Faction", "f1", AuditAction.Modified, Utc(day));
+            db.ClassificationHistory.Add(new ClassificationHistory
+            {
+                EntityType = "Faction", EntityId = "f1", Value = Classification.SuspicionCase,
+                Justification = "Grund", Timestamp = Utc(day), AgentName = "Falcon",
+            });
+            db.Comments.Add(new Comment { EntityType = "Faction", EntityId = "f1", Text = "k", CreatedAt = Utc(day), CreatedById = "other" });
+            db.Sources.Add(new Source
+            {
+                EntityType = "Faction", EntityId = "f1", Type = SourceType.Link, Title = $"Q{day}", CreatedAt = Utc(day), CreatedById = "other",
+            });
+            db.Followups.Add(new Followup
+            {
+                EntityType = "Faction", EntityId = "f1", DueAt = Utc(20), Note = $"W{day}", CreatedAt = Utc(day), CreatedById = "other",
+            });
+            db.Links.Add(new Link
+            {
+                SourceType = "Faction", SourceId = "f1", TargetType = "Person", TargetId = "p2",
+                Label = $"L{day}", Automatic = false, CreatedAt = Utc(day),
+            });
+            db.FactionMembers.Add(new FactionMember { Id = $"m{day}", FactionId = "f1", PersonId = "pm", CreatedAt = Utc(day) });
+            AddAudit(db, "FactionMember", $"m{day}", AuditAction.Created, Utc(day));
+            db.FactionPhotos.Add(new FactionPhoto
+            {
+                Id = $"fp{day}", FactionId = "f1", OriginalName = "f.jpg", FileNameSaved = "a.jpg", ContentType = "image/jpeg", CreatedAt = Utc(day),
+            });
+            AddAudit(db, "FactionPhoto", $"fp{day}", AuditAction.Created, Utc(day));
+        }
+        db.Followups.Add(new Followup
+        {
+            EntityType = "Faction", EntityId = "f1", DueAt = Utc(20), Note = "erledigt", CreatedAt = Utc(5), CreatedById = "other",
+            Done = true, DoneAt = Utc(15), DoneById = "other",
+        });
+        db.Links.Add(new Link
+        {
+            SourceType = "Faction", SourceId = "f1", TargetType = "Person", TargetId = "p2",
+            Label = "entfernt", Automatic = false, CreatedAt = Utc(5), IsDeleted = true, DeletedAt = Utc(15),
+        });
+        // date, created
+        foreach (var (id, date, created) in new[] { ("a1", 5, 5), ("a2", 15, 15), ("a3", 5, 16) })
+        {
+            db.AgentActivities.Add(new AgentActivity { Id = id, Title = id, ActivityDate = Utc(date), CreatedAt = Utc(created), CreatedById = "other" });
+            db.AgentActivityLinks.Add(new AgentActivityLink { AgentActivityId = id, TargetType = "Faction", TargetId = "f1" });
+        }
+    }
+
+    private static List<(TimelineCategory, DateTime, string)> Shape(IEnumerable<TimelineEntry> entries)
+        => entries.Select(e => (e.Category, e.Timestamp, e.Title))
+            .OrderBy(e => e.Timestamp).ThenBy(e => e.Category).ThenBy(e => e.Title, StringComparer.Ordinal).ToList();
+
+    [Theory]
+    [InlineData("Person", "p1")]
+    [InlineData("Faction", "f1")]
+    public async Task NewSince_equals_full_timeline_filtered_by_IsNew(string type, string id)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            if (type == "Person")
+            {
+                SeedPersonEvents(db);
+            }
+            else
+            {
+                SeedFactionEvents(db);
+            }
+            db.SaveChanges();
+        }
+        var svc = Build(ctx);
+        var viewer = Leader();
+
+        var expected = (await svc.GetTimelineAsync(type, id, viewer)).Where(e => RecordVisits.IsNew(e, Since, viewer.GetAgentId())).ToList();
+        var actual = await svc.GetNewSinceAsync(type, id, viewer, Since);
+
+        Assert.NotEmpty(expected);
+        Assert.True(expected.Select(e => e.Category).Distinct().Count() >= 7);
+        Assert.Equal(Shape(expected), Shape(actual));
+    }
+
+    [Fact]
+    public async Task Audit_children_are_sub_queries_of_the_audit_statement_not_commands()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            SeedPersonEvents(db);
+            db.SaveChanges();
+        }
+        var counter = new QueryCounter();
+        var svc = new TimelineService(counter.FactoryFor(ctx));
+        counter.Reset();
+
+        await svc.GetNewSinceAsync("Person", "p1", Leader(), Since);
+        await svc.GetTimelineAsync("Person", "p1", Leader());
+
+        // ids as sub-queries
+        string Table<T>() where T : class
+        {
+            using var db = ctx.NewContext();
+            return db.Model.FindEntityType(typeof(T))!.GetTableName()!;
+        }
+        var auditTable = Table<AuditLog>();
+        foreach (var child in new[] { Table<PersonDoc>(), Table<OeffentlicheFahndung>() })
+        {
+            Assert.All(counter.CommandTexts.Where(t => t.Contains(child, StringComparison.Ordinal)),
+                t => Assert.Contains(auditTable, t, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task NewSince_for_partner_matches_full_filter()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max"));
+            db.PartnerShares.Add(new PartnerShare
+            {
+                EntityType = "Person", EntityId = "p1", Agency = PartnerAgency.LSPD, IncludesChildren = true, CreatedAt = Utc(1),
+            });
+            foreach (var day in new[] { 5, 15 })
+            {
+                AddAudit(db, "Person", "p1", AuditAction.Modified, Utc(day));
+                db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "k", CreatedAt = Utc(day), CreatedById = "other" });
+            }
+            db.SaveChanges();
+        }
+        var svc = Build(ctx);
+        var viewer = Partner();
+
+        var expected = (await svc.GetTimelineAsync("Person", "p1", viewer)).Where(e => RecordVisits.IsNew(e, Since, viewer.GetAgentId())).ToList();
+        var actual = await svc.GetNewSinceAsync("Person", "p1", viewer, Since);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(Shape(expected), Shape(actual));
+    }
+
+    [Fact]
+    public async Task NewSince_skips_change_details()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            SeedPersonEvents(db);
+            db.SaveChanges();
+        }
+        var svc = Build(ctx);
+
+        var full = await svc.GetTimelineAsync("Person", "p1", Leader());
+        var result = await svc.GetNewSinceAsync("Person", "p1", Leader(), Since);
+
+        Assert.Contains(full, e => e.Changes is not null);
+        Assert.NotEmpty(result);
+        Assert.All(result, e => Assert.Null(e.Changes));
+    }
+
+    [Fact]
+    public async Task NewSince_ignores_own_actions()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max"));
+            AddAudit(db, "Person", "p1", AuditAction.Modified, Utc(15), agentId: "lead");
+            AddAudit(db, "Person", "p1", AuditAction.Modified, Utc(16), agentId: "other");
+            AddAudit(db, "Person", "p1", AuditAction.Modified, Utc(17));
+            db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "k", CreatedAt = Utc(18), CreatedById = "lead" });
+            db.SaveChanges();
+        }
+        var svc = Build(ctx);
+
+        var result = await svc.GetNewSinceAsync("Person", "p1", Leader(), Since);
+
+        Assert.Equal([Utc(17), Utc(16)], result.Select(e => e.Timestamp).ToArray());
     }
 }

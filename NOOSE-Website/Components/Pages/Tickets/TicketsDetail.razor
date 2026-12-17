@@ -24,7 +24,7 @@ else if (_ticket is null)
 }
 else
 {
-    @* two headers rather than an empty ⋮ menu for a participant: whoever is not the desk gets no actions at all *@
+    @* participants get no actions *@
     @if (!_canWrite)
     {
         <PageHeader Icon="@Icons.Material.Filled.Forum"
@@ -45,60 +45,37 @@ else
                                StartIcon="@Icons.Material.Filled.AssignmentInd">Übernehmen</MudButton>
                 }
             </Actions>
-            @* below 960px in the ⋮ menu, behind the same _canWrite as the buttons; deleting last after a line *@
-            <MoreActions>
+            <Drops>
                 @if (_canWrite)
                 {
-                    <MudButton OnClick="AssignToAsync" Variant="Variant.Outlined" Color="Color.Default"
-                               StartIcon="@Icons.Material.Filled.PersonSearch">Zuweisen</MudButton>
-                    <MudMenu Label="Kategorie" Variant="Variant.Outlined" Color="Color.Default"
-                             StartIcon="@Icons.Material.Filled.Category">
-                        @foreach (var option in TicketKategorieDisplay.All)
-                        {
-                            <MudMenuItem OnClick="@(() => SetCategoryAsync(option))"
-                                         Disabled="@(option == _ticket.Category)">
-                                @TicketKategorieDisplay.Name(option)
-                            </MudMenuItem>
-                        }
-                    </MudMenu>
-                    <MudButton OnClick="SetPriorityAsync" Variant="Variant.Outlined" Color="Color.Default"
-                               StartIcon="@Icons.Material.Filled.LowPriority">Priorität</MudButton>
-                    <MudMenu Label="Status setzen" Variant="Variant.Outlined" Color="Color.Default"
-                             StartIcon="@Icons.Material.Filled.Flag">
-                        @foreach (var target in TicketRules.AllowedTargets(_ticket.Status))
-                        {
-                            <MudMenuItem OnClick="@(() => SetStatusAsync(target))">
-                                @TicketStatusDisplay.Name(target)
-                            </MudMenuItem>
-                        }
-                    </MudMenu>
-                    <MudButton OnClick="ToCaseAsync" Disabled="_busy" Variant="Variant.Outlined"
-                               Color="Color.Secondary" StartIcon="@Icons.Material.Filled.FolderSpecial">
-                        Vorgang anlegen
-                    </MudButton>
-                    <MudButton OnClick="DeleteAsync" Variant="Variant.Text" Color="Color.Error"
-                               StartIcon="@Icons.Material.Filled.Delete">Löschen</MudButton>
+                    <ActionDrop Icon="@Icons.Material.Filled.PersonSearch" Label="Zuweisen" OnClick="AssignToAsync" />
+                    <ActionDrop Icon="@Icons.Material.Filled.Category" Label="Kategorie">
+                        <Menu>
+                            @foreach (var option in TicketKategorieDisplay.All)
+                            {
+                                <MudMenuItem OnClick="@(() => SetCategoryAsync(option))"
+                                             Disabled="@(option == _ticket.Category)">
+                                    @TicketKategorieDisplay.Name(option)
+                                </MudMenuItem>
+                            }
+                        </Menu>
+                    </ActionDrop>
+                    <ActionDrop Icon="@Icons.Material.Filled.LowPriority" Label="Priorität" OnClick="SetPriorityAsync" />
+                    <ActionDrop Icon="@Icons.Material.Filled.Flag" Label="Status setzen">
+                        <Menu>
+                            @foreach (var target in TicketRules.AllowedTargets(_ticket.Status))
+                            {
+                                <MudMenuItem OnClick="@(() => SetStatusAsync(target))">
+                                    @TicketStatusDisplay.Name(target)
+                                </MudMenuItem>
+                            }
+                        </Menu>
+                    </ActionDrop>
+                    <ActionDrop Icon="@Icons.Material.Filled.FolderSpecial" Label="Vorgang anlegen" OnClick="ToCaseAsync"
+                                Disabled="_busy" Color="Color.Secondary" />
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
                 }
-            </MoreActions>
-            <MoreActionsMenu>
-                @if (_canWrite)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.PersonSearch" OnClick="AssignToAsync">Zuweisen</MudMenuItem>
-                    @foreach (var option in TicketKategorieDisplay.All)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Category" OnClick="@(() => SetCategoryAsync(option))"
-                                     Disabled="@(option == _ticket.Category)">Kategorie: @TicketKategorieDisplay.Name(option)</MudMenuItem>
-                    }
-                    <MudMenuItem Icon="@Icons.Material.Filled.LowPriority" OnClick="SetPriorityAsync">Priorität</MudMenuItem>
-                    @foreach (var target in TicketRules.AllowedTargets(_ticket.Status))
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Flag" OnClick="@(() => SetStatusAsync(target))">Status: @TicketStatusDisplay.Name(target)</MudMenuItem>
-                    }
-                    <MudMenuItem Icon="@Icons.Material.Filled.FolderSpecial" OnClick="ToCaseAsync" Disabled="_busy">Vorgang anlegen</MudMenuItem>
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                }
-            </MoreActionsMenu>
+            </Drops>
         </PageHeader>
     }
 

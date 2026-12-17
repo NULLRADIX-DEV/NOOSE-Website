@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
 
 @* Public shell (career page, invite, applicant portal); no nav/drawer, no maintenance wall, no auth chrome. *@
 <MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
@@ -13,7 +14,7 @@
             @* the wordmark is the only way out of an invite link, as in the other shells *@
             <MudLink Href="/" Underline="Underline.None" Color="Color.Inherit">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                    <MudImage Src="FibIcon.png" Alt="Wappen des FIB" Height="40" />
+                    <MudImage Src="FibIcon-128.png" Alt="Wappen des FIB" Height="40" />
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.h6" Style="font-weight:700;letter-spacing:.12em;line-height:1.1;">F.I.B.</MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">Federal Investigation Bureau</MudText>
@@ -22,7 +23,10 @@
             </MudLink>
         </MudStack>
 
-        @Body
+        <div class="noose-seite-inhalt">
+            @Body
+        </div>
+        <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="mt-6">
             <MudLink Href="@LegalData.ImprintUrl" Target="_blank" rel="noopener noreferrer"

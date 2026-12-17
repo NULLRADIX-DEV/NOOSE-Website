@@ -18,7 +18,8 @@ public partial class DemoDataService(
     IDbContextFactory<AppDbContext> dbFactory,
     ICaseNumberService caseNumbers,
     UserManager<Agent> userManager,
-    Public.IPublicSituationService situation) : IDemoDataService
+    Public.IPublicSituationService situation,
+    RareData rare) : IDemoDataService
 {
     public async Task<int> SeedAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -108,7 +109,7 @@ public partial class DemoDataService(
         added += await SeedAnnouncementsAsync(db, restamps, cancellationToken);
         added += await SeedRecordNotesAsync(db, people, factions, records, restamps, cancellationToken);
         added += await SeedLibraryAsync(db, records, restamps, cancellationToken);
-        added += await SeedNotificationsAsync(db, people, records, restamps, cancellationToken);
+        added += await SeedNotificationsAsync(db, people, records, cancellationToken);
         added += await SeedWarrantsAsync(db, people, records, restamps, cancellationToken);
         added += await SeedRequestsAsync(db, people, factions, restamps, cancellationToken);
         added += await SeedPresentationsAsync(db, restamps, cancellationToken);
@@ -120,6 +121,10 @@ public partial class DemoDataService(
         await ApplyTimestampsAsync(db, stamps, cancellationToken);
         await ApplyRestampsAsync(db, restamps, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        rare.Retire(RareData.Areas.Tags);
+        rare.Retire(RareData.Areas.LawBooks);
+        rare.Retire(RareData.Areas.FinancingCatalog);
+        rare.Retire(RareData.Areas.FoodCatalog);
 
         // owns its own settings rows and cache, so it runs on its own context after the commit
         added += await SeedSituationLevelAsync(actor, cancellationToken);

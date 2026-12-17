@@ -1,11 +1,9 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Infrastructure.Announcements;
 using NOOSE_Website.Infrastructure.Chat;
-using NOOSE_Website.Infrastructure.Financing;
-using NOOSE_Website.Infrastructure.Food;
 using NOOSE_Website.Infrastructure.Shares;
-using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Administration;
 using NOOSE_Website.Services.Public;
 
@@ -21,22 +19,20 @@ public sealed class NavBadgeState(
     IBountyService bounty,
     IAnnouncementService boardService,
     IRegulationService regulationService,
-    IFinancingService financingService,
-    IFoodService foodService,
     IWarrantService warrantService,
-    ITipService tipService,
     IAdministrationChatService administrationChat,
     SharesBroadcaster sharesBroadcaster,
     AcknowledgmentBroadcaster acknowledgmentBroadcaster,
-    FinancingBroadcaster financingBroadcaster,
-    FoodBroadcaster foodBroadcaster,
-    TipsBroadcaster tipsBroadcaster,
+    NavBadgeHub hub,
     AdministrationChatBroadcaster administrationChatBroadcaster,
     ILogger<NavBadgeState> logger) : IDisposable
 {
-    // reloads from several broadcasters must not interleave their writes
+    // guards counts
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    // newest read
+    private readonly Dictionary<string, long> _stored = new(StringComparer.Ordinal);
+    private long _issued;
+    private readonly ConcurrentDictionary<string, int> _counts = new(StringComparer.Ordinal);
     private ClaimsPrincipal? _user;
     private Task? _initialized;
     private bool _subscribed;
@@ -45,114 +41,166 @@ public sealed class NavBadgeState(
     public event Action? Changed;
 
     /// <summary>Open items behind a catalog badge key, 0 when unknown.</summary>
-    public int Count(string? badgeKey) => badgeKey is not null && _counts.TryGetValue(badgeKey, out var n) ? n : 0;
+    public int Count(string? badgeKey)
+    {
+        // gate per read
+        if (badgeKey is null || _user is not { } user || !MayHave(badgeKey, user))
+        {
+            return 0;
+        }
+        return NavBadgeHub.Owns(badgeKey) ? hub.Count(badgeKey) : _counts.GetValueOrDefault(badgeKey);
+    }
 
-    /// <summary>Loads once per circuit; live subscribes to the broadcasters, prerender passes false.</summary>
+    // per-viewer gate
+    private static bool MayHave(string badgeKey, ClaimsPrincipal user) => badgeKey switch
+    {
+        NavBadgeHub.Financing or NavBadgeHub.Food => user.IsLeadership(),
+        NavBadgeHub.Tips => user.IsInternalAgent(),
+        "administration-chat" => user.MayAdministrationWrite(),
+        "shares" => user.MayHighestClassification() || user.IsLeadership(),
+        _ => true
+    };
+
+    /// <summary>Loads once per circuit; prerender (live false) loads and subscribes nothing.</summary>
     public Task InitializeAsync(ClaimsPrincipal user, bool live)
     {
-        // partners get no badges at all
-        if (user.IsPartner())
+        // partner, prerender: none
+        if (user.IsPartner() || !live)
         {
             return Task.CompletedTask;
         }
-        _user ??= user;
-        if (live && !_subscribed)
+        _user = user;
+        if (!_subscribed)
         {
             _subscribed = true;
             sharesBroadcaster.Modified += OnSharesModified;
             acknowledgmentBroadcaster.Modified += OnAcknowledgmentModified;
-            financingBroadcaster.Modified += OnFinancingModified;
-            foodBroadcaster.Modified += OnFoodModified;
-            tipsBroadcaster.Modified += OnTipsModified;
             administrationChatBroadcaster.Modified += OnAdministrationChatModified;
             administrationChatBroadcaster.ReadMarked += OnAdministrationChatRead;
+            hub.Changed += OnHubChanged;
         }
         return _initialized ??= ReloadAsync(LoadSharesAsync, LoadAcknowledgmentsAsync, LoadRegulationAsync,
             LoadFinancingAsync, LoadFoodAsync, LoadTipsAsync, LoadAdministrationChatAsync);
     }
 
+    // loaders run parallel
     private async Task ReloadAsync(params Func<ClaimsPrincipal, Task>[] loaders)
     {
         if (_user is not { } user)
         {
             return;
         }
-        await _gate.WaitAsync();
-        try
+        var before = _counts.ToArray();
+        await Task.WhenAll(loaders.Select(load => load(user)));
+        if (Differs(before))
         {
-            foreach (var load in loaders)
-            {
-                await load(user);
-            }
+            RaiseChanged();
         }
-        finally
-        {
-            _gate.Release();
-        }
-        Changed?.Invoke();
     }
 
-    // decorative badge: a DB error here must not tear the prerender or the circuit
+    private bool Differs(KeyValuePair<string, int>[] before)
+    {
+        var old = before.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        return _counts.Any(p => old.GetValueOrDefault(p.Key) != p.Value);
+    }
+
+    // errors only logged
     private Task LoadAcknowledgmentsAsync(ClaimsPrincipal user)
-        => Set("acknowledgments", () => boardService.GetOpenAcknowledgmentsCountAsync(user), "Quittierungs-Badge");
+        => Set("acknowledgments", () => boardService.GetOpenAcknowledgmentsCountAsync(user), "Quittierungs-Badge", true);
 
     private Task LoadRegulationAsync(ClaimsPrincipal user)
-        => Set("regulation", () => regulationService.GetOpenCountAsync(user), "Badge der Dienstverordnung");
+        => Set("regulation", () => regulationService.GetOpenCountAsync(user), "Badge der Dienstverordnung", true);
 
     // sums open inbox items (same sources as the shares page)
     private Task LoadSharesAsync(ClaimsPrincipal user) => Set("shares", async () =>
     {
-        var open = 0;
+        var parts = new List<Task<int>>();
 
         // classification-upgrade requests are decided from Senior Special Agent up
         if (user.MayHighestClassification())
         {
-            open += await requestService.GetOpenCountAsync(user.IsLeadership());
+            parts.Add(requestService.GetOpenCountAsync(user.IsLeadership()));
             // added here rather than inside GetOpenCountAsync: the dashboard reads that one unconditionally for
             // every agent and labels the number "Hochstufung"
-            open += await publicWanted.GetPendingRequestCountAsync();
-            open += await bounty.GetPendingRequestCountAsync();
+            parts.Add(publicWanted.GetPendingRequestCountAsync());
+            parts.Add(bounty.GetPendingRequestCountAsync());
         }
 
         // registrations, name changes, profile pictures, taskforce and promotion requests are leadership-only
         if (user.IsLeadership())
         {
-            open += (await agentService.GetPendingAsync()).Count
-                + (await agentService.GetPendingNameChangesAsync()).Count
-                + (await agentService.GetPendingAvatarsAsync()).Count
-                + (await taskforceService.GetRequestedAsync()).Count
-                + await personnelFileService.CountOpenPromotionRequestsAsync(user)
-                // zero for anyone who may not sign
-                + await warrantService.GetOpenCountAsync(user);
+            parts.Add(CountOfAsync(agentService.GetPendingAsync()));
+            parts.Add(CountOfAsync(agentService.GetPendingNameChangesAsync()));
+            parts.Add(CountOfAsync(agentService.GetPendingAvatarsAsync()));
+            parts.Add(CountOfAsync(taskforceService.GetRequestedAsync()));
+            parts.Add(personnelFileService.CountOpenPromotionRequestsAsync(user));
+            // non-signers: zero
+            parts.Add(warrantService.GetOpenCountAsync(user));
         }
-        return open;
-    }, "Freigaben-Badge");
+        return (await Task.WhenAll(parts)).Sum();
+    }, "Freigaben-Badge", MayHave("shares", user));
+
+    private static async Task<int> CountOfAsync<T>(Task<List<T>> list) => (await list).Count;
 
     // the entry is visible to every agent, but only deciders get a count
     private Task LoadFinancingAsync(ClaimsPrincipal user)
-        => Set("financing", () => user.IsLeadership() ? financingService.GetOpenCountAsync() : Task.FromResult(0),
-            "Finanzierungs-Badge");
+        => LoadSharedAsync(NavBadgeHub.Financing, user, "Finanzierungs-Badge");
 
     // the entry is visible to every agent, but only deciders get a count
     private Task LoadFoodAsync(ClaimsPrincipal user)
-        => Set("food", () => user.IsLeadership() ? foodService.GetOpenCountAsync() : Task.FromResult(0),
-            "Verpflegungs-Badge");
+        => LoadSharedAsync(NavBadgeHub.Food, user, "Verpflegungs-Badge");
+
+    // all internal agents
+    private Task LoadTipsAsync(ClaimsPrincipal user)
+        => LoadSharedAsync(NavBadgeHub.Tips, user, "Hinweis-Badge");
 
     // members who may write carry a read mark
     private Task LoadAdministrationChatAsync(ClaimsPrincipal user)
-        => Set("administration-chat", async () => user.MayAdministrationWrite()
-            ? (await administrationChat.GetReadStateAsync(user)).Unread
-            : 0, "Administration-Badge");
+        => Set("administration-chat", async () => (await administrationChat.GetReadStateAsync(user)).Unread,
+            "Administration-Badge", MayHave("administration-chat", user));
 
-    // every internal agent works the tip inbox
-    private Task LoadTipsAsync(ClaimsPrincipal user)
-        => Set("tips", () => user.IsInternalAgent() ? tipService.GetOpenCountAsync() : Task.FromResult(0), "Hinweis-Badge");
-
-    private async Task Set(string key, Func<Task<int>> count, string what)
+    private async Task LoadSharedAsync(string badgeKey, ClaimsPrincipal user, string what)
     {
+        if (!MayHave(badgeKey, user))
+        {
+            return;
+        }
         try
         {
-            _counts[key] = await count();
+            await hub.EnsureLoadedAsync(badgeKey);
+        }
+        catch (Exception ex)
+        {
+            /* best effort */
+            logger.LogWarning(ex, "{Badge} konnte nicht geladen werden.", what);
+        }
+    }
+
+    // gate before query
+    private async Task Set(string key, Func<Task<int>> count, string what, bool allowed)
+    {
+        if (!allowed)
+        {
+            return;
+        }
+        try
+        {
+            // sequence before query
+            var seq = Interlocked.Increment(ref _issued);
+            var value = await count();
+            await _gate.WaitAsync();
+            try
+            {
+                if (_stored.GetValueOrDefault(key) < seq)
+                {
+                    _stored[key] = seq;
+                    _counts[key] = value;
+                }
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
         catch (Exception ex)
         {
@@ -172,11 +220,36 @@ public sealed class NavBadgeState(
 
     private void OnSharesModified() => Fire(LoadSharesAsync);
 
-    private void OnFinancingModified() => Fire(LoadFinancingAsync);
+    // forward visible only
+    private void OnHubChanged(string badgeKey)
+    {
+        if (_user is { } user && MayHave(badgeKey, user))
+        {
+            RaiseChanged();
+        }
+    }
 
-    private void OnFoodModified() => Fire(LoadFoodAsync);
-
-    private void OnTipsModified(string tipId, string caseNumber, TipMessageAudience? audience) => Fire(LoadTipsAsync);
+    // isolate handlers
+    private void RaiseChanged()
+    {
+        var handlers = Changed;
+        if (handlers is null)
+        {
+            return;
+        }
+        foreach (var handler in handlers.GetInvocationList().Cast<Action>())
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception ex)
+            {
+                /* best effort */
+                logger.LogWarning(ex, "Ein Badge-Abonnent ist fehlgeschlagen.");
+            }
+        }
+    }
 
     private void OnAdministrationChatModified(string room) => Fire(LoadAdministrationChatAsync);
 
@@ -202,11 +275,8 @@ public sealed class NavBadgeState(
     {
         sharesBroadcaster.Modified -= OnSharesModified;
         acknowledgmentBroadcaster.Modified -= OnAcknowledgmentModified;
-        financingBroadcaster.Modified -= OnFinancingModified;
-        foodBroadcaster.Modified -= OnFoodModified;
-        tipsBroadcaster.Modified -= OnTipsModified;
+        hub.Changed -= OnHubChanged;
         administrationChatBroadcaster.Modified -= OnAdministrationChatModified;
         administrationChatBroadcaster.ReadMarked -= OnAdministrationChatRead;
-        _gate.Dispose();
     }
 }

@@ -1,18 +1,25 @@
 @page "/taskforces/{Id}"
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Models.Records
 @inject ITaskforceService TaskforceService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
+@inject ITimelineService TimelineService
+@inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ITaskforceChatService ChatService
+@implements IDisposable
 
 <PageTitle>@(_taskforce?.Name ?? "Taskforce") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_taskforce is null)
 {
@@ -45,79 +52,42 @@ else
         </MudAlert>
     }
 
-        <TaskforceCard Taskforce="_taskforce" Lead="_lead" User="_user" Changed="LoadAsync"
+        <TaskforceCard Taskforce="_taskforce" Lead="_lead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/taskforces/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/taskforces/{Id}/druck")" Target="_blank" />
                 @if (!_isPartner)
                 {
-                    <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                    <JobCreateButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                    <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Followed="_headFollowed"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 </AuthorizeView>
                 <AuthorizeView Policy="@Policies.Leadership">
-                    <MudMenu Label="Genehmigung" StartIcon="@Icons.Material.Filled.Gavel" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                             Variant="Variant.Outlined" Color="Color.Secondary">
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                    </MudMenu>
+                    <ActionDrop Icon="@Icons.Material.Filled.Gavel" Label="Genehmigung" Color="Color.Secondary">
+                        <Menu>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
+                        </Menu>
+                    </ActionDrop>
                 </AuthorizeView>
-            </div>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
                     @if (!_taskforce.IsArchived)
                     {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
                     }
                 </AuthorizeView>
                 <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
                 </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/taskforces/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                @if (!_isPartner)
-                {
-                    <FollowButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="genehmigungMenu">
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
-                    @if (!_taskforce.IsArchived)
-                    {
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
-                    @* single divider *@
-                    @if (_taskforce.IsArchived || !_user.MayWrite())
-                    {
-                        <MudDivider Class="my-1" />
-                    }
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
+            </ActionDrops>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
             </Actions>
         </TaskforceCard>
 
@@ -131,32 +101,39 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("stammdaten"))
         {
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            <MudStack Spacing="3">
-                @if (!string.IsNullOrWhiteSpace(_taskforce.Purpose))
-                {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Sinn / Zweck</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Purpose" /></MudText>
-                    </div>
-                }
-                @if (!string.IsNullOrWhiteSpace(_taskforce.Remarks))
-                {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_taskforce.Remarks" /></MudText>
-                    </div>
-                }
-                @if (string.IsNullOrWhiteSpace(_taskforce.Purpose) && string.IsNullOrWhiteSpace(_taskforce.Remarks))
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
-                }
-            </MudStack>
+            @if (!_bodyLoaded)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
+            }
+            else
+            {
+                <MudStack Spacing="3">
+                    @if (!string.IsNullOrWhiteSpace(_body.Purpose))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Sinn / Zweck</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_body.Purpose" /></MudText>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.Remarks))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_body.Remarks" /></MudText>
+                        </div>
+                    }
+                    @if (string.IsNullOrWhiteSpace(_body.Purpose) && string.IsNullOrWhiteSpace(_body.Remarks))
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
+                    }
+                </MudStack>
+            }
         </RecordSection>
         }
         @* internal only *@
@@ -168,8 +145,9 @@ else
         }
         @if (TabOn("chat"))
         {
+        var chatId = _taskforce.Id;
         <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
-            <TaskforceChatPanel TaskforceId="@_taskforce.Id" User="_user" Read="@(() => _chatUnread = 0)" />
+            <TaskforceChatPanel TaskforceId="@chatId" User="_user" Read="@(() => ChatRead(chatId))" />
         </RecordSection>
         }
         @if (TabOn("ermittlungen"))
@@ -230,16 +208,40 @@ else
 
     private bool _load = true;
 
-    private RenderFragment Tags => @<TagChips EntityType="@nameof(Taskforce)" EntityId="@_taskforce!.Id" User="_user" />;
+    private RenderFragment Tags => __builder =>
+    {
+        if (_header is not null)
+        {
+            <TagChips EntityType="@nameof(Taskforce)" EntityId="@_taskforce!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
+        }
+    };
+
     private bool _isPartner;
+    private bool _leadLoaded;
+    private bool _chatRead;
+
     private Taskforce? _taskforce;
+    private TaskforceBody _body = EmptyBody;
+    private bool _bodyLoaded;
     private List<(string Codename, TaskforceRole Role)> _lead = new();
+    private RecordHeaderState? _header;
     private ClaimsPrincipal _user = default!;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
+    // head-loaded, no pop-in
+    private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
     private int _chatUnread;
+
+    private static readonly TaskforceBody EmptyBody = new(null, null);
 
     // every section slug on this page; the rail persists the active one in the URL
     private static readonly string[] _tabs =
@@ -256,6 +258,19 @@ else
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (!_internalOnlyTabs.Contains(s) || !_isPartner) && TabOn(s)).ToList();
 
+    // late callback dropped
+    private void ChatRead(string taskforceId)
+    {
+        if (_taskforce?.Id != taskforceId)
+        {
+            return;
+        }
+        _chatRead = true;
+        _chatUnread = 0;
+    }
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
@@ -265,56 +280,177 @@ else
     // Component is reused across ids; react to id changes here since OnInitialized won't rerun
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
         _taskforce = null;
+        _header = null;
+        _body = EmptyBody;
+        _bodyLoaded = false;
+        _lead = new();
+        _leadLoaded = false;
         _chatUnread = 0;
+        _chatRead = false;
+        _headFollowed = false;
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
-        if (_taskforce is not null)
-        {
-            _since = await AccessLog.PreviousVisitAsync(nameof(Taskforce), _taskforce.Id);
-            await AccessLog.LogViewAsync(nameof(Taskforce), _taskforce.Id);
-            _chatUnread = (await ChatService.GetReadStateAsync(_taskforce.Id, _user)).Unread;
-        }
     }
 
     private async Task LoadAsync()
     {
-        // Don't set _load on reload: it would remount the rail and jump to the first section
-        _taskforce = await TaskforceService.GetDetailAsync(Id, _user.MayAllTaskforcesSee(), _user.GetAgentId(),
-            partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
-        if (_taskforce is not null && !_isPartner)
+        var run = _run = _phases.Begin();
+        var id = Id;
+        var scope = ViewerScope.From(_user);
+        var opened = OpenService.OpenAsync(nameof(Taskforce), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Taskforce), id), scope,
+            c2 => TaskforceService.GetHeadAsync(id, scope, c2), c), run);
+        var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(nameof(Taskforce), id, _user, run);
+        try
         {
-            // partners: skip lead fan-out (internal codenames)
-            await LeadLoadAsync();
+            await Task.WhenAll(opened, tabs, followed);
         }
-        _visibleTabs = _isPartner && _taskforce is not null
-            ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Taskforce), _taskforce.Id)
-            : null;
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        using var proven = result.Proof?.Enter();
+        _taskforce = result.Head;
+        _headFollowed = await followed;
+        _since = result.PreviousVisit;
+        _visibleTabs = _taskforce is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_taskforce is not null && TabOn("historie"))
+        {
+            // bar loads early
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Taskforce), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         _load = false;
+        if (_taskforce is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, Parts(id, scope, true));
     }
 
-    private async Task LeadLoadAsync()
+    // rail stays mounted
+    private async Task NewLoadAsync()
     {
         if (_taskforce is null)
         {
             return;
         }
-        var lead = await TaskforceService.GetLeadAsync(_taskforce.Id);
-        _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
+        var run = _run = _phases.Begin();
+        var id = _taskforce.Id;
+        var scope = ViewerScope.From(_user);
+        var head = TaskforceService.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        try
+        {
+            await Task.WhenAll(head, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        _taskforce = fresh;
+        _visibleTabs = fresh is null ? null : await tabs;
+        RebuildRenderTabs();
+        _historyKey = Guid.NewGuid();
+        StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        await _phases.RunAsync(run, Parts(id, scope, false));
+    }
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Taskforce), id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope, bool opening)
+    {
+        var parts = new List<RecordPart>
+        {
+            RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
+        };
+        // partners skip lead
+        if (!_isPartner)
+        {
+            parts.Add(HeaderPart(id).Keyed("header"));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
+        }
+        // first open only
+        if (opening)
+        {
+            parts.Add(RecordPart.Of(c => ChatService.GetReadStateAsync(id, _user, c), state =>
+            {
+                if (!_chatRead)
+                {
+                    _chatUnread = state.Unread;
+                }
+            }));
+        }
+        return [.. parts];
+    }
+
+    private void ApplyBody(TaskforceBody? body)
+    {
+        _body = body ?? EmptyBody;
+        _bodyLoaded = true;
+    }
+
+    private RecordPart LeadPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => TaskforceService.GetLeadAsync(id, scope, c),
+            lead =>
+            {
+                _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
+                _leadLoaded = true;
+            });
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(nameof(Taskforce), id, _user, c), header => _header = header);
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_taskforce is { } taskforce)
+        {
+            await _phases.RunLatestAsync("header", _run, HeaderPart(taskforce.Id));
+        }
     }
 
     private async Task LeadRefreshAsync()
     {
-        await LeadLoadAsync();
-        StateHasChanged();
+        if (_taskforce is { } taskforce)
+        {
+            await _phases.RunLatestAsync("lead", _run, LeadPart(taskforce.Id, ViewerScope.From(_user)));
+        }
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task StatusSetAsync(TaskforceStatus @new)
     {
@@ -326,9 +462,7 @@ else
         {
             await TaskforceService.ApprovalSetAsync(_taskforce.Id, @new, _user);
             Snackbar.Add($"Status gesetzt: {TaskforceStatusDisplay.Name(@new)}.", Severity.Success);
-            await LoadAsync();
-            _historyKey = Guid.NewGuid();
-            StateHasChanged();
+            await NewLoadAsync();
         }
         catch (Exception ex)
         {
@@ -352,7 +486,7 @@ else
         }
         await TaskforceService.ArchiveAsync(_taskforce.Id, reason, _user);
         Snackbar.Add("Taskforce archiviert.", Severity.Success);
-        await LoadAsync();
+        await NewLoadAsync();
     }
 
     private async Task UnarchiveAsync()
@@ -363,7 +497,7 @@ else
         }
         await TaskforceService.UnarchiveAsync(_taskforce.Id, _user);
         Snackbar.Add("Wieder im aktiven Bestand.", Severity.Success);
-        await LoadAsync();
+        await NewLoadAsync();
     }
 
     private async Task DeleteAsync()

@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Infrastructure.Storage;
 
 /// <inheritdoc cref="IPartyPhotoStorageService" />
-public class PartyPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options)
-    : RecordPhotoStorageService(env, options.Value, options.Value.PartiesPath), IPartyPhotoStorageService;
+public class PartyPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants, IImagePreviewQueue? previews = null)
+    : RecordPhotoStorageService(env, options.Value, options.Value.PartiesPath, ImageKinds.Parties, variants, previews), IPartyPhotoStorageService;

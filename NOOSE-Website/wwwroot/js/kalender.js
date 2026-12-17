@@ -27,11 +27,11 @@ function ladeFullCalendar() {
     }
     fcLadenPromise = new Promise((resolve, reject) => {
         const core = document.createElement('script');
-        core.src = 'lib/fullcalendar/index.global.min.js';
+        core.src = window.nooseAsset('lib/fullcalendar/index.global.min.js');
         core.onload = () => {
             // german locale
             const loc = document.createElement('script');
-            loc.src = 'lib/fullcalendar/locales/de.global.min.js';
+            loc.src = window.nooseAsset('lib/fullcalendar/locales/de.global.min.js');
             loc.onload = () => resolve();
             loc.onerror = () => resolve();
             document.head.appendChild(loc);

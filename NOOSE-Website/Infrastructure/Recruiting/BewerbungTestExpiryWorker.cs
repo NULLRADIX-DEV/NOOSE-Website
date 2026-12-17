@@ -23,7 +23,7 @@ public sealed class BewerbungTestExpiryWorker(
         try
         {
             // after the migrations and the seeders, and clear of the other workers' start times
-            await Task.Delay(TimeSpan.FromSeconds(75), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(BewerbungTestExpiryWorker), TimeSpan.FromSeconds(75)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

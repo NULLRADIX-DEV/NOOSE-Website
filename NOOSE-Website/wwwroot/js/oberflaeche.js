@@ -5,6 +5,9 @@
     var BUTTON = '.mud-button-root.mud-button';
     var pending = new Set();
     var queued = false;
+    var ICON_ONLY = 'body:has(.noose-intern) .mud-button:has(> .mud-button-label > .mud-button-icon-start):not(:has(.mud-button-icon-end)):not(.mud-width-full):not(.mud-button-size-large):not(.mud-button-filled:not([data-noose-icon])):not(.noose-mit-text):not([data-noose-text]):not(:is(.noose-mit-text, .record-rail, .record-rail-leiste, .mud-drawer, .mud-snackbar) *)';
+    var ICON_BASE = ICON_ONLY.replace(':not(.mud-button-filled:not([data-noose-icon]))', '').replace(':not([data-noose-text])', '');
+    var HAS_SUPPORT = !!(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'));
     var OBVIOUS = /^(bearbeiten|abbrechen|schlie\u00dfen|l\u00f6schen|hinzuf\u00fcgen|senden|suchen|filtern|teilen|verwerfen|drucken|druck \/ pdf|zur\u00fcck)$/i;
 
     function labelText(label) {
@@ -26,28 +29,43 @@
         return !!row && row !== document.body && row.querySelectorAll('button, .mud-button-root, [role="button"]').length === 1;
     }
 
-    function refresh(button) {
-        if (!button.isConnected) { return; }
+    function read(button) {
+        if (!button.isConnected) { return null; }
         var label = button.querySelector(':scope > .mud-button-label');
         var raw = label ? labelText(label) : '';
+        var keep = /\d|speicher/i.test(raw) || alone(button);
+        var obvious = OBVIOUS.test(raw);
+        // read phase only
+        var filled = button.classList.contains('mud-button-filled');
+        var iconOnly = !!label && !keep && HAS_SUPPORT && button.matches(ICON_BASE) && (!filled || obvious);
+        return {
+            button: button,
+            keep: keep,
+            obvious: obvious,
+            text: iconOnly ? raw : '',
+            inTooltip: !!button.closest('.mud-tooltip-root')
+        };
+    }
+
+    function write(state) {
+        if (!state) { return; }
+        var button = state.button;
         // counts, save, lone stay
-        if (/\d|speicher/i.test(raw) || alone(button)) {
+        if (state.keep) {
             if (!button.hasAttribute('data-noose-text')) { button.setAttribute('data-noose-text', ''); }
         } else if (button.hasAttribute('data-noose-text')) {
             button.removeAttribute('data-noose-text');
         }
         // obvious despite filled
-        if (OBVIOUS.test(raw)) {
+        if (state.obvious) {
             if (!button.hasAttribute('data-noose-icon')) { button.setAttribute('data-noose-icon', ''); }
         } else if (button.hasAttribute('data-noose-icon')) {
             button.removeAttribute('data-noose-icon');
         }
-        // CSS decides
-        var hidden = label && getComputedStyle(label).fontSize === '0px';
-        var text = hidden ? raw : '';
+        var text = state.text;
         if (text) {
             // MudTooltip explains
-            if (button.closest('.mud-tooltip-root')) {
+            if (state.inTooltip) {
                 button.removeAttribute('data-noose-tip');
             } else if (button.getAttribute('data-noose-tip') !== text) {
                 button.setAttribute('data-noose-tip', text);
@@ -69,7 +87,7 @@
         queued = false;
         var buttons = Array.from(pending);
         pending.clear();
-        buttons.forEach(refresh);
+        buttons.map(read).forEach(write);
     }
 
     function collect(node, deep) {
@@ -84,13 +102,22 @@
         }
     }
 
+    // fluid clones, tip
+    function overlayOnly(node) {
+        return node.nodeType === 1 && (node.classList.contains('noose-nachbild') || node.classList.contains('noose-tip'));
+    }
+
     new MutationObserver(function (records) {
         // stale tip
         if (over && !over.isConnected) { hide(); }
         records.forEach(function (record) {
+            // text outside labels
+            if (record.type === 'characterData' && !record.target.parentElement?.closest('.mud-button-label')) { return; }
+            // no rescan
+            if (record.type === 'childList' && [].every.call(record.addedNodes, overlayOnly) && [].every.call(record.removedNodes, overlayOnly)) { return; }
             // siblings decide lone
             collect(record.target, record.type === 'childList');
-            record.addedNodes.forEach(function (node) { collect(node, true); });
+            record.addedNodes.forEach(function (node) { if (!overlayOnly(node)) { collect(node, true); } });
         });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     collect(document.body, true);
@@ -190,5 +217,23 @@
         window.addEventListener('resize', fit);
         fit();
         return true;
+    };
+})();
+
+// import map lookup
+(function () {
+    'use strict';
+
+    var imports = null;
+
+    window.nooseAsset = function (path) {
+        if (imports === null) {
+            imports = {};
+            try {
+                var map = document.querySelector('script[type="importmap"]');
+                imports = (map && JSON.parse(map.textContent).imports) || {};
+            } catch (e) { /* ignore */ }
+        }
+        return imports['./' + path] || path;
     };
 })();

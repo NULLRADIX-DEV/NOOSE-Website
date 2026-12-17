@@ -1,12 +1,15 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NavigationManager Nav
-@inject ISystemSettingService SettingService
+@using System.Collections.Frozen
+@using NOOSE_Website.Models.Navigation
+@inject ICurrentLocation CurrentLocation
+@inject LayoutSnapshotLoader Loader
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject INavPreferencesService NavPrefs
-@inject IAgentManagementService AgentService
 @inject IDialogService DialogService
+@inject IJSRuntime JS
 
 <MudThemeProvider Theme="_theme" IsDarkMode="true" />
 <MudPopoverProvider />
@@ -25,7 +28,7 @@
                        OnClick="ToggleDrawerNarrow" aria-label="Navigation umschalten" Class="noose-nur-schmal" />
         @* logo + wordmark are the only way back to the public home *@
         <MudLink Href="/" Underline="Underline.None" Color="Color.Inherit" Class="d-flex align-center mr-3" title="Zur Startseite">
-            <MudImage Src="@(_configuration?.HasLogo == true ? "/system/logo" : "FibIcon.png")" Alt="Wappen des FIB" Height="36" Class="mr-3" />
+            <MudImage Src="@(_configuration?.HasLogo == true ? "/system/logo" : "FibIcon-128.png")" Alt="Wappen des FIB" Height="36" Class="mr-3" />
             <MudText Typo="Typo.h6" Class="noose-mobil-aus" Style="font-weight:700;letter-spacing:.12em;">F.I.B.</MudText>
         </MudLink>
         <MudText Typo="Typo.caption" Class="mud-text-secondary d-none d-md-flex">
@@ -129,7 +132,7 @@
     </MudDrawer>
 
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="px-3 px-sm-4 py-3 py-md-6">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="px-3 px-sm-4 py-3 py-md-6 noose-seite-inhalt">
             @* first thing under the app bar: a call-in outranks every notice *@
             <EmergencyAlarmBanner />
             <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
@@ -170,7 +173,7 @@
                     </MudText>
                 </MudStack>
             }
-            else if (PartnerBlocked(CurrentPath))
+            else if (GateFor(CurrentPath) == PartnerGate.Blocked)
             {
                 @* partner read access: released areas only *@
                 <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
@@ -183,7 +186,7 @@
                     <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
                 </MudStack>
             }
-            else
+            else if (GateFor(CurrentPath) == PartnerGate.Open)
             {
                 <NavBreadcrumbs />
                 @* once after an update: what changed since the last visit; not over the maintenance page *@
@@ -191,7 +194,7 @@
                 @* someone presents live: a notice with a way in, for whoever may watch *@
                 <LivePresentationBanner />
                 @* safety net: a single page error must not kill the whole circuit *@
-                <ErrorBoundary @key="CurrentPath">
+                <ErrorBoundary @key="CurrentLocation.Path">
                     <ChildContent>
                         @Body
                     </ChildContent>
@@ -219,6 +222,14 @@
         </MudContainer>
     </MudMainContent>
 
+    <FluidPageReady Path="@CurrentLocation.Path" />
+
+    @* outside the page's error boundary *@
+    @if (_configuration?.MaintenanceModeActive != true || _isAdmin)
+    {
+        <QuickCreateButton Path="@CurrentLocation.Path" />
+    }
+
     @* Command palette (Ctrl+K) and the keyboard shortcuts, only for active agents. *@
     <AuthorizeView Policy="@Policies.ActiveAgent">
         <Authorized Context="cp">
@@ -229,6 +240,7 @@
             <UsageStamp />
             <LoadTimeProbe />
             <PushReconcile />
+            <PrefetchHost />
         </Authorized>
     </AuthorizeView>
 </MudLayout>
@@ -241,14 +253,41 @@
     // the classic icon rail is wider at rest and folds to its rail on desktop (app.css)
     private bool _classicNav;
 
+    private FluidLevel _fluid = FluidLevel.Krass;
+    private FluidLevel? _fluidSent;
+    private bool _interactive;
+    private bool _fluidKnown;
+
+    // post-render only
+    private async Task PushFluidAsync()
+    {
+        if (!_interactive || !_fluidKnown || _fluidSent == _fluid)
+        {
+            return;
+        }
+        var level = _fluid;
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Mittel ? "mittel" : "krass");
+            _fluidSent = level;
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* ignore */
+        }
+    }
+
     // the customizer switches the look within this circuit; the drawer follows without a reload
     private void OnNavPrefsChanged()
         => _ = InvokeAsync(async () =>
         {
             if (!string.IsNullOrEmpty(_agentId))
             {
-                _classicNav = (await NavPrefs.GetAsync(_agentId)).UsesClassicNav;
+                var prefs = await NavPrefs.GetAsync(_agentId);
+                _classicNav = prefs.UsesClassicNav;
+                _fluid = prefs.Bewegung;
                 StateHasChanged();
+                await PushFluidAsync();
             }
         });
 
@@ -259,44 +298,91 @@
     private MudTheme _theme = NooseTheme.Theme;
     private bool _isAdmin;
     private bool _isPartner;
+    // held until known
+    private bool _signInKnown;
     private bool _isDemo;
-    private IReadOnlySet<string>? _allowedPartnerTypes;
-    private PartnerFeature _partnerFeatures;
+    // closed until loaded
+    private IReadOnlySet<string>? _allowedPartnerTypes = FrozenSet<string>.Empty;
+    private PartnerFeature _partnerFeatures = PartnerFeature.None;
     private string? _avatarUrl;
 
     // re-evaluated each render
     private string CurrentPath => Nav.ToBaseRelativePath(Nav.Uri);
 
+    /// <summary>What the prerender loaded; the circuit adopts it instead of loading again.</summary>
+    [PersistentState(RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public LayoutSnapshot? Snapshot { get; set; }
+
+    private LayoutSnapshot? _state;
+    private bool _staleChecked;
+
     protected override async Task OnInitializedAsync()
     {
-        _configuration = await SettingService.GetAsync();
-        _theme = NooseTheme.WithColours(_configuration.ThemePrimary, _configuration.ThemeSecondary, _configuration.ThemeTertiary);
-
-        if (AuthStateTask is not null)
+        var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+        _isAdmin = user.IsAdmin();
+        _isDemo = user.IsDemo();
+        _isPartner = user.IsPartner();
+        _signInKnown = true;
+        LayoutSnapshot state;
+        if (RendererInfo.IsInteractive)
         {
-            var user = (await AuthStateTask).User;
-            _isAdmin = user.IsAdmin();
-            _isDemo = user.IsDemo();
-            _isPartner = user.IsPartner();
-            if (_isPartner)
+            state = await Loader.AdoptAsync(Snapshot, user);
+        }
+        else
+        {
+            state = await Loader.LoadAsync(user);
+            if (new PrerenderGate(RendererInfo, AssignedRenderMode).IsPrerendering && LayoutSnapshotLoader.Persistable(user))
             {
-                _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
-                _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
-            }
-
-            // remembered drawer state (read at prerender → no post-hydration flicker)
-            _agentId = user.GetAgentId();
-            if (!string.IsNullOrEmpty(_agentId))
-            {
-                var prefs = await NavPrefs.GetAsync(_agentId);
-                _drawerOpen = prefs.DrawerOpen;
-                _classicNav = prefs.UsesClassicNav;
-                NavPrefs.Changed += OnNavPrefsChanged;
-                // read once per circuit; a fresh picture shows after the next reload
-                try { _avatarUrl = AgentAvatar.Url((await AgentService.FindAsync(_agentId))?.AvatarFileName); }
-                catch { /* best effort */ }
+                Snapshot = state;
             }
         }
+        Apply(state, user);
+
+        _agentId = user.GetAgentId();
+        if (!string.IsNullOrEmpty(_agentId))
+        {
+            NavPrefs.Changed += OnNavPrefsChanged;
+        }
+    }
+
+    // prerender-to-connect gap
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _interactive = true;
+        await PushFluidAsync();
+        if (_staleChecked || _state is null)
+        {
+            return;
+        }
+        _staleChecked = true;
+        if (!Loader.IsStale(_state))
+        {
+            return;
+        }
+        try
+        {
+            var user = AuthStateTask is null ? new ClaimsPrincipal(new ClaimsIdentity()) : (await AuthStateTask).User;
+            Apply(await Loader.RefreshAsync(user), user);
+            StateHasChanged();
+        }
+        catch { /* best effort */ }
+    }
+
+    private void Apply(LayoutSnapshot state, ClaimsPrincipal user)
+    {
+        _state = state;
+        _configuration = state.Configuration;
+        _theme = NooseTheme.WithColours(_configuration.ThemePrimary, _configuration.ThemeSecondary, _configuration.ThemeTertiary);
+        _isAdmin = user.IsAdmin();
+        _isDemo = user.IsDemo();
+        _isPartner = state.IsPartner;
+        _allowedPartnerTypes = state.AllowedPartnerTypes?.ToFrozenSet();
+        _partnerFeatures = state.PartnerFeatures;
+        _drawerOpen = state.Prefs.DrawerOpen;
+        _classicNav = state.Prefs.UsesClassicNav;
+        _fluid = state.Prefs.Bewegung;
+        _fluidKnown = true;
+        _avatarUrl = state.AvatarUrl;
     }
 
     private string? _partnerGatePath;
@@ -320,8 +406,8 @@
     }
 
     // partner gate
-    private bool PartnerBlocked(string path)
-        => _isPartner && PartnerRoutes.IsBlocked(path, _partnerFeatures, _allowedPartnerTypes);
+    private PartnerGate GateFor(string path)
+        => PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null, _state is not null, path, _partnerFeatures, _allowedPartnerTypes);
 
     private Severity BannerSeverity => _configuration?.BannerLevel switch
     {

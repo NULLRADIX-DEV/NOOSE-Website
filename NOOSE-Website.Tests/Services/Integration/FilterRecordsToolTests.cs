@@ -32,16 +32,19 @@ public sealed class FilterRecordsToolTests
     /// <summary>Real list services, not stubs: the visibility this tool relies on lives in them.</summary>
     private static FilterRecordsTool Tool(SqliteTestContext ctx, ISystemSettingService? settings = null)
     {
+        var threat = Substitute.For<IThreatScoreService>();
         var people = new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
-            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>());
+            threat, Substitute.For<INotificationService>(),
+            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
+            new InlineThreatScoreQueue(threat));
         var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicFactionProfileService>());
+            Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
+            Substitute.For<IDrugRouteService>());
         return NooseiToolHost.Filter(
-            people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>()), settings: settings);
+            people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), settings: settings);
     }
 
     /// <summary>Settings that report a fixed wanted-board threshold, so auf_fahndungsliste has a rule to apply.</summary>

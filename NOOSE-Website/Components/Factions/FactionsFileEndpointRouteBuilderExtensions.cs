@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Components.Factions;
@@ -17,6 +18,7 @@ public static class FactionsFileEndpointRouteBuilderExtensions
             string photoId,
             [FromServices] IFactionService factionService,
             [FromServices] IFactionPhotoStorageService storage,
+            [FromServices] IImageVariantService variants,
             [FromServices] IAccessLogService access,
             HttpContext http,
             CancellationToken cancellationToken) =>
@@ -40,7 +42,9 @@ public static class FactionsFileEndpointRouteBuilderExtensions
 
             await access.LogViewAsync(nameof(FactionPhoto), photoId, cancellationToken);
 
-            return Results.File(stream, photo.ContentType, enableRangeProcessing: true);
+            return await ProtectedImageResult.CreateAsync(
+                http, stream, photo.ContentType, photo.FileNameSaved,
+                variants, ImageKinds.Factions, () => storage.OpenRead(photo.FileNameSaved), cancellationToken);
         })
         .RequireAuthorization(Policies.ActiveAgent);
 

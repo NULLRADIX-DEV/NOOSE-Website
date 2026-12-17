@@ -2,24 +2,40 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="ITagService" />
-public class TagService(IDbContextFactory<AppDbContext> dbFactory) : ITagService
+public class TagService(IDbContextFactory<AppDbContext> dbFactory, RareData rare) : ITagService
 {
     public async Task<List<Tag>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Tags.OrderBy(t => t.Name).ToListAsync(cancellationToken);
+        var tags = await rare.GetAsync(RareData.Areas.Tags, async ct =>
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            return await db.Tags.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct);
+        }, cancellationToken);
+        return tags.Select(Copy).ToList();
     }
+
+    private static Tag Copy(Tag t) => new()
+    {
+        Id = t.Id,
+        Name = t.Name,
+        Colour = t.Colour,
+        CreatedAt = t.CreatedAt,
+        CreatedById = t.CreatedById,
+        ModifiedAt = t.ModifiedAt,
+        ModifiedById = t.ModifiedById,
+    };
 
     public async Task<List<TagUsage>> GetWithUsageAsync(CancellationToken cancellationToken = default)
     {
+        var tags = await GetAllAsync(cancellationToken);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var tags = await db.Tags.OrderBy(t => t.Name).ToListAsync(cancellationToken);
         var counts = await db.TagMappings
             .GroupBy(z => z.TagId)
             .Select(g => new { TagId = g.Key, Count = g.Count() })
@@ -44,6 +60,7 @@ public class TagService(IDbContextFactory<AppDbContext> dbFactory) : ITagService
         var tag = new Tag { Name = name, Colour = colour.TrimToNull() };
         db.Tags.Add(tag);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.Tags);
         return tag;
     }
 
@@ -68,6 +85,7 @@ public class TagService(IDbContextFactory<AppDbContext> dbFactory) : ITagService
         tag.Name = name;
         tag.Colour = colour.TrimToNull();
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.Tags);
     }
 
     public async Task DeleteAsync(string tagId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -84,6 +102,7 @@ public class TagService(IDbContextFactory<AppDbContext> dbFactory) : ITagService
         // mappings removed via FK cascade
         db.Tags.Remove(tag);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.Tags);
     }
 
     public async Task<List<Tag>> GetForRecordAsync(string entityType, string entityId, CancellationToken cancellationToken = default)

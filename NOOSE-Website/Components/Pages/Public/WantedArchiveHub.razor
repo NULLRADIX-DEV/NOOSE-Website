@@ -40,7 +40,7 @@
                             {
                                 <MudImage Src="@($"/gesucht/{card.CaseNumber}/foto")" Alt="@card.DisplayName"
                                           ObjectFit="ObjectFit.Cover" Width="100" Height="180" Fluid="true"
-                                          Class="rounded-t" Style="width:100%;object-position:center 25%;filter:grayscale(1);" />
+                                          Class="rounded-t" Style="width:100%;object-position:center 25%;filter:grayscale(1);" loading="lazy" decoding="async" />
                             }
                             <MudStack Spacing="1" Class="pa-4">
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">

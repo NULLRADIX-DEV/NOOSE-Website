@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.DrugRoutes;
@@ -25,7 +27,8 @@ public sealed class DashboardServiceTests
     private static (DashboardService Svc, IRequestService Requests, IRecencyService Recency) Build(
         SqliteTestContext ctx,
         IReadOnlyDictionary<string, RecencySettings>? settings = null,
-        int openRequestCount = 0)
+        int openRequestCount = 0,
+        DashboardCache? cache = null)
     {
         var requests = Substitute.For<IRequestService>();
         requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(openRequestCount);
@@ -34,9 +37,12 @@ public sealed class DashboardServiceTests
         recency.GetAllSettingsAsync(Arg.Any<CancellationToken>())
                .Returns(settings ?? SettingsFor(agingDisabled: true));
 
-        var svc = new DashboardService(ctx.Factory, requests, recency);
+        var svc = new DashboardService(ctx.Factory, requests, recency, cache ?? NewCache(), DbFanOutGate.Unbounded);
         return (svc, requests, recency);
     }
+
+    private static DashboardCache NewCache(TimeProvider? clock = null)
+        => new(new MemoryCache(new MemoryCacheOptions()), clock ?? TimeProvider.System);
 
     // The service indexes settings[nameof(T)] for every dashboard type; supply all eight keys.
     private static IReadOnlyDictionary<string, RecencySettings> SettingsFor(
@@ -468,5 +474,203 @@ public sealed class DashboardServiceTests
         Assert.Equal(1, d.CasesByClassification[1].Count);   // only the unclassified ReviewCase
         Assert.Equal(1, d.MeasureOutcomes[3].Count);         // only the doc under the unclassified person
         Assert.Equal(1, d.FactionsByHazard[4].Count);        // only the unclassified critical faction
+    }
+
+    [Fact]
+    public async Task Update_need_merges_taskforce_rows_before_the_cap()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _) = Build(ctx, SettingsFor(warningDays: 10, staleDays: 30));
+        DateTime Ago(int days) => DateTime.UtcNow.AddDays(-days);
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Per("p1", "P1", p => p.CreatedAt = Ago(100)));
+            db.People.Add(Per("p2", "P2", p => p.CreatedAt = Ago(80)));
+            db.People.Add(Per("p3", "P3", p => p.CreatedAt = Ago(60)));
+            db.Cases.Add(Cas("c1", "C1", c => c.CreatedAt = Ago(90)));
+            db.Taskforces.Add(Tf("tf-a", cfg: t => t.CreatedAt = Ago(95)));
+            db.Taskforces.Add(Tf("tf-b", cfg: t => t.CreatedAt = Ago(70)));
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf-a", AgentId = "me" });
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf-b", AgentId = "me" });
+            db.SaveChanges();
+        }
+
+        var rows = await svc.GetUpdateNeedAsync(isLeadership: false, meId: "me", max: 5);
+
+        // frozen pre-cache order
+        Assert.Equal(
+            ["/personen/p1", "/taskforces/tf-a", "/vorgaenge/c1", "/personen/p2", "/taskforces/tf-b"],
+            rows.Select(r => r.Href).ToArray());
+    }
+
+    private static void SeedAudienceData(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        db.People.Add(Per("p1", "Plain", p => p.ThreatScore = 40));
+        db.People.Add(Per("p2", "Secret", p => { p.IsClassified = true; p.ThreatScore = 90; }));
+        db.Factions.Add(Fac("f1", "Plain", f => f.ThreatScore = 50));
+        db.Factions.Add(Fac("f2", "Secret", f => { f.IsClassified = true; f.ThreatScore = 90; }));
+        db.Cases.Add(Cas("c1", "Open", c => c.Status = CaseStatus.Open));
+        db.Cases.Add(Cas("c2", "Secret", c => { c.Status = CaseStatus.Open; c.IsClassified = true; }));
+        db.SaveChanges();
+    }
+
+    private static async Task<(DashboardMetrics M, DashboardDistributions D, List<DashboardFactionHazard> F,
+        List<DashboardFactionHazard> P, List<DashboardStaleRecord> U)> AllAsync(DashboardService svc, bool lead, string me)
+        => (await svc.GetMetricsAsync(lead, me), await svc.GetDistributionsAsync(lead, me),
+            await svc.GetFactionsByHazardAsync(lead), await svc.GetPeopleByHazardAsync(lead),
+            await svc.GetUpdateNeedAsync(lead, me));
+
+    [Fact]
+    public void QueryCounter_counts_commands()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Per("p1"));
+            db.SaveChanges();
+        }
+        counter.Reset();
+
+        using (var db = ctx.NewContext())
+        {
+            _ = db.People.ToList();
+        }
+
+        Assert.Equal(1, counter.Commands);
+        Assert.Equal(1, counter.RowsRead);
+    }
+
+    [Fact]
+    public async Task QueryCounter_counts_rows_of_async_queries()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Per("p1"), Per("p2"));
+            db.SaveChanges();
+        }
+        counter.Reset();
+
+        using (var db = ctx.NewContext())
+        {
+            _ = await db.People.ToListAsync();
+        }
+
+        Assert.Equal(1, counter.Commands);
+        Assert.Equal(2, counter.RowsRead);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dashboard_cache_never_serves_leadership_numbers_to_others(bool leadershipFirst)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAudienceData(ctx);
+        var shared = NewCache();
+        var (svc, _, _) = Build(ctx, SettingsFor(), cache: shared);
+
+        var firstLead = leadershipFirst;
+        var first = await AllAsync(svc, firstLead, "x");
+        var second = await AllAsync(svc, !firstLead, "x");
+        var lead = leadershipFirst ? first : second;
+        var other = leadershipFirst ? second : first;
+
+        var (freshSvc, _, _) = Build(ctx, SettingsFor(), cache: NewCache());
+        var freshOther = await AllAsync(freshSvc, false, "x");
+        var freshLead = await AllAsync(freshSvc, true, "x");
+
+        Assert.Equivalent(freshOther, other, strict: true);
+        Assert.Equivalent(freshLead, lead, strict: true);
+        Assert.Equal(0, other.M.Classified);
+        Assert.Equal(1, other.M.People);
+        Assert.Equal(2, lead.M.People);
+        Assert.Equal(3, lead.M.Classified);
+        Assert.DoesNotContain(other.F, f => f.Name == "Secret");
+        Assert.DoesNotContain(other.P, p => p.Name == "Secret");
+        Assert.Contains(lead.F, f => f.Name == "Secret");
+    }
+
+    [Fact]
+    public async Task Dashboard_cache_keeps_personal_figures_live()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(Seed.Agent("a", Rank.SpecialAgent), Seed.Agent("b", Rank.SpecialAgent));
+            db.Taskforces.Add(Tf("tf1", status: TaskforceStatus.Requested));
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf1", AgentId = "a" });
+            db.People.Add(Per("p1"));
+            db.SaveChanges();
+        }
+        var (svc, _, _) = Build(ctx, SettingsFor(agingDisabled: true), cache: NewCache());
+
+        var a1 = await svc.GetMetricsAsync(false, "a");
+        var b1 = await svc.GetMetricsAsync(false, "b");
+        Assert.Equal(1, a1.OpenRequests);
+        Assert.Equal(0, b1.OpenRequests);
+
+        using (var db = ctx.NewContext())
+        {
+            db.Taskforces.Add(Tf("tf2", status: TaskforceStatus.Requested));
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf2", AgentId = "a" });
+            db.People.Add(Per("p2"));
+            db.SaveChanges();
+        }
+
+        var a2 = await svc.GetMetricsAsync(false, "a");
+        var d2 = await svc.GetDistributionsAsync(false, "a");
+        Assert.Equal(2, a2.OpenRequests);
+        Assert.Equal(2, d2.OpenRequestsByKind.Single(s => s.Designation == "Taskforce").Count);
+        Assert.Equal(1, a2.People);
+
+        var cache = NewCache();
+        var (svc2, _, _) = Build(ctx, SettingsFor(agingDisabled: true), cache: cache);
+        _ = await svc2.GetMetricsAsync(false, "a");
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Per("p3"));
+            db.SaveChanges();
+        }
+        Assert.Equal(2, (await svc2.GetMetricsAsync(false, "a")).People);
+        cache.Clear();
+        Assert.Equal(3, (await svc2.GetMetricsAsync(false, "a")).People);
+    }
+
+    [Fact]
+    public async Task Dashboard_metrics_cached_call_runs_no_shared_queries()
+    {
+        var counter = new QueryCounter();
+        using var ctx = new SqliteTestContext([counter]);
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a", Rank.SpecialAgent));
+            db.People.Add(Per("p1"));
+            db.SaveChanges();
+        }
+        var (svc, _, _) = Build(ctx, SettingsFor(), cache: NewCache());
+
+        counter.Reset();
+        await svc.GetMetricsAsync(false, "a");
+        var cold = counter.Commands;
+        counter.Reset();
+        await svc.GetMetricsAsync(false, "a");
+        var warm = counter.Commands;
+
+        Assert.True(cold > warm);
+        // requested, stale, viewer
+        Assert.Equal(3, warm);
+
+        counter.Reset();
+        await svc.GetDistributionsAsync(false, "a");
+        var coldDistributions = counter.Commands;
+        counter.Reset();
+        await svc.GetDistributionsAsync(false, "a");
+        Assert.True(coldDistributions > counter.Commands);
+        // requested, viewer
+        Assert.Equal(2, counter.Commands);
     }
 }

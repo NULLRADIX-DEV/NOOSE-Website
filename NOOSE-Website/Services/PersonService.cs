@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
@@ -9,8 +10,12 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Infrastructure.Threat;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
+using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services;
@@ -19,7 +24,7 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -32,9 +37,129 @@ public class PersonService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<ListPage<PersonListRow>> GetPageAsync(PersonListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var cutoffs = await CutoffsAsync(now, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var ordered = ListQuery(db, query, scope, cutoffs, now);
+        var total = await ordered.CountAsync(cancellationToken);
+        var rows = await Project(ordered.Skip(query.Request.Skip).Take(ListRequest.Clamp(query.Request.PageSize)))
+            .ToListAsync(cancellationToken);
+        return new ListPage<PersonListRow>(await ToRowsAsync(db, rows, cutoffs, now, cancellationToken), total);
+    }
+
+    public async Task<IReadOnlyList<PersonListRow>> GetExportAsync(PersonListQuery query, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var cutoffs = await CutoffsAsync(now, cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await Project(ListQuery(db, query, scope, cutoffs, now)).ToListAsync(cancellationToken);
+        return await ToRowsAsync(db, rows, cutoffs, now, cancellationToken);
+    }
+
+    private async Task<RecencyCutoffs> CutoffsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var settings = await recency.GetSettingsAsync(nameof(Person), cancellationToken);
+        return RecencyCutoffs.From(settings, false, now);
+    }
+
+    /// <summary>Filtered, searched and ordered people query of one list request.</summary>
+    public static IOrderedQueryable<Person> ListQuery(AppDbContext db, PersonListQuery q, ViewerScope scope,
+        RecencyCutoffs cutoffs, DateTime now)
+    {
+        var level = ComputedColumns.RecencyLevelOf<Person>(cutoffs, p => p.ModifiedAt ?? p.CreatedAt,
+            p => p.AgingDisabled, p => p.IsArchived);
+        var map = new ListSortMap<Person>()
+            .Add("aktenzeichen", p => p.CaseNumber)
+            .Add("name", p => p.Name)
+            .Add("aliase", p => p.Aliases.Min(a => (string?)a.AliasName))
+            .Add("lebensstatus", ComputedColumns.LifeStatusRank<Person>(p => p.LifeStatus, p => p.DeadUntil, now))
+            .Add("einstufung", p => p.Classification)
+            .Add("gefaehrdung", p => p.ThreatScore ?? -1)
+            .Add("verschluss", p => p.IsClassified)
+            .Add("aktualitaet", level)
+            .Add("zuletzt", p => p.ModifiedAt ?? p.CreatedAt);
+
+        var people = VisiblePeople(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Classification is { } classification)
+        {
+            people = people.Where(p => p.Classification == classification);
+        }
+        if (q.Recency is { } wanted)
+        {
+            people = people.Where(ComputedColumns.Is(level, wanted));
+        }
+        // partners skip it
+        if (scope.PartnerAgency is null && q.Keeper is { } keeper)
+        {
+            var me = q.ActingAgentId;
+            people = keeper == KeeperFilter.Mine
+                ? people.Where(p => me != null && (p.KeeperId == me || p.DeputyId == me))
+                : people.Where(p => p.KeeperId == null);
+        }
+        if (ListSearch.Pattern(q.Request.Search) is { } pattern)
+        {
+            people = people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
+        }
+
+        var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];
+        return (IOrderedQueryable<Person>)map.Apply(people, sorts, p => p.Id, p => p.ModifiedAt ?? p.CreatedAt);
+    }
+
+    /// <summary>Row projection without long text columns.</summary>
+    public static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
+        => people.Select(p => new PersonListRaw(p.Id, p.CaseNumber, p.Name, p.IsArchived, p.LifeStatus, p.DeadUntil,
+            p.Classification, p.ThreatScore, p.ThreatConfidence, p.IsClassified,
+            p.IsTRUClassified, p.IsHRBClassified,
+            p.AgingDisabled, p.ModifiedAt ?? p.CreatedAt, p.KeeperId, p.DeputyId));
+
+    private static async Task<IReadOnlyList<PersonListRow>> ToRowsAsync(AppDbContext db, List<PersonListRaw> rows,
+        RecencyCutoffs cutoffs, DateTime now, CancellationToken cancellationToken)
+    {
+        var aliases = new Dictionary<string, List<string>>();
+        var ids = rows.Select(r => r.Id).ToList();
+        foreach (var chunk in ids.Chunk(1000))
+        {
+            var found = await db.Set<PersonAlias>().AsNoTracking()
+                .Where(a => chunk.Contains(a.PersonId))
+                .OrderBy(a => a.AliasName)
+                .Select(a => new { a.PersonId, a.AliasName })
+                .ToListAsync(cancellationToken);
+            foreach (var a in found)
+            {
+                if (!aliases.TryGetValue(a.PersonId, out var list))
+                {
+                    aliases[a.PersonId] = list = [];
+                }
+                list.Add(a.AliasName);
+            }
+        }
+
+        return rows.Select(r => new PersonListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived,
+            aliases.TryGetValue(r.Id, out var names) ? names : [], r.LifeStatus, r.DeadUntil,
+            LifeStatusLogic.Effective(r.LifeStatus, r.DeadUntil, now), r.Classification, r.ThreatScore,
+            r.ThreatConfidence, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference, r.KeeperId,
+            r.DeputyId)).ToList();
+    }
+
+    public sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
+        LifeStatus LifeStatus, DateTime? DeadUntil, Classification Classification, int? ThreatScore,
+        int? ThreatConfidence, bool IsClassified, bool IsTru, bool IsHrb, bool AgingDisabled,
+        DateTime Reference, string? KeeperId, string? DeputyId);
+
     public async Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
         var person = await db.People
             .Include(p => p.Aliases)
             .Include(p => p.PhoneNumbers)
@@ -45,7 +170,7 @@ public class PersonService(
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
-        if (person is null || !await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        if (person is null)
         {
             return null;
         }
@@ -55,6 +180,111 @@ public class PersonService(
                 person.ThreatDetailJson, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken));
         }
         return person;
+    }
+
+    public async Task<Person?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Head columns and light child lists of a person; no long text, no threat JSON.</summary>
+    public static IQueryable<Person> HeadProjection(IQueryable<Person> people) => people.AsNoTracking()
+        .Select(p => new Person
+        {
+            Id = p.Id,
+            CaseNumber = p.CaseNumber,
+            Name = p.Name,
+            LifeStatus = p.LifeStatus,
+            DeadUntil = p.DeadUntil,
+            Classification = p.Classification,
+            IsClassified = p.IsClassified,
+            IsTRUClassified = p.IsTRUClassified,
+            IsHRBClassified = p.IsHRBClassified,
+            IsWanted = p.IsWanted,
+            WantedReason = p.WantedReason,
+            AgingDisabled = p.AgingDisabled,
+            ThreatScore = p.ThreatScore,
+            ThreatConfidence = p.ThreatConfidence,
+            ScoreCalculatedAt = p.ScoreCalculatedAt,
+            KeeperId = p.KeeperId,
+            DeputyId = p.DeputyId,
+            CreatedAt = p.CreatedAt,
+            CreatedById = p.CreatedById,
+            ModifiedAt = p.ModifiedAt,
+            ModifiedById = p.ModifiedById,
+            IsDeleted = p.IsDeleted,
+            DeletedAt = p.DeletedAt,
+            DeletedById = p.DeletedById,
+            IsArchived = p.IsArchived,
+            ArchivedAt = p.ArchivedAt,
+            ArchivedById = p.ArchivedById,
+            ArchiveReason = p.ArchiveReason,
+            Aliases = p.Aliases.Select(a => new PersonAlias { Id = a.Id, PersonId = a.PersonId, AliasName = a.AliasName }).ToList(),
+            PhoneNumbers = p.PhoneNumbers.Select(t => new PersonPhone { Id = t.Id, PersonId = t.PersonId, Number = t.Number, Designation = t.Designation }).ToList(),
+            Photos = p.Photos.Select(f => new PersonPhoto
+            {
+                Id = f.Id, PersonId = f.PersonId, FileNameSaved = f.FileNameSaved, OriginalName = f.OriginalName,
+                ContentType = f.ContentType, SizeBytes = f.SizeBytes, CreatedAt = f.CreatedAt, CreatedById = f.CreatedById,
+                ModifiedAt = f.ModifiedAt, ModifiedById = f.ModifiedById, IsDeleted = f.IsDeleted, DeletedAt = f.DeletedAt,
+                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY,
+            }).ToList(),
+        }).AsSplitQuery();
+
+    public async Task<PersonProfile?> GetProfileAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await ProfileProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Long text and child lists of a person in one split query.</summary>
+    public static IQueryable<PersonProfile> ProfileProjection(IQueryable<Person> people) => people.AsNoTracking()
+        .Select(p => new PersonProfile(
+            p.Description,
+            p.Vehicles.AsQueryable().Select(VehicleSelect).ToList(),
+            p.Weapons.AsQueryable().Select(WeaponSelect).ToList(),
+            p.Locations.AsQueryable().Select(LocationSelect).ToList()))
+        .AsSplitQuery();
+
+    // public for test
+    public static readonly Expression<Func<PersonVehicle, PersonVehicle>> VehicleSelect =
+        v => new PersonVehicle { Id = v.Id, PersonId = v.PersonId, Designation = v.Designation, LicensePlate = v.LicensePlate };
+    public static readonly Expression<Func<PersonWeapon, PersonWeapon>> WeaponSelect =
+        w => new PersonWeapon { Id = w.Id, PersonId = w.PersonId, Text = w.Text };
+    public static readonly Expression<Func<PersonLocation, PersonLocation>> LocationSelect =
+        l => new PersonLocation { Id = l.Id, PersonId = l.PersonId, Text = l.Text, Note = l.Note };
+
+    public async Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        var json = await db.People.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => p.ThreatDetailJson).FirstOrDefaultAsync(cancellationToken);
+        return scope.PartnerAgency is { } agency
+            ? ThreatDetailRedaction.WithoutContent(json, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken))
+            : json;
+    }
+
+    public async Task<PersonScore?> GetScoreAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Person), id, scope, cancellationToken))
+        {
+            return null;
+        }
+        return await db.People.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new PersonScore(p.ThreatScore, p.ThreatConfidence)).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<List<Person>> GetTrashAsync(CancellationToken cancellationToken = default)
@@ -249,7 +479,7 @@ public class PersonService(
 
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
-        await threat.NewCalculatePersonScoreAsync(id, cancellationToken);
+        scoreQueue.Enqueue(id);
         await MentionNotify.DeltaAsync(notifications, oldMentions, person.Description, "einer Personenakte",
             nameof(Person), id, actor, cancellationToken);
 

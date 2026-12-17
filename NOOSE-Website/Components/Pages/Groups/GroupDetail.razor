@@ -1,17 +1,24 @@
 @page "/personengruppen/{Id}"
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Models.Records
 @inject IPersonGroupService GroupService
-@inject IAccessLogService AccessLog
+@inject IRecordOpenService OpenService
+@inject PrefetchCache Prefetch
+@inject ITimelineService TimelineService
+@inject IRecordHeaderService HeaderService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@implements IDisposable
 
 <PageTitle>@(_group?.Name ?? "Personengruppe") · FIB</PageTitle>
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <RecordHeadSkeleton />
 }
 else if (_group is null)
 {
@@ -44,69 +51,49 @@ else
         </MudAlert>
     }
 
-        <GroupCard Group="_group" Progress="_progress" InvestigationLead="_investigationLead"
+        <GroupCard Group="_group" Progress="_progress" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" Settled="_progressLoaded" ShowProgress="@(!_isPartner)"
                    TitleImagePhotoId="@RecordAvatar.ProfileId(_group.Photos)"
                    User="_user" Changed="NewLoadAsync"
                    Footer="@(_isPartner ? null : Tags)">
             <Actions>
-            <CompromisedBadge EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/personengruppen/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
-                <DossierExportButton EntityType="@nameof(PersonGroup)" EntityId="@Id" />
+            @if (_header is not null)
+            {
+                <CompromisedBadge EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+            }
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/personengruppen/{Id}/druck")" Target="_blank" />
+                <DossierExportButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@Id" />
                 @if (!_isPartner)
                 {
-                    <FollowButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" />
-                    <JobCreateButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-                    <ChannelShareButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_group)" />
+                    <FollowButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Followed="_headFollowed"
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_group)" Preloaded="_header" AsDrop="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
+                    }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
                 </AuthorizeView>
-            </div>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_group.IsArchived)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
+                </AuthorizeView>
+            </ActionDrops>
             <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
                 <MudButton Href="@($"/personengruppen/{_group.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
             </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_group.IsArchived)
-                    {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-                </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/personengruppen/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                <DossierExportButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" />
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-                    <ChannelShareButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id"
-                                        Restricted="@ChannelShareRules.IsRestricted(_group)" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    <MudDivider Class="my-1" />
-                    @if (!_group.IsArchived)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
             </Actions>
         </GroupCard>
 
@@ -120,32 +107,39 @@ else
     {
     @if (TabOn("historie"))
     {
-        <SinceLastVisitBar EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Since="_since" />
+        <SinceLastVisitBar EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
     }
     <RecordSectionRail>
         @if (TabOn("stammdaten"))
         {
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            <MudStack Spacing="3">
-                @if (!string.IsNullOrWhiteSpace(_group.Targets))
-                {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Ziele</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_group.Targets" /></MudText>
-                    </div>
-                }
-                @if (!string.IsNullOrWhiteSpace(_group.Description))
-                {
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_group.Description" /></MudText>
-                    </div>
-                }
-                @if (string.IsNullOrWhiteSpace(_group.Targets) && string.IsNullOrWhiteSpace(_group.Description))
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
-                }
-            </MudStack>
+            @if (!_bodyLoaded)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
+            }
+            else
+            {
+                <MudStack Spacing="3">
+                    @if (!string.IsNullOrWhiteSpace(_body.Targets))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Ziele</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Targets" /></MudText>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    {
+                        <div>
+                            <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Description" /></MudText>
+                        </div>
+                    }
+                    @if (string.IsNullOrWhiteSpace(_body.Targets) && string.IsNullOrWhiteSpace(_body.Description))
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
+                    }
+                </MudStack>
+            }
         </RecordSection>
         }
         @if (TabOn("mitglieder"))
@@ -247,17 +241,42 @@ else
 
     private bool _load = true;
 
-    private RenderFragment Tags => @<TagChips EntityType="@nameof(PersonGroup)" EntityId="@_group!.Id" User="_user" />;
+    private RenderFragment Tags => __builder =>
+    {
+        if (_header is not null)
+        {
+            <TagChips EntityType="@nameof(PersonGroup)" EntityId="@_group!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
+        }
+        else
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
+        }
+    };
+
     private bool _isPartner;
+    // slot reserved early
+    private bool _hasChannels;
+    private bool _leadLoaded;
     private PersonGroup? _group;
+    private PersonGroupBody _body = EmptyBody;
+    private bool _bodyLoaded;
     private PersonGroupProgress _progress = new(0, null);
+    private bool _progressLoaded;
     private List<string> _investigationLead = new();
     private List<ClassificationHistory> _classificationHistory = new();
+    private RecordHeaderState? _header;
     private ClaimsPrincipal _user = default!;
+    private RecordPhases _phases = default!;
+    private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
-    // last view of the previous visit, read before this one is logged
+    // head-loaded, no pop-in
+    private bool _headFollowed;
+    // previous visit
     private DateTime? _since;
+    private IReadOnlyList<TimelineEntry>? _sinceEntries;
+
+    private static readonly PersonGroupBody EmptyBody = new(null, null);
 
     // every section slug on this page; the rail persists the active one in the URL
     private static readonly string[] _tabs =
@@ -272,6 +291,8 @@ else
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
     private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (s != "agents" || !_isPartner) && TabOn(s)).ToList();
 
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
@@ -281,75 +302,192 @@ else
     // Component is reused across ids; react to id changes here since OnInitialized won't rerun
     protected override async Task OnParametersSetAsync()
     {
-        if (_loadedId == Id)
+        // circuit only
+        if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
             return;
         }
         _loadedId = Id;
         _load = true;
         _group = null;
+        _header = null;
+        _body = EmptyBody;
+        _bodyLoaded = false;
+        _progress = new(0, null);
+        // partners skip it
+        _progressLoaded = _isPartner;
+        _investigationLead = new();
+        _leadLoaded = false;
+        _classificationHistory = new();
+        _hasChannels = false;
+        _headFollowed = false;
         _since = null;
+        _sinceEntries = null;
         await LoadAsync();
-        if (_group is not null)
-        {
-            _since = await AccessLog.PreviousVisitAsync(nameof(PersonGroup), _group.Id);
-            await AccessLog.LogViewAsync(nameof(PersonGroup), _group.Id);
-        }
     }
 
     private async Task LoadAsync()
     {
-        // Don't set _load on reload: it would remount the rail and jump to the first section
+        var run = _run = _phases.Begin();
+        var id = Id;
         var scope = ViewerScope.From(_user);
-        _group = await GroupService.GetDetailAsync(Id, scope);
-        if (_group is not null)
+        var opened = OpenService.OpenAsync(nameof(PersonGroup), id, scope,
+            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(PersonGroup), id), scope,
+            c2 => GroupService.GetHeadAsync(id, scope, c2), c), run);
+        var tabs = VisibleTabsAsync(id, run);
+        var followed = HeaderService.IsFollowedAsync(nameof(PersonGroup), id, _user, run);
+        var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        try
         {
-            _classificationHistory = await GroupService.GetClassificationHistoryAsync(_group.Id, scope);
-            // partners: skip progress/agent fan-out
-            if (!_isPartner)
-            {
-                _progress = await GroupService.GetProgressAsync(_group.Id);
-                await InvestigationLeadLoadAsync();
-            }
+            await Task.WhenAll(opened, tabs, followed, channels);
         }
-        _visibleTabs = _isPartner && _group is not null
-            ? await PartnerPolicy.GetVisibleTabsAsync(_user, nameof(PersonGroup), _group.Id)
-            : null;
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var result = await opened;
+        using var proven = result.Proof?.Enter();
+        _group = result.Head;
+        _hasChannels = await channels;
+        _headFollowed = await followed;
+        _since = result.PreviousVisit;
+        _visibleTabs = _group is null ? null : await tabs;
         RebuildRenderTabs();
+        if (_group is not null && TabOn("historie"))
+        {
+            // bar loads early
+            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(PersonGroup), id, _user, _since, run);
+            if (run.IsCancellationRequested)
+            {
+                return;
+            }
+            _sinceEntries = fresh;
+        }
         _load = false;
+        if (_group is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunAsync(run, Parts(id, scope));
     }
 
-    private async Task InvestigationLeadLoadAsync()
+    // rail stays mounted
+    private async Task NewLoadAsync()
     {
         if (_group is null)
         {
             return;
         }
-        var el = await GroupService.GetInvestigationLeadAsync(_group.Id);
-        _investigationLead = el.Select(a => a.Agent?.Codename ?? "?").ToList();
+        var run = _run = _phases.Begin();
+        var id = _group.Id;
+        var scope = ViewerScope.From(_user);
+        var head = GroupService.GetHeadAsync(id, scope, run);
+        var tabs = VisibleTabsAsync(id, run);
+        try
+        {
+            await Task.WhenAll(head, tabs);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        var fresh = await head;
+        _group = fresh;
+        _visibleTabs = fresh is null ? null : await tabs;
+        RebuildRenderTabs();
+        _historyKey = Guid.NewGuid();
+        StateHasChanged();
+        if (fresh is null)
+        {
+            return;
+        }
+        await _phases.RunAsync(run, Parts(id, scope));
+    }
+
+    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
+        => _isPartner
+            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(PersonGroup), id, cancellationToken)
+            : Task.FromResult<IReadOnlySet<string>?>(null);
+
+    private RecordPart[] Parts(string id, ViewerScope scope)
+    {
+        var parts = new List<RecordPart>
+        {
+            RecordPart.Of(c => GroupService.GetBodyAsync(id, scope, c), ApplyBody),
+            HeaderPart(id).Keyed("header"),
+        };
+        // known from head
+        if (!_isPartner || TabOn("einstufung"))
+        {
+            parts.Add(RecordPart.Of(c => GroupService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+        }
+        // internal only
+        if (!_isPartner)
+        {
+            parts.Add(ProgressPart(id, scope).Keyed("progress"));
+            parts.Add(LeadPart(id, scope).Keyed("lead"));
+        }
+        return [.. parts];
+    }
+
+    private void ApplyBody(PersonGroupBody? body)
+    {
+        _body = body ?? EmptyBody;
+        _bodyLoaded = true;
+    }
+
+    private RecordPart ProgressPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => GroupService.GetProgressAsync(id, scope, c), progress =>
+        {
+            _progress = progress;
+            _progressLoaded = true;
+        });
+
+    private RecordPart LeadPart(string id, ViewerScope scope)
+        => RecordPart.Of(c => GroupService.GetInvestigationLeadAsync(id, scope, c),
+            lead =>
+            {
+                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
+                _leadLoaded = true;
+            });
+
+    private RecordPart HeaderPart(string id)
+        => RecordPart.Of(c => HeaderService.GetAsync(nameof(PersonGroup), id, _user, c), header => _header = header);
+
+    private async Task ReloadHeaderAsync()
+    {
+        if (_group is { } group)
+        {
+            await _phases.RunLatestAsync("header", _run, HeaderPart(group.Id));
+        }
     }
 
     private async Task InvestigationLeadRefreshAsync()
     {
-        await InvestigationLeadLoadAsync();
-        StateHasChanged();
-    }
-
-    private async Task NewLoadAsync()
-    {
-        await LoadAsync();
-        _historyKey = Guid.NewGuid();
-        StateHasChanged();
+        if (_group is { } group)
+        {
+            await _phases.RunLatestAsync("lead", _run, LeadPart(group.Id, ViewerScope.From(_user)));
+        }
     }
 
     private async Task ProgressRefreshAsync()
     {
-        if (_group is not null)
+        if (_group is { } group)
         {
-            _progress = await GroupService.GetProgressAsync(_group.Id);
-            StateHasChanged();
+            await _phases.RunLatestAsync("progress", _run, ProgressPart(group.Id, ViewerScope.From(_user)));
         }
     }
+
+    public void Dispose() => _phases.Dispose();
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

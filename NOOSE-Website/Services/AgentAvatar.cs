@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Services;
 
@@ -10,6 +11,14 @@ public static class AgentAvatar
     /// <summary>Serving route for a stored picture; null when the agent has none.</summary>
     public static string? Url(string? fileName)
         => string.IsNullOrWhiteSpace(fileName) ? null : $"/dateien/agenten/profilbild/{fileName}";
+
+    /// <summary>Thumbnail route for a tile; null when the agent has none.</summary>
+    public static string? ThumbUrl(string? fileName)
+        => Url(fileName) is { } url ? ImageVariants.Url(url, ImageVariants.Thumb) : null;
+
+    /// <summary>Medium route for a profile card; null when the agent has none.</summary>
+    public static string? MediumUrl(string? fileName)
+        => Url(fileName) is { } url ? ImageVariants.Url(url, ImageVariants.Medium) : null;
 
     /// <summary>Content type to serve, or null when this viewer may not have the file: a released
     /// picture is open to every agent, a staged one only to its owner and to leadership deciding on it.</summary>

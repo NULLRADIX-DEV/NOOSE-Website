@@ -2,7 +2,10 @@ using System.Security.Claims;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Records;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services;
 
@@ -11,7 +14,26 @@ public interface IPersonService
 {
     Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default);
+    /// <summary>One page of the people list, filtered and sorted in the database.</summary>
+    Task<ListPage<PersonListRow>> GetPageAsync(PersonListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Every row of the filtered people list in page order.</summary>
+    Task<IReadOnlyList<PersonListRow>> GetExportAsync(PersonListQuery query, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Light person head without long text and heavy lists; null if hidden.</summary>
+    Task<Person?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Description, vehicles, weapons and locations; null if not visible.</summary>
+    Task<PersonProfile?> GetProfileAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Threat breakdown JSON, redacted for partners; null if not visible.</summary>
+    Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Threat score and confidence; null if not visible.</summary>
+    Task<PersonScore?> GetScoreAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
     Task<List<Person>> GetTrashAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Search people by name or case number for internal pickers (write path); classified-filtered.</summary>

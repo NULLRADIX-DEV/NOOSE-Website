@@ -1028,5 +1028,61 @@ public static class ChangelogContent
             Besser("3.1.87-buergerantwort-formatiert", "Antworten an Bürger und Hinweisgeber schreibst du in einem "
                 + "größeren Feld und kannst sie formatieren, etwa fett, mit Listen oder Links.", "Tickets"),
         ]),
+        new("3.2.00", new DateTime(2026, 12, 15), "Performance und Fluidity",
+        [
+            Besser("3.2.00-listen-schneller", "Personen, Fraktionen, Vorgänge, Operationen, Gruppen, Parteien, "
+                + "Drogenrouten und Dienstaktivitäten laden nur noch die sichtbare Seite und sind dadurch deutlich "
+                + "schneller.", "Akten"),
+            Besser("3.2.01-klick-schneller", "Seiten öffnen schneller, weil Menü, Brotkrumen und „Zuletzt besucht“ "
+                + "nichts mehr nachladen.", "Allgemein"),
+            Besser("3.2.02-dateien-cache", "Nach einem Update lädt der Browser jede Datei nur einmal und fragt danach "
+                + "nicht mehr nach.", "Allgemein"),
+            Besser("3.2.03-vorladen", "Listen und Akten beginnen zu laden, sobald du mit der Maus darüber fährst.", "Akten"),
+            Besser("3.2.04-dashboard-stueckweise", "Das Dashboard zeigt seine Zahlen, sobald sie da sind, statt auf "
+                + "alles zu warten.", "Statistik"),
+            Besser("3.2.05-suche-erwaehnungen-schneller", "Suche und Erwähnungen antworten schneller.", "Bedienung"),
+            Besser("3.2.06-kommentar-ohne-warten", "Kommentare speichern, ohne auf Discord zu warten.", "Bedienung"),
+            Besser("3.2.07-weniger-nachladen", "Chats zeigen neue Nachrichten, ohne neu zu laden. Der Einsatzalarm "
+                + "oben aktualisiert sich nur bei Agenten, die ein Alarm betrifft, bei unklarem Empfängerkreis bei "
+                + "allen. Hinweis- und Ticketlisten laden bei internen Notizen nicht neu und sonst seltener.",
+                "Bedienung"),
+            Besser("3.2.08-verlauf-in-abschnitten", "Der Verlauf einer Akte zeigt sich in Abschnitten und bleibt auch bei "
+                + "langen Akten flüssig.", "Akten"),
+            Neu("3.2.09-bewegung", "Menü und Akten haben eine gleitende Markierung, Menügruppen klappen weich auf und "
+                + "zu, und neue Abschnitte blenden kurz ein.", "Bedienung"),
+            Besser("3.2.10-bilder-schneller", "Fotos in Listen laden als kleine Vorschau, und die Schrift kommt vom "
+                + "eigenen Server, die Seite baut sich dadurch schneller auf.", "Bedienung"),
+            Besser("3.2.11-server-schneller", "Die Seite startet nach einem Update schneller und antwortet nach "
+                + "Ruhephasen zügiger.", "Bedienung"),
+            Besser("3.2.12-akten-schneller", "Akten öffnen sich deutlich schneller: Kopf und Leiste stehen sofort, "
+                + "der Rest lädt nebenher.", "Akten"),
+            Besser("3.2.13-gefaehrdung-nebenher", "Das Speichern einer Person wartet nicht mehr auf die "
+                + "Neuberechnung der Gefährdung, der Wert erscheint danach von selbst.", "Akten"),
+            Besser("3.2.14-knoepfe-federn", "Knöpfe federn beim Drücken nach, und Dialoge und Menüs wachsen aus der "
+                + "Stelle, an der du klickst.", "Bedienung"),
+            Besser("3.2.15-seitenwechsel", "Beim Seitenwechsel gleitet die alte Seite weg und die neue schwingt herein, "
+                + "ohne dass du länger wartest.", "Bedienung"),
+            Neu("3.2.16-akte-aus-liste", "Aus den Aktenlisten geht eine Akte direkt aus ihrer Zeile auf und taucht beim "
+                + "Zurückgehen wieder dorthin ein.", "Akten"),
+            Besser("3.2.17-zeilen-und-zaehler", "Listenzeilen fliegen beim Laden nacheinander herein, und Zähler hüpfen "
+                + "kurz, wenn sich ihre Zahl ändert.", "Bedienung"),
+            Besser("3.2.18-ladeschimmer", "Solange etwas lädt, läuft ein Lichtstreifen über die Platzhalter.", "Bedienung"),
+            Besser("3.2.19-markierung-gleitet", "Die Markierung unter Reitern gleitet jetzt auch, und neuer Inhalt schwingt "
+                + "aus der Richtung herein, in die du wechselst.", "Bedienung"),
+            Neu("3.2.20-weitere-aktionen", "Seltenere Aktionen im Kopf vieler Akten und Listen stecken hinter ⋯ und gehen "
+                + "beim Darüberfahren oder Klicken als runde Knöpfe auf.", "Bedienung"),
+            Neu("3.2.21-schnell-anlegen", "Wenn du Akten anlegen darfst, öffnet der runde Plus-Knopf unten rechts auf den "
+                + "Seiten der Personen, Fraktionen, Vorgänge und Operationen „Neu anlegen“.", "Akten"),
+            Neu("3.2.22-bewegung-waehlbar", "Unter Navigation anpassen wählst du im Reiter Lesen, wie kräftig sich die "
+                + "Seite bewegt: Krass oder ruhiger mit Mittel.", "Bedienung"),
+            Besser("3.2.23-meldungen-glocke", "Meldungen unten gleiten beim Schließen weg, und die Glocke wackelt kurz, "
+                + "wenn eine neue Benachrichtigung kommt.", "Bedienung"),
+            Besser("3.2.24-gegenaufklaerung-schneller", "Die Gegenaufklärung und ihre Agentenprofile laden "
+                + "deutlich schneller.", "Bedienung"),
+            Besser("3.2.25-vorschau-sofort", "Neue Fotos erscheinen in Listen und Akten gleich nach dem "
+                + "Hochladen als schnelle Vorschau.", "Bedienung"),
+            Besser("3.2.26-erster-klick", "Nach einem Update reagieren die Listen schon beim ersten Klick "
+                + "schnell.", "Bedienung"),
+        ]),
     ];
 }

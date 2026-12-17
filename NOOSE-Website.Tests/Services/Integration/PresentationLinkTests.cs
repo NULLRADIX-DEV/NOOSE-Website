@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Presentations;
@@ -228,7 +229,7 @@ public sealed class PresentationLinkTests
         using var ctx = new SqliteTestContext();
         SeedWithLabelledPrivateLink(ctx);
 
-        var result = await new GlobalChronikService(ctx.Factory).GetEventsAsync(
+        var result = await new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded).GetEventsAsync(
             new ChronikQuery(Ts.AddDays(-1), Ts.AddDays(1), null, null), PresentationServiceTests.Viewers[viewer]());
 
         var details = result.Events.Select(e => e.Detail ?? string.Empty).ToList();
@@ -354,7 +355,7 @@ public sealed class PresentationLinkTests
         var user = PresentationServiceTests.Viewers[viewer]();
 
         var palette = await search.QuickSearchAsync("Lagebild", user, 8);
-        var mentions = await new MentionService(ctx.Factory, search).CandidatesAsync("Lagebild", user);
+        var mentions = await new MentionService(ctx.Factory, search, DbFanOutGate.Unbounded).CandidatesAsync("Lagebild", user);
 
         Assert.Equal(expected, Sorted(palette.Where(h => h.Category == nameof(Presentation)).Select(h => h.TargetId)));
         // the mention resolver knows neither groups nor invites, so a token would never resolve

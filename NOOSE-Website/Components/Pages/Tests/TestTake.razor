@@ -92,7 +92,7 @@ else
         <span class="noose-pille">@Answered von @_test.Questions.Count beantwortet</span>
         <PruefungStatusBar DeadlineAt="_test.DeadlineAt" Dirty="IsDirty" Save="SaveDraftAsync"
                            OnExpired="OnExpiredAsync" OnFiveMinutes="OnFiveMinutes" />
-        <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:{ProgressPercent}%")"></span></div>
+        <div class="noose-pruefung-fortschritt" aria-hidden="true"><span style="@($"width:100%;{ProgressStyle.ScaleX(ProgressPercent)}")"></span></div>
     </div>
 
     <TestQuestionnaire @ref="_questionnaire" Questions="_test.Questions" Watermark="@Watermark"
@@ -387,7 +387,7 @@ else
         _protectionTried = true;
         try
         {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/pruefung.js?v=2");
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Pruefung);
             if (_guarded)
             {
                 // forgets the element of the previous attempt, which is gone from the page

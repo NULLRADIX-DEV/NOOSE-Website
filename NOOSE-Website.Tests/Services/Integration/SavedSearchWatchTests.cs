@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Components.Account;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
@@ -36,7 +37,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     public SavedSearchWatchTests()
     {
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
         _watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         _saved = new SavedSearchService(_ctx.Factory);
@@ -152,14 +153,15 @@ public sealed class SavedSearchWatchTests : IDisposable
     [Fact]
     public async Task A_folded_report_keeps_its_hit_titles_out_of_the_change_protocol()
     {
-        // the fold rewrites the title, and the title names hits only the owner may see
+        // titles leak hits
         var audited = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_ctx.Connection)
             .AddInterceptors(new AuditSaveChangesInterceptor(new SystemUser()))
             .Options;
-        var notifications = new NotificationService(new TestDbContextFactory(audited), new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>());
-        var watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
+        var auditedFactory = new TestDbContextFactory(audited);
+        var notifications = new NotificationService(auditedFactory, new NotificationBroadcaster(), _discord,
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+        var watch = new SavedSearchWatchService(auditedFactory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();
         SeedWatched(new SearchCriteria { Text = "Ballas" });
@@ -169,9 +171,19 @@ public sealed class SavedSearchWatchTests : IDisposable
         SeedPerson("Ballas Jim");
         await watch.RunDueAsync(T0.AddHours(2));
 
+        // audited edit
+        await using (var edit = new AppDbContext(audited))
+        {
+            var search = await edit.SavedSearch.SingleAsync();
+            search.KnownHitsJson += " Ballas Joe";
+            search.UnseenHitsJson += " Ballas Jim";
+            await edit.SaveChangesAsync();
+        }
+
         using var db = _ctx.NewContext();
-        var rows = db.AuditLogs.Where(a => a.EntityType == nameof(Notification)).ToList();
-        Assert.NotEmpty(rows);
+        Assert.Empty(db.AuditLogs.Where(a => a.EntityType == nameof(Notification)));
+        var rows = db.AuditLogs.ToList();
+        Assert.Contains(rows, r => r.EntityType == nameof(SavedSearch));
         Assert.All(rows, r => Assert.DoesNotContain("Ballas", r.ChangesJson ?? string.Empty));
     }
 

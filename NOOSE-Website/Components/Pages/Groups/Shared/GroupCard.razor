@@ -4,7 +4,7 @@
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
-            <img src="@RecordAvatar.Url(nameof(PersonGroup), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
+            <img src="@RecordAvatar.MediumUrl(nameof(PersonGroup), TitleImagePhotoId)" alt="Titelbild" class="noose-aktenkopf-klickbar"
                  @onclick="OpenLightboxAsync" />
         }
         else
@@ -27,18 +27,32 @@
         <ClassificationBadge Value="Group.Classification" />
     </Markers>
     <Facts>
-        <InvestigationLeadDisplay Names="InvestigationLead" />
-        <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
-            @if (Progress.Estimated is > 0)
-            {
-                <span>@Progress.Captured von @Progress.Estimated erfasst</span>
-                <MudProgressLinear Color="Color.Primary" Value="@Percent()" Rounded="true" Size="Size.Medium" />
-            }
-            else
-            {
-                <span>@Progress.Captured erfasst, keine geschätzte Gesamtgröße</span>
-            }
-        </RecordFact>
+        <InvestigationLeadDisplay Names="InvestigationLead" Loading="LeadLoading" />
+        @if (!ShowProgress)
+        {
+            @* no zero shown *@
+        }
+        else if (Settled)
+        {
+            <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
+                @if (Progress.Estimated is > 0)
+                {
+                    <span>@Progress.Captured von @Progress.Estimated erfasst</span>
+                    <MudProgressLinear Color="Color.Primary" Value="@Percent()" Rounded="true" Size="Size.Medium" />
+                }
+                else
+                {
+                    <span>@Progress.Captured erfasst, keine geschätzte Gesamtgröße</span>
+                }
+            </RecordFact>
+        }
+        else
+        {
+            @* fact keeps row *@
+            <RecordFact Label="Erfassungsfortschritt" Icon="@Icons.Material.Filled.HowToReg">
+                <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="12rem" Class="noose-schimmer" />
+            </RecordFact>
+        }
         <RecordRecencyFact RecordsType="@nameof(PersonGroup)" ReferenceUtc="@(Group.ModifiedAt ?? Group.CreatedAt)"
                            NeverAges="@RecencyAssessment.NeverAges(Group.AgingDisabled, Group.IsArchived)"
                            AgingDisabled="Group.AgingDisabled" AgingChanged="ToggleAgingAsync" />
@@ -49,8 +63,17 @@
     [Parameter, EditorRequired] public PersonGroup Group { get; set; } = default!;
     [Parameter, EditorRequired] public PersonGroupProgress Progress { get; set; } = default!;
 
+    /// <summary>False for partners: they get no progress, not even a zero.</summary>
+    [Parameter] public bool ShowProgress { get; set; } = true;
+
+    /// <summary>False while the progress is still loading.</summary>
+    [Parameter] public bool Settled { get; set; } = true;
+
     /// <summary>Investigation lead codenames for prominent display.</summary>
     [Parameter] public IReadOnlyList<string> InvestigationLead { get; set; } = Array.Empty<string>();
+
+    /// <summary>True while the lead is still loading.</summary>
+    [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public string? TitleImagePhotoId { get; set; }
 

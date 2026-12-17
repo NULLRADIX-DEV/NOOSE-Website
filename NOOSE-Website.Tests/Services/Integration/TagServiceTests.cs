@@ -29,7 +29,7 @@ public sealed class TagServiceTests
             db.Tags.Add(new Tag { Name = "Mike" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var result = await svc.GetAllAsync();
 
@@ -49,7 +49,7 @@ public sealed class TagServiceTests
             db.TagMappings.Add(new TagMapping { TagId = t1.Id, EntityType = "Person", EntityId = "p2" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var result = await svc.GetWithUsageAsync();
 
@@ -65,7 +65,7 @@ public sealed class TagServiceTests
     public async Task CreateAsync_PersistsTrimmedName_AndNullsBlankColour()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var tag = await svc.CreateAsync("  Wichtig  ", "   ", Leader());
 
@@ -81,7 +81,7 @@ public sealed class TagServiceTests
     public async Task CreateAsync_KeepsColour_WhenProvided()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var tag = await svc.CreateAsync("Info", "Primary", Leader());
 
@@ -92,7 +92,7 @@ public sealed class TagServiceTests
     public async Task CreateAsync_Throws_OnEmptyName()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.CreateAsync("   ", null, Leader()));
@@ -107,7 +107,7 @@ public sealed class TagServiceTests
             db.Tags.Add(new Tag { Name = "Dup" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.CreateAsync("Dup", null, Leader()));
@@ -123,7 +123,7 @@ public sealed class TagServiceTests
             db.Tags.Add(tag);
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.RefreshAsync(tag.Id, "  New  ", "  Primary  ", Leader());
 
@@ -143,7 +143,7 @@ public sealed class TagServiceTests
             db.Tags.Add(tag);
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.RefreshAsync(tag.Id, "Old", "  ", Leader());
 
@@ -156,7 +156,7 @@ public sealed class TagServiceTests
     public async Task RefreshAsync_Throws_WhenActorNotLeadership()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.RefreshAsync("any-id", "New", null, NonLeader()));
@@ -166,7 +166,7 @@ public sealed class TagServiceTests
     public async Task RefreshAsync_Throws_OnUnknownTag()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.RefreshAsync("missing", "New", null, Leader()));
@@ -183,7 +183,7 @@ public sealed class TagServiceTests
             db.Tags.AddRange(t1, t2);
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         // renaming t2 to an existing name collides.
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -200,7 +200,7 @@ public sealed class TagServiceTests
             db.Tags.Add(tag);
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.DeleteAsync(tag.Id, Leader());
 
@@ -213,7 +213,7 @@ public sealed class TagServiceTests
     public async Task DeleteAsync_NoOp_OnUnknownTag()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         // returns without throwing when the tag does not exist.
         await svc.DeleteAsync("missing", Leader());
@@ -226,7 +226,7 @@ public sealed class TagServiceTests
     public async Task DeleteAsync_Throws_WhenActorNotLeadership()
     {
         using var ctx = new SqliteTestContext();
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.DeleteAsync("any-id", NonLeader()));
@@ -248,7 +248,7 @@ public sealed class TagServiceTests
             db.TagMappings.Add(new TagMapping { TagId = t2.Id, EntityType = "Person", EntityId = "p9" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         var result = await svc.GetForRecordAsync("Person", "p1");
 
@@ -269,7 +269,7 @@ public sealed class TagServiceTests
             db.TagMappings.Add(new TagMapping { TagId = t2.Id, EntityType = "Person", EntityId = "p1" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         // keep t2, drop t1, add t3 (plus dupes/blanks that must be filtered).
         await svc.SetAsync("Person", "p1", new[] { t2.Id, t3.Id, t3.Id, "", "  " }, Leader());
@@ -293,7 +293,7 @@ public sealed class TagServiceTests
             db.TagMappings.Add(new TagMapping { TagId = t1.Id, EntityType = "Person", EntityId = "p1" });
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.SetAsync("Person", "p1", Array.Empty<string>(), Leader());
 
@@ -313,7 +313,7 @@ public sealed class TagServiceTests
             db.TagMappings.Add(mapping);
             db.SaveChanges();
         }
-        var svc = new TagService(ctx.Factory);
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
         await svc.SetAsync("Person", "p1", new[] { t1.Id }, Leader());
 

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Records;
 using NOOSE_Website.Models.Taskforces;
 
 namespace NOOSE_Website.Services;
@@ -12,6 +13,12 @@ public interface ITaskforceService
     Task<List<Taskforce>> GetListAsync(bool mayAll, string? meId, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
     Task<Taskforce?> GetDetailAsync(string id, bool mayAll, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
+
+    /// <summary>The record head without long text; null if hidden.</summary>
+    Task<Taskforce?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>The long-text part of the record; null if hidden.</summary>
+    Task<TaskforceBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
     Task<List<Taskforce>> GetTrashAsync(CancellationToken cancellationToken = default);
     Task<List<Taskforce>> SearchAsync(string? searchText, bool mayAll, string? meId, int max = 20, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null);
 
@@ -38,6 +45,9 @@ public interface ITaskforceService
 
     /// <summary>Lead agents only.</summary>
     Task<List<TaskforceAgent>> GetLeadAsync(string taskforceId, CancellationToken cancellationToken = default);
+
+    /// <summary>Lead agents of a record the viewer may see; empty otherwise.</summary>
+    Task<List<TaskforceAgent>> GetLeadAsync(string taskforceId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Allocate agent as member.</summary>
     Task AgentAllocateAsync(string taskforceId, string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

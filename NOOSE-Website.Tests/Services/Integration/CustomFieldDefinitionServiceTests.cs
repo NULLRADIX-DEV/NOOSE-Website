@@ -10,7 +10,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for <see cref="CustomFieldDefinitionService"/> against in-memory SQLite.</summary>
 public sealed class CustomFieldDefinitionServiceTests
 {
-    private static CustomFieldDefinitionService NewService(SqliteTestContext ctx) => new(ctx.Factory);
+    private static CustomFieldDefinitionService NewService(SqliteTestContext ctx) => new(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
     // Director => IsLeadership => passes RequireLeadership.
     private static ClaimsPrincipal Leader()

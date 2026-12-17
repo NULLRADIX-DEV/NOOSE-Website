@@ -12,7 +12,7 @@ public sealed class TopAgentAwardWorker(IServiceScopeFactory scopeFactory, ILogg
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(120), stoppingToken);
+            await Task.Delay(WorkerStagger.FirstDelay(nameof(TopAgentAwardWorker), TimeSpan.FromSeconds(120)), stoppingToken);
         }
         catch (OperationCanceledException)
         {

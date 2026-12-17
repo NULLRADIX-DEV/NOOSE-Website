@@ -1,3 +1,5 @@
+using NOOSE_Website.Services.Images;
+
 namespace NOOSE_Website.Infrastructure.Storage;
 
 /// <summary>Shared body of a record gallery store: files outside wwwroot, server-assigned names, bare-name reads only.</summary>
@@ -5,10 +7,16 @@ public abstract class RecordPhotoStorageService
 {
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
+    private readonly string _kind;
+    private readonly IImageVariantService _variants;
+    private readonly IImagePreviewQueue? _previews;
 
-    protected RecordPhotoStorageService(IWebHostEnvironment env, FileUploadOptions options, string relativeOrRootedPath)
+    protected RecordPhotoStorageService(IWebHostEnvironment env, FileUploadOptions options, string relativeOrRootedPath, string kind, IImageVariantService variants, IImagePreviewQueue? previews = null)
     {
         _options = options;
+        _kind = kind;
+        _variants = variants;
+        _previews = previews;
         _basePath = Path.IsPathRooted(relativeOrRootedPath)
             ? relativeOrRootedPath
             : Path.Combine(env.ContentRootPath, relativeOrRootedPath);
@@ -25,8 +33,12 @@ public abstract class RecordPhotoStorageService
         var fileName = $"{Guid.NewGuid():N}{ExtensionFor(contentType)}";
         var target = Path.Combine(_basePath, fileName);
 
-        await using var fs = File.Create(target);
-        await content.CopyToAsync(fs, cancellationToken);
+        await using (var fs = File.Create(target))
+        {
+            await content.CopyToAsync(fs, cancellationToken);
+        }
+
+        _previews?.Enqueue(new(_kind, fileName, contentType, () => OpenRead(fileName)));
         return fileName;
     }
 
@@ -40,6 +52,7 @@ public abstract class RecordPhotoStorageService
         {
             File.Delete(path);
         }
+        _variants.DeleteVariants(_kind, fileNameSaved);
     }
 
     private string SafePath(string fileName) => FilePathHelper.SafePath(_basePath, fileName);

@@ -25,7 +25,7 @@ else if (IsNew)
     {
         <MudPaper Class="pa-4" Elevation="1">
             <PresentationSettingsForm Input="_input" User="_user" />
-            <FormActions Spacing="3" Class="mt-4">
+            <FormActions Busy="@_busy" Spacing="3" Class="mt-4">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveSettingsAsync" Disabled="_busy"
                            StartIcon="@Icons.Material.Filled.Add">Anlegen und Folien bearbeiten</MudButton>
             </FormActions>

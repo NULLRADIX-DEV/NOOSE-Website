@@ -8,6 +8,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components;
@@ -41,6 +42,7 @@ using NOOSE_Website.Infrastructure.Food;
 using NOOSE_Website.Infrastructure.Notifications;
 using NOOSE_Website.Infrastructure.Statistics;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Services.Images;
 using NOOSE_Website.Infrastructure.Followups;
 using NOOSE_Website.Infrastructure.Tickets;
 using NOOSE_Website.Infrastructure.Jobs;
@@ -51,6 +53,7 @@ using NOOSE_Website.Models.Common;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Decorations;
 using NOOSE_Website.Services.Export;
+using NOOSE_Website.Services.Prefetch;
 using NOOSE_Website.Services.Public;
 using NOOSE_Website.Services.Search;
 using NOOSE_Website.Services.Statistics;
@@ -75,7 +78,13 @@ CultureInfo.DefaultThreadCurrentUICulture = germanCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddMudServices();
+builder.Services.AddMudServices(config =>
+{
+    // fluidity animates instead
+    config.SnackbarConfiguration.ShowTransitionDuration = 0;
+    config.SnackbarConfiguration.HideTransitionDuration = 0;
+    config.SnackbarConfiguration.VisibleStateDuration = 6500;
+});
 builder.Services.AddTransient<MudBlazor.MudLocalizer, GermanMudLocalizer>();
 
 builder.Services.AddHttpContextAccessor();
@@ -102,8 +111,9 @@ builder.Services.AddDataProtection()
 
 builder.Services.Configure<FileUploadOptions>(builder.Configuration.GetSection("FileUpload"));
 
+LoggingDefaults.Apply(builder.Logging);
 using var startupLoggerFactory = LoggerFactory.Create(lb =>
-    lb.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole());
+    LoggingDefaults.Apply(lb.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole()));
 var (connectionString, serverVersion) = DatabaseConnectionResolver.Resolve(
     builder.Configuration, startupLoggerFactory.CreateLogger("NOOSE.Datenbank"));
 
@@ -118,6 +128,8 @@ builder.Services.AddSingleton<AuditSaveChangesInterceptor>();
 builder.Services.AddSingleton<WatchlistChangeInterceptor>();
 builder.Services.AddSingleton<SearchIndexInterceptor>();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>();
+builder.Services.AddSingleton<PartnerReleaseGeneration>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.PartnerReleaseInterceptor>();
 
 // Singleton factory so created contexts don't hang off the circuit scope (avoids ObjectDisposedException on dialog/nav refresh)
 builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
@@ -128,8 +140,9 @@ builder.Services.AddDbContextFactory<AppDbContext>((sp, options) =>
                sp.GetRequiredService<RichTextHtmlInterceptor>(),
                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                sp.GetRequiredService<WatchlistChangeInterceptor>(),
-               sp.GetRequiredService<SearchIndexInterceptor>(), // last: rebuilds the search side-index from final state
-               sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>())
+               sp.GetRequiredService<SearchIndexInterceptor>(), // reads final state
+               sp.GetRequiredService<NOOSE_Website.Infrastructure.Usage.QueryCountingInterceptor>(),
+               sp.GetRequiredService<NOOSE_Website.Infrastructure.PartnerReleaseInterceptor>())
            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
 builder.Services.AddHealthChecks()
@@ -148,9 +161,10 @@ builder.Services.AddIdentityCore<Agent>(options =>
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<Agent>, AgentClaimsPrincipalFactory>();
 
-// kill switch: revalidate the security stamp every 30s
+// kill switch
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
-    options.ValidationInterval = TimeSpan.FromSeconds(30));
+    options.ValidationInterval = AuthTimings.CookieValidation);
+builder.Services.AddSingleton<IAgentSessionCheck, AgentSessionCheck>();
 
 // ---- Auth ----
 var authentication = builder.Services.AddAuthentication(options =>
@@ -197,7 +211,17 @@ else
 // ---- Services ----
 builder.Services.AddScoped<IAgentManagementService, AgentManagementService>();
 builder.Services.AddScoped<IAccessLogService, AccessLogService>();
+builder.Services.AddSingleton(new RecordOpenOptions());
+builder.Services.AddScoped<IRecordOpenService, RecordOpenService>();
+builder.Services.AddScoped<IRecordHeaderService, RecordHeaderService>();
 builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
+builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
+    ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
+    sp.GetRequiredService<ILogger<ImageVariantService>>()));
+builder.Services.AddSingleton<ImagePreviewQueue>();
+builder.Services.AddSingleton<IImagePreviewQueue>(sp => sp.GetRequiredService<ImagePreviewQueue>());
+builder.Services.AddHostedService<ImagePreviewWorker>();
+builder.Services.AddHostedService<NOOSE_Website.Infrastructure.StartupWarmup>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<ISourcesStorageService, SourcesStorageService>();
 builder.Services.AddScoped<IFactionPhotoStorageService, FactionPhotoStorageService>();
@@ -263,6 +287,8 @@ builder.Services.AddScoped<IDocumentTemplateService, DocumentTemplateService>();
 builder.Services.AddScoped<IDocumentAccessService, DocumentAccessService>();
 builder.Services.AddScoped<IPlaceholderService, PlaceholderService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.RareData>();
+builder.Services.AddSingleton<NOOSE_Website.Infrastructure.GlossaryAnnotateCache>();
 builder.Services.AddScoped<IRecencyService, RecencyService>();
 builder.Services.AddScoped<IFollowupService, FollowupService>();
 builder.Services.AddHostedService<FollowupDueWorker>();
@@ -363,6 +389,11 @@ builder.Services.AddSingleton<ThreatScoreRecalculationGate>();
 builder.Services.AddScoped<IThreatScoreService, ThreatScoreService>();
 builder.Services.AddScoped<IThreatTrendService, ThreatTrendService>();
 builder.Services.AddHostedService<ThreatScoreSweepWorker>();
+builder.Services.AddSingleton<ThreatScoreQueue>();
+builder.Services.AddSingleton<IThreatScoreQueue>(sp =>
+    sp.GetRequiredService<ThreatScoreQueue>());
+builder.Services.AddSingleton<PersonScoreBroadcaster>();
+builder.Services.AddHostedService<ThreatScoreWorker>();
 builder.Services.AddScoped<IFactionThreatBoardService, FactionThreatBoardService>();
 builder.Services.AddHostedService<FactionThreatBoardWorker>();
 builder.Services.AddScoped<IGamificationService, GamificationService>();
@@ -412,6 +443,10 @@ builder.Services.AddScoped<ITrashService, TrashService>();
 builder.Services.AddScoped<IPersonnelFileService, PersonnelFileService>();
 builder.Services.AddScoped<IInactivityRadarService, InactivityRadarService>();
 builder.Services.AddScoped<IRouteAccessService, RouteAccessService>();
+// one per circuit
+builder.Services.AddScoped<PrefetchCache>();
+builder.Services.AddScoped<IPrefetcher, ListFirstPagePrefetcher>();
+builder.Services.AddScoped<IPrefetcher, RecordHeadPrefetcher>();
 builder.Services.AddScoped<IAgentHandoverService, AgentHandoverService>();
 builder.Services.AddScoped<IRecordKeeperService, RecordKeeperService>();
 builder.Services.AddScoped<ISupervisionSheetService, SupervisionSheetService>();
@@ -420,7 +455,14 @@ builder.Services.AddScoped<ITrainingModuleService, TrainingModuleService>();
 builder.Services.AddScoped<IProbationService, ProbationService>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Personnel.ProbationReminderWorker>();
 builder.Services.AddScoped<IRequestService, RequestService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<DashboardCache>();
+builder.Services.AddSingleton(sp => new DbFanOutGate(
+    DbFanOutGate.DefaultSlots, sp.GetRequiredService<ILogger<DbFanOutGate>>()));
+builder.Services.AddSingleton(sp => new FullSearchLimit(
+    FullSearchLimit.DefaultSlots, sp.GetRequiredService<ILogger<FullSearchLimit>>()));
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<DashboardLoader>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IInventoryStatisticsService, InventoryStatisticsService>();
 builder.Services.AddScoped<IThreatStatisticsService, ThreatStatisticsService>();
@@ -462,6 +504,8 @@ builder.Services.AddScoped<IDiscordMembershipCheck, DiscordMembershipCheck>();
 builder.Services.AddScoped<IApplicantDmNotifier, ApplicantDmNotifier>();
 builder.Services.AddSingleton<IDiscordDmQueue, DiscordDmQueue>();
 builder.Services.AddHostedService<DiscordDmWorker>();
+builder.Services.AddSingleton<IDiscordWebhookQueue, DiscordWebhookQueue>();
+builder.Services.AddHostedService<DiscordWebhookWorker>();
 // phone pushes; unset keys hide them
 builder.Services.Configure<NOOSE_Website.Services.WebPush.WebPushOptions>(
     builder.Configuration.GetSection(NOOSE_Website.Services.WebPush.WebPushOptions.Section));
@@ -501,9 +545,16 @@ builder.Services.AddScoped<IRegulationService, RegulationService>();
 builder.Services.AddHostedService<AcknowledgmentReminderWorker>();
 builder.Services.AddScoped<ISystemSettingService, SystemSettingService>();
 builder.Services.AddScoped<IDemoDataService, DemoDataService>();
+builder.Services.AddSingleton<NavWriteBehind>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NavWriteBehind>());
 builder.Services.AddScoped<INavPreferencesService, NavPreferencesService>();
 builder.Services.AddScoped<INavLabelService, NavLabelService>();
+builder.Services.AddScoped<ICurrentLocation, CurrentLocation>();
 builder.Services.AddScoped<NavBadgeState>();
+builder.Services.AddScoped<NOOSE_Website.Components.Layout.LayoutSnapshotLoader>();
+builder.Services.AddSingleton<INavBadgeCounts, NavBadgeCounts>();
+builder.Services.AddSingleton<NavBadgeHub>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NavBadgeHub>());
 builder.Services.AddScoped<IPartnerVisibilityPolicyService, PartnerVisibilityPolicyService>();
 builder.Services.AddScoped<IPartnerAgencyProfileService, PartnerAgencyProfileService>();
 builder.Services.AddScoped<IPartnerUnitService, PartnerUnitService>();
@@ -535,6 +586,9 @@ builder.Services.AddHostedService<BewerbungTestExpiryWorker>();
 // internal tests: the same catalog, assigned to agents and graded by HRB/leadership
 builder.Services.AddScoped<IAgentTestService, AgentTestService>();
 builder.Services.AddScoped<ITestLockService, TestLockService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+// one per circuit
+builder.Services.AddScoped<TestLockState>();
 builder.Services.AddScoped<IAgentTestExpiryService, AgentTestExpiryService>();
 builder.Services.AddHostedService<AgentTestWorker>();
 builder.Services.AddScoped<IBewerbungTemplateService, BewerbungTemplateService>();

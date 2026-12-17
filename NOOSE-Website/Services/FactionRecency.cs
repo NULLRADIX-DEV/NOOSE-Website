@@ -45,12 +45,25 @@ public static class FactionRecency
 
     /// <summary>The oldest facet, optionally ignoring docs.</summary>
     public static FactionRecencyFacet Oldest(Faction faction, bool includeDocs)
+        => Oldest(faction.CreatedAt, faction.MembersRefreshedAt, faction.StockRefreshedAt,
+            faction.ActivitiesRefreshedAt, faction.DocsRefreshedAt, includeDocs);
+
+    /// <summary>The oldest facet from raw columns.</summary>
+    public static FactionRecencyFacet Oldest(DateTime createdAt, DateTime? members, DateTime? stock,
+        DateTime? activities, DateTime? docs, bool includeDocs)
     {
         var oldest = FactionRecencyFacet.Members;
-        var oldestAt = RefreshedAt(faction, oldest);
+        var oldestAt = members ?? createdAt;
         foreach (var facet in Shown(includeDocs))
         {
-            var at = RefreshedAt(faction, facet);
+            var at = (facet switch
+            {
+                FactionRecencyFacet.Members => members,
+                FactionRecencyFacet.Stock => stock,
+                FactionRecencyFacet.Activities => activities,
+                FactionRecencyFacet.Docs => docs,
+                _ => null,
+            }) ?? createdAt;
             if (at < oldestAt)
             {
                 oldest = facet;
@@ -58,6 +71,21 @@ public static class FactionRecency
             }
         }
         return oldest;
+    }
+
+    /// <summary>SQL twin of the reference date: the oldest stamp, partners without docs.</summary>
+    public static Expression<Func<Faction, DateTime>> ReferenceExpression(bool includeDocs)
+    {
+        var f = Expression.Parameter(typeof(Faction), "f");
+        Expression Stamp(string name)
+            => Expression.Coalesce(Expression.Property(f, name), Expression.Property(f, nameof(Faction.CreatedAt)));
+        Expression Older(Expression a, Expression b) => Expression.Condition(Expression.LessThanOrEqual(a, b), a, b);
+
+        var members = Stamp(nameof(Faction.MembersRefreshedAt));
+        var docs = includeDocs ? Stamp(nameof(Faction.DocsRefreshedAt)) : members;
+        var body = Older(Older(members, Stamp(nameof(Faction.StockRefreshedAt))),
+            Older(Stamp(nameof(Faction.ActivitiesRefreshedAt)), docs));
+        return Expression.Lambda<Func<Faction, DateTime>>(body, f);
     }
 
     /// <summary>All four facets in display order, with the light-driving one flagged.</summary>

@@ -295,6 +295,7 @@ public class AuditEntityDisplayTests
         SystemSettingKeys.PingDigestLastRun,
         SystemSettingKeys.NooseiAnomalyWatchArmedAt,
         SystemSettingKeys.SearchIndexBackfillDone,
+        SystemSettingKeys.DailyJobLastRunPrefix,
     ];
 
     [Fact]
@@ -305,6 +306,10 @@ public class AuditEntityDisplayTests
             Assert.Null(AuditEntityDisplay.Route("SystemSetting", key));
         }
     }
+
+    [Fact]
+    public void SystemSetting_DailyJobStamp_HasNoRoute()
+        => Assert.Null(AuditEntityDisplay.Route("SystemSetting", SystemSettingKeys.DailyJobLastRunPrefix + "Aufgaben"));
 
     [Fact]
     public void SystemSetting_EveryKeyIsEitherRoutedToAnExistingSectionOrWorkerState()

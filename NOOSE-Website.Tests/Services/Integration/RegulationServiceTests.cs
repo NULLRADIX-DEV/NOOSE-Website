@@ -1214,4 +1214,40 @@ public sealed class RegulationServiceTests
             rival.ExecuteNonQuery();
         }
     }
+
+    [Fact]
+    public async Task Version_exists_only_for_visible_paragraph_versions()
+    {
+        using var ctx = new SqliteTestContext();
+        var section = await SeedBasicsAsync(ctx, Seed.Agent("me", Rank.Trainee));
+        var (svc, _, _) = Build(ctx);
+        var open = await svc.CreateParagraphAsync(section, Input(), Boss());
+
+        Assert.True(await svc.VersionExistsAsync(open, 1, Plain("me")));
+        Assert.False(await svc.VersionExistsAsync(open, 9, Plain("me")));
+        // answers as missing
+        Assert.False(await svc.VersionExistsAsync(open, 1, Partner()));
+        Assert.False(await svc.VersionExistsAsync("missing", 1, Plain("me")));
+    }
+
+    [Fact]
+    public async Task Regulation_paragraph_does_not_open_without_log_row()
+    {
+        using var ctx = new SqliteTestContext();
+        var section = await SeedBasicsAsync(ctx, Seed.Agent("me", Rank.Trainee));
+        var (svc, _, _) = Build(ctx);
+        var id = await svc.CreateParagraphAsync(section, Input(), Boss());
+        var accessLog = Substitute.For<IAccessLogService>();
+        accessLog.LogViewAsync(default!, default!, default)
+            .ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("log down")));
+        var opener = new RecordOpenService(accessLog, ctx.Factory, new RecordOpenOptions(MaxConcurrency: 1));
+        RecordOpenResult<RegulationParagraphView>? shown = null;
+
+        // fail closed
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            shown = await opener.OpenAsync(nameof(RegulationParagraph), id, ViewerScope.From(Plain("me")),
+                c => svc.GetParagraphAsync(id, null, Plain("me"), c)));
+
+        Assert.Null(shown);
+    }
 }

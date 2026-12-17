@@ -30,7 +30,7 @@
             <MudStack Spacing="2" Style="max-height:420px;overflow-y:auto;">
                 @foreach (var message in _messages)
                 {
-                    <MudPaper Outlined="true" Class="pa-3"
+                    <MudPaper @key="message.Id" Outlined="true" Class="pa-3"
                               Style="@(message.FromCitizen ? "margin-right:12%;" : "margin-left:12%;")">
                         <MudStack Spacing="1">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">

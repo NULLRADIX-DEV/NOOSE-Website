@@ -18,8 +18,7 @@
 }
 
 @code {
-    // ?v= cache-buster: bump it on every entwurf.js change, at every import site (richtext.js imports it too)
-    private const string Module = "./js/entwurf.js?v=1";
+    private const string Module = ModuleImports.Entwurf;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

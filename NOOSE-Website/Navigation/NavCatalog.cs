@@ -188,6 +188,23 @@ public static class NavCatalog
     private static readonly Dictionary<string, NavEntry> ByKeyMap =
         Internal.ToDictionary(e => e.Key, StringComparer.Ordinal);
 
+    // first entry wins
+    private static readonly Dictionary<string, NavEntry> RouteIndex = BuildRouteIndex();
+
+    private static Dictionary<string, NavEntry> BuildRouteIndex()
+    {
+        var index = new Dictionary<string, NavEntry>(StringComparer.Ordinal);
+        foreach (var e in Internal)
+        {
+            var route = e.Route.Trim('/').ToLowerInvariant();
+            if (route.Length > 0)
+            {
+                index.TryAdd(route, e);
+            }
+        }
+        return index;
+    }
+
     /// <summary>Entries of one section, in catalog order.</summary>
     public static IEnumerable<NavEntry> Section(NavSection section)
         => Internal.Where(e => e.Section == section);
@@ -204,22 +221,20 @@ public static class NavCatalog
             return ByKeyMap.GetValueOrDefault("dashboard");
         }
 
-        NavEntry? best = null;
-        var bestLen = -1;
-        foreach (var e in Internal)
+        var candidate = path;
+        while (true)
         {
-            var route = e.Route.Trim('/').ToLowerInvariant();
-            if (route.Length == 0)
+            if (RouteIndex.TryGetValue(candidate, out var entry))
             {
-                continue;
+                return entry;
             }
-            if ((path == route || path.StartsWith(route + "/", StringComparison.Ordinal)) && route.Length > bestLen)
+            var slash = candidate.LastIndexOf('/');
+            if (slash < 0)
             {
-                best = e;
-                bestLen = route.Length;
+                return null;
             }
+            candidate = candidate[..slash];
         }
-        return best;
     }
 
     /// <summary>Partner record-type entries, filtered by the rank's allowed types (null = all), then the agency's function pages.</summary>

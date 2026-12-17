@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
@@ -38,7 +39,7 @@ public sealed class DeploymentReportTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("FIB-OP-2026-0001");
         return new OperationService(ctx.Factory, caseNo, Substitute.For<IProfileSuggestionService>(),
-            Substitute.For<INotificationService>(), threat);
+            Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()), threat);
     }
 
     private static Operation Op(string id, OperationStatus status, string? type = "Geiselnahme", bool classified = false)

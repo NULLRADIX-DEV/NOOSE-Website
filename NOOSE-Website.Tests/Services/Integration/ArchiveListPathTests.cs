@@ -10,13 +10,17 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class ArchiveListPathTests
 {
     private static PersonService Build(SqliteTestContext ctx)
-        => new(ctx.Factory,
+    {
+        var threat = Substitute.For<IThreatScoreService>();
+        return new(ctx.Factory,
             Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(),
             Substitute.For<ICaseNumberService>(),
-            Substitute.For<IThreatScoreService>(),
+            threat,
             Substitute.For<INotificationService>(),
-            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>());
+            Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>(),
+            new InlineThreatScoreQueue(threat));
+    }
 
     private static ViewerScope Leader
         => new(MayClassifiedRead: true, MayAllTaskforces: true, MeId: "lead", PartnerAgency: null,

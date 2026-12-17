@@ -109,7 +109,7 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: .6rem;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
 .aufgaben-karte {
@@ -692,7 +692,7 @@ html, body {
         text-align: left;
         opacity: 0;
         visibility: hidden;
-        transition: opacity .12s ease-in-out;
+        transition: opacity var(--noose-dauer-druck) var(--noose-kurve);
         pointer-events: none;
     }
 
@@ -1513,7 +1513,7 @@ div.vis-tooltip {
 .noose-band-plot {
     display: flex;
     gap: 0.5rem;
-    transition: opacity 0.2s;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 /* the band cannot honour a free-text filter, so it says so by fading instead of lying */
@@ -1853,7 +1853,6 @@ div.vis-tooltip {
     padding: 0.375rem 0.625rem;
     font-weight: 500;
     color: var(--mud-palette-text-secondary);
-    transition: background-color .15s ease, color .15s ease;
 }
 
     .record-rail .mud-button-root:hover {
@@ -2020,7 +2019,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     font-size: 0.75rem;
     line-height: 1.4;
     opacity: 0;
-    transition: opacity .1s ease;
+    transition: opacity var(--noose-dauer) var(--noose-kurve);
 }
 
 .noose-tip.sichtbar {
@@ -2176,36 +2175,75 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     .noose-nav-rail { flex-basis: 56px; }
 }
 
-/* Desktop: the classic drawer rests at rail width and the entry panel expands over the content on hover.
-   (hover: hover) excludes touch devices, which could never collapse it again. */
-@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+/* classic drawer slide */
+@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {
     /* content clears the icon rail only; overriding the rule beats the container's inline width var */
     .mud-drawer-open-responsive-md-left:has(.noose-drawer--klassisch) .mud-main-content { margin-left: 64px; }
 
     /* 0-3-0 to beat .mud-drawer.mud-drawer-responsive.mud-drawer-pos-left */
     .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch {
         width: 64px;
-        transition: width 225ms cubic-bezier(0, 0, 0.2, 1),
-                    box-shadow 225ms cubic-bezier(0, 0, 0.2, 1);
+        overflow: visible;
     }
 
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover {
-        width: 300px;
+    .noose-drawer--klassisch .noose-nav-klassisch { position: relative; }
+
+    .noose-drawer--klassisch .noose-nav-rail { z-index: 2; }
+
+    /* keeps entry width */
+    .noose-drawer--klassisch .noose-nav-panel {
+        flex: 0 0 236px;
+        z-index: 1;
+        background-color: var(--mud-palette-drawer-background);
+        transform: translateX(-236px);
+        opacity: 0;
+        visibility: hidden;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve),
+                    visibility 0s linear var(--noose-dauer);
+    }
+
+    /* own layer, the scrolling panel would clip it */
+    .noose-drawer--klassisch .noose-nav-klassisch::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 64px;
+        width: 236px;
+        z-index: 0;
+        pointer-events: none;
         box-shadow: var(--mud-elevation-8);
+        transform: translateX(-236px);
+        opacity: 0;
+        transition: transform var(--noose-dauer) var(--noose-kurve),
+                    opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:hover .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
     }
 
     /* keyboard focus only, and in its own rule: :focus-within would also match the link the mouse just clicked */
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) {
-        width: 300px;
-        box-shadow: var(--mud-elevation-8);
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-panel {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
     }
 
-    /* fixed width, or flex would squeeze the entries to zero during the animation */
-    .noose-drawer--klassisch .noose-nav-panel { flex: 0 0 236px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch { transition: none; }
+    .mud-drawer.mud-drawer-responsive.noose-drawer--klassisch:has(:focus-visible) .noose-nav-klassisch::after {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 /* Group overview tiles: the whole tile is a link */
@@ -2246,7 +2284,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 10px;
     border: 1px solid var(--mud-palette-lines-default);
     cursor: pointer;
-    transition: border-color .15s ease, transform .15s ease;
+    transition: border-color var(--noose-dauer) ease, transform var(--noose-dauer) ease;
 }
 
     .asservat-kachel:hover {
@@ -2417,7 +2455,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
         border-right: 2px solid var(--mud-palette-text-secondary);
         border-bottom: 2px solid var(--mud-palette-text-secondary);
         transform: rotate(-45deg);
-        transition: transform .15s ease;
+        transition: transform var(--noose-dauer) ease;
     }
 
     .faq-kopf:hover {
@@ -2501,12 +2539,34 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-law-book-card > .mud-paper {
-    transition: box-shadow .15s ease, transform .15s ease;
+    transition: transform var(--noose-dauer) var(--noose-kurve);
+}
+
+@media screen {
+    .noose-law-book-card > .mud-paper {
+        position: relative;
+    }
+
+    .noose-law-book-card > .mud-paper::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        box-shadow: 0 0 0 1px var(--mud-palette-primary);
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-law-book-card:hover > .mud-paper::after,
+    .noose-law-book-card:focus-visible > .mud-paper::after {
+        opacity: 1;
+    }
 }
 
 .noose-law-book-card:hover > .mud-paper,
 .noose-law-book-card:focus-visible > .mud-paper {
-    box-shadow: 0 0 0 1px var(--mud-palette-primary);
+    box-shadow: none;
     transform: translateY(-1px);
 }
 
@@ -2919,7 +2979,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
 .noose-tq-karte {
     cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease;
+    transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
 }
 
     .noose-tq-karte:hover {
@@ -3377,7 +3437,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     gap: 14px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease;
+    transition: background-color var(--noose-dauer) ease;
 }
 
     .noose-hinweis:hover {
@@ -3838,7 +3898,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     border-radius: 6px;
     outline: 1px solid transparent;
     outline-offset: 3px;
-    transition: outline-color .15s;
+    transition: outline-color var(--noose-dauer) var(--noose-kurve);
 }
 
     .noose-inline-aktiv:hover,
@@ -3933,7 +3993,7 @@ details.noose-erklaerung > summary::after {
     border-right: 2px solid currentColor;
     border-bottom: 2px solid currentColor;
     transform: rotate(45deg);
-    transition: transform .15s ease;
+    transition: transform var(--noose-dauer) ease;
 }
 
 details.noose-erklaerung[open] > summary::after {
@@ -3971,7 +4031,7 @@ details.noose-erklaerung > summary:focus-visible {
     gap: 4px;
     color: inherit;
     text-decoration: none;
-    transition: background-color .15s ease, border-color .15s ease;
+    transition: background-color var(--noose-dauer) ease, border-color var(--noose-dauer) ease;
 }
 
 .noose-uebersicht-karte:hover,
@@ -4386,7 +4446,7 @@ button.noose-zeile {
     padding: 12px 16px 14px;
     background: var(--mud-palette-surface);
     scroll-margin-top: calc(var(--mud-appbar-height, 64px) + 72px);
-    transition: border-color .15s ease;
+    transition: border-color var(--noose-dauer) ease;
 }
 
     .noose-pruefung-frage.ist-beantwortet {
@@ -4420,7 +4480,7 @@ button.noose-zeile {
         padding: 2px 8px 2px 2px;
         border: 1px solid var(--mud-palette-lines-default);
         border-radius: 6px;
-        transition: border-color .15s ease, background-color .15s ease;
+        transition: border-color var(--noose-dauer) ease, background-color var(--noose-dauer) ease;
     }
 
         .noose-pruefung-optionen .mud-radio:hover,
@@ -4455,8 +4515,729 @@ button.noose-zeile {
         display: block;
         height: 100%;
         background: var(--mud-palette-primary-lighten);
-        transition: width .2s ease;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
     }
+
+/* === Bewegung === */
+@media screen {
+    :root {
+        --noose-dauer: 150ms;
+        --noose-dauer-druck: 120ms;
+        --noose-kurve: cubic-bezier(.2, 0, 0, 1);
+    }
+
+    .noose-einblenden {
+        animation: noose-einblenden var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-einblenden {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .noose-nav-faltung {
+        display: grid;
+        grid-template-rows: 1fr;
+    }
+
+    .noose-nav-faltung-innen {
+        overflow: hidden;
+        min-height: 0;
+    }
+
+    .noose-nav-faltung.auf {
+        animation: noose-auf var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    .noose-nav-faltung.zu {
+        animation: noose-zu var(--noose-dauer) var(--noose-kurve) both;
+    }
+
+    @keyframes noose-auf {
+        from { grid-template-rows: 0fr; }
+        to { grid-template-rows: 1fr; }
+    }
+
+    @keyframes noose-zu {
+        from { grid-template-rows: 1fr; }
+        to { grid-template-rows: 0fr; }
+    }
+
+    .mud-button-root,
+    .mud-icon-button,
+    .mud-nav-link,
+    .mud-table-row,
+    .record-rail .mud-button-root {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform var(--noose-dauer-druck) var(--noose-kurve);
+    }
+
+    .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active,
+    .mud-icon-button:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active {
+        transform: scale(0.97);
+    }
+
+    .noose-gleiter-host {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .noose-gleiter {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        display: none;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .gleitet > .noose-gleiter {
+        display: block;
+        transition: transform var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-gleiter[data-art="rail"] {
+        border-radius: 8px;
+        background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
+    }
+
+    .noose-gleiter[data-art="nav"] {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset -2px 0 0 var(--mud-palette-primary);
+    }
+
+    .noose-gleiter[data-art="klassik-rail"] {
+        border-radius: 8px;
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
+    }
+
+    .record-rail .gleitet .record-rail-aktiv,
+    .record-rail .gleitet .record-rail-aktiv:hover {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link.active:not(.mud-nav-link-disabled) {
+        background-color: transparent !important;
+        border-inline-end-color: transparent !important;
+    }
+
+    .noose-nav-rail.gleitet .noose-nav-rail-active {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet .mud-nav-link,
+    .record-rail .gleitet .mud-button-root,
+    .noose-nav-rail.gleitet .mud-icon-button,
+    .gleiter-ende .mud-nav-link,
+    .record-rail .gleiter-ende .mud-button-root,
+    .noose-nav-rail.gleiter-ende .mud-icon-button {
+        transition: none;
+    }
+
+    .noose-platzhalter {
+        min-height: 1rem;
+        border-radius: 4px;
+        background: var(--mud-palette-action-default-hover);
+    }
+}
+
+/* === Fluidity === */
+@media screen {
+    :root {
+        --noose-fluss-seite: 760ms;
+        --noose-fluss-seite-weg: 380ms;
+        --noose-fluss-flug: 700ms;
+        --noose-fluss-tiefe: 560ms;
+        --noose-fluss-dialog: 900ms;
+        --noose-fluss-menue: 640ms;
+        --noose-fluss-gleiten: 760ms;
+        --noose-fluss-eintritt: 300ms;
+        --noose-fluss-druck: 850ms;
+        --noose-fluss-zeile: 800ms;
+        --noose-fluss-badge: 850ms;
+        --noose-fluss-schimmer: 1300ms;
+        --noose-gleiter-dehnung: 1.14;
+        --noose-richtung-weg: 14px;
+        --noose-seite-weg-y: -50px;
+        --noose-seite-ein-y: 70px;
+        --noose-seite-skala: 0.96;
+        --noose-tiefe-skala: 0.86;
+        --noose-tiefe-filter: blur(4px) brightness(0.5);
+        --noose-feder: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
+        --noose-feder-ruhig: linear(0, 0.0447, 0.1323, 0.237, 0.3439, 0.4449, 0.536, 0.6157, 0.6841, 0.7417, 0.7899, 0.8297, 0.8623, 0.889, 0.9107, 0.9283, 0.9425, 0.9539, 0.9631, 0.9705, 0.9765, 0.9812, 0.985, 0.988, 0.9905, 0.9924, 0.9939, 0.9952, 0.9961, 0.9969, 0.9976, 0.9981, 0.9985, 0.9988, 0.999, 0.9992, 0.9994, 0.9995, 0.9996, 1);
+    }
+
+    [data-fluid=mittel] {
+        --noose-fluss-seite: 420ms;
+        --noose-fluss-seite-weg: 210ms;
+        --noose-fluss-flug: 667ms;
+        --noose-fluss-tiefe: 530ms;
+        --noose-fluss-dialog: 640ms;
+        --noose-fluss-menue: 520ms;
+        --noose-fluss-gleiten: 420ms;
+        --noose-fluss-eintritt: 240ms;
+        --noose-fluss-druck: 500ms;
+        --noose-fluss-zeile: 380ms;
+        --noose-fluss-badge: 380ms;
+        --noose-fluss-schimmer: 1300ms;
+        --noose-gleiter-dehnung: 1;
+        --noose-richtung-weg: 0px;
+        --noose-seite-weg-y: -14px;
+        --noose-seite-ein-y: 30px;
+        --noose-seite-skala: 1;
+        --noose-tiefe-skala: 0.97;
+        --noose-tiefe-filter: none;
+        --noose-feder: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
+    }
+
+    .mud-button-root:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary),
+    .mud-icon-button:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button) {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 500ms var(--noose-feder);
+    }
+
+    .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary):active,
+    .mud-icon-button:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active {
+        transform: scale(0.94, 0.92);
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 100ms ease-out;
+    }
+
+    .noose-speichert .mud-button-filled-primary {
+        opacity: 0.75;
+        transform: scale(0.96);
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+    }
+
+    .noose-gespeichert .mud-button-filled-primary {
+        animation: noose-gespeichert 500ms var(--noose-feder-ruhig) both;
+    }
+
+    @keyframes noose-gespeichert {
+        from { transform: scale(0.94); }
+        to { transform: scale(1); }
+    }
+
+    .noose-kopfmenue-popover .mud-menu-list,
+    .noose-kopfmenue-liste {
+        animation: noose-menue-auf 500ms var(--noose-feder-ruhig) both;
+        transform-origin: 100% 0;
+    }
+
+    @keyframes noose-menue-auf {
+        from { opacity: 0; transform: scale(0.92); }
+        to { opacity: 1; transform: scale(1); }
+    }
+
+    .noose-kachel.cursor-pointer {
+        transition: transform 200ms var(--noose-feder-ruhig);
+    }
+
+    a.noose-karte {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), transform 200ms var(--noose-feder-ruhig);
+    }
+
+    .noose-kachel.cursor-pointer:hover,
+    a.noose-karte:hover {
+        transform: translateY(-3px);
+    }
+
+    .mud-chip {
+        transition: color 200ms var(--noose-kurve), background-color 200ms var(--noose-kurve), border-color 200ms var(--noose-kurve);
+    }
+
+    .mud-tooltip.mud-popover-open {
+        animation: noose-tipp-auf 500ms var(--noose-feder-ruhig) both;
+    }
+
+    @keyframes noose-tipp-auf {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .noose-tip {
+        transform: scale(0.94);
+        transition: opacity 130ms var(--noose-feder-ruhig), transform 130ms var(--noose-feder-ruhig);
+    }
+
+    .noose-tip.sichtbar {
+        transform: scale(1);
+        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+    }
+
+    .noose-schimmer {
+        position: relative;
+        overflow: clip;
+    }
+
+    .noose-schimmer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 55%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), transparent);
+        transform: translateX(-120%);
+        animation: noose-schimmer var(--noose-fluss-schimmer) linear infinite;
+    }
+
+    @keyframes noose-schimmer {
+        to { transform: translateX(320%); }
+    }
+
+    .noose-eintritt {
+        animation: noose-eintritt var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-eintritt {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    .gleitet > .noose-gleiter {
+        transition: transform var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .gleitet > .noose-gleiter[data-art] {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .gleitet > .noose-gleiter::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        animation: noose-gleiter-dehnen var(--noose-fluss-gleiten) var(--noose-kurve) both;
+    }
+
+    .gleitet > .noose-gleiter[data-art="rail"]::before {
+        background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
+        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
+    }
+
+    .gleitet > .noose-gleiter[data-art="nav"]::before {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset -2px 0 0 var(--mud-palette-primary);
+    }
+
+    .gleitet > .noose-gleiter[data-art="klassik-rail"]::before {
+        background-color: var(--mud-palette-primary-hover);
+        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
+    }
+
+    @keyframes noose-gleiter-dehnen {
+        0% { transform: scaleY(1); }
+        35% { transform: scaleY(var(--noose-gleiter-dehnung)); }
+        100% { transform: scaleY(1); }
+    }
+
+    .mud-tabs .mud-tab-slider.mud-tab-slider-horizontal {
+        transition: left var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .mud-tabs .mud-tab-slider.mud-tab-slider-vertical {
+        transition: top var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
+    }
+
+    .mud-tabs .noose-reiter-neu:not(.noose-eintritt):not(.noose-einblenden) {
+        animation: noose-tab-ein var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-tab-ein {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .record-rail-content.noose-einblenden {
+        animation: noose-einblenden var(--noose-fluss-eintritt) var(--noose-kurve) both, noose-richtung-vor var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
+    }
+
+    .record-rail-content.noose-einblenden.noose-zurueck {
+        animation: noose-einblenden var(--noose-fluss-eintritt) var(--noose-kurve) both, noose-richtung-zurueck var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-richtung-vor {
+        from { transform: translateY(var(--noose-richtung-weg)); }
+        to { transform: none; }
+    }
+
+    @keyframes noose-richtung-zurueck {
+        from { transform: translateY(calc(var(--noose-richtung-weg) * -1)); }
+        to { transform: none; }
+    }
+}
+
+@media screen {
+    :root {
+        --noose-dialog-start: 0.2;
+        --noose-menue-start: 0.08;
+        --noose-feder-fest-krass: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
+        --noose-feder-fest-mittel: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
+    }
+
+    [data-fluid=mittel] {
+        --noose-dialog-start: 0.5;
+        --noose-menue-start: 0.4;
+    }
+
+    .mud-dialog:not(.noose-nachbild) {
+        animation: noose-dialog-auf var(--noose-fluss-dialog) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 50%);
+    }
+
+    .mud-dialog.noose-palette:not(.noose-nachbild) {
+        --noose-dialog-start: 0.2;
+        --noose-feder: var(--noose-feder-fest-krass);
+        animation: noose-dialog-auf 900ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+    }
+
+    @keyframes noose-dialog-auf {
+        from { transform: scale(var(--noose-dialog-start)); }
+        to { transform: scale(1); }
+    }
+
+    @keyframes noose-aufblenden {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    :root:not([data-fluid=mittel]) .mud-overlay-dialog .mud-overlay-scrim {
+        backdrop-filter: blur(4px);
+    }
+
+    .mud-popover.mud-popover-open:not(.noose-nachbild, .noose-kopfmenue-popover, .noose-glocke-popover, [class*="mud-tooltip"]) {
+        animation: noose-menue-klappt var(--noose-fluss-menue) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 0);
+    }
+
+    @keyframes noose-menue-klappt {
+        from { transform: scaleY(var(--noose-menue-start)); }
+        to { transform: scaleY(1); }
+    }
+
+    .mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild) {
+        --noose-feder: var(--noose-feder-fest-mittel);
+        animation: noose-glocke-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        transform-origin: 100% 0;
+    }
+
+    @keyframes noose-glocke-auf {
+        from { transform: scale(0.5); }
+        to { transform: scale(1); }
+    }
+
+    .mud-snackbar:not(.noose-nachbild) {
+        --noose-feder: var(--noose-feder-fest-mittel);
+        animation: noose-meldung-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+    }
+
+    @keyframes noose-meldung-auf {
+        from { transform: translateY(40px) scale(0.92); }
+        to { transform: none; }
+    }
+
+    .mud-dialog.noose-nachbild,
+    .mud-popover.noose-nachbild {
+        animation: noose-nachbild-aus 160ms ease-in forwards;
+        transform-origin: 50% 50%;
+        pointer-events: none;
+    }
+
+    @keyframes noose-nachbild-aus {
+        from { opacity: 1; transform: none; }
+        to { opacity: 0; transform: scale(0.96); }
+    }
+}
+
+@media screen {
+    html.noose-uebergang .noose-seite-inhalt {
+        view-transition-name: noose-seite;
+    }
+
+    /* quick create holds still */
+    html.noose-uebergang .noose-schnell {
+        view-transition-name: noose-schnell;
+    }
+
+    .noose-akte-zeile {
+        background-color: var(--mud-palette-surface);
+    }
+
+    ::view-transition {
+        pointer-events: none;
+    }
+
+    ::view-transition-old(root) {
+        animation: none;
+        opacity: 0;
+    }
+
+    ::view-transition-new(root),
+    ::view-transition-group(noose-seite) {
+        animation: none;
+    }
+
+    ::view-transition-group(noose-seite) {
+        clip-path: inset(var(--noose-seite-kante, 0px) 0 -100vh 0);
+    }
+
+    ::view-transition-group(noose-schnell) {
+        z-index: 1;
+        animation: none;
+    }
+
+    ::view-transition-old(noose-schnell) {
+        animation: none;
+        opacity: 0;
+    }
+
+    ::view-transition-new(noose-schnell) {
+        animation: none;
+    }
+
+    html.noose-eintauchen .noose-aktenkopf.noose-eintritt {
+        animation: none;
+    }
+
+    ::view-transition-old(noose-seite),
+    ::view-transition-old(noose-akte):only-child {
+        animation: noose-seite-weg var(--noose-fluss-seite-weg) ease-in both;
+    }
+
+    [data-fluid=mittel]::view-transition-old(noose-seite),
+    [data-fluid=mittel]::view-transition-old(noose-akte):only-child {
+        animation: noose-seite-weg var(--noose-fluss-seite-weg) var(--noose-kurve) both;
+    }
+
+    ::view-transition-new(noose-seite),
+    ::view-transition-new(noose-akte):only-child {
+        animation: noose-seite-ein var(--noose-fluss-seite) var(--noose-feder) both;
+    }
+
+    html.noose-eintauchen::view-transition-old(noose-seite) {
+        animation: noose-tiefe-weg var(--noose-fluss-tiefe) cubic-bezier(0.3, 0, 0.2, 1) both;
+    }
+
+    html.noose-eintauchen::view-transition-new(noose-seite) {
+        animation: noose-abschnitte-ein var(--noose-fluss-flug) var(--noose-feder-ruhig) both;
+    }
+
+    html.noose-auftauchen::view-transition-old(noose-seite) {
+        animation: noose-abschnitte-aus 140ms ease-out both;
+    }
+
+    html.noose-auftauchen::view-transition-new(noose-seite) {
+        animation: noose-tiefe-ein var(--noose-fluss-tiefe) cubic-bezier(0.3, 0, 0.2, 1) both;
+    }
+
+    @keyframes noose-seite-weg {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); }
+        to { opacity: 0; transform: translateY(calc(var(--noose-seite-versatz, 0px) + var(--noose-seite-weg-y))) scale(var(--noose-seite-skala)); }
+    }
+
+    @keyframes noose-seite-ein {
+        from { opacity: 0; transform: translateY(var(--noose-seite-ein-y)) scale(var(--noose-seite-skala)); }
+        to { opacity: 1; transform: none; }
+    }
+
+    @keyframes noose-tiefe-weg {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); filter: none; }
+        to { opacity: 0; transform: translateY(var(--noose-seite-versatz, 0px)) scale(var(--noose-tiefe-skala)); filter: var(--noose-tiefe-filter); }
+    }
+
+    @keyframes noose-tiefe-ein {
+        from { opacity: 0; transform: scale(var(--noose-tiefe-skala)); filter: var(--noose-tiefe-filter); }
+        to { opacity: 1; transform: none; filter: none; }
+    }
+
+    @keyframes noose-abschnitte-ein {
+        0% { opacity: 0; transform: translateY(6px); }
+        40% { opacity: 0; transform: translateY(6px); }
+        100% { opacity: 1; transform: none; }
+    }
+
+    @keyframes noose-abschnitte-aus {
+        from { opacity: 1; transform: translateY(var(--noose-seite-versatz, 0px)); }
+        to { opacity: 0; transform: translateY(var(--noose-seite-versatz, 0px)); }
+    }
+}
+
+/* Action drops: fluid.js places each drop, the goo layer only decorates. */
+@media screen {
+    .noose-tropfen {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+        align-self: center;
+    }
+
+    .noose-tropfen.noose-tropfen-offen {
+        z-index: 6;
+    }
+
+    .noose-tropfen:not(:has(.noose-tropfen-eintrag)) {
+        display: none;
+    }
+
+    .noose-tropfen-knopf {
+        position: relative;
+        z-index: 2;
+    }
+
+    .noose-tropfen-knopf .mud-icon-root {
+        transition: transform var(--noose-fluss-eintritt) var(--noose-feder);
+    }
+
+    .noose-tropfen-offen .noose-tropfen-knopf .mud-icon-root {
+        transform: rotate(90deg);
+    }
+
+    .noose-tropfen-goo {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-tropfen-offen > .noose-tropfen-goo,
+    .noose-tropfen-fliesst > .noose-tropfen-goo {
+        opacity: 1;
+    }
+
+    .noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-k);
+    }
+
+    [data-fluid=mittel] .noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-m);
+    }
+
+    .noose-tropfen-anker,
+    .noose-tropfen-blase {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background-color: var(--mud-palette-lines-inputs);
+    }
+
+    .noose-tropfen-feld {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+    }
+
+    .noose-tropfen-offen > .noose-tropfen-feld {
+        pointer-events: auto;
+    }
+
+    .noose-tropfen-liste {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .noose-tropfen-eintrag {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 1;
+        width: 40px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-tropfen-offen .noose-tropfen-eintrag[data-tropfen-da] {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .noose-tropfen-eintrag.noose-tropfen-an .mud-icon-button {
+        box-shadow: inset 0 0 0 2px var(--mud-palette-primary-lighten);
+    }
+
+    .noose-tropfen-eintrag .mud-icon-button {
+        width: 40px;
+        height: 40px;
+        padding: 8px;
+    }
+
+    .noose-tropfen-text {
+        display: none;
+    }
+
+    /* quick create: fixed bottom right, drops open upward */
+    .noose-tropfen.noose-schnell {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+    }
+
+    .noose-tropfen.noose-schnell,
+    .noose-tropfen.noose-schnell.noose-tropfen-offen {
+        z-index: 1000;
+    }
+
+    .noose-schnell .noose-tropfen-knopf {
+        width: 56px;
+        height: 56px;
+        padding: 16px;
+        background-color: var(--mud-palette-primary);
+        color: var(--mud-palette-primary-text);
+        box-shadow: var(--mud-elevation-6);
+    }
+
+    .noose-schnell .noose-tropfen-knopf:hover,
+    .noose-schnell .noose-tropfen-knopf:focus-visible {
+        background-color: var(--mud-palette-primary-darken);
+    }
+
+    .noose-schnell.noose-tropfen-offen .noose-tropfen-knopf .mud-icon-root {
+        transform: rotate(45deg);
+    }
+
+    .noose-schnell .noose-tropfen-anker {
+        width: 56px;
+        height: 56px;
+        margin: -8px 0 0 -8px;
+    }
+
+    .noose-schnell .noose-tropfen-anker,
+    .noose-schnell .noose-tropfen-blase {
+        background-color: var(--mud-palette-primary);
+    }
+
+    .noose-schnell .noose-tropfen-eintrag .mud-icon-button {
+        color: var(--mud-palette-primary-text);
+    }
+
+    /* Mittel on both levels */
+    .noose-schnell.noose-tropfen-fliesst > .noose-tropfen-goo,
+    [data-fluid=mittel] .noose-schnell.noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-m);
+    }
+
+    /* the last row scrolls clear of it */
+    body:has(.noose-schnell) .mud-main-content {
+        padding-bottom: 88px;
+    }
+}
 
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and
@@ -5261,5 +6042,51 @@ button.noose-zeile {
 
     .mud-main-content .mud-table-root .mud-table-cell:first-child {
         padding-inline-start: 12px;
+    }
+}
+
+/* quick create below 960px: clear of the home bar and above a pinned form bar */
+@media screen and (max-width: 959.98px) {
+    .noose-tropfen.noose-schnell {
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+
+    body:has(.noose-formleiste) .noose-tropfen.noose-schnell {
+        bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+}
+
+/* phone bubble sits low */
+@media screen and (max-width: 599.98px) {
+    body:has(.dokument-html .glossar:is(:hover, :focus)) .noose-schnell {
+        visibility: hidden;
+    }
+}
+
+/* action drops on a phone: downward, each with its caption */
+@media screen and (max-width: 599.98px) {
+    .noose-tropfen-text {
+        display: block;
+        position: absolute;
+        top: 50%;
+        right: calc(100% + 10px);
+        max-width: var(--noose-tropfen-text-max, 200px);
+        padding: 2px 8px;
+        border-radius: 6px;
+        overflow: hidden;
+        background-color: var(--mud-palette-surface);
+        color: var(--mud-palette-text-primary);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        pointer-events: none;
+        transform: translateY(-50%);
+    }
+
+    .noose-tropfen-rechts .noose-tropfen-text {
+        right: auto;
+        left: calc(100% + 10px);
     }
 }

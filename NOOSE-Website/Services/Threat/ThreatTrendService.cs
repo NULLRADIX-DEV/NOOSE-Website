@@ -33,13 +33,19 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
         }
         var idSet = ids.ToHashSet();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await db.ThreatScoreHistory
-            .Where(h => h.EntityType == entityType && idSet.Contains(h.EntityId) && h.Score != null)
-            .OrderBy(h => h.Timestamp)
-            .Select(h => new { h.EntityId, Score = h.Score!.Value })
+        var scores = db.ThreatScoreHistory.Where(h => h.EntityType == entityType && idSet.Contains(h.EntityId) && h.Score != null);
+        if (points <= 0)
+        {
+            var present = await scores.Select(h => h.EntityId).Distinct().ToListAsync(cancellationToken);
+            return present.ToDictionary(id => id, _ => (IReadOnlyList<int>)new List<int>());
+        }
+        var rows = await scores.Select(h => h.EntityId).Distinct()
+            .SelectMany(id => scores.Where(h => h.EntityId == id)
+                .OrderByDescending(h => h.Timestamp).ThenByDescending(h => h.Id).Take(points))
+            .Select(h => new { h.EntityId, h.Timestamp, h.Id, Score = h.Score!.Value })
             .ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.EntityId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.TakeLast(points).Select(x => x.Score).ToList());
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.OrderBy(x => x.Timestamp).ThenBy(x => x.Id).Select(x => x.Score).ToList());
     }
 
     public async Task<IReadOnlyList<ThreatRaceFrame>> GetFactionRaceAsync(

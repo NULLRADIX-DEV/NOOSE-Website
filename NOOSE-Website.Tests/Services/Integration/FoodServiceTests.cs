@@ -47,7 +47,7 @@ public sealed class FoodServiceTests
         configService.GetAsync(Arg.Any<CancellationToken>()).Returns(config ?? FoodLimitConfig.Default());
 
         var evidence = new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
+            new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Substitute.For<IPersonService>());
         var limits = new FoodLimitService(ctx.Factory, configService);
         var svc = new FoodService(ctx.Factory, caseNo, limits, evidence, Substitute.For<INotificationService>());
         return new Harness(svc, evidence, limits);

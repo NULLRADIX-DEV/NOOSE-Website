@@ -1,29 +1,24 @@
 @page "/operationen"
 @inject IOperationService OperationService
-@inject IRecencyService Recency
-@inject IAgentRealNames RealNames
+@inject PrefetchCache Prefetch
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@using NOOSE_Website.Services.Prefetch
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 
 <PageTitle>Operationen · FIB</PageTitle>
 
 <PageHeader Icon="@Icons.Material.Filled.Radar" Title="Operationen"
             Subtitle="Einsätze und Einsatzberichte mit Zeitraum, Ablauf, Ergebnis, beteiligten Agents und Einstufung.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="OperationRow" RecordType="@nameof(Operation)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ListExportButton AsDrop="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=operationen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=operationen" />
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="OperationRow" RecordType="@nameof(Operation)" Items="@(() => _grid?.FilteredItems ?? [])" Columns="ExportColumns" Disabled="_load" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=operationen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
+    </Drops>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <MudButton Href="/operationen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Operation</MudButton>
@@ -31,17 +26,16 @@
     </Actions>
 </PageHeader>
 
-@if (_load)
+@if (_loader.Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else
-{
-    <MudDataGrid @ref="_grid" T="OperationRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
+
+    <MudDataGrid @ref="_grid" T="OperationListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="@SearchHint" Immediate="true"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="@SearchHint" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
             @* below 600px the filters fold behind this button; from 600px up it is gone and the selects stand as before *@
@@ -84,7 +78,7 @@ else
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <TemplateColumn Sortable="true" Title="Titel" SortBy="x => x.Title" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
+            <PropertyColumn Property="x => x.Title" Sortable="true" Title="Titel" HeaderClass="@Col("titel")" CellClass="@Col("titel")">
                 <CellTemplate>
                     @* Real link for middle-click/keyboard reachability. *@
                     <MudLink Href="@($"/operationen/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Title</MudLink>
@@ -93,10 +87,10 @@ else
                         <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
                     }
                 </CellTemplate>
-            </TemplateColumn>
+            </PropertyColumn>
             @if (!_isPartner)
             {
-                <TemplateColumn Sortable="true" Title="Agenten" SortBy="x => x.AgentsText" HeaderClass="@Col("agenten")" CellClass="@Col("agenten")">
+                <PropertyColumn Property="x => x.AgentsText" Sortable="true" Title="Agenten" HeaderClass="@Col("agenten")" CellClass="@Col("agenten")">
                     <CellTemplate>
                         @for (var i = 0; i < Math.Min(context.Item.Agents.Count, AgentsShown); i++)
                         {
@@ -119,36 +113,42 @@ else
                             <span class="mud-text-secondary" title="@(string.Join(", ", context.Item.Agents.Skip(AgentsShown).Select(x => x.Codename)))"> +@(context.Item.Agents.Count - AgentsShown)</span>
                         }
                     </CellTemplate>
-                </TemplateColumn>
+                </PropertyColumn>
             }
             <PropertyColumn Property="x => x.Type" Title="Typ" HeaderClass="@Col("typ")" CellClass="@Col("typ")" />
-            <TemplateColumn Sortable="true" Title="Status" SortBy="x => x.Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
+            <PropertyColumn Property="x => x.Status" Sortable="true" Title="Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
                 <CellTemplate>
                     <OperationStatusChip Status="context.Item.Status" />
                 </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Start" Title="Beginn" Format="dd.MM.yyyy" HeaderClass="@Col("beginn")" CellClass="@Col("beginn")" />
-            <TemplateColumn Sortable="true" Title="Einstufung" SortBy="x => x.Classification" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Start" Sortable="true" Title="Beginn" HeaderClass="@Col("beginn")" CellClass="@Col("beginn")">
+                <CellTemplate>@context.Item.Start?.ToLocalTime().ToString("dd.MM.yyyy")</CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
                 <CellTemplate>
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" SortBy="x => x.IsClassified" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
                     @if (context.Item.IsClassified)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
                 </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Aktualität" SortBy="x => x.Level" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
                 <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.RefreshedUtc" />
+                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference" />
                 </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Refreshed" Title="Zuletzt" Format="dd.MM.yyyy HH:mm" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")" />
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
+                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+            </PropertyColumn>
         </Columns>
         <NoRecordsContent>
+            @if (_loader.LoadedOnce)
+            {
             @if (HasFilter)
             {
                 <EmptyState Icon="@Icons.Material.Filled.SearchOff" Title="Keine Treffer"
@@ -177,17 +177,32 @@ else
                     </NotAuthorized>
                 </AuthorizeView>
             }
+            }
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="OperationRow" />
+            <MudDataGridPager Class="noose-pager-handy" T="OperationListRow" />
         </PagerContent>
     </MudDataGrid>
-}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private MudDataGrid<OperationRow>? _grid;
+    private MudDataGrid<OperationListRow>? _grid;
+
+    // property to key
+    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
+    {
+        [nameof(OperationListRow.CaseNumber)] = "aktenzeichen",
+        [nameof(OperationListRow.Title)] = "titel",
+        [nameof(OperationListRow.AgentsText)] = "agenten",
+        [nameof(OperationListRow.Type)] = "typ",
+        [nameof(OperationListRow.Status)] = "status",
+        [nameof(OperationListRow.Start)] = "beginn",
+        [nameof(OperationListRow.Classification)] = "einstufung",
+        [nameof(OperationListRow.IsClassified)] = "verschluss",
+        [nameof(OperationListRow.Level)] = "aktualitaet",
+        [nameof(OperationListRow.Reference)] = "zuletzt",
+    };
 
     /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
@@ -226,10 +241,10 @@ else
         + (_recency is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1);
 
     /// <summary>The CSV export's columns: the grid's own, agents by codename only.</summary>
-    private IReadOnlyList<ExportColumn<OperationRow>> ExportColumns
+    private IReadOnlyList<ExportColumn<OperationListRow>> ExportColumns
         => _isPartner ? AllExportColumns.Where(c => c.Title != "Agenten").ToList() : AllExportColumns;
 
-    private static readonly IReadOnlyList<ExportColumn<OperationRow>> AllExportColumns =
+    private static readonly IReadOnlyList<ExportColumn<OperationListRow>> AllExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
         new("Titel", r => r.Title),
@@ -237,21 +252,25 @@ else
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
         new("Typ", r => r.Type),
         new("Status", r => OperationStatusDisplay.Name(r.Status)),
-        new("Beginn", r => ExportText.Day(r.Start)),
+        new("Beginn", r => ExportText.Day(r.Start?.ToLocalTime())),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
         new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
-        new("Zuletzt", r => ExportText.Stamp(r.Refreshed)),
+        new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    private bool _load = true;
-    private int _loadGeneration;
+    private readonly ServerGridLoader<OperationListRow> _loader;
+
+    public OperationsList()
+    {
+        _loader = new ServerGridLoader<OperationListRow>(() => InvokeAsync(StateHasChanged));
+    }
+
     private string _search = string.Empty;
     private OperationStatus? _statusFilter;
     private Classification? _classification;
     private RecencyLevel? _recency;
     private ArchiveFilter _archive = ArchiveFilter.Active;
-    private List<OperationRow> _rows = new();
 
     private bool HasFilter => !string.IsNullOrWhiteSpace(_search) || _statusFilter is not null
         || _classification is not null || _recency is not null
@@ -261,8 +280,7 @@ else
     {
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
-
-        await LoadAsync();
+        _isPartner = (await AuthStateTask).User.IsPartner();
     }
 
     private void ReadFilters(string query)
@@ -277,101 +295,73 @@ else
     // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
     private async Task ApplyViewAsync(string query)
     {
-        var archive = _archive;
         ReadFilters(query);
-        // the archive filter is the one that lives on the server
-        if (_archive == archive)
-        {
-            return;
-        }
-        _load = true;
-        try
-        {
-            await LoadAsync();
-        }
-        catch
-        {
-            // no endless spinner; the button tells the agent the reload failed
-            _load = false;
-            throw;
-        }
+        await ReloadAsync();
     }
 
-    // the archive filter is server-side, so switching it reloads rather than filtering in place
-    private async Task LoadAsync()
+    private OperationListQuery BuildQuery(GridState<OperationListRow>? state)
     {
-        // a view can land while a load still runs; only the newest may write the rows
-        var generation = ++_loadGeneration;
-        var user = (await AuthStateTask).User;
-        var items = await OperationService.GetListWithAgentsAsync(ViewerScope.From(user), _archive);
-        var settings = await Recency.GetSettingsAsync(nameof(Operation));
-        // viewer-scoped already
-        var realNames = await RealNames.GetAsync();
-        var now = DateTime.UtcNow;
-        if (generation != _loadGeneration)
-        {
-            return;
-        }
-        _isPartner = user.IsPartner();
-        _rows = items.Select(item =>
-        {
-            var o = item.Operation;
-            var referenceUtc = o.ModifiedAt ?? o.CreatedAt;
-            return new OperationRow
-            {
-                Id = o.Id,
-                CaseNumber = o.CaseNumber,
-                Title = o.Title,
-                Agents = item.Agents,
-                AgentsText = string.Join(", ", item.Agents.Select(a => a.IsInvestigationLead ? $"{a.Codename} (EL)" : a.Codename)),
-                AgentsSearch = string.Join(" ", item.Agents.Select(a =>
-                    realNames.TryGetValue(a.AgentId, out var real) ? $"{a.Codename} {real}" : a.Codename)),
-                Type = o.Type ?? string.Empty,
-                Status = o.Status,
-                Start = o.Start?.ToLocalTime(),
-                Classification = o.Classification,
-                IsClassified = o.IsClassified,
-                SecrecyLevel = o.SecrecyLevel,
-                RefreshedUtc = referenceUtc,
-                Refreshed = referenceUtc.ToLocalTime(),
-                IsArchived = o.IsArchived,
-                Level = RecencyAssessment.For(settings.AgingDisabled, o.AgingDisabled, o.IsArchived,
-                    settings.WarningDays, settings.StaleDays, referenceUtc, now),
-            };
-        }).ToList();
-        _load = false;
+        var request = state is null
+            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
+            : GridRequest.From(state, _search, SortKeys);
+        return new OperationListQuery(request, _archive, _statusFilter, _classification, _recency);
     }
+
+    private Task<GridData<OperationListRow>> LoadPageAsync(GridState<OperationListRow> state, CancellationToken ct)
+    {
+        var query = BuildQuery(state);
+        return _loader.LoadAsync(async ct =>
+        {
+            var user = (await AuthStateTask).User;
+            var scope = ViewerScope.From(user);
+            return await Prefetch.TakeOrLoadAsync(
+                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Operations, query), scope,
+                c => OperationService.GetPageAsync(query, scope, c), ct);
+        }, query.Request.Sorts, ct);
+    }
+
+    private async Task<IEnumerable<OperationListRow>> ExportRowsAsync()
+    {
+        var user = (await AuthStateTask).User;
+        return await OperationService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
+    }
+
+    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
 
     private Task StatusSelectedAsync(OperationStatus? status)
     {
         _statusFilter = status;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task SearchChangedAsync(string value)
     {
         _search = value ?? string.Empty;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task ClassificationSelectedAsync(Classification? value)
     {
         _classification = value;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
     private Task RecencySelectedAsync(RecencyLevel? value)
     {
         _recency = value;
-        return PersistFiltersAsync();
+        return ChangedAsync();
     }
 
-    private async Task ArchiveSelectedAsync(ArchiveFilter value)
+    private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
+        return ChangedAsync();
+    }
+
+    private async Task ChangedAsync()
+    {
         await PersistFiltersAsync();
-        _load = true;
-        await LoadAsync();
+        await ReloadAsync();
     }
 
     private async Task ResetFiltersAsync()
@@ -380,14 +370,8 @@ else
         _statusFilter = null;
         _classification = null;
         _recency = null;
-        var reload = _archive != ArchiveFilter.Active;
         _archive = ArchiveFilter.Active;
-        await PersistFiltersAsync();
-        if (reload)
-        {
-            _load = true;
-            await LoadAsync();
-        }
+        await ChangedAsync();
     }
 
     /// <summary>The filters as query pairs: written to the address, and what a saved view keeps.</summary>
@@ -402,52 +386,5 @@ else
 
     private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
 
-    private bool Filter(OperationRow z)
-    {
-        if (_statusFilter is not null && z.Status != _statusFilter)
-        {
-            return false;
-        }
-        if (_classification is { } c && z.Classification != c)
-        {
-            return false;
-        }
-        if (_recency is { } r && z.Level != r)
-        {
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-        var s = _search.Trim();
-        return z.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.Type.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.AgentsSearch.Contains(s, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private void Open(OperationRow z) => Nav.NavigateTo($"/operationen/{z.Id}");
-
-    private sealed class OperationRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string CaseNumber { get; set; } = string.Empty;
-        public string Title { get; set; } = string.Empty;
-        public IReadOnlyList<OperationListAgent> Agents { get; set; } = [];
-        /// <summary>Codenames for sort and export, leads marked "(EL)".</summary>
-        public string AgentsText { get; set; } = string.Empty;
-        /// <summary>Codenames plus the real names this viewer may see.</summary>
-        public string AgentsSearch { get; set; } = string.Empty;
-        public string Type { get; set; } = string.Empty;
-        public OperationStatus Status { get; set; }
-        public DateTime? Start { get; set; }
-        public Classification Classification { get; set; }
-        public bool IsClassified { get; set; }
-        public DocumentClassification SecrecyLevel { get; set; }
-        public DateTime RefreshedUtc { get; set; }
-        public DateTime Refreshed { get; set; }
-        public RecencyLevel Level { get; set; }
-        public bool IsArchived { get; set; }
-    }
+    private void Open(OperationListRow z) => Nav.NavigateTo($"/operationen/{z.Id}");
 }
