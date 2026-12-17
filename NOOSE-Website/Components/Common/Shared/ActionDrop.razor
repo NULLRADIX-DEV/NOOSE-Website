@@ -45,7 +45,7 @@
 
     private Color Shown => Color != Color.Default ? Color : Tones.GetValueOrDefault(Icon, Color.Default);
 
-    /// <summary>Colour per icon when the caller sets none.</summary>
+    /// <summary>Default colour per icon.</summary>
     internal static readonly IReadOnlyDictionary<string, Color> Tones = new Dictionary<string, Color>
     {
         [Icons.Material.Filled.Delete] = Color.Error,

@@ -1,6 +1,6 @@
 namespace NOOSE_Website.Models.Navigation;
 
-/// <summary>How lively the interface moves; Mittel is the default.</summary>
+/// <summary>Interface motion level, Mittel by default.</summary>
 public enum FluidLevel
 {
     Mittel = 0,
