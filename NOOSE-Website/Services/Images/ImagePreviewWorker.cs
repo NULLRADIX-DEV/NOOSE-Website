@@ -20,7 +20,7 @@ public sealed class ImagePreviewWorker(ImagePreviewQueue queue, IImageVariantSer
         }
     }
 
-    /// <summary>Takes one queued job and builds its previews; any failure is logged.</summary>
+    /// <summary>Builds previews for one queued job.</summary>
     public async Task ProcessNextAsync(CancellationToken cancellationToken = default)
     {
         if (!queue.Reader.TryRead(out var job))

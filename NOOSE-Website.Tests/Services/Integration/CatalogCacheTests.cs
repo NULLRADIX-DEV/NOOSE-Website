@@ -15,7 +15,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Law books, financing and food catalogs served from the rarely-changed cache.</summary>
+/// <summary>Catalog cache tests.</summary>
 public sealed class CatalogCacheTests
 {
     private static ClaimsPrincipal Leader()

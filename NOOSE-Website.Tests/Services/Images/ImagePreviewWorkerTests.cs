@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace NOOSE_Website.Tests.Services.Images;
 
-/// <summary>Previews are built right after upload, never in the request.</summary>
+/// <summary>Upload preview tests.</summary>
 public sealed class ImagePreviewWorkerTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "noose-preview-tests", Guid.NewGuid().ToString("N"));

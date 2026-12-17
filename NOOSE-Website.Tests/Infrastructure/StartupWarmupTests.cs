@@ -17,7 +17,7 @@ using NSubstitute.ExceptionExtensions;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>Warm-up after start: read-only, one failing step never stops the rest.</summary>
+/// <summary>Startup warm-up tests.</summary>
 public sealed class StartupWarmupTests
 {
     private static ServiceProvider Build(SqliteTestContext ctx, RareData rare, Action<ServiceCollection>? tweak = null)

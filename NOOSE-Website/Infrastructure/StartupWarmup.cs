@@ -8,13 +8,13 @@ using NOOSE_Website.Services.Prefetch;
 
 namespace NOOSE_Website.Infrastructure;
 
-/// <summary>After start, fills the rare-data caches and runs each list's first page once.</summary>
+/// <summary>Warms caches and first list pages after start.</summary>
 public sealed class StartupWarmup(IServiceScopeFactory scopes, IHostApplicationLifetime life,
     ILogger<StartupWarmup> log) : BackgroundService
 {
     private static readonly Rank[] Ranks = [Rank.SpecialAgent, Rank.DeputySectionChief];
 
-    /// <summary>Synthetic internal agent without extra rights; never leaves the process.</summary>
+    /// <summary>Synthetic internal agent without extra rights.</summary>
     public static ClaimsPrincipal Viewer(Rank rank)
     {
         var identity = new ClaimsIdentity("Warmup");
