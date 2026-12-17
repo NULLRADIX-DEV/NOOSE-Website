@@ -120,6 +120,51 @@ public sealed class FluidScriptScanTests
 
         Assert.Empty(offenders);
         Assert.DoesNotContain("FluidPageReady", Read(Path.Combine("Components", "Layout", "PrintLayout.razor")));
+
+        var absolute = layouts.Where(p => File.ReadAllText(p).Contains("<FluidPageReady Path=\"@Nav.Uri\"", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Empty(absolute);
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        Assert.Contains("try { p = new URL(p, location.href).pathname; }", script);
+        Assert.Contains("p.charAt(0) !== '/') { p = '/' + p; }", script);
+    }
+
+    [Fact]
+    public void Eintauchen_prefers_the_real_head()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var css = Read(Path.Combine("wwwroot", "app.css"));
+
+        Assert.Contains("querySelector('.noose-aktenkopf:not([aria-busy])')", script);
+        Assert.Contains("|| (late ? content().querySelector('.noose-aktenkopf') : null)", script);
+        Assert.Contains("window.setTimeout(function () { settle(state, true); }, WAIT_MAX);", script);
+        Assert.Contains("if (a.animationName !== 'noose-eintritt') { return; }", script);
+        Assert.Contains("html.noose-eintauchen .noose-aktenkopf.noose-eintritt {\n        animation: none;", css.Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    public void Page_snapshot_stays_below_the_app_bar()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var css = Read(Path.Combine("wwwroot", "app.css")).Replace("\r\n", "\n");
+
+        Assert.Contains("::view-transition-group(noose-seite) {\n        clip-path: inset(var(--noose-seite-kante, 0px) 0 -100vh 0);", css);
+        Assert.Contains("document.querySelector('.mud-appbar')", script);
+        Assert.Contains("root.style.setProperty('--noose-seite-kante'", script);
+    }
+
+    [Fact]
+    public void Script_never_breaks_blazor_navigation()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(script, @"(?<!function )\bbegin\(").Count);
+        Assert.Contains("try { begin(from, to, row); } catch (e) { /* ignore */ }", script);
+        Assert.Contains("} finally {\n            if (state.resolve) { state.resolve(); }", script.Replace("\r\n", "\n"));
+        Assert.Contains("if (vt && !vt.settled && currentPath !== from) { vt.to = currentPath; }", script);
+        Assert.Contains("updateCallbackDone.then(noop, noop)", script);
+        Assert.DoesNotContain("readyPath", script);
     }
 
     [Fact]
@@ -141,7 +186,7 @@ public sealed class FluidScriptScanTests
         var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
 
         Assert.Contains("var WAIT_MAX = 250;", script);
-        Assert.Contains("window.setTimeout(function () { settle(state); }, WAIT_MAX);", script);
+        Assert.Contains("window.setTimeout(function () { settle(state, true); }, WAIT_MAX);", script);
         Assert.Contains("typeof document.startViewTransition === 'function'", script);
         Assert.Contains("state.transition.skipTransition()", script);
         Assert.DoesNotContain("preventDefault", script);

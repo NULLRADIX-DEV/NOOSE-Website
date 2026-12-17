@@ -213,7 +213,8 @@ public sealed class FluidTests(E2EFixture fixture)
             await WaitForPathAsync(page, href);
             var names = await CollectedAsync(page);
 
-            Assert.Contains(names, name => name.Contains("(noose-akte)", StringComparison.Ordinal));
+            Assert.Contains("::view-transition-group(noose-akte)", names);
+            Assert.Contains("::view-transition-old(noose-akte)", names);
             Assert.Contains("::view-transition-old(noose-seite)", names);
             await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
             await page.WaitForFunctionAsync("() => !window.nooseFluid.transitioning", null, Long);

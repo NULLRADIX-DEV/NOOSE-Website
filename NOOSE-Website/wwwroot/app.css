@@ -4969,6 +4969,14 @@ button.noose-zeile {
         animation: none;
     }
 
+    ::view-transition-group(noose-seite) {
+        clip-path: inset(var(--noose-seite-kante, 0px) 0 -100vh 0);
+    }
+
+    html.noose-eintauchen .noose-aktenkopf.noose-eintritt {
+        animation: none;
+    }
+
     ::view-transition-old(noose-seite),
     ::view-transition-old(noose-akte):only-child {
         animation: noose-seite-weg var(--noose-fluss-seite-weg) ease-in both;

@@ -27,7 +27,7 @@
         <div class="mt-4 noose-seite-inhalt">
             @Body
         </div>
-        <FluidPageReady Path="@Nav.Uri" />
+        <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 
         <LegalFooter />
     </div>

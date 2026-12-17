@@ -388,11 +388,12 @@
     var vt = null;
     var lastBegin = null;
     var interactive = false;
-    var readyPath = null;
     var currentPath = norm(location.pathname);
 
     function norm(path) {
-        var p = String(path || '').split('?')[0].split('#')[0];
+        var p = String(path || '');
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && p.charAt(0) !== '/') { p = '/' + p; }
+        try { p = new URL(p, location.href).pathname; } catch (e) { p = p.split('?')[0].split('#')[0]; }
         try { p = decodeURI(p); } catch (e) { /* ignore */ }
         return p.replace(/^\/+|\/+$/g, '').toLowerCase();
     }
@@ -447,32 +448,47 @@
         state.named = [];
     }
 
-    function counterpart(state) {
-        if (state.mode === 'ein') { return content().querySelector('.noose-aktenkopf'); }
+    function counterpart(state, late) {
+        if (state.mode === 'ein') {
+            return content().querySelector('.noose-aktenkopf:not([aria-busy])')
+                || (late ? content().querySelector('.noose-aktenkopf') : null);
+        }
         if (state.mode === 'aus') { return findRow(state.from); }
         return null;
     }
 
-    function settle(state) {
+    function settle(state, late) {
         if (state.settled) { return; }
         state.settled = true;
         window.clearTimeout(state.timer);
-        if (state.observer) { state.observer.disconnect(); }
-        if (state.dead) { if (state.resolve) { state.resolve(); } return; }
-        var el = counterpart(state);
-        if (el) {
-            name(state, el);
-            el.getAnimations().forEach(function (a) {
-                try { a.finish(); } catch (x) { /* ignore */ }
-            });
-        } else if (state.mode === 'aus') {
-            root.classList.remove('noose-auftauchen');
+        try {
+            if (state.observer) { state.observer.disconnect(); }
+            if (state.dead) { return; }
+            var el = counterpart(state, late);
+            if (el) {
+                name(state, el);
+                finishEntry(el);
+            } else if (state.mode === 'aus') {
+                root.classList.remove('noose-auftauchen');
+            }
+            var box = content();
+            if (box !== document.body) {
+                var top = box.getBoundingClientRect().top;
+                var bar = document.querySelector('.mud-appbar');
+                var edge = bar ? bar.getBoundingClientRect().bottom : 0;
+                root.style.setProperty('--noose-seite-versatz', Math.round(state.oldTop - top) + 'px');
+                root.style.setProperty('--noose-seite-kante', Math.max(0, Math.round(edge - top)) + 'px');
+            }
+        } finally {
+            if (state.resolve) { state.resolve(); }
         }
-        var box = content();
-        if (box !== document.body) {
-            root.style.setProperty('--noose-seite-versatz', Math.round(state.oldTop - box.getBoundingClientRect().top) + 'px');
-        }
-        if (state.resolve) { state.resolve(); }
+    }
+
+    function finishEntry(el) {
+        el.getAnimations().forEach(function (a) {
+            if (a.animationName !== 'noose-eintritt') { return; }
+            try { a.finish(); } catch (x) { /* ignore */ }
+        });
     }
 
     function waitFor(state) {
@@ -500,8 +516,11 @@
         unname(state);
         if (vt !== state) { return; }
         vt = null;
+        var diving = root.classList.contains('noose-eintauchen');
         root.classList.remove('noose-uebergang', 'noose-eintauchen', 'noose-auftauchen');
         root.style.removeProperty('--noose-seite-versatz');
+        root.style.removeProperty('--noose-seite-kante');
+        if (diving) { [].forEach.call(content().querySelectorAll('.noose-aktenkopf.noose-eintritt'), finishEntry); }
     }
 
     function stop(state) {
@@ -531,6 +550,7 @@
             name(state, head);
         }
         root.style.removeProperty('--noose-seite-versatz');
+        root.style.removeProperty('--noose-seite-kante');
         root.classList.remove('noose-eintauchen', 'noose-auftauchen');
         root.classList.add('noose-uebergang');
         if (state.mode === 'ein') { root.classList.add('noose-eintauchen'); }
@@ -543,7 +563,7 @@
                 return new Promise(function (resolve) {
                     state.resolve = resolve;
                     if (state.dead) { resolve(); return; }
-                    state.timer = window.setTimeout(function () { settle(state); }, WAIT_MAX);
+                    state.timer = window.setTimeout(function () { settle(state, true); }, WAIT_MAX);
                     waitFor(state);
                 });
             });
@@ -552,13 +572,17 @@
             return;
         }
         state.transition.ready.then(function () { if (state.mode !== 'seite') { tuneFlight(); } }, noop);
+        if (state.transition.updateCallbackDone) { state.transition.updateCallbackDone.then(noop, noop); }
         state.transition.finished.then(function () { cleanup(state); }, function () { cleanup(state); });
+    }
+
+    function safeBegin(from, to, row) {
+        try { begin(from, to, row); } catch (e) { /* ignore */ }
     }
 
     function pageReady(path) {
         interactive = true;
-        readyPath = norm(path);
-        if (vt && vt.to === readyPath) {
+        if (vt && vt.to === norm(path)) {
             vt.ready = true;
             waitFor(vt);
         }
@@ -580,7 +604,7 @@
             to = link ? pathOf(link.href) : null;
         }
         if (to === null || to === undefined || to === currentPath) { return; }
-        begin(currentPath, to, row && LIST_TYPES.indexOf(currentPath) >= 0 ? row : null);
+        safeBegin(currentPath, to, row && LIST_TYPES.indexOf(currentPath) >= 0 ? row : null);
     }, true);
 
     var pushState = history.pushState;
@@ -590,20 +614,22 @@
         var from = currentPath;
         var result = pushState.apply(this, arguments);
         currentPath = norm(location.pathname);
-        if (currentPath !== from) { begin(from, currentPath, null); }
+        if (currentPath !== from) { safeBegin(from, currentPath, null); }
         return result;
     };
 
     history.replaceState = function () {
+        var from = currentPath;
         var result = replaceState.apply(this, arguments);
         currentPath = norm(location.pathname);
+        if (vt && !vt.settled && currentPath !== from) { vt.to = currentPath; }
         return result;
     };
 
     window.addEventListener('popstate', function () {
         var from = currentPath;
         currentPath = norm(location.pathname);
-        if (currentPath !== from) { begin(from, currentPath, null); }
+        if (currentPath !== from) { safeBegin(from, currentPath, null); }
     });
 
     if (window.navigation && typeof window.navigation.addEventListener === 'function') {
