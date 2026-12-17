@@ -165,4 +165,23 @@ public class FluidCssScanTests
     [Fact]
     public void Fluidity_section_uses_only_the_animation_shorthand()
         => Assert.DoesNotContain("animation-timing-function", Section(), StringComparison.Ordinal);
+
+    [Fact]
+    public void Every_skeleton_shimmers()
+    {
+        var root = Path.Combine(ProjectDir(), "Components");
+        var bare = Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories)
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"<MudSkeleton[^>]*/>").Select(m => (f, m.Value)))
+            .Where(x => !x.Value.Contains("noose-schimmer", StringComparison.Ordinal))
+            .ToList();
+        Assert.True(bare.Count == 0, string.Join(Environment.NewLine, bare.Select(x => x.f)));
+
+        var rules = Rules(".noose-schimmer");
+        Assert.NotEmpty(rules);
+        var streak = rules.Single(r => r.Selector.Contains("::after", StringComparison.Ordinal)).Body;
+        Assert.Contains("var(--noose-fluss-schimmer) linear infinite", streak);
+        var frames = Regex.Match(Section(), @"@keyframes noose-schimmer\s*\{(?<b>.*?\})\s*\}", RegexOptions.Singleline).Groups["b"].Value;
+        Assert.Contains("transform", frames);
+        Assert.DoesNotMatch(@"(?<![-\w])(width|height|left|top|background|margin|box-shadow)\s*:", frames);
+    }
 }

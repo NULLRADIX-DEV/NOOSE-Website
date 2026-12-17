@@ -1,6 +1,6 @@
 @* Record head card: picture, name, markers and actions, then facts and counts. *@
 
-<section class="@($"noose-karte noose-aktenkopf {Stripe}")" aria-label="@Kind">
+<section class="@($"noose-karte noose-aktenkopf noose-eintritt {Stripe}")" aria-label="@Kind">
     <div class="noose-aktenkopf-bild">@Picture</div>
     <div class="noose-aktenkopf-text">
         <span class="noose-aktenkopf-art">@Kind</span>
@@ -50,7 +50,7 @@
                     {
                         <div>
                             <dt>@label</dt>
-                            <dd><MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="2rem" Height="1.5rem" /></dd>
+                            <dd><MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="2rem" Height="1.5rem" /></dd>
                         </div>
                     }
                 </dl>

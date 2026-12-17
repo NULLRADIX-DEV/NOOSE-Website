@@ -79,7 +79,7 @@ else
                     }
                     else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="48px" Height="48px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Class="noose-schimmer" Width="48px" Height="48px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -153,7 +153,7 @@ else
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
             @if (!_bodyLoaded)
             {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="8rem" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
             }
             else
             {
@@ -287,7 +287,7 @@ else
         }
         else
         {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="12rem" Height="32px" />
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
         }
     };
 

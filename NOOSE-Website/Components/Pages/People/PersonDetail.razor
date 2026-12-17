@@ -93,7 +93,7 @@ else
                     }
                     else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Width="48px" Height="48px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Class="noose-schimmer" Width="48px" Height="48px" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
@@ -177,7 +177,7 @@ else
             }
             @if (!_profileLoaded)
             {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="8rem" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
             }
             else if (!hasProfile)
             {
@@ -185,7 +185,7 @@ else
             }
             else
             {
-                <div class="noose-karte-stapel">
+                <div class="noose-karte-stapel noose-eintritt">
                     @if (!string.IsNullOrWhiteSpace(_person.Description))
                     {
                         <RecordTextBlock Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_person.Description" />
@@ -258,12 +258,14 @@ else
             <DeathCountdown Status="_person.LifeStatus" DeadUntil="_person.DeadUntil" Visible="true" />
             @if (_threatLoaded)
             {
-                <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
-                                  DetailJson="@_person.ThreatDetailJson" />
+                <div class="noose-eintritt">
+                    <HazardPanel Score="_person.ThreatScore" Confidence="_person.ThreatConfidence"
+                                 DetailJson="@_person.ThreatDetailJson" />
+                </div>
             }
             else
             {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="10rem" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="10rem" />
             }
             <MudDivider Class="my-4" />
             <RecordThreatTrend EntityType="@nameof(Person)" EntityId="@_person.Id" />
@@ -371,7 +373,7 @@ else
         }
         else
         {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="12rem" Height="32px" />
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
         }
     };
 

@@ -27,7 +27,7 @@
         <RecordFact Label="Leitung" Icon="@Icons.Material.Filled.LocalPolice" IconColour="Color.Warning">
             @if (LeadLoading)
             {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="6rem" Height="24px" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="6rem" Height="24px" />
             }
             else if (Lead.Count == 0)
             {

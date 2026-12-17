@@ -4741,6 +4741,34 @@ button.noose-zeile {
         transform: scale(1);
         transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
     }
+
+    .noose-schimmer {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .noose-schimmer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 55%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), transparent);
+        transform: translateX(-120%);
+        animation: noose-schimmer var(--noose-fluss-schimmer) linear infinite;
+    }
+
+    @keyframes noose-schimmer {
+        to { transform: translateX(320%); }
+    }
+
+    .noose-eintritt {
+        animation: noose-eintritt 420ms var(--noose-feder-ruhig) backwards;
+    }
+
+    @keyframes noose-eintritt {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+    }
 }
 
 @media screen {

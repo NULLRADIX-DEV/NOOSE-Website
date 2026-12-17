@@ -82,7 +82,7 @@ else
         <RecordSection Slug="eintraege" Label="Bewegungen" Icon="@Icons.Material.Filled.ReceiptLong">
             @if (!_entriesLoaded)
             {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="8rem" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
             }
             else if (_entries.Count == 0)
             {

@@ -120,7 +120,7 @@ else
                                     @if (_stockPending)
                                     {
                                         <td class="noose-mobil-aus" style="text-align:right">
-                                            <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="2rem" Class="ml-auto" />
+                                            <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="2rem" Class="noose-schimmer ml-auto" />
                                         </td>
                                     }
                                     else if (_onHand is not null)
@@ -214,7 +214,7 @@ else
                                 }
                                 else if (_mayOpenEvidence && !string.IsNullOrEmpty(_request.EvidenceEntryId))
                                 {
-                                    <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="7rem" Class="ml-1 d-inline-block" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Animation="Animation.False" Width="7rem" Class="noose-schimmer ml-1 d-inline-block" />
                                 }
                             </MudText>
                         }
