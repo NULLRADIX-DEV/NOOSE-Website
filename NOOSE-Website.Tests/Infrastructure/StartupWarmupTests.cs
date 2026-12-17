@@ -1,11 +1,17 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Services;
+using NOOSE_Website.Services.Public;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -36,6 +42,44 @@ public sealed class StartupWarmupTests
         return services.BuildServiceProvider();
     }
 
+    private static ServiceProvider BuildReal(SqliteTestContext ctx)
+    {
+        var rare = RareDataTests.Fresh();
+        var recency = Substitute.For<IRecencyService>();
+        recency.GetSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new RecencySettings(30, 90, false));
+        var threat = Substitute.For<IThreatScoreService>();
+        var people = new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
+            threat, Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), recency,
+            new InlineThreatScoreQueue(threat));
+        var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
+            Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
+            threat, Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), recency,
+            Substitute.For<IDrugRouteService>());
+        var cases = new CaseService(ctx.Factory, Substitute.For<ICaseNumberService>(),
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency);
+        var root = Path.Combine(Path.GetTempPath(), "noose-warmup-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var env = Substitute.For<IWebHostEnvironment>();
+        env.ContentRootPath.Returns(root);
+        var settings = new SystemSettingService(ctx.Factory, new MemoryCache(new MemoryCacheOptions()), env,
+            Options.Create(new FileUploadOptions()));
+        return Build(ctx, rare, s =>
+        {
+            s.AddSingleton<IPersonService>(people);
+            s.AddSingleton<IFactionService>(factions);
+            s.AddSingleton<ICaseService>(cases);
+            s.AddSingleton<ISystemSettingService>(settings);
+            s.AddSingleton<ICustomFieldDefinitionService>(new CustomFieldDefinitionService(ctx.Factory, rare));
+            s.AddSingleton<ILawService>(new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), rare));
+            s.AddSingleton<IFinancingCatalogService>(new FinancingCatalogService(ctx.Factory,
+                Substitute.For<IProfileSuggestionService>(), rare));
+            s.AddSingleton<IFoodCatalogService>(new FoodCatalogService(ctx.Factory,
+                Substitute.For<IEvidenceService>(), rare));
+        });
+    }
+
     private static StartupWarmup NewWarmup()
         => new(Substitute.For<IServiceScopeFactory>(), Substitute.For<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(),
             NullLogger<StartupWarmup>.Instance);
@@ -47,10 +91,12 @@ public sealed class StartupWarmupTests
         await using (var seed = ctx.NewContext())
         {
             seed.Tags.Add(new Tag { Name = "t" });
+            seed.People.Add(Seed.Person("p1"));
+            seed.Factions.Add(Seed.Faction("f1"));
             seed.Cases.Add(Seed.Case("c1", "Fall"));
             await seed.SaveChangesAsync();
         }
-        await using var sp = Build(ctx, RareDataTests.Fresh());
+        await using var sp = BuildReal(ctx);
 
         async Task<int[]> CountsAsync()
         {
@@ -61,6 +107,37 @@ public sealed class StartupWarmupTests
         var before = await CountsAsync();
         await NewWarmup().RunAsync(sp, CancellationToken.None);
         Assert.Equal(before, await CountsAsync());
+    }
+
+    [Fact]
+    public async Task Warmup_runs_off_the_start_callback()
+    {
+        using var ctx = new SqliteTestContext();
+        var started = new CancellationTokenSource();
+        var life = Substitute.For<Microsoft.Extensions.Hosting.IHostApplicationLifetime>();
+        life.ApplicationStarted.Returns(started.Token);
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var scope = Substitute.For<IServiceScope>();
+        var tags = Substitute.For<ITagService>();
+        tags.GetAllAsync(Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return new List<Tag>();
+        });
+        await using var sp = Build(ctx, RareDataTests.Fresh(), s => s.AddSingleton(tags));
+        scope.ServiceProvider.Returns(sp);
+        var factory = Substitute.For<IServiceScopeFactory>();
+        factory.CreateScope().Returns(scope);
+        var warmup = new StartupWarmup(factory, life, NullLogger<StartupWarmup>.Instance);
+
+        await warmup.StartAsync(CancellationToken.None);
+        // would hang here if the work ran inside the callback
+        await Task.Run(started.Cancel).WaitAsync(TimeSpan.FromSeconds(10));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        release.SetResult();
+        await warmup.StopAsync(CancellationToken.None);
     }
 
     [Fact]

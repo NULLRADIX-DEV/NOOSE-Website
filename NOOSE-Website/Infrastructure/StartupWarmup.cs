@@ -35,7 +35,7 @@ public sealed class StartupWarmup(IServiceScopeFactory scopes, IHostApplicationL
     {
         try
         {
-            var started = new TaskCompletionSource();
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             await using var _ = life.ApplicationStarted.Register(() => started.TrySetResult());
             await started.Task.WaitAsync(stoppingToken);
             await using var scope = scopes.CreateAsyncScope();
@@ -47,7 +47,7 @@ public sealed class StartupWarmup(IServiceScopeFactory scopes, IHostApplicationL
         }
         catch (Exception ex)
         {
-            log.LogWarning(ex, "Startup warm-up failed.");
+            log.LogWarning("Startup warm-up failed: {Type}.", ex.GetType().Name);
         }
     }
 
