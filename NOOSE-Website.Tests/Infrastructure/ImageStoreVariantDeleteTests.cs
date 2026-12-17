@@ -20,8 +20,8 @@ public sealed class ImageStoreVariantDeleteTests : IDisposable
     private static IEnumerable<Type> Stores()
         => typeof(FileStorageService).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false }
-                && t.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(IImageVariantService))
-                    && c.GetParameters().Any(p => p.ParameterType == typeof(IImagePreviewQueue))));
+                && t.Namespace == typeof(FileStorageService).Namespace
+                && t.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(IImageVariantService))));
 
     private object Build(Type store, IImageVariantService variants, IImagePreviewQueue? queue = null)
     {
@@ -61,7 +61,7 @@ public sealed class ImageStoreVariantDeleteTests : IDisposable
     [Fact]
     public async Task Save_queues_the_kind_the_delete_uses()
     {
-        foreach (var store in Stores().Where(t => !t.IsAbstract))
+        foreach (var store in Stores())
         {
             var variants = Substitute.For<IImageVariantService>();
             var queue = Substitute.For<IImagePreviewQueue>();

@@ -8,7 +8,7 @@ public sealed record ImagePreviewJob(string Kind, string FileName, string Conten
 /// <summary>Hands saved photos to the preview worker without waiting for it.</summary>
 public interface IImagePreviewQueue
 {
-    /// <summary>Queues a job; false when the queue is full and the preview waits for the first fetch.</summary>
+    /// <summary>Queues a job; false if full.</summary>
     bool Enqueue(ImagePreviewJob job);
 }
 

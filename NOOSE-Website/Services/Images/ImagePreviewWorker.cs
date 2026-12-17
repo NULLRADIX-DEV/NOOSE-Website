@@ -41,7 +41,7 @@ public sealed class ImagePreviewWorker(ImagePreviewQueue queue, IImageVariantSer
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Preview build failed: {Kind} {File}", job.Kind, job.FileName);
+            logger.LogWarning("Preview build failed: {Kind} {File} {Error}", job.Kind, job.FileName, ex.GetType().Name);
         }
     }
 }
