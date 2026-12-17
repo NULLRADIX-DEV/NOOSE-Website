@@ -133,7 +133,7 @@ public sealed class StartupWarmupTests
         var warmup = new StartupWarmup(factory, life, NullLogger<StartupWarmup>.Instance);
 
         await warmup.StartAsync(CancellationToken.None);
-        // would hang here if the work ran inside the callback
+        // hangs if inline
         await Task.Run(started.Cancel).WaitAsync(TimeSpan.FromSeconds(10));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         release.SetResult();
