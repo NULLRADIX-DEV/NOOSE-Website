@@ -102,4 +102,63 @@ public class FluidCssScanTests
             Assert.Contains("background-color 200ms", body);
         }
     }
+
+    private static readonly string[] OverlayParts = [".mud-dialog", ".mud-popover", ".mud-snackbar", ".noose-palette"];
+
+    [Fact]
+    public void Overlay_rules_live_in_fluidity_section()
+    {
+        var css = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
+        var start = css.IndexOf("/* === Fluidity === */", StringComparison.Ordinal);
+        var end = css.IndexOf("/* === Handy-Ansicht === */", StringComparison.Ordinal);
+        var outside = Regex.Replace(css[..start] + css[end..], @"/\*.*?\*/", "", RegexOptions.Singleline);
+
+        var offenders = Regex.Matches(outside, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Where(m => OverlayParts.Any(p => m.Groups["sel"].Value.Contains(p, StringComparison.Ordinal))
+                        && Regex.IsMatch(m.Groups["body"].Value, @"(?<![\w-])animation\s*:"))
+            .Select(m => m.Groups["sel"].Value.Trim())
+            .ToList();
+        Assert.Empty(offenders);
+
+        foreach (var part in OverlayParts.Where(p => p != ".noose-palette"))
+            Assert.Contains(Rules(part), r => r.Body.Contains("animation:", StringComparison.Ordinal));
+        Assert.Contains(Rules(".noose-palette"), r => r.Body.Contains("animation:", StringComparison.Ordinal));
+    }
+
+    private static string Body(string selector)
+        => Rules(selector).Single(r => r.Selector == selector).Body;
+
+    [Fact]
+    public void Dialog_and_dropdown_follow_the_level_while_bell_snackbar_and_palette_are_fixed()
+    {
+        Assert.Contains("var(--noose-fluss-dialog) var(--noose-feder)", Body(".mud-dialog:not(.noose-nachbild)"));
+
+        var dropdown = Rules(".mud-popover.mud-popover-open:not(").Single(r => r.Body.Contains("noose-menue-klappt", StringComparison.Ordinal));
+        Assert.Contains("var(--noose-fluss-menue) var(--noose-feder)", dropdown.Body);
+        foreach (var excluded in new[] { ".noose-kopfmenue-popover", ".noose-glocke-popover", "[class*=\"mud-tooltip\"]", ".noose-nachbild" })
+            Assert.Contains(excluded, dropdown.Selector);
+
+        string[] fixedRules =
+        [
+            Body(".mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild)"),
+            Body(".mud-snackbar:not(.noose-nachbild)"),
+            Body(".mud-dialog.noose-palette:not(.noose-nachbild)"),
+        ];
+        foreach (var body in fixedRules)
+        {
+            Assert.DoesNotContain("--noose-fluss", body);
+            Assert.Matches(@"\b\d{3}ms\b", body);
+        }
+    }
+
+    [Fact]
+    public void Dialog_blur_is_krass_only_and_clone_is_inert()
+    {
+        var blur = Rules(".mud-overlay-scrim").Single(r => r.Body.Contains("backdrop-filter: blur(4px)", StringComparison.Ordinal));
+        Assert.Contains(":not([data-fluid=mittel])", blur.Selector);
+
+        var ghost = Rules(".noose-nachbild").Single(r => r.Body.Contains("noose-nachbild-aus", StringComparison.Ordinal)).Body;
+        Assert.Contains("pointer-events: none", ghost);
+        Assert.Matches(@"noose-nachbild-aus 1[0-8]0ms", ghost);
+    }
 }

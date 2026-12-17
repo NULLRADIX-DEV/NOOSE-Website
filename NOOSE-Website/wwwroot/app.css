@@ -4743,6 +4743,88 @@ button.noose-zeile {
     }
 }
 
+@media screen {
+    :root {
+        --noose-dialog-start: 0.2;
+        --noose-menue-start: 0.08;
+        --noose-feder-fest-krass: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
+        --noose-feder-fest-mittel: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
+    }
+
+    [data-fluid=mittel] {
+        --noose-dialog-start: 0.5;
+        --noose-menue-start: 0.4;
+    }
+
+    .mud-dialog:not(.noose-nachbild) {
+        animation: noose-dialog-auf var(--noose-fluss-dialog) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 50%);
+    }
+
+    .mud-dialog.noose-palette:not(.noose-nachbild) {
+        --noose-dialog-start: 0.2;
+        animation: noose-dialog-auf 900ms backwards, noose-aufblenden 200ms ease-out backwards;
+        animation-timing-function: var(--noose-feder-fest-krass), ease-out;
+    }
+
+    @keyframes noose-dialog-auf {
+        from { transform: scale(var(--noose-dialog-start)); }
+        to { transform: scale(1); }
+    }
+
+    @keyframes noose-aufblenden {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    :root:not([data-fluid=mittel]) .mud-overlay-dialog .mud-overlay-scrim {
+        backdrop-filter: blur(4px);
+    }
+
+    .mud-popover.mud-popover-open:not(.noose-nachbild, .noose-kopfmenue-popover, .noose-glocke-popover, [class*="mud-tooltip"]) {
+        animation: noose-menue-klappt var(--noose-fluss-menue) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 0);
+    }
+
+    @keyframes noose-menue-klappt {
+        from { transform: scaleY(var(--noose-menue-start)); }
+        to { transform: scaleY(1); }
+    }
+
+    .mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild) {
+        animation: noose-glocke-auf 640ms backwards, noose-aufblenden 200ms ease-out backwards;
+        animation-timing-function: var(--noose-feder-fest-mittel), ease-out;
+        transform-origin: 100% 0;
+    }
+
+    @keyframes noose-glocke-auf {
+        from { transform: scale(0.5); }
+        to { transform: scale(1); }
+    }
+
+    .mud-snackbar:not(.noose-nachbild) {
+        animation: noose-meldung-auf 640ms backwards, noose-aufblenden 200ms ease-out backwards;
+        animation-timing-function: var(--noose-feder-fest-mittel), ease-out;
+    }
+
+    @keyframes noose-meldung-auf {
+        from { transform: translateY(40px) scale(0.92); }
+        to { transform: none; }
+    }
+
+    .mud-dialog.noose-nachbild,
+    .mud-popover.noose-nachbild {
+        animation: noose-nachbild-aus 160ms ease-in forwards;
+        transform-origin: 50% 50%;
+        pointer-events: none;
+    }
+
+    @keyframes noose-nachbild-aus {
+        from { opacity: 1; transform: none; }
+        to { opacity: 0; transform: scale(0.96); }
+    }
+}
+
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and
    print never sees a screen rule. Every rule in this section sits in one of these wrappers, checked by

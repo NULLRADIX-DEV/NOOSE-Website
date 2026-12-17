@@ -49,4 +49,18 @@ public sealed class FluidScriptScanTests
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, "id=\"noose-goo-m\""));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, "id=\"noose-goo-k\""));
     }
+
+    [Fact]
+    public void Overlay_clone_is_inert_short_lived_and_skips_password_dialogs()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Contains("'noose-nachbild'", script);
+        Assert.Contains("setAttribute('aria-hidden', 'true')", script);
+        Assert.Contains("setAttribute('inert', '')", script);
+        Assert.Contains("input[type=password]", script);
+        Assert.Contains("s.pointerEvents = 'none'", script);
+        Assert.Contains("setTimeout(function () { g.remove(); }, 180)", script);
+        Assert.Contains("--noose-ursprung-x", script);
+    }
 }
