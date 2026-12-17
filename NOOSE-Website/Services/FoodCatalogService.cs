@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Food;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Food;
 
 namespace NOOSE_Website.Services;
@@ -9,7 +10,8 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IFoodCatalogService" />
 public class FoodCatalogService(
     IDbContextFactory<AppDbContext> dbFactory,
-    IEvidenceService evidence) : IFoodCatalogService
+    IEvidenceService evidence,
+    RareData rare) : IFoodCatalogService
 {
     public Task<List<FoodItemDisplay>> GetAllAsync(CancellationToken cancellationToken = default)
         => LoadAsync(activeOnly: false, cancellationToken);
@@ -42,6 +44,7 @@ public class FoodCatalogService(
         Apply(item, input);
         db.FoodItems.Add(item);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FoodCatalog);
         return item;
     }
 
@@ -57,6 +60,7 @@ public class FoodCatalogService(
 
         Apply(item, input);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FoodCatalog);
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -71,23 +75,25 @@ public class FoodCatalogService(
         // soft-delete only: filed request lines keep pointing here
         db.FoodItems.Remove(item);
         await db.SaveChangesAsync(cancellationToken);
+        rare.Retire(RareData.Areas.FoodCatalog);
     }
 
     private async Task<List<FoodItemDisplay>> LoadAsync(bool activeOnly, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // no Include: the required nav would inner-join away positions whose item is deleted
-        var query = db.FoodItems.AsNoTracking().AsQueryable();
-        if (activeOnly)
+        // only the position rows are cached; evidence and stock stay live
+        var cached = await rare.GetAsync(RareData.Areas.FoodCatalog, async ct =>
         {
-            query = query.Where(i => i.IsActive);
-        }
-        var items = await query.ToListAsync(cancellationToken);
+            await using var catalogDb = await dbFactory.CreateDbContextAsync(ct);
+            // no Include: the required nav would inner-join away positions whose item is deleted
+            return await catalogDb.FoodItems.AsNoTracking().ToListAsync(ct);
+        }, cancellationToken);
+        var items = cached.Where(i => !activeOnly || i.IsActive).Select(Copy).ToList();
         if (items.Count == 0)
         {
             return new();
         }
         var evidenceIds = items.Select(i => i.EvidenceItemId).Distinct().ToList();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var evidenceItems = await db.EvidenceItems.AsNoTracking()
             .Where(e => evidenceIds.Contains(e.Id))
             .ToDictionaryAsync(e => e.Id, cancellationToken);
@@ -106,6 +112,24 @@ public class FoodCatalogService(
             .OrderBy(d => d.Item.Sorting).ThenBy(d => d.Item.Kind).ThenBy(d => d.Name)
             .ToList();
     }
+
+    private static FoodItem Copy(FoodItem i) => new()
+    {
+        Id = i.Id,
+        EvidenceItemId = i.EvidenceItemId,
+        Kind = i.Kind,
+        Description = i.Description,
+        MaxQuantity = i.MaxQuantity,
+        IsActive = i.IsActive,
+        Sorting = i.Sorting,
+        CreatedAt = i.CreatedAt,
+        CreatedById = i.CreatedById,
+        ModifiedAt = i.ModifiedAt,
+        ModifiedById = i.ModifiedById,
+        IsDeleted = i.IsDeleted,
+        DeletedAt = i.DeletedAt,
+        DeletedById = i.DeletedById,
+    };
 
     private static void Apply(FoodItem item, FoodItemInput input)
     {

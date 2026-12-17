@@ -7,7 +7,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for ProfileSuggestionService over in-memory SQLite.</summary>
 public class ProfileSuggestionServiceTests
 {
-    private static ProfileSuggestionService NewService(SqliteTestContext ctx) => new(ctx.Factory);
+    private static ProfileSuggestionService NewService(SqliteTestContext ctx) => new(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
     private static void Seed(SqliteTestContext ctx, params ProfileSuggestion[] rows)
     {

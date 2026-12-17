@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -10,7 +11,8 @@ namespace NOOSE_Website.Services.Public;
 public class PublicLawService(
     IDbContextFactory<AppDbContext> dbFactory,
     IPublicModuleService modules,
-    IMemoryCache cache) : IPublicLawService
+    IMemoryCache cache,
+    RareData rare) : IPublicLawService
 {
     private const string CacheKey = "OeffentlichesRecht";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
@@ -131,5 +133,6 @@ public class PublicLawService(
             await db.SaveChangesAsync(cancellationToken);
         }
         cache.Remove(CacheKey);
+        rare.Retire(RareData.Areas.LawBooks);
     }
 }

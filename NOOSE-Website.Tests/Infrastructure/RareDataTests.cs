@@ -128,6 +128,26 @@ public sealed class RareDataTests
         Assert.Equal("v2", next);
     }
 
+    [Fact]
+    public async Task Parts_share_the_area_generation()
+    {
+        var rare = Fresh();
+        var loads = 0;
+        Task<string> Load(CancellationToken _) { loads++; return Task.FromResult("v" + loads); }
+
+        await rare.GetAsync("a", "x", Load);
+        await rare.GetAsync("a", "y", Load);
+        await rare.GetAsync("a", "x", Load);
+        await rare.GetAsync("a", "y", Load);
+        Assert.Equal(2, loads);
+
+        rare.Retire("a");
+        await rare.GetAsync("a", "x", Load);
+        await rare.GetAsync("a", "y", Load);
+
+        Assert.Equal(4, loads);
+    }
+
     // tags
 
     [Fact]

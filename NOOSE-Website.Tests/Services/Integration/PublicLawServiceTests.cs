@@ -52,8 +52,9 @@ public sealed class PublicLawServiceTests
         var factory = new TestDbContextFactory(options);
         var cache = new MemoryCache(new MemoryCacheOptions());
         var modules = new PublicModuleService(factory, cache);
-        var service = new PublicLawService(factory, modules, cache);
-        return new Host(service, new LawService(factory, service), cache);
+        var rare = NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh();
+        var service = new PublicLawService(factory, modules, cache, rare);
+        return new Host(service, new LawService(factory, service, rare), cache);
     }
 
     private static async Task<SqliteTestContext> SeededAsync(bool lawOn = true)

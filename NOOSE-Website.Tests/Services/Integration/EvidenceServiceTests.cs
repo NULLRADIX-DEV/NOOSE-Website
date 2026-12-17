@@ -39,7 +39,7 @@ public sealed class EvidenceServiceTests
         caseNumber = caseNo;
         // real suggestion service: category learning is part of what these tests assert
         return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
+            new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Substitute.For<IPersonService>());
     }
 
     /// <summary>Like <see cref="Build(SqliteTestContext)"/> but with a storage stub that accepts uploads, so image paths run through.</summary>
@@ -56,7 +56,7 @@ public sealed class EvidenceServiceTests
         storage.SaveAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult($"bild-{++files}.png"));
 
-        return new EvidenceService(ctx.Factory, caseNo, storage, new ProfileSuggestionService(ctx.Factory),
+        return new EvidenceService(ctx.Factory, caseNo, storage, new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()),
             Substitute.For<IPersonService>());
     }
 
@@ -73,7 +73,7 @@ public sealed class EvidenceServiceTests
         caseNumber = caseNo;
         // real suggestion service: category learning is part of what these tests assert
         return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory), Substitute.For<IPersonService>());
+            new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Substitute.For<IPersonService>());
     }
 
     /// <summary>Writes a ledger row straight to the DB, bypassing the stock guard — the only way to fixture a negative balance.</summary>
@@ -405,7 +405,7 @@ public sealed class EvidenceServiceTests
         people.CreateAsync(Arg.Any<NOOSE_Website.Models.People.PersonInput>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(ci => new Person { Id = "neu-1", Name = ci.Arg<NOOSE_Website.Models.People.PersonInput>().Name });
         return new EvidenceService(ctx.Factory, caseNo, Substitute.For<IEvidenceImageStorageService>(),
-            new ProfileSuggestionService(ctx.Factory), people);
+            new ProfileSuggestionService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), people);
     }
 
     [Fact]

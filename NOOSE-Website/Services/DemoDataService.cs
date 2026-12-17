@@ -122,6 +122,9 @@ public partial class DemoDataService(
         await ApplyRestampsAsync(db, restamps, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         rare.Retire(RareData.Areas.Tags);
+        rare.Retire(RareData.Areas.LawBooks);
+        rare.Retire(RareData.Areas.FinancingCatalog);
+        rare.Retire(RareData.Areas.FoodCatalog);
 
         // owns its own settings rows and cache, so it runs on its own context after the commit
         added += await SeedSituationLevelAsync(actor, cancellationToken);

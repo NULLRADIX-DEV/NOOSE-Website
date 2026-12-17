@@ -44,7 +44,7 @@ public sealed class FilterRecordsToolTests
             Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
             Substitute.For<IDrugRouteService>());
         return NooseiToolHost.Filter(
-            people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>()), settings: settings);
+            people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), settings: settings);
     }
 
     /// <summary>Settings that report a fixed wanted-board threshold, so auf_fahndungsliste has a rule to apply.</summary>

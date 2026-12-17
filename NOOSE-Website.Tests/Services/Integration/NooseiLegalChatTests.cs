@@ -32,8 +32,8 @@ public sealed class NooseiLegalChatTests : IDisposable
     private NooseiToolRegistry Registry() => new(
     [
         new ResolveMentionTool(Substitute.For<IMentionService>()),
-        new LawReadTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>()), Policy()),
-        new LawBooksTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>()), Policy()),
+        new LawReadTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Policy()),
+        new LawBooksTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Policy()),
         new LawSearchTool(Substitute.For<ISearchService>(), Policy()),
     ]);
 
@@ -152,7 +152,7 @@ public sealed class NooseiLegalChatTests : IDisposable
             db.Comments.Add(new Comment { EntityType = "Law", EntityId = "open", Text = "INTERNE NOTIZ" });
             await db.SaveChangesAsync();
         }
-        var tool = new LawReadTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>()), Policy());
+        var tool = new LawReadTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Policy());
 
         var open = await tool.InvokeAsync(Args("""{"id":"open"}"""), Context(Partner()));
         var closed = await tool.InvokeAsync(Args("""{"id":"closed"}"""), Context(Partner()));
@@ -175,7 +175,7 @@ public sealed class NooseiLegalChatTests : IDisposable
             await db.SaveChangesAsync();
         }
         var lsmd = ClaimsPrincipalBuilder.Agent("lsmd").AsPartner(PartnerAgency.LSMD, PartnerRank.Member).Build();
-        var tool = new LawBooksTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>()), Policy());
+        var tool = new LawBooksTool(new LawService(_ctx.Factory, Substitute.For<NOOSE_Website.Services.Public.IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), Policy());
 
         var parlament = await tool.InvokeAsync(Args("{}"), Context(Partner()));
         var other = await tool.InvokeAsync(Args("{}"), Context(lsmd));

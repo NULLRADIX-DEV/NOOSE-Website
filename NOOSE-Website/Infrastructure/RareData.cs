@@ -11,6 +11,9 @@ public sealed class RareData(IMemoryCache cache)
     {
         public const string Tags = "tags";
         public const string CustomFields = "customfields";
+        public const string LawBooks = "lawbooks";
+        public const string FinancingCatalog = "financing";
+        public const string FoodCatalog = "food";
     }
 
     // backstop expiry
@@ -36,10 +39,16 @@ public sealed class RareData(IMemoryCache cache)
     }
 
     /// <summary>The area's value; two simultaneous first reads load once.</summary>
-    public async Task<T> GetAsync<T>(string area, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
+    public Task<T> GetAsync<T>(string area, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
+        => GetCoreAsync($"rare:{area}:{Generation(area)}", area, load, ct);
+
+    /// <summary>One part of the area's value; <see cref="Retire"/> drops every part at once.</summary>
+    public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
+        => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct);
+
+    private async Task<T> GetCoreAsync<T>(string key, string area, Func<CancellationToken, Task<T>> load, CancellationToken ct)
     {
         // generation before load
-        var key = $"rare:{area}:{Generation(area)}";
         if (cache.TryGetValue(key, out T? hit) && hit is not null)
         {
             return hit;
