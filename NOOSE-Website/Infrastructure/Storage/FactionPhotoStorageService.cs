@@ -9,11 +9,13 @@ public class FactionPhotoStorageService : IFactionPhotoStorageService
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
     private readonly IImageVariantService _variants;
+    private readonly IImagePreviewQueue? _previews;
 
-    public FactionPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
+    public FactionPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants, IImagePreviewQueue? previews = null)
     {
         _options = options.Value;
         _variants = variants;
+        _previews = previews;
         _basePath = Path.IsPathRooted(_options.FactionsPath)
             ? _options.FactionsPath
             : Path.Combine(env.ContentRootPath, _options.FactionsPath);
@@ -30,8 +32,12 @@ public class FactionPhotoStorageService : IFactionPhotoStorageService
         var fileName = $"{Guid.NewGuid():N}{ExtensionFor(contentType)}";
         var target = Path.Combine(_basePath, fileName);
 
-        await using var fs = File.Create(target);
-        await content.CopyToAsync(fs, cancellationToken);
+        await using (var fs = File.Create(target))
+        {
+            await content.CopyToAsync(fs, cancellationToken);
+        }
+
+        _previews?.Enqueue(new(ImageKinds.Factions, fileName, contentType, () => OpenRead(fileName)));
         return fileName;
     }
 

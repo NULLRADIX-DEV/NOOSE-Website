@@ -10,11 +10,13 @@ public class PublicLeadershipPhotoStorageService : IPublicLeadershipPhotoStorage
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
     private readonly IImageVariantService _variants;
+    private readonly IImagePreviewQueue? _previews;
 
-    public PublicLeadershipPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
+    public PublicLeadershipPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants, IImagePreviewQueue? previews = null)
     {
         _options = options.Value;
         _variants = variants;
+        _previews = previews;
         _basePath = Path.IsPathRooted(_options.LeadershipPath)
             ? _options.LeadershipPath
             : Path.Combine(env.ContentRootPath, _options.LeadershipPath);
@@ -44,6 +46,8 @@ public class PublicLeadershipPhotoStorageService : IPublicLeadershipPhotoStorage
             catch { /* best effort */ }
             throw;
         }
+
+        _previews?.Enqueue(new(ImageKinds.Leadership, fileName, contentType, () => OpenRead(fileName)));
         return fileName;
     }
 

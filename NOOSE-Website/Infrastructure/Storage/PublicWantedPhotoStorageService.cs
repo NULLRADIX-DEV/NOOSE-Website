@@ -9,11 +9,13 @@ public class PublicWantedPhotoStorageService : IPublicWantedPhotoStorageService
     private readonly FileUploadOptions _options;
     private readonly string _basePath;
     private readonly IImageVariantService _variants;
+    private readonly IImagePreviewQueue? _previews;
 
-    public PublicWantedPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants)
+    public PublicWantedPhotoStorageService(IWebHostEnvironment env, IOptions<FileUploadOptions> options, IImageVariantService variants, IImagePreviewQueue? previews = null)
     {
         _options = options.Value;
         _variants = variants;
+        _previews = previews;
         _basePath = Path.IsPathRooted(_options.WantedPath)
             ? _options.WantedPath
             : Path.Combine(env.ContentRootPath, _options.WantedPath);
@@ -30,8 +32,12 @@ public class PublicWantedPhotoStorageService : IPublicWantedPhotoStorageService
         var fileName = $"{Guid.NewGuid():N}{ExtensionFor(contentType)}";
         var target = Path.Combine(_basePath, fileName);
 
-        await using var fs = File.Create(target);
-        await content.CopyToAsync(fs, cancellationToken);
+        await using (var fs = File.Create(target))
+        {
+            await content.CopyToAsync(fs, cancellationToken);
+        }
+
+        _previews?.Enqueue(new(ImageKinds.Wanted, fileName, contentType, () => OpenRead(fileName)));
         return fileName;
     }
 

@@ -218,6 +218,9 @@ builder.Services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantService(
     ImageVariantService.ResolveBasePath(sp.GetRequiredService<IWebHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FileUploadOptions>>().Value),
     sp.GetRequiredService<ILogger<ImageVariantService>>()));
+builder.Services.AddSingleton<ImagePreviewQueue>();
+builder.Services.AddSingleton<IImagePreviewQueue>(sp => sp.GetRequiredService<ImagePreviewQueue>());
+builder.Services.AddHostedService<ImagePreviewWorker>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<ISourcesStorageService, SourcesStorageService>();
 builder.Services.AddScoped<IFactionPhotoStorageService, FactionPhotoStorageService>();

@@ -20,9 +20,10 @@ public sealed class ImageStoreVariantDeleteTests : IDisposable
     private static IEnumerable<Type> Stores()
         => typeof(FileStorageService).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false }
-                && t.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(IImageVariantService))));
+                && t.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(IImageVariantService))
+                    && c.GetParameters().Any(p => p.ParameterType == typeof(IImagePreviewQueue))));
 
-    private object Build(Type store, IImageVariantService variants)
+    private object Build(Type store, IImageVariantService variants, IImagePreviewQueue? queue = null)
     {
         var env = Substitute.For<IWebHostEnvironment>();
         env.ContentRootPath.Returns(_root);
@@ -34,6 +35,7 @@ public sealed class ImageStoreVariantDeleteTests : IDisposable
             var t when t == typeof(IWebHostEnvironment) => env,
             var t when t == typeof(IOptions<FileUploadOptions>) => options,
             var t when t == typeof(IImageVariantService) => (object)variants,
+            var t when t == typeof(IImagePreviewQueue) => (object?)queue,
             var t => throw new InvalidOperationException($"{store.Name} needs {t.Name}"),
         }).ToArray();
         return ctor.Invoke(args);
@@ -43,6 +45,37 @@ public sealed class ImageStoreVariantDeleteTests : IDisposable
     public void Every_store_with_previews_is_found()
     {
         Assert.Equal(typeof(ImageKinds).GetFields().Length, Stores().Count());
+    }
+
+    [Fact]
+    public void Every_store_takes_the_preview_queue_last()
+    {
+        foreach (var store in Stores())
+        {
+            var last = store.GetConstructors().Single().GetParameters().Last();
+            Assert.Equal(typeof(IImagePreviewQueue), last.ParameterType);
+            Assert.True(last.IsOptional, store.Name);
+        }
+    }
+
+    [Fact]
+    public async Task Save_queues_the_kind_the_delete_uses()
+    {
+        foreach (var store in Stores().Where(t => !t.IsAbstract))
+        {
+            var variants = Substitute.For<IImageVariantService>();
+            var queue = Substitute.For<IImagePreviewQueue>();
+            var instance = Build(store, variants, queue);
+            var png = new byte[] { 1, 2, 3 };
+
+            var name = await (Task<string>)store.GetMethod("SaveAsync")!.Invoke(instance, [new MemoryStream(png), "image/png", CancellationToken.None])!;
+            store.GetMethod("Delete", [typeof(string)])!.Invoke(instance, [name]);
+
+            var queued = (ImagePreviewJob)Assert.Single(queue.ReceivedCalls()).GetArguments()[0]!;
+            var deleted = (string)Assert.Single(variants.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(IImageVariantService.DeleteVariants)).GetArguments()[0]!;
+            Assert.Equal(deleted, queued.Kind);
+            Assert.Equal(name, queued.FileName);
+        }
     }
 
     [Fact]
