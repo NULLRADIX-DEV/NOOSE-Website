@@ -6,7 +6,7 @@ namespace NOOSE_Website.Tests.Navigation;
 /// <summary>The button script reads every button first and writes second, and never asks the computed style.</summary>
 public sealed class OberflaecheScriptScanTests
 {
-    private const string CssMarker = "/* icon-only buttons, label as tooltip; filled, counts, save keep text */";
+    private const string CssMarker = "/* icon-only buttons, label as tooltip; filled, counts, save, lone keep text */";
 
     private static string RepoFile(string callerFile, params string[] parts)
         => Path.GetFullPath(Path.Combine([Path.GetDirectoryName(callerFile)!, "..", "..", "NOOSE-Website", "wwwroot", .. parts]));

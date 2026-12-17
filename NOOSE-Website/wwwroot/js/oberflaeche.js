@@ -19,18 +19,28 @@
         return text.replace(/\s+/g, ' ').trim();
     }
 
+    // no other button in its row
+    function alone(button) {
+        var el = button;
+        while (el.parentElement && el.parentElement !== document.body && el.parentElement.childElementCount === 1) {
+            el = el.parentElement;
+        }
+        var row = el.parentElement;
+        return !!row && row !== document.body && row.querySelectorAll('button, .mud-button-root, [role="button"]').length === 1;
+    }
+
     function read(button) {
         if (!button.isConnected) { return null; }
         var label = button.querySelector(':scope > .mud-button-label');
         var raw = label ? labelText(label) : '';
-        var count = /\d|speicher/i.test(raw);
+        var keep = /\d|speicher/i.test(raw) || alone(button);
         var obvious = OBVIOUS.test(raw);
         // read phase only
         var filled = button.classList.contains('mud-button-filled');
-        var iconOnly = !!label && !count && HAS_SUPPORT && button.matches(ICON_BASE) && (!filled || obvious);
+        var iconOnly = !!label && !keep && HAS_SUPPORT && button.matches(ICON_BASE) && (!filled || obvious);
         return {
             button: button,
-            count: count,
+            keep: keep,
             obvious: obvious,
             text: iconOnly ? raw : '',
             inTooltip: !!button.closest('.mud-tooltip-root')
@@ -40,8 +50,8 @@
     function write(state) {
         if (!state) { return; }
         var button = state.button;
-        // counts, save stay
-        if (state.count) {
+        // counts, save, lone stay
+        if (state.keep) {
             if (!button.hasAttribute('data-noose-text')) { button.setAttribute('data-noose-text', ''); }
         } else if (button.hasAttribute('data-noose-text')) {
             button.removeAttribute('data-noose-text');
@@ -98,7 +108,8 @@
         records.forEach(function (record) {
             // text outside labels
             if (record.type === 'characterData' && !record.target.parentElement?.closest('.mud-button-label')) { return; }
-            collect(record.target, false);
+            // siblings decide lone
+            collect(record.target, record.type === 'childList');
             record.addedNodes.forEach(function (node) { collect(node, true); });
         });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });

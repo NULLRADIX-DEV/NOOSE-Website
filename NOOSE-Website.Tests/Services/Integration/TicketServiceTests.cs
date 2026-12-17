@@ -1766,6 +1766,69 @@ public sealed class TicketServiceTests
         Assert.Contains(id, lists);
     }
 
+    [Fact]
+    public async Task AnAnswerToTheCitizenIsStoredAsSanitizedRichText()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+
+        await host.Service.ReplyToCitizenAsync(id,
+            "<p><strong>Wichtig:</strong> bitte melden.</p><script>alert(1)</script>", Leader());
+
+        var outside = (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages
+            .Single(m => !m.FromCitizen && m.IsHtml);
+        Assert.Equal("<p><strong>Wichtig:</strong> bitte melden.</p>", outside.Text);
+        Assert.False((await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages
+            .Single(m => m.FromCitizen).IsHtml);
+    }
+
+    [Fact]
+    public async Task AnAnswerWithAnInlinePictureOrNoTextIsRefused()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyToCitizenAsync(id,
+            "<p>Siehe Bild <img src=\"data:image/png;base64,AAAA\"></p>", Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.Service.ReplyToCitizenAsync(id, "<p><br></p>", Leader()));
+    }
+
+    [Fact]
+    public async Task EditingAnOldPlainAnswerTurnsItIntoRichTextButANoteStaysPlain()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.ReplyToCitizenAsync(id, "Alt.", Leader());
+        await host.Service.PostInternalNoteAsync(id, "Notiz <b>roh</b>.", Leader());
+        await using (var db = ctx.NewContext())
+        {
+            // pre-rich-text row
+            var old = await db.TicketNachrichten.SingleAsync(m => m.Audience == TicketMessageAudience.Buerger
+                && !m.AuthorIsCitizen);
+            old.IsHtml = false;
+            await db.SaveChangesAsync();
+        }
+        var answer = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader()))
+            .Single(m => !m.FromCitizen);
+        var note = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+
+        await host.Service.EditMessageAsync(answer.Id, "<p>Neu &amp; <em>besser</em>.</p>", Leader());
+        await host.Service.EditMessageAsync(note.Id, "Notiz <b>roh</b>, ergänzt.", Leader());
+
+        var edited = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader()))
+            .Single(m => !m.FromCitizen);
+        Assert.True(edited.IsHtml);
+        Assert.Equal("<p>Neu &amp; <em>besser</em>.</p>", edited.Text);
+        var plainNote = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+        Assert.False(plainNote.IsHtml);
+        Assert.Equal("Notiz <b>roh</b>, ergänzt.", plainNote.Text);
+    }
+
     /// <summary>The text is the one field the change protocol never carries; /nachweis is open to every agent,
     /// while a ticket itself is leadership-only.</summary>
     [Fact]

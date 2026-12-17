@@ -2222,9 +2222,10 @@ export async function initRichText(element, dotnetRef, initialHtml, minHeight, k
         haengeBefehlsMenueAn(element, editor, dotnetRef, bausteine);
         haengeSuchenAn(element);
         haengeVollbildAn(element);
-        haengeEntwurfAn(element, editor, dotnetRef, entwurfSchluessel);
         element.__nooseInhalt = { dotnetRef, tot: false };
     }
+    // compact too
+    haengeEntwurfAn(element, editor, dotnetRef, entwurfSchluessel);
 
     if (kiAktiv) {
         // Quill puts no title on toolbar buttons

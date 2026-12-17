@@ -432,6 +432,23 @@ public sealed class TipServiceTests
     }
 
     [Fact]
+    public async Task A_question_to_the_tipster_is_stored_as_sanitized_rich_text()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await SubmitAsync(host);
+        var id = await TipIdAsync(host, caseNumber);
+
+        await host.Service.AskCitizenAsync(id, "<p>Welches <u>Kennzeichen</u>?</p><iframe src=\"x\"></iframe>", Agent());
+
+        var line = Assert.Single((await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages);
+        Assert.True(line.IsHtml);
+        Assert.Equal("<p>Welches <u>Kennzeichen</u>?</p>", line.Text);
+        var inside = Assert.Single(await host.Service.GetMessagesAsync(id, TipMessageAudience.Buerger, Agent()));
+        Assert.True(inside.IsHtml);
+    }
+
+    [Fact]
     public async Task A_blocked_account_may_not_submit()
     {
         using var ctx = await SeededAsync(profile: p =>

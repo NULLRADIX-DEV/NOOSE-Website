@@ -52,10 +52,19 @@
                             </MudStack>
                             @if (_editingId == message.Id)
                             {
-                                @* plain text on purpose: the citizen thread has no sanitizer, line breaks are the formatting *@
-                                <MudTextField @bind-Value="_editText" Lines="3" Variant="Variant.Outlined"
-                                              MaxLength="@TipRules.MaxMessageLength" AutoFocus="true"
-                                              Label="@(IsInternal ? "Notiz" : "Nachricht an den Hinweisgeber")" />
+                                @if (IsInternal)
+                                {
+                                    <MudTextField @bind-Value="_editText" Lines="3" Variant="Variant.Outlined"
+                                                  MaxLength="@TipRules.MaxMessageLength" AutoFocus="true" Label="Notiz" />
+                                }
+                                else
+                                {
+                                    @* no draft here *@
+                                    <div class="buerger-antwort-editor">
+                                        <RichTextEditor @key="message.Id" Value="@_editText" Compact="true"
+                                                        ValueChanged="@(v => _editText = v)" />
+                                    </div>
+                                }
                                 <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1">
                                     <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
                                                OnClick="CancelEdit">Abbrechen</MudButton>
@@ -65,6 +74,11 @@
                                         Speichern
                                     </MudButton>
                                 </MudStack>
+                            }
+                            else if (message.IsHtml)
+                            {
+                                @* sanitized on save *@
+                                <div class="dokument-html buerger-nachricht-html mud-typography-body2">@((MarkupString)message.Text)</div>
                             }
                             else
                             {
@@ -79,10 +93,21 @@
         @* a closed tip takes no new message, but an old one of your own stays correctable *@
         @if (CanWrite && !Closed)
         {
-            <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
-                <MudTextField @bind-Value="_draft" Label="@(IsInternal ? "Notiz" : "Nachricht an den Hinweisgeber")"
-                              Lines="3" Variant="Variant.Outlined" MaxLength="@TipRules.MaxMessageLength" />
-            </TextDraft>
+            @if (IsInternal)
+            {
+                <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
+                    <MudTextField @bind-Value="_draft" Label="Notiz"
+                                  Lines="3" Variant="Variant.Outlined" MaxLength="@TipRules.MaxMessageLength" />
+                </TextDraft>
+            }
+            else
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary mb-n2">Nachricht an den Hinweisgeber</MudText>
+                <div class="buerger-antwort-editor">
+                    <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey"
+                                    ValueChanged="@(v => _draft = v)" />
+                </div>
+            }
             @if (_suggestCost is { } cost)
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
@@ -156,6 +181,7 @@
     private bool _templatesLoaded;
     private string _draft = string.Empty;
     private TextDraft? _replyDraft;
+    private RichTextEditor? _replyEditor;
 
     // the internal note and the message to the tipster sit side by side: one draft each
     private string ComposerDraftKey => $"hinweis:{TipId}:{(IsInternal ? "notiz" : "nachricht")}";
@@ -203,8 +229,18 @@
         catch { /* ignore */ }
     }
 
-    private void Apply(PublicTemplateRow template)
-        => _draft = PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber));
+    private Task Apply(PublicTemplateRow template)
+        => SetReplyAsync(PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber)));
+
+    // plain-text sources
+    private async Task SetReplyAsync(string plain)
+    {
+        _draft = CitizenMessageFormat.FromPlain(plain);
+        if (_replyEditor is not null)
+        {
+            await _replyEditor.SetHtmlAsync(_draft);
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -233,7 +269,7 @@
         try
         {
             var suggestion = await Assist.SuggestTipReplyAsync(TipId, User);
-            _draft = suggestion.Text;
+            await SetReplyAsync(suggestion.Text);
             _suggestCost = suggestion.QuotaTokens;
             _suggestQuota = suggestion.Quota;
         }
@@ -258,11 +294,17 @@
             }
             else
             {
-                await Tips.AskCitizenAsync(TipId, _draft, User);
+                var html = _replyEditor is not null ? await _replyEditor.GetHtmlAsync() : _draft;
+                await Tips.AskCitizenAsync(TipId, html, User);
             }
             if (_replyDraft is not null)
             {
                 await _replyDraft.MarkSavedAsync();
+            }
+            if (_replyEditor is not null)
+            {
+                await _replyEditor.SetHtmlAsync(string.Empty);
+                await _replyEditor.MarkSavedAsync();
             }
             _draft = string.Empty;
             // the cost line belongs to the draft that just left
@@ -287,7 +329,7 @@
     private void BeginEdit(TipMessageRow message)
     {
         _editingId = message.Id; // one edit at a time
-        _editText = message.Text;
+        _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
     }
 
     private void CancelEdit()

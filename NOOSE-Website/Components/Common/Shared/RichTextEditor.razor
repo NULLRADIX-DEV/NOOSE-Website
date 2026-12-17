@@ -355,7 +355,7 @@ else if (_lastCost is { } cost)
     /// <summary>Agent-bound draft scope; without one the browser keeps nothing.</summary>
     // nobody who cannot save keeps a draft: it would be offered on every visit and never go away
     private string? DraftScope =>
-        !Compact && !string.IsNullOrWhiteSpace(DraftKey) && _user is { } user && user.MayContribute()
+        !string.IsNullOrWhiteSpace(DraftKey) && _user is { } user && user.MayContribute()
             && user.GetAgentId() is { Length: > 0 } me
             ? me + ":" + DraftKey
             : null;

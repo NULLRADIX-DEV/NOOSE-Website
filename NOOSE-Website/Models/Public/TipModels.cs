@@ -46,7 +46,7 @@ public record CitizenTipDetail(
 /// <paramref name="EditedAt"/> is the one thing a rewritten agency line owes the reader — a text they may already
 /// have read can change, and saying so costs no identity.
 /// </remarks>
-public record CitizenTipMessage(DateTime CreatedAt, string Text, bool FromCitizen, DateTime? EditedAt);
+public record CitizenTipMessage(DateTime CreatedAt, string Text, bool FromCitizen, DateTime? EditedAt, bool IsHtml = false);
 
 // ---- inward: the handler's view ----
 
@@ -148,7 +148,8 @@ public record TipMessageRow(
     string? AuthorCodename,
     DateTime CreatedAt,
     DateTime? EditedAt,
-    bool Mine);
+    bool Mine,
+    bool IsHtml = false);
 
 /// <summary>Inbox tab counters.</summary>
 public record TipInboxCounts(int New, int InProgress, int Closed);

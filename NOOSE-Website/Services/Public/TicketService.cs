@@ -435,7 +435,7 @@ public class TicketService(
             .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
             // no author is projected because none exists outside; every agency line is the constant sender
             .Select(m => new CitizenTicketMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt,
-                m.AttachmentFileName != null, m.AttachmentOriginalName))
+                m.AttachmentFileName != null, m.AttachmentOriginalName, m.IsHtml))
             .ToListAsync(cancellationToken);
 
         return new CitizenTicketDetail(row.CaseNumber, row.Subject, row.Status, row.CreatedAt,
@@ -743,7 +743,7 @@ public class TicketService(
             .Select(m => new TicketMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
                 me != null && m.CreatedById != null && m.CreatedById == me,
-                m.AttachmentFileName != null, m.AttachmentOriginalName))
+                m.AttachmentFileName != null, m.AttachmentOriginalName, m.IsHtml))
             .ToListAsync(cancellationToken);
     }
 
@@ -1055,7 +1055,7 @@ public class TicketService(
         TicketAttachmentUpload? attachment = null, CancellationToken cancellationToken = default)
     {
         Permission.RequireTicketHandling(actor);
-        var body = CleanMessage(text);
+        var body = CitizenMessageFormat.CleanHtml(text, TicketRules.MaxMessageLength);
         RequireNoMentions(body);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await GetOrThrowAsync(db, id, cancellationToken);
@@ -1075,6 +1075,7 @@ public class TicketService(
             TicketId = row.Id,
             Audience = TicketMessageAudience.Buerger,
             Text = body,
+            IsHtml = true,
             // no author: the citizen-facing row structurally carries no agent, so the outward view has nothing to hide
             AuthorAgentId = null,
             AttachmentFileName = file.FileName,
@@ -1113,22 +1114,25 @@ public class TicketService(
             throw new UnauthorizedAccessException(
                 "Bürger-Tickets bearbeitet nur ein schreibberechtigter Agent.");
         }
-        var body = CleanMessage(text);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var message = await db.TicketNachrichten
             .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
             ?? throw new InvalidOperationException("Die Nachricht wurde nicht gefunden.");
 
-        if (message.Audience == TicketMessageAudience.Intern)
+        var citizenLine = message.Audience != TicketMessageAudience.Intern;
+        string body;
+        if (!citizenLine)
         {
             if (!await TicketVisibility.MayReadInternalAsync(db, message.TicketId, actor, cancellationToken))
             {
                 throw new UnauthorizedAccessException("Du bist an diesem Ticket nicht beteiligt.");
             }
+            body = CleanMessage(text);
         }
         else
         {
             Permission.RequireTicketHandling(actor);
+            body = CitizenMessageFormat.CleanHtml(text, TicketRules.MaxMessageLength);
             // an edit is the same door as a new line, so it closes on the same rule
             RequireNoMentions(body);
         }
@@ -1144,7 +1148,7 @@ public class TicketService(
         {
             throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
         }
-        if (message.Text == body)
+        if (message.Text == body && message.IsHtml == citizenLine)
         {
             // no audit row and no signal for a save that changes nothing
             return;
@@ -1152,6 +1156,7 @@ public class TicketService(
 
         var row = await GetOrThrowAsync(db, message.TicketId, cancellationToken);
         message.Text = body;
+        message.IsHtml = citizenLine;
         await db.SaveChangesAsync(cancellationToken);
         // text only
         broadcaster.Report(row.Id, row.CaseNumber, message.Audience, listUnchanged: true);

@@ -325,7 +325,7 @@ public class TipService(
             .Where(m => m.HinweisId == row.Id && m.Audience == TipMessageAudience.Buerger)
             .OrderBy(m => m.CreatedAt)
             // no author is projected because none may exist outside; the agency answers as NOOSE
-            .Select(m => new CitizenTipMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt))
+            .Select(m => new CitizenTipMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt, m.IsHtml))
             .ToListAsync(cancellationToken);
 
         return new CitizenTipDetail(row.CaseNumber, row.Status, row.CreatedAt, row.Text, row.WantsAnonymity,
@@ -740,7 +740,7 @@ public class TipService(
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TipMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me))
+                me != null && m.CreatedById != null && m.CreatedById == me, m.IsHtml))
             .ToListAsync(cancellationToken);
     }
 
@@ -821,7 +821,7 @@ public class TipService(
         CancellationToken cancellationToken = default)
     {
         Permission.RequireTipHandling(actor);
-        var body = CleanMessage(text);
+        var body = CitizenMessageFormat.CleanHtml(text, TipRules.MaxMessageLength);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await GetOrThrowAsync(db, id, cancellationToken);
         if (TipRules.IsClosed(row.Status))
@@ -834,6 +834,7 @@ public class TipService(
             HinweisId = row.Id,
             Audience = TipMessageAudience.Buerger,
             Text = body,
+            IsHtml = true,
             // no author: the citizen-facing row structurally carries no agent, so the outward view has nothing to hide
             AuthorAgentId = null,
         });
@@ -858,7 +859,6 @@ public class TipService(
         CancellationToken cancellationToken = default)
     {
         Permission.RequireTipHandling(actor);
-        var body = CleanMessage(text);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var message = await db.HinweisNachrichten
             .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
@@ -874,7 +874,11 @@ public class TipService(
         {
             throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
         }
-        if (message.Text == body)
+        var citizenLine = message.Audience == TipMessageAudience.Buerger;
+        var body = citizenLine
+            ? CitizenMessageFormat.CleanHtml(text, TipRules.MaxMessageLength)
+            : CleanMessage(text);
+        if (message.Text == body && message.IsHtml == citizenLine)
         {
             // no audit row and no signal for a save that changes nothing
             return;
@@ -882,6 +886,7 @@ public class TipService(
 
         var row = await GetOrThrowAsync(db, message.HinweisId, cancellationToken);
         message.Text = body;
+        message.IsHtml = citizenLine;
         await db.SaveChangesAsync(cancellationToken);
         // text only
         Report(row, message.Audience, listUnchanged: true);

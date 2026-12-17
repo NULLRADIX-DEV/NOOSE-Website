@@ -1023,6 +1023,10 @@ public static class ChangelogContent
             Besser("3.1.85-speichern-mit-text", "Speichern und Hauptaktionen wie Neue Person stehen wieder mit Symbol "
                 + "und Beschriftung da. Bearbeiten, Löschen, Abbrechen und andere eindeutige Knöpfe zeigen nur das Symbol.",
                 "Bedienung"),
+            Besser("3.1.86-allein-mit-text", "Knöpfe, die allein in ihrer Zeile stehen, wie Zur Kenntnis bei den "
+                + "Abmeldungen, zeigen wieder Symbol und Beschriftung.", "Bedienung"),
+            Besser("3.1.87-buergerantwort-formatiert", "Antworten an Bürger und Hinweisgeber schreibst du in einem "
+                + "größeren Feld und kannst sie formatieren, etwa fett, mit Listen oder Links.", "Tickets"),
         ]),
         new("3.2.00", new DateTime(2026, 12, 15), "Schneller und flüssiger",
         [

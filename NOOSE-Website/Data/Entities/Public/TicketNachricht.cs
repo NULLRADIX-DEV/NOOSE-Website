@@ -29,6 +29,10 @@ public class TicketNachricht : IAuditable, ISoftDelete
     [Column("VonBuerger")]
     public bool AuthorIsCitizen { get; set; }
 
+    /// <summary>True for sanitized rich text from the desk; plain text otherwise.</summary>
+    [Column("IstHtml")]
+    public bool IsHtml { get; set; }
+
     /// <summary>Internal thread only; a citizen-facing row leaves this null.</summary>
     [Column("AutorAgentId")]
     public string? AuthorAgentId { get; set; }
