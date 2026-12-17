@@ -55,81 +55,39 @@ else
         <TaskforceCard Taskforce="_taskforce" Lead="_lead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/taskforces/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/taskforces/{Id}/druck")" Target="_blank" />
                 @if (!_isPartner)
                 {
                     <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-                    <JobCreateButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
                 </AuthorizeView>
                 <AuthorizeView Policy="@Policies.Leadership">
-                    <MudMenu Label="Genehmigung" StartIcon="@Icons.Material.Filled.Gavel" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                             Variant="Variant.Outlined" Color="Color.Secondary">
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                        <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                    </MudMenu>
+                    <ActionDrop Icon="@Icons.Material.Filled.Gavel" Label="Genehmigung" Color="Color.Secondary">
+                        <Menu>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
+                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
+                        </Menu>
+                    </ActionDrop>
                 </AuthorizeView>
-            </div>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
                     @if (!_taskforce.IsArchived)
                     {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
                     }
                 </AuthorizeView>
                 <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
                 </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/taskforces/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                @if (!_isPartner)
-                {
-                    @if (_header is not null)
-                    {
-                        <FollowButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-                    }
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabeMenu">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="genehmigungMenu">
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel" Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegenMenu">
-                    @if (!_taskforce.IsArchived)
-                    {
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschenMenu">
-                    @* single divider *@
-                    @if (_taskforce.IsArchived || !_user.MayWrite())
-                    {
-                        <MudDivider Class="my-1" />
-                    }
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
+            </ActionDrops>
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+            </AuthorizeView>
             </Actions>
         </TaskforceCard>
 

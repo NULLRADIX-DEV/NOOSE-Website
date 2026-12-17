@@ -13,20 +13,13 @@
 
 <PageHeader Icon="@Icons.Material.Filled.Groups" Title="Fraktionen"
             Subtitle="Organisationen (Gangs, Konzerne, …) mit Mitgliedern, Beständen, Rängen und Konflikten.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ListExportButton AsDrop="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=fraktionen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=fraktionen" />
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/fraktionen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="FactionListRow" RecordType="@nameof(Faction)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=fraktionen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
+    </Drops>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <MudButton Href="/fraktionen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Fraktion</MudButton>

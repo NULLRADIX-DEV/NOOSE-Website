@@ -280,6 +280,109 @@ public sealed class FluidTests(E2EFixture fixture)
         }
     }
 
+    private const string DropTrigger = ".mud-main-content .noose-tropfen-knopf";
+    private const string DropList = ".mud-main-content .noose-tropfen-liste";
+    private const string FocusInDrops = "() => !!(document.activeElement && document.activeElement.closest('.noose-tropfen-liste'))";
+    private static readonly LocatorAssertionsToHaveAttributeOptions Soon = new() { Timeout = 5_000 };
+
+    [E2EFact]
+    public async Task Drops_open_on_hover_and_keyboard()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            var trigger = page.Locator(DropTrigger).First;
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-haspopup", "true");
+
+            await trigger.HoverAsync();
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
+            var csv = page.Locator(".mud-main-content .noose-tropfen-eintrag:has(button[aria-label='CSV herunterladen'])");
+            await Assertions.Expect(csv).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("noose-tropfen-da"), new LocatorAssertionsToHaveClassOptions { Timeout = 5_000 });
+            // Director sees leadership
+            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste button[aria-label='Zusammenführen']")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
+
+            await page.Mouse.MoveAsync(640, 780);
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false", Soon);
+
+            await trigger.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
+            await page.Keyboard.PressAsync("ArrowLeft");
+            Assert.True(await page.EvaluateAsync<bool>(FocusInDrops), "Pfeiltaste führt nicht in die Tropfen");
+
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false", Soon);
+            await Assertions.Expect(trigger).ToBeFocusedAsync();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Hidden_drops_are_not_tabbable()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            var trigger = page.Locator(DropTrigger).First;
+            var list = page.Locator(DropList).First;
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false");
+            await Assertions.Expect(list).ToHaveAttributeAsync("inert", "");
+            await Assertions.Expect(list).ToHaveAttributeAsync("aria-hidden", "true");
+            var reachable = await page.EvaluateAsync<int>(
+                "() => [...document.querySelectorAll('.mud-main-content .noose-tropfen-liste :is(button, a[href])')].filter(e => e.tabIndex !== -1).length");
+            Assert.Equal(0, reachable);
+
+            await trigger.FocusAsync();
+            await page.Keyboard.PressAsync("Tab");
+            Assert.False(await page.EvaluateAsync<bool>(FocusInDrops), "Tab landet in geschlossenen Tropfen");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Phone_drops_stay_on_screen()
+    {
+        var page = await fixture.NewPhonePageAsync(375, 812);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/personen");
+            Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
+            await RecordLinks.OpenAsync(page, record!);
+
+            var trigger = page.Locator(DropTrigger).First;
+            await trigger.TapAsync();
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
+            var entries = page.Locator(".mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag");
+            Assert.True(await entries.CountAsync() > 2, "Aktenkopf ohne Tropfen");
+            // spring settled
+            await page.WaitForFunctionAsync(
+                "() => !document.querySelector('.noose-tropfen-fliesst')", null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+
+            var outside = await page.EvaluateAsync<string[]>("""
+                () => [...document.querySelectorAll('.mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag')]
+                  .filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; })
+                  .map(e => (e.querySelector('[aria-label]') || e).getAttribute('aria-label'))
+                """);
+            Assert.True(outside.Length == 0, $"Tropfen außerhalb des Bildschirms: {string.Join(", ", outside)}");
+            var overflow = await OverflowProbe.MeasureAsync(page);
+            Assert.True(overflow.Fits, $"seitliches Scrollen: {string.Join("; ", overflow.Offenders)}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task Print_page_has_no_transition()
     {

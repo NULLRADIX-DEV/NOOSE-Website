@@ -12,20 +12,13 @@
 
 <PageHeader Icon="@Icons.Material.Filled.FolderSpecial" Title="Vorgänge"
             Subtitle="Sammelakte: bündelt Personen, Operationen, Observationen und Doks zu einem Vorgang mit eigenem Status.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/vorgaenge" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/vorgaenge" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ListExportButton AsDrop="true" T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=vorgaenge" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=vorgaenge" />
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/vorgaenge" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="CaseListRow" RecordType="@nameof(Case)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=vorgaenge">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
+    </Drops>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <MudButton Href="/vorgaenge/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neuer Vorgang</MudButton>

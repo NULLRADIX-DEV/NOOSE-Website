@@ -23,8 +23,7 @@ else if (_view is null)
 else
 {
     var p = _view.Presentation;
-    @* presenting (or watching) is what this page is for and stays inline; edit, print and delete go into the ⋮ menu
-       below 960px. MoreActionsLast keeps the desktop order. *@
+    @* presenting stays inline *@
     <PageHeader Icon="@Icons.Material.Filled.CoPresent" Title="@p.Title" Subtitle="@p.Description"
                 BackHref="/praesentationen" BackText="Zur Übersicht" MoreActionsLast="true">
         <Actions>
@@ -41,34 +40,17 @@ else
                            StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(_view.Slides.Count == 0)">Vorführen</MudButton>
             }
         </Actions>
-        <MoreActions>
+        <Drops>
             @if (_view.MayManage)
             {
-                <MudButton Href="@($"/praesentationen/{Id}/bearbeiten")" Variant="Variant.Outlined" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
+                <ActionDrop Icon="@Icons.Material.Filled.Edit" Label="Bearbeiten" Href="@($"/praesentationen/{Id}/bearbeiten")" />
             }
-            <MudTooltip Text="Drucken">
-                <MudIconButton Href="@($"/praesentationen/{Id}/druck")" Icon="@Icons.Material.Filled.Print" />
-            </MudTooltip>
+            <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" Href="@($"/praesentationen/{Id}/druck")" />
             @if (_view.MayManage)
             {
-                <MudTooltip Text="Löschen">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="DeleteAsync" />
-                </MudTooltip>
+                <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
             }
-        </MoreActions>
-        <MoreActionsMenu>
-            @if (_view.MayManage)
-            {
-                <MudMenuItem Icon="@Icons.Material.Filled.Edit" Href="@($"/praesentationen/{Id}/bearbeiten")">Bearbeiten</MudMenuItem>
-            }
-            <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/praesentationen/{Id}/druck")">Drucken</MudMenuItem>
-            @if (_view.MayManage)
-            {
-                <MudDivider />
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            }
-        </MoreActionsMenu>
+        </Drops>
     </PageHeader>
 
     <MudStack Row="true" Spacing="2" Class="mb-3 flex-wrap" AlignItems="AlignItems.Center">

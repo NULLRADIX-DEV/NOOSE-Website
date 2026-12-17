@@ -104,10 +104,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     {
         ["/einstellungen"] = "section rail redesigned, the page scrolls as a whole",
         ["/kasse"] = "section rail redesigned, the page scrolls as a whole",
-        ["/personen/{id}"] = "section rail and record card redesigned",
+        ["/personen/{id}"] = "section rail and record card redesigned; secondary actions in a drop menu",
         ["/dashboard"] = "card grid and onboarding progress redesigned",
-        ["/personen"] = "icon-only buttons with tooltips",
-        ["/fraktionen"] = "icon-only buttons with tooltips",
+        ["/personen"] = "icon-only buttons with tooltips; secondary actions in a drop menu",
+        ["/fraktionen"] = "icon-only buttons with tooltips; secondary actions in a drop menu",
         ["/aufgaben"] = "icon-only buttons with tooltips",
         ["/"] = "grouped public tab bar",
         ["/gesucht"] = "grouped public tab bar",

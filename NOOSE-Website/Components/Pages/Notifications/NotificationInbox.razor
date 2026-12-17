@@ -13,19 +13,11 @@
 
 <PageHeader Icon="@Icons.Material.Filled.Notifications" Title="Benachrichtigungen"
             Subtitle="Alles, was dich persönlich erreicht hat – auch das, was aus der Glocke schon herausgefallen ist.">
-    @* all three are secondary: from 960px up the row stays exactly as it was, below 960px they sit in the ⋮ menu *@
-    <MoreActions>
-        <SavedViewButton BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.DoneAll"
-                   Disabled="@(_unread == 0)" OnClick="AllReadAsync">Alle als gelesen</MudButton>
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Tune"
-                   Href="/profil#benachrichtigungen">Einstellen</MudButton>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <MudMenuItem Icon="@Icons.Material.Filled.DoneAll" Disabled="@(_unread == 0)" OnClick="AllReadAsync">Alle als gelesen</MudMenuItem>
-        <MudMenuItem Icon="@Icons.Material.Filled.Tune" Href="/profil#benachrichtigungen">Einstellen</MudMenuItem>
-    </MoreActionsMenu>
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/benachrichtigungen" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ActionDrop Icon="@Icons.Material.Filled.DoneAll" Label="Alle als gelesen" Disabled="@(_unread == 0)" OnClick="AllReadAsync" />
+        <ActionDrop Icon="@Icons.Material.Filled.Tune" Label="Einstellen" Href="/profil#benachrichtigungen" />
+    </Drops>
 </PageHeader>
 
 <MudPaper Outlined="true" Class="pa-3 mb-3">

@@ -22,7 +22,7 @@ else if (_request is null)
 }
 else
 {
-    @* the decision that moves the request on stays inline; whatever a status allows besides goes into the ⋮ menu below 960px *@
+    @* the decision stays inline *@
     <PageHeader Icon="@Icons.Material.Filled.Restaurant"
                 Title="@_request.CaseNumber"
                 Subtitle="@($"{_agentCodename} · {FoodRequestStatusDisplay.Name(_request.Status)}")"
@@ -46,47 +46,24 @@ else
                            OnClick="CancelIssueAsync">Ausgabe stornieren</MudButton>
             }
         </Actions>
-        <MoreActions>
+        <Drops>
             @if (_mayDecide && _request.Status == FoodRequestStatus.Requested)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Close"
-                           OnClick="RejectAsync">Ablehnen</MudButton>
+                <ActionDrop Icon="@Icons.Material.Filled.Close" Label="Ablehnen" OnClick="RejectAsync" Color="Color.Error" />
             }
             @if (_mayDecide && _request.Status == FoodRequestStatus.Approved)
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Undo"
-                           OnClick="RevokeAsync">Genehmigung zurücknehmen</MudButton>
+                <ActionDrop Icon="@Icons.Material.Filled.Undo" Label="Genehmigung zurücknehmen" OnClick="RevokeAsync" />
             }
             @if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Undo"
-                           OnClick="WithdrawAsync">Zurückziehen</MudButton>
+                <ActionDrop Icon="@Icons.Material.Filled.Undo" Label="Zurückziehen" OnClick="WithdrawAsync" />
             }
             @if (_mayDelete)
             {
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
-                               OnClick="DeleteAsync" aria-label="Anforderung löschen" />
+                <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Anforderung löschen" OnClick="DeleteAsync" Color="Color.Error" />
             }
-        </MoreActions>
-        <MoreActionsMenu>
-            @if (_mayDecide && _request.Status == FoodRequestStatus.Requested)
-            {
-                <MudMenuItem Icon="@Icons.Material.Filled.Close" IconColor="Color.Error" OnClick="RejectAsync">Ablehnen</MudMenuItem>
-            }
-            @if (_mayDecide && _request.Status == FoodRequestStatus.Approved)
-            {
-                <MudMenuItem Icon="@Icons.Material.Filled.Undo" OnClick="RevokeAsync">Genehmigung zurücknehmen</MudMenuItem>
-            }
-            @if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)
-            {
-                <MudMenuItem Icon="@Icons.Material.Filled.Undo" OnClick="WithdrawAsync">Zurückziehen</MudMenuItem>
-            }
-            @if (_mayDelete)
-            {
-                <MudDivider />
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Anforderung löschen</MudMenuItem>
-            }
-        </MoreActionsMenu>
+        </Drops>
     </PageHeader>
 
     <RecordSectionRail>

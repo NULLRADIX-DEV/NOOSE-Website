@@ -12,20 +12,13 @@
 
 <PageHeader Icon="@Icons.Material.Filled.Radar" Title="Operationen"
             Subtitle="Einsätze und Einsatzberichte mit Zeitraum, Ablauf, Ergebnis, beteiligten Agents und Einstufung.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ListExportButton AsDrop="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=operationen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=operationen" />
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/operationen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="OperationListRow" RecordType="@nameof(Operation)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=operationen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
+    </Drops>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <MudButton Href="/operationen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Operation</MudButton>

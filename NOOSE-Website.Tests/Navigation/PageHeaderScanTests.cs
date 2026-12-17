@@ -199,6 +199,445 @@ public sealed class PageHeaderScanTests
         Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
     }
 
+    /// <summary>Checks each moved action had before, outermost first.</summary>
+    private static readonly Dictionary<string, string[]> FormerGuards = new(StringComparer.Ordinal)
+    {
+        ["Components/Pages/Administration/DisciplinaryDetail.razor"] =
+        [
+            "Delete | if (_view.MayHandle)",
+            "PlayArrow | if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
+            "Print | if (DisciplinaryRules.IsClosed(row.Status))",
+        ],
+        ["Components/Pages/Cases/CaseDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_case.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Cases/CasesList.razor"] =
+        [
+            "Delete | Policy @Policies.Leadership",
+            "ListExportButton | ",
+            "SavedViewButton | ",
+        ],
+        ["Components/Pages/Documents/DocumentView.razor"] =
+        [
+            "Delete | if (_mayDelete)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Print | ",
+            "PushPin | if (_isLeadership)",
+        ],
+        ["Components/Pages/DrugRoutes/DrugRouteDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_route.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.LeadershipWrite",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Factions/FactionDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_faction.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Factions/FactionsList.razor"] =
+        [
+            "Delete | Policy @Policies.Leadership",
+            "ListExportButton | ",
+            "SavedViewButton | ",
+        ],
+        ["Components/Pages/Financing/FinancingRequestDetail.razor"] =
+        [
+            "Close | if (_mayDecide && _request.Status == FinancingStatus.Requested)",
+            "Delete | if (_mayDelete)",
+            "Undo | if (_mayActAsOwner && _request.Status == FinancingStatus.Requested)",
+            "Undo | if (_mayDecide && _request.Status == FinancingStatus.Approved)",
+        ],
+        ["Components/Pages/Food/FoodRequestDetail.razor"] =
+        [
+            "Close | if (_mayDecide && _request.Status == FoodRequestStatus.Requested)",
+            "Delete | if (_mayDelete)",
+            "Undo | if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)",
+            "Undo | if (_mayDecide && _request.Status == FoodRequestStatus.Approved)",
+        ],
+        ["Components/Pages/Graph/RelationGraph.razor"] =
+        [
+            "CenterFocusStrong | ",
+            "Download | ",
+            "Fullscreen | ",
+            "MyLocation | if (_focus is not null)",
+            "PanTool | ",
+            "Refresh | ",
+        ],
+        ["Components/Pages/Groups/GroupDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_group.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Notifications/NotificationInbox.razor"] =
+        [
+            "DoneAll | ",
+            "SavedViewButton | ",
+            "Tune | ",
+        ],
+        ["Components/Pages/Operations/OperationDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_operation.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Operations/OperationsList.razor"] =
+        [
+            "Delete | Policy @Policies.Leadership",
+            "ListExportButton | ",
+            "SavedViewButton | ",
+        ],
+        ["Components/Pages/Parties/PartyDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_party.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/People/PeopleList.razor"] =
+        [
+            "CallMerge | Policy @Policies.Leadership",
+            "Delete | Policy @Policies.Leadership",
+            "ListExportButton | ",
+            "SavedViewButton | ",
+        ],
+        ["Components/Pages/People/PersonDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_person.IsArchived)",
+            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+            "Delete | Policy @Policies.Leadership",
+            "DossierExportButton | ",
+            "FollowButton | if (!_isPartner)",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | ",
+        ],
+        ["Components/Pages/Personnel/PersonnelFileDetail.razor"] =
+        [
+            "Badge | if (MayServiceId)",
+            "FollowButton | if (_mayPersonnelRead)",
+            "HideImage | if (MayAvatarRemove)",
+            "JobCreateButton | if (_mayPersonnelRead)",
+            "MoveDown | if (_mayPersonnelRead) > if (_mayHandOver)",
+            "PersonOutline | if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate) > if (_mayEndPartnerAccess)",
+            "PersonRemove | if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate)",
+            "Print | if (_mayPersonnelRead)",
+            "RestoreFromTrash | if (_mayPersonnelRead) > if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)",
+        ],
+        ["Components/Pages/Presentations/PresentationDetail.razor"] =
+        [
+            "Delete | if (_view.MayManage)",
+            "Edit | if (_view.MayManage)",
+            "Print | ",
+        ],
+        ["Components/Pages/Taskforces/TaskforceDetail.razor"] =
+        [
+            "Archive | Policy @Policies.WriteAccess > if (!_taskforce.IsArchived)",
+            "Delete | Policy @Policies.Leadership",
+            "FollowButton | if (!_isPartner)",
+            "Gavel | Policy @Policies.Leadership",
+            "JobCreateButton | if (!_isPartner)",
+            "PartnerShareButton | Policy @Policies.WriteAccess",
+            "Print | ",
+        ],
+        ["Components/Pages/Tickets/TicketsDetail.razor"] =
+        [
+            "Category | if (_canWrite)",
+            "Delete | if (_canWrite)",
+            "Flag | if (_canWrite)",
+            "FolderSpecial | if (_canWrite)",
+            "LowPriority | if (_canWrite)",
+            "PersonSearch | if (_canWrite)",
+        ],
+    };
+
+    private static readonly Regex Tag = new(@"<(?<name>[A-Za-z][\w.]*)\b(?<attrs>(?:""[^""]*""|[^>""])*)>", RegexOptions.Compiled);
+    private static readonly Regex Code = new(@"@?\belse\s+if\s*\(|@?\bif\s*\(|@?\belse\b|[{}]", RegexOptions.Compiled);
+
+    /// <summary>Wide secondary actions of a head before the move: MoreActions and the narrow-hidden blocks.</summary>
+    private static IEnumerable<string> WideRegions(string razor)
+    {
+        foreach (var header in Headers(razor))
+        {
+            if (Section(header, "MoreActions") is { } more)
+            {
+                yield return more;
+            }
+        }
+        var at = 0;
+        const string open = "<div class=\"d-contents noose-schmal-aus\">";
+        while ((at = razor.IndexOf(open, at, StringComparison.Ordinal)) >= 0)
+        {
+            var depth = 0;
+            var i = at;
+            foreach (Match m in Regex.Matches(razor[at..], @"<div\b|</div>"))
+            {
+                depth += m.Value == "</div>" ? -1 : 1;
+                if (depth == 0)
+                {
+                    i = at + m.Index;
+                    break;
+                }
+            }
+            yield return razor[(at + open.Length)..i];
+            at = i;
+        }
+    }
+
+    /// <summary>Drop regions of a head after the move.</summary>
+    private static IEnumerable<string> DropRegions(string razor)
+    {
+        foreach (var name in new[] { "Drops", "ActionDrops" })
+        {
+            var at = 0;
+            while ((at = razor.IndexOf($"<{name}>", at, StringComparison.Ordinal)) >= 0)
+            {
+                var end = razor.IndexOf($"</{name}>", at, StringComparison.Ordinal);
+                Assert.True(end > at, $"<{name}> ohne Ende");
+                yield return razor[(at + name.Length + 2)..end];
+                at = end;
+            }
+        }
+    }
+
+    private static string? ShortIcon(string attrs, string attribute)
+    {
+        var value = Regex.Match(attrs, $@"\b{attribute}=""(?<v>@\((?:[^()]|\([^()]*\))*\)|[^""]*)""");
+        if (!value.Success)
+        {
+            return null;
+        }
+        // ternary: first icon
+        var icon = Regex.Match(value.Groups["v"].Value, @"Icons\.Material\.\w+\.(?<icon>\w+)");
+        return icon.Success ? icon.Groups["icon"].Value : value.Groups["v"].Value;
+    }
+
+    /// <summary>The key of an action tag, or null when the tag is no action.</summary>
+    private static string? ActionKey(string name, string attrs, bool drops)
+    {
+        if (name == "MudSkeleton" || (drops && name == "ActionDrop" && attrs.Contains("Disabled=\"true\"", StringComparison.Ordinal)
+            && attrs.Contains("Icons.Material.Filled.Send", StringComparison.Ordinal)))
+        {
+            return "Platzhalter";
+        }
+        if (MenuCapableButtons.Contains(name))
+        {
+            var asDrop = attrs.Contains("AsDrop=\"true\"", StringComparison.Ordinal);
+            return drops == asDrop ? name : null;
+        }
+        if (drops)
+        {
+            return name == "ActionDrop" ? ShortIcon(attrs, "Icon") : null;
+        }
+        return name is "MudButton" ? ShortIcon(attrs, "StartIcon") : name is "MudIconButton" or "MudMenu" ? ShortIcon(attrs, "Icon") ?? ShortIcon(attrs, "StartIcon") : null;
+    }
+
+    private static string Condition(string text, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < text.Length; i++)
+        {
+            depth += text[i] == '(' ? 1 : text[i] == ')' ? -1 : 0;
+            if (depth == 0)
+            {
+                return Regex.Replace(text[(open + 1)..i], @"\s+", " ").Trim();
+            }
+        }
+        return text[(open + 1)..];
+    }
+
+    /// <summary>Every action in a region with the checks around it.</summary>
+    private static List<string> Guarded(string region, bool drops)
+    {
+        region = Regex.Replace(region, @"@\*.*?\*@", m => new string(' ', m.Length), RegexOptions.Singleline);
+        var masked = region.ToCharArray();
+        var events = new List<(int At, string Kind, string Value)>();
+        foreach (Match tag in Tag.Matches(region))
+        {
+            for (var i = tag.Index; i < tag.Index + tag.Length; i++)
+            {
+                masked[i] = ' ';
+            }
+            var name = tag.Groups["name"].Value;
+            var attrs = tag.Groups["attrs"].Value;
+            if (name == "AuthorizeView")
+            {
+                var policy = Policy.Match(tag.Value);
+                events.Add((tag.Index, "auth", policy.Success ? policy.Groups[2].Value : "AuthorizeView"));
+            }
+            else if (ActionKey(name, attrs, drops) is { } key)
+            {
+                events.Add((tag.Index, "action", key));
+            }
+        }
+        foreach (Match close in Regex.Matches(region, @"</AuthorizeView>"))
+        {
+            events.Add((close.Index, "unauth", ""));
+        }
+        var code = new string(masked);
+        foreach (Match m in Code.Matches(code))
+        {
+            var word = m.Value.TrimStart('@');
+            if (word.StartsWith("if", StringComparison.Ordinal) || word.StartsWith("else if", StringComparison.Ordinal)
+                || Regex.IsMatch(word, @"^else\s+if"))
+            {
+                var cond = Condition(code, m.Index + m.Length - 1);
+                events.Add((m.Index, word.StartsWith("if", StringComparison.Ordinal) ? "if" : "elseif", cond));
+            }
+            else
+            {
+                events.Add((m.Index, word, ""));
+            }
+        }
+
+        var result = new List<string>();
+        var stack = new List<string>();
+        string? pending = null;
+        var lastClosed = "";
+        foreach (var (_, kind, value) in events.OrderBy(e => e.At))
+        {
+            switch (kind)
+            {
+                case "auth":
+                    stack.Add("Policy " + value);
+                    break;
+                case "unauth":
+                    stack.RemoveAt(stack.FindLastIndex(s => s.StartsWith("Policy ", StringComparison.Ordinal)));
+                    break;
+                case "if":
+                    pending = $"if ({value})";
+                    break;
+                case "elseif":
+                    pending = $"else von {lastClosed}, if ({value})";
+                    break;
+                case "else":
+                    pending = $"else von {lastClosed}";
+                    break;
+                case "{":
+                    stack.Add(pending ?? "{");
+                    pending = null;
+                    break;
+                case "}":
+                    lastClosed = stack[^1];
+                    stack.RemoveAt(stack.Count - 1);
+                    break;
+                case "action":
+                    result.Add($"{value} | {string.Join(" > ", stack.Where(s => s != "{"))}");
+                    break;
+            }
+        }
+        result.Sort(StringComparer.Ordinal);
+        return result;
+    }
+
+    [Fact]
+    public void Drops_keep_their_AuthorizeView()
+    {
+        var offenders = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (path, text) in RazorFiles())
+        {
+            var regions = DropRegions(text).ToList();
+            if (regions.Count == 0 || path == "Components/Common/Shared/PageHeader.razor")
+            {
+                continue;
+            }
+            seen.Add(path);
+            if (!FormerGuards.TryGetValue(path, out var former))
+            {
+                offenders.Add($"{path}: Tropfen ohne Eintrag in {nameof(FormerGuards)}");
+                continue;
+            }
+            var now = regions.SelectMany(r => Guarded(r, drops: true)).Order(StringComparer.Ordinal).ToArray();
+            if (!now.SequenceEqual(former.Order(StringComparer.Ordinal)))
+            {
+                offenders.Add($"{path}:{Environment.NewLine}  jetzt: {string.Join(Environment.NewLine + "         ", now)}{Environment.NewLine}  vorher: {string.Join(Environment.NewLine + "         ", former)}");
+            }
+            if (text.Contains("<HeaderMenu", StringComparison.Ordinal) || text.Contains("<MoreActions", StringComparison.Ordinal))
+            {
+                offenders.Add($"{path}: Tropfen und ⋮-Menü zugleich");
+            }
+        }
+        offenders.AddRange(FormerGuards.Keys.Where(k => !seen.Contains(k)).Select(k => $"{k}: in {nameof(FormerGuards)}, aber ohne Tropfen"));
+
+        Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void Guard_reader_sees_every_check()
+    {
+        const string wide = """
+            <MudIconButton Icon="@Icons.Material.Filled.Print" Href="/x" OnClick="@(() => { Go(); })" />
+            @if (!_isPartner)
+            {
+                <FollowButton EntityType="x" />
+                @if (_header is not null)
+                {
+                    <ChannelShareButton EntityType="x" />
+                }
+                else if (_hasChannels)
+                {
+                    <MudSkeleton Width="48px" />
+                }
+            }
+            <AuthorizeView Policy="@Policies.Leadership">
+                @* a { brace *@
+                <MudButton StartIcon="@Icons.Material.Filled.Delete">Löschen</MudButton>
+            </AuthorizeView>
+            """;
+
+        Assert.Equal(
+            [
+                "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
+                "Delete | Policy @Policies.Leadership",
+                "FollowButton | if (!_isPartner)",
+                "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+                "Print | ",
+            ],
+            Guarded(wide, drops: false));
+    }
+
     [Fact]
     public void No_hand_built_page_titles()
     {

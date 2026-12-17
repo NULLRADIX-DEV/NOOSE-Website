@@ -48,42 +48,28 @@ else
                 <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
                            Href="@($"/personal/{row.AgentId}")">Zur Personalakte</MudButton>
             }
-            @if (DisciplinaryRules.IsClosed(row.Status))
-            {
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" Target="_blank" Class="noose-schmal-aus"
-                           Href="@($"/administration/disziplinar/{row.Id}/druck")">Drucken</MudButton>
-            }
+            <ActionDrops>
+                @if (DisciplinaryRules.IsClosed(row.Status))
+                {
+                    <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" Target="_blank"
+                                Href="@($"/administration/disziplinar/{row.Id}/druck")" />
+                }
+                @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
+                {
+                    <ActionDrop Icon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                                Label="@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")"
+                                OnClick="ToggleSuspendAsync" Disabled="_reloads" />
+                }
+                @if (_view.MayHandle)
+                {
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" Color="Color.Error"
+                                OnClick="DeleteAsync" Disabled="_reloads" />
+                }
+            </ActionDrops>
             @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
             {
-                <MudButton Variant="Variant.Outlined" Class="noose-schmal-aus"
-                           StartIcon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                           OnClick="ToggleSuspendAsync" Disabled="_reloads">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TaskAlt"
                            OnClick="@(() => _closing = !_closing)" Disabled="_reloads">Abschließen</MudButton>
-            }
-            @if (_view.MayHandle)
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" Class="noose-schmal-aus"
-                           OnClick="DeleteAsync" Disabled="_reloads">Löschen</MudButton>
-            }
-            @if (DisciplinaryRules.IsClosed(row.Status) || _view.MayHandle)
-            {
-                <HeaderMenu>
-                    @if (DisciplinaryRules.IsClosed(row.Status))
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/administration/disziplinar/{row.Id}/druck")" Target="_blank">Drucken</MudMenuItem>
-                    }
-                    @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
-                    {
-                        <MudMenuItem Icon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                                     OnClick="ToggleSuspendAsync" Disabled="_reloads">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</MudMenuItem>
-                    }
-                    @if (_view.MayHandle)
-                    {
-                        <MudDivider />
-                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync" Disabled="_reloads">Löschen</MudMenuItem>
-                    }
-                </HeaderMenu>
             }
         </Actions>
         <Facts>

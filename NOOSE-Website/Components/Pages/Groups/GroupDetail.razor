@@ -60,78 +60,40 @@ else
             {
                 <CompromisedBadge EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
             }
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                   Href="@($"/personengruppen/{Id}/druck")" Target="_blank"
-                                   aria-label="Druckansicht öffnen" />
-                </MudTooltip>
-                <DossierExportButton EntityType="@nameof(PersonGroup)" EntityId="@Id" />
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/personengruppen/{Id}/druck")" Target="_blank" />
+                <DossierExportButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@Id" />
                 @if (!_isPartner)
                 {
                     <FollowButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-                    <JobCreateButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
+                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
                     @if (_header is not null)
                     {
                         <ChannelShareButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_group)" Preloaded="_header" />
+                                            Restricted="@ChannelShareRules.IsRestricted(_group)" Preloaded="_header" AsDrop="true" />
                     }
                     else if (_hasChannels)
                     {
-                        <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="Animation.False" Class="noose-schimmer" Width="48px" Height="48px" />
+                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
                     }
                 }
                 <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
+                    <PartnerShareButton AsDrop="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
                 </AuthorizeView>
-            </div>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_group.IsArchived)
+                    {
+                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership">
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
+                </AuthorizeView>
+            </ActionDrops>
             <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
                 <MudButton Href="@($"/personengruppen/{_group.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
             </AuthorizeView>
-            <div class="d-contents noose-schmal-aus">
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_group.IsArchived)
-                    {
-                        <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive"
-                                   OnClick="ArchiveAsync">Archivieren</MudButton>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-                </AuthorizeView>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/personengruppen/{Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                <DossierExportButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    @if (_header is not null)
-                    {
-                        <FollowButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-                    }
-                    <JobCreateButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_group)" Preloaded="_header" />
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsMenuItem="true" EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    <MudDivider Class="my-1" />
-                    @if (!_group.IsArchived)
-                    {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="ArchiveAsync">Archivieren</MudMenuItem>
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                </AuthorizeView>
-            </HeaderMenu>
             </Actions>
         </GroupCard>
 

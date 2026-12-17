@@ -3,14 +3,15 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The page header on a 375 px phone: secondary actions in the ⋮ menu, from the very first paint on.</summary>
+/// <summary>The page header on a 375 px phone: secondary actions in the drop, from the very first paint on.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class HeaderTests(E2EFixture fixture)
 {
     private const int Width = 375;
     private const int Height = 812;
 
-    // HeaderMenu's MudMenu; display:none from 960 px up
+    // every width
+    private const string DropButton = ".mud-main-content .noose-tropfen-knopf >> visible=true";
     private const string MenuButton = ".mud-main-content .noose-kopfmenue-knopf button >> visible=true";
 
     // The header row and its visible controls, measured against the screen.
@@ -55,8 +56,9 @@ public sealed class HeaderTests(E2EFixture fixture)
             var labels = header.GetProperty("labels").EnumerateArray().Select(e => e.GetString()).ToList();
             Assert.DoesNotContain("CSV", labels);
             // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
-            await Assertions.Expect(page.Locator(MenuButton))
+            await Assertions.Expect(page.Locator(DropButton))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste").First).ToHaveAttributeAsync("inert", "");
         }
         finally
         {
@@ -65,7 +67,7 @@ public sealed class HeaderTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task Header_menu_holds_secondary_actions()
+    public async Task Header_drop_holds_secondary_actions()
     {
         var page = await fixture.NewPhonePageAsync(Width, Height);
         try
@@ -75,13 +77,14 @@ public sealed class HeaderTests(E2EFixture fixture)
             var inlineCsv = page.Locator(".mud-main-content .noose-kopf-umbruch button:has-text('CSV')");
             Assert.False(await inlineCsv.IsVisibleAsync(), "CSV steht bei 375 px noch in der Kopfzeile");
 
-            await page.Locator(MenuButton).ClickAsync();
-            var entry = page.Locator(".mud-popover-open .mud-menu-item:has-text('CSV')");
-            await Assertions.Expect(entry).ToBeVisibleAsync();
+            await page.Locator(DropButton).TapAsync();
+            var open = new System.Text.RegularExpressions.Regex("noose-tropfen-da");
+            var wait = new LocatorAssertionsToHaveClassOptions { Timeout = 5_000 };
+            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveClassAsync(open, wait);
 
-            // the Director sees today's leadership buttons in the menu, behind the same check
-            await Assertions.Expect(page.Locator(".mud-popover-open .mud-menu-item:has-text('Zusammenführen')")).ToBeVisibleAsync();
-            await Assertions.Expect(page.Locator(".mud-popover-open .mud-menu-item:has-text('Papierkorb')")).ToBeVisibleAsync();
+            // same leadership check
+            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveClassAsync(open, wait);
+            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveClassAsync(open, wait);
         }
         finally
         {
@@ -89,9 +92,9 @@ public sealed class HeaderTests(E2EFixture fixture)
         }
     }
 
-    /// <summary>From 960 px up the header shows every button in its row and no ⋮ menu.</summary>
+    /// <summary>From 960 px up: main action in the row, the rest in the drop, no ⋮ menu.</summary>
     [E2EFact]
-    public async Task Wide_header_keeps_its_buttons()
+    public async Task Wide_header_keeps_main_action_and_drop()
     {
         var page = await fixture.NewPageAsync(1280, 900);
         try
@@ -99,8 +102,11 @@ public sealed class HeaderTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, "/personen");
 
             var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
-            await Assertions.Expect(row.Locator("button:has-text('CSV')")).ToBeVisibleAsync();
-            await Assertions.Expect(row.Locator("button:has-text('Zusammenführen')")).ToBeVisibleAsync();
+            await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToBeVisibleAsync();
+            await Assertions.Expect(row.Locator(DropButton)).ToBeVisibleAsync();
+            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveCountAsync(1);
+            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveCountAsync(1);
+            Assert.False(await row.Locator("button:has-text('CSV')").IsVisibleAsync(), "CSV steht noch als Knopf in der Kopfzeile");
             Assert.False(await page.Locator(MenuButton).IsVisibleAsync(), "⋮-Menü ist ab 960 px sichtbar");
         }
         finally
@@ -108,4 +114,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             await page.Context.CloseAsync();
         }
     }
+
+    private static ILocator Drop(IPage page, string label)
+        => page.Locator($".mud-main-content .noose-tropfen-eintrag:has([aria-label='{label}'])");
 }

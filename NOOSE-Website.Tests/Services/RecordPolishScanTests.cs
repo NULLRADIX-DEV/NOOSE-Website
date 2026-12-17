@@ -104,7 +104,8 @@ public sealed class RecordPolishScanTests
 
         // channels known early
         var channel = Regex.Matches(text, @"<ChannelShareButton EntityType").Count;
-        var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?/>\s*\}\s*else if \(_hasChannels\)\s*\{\s*<MudSkeleton SkeletonType=""SkeletonType\.Circle""[^>]*Animation=""Animation\.False""[^>]*Width=""48px"" Height=""48px""").Count;
+        // slot held
+        var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?AsDrop=""true"" />\s*\}\s*else if \(_hasChannels\)\s*\{\s*<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />").Count;
         Assert.Equal(channel, channelHeld);
         if (channel > 0)
         {

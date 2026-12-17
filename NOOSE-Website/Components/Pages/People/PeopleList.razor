@@ -14,23 +14,14 @@
 
 <PageHeader Icon="@Icons.Material.Filled.Badge" Title="Personen-Akten"
             Subtitle="Zentrale Personenakten des Nachrichtendienstes. Klicke eine Akte an, um Steckbrief, Doks, Einstufung, Fotos und Historie zu sehen.">
-    <MoreActions>
-        <SavedViewButton BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
+    <Drops>
+        <SavedViewButton AsDrop="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
+        <ListExportButton AsDrop="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.CallMerge"
-                       OnClick="MergeAsync">Zusammenführen</MudButton>
-            <MudButton Href="/papierkorb?tab=personen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
+            <ActionDrop Icon="@Icons.Material.Filled.CallMerge" Label="Zusammenführen" OnClick="MergeAsync" />
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Papierkorb" Href="/papierkorb?tab=personen" />
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <SavedViewButton AsMenuItem="true" BaseRoute="/personen" Filters="FilterState" OnApply="ApplyViewAsync" />
-        <ListExportButton AsMenuItem="true" T="PersonListRow" RecordType="@nameof(Person)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.CallMerge" OnClick="MergeAsync">Zusammenführen</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=personen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
+    </Drops>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
             <MudButton Href="/personen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd">Neue Person</MudButton>

@@ -30,103 +30,38 @@ else
             <CompromisedBadge EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
         </ExtraMarkers>
         <Actions>
-            <div class="d-contents noose-schmal-aus">
+            <ActionDrops>
                 @if (MayServiceId)
                 {
-                    <MudTooltip Text="Dienstausweis drucken">
-                        <MudIconButton Icon="@Icons.Material.Filled.Badge" Color="Color.Default"
-                                       Href="@($"/personal/{AgentId}/ausweis")" Target="_blank"
-                                       aria-label="Dienstausweis öffnen" />
-                    </MudTooltip>
+                    <ActionDrop Icon="@Icons.Material.Filled.Badge" Label="Dienstausweis drucken" Href="@($"/personal/{AgentId}/ausweis")" Target="_blank" />
                 }
                 @if (_mayPersonnelRead)
                 {
-                    <MudTooltip Text="Druckansicht – Akte drucken / als PDF speichern">
-                        <MudIconButton Icon="@Icons.Material.Filled.Print" Color="Color.Default"
-                                       Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")" Target="_blank"
-                                       aria-label="Druckansicht öffnen" />
-                    </MudTooltip>
-                    <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" />
-                    <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
+                    <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")" Target="_blank" />
+                    <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" AsDrop="true" />
+                    <JobCreateButton AsDrop="true" EntityType="@nameof(Agent)" EntityId="@_agent.Id" />
                     @if (_mayHandOver)
                     {
-                        <MudButton StartIcon="@Icons.Material.Filled.MoveDown" Color="Color.Primary"
-                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">
-                            Arbeit übergeben
-                        </MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.MoveDown" Label="Arbeit übergeben" OnClick="@(() => HandOverAsync(quietWhenEmpty: false))" />
                     }
                     @if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)
                     {
-                        <MudButton StartIcon="@Icons.Material.Filled.RestoreFromTrash" Color="Color.Success"
-                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="TerminationRevoke">
-                            Kündigung zurücknehmen
-                        </MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.RestoreFromTrash" Label="Kündigung zurücknehmen" OnClick="TerminationRevoke" Color="Color.Success" />
                     }
                     else if (_mayTerminate)
                     {
                         @if (_mayEndPartnerAccess)
                         {
-                            <MudButton StartIcon="@Icons.Material.Filled.PersonOutline" Color="Color.Warning"
-                                       Variant="Variant.Outlined" Size="Size.Small" OnClick="EndPartnerAccess">
-                                Partnerzugang beenden
-                            </MudButton>
+                            <ActionDrop Icon="@Icons.Material.Filled.PersonOutline" Label="Partnerzugang beenden" OnClick="EndPartnerAccess" Color="Color.Warning" />
                         }
-                        <MudButton StartIcon="@Icons.Material.Filled.PersonRemove" Color="Color.Error"
-                                   Variant="Variant.Outlined" Size="Size.Small" OnClick="Terminate">
-                            Kündigen
-                        </MudButton>
+                        <ActionDrop Icon="@Icons.Material.Filled.PersonRemove" Label="Kündigen" OnClick="Terminate" Color="Color.Error" />
                     }
                 }
                 @if (MayAvatarRemove)
                 {
-                    <MudButton StartIcon="@Icons.Material.Filled.HideImage" Color="Color.Error"
-                               Variant="Variant.Text" Size="Size.Small" OnClick="AvatarRemove">Profilbild entfernen</MudButton>
+                    <ActionDrop Icon="@Icons.Material.Filled.HideImage" Label="Profilbild entfernen" OnClick="AvatarRemove" Color="Color.Error" />
                 }
-            </div>
-            <HeaderMenu>
-                @if (MayServiceId)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.Badge" Href="@($"/personal/{AgentId}/ausweis")"
-                                 Target="_blank">Dienstausweis drucken</MudMenuItem>
-                }
-                @if (_mayPersonnelRead)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.Print" Target="_blank"
-                                 Href="@($"/personal/{AgentId}/druck?tage={_supervisionDays}")">Akte drucken</MudMenuItem>
-                    <FollowButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" User="_user" AsMenuItem="true" />
-                    <JobCreateButton EntityType="@nameof(Agent)" EntityId="@_agent.Id" AsMenuItem="true" />
-                }
-                @if (_mayHandOver)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.MoveDown"
-                                 OnClick="@(() => HandOverAsync(quietWhenEmpty: false))">Arbeit übergeben</MudMenuItem>
-                }
-                @if (_mayPersonnelWrite)
-                {
-                    @if (_agent.Status == AgentStatus.Terminated)
-                    {
-                        <MudDivider Class="my-1" />
-                        <MudMenuItem Icon="@Icons.Material.Filled.RestoreFromTrash" IconColor="Color.Success"
-                                     OnClick="TerminationRevoke">Kündigung zurücknehmen</MudMenuItem>
-                    }
-                    else if (_mayTerminate)
-                    {
-                        <MudDivider Class="my-1" />
-                        @if (_mayEndPartnerAccess)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.PersonOutline" IconColor="Color.Warning"
-                                         OnClick="EndPartnerAccess">Partnerzugang beenden</MudMenuItem>
-                        }
-                        <MudMenuItem Icon="@Icons.Material.Filled.PersonRemove" IconColor="Color.Error"
-                                     OnClick="Terminate">Kündigen</MudMenuItem>
-                    }
-                }
-                @if (MayAvatarRemove)
-                {
-                    <MudMenuItem Icon="@Icons.Material.Filled.HideImage" IconColor="Color.Error"
-                                 OnClick="AvatarRemove">Profilbild entfernen</MudMenuItem>
-                }
-            </HeaderMenu>
+            </ActionDrops>
         </Actions>
     </AgentProfileCard>
 
