@@ -4648,6 +4648,7 @@ button.noose-zeile {
         --noose-fluss-dialog: 900ms;
         --noose-fluss-menue: 640ms;
         --noose-fluss-gleiten: 760ms;
+        --noose-fluss-eintritt: 300ms;
         --noose-fluss-druck: 850ms;
         --noose-fluss-zeile: 800ms;
         --noose-fluss-badge: 850ms;
@@ -4664,6 +4665,7 @@ button.noose-zeile {
         --noose-fluss-dialog: 640ms;
         --noose-fluss-menue: 520ms;
         --noose-fluss-gleiten: 420ms;
+        --noose-fluss-eintritt: 240ms;
         --noose-fluss-druck: 500ms;
         --noose-fluss-zeile: 380ms;
         --noose-fluss-badge: 380ms;
@@ -4766,7 +4768,7 @@ button.noose-zeile {
     }
 
     .noose-eintritt {
-        animation: noose-eintritt 420ms var(--noose-feder-ruhig) backwards;
+        animation: noose-eintritt var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
     }
 
     @keyframes noose-eintritt {
@@ -4820,8 +4822,8 @@ button.noose-zeile {
         transition: top var(--noose-fluss-gleiten) var(--noose-feder-ruhig);
     }
 
-    .noose-reiter-wechsel > .mud-tabs-panels > :not(.noose-eintritt):not(.noose-einblenden) {
-        animation: noose-tab-ein var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
+    .mud-tabs .noose-reiter-neu:not(.noose-eintritt):not(.noose-einblenden) {
+        animation: noose-tab-ein var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
     }
 
     @keyframes noose-tab-ein {
@@ -4830,11 +4832,11 @@ button.noose-zeile {
     }
 
     .record-rail-content.noose-einblenden {
-        animation: noose-einblenden var(--noose-fluss-seite) var(--noose-kurve) both, noose-richtung-vor var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
+        animation: noose-einblenden var(--noose-fluss-eintritt) var(--noose-kurve) both, noose-richtung-vor var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
     }
 
     .record-rail-content.noose-einblenden.noose-zurueck {
-        animation: noose-einblenden var(--noose-fluss-seite) var(--noose-kurve) both, noose-richtung-zurueck var(--noose-fluss-seite) var(--noose-feder-ruhig) backwards;
+        animation: noose-einblenden var(--noose-fluss-eintritt) var(--noose-kurve) both, noose-richtung-zurueck var(--noose-fluss-eintritt) var(--noose-feder-ruhig) backwards;
     }
 
     @keyframes noose-richtung-vor {

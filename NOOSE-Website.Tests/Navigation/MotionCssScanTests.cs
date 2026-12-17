@@ -23,7 +23,7 @@ public sealed class MotionCssScanTests
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
 
     private static readonly string[] FluidDurationTokens =
-        ["seite", "flug", "dialog", "menue", "gleiten", "druck", "zeile", "badge", "schimmer"];
+        ["seite", "flug", "dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
 
     private sealed record Source(string Name, string Text);
 

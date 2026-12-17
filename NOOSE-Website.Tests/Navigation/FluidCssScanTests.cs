@@ -203,12 +203,22 @@ public class FluidCssScanTests
     [Fact]
     public void Tab_panel_fade_only_runs_on_a_tab_switch()
     {
-        var fade = Rules(".noose-reiter-wechsel").Where(r => r.Body.Contains("animation", StringComparison.Ordinal)).ToList();
+        var fade = Rules(".noose-reiter-neu").Where(r => r.Body.Contains("animation", StringComparison.Ordinal)).ToList();
         Assert.Single(fade);
-        Assert.Contains(".noose-reiter-wechsel > .mud-tabs-panels", fade[0].Selector);
         Assert.Contains(":not(.noose-eintritt):not(.noose-einblenden)", fade[0].Selector);
-        Assert.DoesNotContain(Rules(".mud-tabs-panels"), r => !r.Selector.Contains(".noose-reiter-wechsel", StringComparison.Ordinal) && r.Body.Contains("animation", StringComparison.Ordinal));
-        Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-seite)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
+        Assert.Contains("var(--noose-fluss-eintritt)", fade[0].Body);
+        Assert.DoesNotContain(Rules(".mud-tabs-panels"), r => r.Body.Contains("animation", StringComparison.Ordinal));
+        Assert.DoesNotContain(".noose-reiter-wechsel", Section(), StringComparison.Ordinal);
+        Assert.Contains(Rules(".record-rail-content"), r => r.Body.Contains("var(--noose-fluss-eintritt)", StringComparison.Ordinal) && !r.Body.Contains("420ms", StringComparison.Ordinal));
+        Assert.Contains("var(--noose-fluss-eintritt)", Rules(".noose-eintritt").First(r => r.Body.Contains("animation", StringComparison.Ordinal)).Body);
+
+        var script = File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "js", "fluid.js"));
+        Assert.Contains("new MutationObserver", script[script.IndexOf("function startTabSwitch", StringComparison.Ordinal)..]);
+        Assert.Contains("r.addedNodes.forEach", script);
+        Assert.Contains("attributeFilter: ['style', 'hidden']", script);
+        Assert.Contains("classList.add('noose-reiter-neu')", script);
+        Assert.DoesNotContain("noose-reiter-wechsel", script, StringComparison.Ordinal);
+        Assert.Contains("var key = e.key || '';", script);
     }
 
     [Fact]

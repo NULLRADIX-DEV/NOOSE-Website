@@ -63,24 +63,42 @@
 
     document.addEventListener('animationend', function (e) {
         if (tracked.has(e.target)) { remember(e.target); }
-        if (e.animationName === 'noose-tab-ein') { endTabSwitch(e.target.closest('.mud-tabs')); }
+        if (e.animationName === 'noose-tab-ein') { e.target.classList.remove('noose-reiter-neu'); }
     }, true);
 
-    function endTabSwitch(tabs) {
-        if (tabs) { tabs.classList.remove('noose-reiter-wechsel'); }
+    var tabWatch = new WeakMap();
+
+    function markNewPanel(el, panels) {
+        if (!el || el.nodeType !== 1 || el.parentNode !== panels) { return; }
+        if (window.getComputedStyle(el).display === 'none') { return; }
+        el.classList.add('noose-reiter-neu');
+        window.setTimeout(function () { el.classList.remove('noose-reiter-neu'); }, 1200);
     }
 
     function startTabSwitch(e) {
         var tab = e.target && e.target.closest ? e.target.closest('.mud-tab') : null;
         var tabs = tab ? tab.closest('.mud-tabs') : null;
         if (!tabs) { return; }
-        tabs.classList.add('noose-reiter-wechsel');
-        window.setTimeout(function () { endTabSwitch(tabs); }, 1000);
+        var panels = tabs.querySelector('.mud-tabs-panels') || tabs;
+        var old = tabWatch.get(tabs);
+        if (old) { old.observer.disconnect(); window.clearTimeout(old.timer); }
+        var observer = new MutationObserver(function (records) {
+            records.forEach(function (r) {
+                if (r.type === 'childList') {
+                    r.addedNodes.forEach(function (n) { markNewPanel(n, panels); });
+                } else if (r.target.parentNode === panels) {
+                    markNewPanel(r.target, panels);
+                }
+            });
+        });
+        observer.observe(panels, { childList: true, attributes: true, attributeFilter: ['style', 'hidden'], subtree: true });
+        tabWatch.set(tabs, { observer: observer, timer: window.setTimeout(function () { observer.disconnect(); tabWatch.delete(tabs); }, 1000) });
     }
 
     document.addEventListener('click', startTabSwitch, true);
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) { startTabSwitch(e); }
+        var key = e.key || '';
+        if (key === 'Enter' || key === ' ' || key.indexOf('Arrow') === 0) { startTabSwitch(e); }
     }, true);
 
     function refreshAll() {
