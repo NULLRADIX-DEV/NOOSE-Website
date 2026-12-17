@@ -431,7 +431,8 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(a => a.AgentName).HasMaxLength(128);
             b.HasIndex(a => new { a.EntityType, a.EntityId });
             // cockpit window, covering
-            b.HasIndex(a => new { a.Timestamp, a.AgentId, a.AgentName, a.EntityType, a.EntityId });
+            b.HasIndex(a => new { a.Timestamp, a.AgentId, a.AgentName, a.EntityType, a.EntityId })
+                .HasDatabaseName("IX_ZugriffsLogs_Fenster");
             // per-agent scans
             b.HasIndex(a => new { a.AgentId, a.Timestamp });
             // own views of one record: "new since your last visit"

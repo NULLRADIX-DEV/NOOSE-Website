@@ -15520,7 +15520,8 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Timestamp", "AgentId", "AgentName", "EntityType", "EntityId");
+                    b.HasIndex("Timestamp", "AgentId", "AgentName", "EntityType", "EntityId")
+                        .HasDatabaseName("IX_ZugriffsLogs_Fenster");
 
                     b.HasIndex("AgentId", "Timestamp");
 

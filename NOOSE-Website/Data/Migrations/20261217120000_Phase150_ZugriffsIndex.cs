@@ -11,7 +11,7 @@ namespace NOOSE_Website.Data.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateIndex(
-                name: "IX_ZugriffsLogs_Zeitpunkt_AgentId_AgentName_EntitaetTyp_EntitaetId",
+                name: "IX_ZugriffsLogs_Fenster",
                 table: "ZugriffsLogs",
                 columns: new[] { "Zeitpunkt", "AgentId", "AgentName", "EntitaetTyp", "EntitaetId" });
 
@@ -29,7 +29,7 @@ namespace NOOSE_Website.Data.Migrations
                 column: "Zeitpunkt");
 
             migrationBuilder.DropIndex(
-                name: "IX_ZugriffsLogs_Zeitpunkt_AgentId_AgentName_EntitaetTyp_EntitaetId",
+                name: "IX_ZugriffsLogs_Fenster",
                 table: "ZugriffsLogs");
         }
     }

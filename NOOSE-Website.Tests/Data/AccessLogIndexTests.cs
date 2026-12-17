@@ -34,4 +34,15 @@ public sealed class AccessLogIndexTests : IDisposable
     {
         Assert.DoesNotContain(Indexes(), i => i.SequenceEqual(new[] { nameof(AccessLog.Timestamp) }));
     }
+
+    [Fact]
+    public void Window_index_has_a_short_explicit_name()
+    {
+        using var db = _ctx.NewContext();
+        var index = db.Model.FindEntityType(typeof(AccessLog))!.GetIndexes()
+            .Single(i => i.Properties.Count == 5 && i.Properties[0].Name == nameof(AccessLog.Timestamp));
+
+        Assert.Equal("IX_ZugriffsLogs_Fenster", index.GetDatabaseName());
+        Assert.True(index.GetDatabaseName()!.Length <= 64);
+    }
 }
