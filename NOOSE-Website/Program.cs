@@ -221,6 +221,7 @@ builder.Services.AddSingleton<IImageVariantService>(sp => new ImageVariantServic
 builder.Services.AddSingleton<ImagePreviewQueue>();
 builder.Services.AddSingleton<IImagePreviewQueue>(sp => sp.GetRequiredService<ImagePreviewQueue>());
 builder.Services.AddHostedService<ImagePreviewWorker>();
+builder.Services.AddHostedService<NOOSE_Website.Infrastructure.StartupWarmup>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<ISourcesStorageService, SourcesStorageService>();
 builder.Services.AddScoped<IFactionPhotoStorageService, FactionPhotoStorageService>();
