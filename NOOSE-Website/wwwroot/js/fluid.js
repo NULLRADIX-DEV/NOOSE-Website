@@ -277,14 +277,14 @@
         if (last) { last.cancel(); }
         bumps.set(target, target.animate(
             [{ transform: up ? 'scale(1.3, 0.7)' : 'scale(0.7, 1.3)' }, { transform: 'scale(1, 1)' }],
-            { duration: 850, easing: badgeSpring.easing }
+            { duration: 300, easing: badgeSpring.easing }
         ));
     }
 
-    var SNACK_OUT = 260;
-    var SNACK_FLOW = 640;
+    var SNACK_OUT = 160;
+    var SNACK_FLOW = 220;
     var BELL_SWING = 18;
-    var BELL_TIME = 800;
+    var BELL_TIME = 500;
     var rings = new WeakMap();
     var swings = new WeakMap();
     var snacks = new Map();
@@ -521,8 +521,8 @@
     if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }
 
     var DROP_LEVEL = {
-        mittel: { k: 170, c: 22, stagger: 38, stretch: 3200, maxS: 0.14 },
-        krass: { k: 240, c: 16, stagger: 46, stretch: 1500, maxS: 0.42 }
+        mittel: { k: 600, c: 46, stagger: 14, stretch: 3200, maxS: 0.14 },
+        krass: { k: 700, c: 38, stagger: 18, stretch: 1500, maxS: 0.42 }
     };
     var DROP_D = 40;
     var DROP_GAP = 8;

@@ -4648,13 +4648,13 @@ button.noose-zeile {
 /* === Fluidity === */
 @media screen {
     :root {
-        --noose-fluss-dialog: 900ms;
-        --noose-fluss-menue: 640ms;
-        --noose-fluss-gleiten: 220ms;
-        --noose-fluss-eintritt: 300ms;
-        --noose-fluss-druck: 850ms;
-        --noose-fluss-zeile: 800ms;
-        --noose-fluss-badge: 850ms;
+        --noose-fluss-dialog: 220ms;
+        --noose-fluss-menue: 180ms;
+        --noose-fluss-gleiten: 160ms;
+        --noose-fluss-eintritt: 160ms;
+        --noose-fluss-druck: 250ms;
+        --noose-fluss-zeile: 240ms;
+        --noose-fluss-badge: 300ms;
         --noose-fluss-schimmer: 1300ms;
         --noose-gleiter-dehnung: 1;
         --noose-richtung-weg: 14px;
@@ -4663,13 +4663,13 @@ button.noose-zeile {
     }
 
     [data-fluid=mittel] {
-        --noose-fluss-dialog: 640ms;
-        --noose-fluss-menue: 520ms;
-        --noose-fluss-gleiten: 180ms;
-        --noose-fluss-eintritt: 240ms;
-        --noose-fluss-druck: 500ms;
-        --noose-fluss-zeile: 380ms;
-        --noose-fluss-badge: 380ms;
+        --noose-fluss-dialog: 160ms;
+        --noose-fluss-menue: 140ms;
+        --noose-fluss-gleiten: 120ms;
+        --noose-fluss-eintritt: 120ms;
+        --noose-fluss-druck: 200ms;
+        --noose-fluss-zeile: 200ms;
+        --noose-fluss-badge: 250ms;
         --noose-fluss-schimmer: 1300ms;
         --noose-gleiter-dehnung: 1;
         --noose-richtung-weg: 0px;
@@ -4678,7 +4678,7 @@ button.noose-zeile {
 
     .mud-button-root:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary),
     .mud-icon-button:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button) {
-        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 500ms var(--noose-feder);
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 200ms var(--noose-feder);
     }
 
     .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary):active,
@@ -4690,11 +4690,11 @@ button.noose-zeile {
     .noose-speichert .mud-button-filled-primary {
         opacity: 0.75;
         transform: scale(0.96);
-        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), opacity 200ms var(--noose-feder-ruhig), transform 200ms var(--noose-feder-ruhig);
     }
 
     .noose-gespeichert .mud-button-filled-primary {
-        animation: noose-gespeichert 500ms var(--noose-feder-ruhig) both;
+        animation: noose-gespeichert 250ms var(--noose-feder-ruhig) both;
     }
 
     @keyframes noose-gespeichert {
@@ -4704,7 +4704,7 @@ button.noose-zeile {
 
     .noose-kopfmenue-popover .mud-menu-list,
     .noose-kopfmenue-liste {
-        animation: noose-menue-auf 500ms var(--noose-feder-ruhig) both;
+        animation: noose-menue-auf 200ms var(--noose-feder-ruhig) both;
         transform-origin: 100% 0;
     }
 
@@ -4731,7 +4731,7 @@ button.noose-zeile {
     }
 
     .mud-tooltip.mud-popover-open {
-        animation: noose-tipp-auf 500ms var(--noose-feder-ruhig) both;
+        animation: noose-tipp-auf 200ms var(--noose-feder-ruhig) both;
     }
 
     @keyframes noose-tipp-auf {
@@ -4746,7 +4746,7 @@ button.noose-zeile {
 
     .noose-tip.sichtbar {
         transform: scale(1);
-        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+        transition: opacity 200ms var(--noose-feder-ruhig), transform 200ms var(--noose-feder-ruhig);
     }
 
     .noose-schimmer {
@@ -4853,26 +4853,26 @@ button.noose-zeile {
 
 @media screen {
     :root {
-        --noose-dialog-start: 0.2;
-        --noose-menue-start: 0.08;
+        --noose-dialog-start: 0.85;
+        --noose-menue-start: 0.6;
         --noose-feder-fest-krass: linear(0, 0.0303, 0.0973, 0.1876, 0.2904, 0.3974, 0.5025, 0.6012, 0.6908, 0.7696, 0.837, 0.8931, 0.9384, 0.9738, 1.0005, 1.0197, 1.0326, 1.0403, 1.044, 1.0446, 1.0429, 1.0397, 1.0356, 1.031, 1.0262, 1.0215, 1.0172, 1.0132, 1.0098, 1.0069, 1.0044, 1.0025, 1.001, 0.9998, 0.999, 0.9985, 0.9982, 0.998, 0.998, 0.9981, 0.9983, 0.9984, 1);
         --noose-feder-fest-mittel: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
     }
 
     [data-fluid=mittel] {
-        --noose-dialog-start: 0.5;
-        --noose-menue-start: 0.4;
+        --noose-dialog-start: 0.92;
+        --noose-menue-start: 0.8;
     }
 
     .mud-dialog:not(.noose-nachbild) {
-        animation: noose-dialog-auf var(--noose-fluss-dialog) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        animation: noose-dialog-auf var(--noose-fluss-dialog) var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
         transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 50%);
     }
 
     .mud-dialog.noose-palette:not(.noose-nachbild) {
-        --noose-dialog-start: 0.2;
+        --noose-dialog-start: 0.85;
         --noose-feder: var(--noose-feder-fest-krass);
-        animation: noose-dialog-auf 900ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        animation: noose-dialog-auf 220ms var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
     }
 
     @keyframes noose-dialog-auf {
@@ -4890,7 +4890,7 @@ button.noose-zeile {
     }
 
     .mud-popover.mud-popover-open:not(.noose-nachbild, .noose-kopfmenue-popover, .noose-glocke-popover, [class*="mud-tooltip"]) {
-        animation: noose-menue-klappt var(--noose-fluss-menue) var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        animation: noose-menue-klappt var(--noose-fluss-menue) var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
         transform-origin: var(--noose-ursprung-x, 50%) var(--noose-ursprung-y, 0);
     }
 
@@ -4901,7 +4901,7 @@ button.noose-zeile {
 
     .mud-popover.mud-popover-open.noose-glocke-popover:not(.noose-nachbild) {
         --noose-feder: var(--noose-feder-fest-mittel);
-        animation: noose-glocke-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        animation: noose-glocke-auf 220ms var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
         transform-origin: 100% 0;
     }
 
@@ -4912,7 +4912,7 @@ button.noose-zeile {
 
     .mud-snackbar:not(.noose-nachbild) {
         --noose-feder: var(--noose-feder-fest-mittel);
-        animation: noose-meldung-auf 640ms var(--noose-feder) backwards, noose-aufblenden 200ms ease-out backwards;
+        animation: noose-meldung-auf 220ms var(--noose-feder) backwards, noose-aufblenden 120ms ease-out backwards;
     }
 
     @keyframes noose-meldung-auf {

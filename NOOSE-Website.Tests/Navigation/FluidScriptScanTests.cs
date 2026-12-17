@@ -166,7 +166,7 @@ public sealed class FluidScriptScanTests
         var code = SnackAndBellCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
 
         Assert.Contains("var BELL_SWING = 18;", code);
-        Assert.Contains("var BELL_TIME = 800;", code);
+        Assert.Contains("var BELL_TIME = 500;", code);
         Assert.Contains("if (!(now > before)) { return; }", code);
         Assert.Contains("var before = rings.has(el) ? rings.get(el) : now;", code);
         Assert.Contains("if (last) { last.cancel(); }", code);

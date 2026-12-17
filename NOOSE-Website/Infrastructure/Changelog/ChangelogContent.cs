@@ -1089,6 +1089,7 @@ public static class ChangelogContent
             Fix("3.2.29-aktionen-einzeln", "Die Knöpfe hinter ⋯ gleiten einzeln heraus und kleben nicht mehr "
                 + "aneinander.", "Bedienung"),
             Besser("3.2.30-seite-sofort", "Eine neue Seite erscheint jetzt sofort, ohne Übergang.", "Bedienung"),
+            Besser("3.2.31-alles-schneller", "Fenster, Menüs, Meldungen und Knöpfe gehen deutlich schneller auf.", "Bedienung"),
         ]),
     ];
 }
