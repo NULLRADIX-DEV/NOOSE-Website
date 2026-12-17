@@ -162,6 +162,11 @@
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
                         Wirkt auf Seiten, die du danach öffnest.
                     </MudText>
+                    <MudSwitch T="bool" Value="_prefs.Bewegung == FluidLevel.Krass" ValueChanged="OnBewegungChangedAsync"
+                               Color="Color.Primary" Label="Bewegung: Krass" Class="mt-4" />
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                        Aus: ruhigere Übergänge (Mittel)
+                    </MudText>
                 </MudTabPanel>
             </MudTabs>
         }
@@ -276,6 +281,9 @@
 
     private Task OnGlossarBlasenChangedAsync(bool enabled)
         => RunAsync(() => NavPrefs.SetGlossarBlasenAsync(_agentId, enabled));
+
+    private Task OnBewegungChangedAsync(bool krass)
+        => RunAsync(() => NavPrefs.SetBewegungAsync(_agentId, krass ? FluidLevel.Krass : FluidLevel.Mittel));
 
     private Task OnNavStyleChangedAsync(bool classic)
         => RunAsync(() => NavPrefs.SetNavStyleAsync(_agentId, classic ? NavPreferences.ClassicStyle : null));

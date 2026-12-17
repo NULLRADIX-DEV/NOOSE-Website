@@ -331,6 +331,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
     public Task SetGlossarBlasenAsync(string agentId, bool enabled, CancellationToken cancellationToken = default)
         => MutateAsync(agentId, p => p.GlossarBlasen = enabled, cancellationToken);
 
+    public Task SetBewegungAsync(string agentId, FluidLevel level, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.Bewegung = level, cancellationToken);
+
     // the profile panel reads its own state back, nothing else shows it
     public Task SetUsageStatsOptOutAsync(string agentId, bool optOut, CancellationToken cancellationToken = default)
         => MutateAsync(agentId, p => p.UsageStatsOptOut = optOut, cancellationToken, notify: false);

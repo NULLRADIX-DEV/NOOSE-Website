@@ -2,12 +2,14 @@
 @implements IDisposable
 @inject NavigationManager Nav
 @using System.Collections.Frozen
+@using NOOSE_Website.Models.Navigation
 @inject ICurrentLocation CurrentLocation
 @inject LayoutSnapshotLoader Loader
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject INavPreferencesService NavPrefs
 @inject IDialogService DialogService
+@inject IJSRuntime JS
 
 <MudThemeProvider Theme="_theme" IsDarkMode="true" />
 <MudPopoverProvider />
@@ -243,14 +245,39 @@
     // the classic icon rail is wider at rest and folds to its rail on desktop (app.css)
     private bool _classicNav;
 
+    private FluidLevel _fluid = FluidLevel.Krass;
+    private FluidLevel? _fluidSent;
+    private bool _interactive;
+
+    // only after first render
+    private async Task PushFluidAsync()
+    {
+        if (!_interactive || _fluidSent == _fluid)
+        {
+            return;
+        }
+        _fluidSent = _fluid;
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", _fluid == FluidLevel.Mittel ? "mittel" : "krass");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* ignore */
+        }
+    }
+
     // the customizer switches the look within this circuit; the drawer follows without a reload
     private void OnNavPrefsChanged()
         => _ = InvokeAsync(async () =>
         {
             if (!string.IsNullOrEmpty(_agentId))
             {
-                _classicNav = (await NavPrefs.GetAsync(_agentId)).UsesClassicNav;
+                var prefs = await NavPrefs.GetAsync(_agentId);
+                _classicNav = prefs.UsesClassicNav;
+                _fluid = prefs.Bewegung;
                 StateHasChanged();
+                await PushFluidAsync();
             }
         });
 
@@ -311,6 +338,8 @@
     // prerender-to-connect gap
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _interactive = true;
+        await PushFluidAsync();
         if (_staleChecked || _state is null)
         {
             return;
@@ -341,6 +370,7 @@
         _partnerFeatures = state.PartnerFeatures;
         _drawerOpen = state.Prefs.DrawerOpen;
         _classicNav = state.Prefs.UsesClassicNav;
+        _fluid = state.Prefs.Bewegung;
         _avatarUrl = state.AvatarUrl;
     }
 

@@ -541,6 +541,24 @@ public sealed class NavPreferencesServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetBewegungAsync_persists_the_level()
+    {
+        SeedAgent("a1");
+
+        await NewService().SetBewegungAsync("a1", FluidLevel.Mittel);
+
+        Assert.Equal(FluidLevel.Mittel, Stored("a1").Bewegung);
+    }
+
+    [Fact]
+    public void Bewegung_defaults_to_krass_for_a_blob_written_before_it_existed()
+    {
+        SeedAgent("a1", new NavPreferences { StartRoute = "/personen" });
+
+        Assert.Equal(FluidLevel.Krass, Stored("a1").Bewegung);
+    }
+
+    [Fact]
     public void GlossarBlasen_defaults_to_on_for_a_blob_written_before_it_existed()
     {
         // no marker in the stored JSON at all: System.Text.Json leaves the C# initializer standing
