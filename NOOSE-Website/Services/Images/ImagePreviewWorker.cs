@@ -35,7 +35,7 @@ public sealed class ImagePreviewWorker(ImagePreviewQueue queue, IImageVariantSer
                 await variants.GetAsync(job.Kind, job.FileName, job.Open, job.ContentType, width, cancellationToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

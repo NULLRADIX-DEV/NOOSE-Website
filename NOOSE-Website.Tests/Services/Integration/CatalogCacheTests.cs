@@ -73,6 +73,24 @@ public sealed class CatalogCacheTests
     }
 
     [Fact]
+    public async Task Law_book_spellings_share_one_cache_entry()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = NewLaws(ctx, RareDataTests.Fresh());
+        await svc.CreateAsync(Paragraph("StGB", "§ 1"), Leader());
+        Assert.Single((await svc.GetBookAsync("STGB"))!.Paragraphs);
+
+        using (var db = ctx.NewContext())
+        {
+            db.Laws.Add(new Law { LawBook = "StGB", Paragraph = "§ 9", Title = "Direkt", Text = "<p>x</p>", SortOrder = 9 });
+            db.SaveChanges();
+        }
+
+        Assert.Single((await svc.GetBookAsync("stgb"))!.Paragraphs);
+        Assert.Single((await svc.GetBookAsync(" StGB "))!.Paragraphs);
+    }
+
+    [Fact]
     public async Task Partner_books_are_not_cached()
     {
         using var ctx = new SqliteTestContext();

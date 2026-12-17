@@ -116,28 +116,40 @@ public sealed class StartupWarmupTests
         var started = new CancellationTokenSource();
         var life = Substitute.For<Microsoft.Extensions.Hosting.IHostApplicationLifetime>();
         life.ApplicationStarted.Returns(started.Token);
-        var entered = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
+        using var entered = new ManualResetEventSlim();
+        var warmupThread = 0;
         var scope = Substitute.For<IServiceScope>();
         var tags = Substitute.For<ITagService>();
-        tags.GetAllAsync(Arg.Any<CancellationToken>()).Returns(async _ =>
+        tags.GetAllAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
-            entered.TrySetResult();
-            await release.Task;
-            return new List<Tag>();
+            warmupThread = Environment.CurrentManagedThreadId;
+            entered.Set();
+            return Task.FromResult(new List<Tag>());
         });
         await using var sp = Build(ctx, RareDataTests.Fresh(), s => s.AddSingleton(tags));
         scope.ServiceProvider.Returns(sp);
         var factory = Substitute.For<IServiceScopeFactory>();
         factory.CreateScope().Returns(scope);
         var warmup = new StartupWarmup(factory, life, NullLogger<StartupWarmup>.Instance);
+        // no sync context
+        await Task.Run(() => warmup.StartAsync(CancellationToken.None));
+        // let it register
+        await Task.Delay(500);
 
-        await warmup.StartAsync(CancellationToken.None);
-        // hangs if inline
-        await Task.Run(started.Cancel).WaitAsync(TimeSpan.FromSeconds(10));
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        release.SetResult();
+        var callbackThread = 0;
+        var caller = new Thread(() =>
+        {
+            callbackThread = Environment.CurrentManagedThreadId;
+            started.Cancel();
+            // hold thread
+            entered.Wait(TimeSpan.FromSeconds(10));
+        });
+        caller.Start();
+        Assert.True(caller.Join(TimeSpan.FromSeconds(15)));
         await warmup.StopAsync(CancellationToken.None);
+
+        Assert.True(entered.IsSet);
+        Assert.NotEqual(callbackThread, warmupThread);
     }
 
     [Fact]

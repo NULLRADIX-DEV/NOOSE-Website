@@ -268,4 +268,20 @@ public sealed class RareDataTests
         Assert.Equal("Eins", Assert.Single(await svc.GetAllAsync()).Name);
         Assert.True(Assert.Single(await svc.GetForTypeAsync("Person", onlyActive: true)).IsActive);
     }
+
+    [Fact]
+    public async Task A_value_the_keep_check_refuses_is_not_cached()
+    {
+        var rare = Fresh();
+        var loads = 0;
+        Task<string> Load(CancellationToken _) => Task.FromResult($"v{++loads}");
+
+        await rare.GetAsync(RareData.Areas.Tags, "p", Load, _ => false);
+        await rare.GetAsync(RareData.Areas.Tags, "p", Load, _ => false);
+        Assert.Equal(2, loads);
+
+        await rare.GetAsync(RareData.Areas.Tags, "p", Load, _ => true);
+        await rare.GetAsync(RareData.Areas.Tags, "p", Load, _ => true);
+        Assert.Equal(3, loads);
+    }
 }

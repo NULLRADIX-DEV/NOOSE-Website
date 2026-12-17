@@ -147,4 +147,24 @@ public sealed class ImagePreviewWorkerTests : IDisposable
 
         Assert.True(File.Exists(VariantFile(ImageVariants.Thumb, name)));
     }
+
+    [Fact]
+    public async Task A_cancellation_inside_a_job_is_a_job_failure()
+    {
+        var queue = new ImagePreviewQueue();
+        queue.Enqueue(new ImagePreviewJob(ImageKinds.People, "c.png", "image/png", () => throw new OperationCanceledException()));
+
+        await Worker(queue).ProcessNextAsync();
+    }
+
+    [Fact]
+    public async Task A_cancelled_worker_still_stops()
+    {
+        var queue = new ImagePreviewQueue();
+        queue.Enqueue(new ImagePreviewJob(ImageKinds.People, "c.png", "image/png", () => throw new OperationCanceledException()));
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Worker(queue).ProcessNextAsync(cts.Token));
+    }
 }

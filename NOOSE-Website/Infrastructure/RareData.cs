@@ -46,7 +46,11 @@ public sealed class RareData(IMemoryCache cache)
     public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
         => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct);
 
-    private async Task<T> GetCoreAsync<T>(string key, string area, Func<CancellationToken, Task<T>> load, CancellationToken ct)
+    /// <summary>Part overload that caches only values passing the check.</summary>
+    public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, Func<T, bool> keep, CancellationToken ct = default)
+        => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct, keep);
+
+    private async Task<T> GetCoreAsync<T>(string key, string area, Func<CancellationToken, Task<T>> load, CancellationToken ct, Func<T, bool>? keep = null)
     {
         // generation before load
         if (cache.TryGetValue(key, out T? hit) && hit is not null)
@@ -64,7 +68,7 @@ public sealed class RareData(IMemoryCache cache)
             }
 
             var value = await load(ct);
-            if (value is not null)
+            if (value is not null && (keep is null || keep(value)))
             {
                 cache.Set(key, value, Lifetime);
             }
