@@ -61,7 +61,9 @@ internal static class GettingStartedChapter
                 Rechte des Beschuldigten und die Seiten zum Nachschlagen.</p>
                 <p>Passen die Knöpfe einer Seite nicht in die Zeile, stehen sie hinter den <strong>drei Punkten</strong>
                 im Seitenkopf (<em>Weitere Aktionen</em>). Es fehlt keiner: Was nicht in der Zeile steht, steht im
-                Menü, und auch dort nur, wofür deine Rechte reichen. In Listen wählst du auf dem Handy über <em>Spalten</em>, welche Spalten
+                Menü, und auch dort nur, wofür deine Rechte reichen. Im Kopf vieler Akten und Listen stecken die
+                selteneren Aktionen hinter dem Knopf <strong>⋯</strong>: Fährst du darüber oder tippst ihn an, gehen
+                sie als runde Knöpfe auf, auf dem Handy nach unten und mit Beschriftung. In Listen wählst du auf dem Handy über <em>Spalten</em>, welche Spalten
                 stehen bleiben; die Wahl merkt sich die Seite für dich, am Rechner siehst du weiter alle.</p>
                 <p>Was du im Menü nicht siehst, darfst du meistens auch nicht öffnen: das Menü zeigt nur,
                 wofür deine Rechte reichen. Selten gebrauchte Seiten stehen nicht im Menü, aber
@@ -141,6 +143,11 @@ internal static class GettingStartedChapter
                 <p>Seiten und einzelne Akten lassen sich als <strong>Favorit</strong> anheften; sie stehen
                 danach ganz oben. Und du kannst festlegen, welche Seite nach dem Anmelden zuerst erscheint -
                 nicht jeder fängt sinnvollerweise im Lagezentrum an.</p>
+                <p>Im Reiter <em>Lesen</em> stellst du außerdem ein, wie kräftig sich die Seite bewegt. Steht
+                <em>Bewegung: Krass</em> an, wie es von Haus aus ist, schwingen Seitenwechsel, Akten, die aus der
+                Liste aufgehen, Dialoge, Menüs und die Markierungen in Menü und Abschnittsleiste deutlich nach.
+                Schaltest du es aus, gilt <strong>Mittel</strong>: dieselben Bewegungen, nur kürzer und ruhiger.
+                Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
                 """,
                 Steps:
                 [
@@ -281,7 +288,9 @@ internal static class GettingStartedChapter
                 <em>Schnellerfassung</em>, und die hat drei Reiter: <em>Neue Akte</em>, <em>Vermerk</em> und
                 <em>Aktivität</em>. Auf dem Handy steht sie im Menü hinter deinem Profilbild.</p>
                 <p>Unter <em>Neue Akte</em> wählst du den Aktentyp, tippst die Bezeichnung, fertig. Danach
-                stehst du auf der neuen Akte und füllst sie in Ruhe aus.</p>
+                stehst du auf der neuen Akte und füllst sie in Ruhe aus. Auf den Listen und Akten von Personen,
+                Fraktionen, Vorgängen und Operationen sitzt zusätzlich unten rechts ein runder Plus-Knopf: Er öffnet
+                <em>Neu anlegen</em> und führt dich mit einem Klick zum Formular für eine neue Akte dieser vier Typen.</p>
                 <p>Unter <em>Vermerk</em> hängst du einen Kommentar an eine Akte, ohne sie zu öffnen. Erst
                 suchst du die Akte und wählst sie aus, dann tippst du den Text. Diese Reihenfolge ist so
                 gewollt: Jemanden mit dem <strong>@</strong> dazuziehen und ein Bild mit
