@@ -222,6 +222,10 @@ public sealed class FluidScriptScanTests
         Assert.Contains("window.clearTimeout(st.timer);", drops);
         Assert.Contains("var DROP_CLOSE = 300;", drops);
         Assert.Contains("if (e.pointerType !== 'mouse') { return; }", drops);
+        // survives re-renders
+        Assert.DoesNotContain("d.el.classList", drops);
+        Assert.Contains("d.el.toggleAttribute('data-tropfen-da', st.open && rest < 8);", drops);
+        Assert.Contains("placeField(st, targets.length ? f : null);", drops);
     }
 
     [Fact]

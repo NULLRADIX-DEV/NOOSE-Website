@@ -407,6 +407,7 @@
             list: host.querySelector('.noose-tropfen-liste'),
             goo: host.querySelector('.noose-tropfen-goo'),
             anchor: host.querySelector('.noose-tropfen-anker'),
+            field: host.querySelector('.noose-tropfen-feld'),
             drops: [], open: false, hovered: false, running: false, last: 0, timer: 0,
             mode: 'links', gl: 0, gt: 0, off: [], dead: false
         };
@@ -578,11 +579,18 @@
         var w = st.host.offsetWidth || 40;
         var h = st.host.offsetHeight || 40;
         var l = 0, t = 0, r = w, b = h;
+        var f = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
         targets.forEach(function (p) {
-            l = Math.min(l, w / 2 + p.x - DROP_D / 2 - DROP_PAD);
-            t = Math.min(t, h / 2 + p.y - DROP_D / 2 - DROP_PAD);
-            b = Math.max(b, h / 2 + p.y + DROP_D / 2 + DROP_PAD);
+            var pl = w / 2 + p.x - DROP_D / 2 - DROP_PAD;
+            var pt = h / 2 + p.y - DROP_D / 2 - DROP_PAD;
+            var pr = pl + DROP_D + DROP_PAD * 2;
+            var pb = pt + DROP_D + DROP_PAD * 2;
+            l = Math.min(l, pl);
+            t = Math.min(t, pt);
+            b = Math.max(b, pb);
+            f = { l: Math.min(f.l, pl), t: Math.min(f.t, pt), r: Math.max(f.r, pr), b: Math.max(f.b, pb) };
         });
+        placeField(st, targets.length ? f : null);
         st.gl = l;
         st.gt = t;
         var s = st.goo.style;
@@ -591,6 +599,16 @@
         s.width = (r - l) + 'px';
         s.height = (b - t) + 'px';
         if (st.anchor) { st.anchor.style.transform = 'translate(' + (w / 2 - DROP_D / 2 - l) + 'px,' + (h / 2 - DROP_D / 2 - t) + 'px)'; }
+    }
+
+    // slots count inside
+    function placeField(st, f) {
+        if (!st.field) { return; }
+        var s = st.field.style;
+        s.left = (f ? f.l : 0) + 'px';
+        s.top = (f ? f.t : 0) + 'px';
+        s.width = (f ? f.r - f.l : 0) + 'px';
+        s.height = (f ? f.b - f.t : 0) + 'px';
     }
 
     function drawDrop(st, d, s, a) {
@@ -621,7 +639,7 @@
             var rest = Math.hypot(d.tx - d.x, d.ty - d.y);
             if (v > 4 || rest > 0.4) { moving = true; } else { d.x = d.tx; d.y = d.ty; d.vx = 0; d.vy = 0; }
             drawDrop(st, d, Math.min(v / cfg.stretch, cfg.maxS), Math.atan2(d.vy, d.vx));
-            d.el.classList.toggle('noose-tropfen-da', st.open && rest < 8);
+            d.el.toggleAttribute('data-tropfen-da', st.open && rest < 8);
         });
         if (moving) {
             requestAnimationFrame(function (n) { stepDrops(st, n); });
@@ -675,7 +693,7 @@
             d.tx = 0;
             d.ty = 0;
             d.start = now + (n - 1 - i) * cfg.stagger * 0.5;
-            d.el.classList.remove('noose-tropfen-da');
+            d.el.removeAttribute('data-tropfen-da');
         });
         runDrops(st);
     }

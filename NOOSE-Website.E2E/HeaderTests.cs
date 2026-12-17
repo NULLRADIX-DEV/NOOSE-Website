@@ -13,6 +13,7 @@ public sealed class HeaderTests(E2EFixture fixture)
     // every width
     private const string DropButton = ".mud-main-content .noose-tropfen-knopf >> visible=true";
     private const string MenuButton = ".mud-main-content .noose-kopfmenue-knopf button >> visible=true";
+    private static readonly LocatorAssertionsToHaveAttributeOptions Landed = new() { Timeout = 10_000 };
 
     // The header row and its visible controls, measured against the screen.
     private const string HeaderScript = """
@@ -20,7 +21,8 @@ public sealed class HeaderTests(E2EFixture fixture)
           const row = document.querySelector('.mud-main-content .noose-kopf-umbruch');
           if (!row) return null;
           const vv = window.visualViewport;
-          const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+          const shown = e => { for (let n = e; n; n = n.parentElement) { if (n.hasAttribute('inert') || getComputedStyle(n).opacity === '0') return false; } return true; };
+          const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && shown(e); };
           const controls = [...row.querySelectorAll('button, a, summary')].filter(visible);
           return {
             screenWidth: vv ? vv.width : window.innerWidth,
@@ -54,7 +56,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             Assert.True(outside.Count == 0, $"Seitenkopf ragt über den Rand: {string.Join(", ", outside)}");
 
             var labels = header.GetProperty("labels").EnumerateArray().Select(e => e.GetString()).ToList();
-            Assert.DoesNotContain("CSV", labels);
+            Assert.DoesNotContain(labels, l => l != null && l.Contains("CSV", StringComparison.Ordinal));
             // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
             await Assertions.Expect(page.Locator(DropButton))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
@@ -73,18 +75,18 @@ public sealed class HeaderTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
+            await FluidTests.ReadyDropAsync(page);
 
             var inlineCsv = page.Locator(".mud-main-content .noose-kopf-umbruch button:has-text('CSV')");
             Assert.False(await inlineCsv.IsVisibleAsync(), "CSV steht bei 375 px noch in der Kopfzeile");
 
             await page.Locator(DropButton).TapAsync();
-            var open = new System.Text.RegularExpressions.Regex("noose-tropfen-da");
-            var wait = new LocatorAssertionsToHaveClassOptions { Timeout = 5_000 };
-            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveClassAsync(open, wait);
+            await Assertions.Expect(page.Locator(DropButton)).ToHaveAttributeAsync("aria-expanded", "true", Landed);
+            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
 
             // same leadership check
-            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveClassAsync(open, wait);
-            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveClassAsync(open, wait);
+            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
+            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
         }
         finally
         {
@@ -100,6 +102,7 @@ public sealed class HeaderTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
+            await FluidTests.ReadyDropAsync(page);
 
             var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
             await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToBeVisibleAsync();

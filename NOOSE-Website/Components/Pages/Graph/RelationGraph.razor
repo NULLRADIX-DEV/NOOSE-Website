@@ -28,13 +28,15 @@
             <ActionDrop Icon="@Icons.Material.Filled.CenterFocusStrong" Label="Auf den Bildschirm einpassen" OnClick="CustomizeAsync" Disabled="@(!_ready)" />
             @if (_focus is not null)
             {
-                <ActionDrop Icon="@Icons.Material.Filled.MyLocation" Label="Zur Fokus-Akte springen" Color="Color.Secondary"
+                <ActionDrop Icon="@Icons.Material.Filled.MyLocation" Color="Color.Secondary"
+                            Label="@($"Zur Fokus-Akte springen{(MarkName is null ? string.Empty : $": {MarkName}")}")"
                             OnClick="JumpToFocusAsync" Disabled="@(!_ready)" />
             }
             <ActionDrop Icon="@Icons.Material.Filled.Fullscreen" Label="Vollbild" OnClick="FullscreenAsync" Disabled="@(!_ready)" />
             <ActionDrop Icon="@Icons.Material.Filled.Download" Label="Als Bild (PNG) speichern" OnClick="ExportAsync" Disabled="@(!_ready)" />
-            <ActionDrop Icon="@Icons.Material.Filled.Refresh" Label="Neu laden" OnClick="LoadAndDrawAsync" Disabled="@(!_ready)" />
         </ActionDrops>
+        <MudButton StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
+                   OnClick="LoadAndDrawAsync" Disabled="@(!_ready)">Neu laden</MudButton>
     </MudStack>
 
     <MudPaper Class="pa-3" Elevation="1">

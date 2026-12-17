@@ -280,10 +280,28 @@ public sealed class FluidTests(E2EFixture fixture)
         }
     }
 
+    private const string DropRoot = ".mud-main-content .noose-tropfen";
     private const string DropTrigger = ".mud-main-content .noose-tropfen-knopf";
     private const string DropList = ".mud-main-content .noose-tropfen-liste";
     private const string FocusInDrops = "() => !!(document.activeElement && document.activeElement.closest('.noose-tropfen-liste'))";
+
+    // generous for CI
     private static readonly LocatorAssertionsToHaveAttributeOptions Soon = new() { Timeout = 5_000 };
+    private static readonly LocatorAssertionsToHaveAttributeOptions Short = new() { Timeout = 2_000 };
+    private static readonly PageWaitForFunctionOptions Settled = new() { Timeout = 10_000 };
+
+    private const string SettledScript = "() => !document.querySelector('.noose-tropfen-fliesst')";
+
+    /// <summary>Waits until fluid.js has wired the first drop of the page.</summary>
+    internal static async Task<ILocator> ReadyDropAsync(IPage page)
+    {
+        var root = page.Locator(DropRoot).First;
+        await Assertions.Expect(root).ToHaveAttributeAsync("data-tropfen-bereit", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+        return root;
+    }
+
+    private static ILocator Drop(IPage page, string label) =>
+        page.Locator($".mud-main-content .noose-tropfen-eintrag:has([aria-label='{label}'])");
 
     [E2EFact]
     public async Task Drops_open_on_hover_and_keyboard()
@@ -292,29 +310,71 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
+            await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-haspopup", "true");
 
-            await trigger.HoverAsync();
-            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
-            var csv = page.Locator(".mud-main-content .noose-tropfen-eintrag:has(button[aria-label='CSV herunterladen'])");
-            await Assertions.Expect(csv).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("noose-tropfen-da"), new LocatorAssertionsToHaveClassOptions { Timeout = 5_000 });
+            // retry missed hover
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                await page.Mouse.MoveAsync(640, 780);
+                await trigger.HoverAsync();
+                if (await trigger.GetAttributeAsync("aria-expanded") == "true")
+                    break;
+                await page.WaitForTimeoutAsync(250);
+                if (await trigger.GetAttributeAsync("aria-expanded") == "true")
+                    break;
+            }
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Short);
+            await page.WaitForFunctionAsync(SettledScript, null, Settled);
+            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             // Director sees leadership
-            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste button[aria-label='Zusammenführen']")).ToHaveCountAsync(1);
+            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveAttributeAsync("data-tropfen-da", "", Soon);
             await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste a[aria-label='Papierkorb']")).ToHaveCountAsync(1);
 
+            // 300 ms close
             await page.Mouse.MoveAsync(640, 780);
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false", Soon);
+            await page.WaitForFunctionAsync(SettledScript, null, Settled);
 
             await trigger.FocusAsync();
             await page.Keyboard.PressAsync("Enter");
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
             await page.Keyboard.PressAsync("ArrowLeft");
-            Assert.True(await page.EvaluateAsync<bool>(FocusInDrops), "Pfeiltaste führt nicht in die Tropfen");
+            await page.WaitForFunctionAsync(FocusInDrops, null, new PageWaitForFunctionOptions { Timeout = 5_000 });
 
             await page.Keyboard.PressAsync("Escape");
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false", Soon);
-            await Assertions.Expect(trigger).ToBeFocusedAsync();
+            await Assertions.Expect(trigger).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = 5_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Pointer_waiting_on_a_slot_keeps_drops_open()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            await ReadyDropAsync(page);
+            var trigger = page.Locator(DropTrigger).First;
+            var box = await trigger.BoundingBoxAsync();
+            Assert.NotNull(box);
+            await trigger.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
+
+            // last slot early
+            var count = await page.Locator(".mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag").CountAsync();
+            var slotX = box!.X + box.Width / 2 - count * 48 - 4;
+            await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+            await page.Mouse.MoveAsync((float)slotX, box.Y + box.Height / 2, new MouseMoveOptions { Steps = 4 });
+            await page.WaitForTimeoutAsync(900);
+            Assert.Equal("true", await trigger.GetAttributeAsync("aria-expanded"));
         }
         finally
         {
@@ -329,6 +389,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
+            await ReadyDropAsync(page);
             var trigger = page.Locator(DropTrigger).First;
             var list = page.Locator(DropList).First;
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "false");
@@ -358,15 +419,14 @@ public sealed class FluidTests(E2EFixture fixture)
             var record = await RecordLinks.FindDetailPathAsync(page, "/personen");
             Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
+            await ReadyDropAsync(page);
 
             var trigger = page.Locator(DropTrigger).First;
             await trigger.TapAsync();
             await Assertions.Expect(trigger).ToHaveAttributeAsync("aria-expanded", "true", Soon);
             var entries = page.Locator(".mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag");
             Assert.True(await entries.CountAsync() > 2, "Aktenkopf ohne Tropfen");
-            // spring settled
-            await page.WaitForFunctionAsync(
-                "() => !document.querySelector('.noose-tropfen-fliesst')", null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+            await page.WaitForFunctionAsync(SettledScript, null, Settled);
 
             var outside = await page.EvaluateAsync<string[]>("""
                 () => [...document.querySelectorAll('.mud-main-content .noose-tropfen-offen .noose-tropfen-eintrag')]

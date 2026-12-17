@@ -204,21 +204,21 @@ public sealed class PageHeaderScanTests
     {
         ["Components/Pages/Administration/DisciplinaryDetail.razor"] =
         [
-            "Delete | if (_view.MayHandle)",
-            "PlayArrow | if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
-            "Print | if (DisciplinaryRules.IsClosed(row.Status))",
+            "Delete | else von else von if (_load), if (_view is null) > if (_view.MayHandle)",
+            "PlayArrow | else von else von if (_load), if (_view is null) > if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))",
+            "Print | else von else von if (_load), if (_view is null) > if (DisciplinaryRules.IsClosed(row.Status))",
         ],
         ["Components/Pages/Cases/CaseDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_case.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_case is null) > Policy @Policies.WriteAccess > if (!_case.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_case is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_case is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_case is null)",
+            "FollowButton | else von else von if (_load), if (_case is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_case is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_case is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_case is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_case is null)",
         ],
         ["Components/Pages/Cases/CasesList.razor"] =
         [
@@ -228,34 +228,34 @@ public sealed class PageHeaderScanTests
         ],
         ["Components/Pages/Documents/DocumentView.razor"] =
         [
-            "Delete | if (_mayDelete)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Print | ",
-            "PushPin | if (_isLeadership)",
+            "Delete | else von else von if (_load), if (_document is null) > if (_mayDelete)",
+            "PartnerShareButton | else von else von if (_load), if (_document is null) > Policy @Policies.WriteAccess",
+            "Print | else von else von if (_load), if (_document is null)",
+            "PushPin | else von else von if (_load), if (_document is null) > if (_isLeadership)",
         ],
         ["Components/Pages/DrugRoutes/DrugRouteDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_route.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.LeadershipWrite",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_route is null) > Policy @Policies.WriteAccess > if (!_route.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_route is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_route is null) > Policy @Policies.LeadershipWrite",
+            "DossierExportButton | else von else von if (_load), if (_route is null)",
+            "FollowButton | else von else von if (_load), if (_route is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_route is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_route is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_route is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_route is null)",
         ],
         ["Components/Pages/Factions/FactionDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_faction.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_faction is null) > Policy @Policies.WriteAccess > if (!_faction.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_faction is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_faction is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_faction is null)",
+            "FollowButton | else von else von if (_load), if (_faction is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_faction is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_faction is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_faction is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_faction is null)",
         ],
         ["Components/Pages/Factions/FactionsList.razor"] =
         [
@@ -265,17 +265,17 @@ public sealed class PageHeaderScanTests
         ],
         ["Components/Pages/Financing/FinancingRequestDetail.razor"] =
         [
-            "Close | if (_mayDecide && _request.Status == FinancingStatus.Requested)",
-            "Delete | if (_mayDelete)",
-            "Undo | if (_mayActAsOwner && _request.Status == FinancingStatus.Requested)",
-            "Undo | if (_mayDecide && _request.Status == FinancingStatus.Approved)",
+            "Close | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FinancingStatus.Requested)",
+            "Delete | else von else von if (_load), if (_request is null) > if (_mayDelete)",
+            "Undo | else von else von if (_load), if (_request is null) > if (_mayActAsOwner && _request.Status == FinancingStatus.Requested)",
+            "Undo | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FinancingStatus.Approved)",
         ],
         ["Components/Pages/Food/FoodRequestDetail.razor"] =
         [
-            "Close | if (_mayDecide && _request.Status == FoodRequestStatus.Requested)",
-            "Delete | if (_mayDelete)",
-            "Undo | if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)",
-            "Undo | if (_mayDecide && _request.Status == FoodRequestStatus.Approved)",
+            "Close | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FoodRequestStatus.Requested)",
+            "Delete | else von else von if (_load), if (_request is null) > if (_mayDelete)",
+            "Undo | else von else von if (_load), if (_request is null) > if (_mayActAsOwner && _request.Status == FoodRequestStatus.Requested)",
+            "Undo | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FoodRequestStatus.Approved)",
         ],
         ["Components/Pages/Graph/RelationGraph.razor"] =
         [
@@ -284,19 +284,18 @@ public sealed class PageHeaderScanTests
             "Fullscreen | ",
             "MyLocation | if (_focus is not null)",
             "PanTool | ",
-            "Refresh | ",
         ],
         ["Components/Pages/Groups/GroupDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_group.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_group is null) > Policy @Policies.WriteAccess > if (!_group.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_group is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_group is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_group is null)",
+            "FollowButton | else von else von if (_load), if (_group is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_group is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_group is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_group is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_group is null)",
         ],
         ["Components/Pages/Notifications/NotificationInbox.razor"] =
         [
@@ -306,15 +305,15 @@ public sealed class PageHeaderScanTests
         ],
         ["Components/Pages/Operations/OperationDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_operation.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_operation is null) > Policy @Policies.WriteAccess > if (!_operation.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_operation is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_operation is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_operation is null)",
+            "FollowButton | else von else von if (_load), if (_operation is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_operation is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_operation is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_operation is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_operation is null)",
         ],
         ["Components/Pages/Operations/OperationsList.razor"] =
         [
@@ -324,15 +323,15 @@ public sealed class PageHeaderScanTests
         ],
         ["Components/Pages/Parties/PartyDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_party.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_party is null) > Policy @Policies.WriteAccess > if (!_party.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_party is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_party is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_party is null)",
+            "FollowButton | else von else von if (_load), if (_party is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_party is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_party is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_party is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_party is null)",
         ],
         ["Components/Pages/People/PeopleList.razor"] =
         [
@@ -343,90 +342,60 @@ public sealed class PageHeaderScanTests
         ],
         ["Components/Pages/People/PersonDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_person.IsArchived)",
-            "ChannelShareButton | if (!_isPartner) > if (_header is not null)",
-            "Delete | Policy @Policies.Leadership",
-            "DossierExportButton | ",
-            "FollowButton | if (!_isPartner)",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_person is null) > Policy @Policies.WriteAccess > if (!_person.IsArchived)",
+            "ChannelShareButton | else von else von if (_load), if (_person is null) > if (!_isPartner) > if (_header is not null)",
+            "Delete | else von else von if (_load), if (_person is null) > Policy @Policies.Leadership",
+            "DossierExportButton | else von else von if (_load), if (_person is null)",
+            "FollowButton | else von else von if (_load), if (_person is null) > if (!_isPartner)",
+            "JobCreateButton | else von else von if (_load), if (_person is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_person is null) > Policy @Policies.WriteAccess",
+            "Platzhalter | else von else von if (_load), if (_person is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
+            "Print | else von else von if (_load), if (_person is null)",
         ],
         ["Components/Pages/Personnel/PersonnelFileDetail.razor"] =
         [
-            "Badge | if (MayServiceId)",
-            "FollowButton | if (_mayPersonnelRead)",
-            "HideImage | if (MayAvatarRemove)",
-            "JobCreateButton | if (_mayPersonnelRead)",
-            "MoveDown | if (_mayPersonnelRead) > if (_mayHandOver)",
-            "PersonOutline | if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate) > if (_mayEndPartnerAccess)",
-            "PersonRemove | if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate)",
-            "Print | if (_mayPersonnelRead)",
-            "RestoreFromTrash | if (_mayPersonnelRead) > if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)",
+            "Badge | else von else von if (_load), if (_agent is null) > if (MayServiceId)",
+            "FollowButton | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
+            "HideImage | else von else von if (_load), if (_agent is null) > if (MayAvatarRemove)",
+            "JobCreateButton | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
+            "MoveDown | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > if (_mayHandOver)",
+            "PersonOutline | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate) > if (_mayEndPartnerAccess)",
+            "PersonRemove | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > else von if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite), if (_mayTerminate)",
+            "Print | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead)",
+            "RestoreFromTrash | else von else von if (_load), if (_agent is null) > if (_mayPersonnelRead) > if (_agent.Status == AgentStatus.Terminated && _mayPersonnelWrite)",
         ],
         ["Components/Pages/Presentations/PresentationDetail.razor"] =
         [
-            "Delete | if (_view.MayManage)",
-            "Edit | if (_view.MayManage)",
-            "Print | ",
+            "Delete | else von else von if (_loading), if (_view is null) > if (_view.MayManage)",
+            "Edit | else von else von if (_loading), if (_view is null) > if (_view.MayManage)",
+            "Print | else von else von if (_loading), if (_view is null)",
         ],
         ["Components/Pages/Taskforces/TaskforceDetail.razor"] =
         [
-            "Archive | Policy @Policies.WriteAccess > if (!_taskforce.IsArchived)",
-            "Delete | Policy @Policies.Leadership",
-            "FollowButton | if (!_isPartner)",
-            "Gavel | Policy @Policies.Leadership",
-            "JobCreateButton | if (!_isPartner)",
-            "PartnerShareButton | Policy @Policies.WriteAccess",
-            "Print | ",
+            "Archive | else von else von if (_load), if (_taskforce is null) > Policy @Policies.WriteAccess > if (!_taskforce.IsArchived)",
+            "Delete | else von else von if (_load), if (_taskforce is null) > Policy @Policies.Leadership",
+            "FollowButton | else von else von if (_load), if (_taskforce is null) > if (!_isPartner)",
+            "Gavel | else von else von if (_load), if (_taskforce is null) > Policy @Policies.Leadership",
+            "JobCreateButton | else von else von if (_load), if (_taskforce is null) > if (!_isPartner)",
+            "PartnerShareButton | else von else von if (_load), if (_taskforce is null) > Policy @Policies.WriteAccess",
+            "Print | else von else von if (_load), if (_taskforce is null)",
         ],
         ["Components/Pages/Tickets/TicketsDetail.razor"] =
         [
-            "Category | if (_canWrite)",
-            "Delete | if (_canWrite)",
-            "Flag | if (_canWrite)",
-            "FolderSpecial | if (_canWrite)",
-            "LowPriority | if (_canWrite)",
-            "PersonSearch | if (_canWrite)",
+            "Category | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
+            "Delete | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
+            "Flag | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
+            "FolderSpecial | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
+            "LowPriority | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
+            "PersonSearch | else von else von if (_load), if (_ticket is null) > else von if (!_canWrite) > if (_canWrite)",
         ],
     };
 
     private static readonly Regex Tag = new(@"<(?<name>[A-Za-z][\w.]*)\b(?<attrs>(?:""[^""]*""|[^>""])*)>", RegexOptions.Compiled);
     private static readonly Regex Code = new(@"@?\belse\s+if\s*\(|@?\bif\s*\(|@?\belse\b|[{}]", RegexOptions.Compiled);
 
-    /// <summary>Wide secondary actions of a head before the move: MoreActions and the narrow-hidden blocks.</summary>
-    private static IEnumerable<string> WideRegions(string razor)
-    {
-        foreach (var header in Headers(razor))
-        {
-            if (Section(header, "MoreActions") is { } more)
-            {
-                yield return more;
-            }
-        }
-        var at = 0;
-        const string open = "<div class=\"d-contents noose-schmal-aus\">";
-        while ((at = razor.IndexOf(open, at, StringComparison.Ordinal)) >= 0)
-        {
-            var depth = 0;
-            var i = at;
-            foreach (Match m in Regex.Matches(razor[at..], @"<div\b|</div>"))
-            {
-                depth += m.Value == "</div>" ? -1 : 1;
-                if (depth == 0)
-                {
-                    i = at + m.Index;
-                    break;
-                }
-            }
-            yield return razor[(at + open.Length)..i];
-            at = i;
-        }
-    }
-
-    /// <summary>Drop regions of a head after the move.</summary>
-    private static IEnumerable<string> DropRegions(string razor)
+    /// <summary>Drop blocks of a file: tag start, content start and content end.</summary>
+    private static IEnumerable<(int Start, int Inner, int End)> DropRegions(string razor)
     {
         foreach (var name in new[] { "Drops", "ActionDrops" })
         {
@@ -435,10 +404,41 @@ public sealed class PageHeaderScanTests
             {
                 var end = razor.IndexOf($"</{name}>", at, StringComparison.Ordinal);
                 Assert.True(end > at, $"<{name}> ohne Ende");
-                yield return razor[(at + name.Length + 2)..end];
+                yield return (at, at + name.Length + 2, end);
                 at = end;
             }
         }
+    }
+
+    /// <summary>Every drop of a file with all checks around it, inside and outside its block.</summary>
+    private static List<string> DropGuards(string razor)
+    {
+        var result = new List<string>();
+        foreach (var (start, inner, end) in DropRegions(razor))
+        {
+            var outer = Walk(razor[..start], drops: false).Open;
+            result.AddRange(Walk(razor[inner..end], drops: true, outer).Actions);
+        }
+        result.Sort(StringComparer.Ordinal);
+        return result;
+    }
+
+    /// <summary>Drop tags outside every drop block; the button components themselves are exempt.</summary>
+    private static List<string> StrayDrops(string razor)
+    {
+        if (razor.Contains("public bool AsDrop", StringComparison.Ordinal))
+        {
+            return [];
+        }
+        var masked = razor.ToCharArray();
+        foreach (var (start, _, end) in DropRegions(razor))
+        {
+            for (var i = start; i < end; i++)
+            {
+                masked[i] = ' ';
+            }
+        }
+        return Regex.Matches(new string(masked), @"<ActionDrop\b|\bAsDrop=""true""").Select(m => m.Value).ToList();
     }
 
     private static string? ShortIcon(string attrs, string attribute)
@@ -487,8 +487,8 @@ public sealed class PageHeaderScanTests
         return text[(open + 1)..];
     }
 
-    /// <summary>Every action in a region with the checks around it.</summary>
-    private static List<string> Guarded(string region, bool drops)
+    /// <summary>Every action in a text with its checks, and the checks still open at its end.</summary>
+    private static (List<string> Actions, List<string> Open) Walk(string region, bool drops, IEnumerable<string>? outer = null)
     {
         region = Regex.Replace(region, @"@\*.*?\*@", m => new string(' ', m.Length), RegexOptions.Singleline);
         var masked = region.ToCharArray();
@@ -506,14 +506,18 @@ public sealed class PageHeaderScanTests
                 var policy = Policy.Match(tag.Value);
                 events.Add((tag.Index, "auth", policy.Success ? policy.Groups[2].Value : "AuthorizeView"));
             }
+            else if (name == "NotAuthorized" && !tag.Value.EndsWith("/>", StringComparison.Ordinal))
+            {
+                events.Add((tag.Index, "not", ""));
+            }
             else if (ActionKey(name, attrs, drops) is { } key)
             {
                 events.Add((tag.Index, "action", key));
             }
         }
-        foreach (Match close in Regex.Matches(region, @"</AuthorizeView>"))
+        foreach (Match close in Regex.Matches(region, @"</AuthorizeView>|</NotAuthorized>"))
         {
-            events.Add((close.Index, "unauth", ""));
+            events.Add((close.Index, close.Value == "</AuthorizeView>" ? "unauth" : "endnot", ""));
         }
         var code = new string(masked);
         foreach (Match m in Code.Matches(code))
@@ -532,7 +536,7 @@ public sealed class PageHeaderScanTests
         }
 
         var result = new List<string>();
-        var stack = new List<string>();
+        var stack = new List<string>(outer ?? []);
         string? pending = null;
         var lastClosed = "";
         foreach (var (_, kind, value) in events.OrderBy(e => e.At))
@@ -544,6 +548,14 @@ public sealed class PageHeaderScanTests
                     break;
                 case "unauth":
                     stack.RemoveAt(stack.FindLastIndex(s => s.StartsWith("Policy ", StringComparison.Ordinal)));
+                    break;
+                case "not":
+                    var granted = stack.FindLastIndex(s => s.StartsWith("Policy ", StringComparison.Ordinal));
+                    stack[granted] = "nicht " + stack[granted];
+                    break;
+                case "endnot":
+                    var denied = stack.FindLastIndex(s => s.StartsWith("nicht Policy ", StringComparison.Ordinal));
+                    stack[denied] = stack[denied]["nicht ".Length..];
                     break;
                 case "if":
                     pending = $"if ({value})";
@@ -568,7 +580,7 @@ public sealed class PageHeaderScanTests
             }
         }
         result.Sort(StringComparer.Ordinal);
-        return result;
+        return (result, stack.Where(x => x != "{").ToList());
     }
 
     [Fact]
@@ -578,6 +590,7 @@ public sealed class PageHeaderScanTests
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (path, text) in RazorFiles())
         {
+            offenders.AddRange(StrayDrops(text).Select(t => $"{path}: {t} außerhalb von <Drops>/<ActionDrops>"));
             var regions = DropRegions(text).ToList();
             if (regions.Count == 0 || path == "Components/Common/Shared/PageHeader.razor")
             {
@@ -589,7 +602,7 @@ public sealed class PageHeaderScanTests
                 offenders.Add($"{path}: Tropfen ohne Eintrag in {nameof(FormerGuards)}");
                 continue;
             }
-            var now = regions.SelectMany(r => Guarded(r, drops: true)).Order(StringComparer.Ordinal).ToArray();
+            var now = DropGuards(text).ToArray();
             if (!now.SequenceEqual(former.Order(StringComparer.Ordinal)))
             {
                 offenders.Add($"{path}:{Environment.NewLine}  jetzt: {string.Join(Environment.NewLine + "         ", now)}{Environment.NewLine}  vorher: {string.Join(Environment.NewLine + "         ", former)}");
@@ -635,7 +648,40 @@ public sealed class PageHeaderScanTests
                 "Platzhalter | if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
                 "Print | ",
             ],
-            Guarded(wide, drops: false));
+            Walk(wide, drops: false).Actions);
+
+        const string denied = """
+            <AuthorizeView Policy="@Policies.Leadership">
+                <Authorized>
+                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" />
+                </Authorized>
+                <NotAuthorized>
+                    <ActionDrop Icon="@Icons.Material.Filled.Info" Label="Hinweis" />
+                </NotAuthorized>
+            </AuthorizeView>
+            """;
+        Assert.Equal(["Delete | Policy @Policies.Leadership", "Info | nicht Policy @Policies.Leadership"], Walk(denied, drops: true).Actions);
+
+        const string wrapped = """
+            <MudStack Class="noose-kopf-umbruch">
+                @if (_mayPrint)
+                {
+                    <ActionDrops>
+                        <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" />
+                    </ActionDrops>
+                }
+            </MudStack>
+            """;
+        Assert.Equal(["Print | if (_mayPrint)"], DropGuards(wrapped));
+
+        const string stray = """
+            <ActionDrops>
+                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" />
+            </ActionDrops>
+            <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" />
+            <FollowButton AsDrop="true" />
+            """;
+        Assert.Equal(2, StrayDrops(stray).Count);
     }
 
     [Fact]

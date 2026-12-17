@@ -5102,7 +5102,20 @@ button.noose-zeile {
         width: 40px;
         height: 40px;
         border-radius: 50%;
-        background-color: #46403a;
+        background-color: var(--mud-palette-lines-inputs);
+    }
+
+    .noose-tropfen-feld {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+    }
+
+    .noose-tropfen-offen > .noose-tropfen-feld {
+        pointer-events: auto;
     }
 
     .noose-tropfen-liste {
@@ -5126,9 +5139,16 @@ button.noose-zeile {
         transition: opacity var(--noose-dauer) var(--noose-kurve);
     }
 
-    .noose-tropfen-eintrag.noose-tropfen-da {
-        opacity: 1;
+    .noose-tropfen-offen .noose-tropfen-eintrag {
         pointer-events: auto;
+    }
+
+    .noose-tropfen-offen .noose-tropfen-eintrag[data-tropfen-da] {
+        opacity: 1;
+    }
+
+    .noose-tropfen-eintrag.noose-tropfen-an .mud-icon-button {
+        box-shadow: inset 0 0 0 2px var(--mud-palette-primary-lighten);
     }
 
     .noose-tropfen-eintrag .mud-icon-button {
