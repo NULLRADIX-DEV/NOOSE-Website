@@ -107,7 +107,7 @@ public sealed class HeaderTests(E2EFixture fixture)
             var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
             // demo cannot write
             await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToHaveCountAsync(0);
-            await Assertions.Expect(row.Locator(DropButton)).ToBeVisibleAsync();
+            await Assertions.Expect(row.Locator(".noose-tropfen-knopf >> visible=true")).ToBeVisibleAsync();
             await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveCountAsync(1);
             await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveCountAsync(1);
             Assert.False(await row.Locator("button:has-text('CSV')").IsVisibleAsync(), "CSV steht noch als Knopf in der Kopfzeile");
