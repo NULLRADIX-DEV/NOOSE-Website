@@ -985,22 +985,27 @@ html, body {
         margin: 0;
     }
 
-/* Bewerber-Chat: kompakte Absätze für Rich-Text-Nachrichten in der Sprechblase. */
-.bewerbung-chat-html p {
+/* Bewerber-Chat und Bürger-Antworten: kompakte Absätze für Rich-Text-Nachrichten in der Sprechblase. */
+.bewerbung-chat-html p,
+.buerger-nachricht-html p {
     margin: 0 0 .25rem 0;
 }
 
-    .bewerbung-chat-html p:last-child {
+    .bewerbung-chat-html p:last-child,
+    .buerger-nachricht-html p:last-child {
         margin-bottom: 0;
     }
 
 .bewerbung-chat-html ul,
-.bewerbung-chat-html ol {
+.bewerbung-chat-html ol,
+.buerger-nachricht-html ul,
+.buerger-nachricht-html ol {
     margin: .25rem 0;
 }
 
-/* Bewerber-Chat: Editor mit eigener Höhe (statt der globalen 340px-Mindesthöhe) und intern scrollen. */
-.bewerbung-chat-editor .ql-editor {
+/* Bewerber-Chat und Bürger-Antworten: Editor mit eigener Höhe (statt der globalen 340px-Mindesthöhe) und intern scrollen. */
+.bewerbung-chat-editor .ql-editor,
+.buerger-antwort-editor .ql-editor {
     min-height: 240px;
     max-height: 45vh;
     overflow-y: auto;

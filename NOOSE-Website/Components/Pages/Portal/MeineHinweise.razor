@@ -149,7 +149,15 @@ else if (_ready)
                                             <span> · bearbeitet</span>
                                         }
                                     </MudText>
-                                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@message.Text</MudText>
+                                    @if (message.IsHtml)
+                                    {
+                                        @* sanitized on save *@
+                                        <div class="dokument-html buerger-nachricht-html mud-typography-body2">@((MarkupString)message.Text)</div>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@message.Text</MudText>
+                                    }
                                 </MudStack>
                             </MudPaper>
                         }

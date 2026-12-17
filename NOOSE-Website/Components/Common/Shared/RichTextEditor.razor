@@ -176,7 +176,7 @@ else if (_lastCost is { } cost)
         try
         {
             // ?v= cache-buster: bump it on every richtext.js change (dynamic imports bypass asset fingerprinting)
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/richtext.js?v=23");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/richtext.js?v=24");
             _ref = DotNetObjectReference.Create(this);
             // the editor types a caption line; the stored row carries figure/figcaption
             Value = RichTextFigure.ToEditor(Value);
@@ -356,7 +356,7 @@ else if (_lastCost is { } cost)
     /// <summary>Agent-bound draft scope; without one the browser keeps nothing.</summary>
     // nobody who cannot save keeps a draft: it would be offered on every visit and never go away
     private string? DraftScope =>
-        !Compact && !string.IsNullOrWhiteSpace(DraftKey) && _user is { } user && user.MayContribute()
+        !string.IsNullOrWhiteSpace(DraftKey) && _user is { } user && user.MayContribute()
             && user.GetAgentId() is { Length: > 0 } me
             ? me + ":" + DraftKey
             : null;
@@ -376,7 +376,7 @@ else if (_lastCost is { } cost)
         }
         try
         {
-            await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/richtext.js?v=23");
+            await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/richtext.js?v=24");
             await module.InvokeVoidAsync("entwurfVerwerfenNachSchluessel", agentId + ":" + draftKey);
         }
         catch (JSDisconnectedException)

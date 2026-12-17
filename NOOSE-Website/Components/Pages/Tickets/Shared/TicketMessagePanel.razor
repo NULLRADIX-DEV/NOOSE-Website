@@ -56,7 +56,6 @@
                             </MudStack>
                             @if (_editingId == message.Id)
                             {
-                                @* plain text on purpose: the citizen thread has no sanitizer, line breaks are the formatting *@
                                 @if (IsInternal)
                                 {
                                     <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true"
@@ -64,10 +63,11 @@
                                 }
                                 else
                                 {
-                                    @* plain text on purpose: the citizen thread has no sanitizer, line breaks are the formatting *@
-                                    <MudTextField @bind-Value="_editText" Lines="3" Variant="Variant.Outlined"
-                                                  MaxLength="@TicketRules.MaxMessageLength" AutoFocus="true"
-                                                  Label="Antwort an den Bürger" />
+                                    @* no draft here *@
+                                    <div class="buerger-antwort-editor">
+                                        <RichTextEditor @key="message.Id" Value="@_editText" Compact="true"
+                                                        ValueChanged="@(v => _editText = v)" />
+                                    </div>
                                 }
                                 <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1">
                                     <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
@@ -85,6 +85,11 @@
                                 <MudText Typo="Typo.body2" Style="white-space:pre-wrap;" HtmlTag="div">
                                     <MentionText Segments="@SegmentsFor(message)" />
                                 </MudText>
+                            }
+                            else if (message.IsHtml)
+                            {
+                                @* sanitized on save *@
+                                <div class="dokument-html buerger-nachricht-html mud-typography-body2">@((MarkupString)message.Text)</div>
                             }
                             else
                             {
@@ -119,10 +124,11 @@
             }
             else
             {
-                <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
-                    <MudTextField @bind-Value="_draft" Label="Antwort an den Bürger"
-                                  Lines="3" Variant="Variant.Outlined" MaxLength="@TicketRules.MaxMessageLength" />
-                </TextDraft>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary mb-n2">Antwort an den Bürger</MudText>
+                <div class="buerger-antwort-editor">
+                    <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey"
+                                    ValueChanged="@(v => _draft = v)" />
+                </div>
             }
             <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes"
                                    Disabled="_busy" />
@@ -197,7 +203,7 @@
     private bool _templatesLoaded;
     private string _draft = string.Empty;
     private MentionInput? _noteInput;
-    private TextDraft? _replyDraft;
+    private RichTextEditor? _replyEditor;
 
     // a ticket shows the internal thread and the citizen thread side by side: one draft each
     private string ComposerDraftKey => $"ticket:{TicketId}:{(IsInternal ? "notiz" : "antwort")}";
@@ -249,8 +255,18 @@
         catch { /* ignore */ }
     }
 
-    private void Apply(PublicTemplateRow template)
-        => _draft = PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber));
+    private Task Apply(PublicTemplateRow template)
+        => SetReplyAsync(PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber)));
+
+    // plain-text sources
+    private async Task SetReplyAsync(string plain)
+    {
+        _draft = CitizenMessageFormat.FromPlain(plain);
+        if (_replyEditor is not null)
+        {
+            await _replyEditor.SetHtmlAsync(_draft);
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -290,7 +306,7 @@
         try
         {
             var suggestion = await Assist.SuggestTicketReplyAsync(TicketId, User);
-            _draft = suggestion.Text;
+            await SetReplyAsync(suggestion.Text);
             _suggestCost = suggestion.QuotaTokens;
             _suggestQuota = suggestion.Quota;
         }
@@ -311,9 +327,10 @@
         {
             await _noteInput.MarkSavedAsync();
         }
-        if (_replyDraft is not null)
+        if (_replyEditor is not null)
         {
-            await _replyDraft.MarkSavedAsync();
+            await _replyEditor.SetHtmlAsync(string.Empty);
+            await _replyEditor.MarkSavedAsync();
         }
     }
 
@@ -333,7 +350,8 @@
             }
             else
             {
-                await Tickets.ReplyToCitizenAsync(TicketId, _draft, User, upload);
+                var html = _replyEditor is not null ? await _replyEditor.GetHtmlAsync() : _draft;
+                await Tickets.ReplyToCitizenAsync(TicketId, html, User, upload);
             }
             await ComposerSavedAsync();
             _draft = string.Empty;
@@ -360,7 +378,7 @@
     private void BeginEdit(TicketMessageRow message)
     {
         _editingId = message.Id; // one edit at a time
-        _editText = message.Text;
+        _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
     }
 
     private void CancelEdit()

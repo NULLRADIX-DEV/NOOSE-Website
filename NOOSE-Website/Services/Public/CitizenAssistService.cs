@@ -84,7 +84,7 @@ public sealed class CitizenAssistService(
             // timestamp, and without it the two could swap places between calls
             .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
             .Take(MaxLines)
-            .Select(m => new ThreadLine(m.Text, m.AuthorIsCitizen, m.CreatedAt, m.Id))
+            .Select(m => new ThreadLine(m.Text, m.AuthorIsCitizen, m.CreatedAt, m.Id, m.IsHtml))
             .ToListAsync(cancellationToken);
         if (lines.Count == 0)
         {
@@ -142,7 +142,7 @@ public sealed class CitizenAssistService(
             // the tip and its automatic confirmation share one SaveChanges' timestamp, same as the ticket
             .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
             .Take(MaxLines)
-            .Select(m => new ThreadLine(m.Text, m.AuthorIsCitizen, m.CreatedAt, m.Id))
+            .Select(m => new ThreadLine(m.Text, m.AuthorIsCitizen, m.CreatedAt, m.Id, m.IsHtml))
             .ToListAsync(cancellationToken);
 
         var prompt = new StringBuilder();
@@ -245,7 +245,7 @@ public sealed class CitizenAssistService(
             objection.Id, ObjectionRules.MaxNoteLength, actor, cancellationToken);
     }
 
-    private sealed record ThreadLine(string Text, bool FromCitizen, DateTime CreatedAt, string Id);
+    private sealed record ThreadLine(string Text, bool FromCitizen, DateTime CreatedAt, string Id, bool IsHtml);
 
     private void EnsureConfigured()
     {
@@ -262,7 +262,7 @@ public sealed class CitizenAssistService(
         {
             // the sender's role only; the agency rows carry no agent, so there is nothing else to say
             prompt.AppendLine(line.FromCitizen ? citizenLabel : "Behörde:");
-            prompt.AppendLine(PromptRedactor.Clip(line.Text, MaxCharsPerLine));
+            prompt.AppendLine(PromptRedactor.Clip(CitizenMessageFormat.ToPlain(line.Text, line.IsHtml), MaxCharsPerLine));
             prompt.AppendLine();
         }
     }
