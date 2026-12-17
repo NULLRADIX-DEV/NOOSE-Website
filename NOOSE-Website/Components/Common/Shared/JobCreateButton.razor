@@ -5,6 +5,10 @@
     {
         <MudMenuItem Icon="@Icons.Material.Filled.AddTask" OnClick="Create">Aufgabe zu dieser Akte anlegen</MudMenuItem>
     }
+    else if (AsDrop)
+    {
+        <ActionDrop Icon="@Icons.Material.Filled.AddTask" Label="Aufgabe zu dieser Akte anlegen" OnClick="Create" />
+    }
     else
     {
         <MudTooltip Text="Aufgabe zu dieser Akte anlegen">
@@ -19,6 +23,8 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
 
     private void Create()
         => Nav.NavigateTo($"/aufgaben/neu?bezugTyp={Uri.EscapeDataString(EntityType)}&bezugId={Uri.EscapeDataString(EntityId)}");

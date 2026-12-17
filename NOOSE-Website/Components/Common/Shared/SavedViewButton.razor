@@ -16,6 +16,10 @@
     @Entries
     <MudDivider Class="my-1" />
 }
+else if (!string.IsNullOrEmpty(_agentId) && !_isDemo && AsDrop)
+{
+    <ActionDrop Icon="@Icons.Material.Filled.BookmarkBorder" Label="Ansichten" Menu="@Entries" />
+}
 else if (!string.IsNullOrEmpty(_agentId) && !_isDemo)
 {
     <MudMenu Label="Ansichten" StartIcon="@Icons.Material.Filled.BookmarkBorder" Variant="Variant.Text"
@@ -45,6 +49,9 @@ else if (!string.IsNullOrEmpty(_agentId) && !_isDemo)
     /// second instance doing the same would load the list twice per navigation.
     /// </remarks>
     [Parameter] public bool AsMenuItem { get; set; }
+
+    /// <summary>Renders the menu as a drop of <c>ActionDrops</c>; it still hands views over to the list.</summary>
+    [Parameter] public bool AsDrop { get; set; }
 
     private string? _agentId;
     private bool _isDemo;

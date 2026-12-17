@@ -6,6 +6,10 @@
 {
     <MudMenuItem Icon="@Icons.Material.Filled.Share" OnClick="OpenAsync">Partner-Freigabe</MudMenuItem>
 }
+else if (AsDrop)
+{
+    <ActionDrop Icon="@Icons.Material.Filled.Share" Label="Partner-Freigabe" OnClick="OpenAsync" />
+}
 else
 {
     <MudTooltip Text="Partner-Freigabe verwalten oder beantragen">
@@ -19,6 +23,8 @@ else
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
 
     private Task OpenAsync() => PartnerShareDialog.ShowAsync(DialogService, EntityType, EntityId);
 }

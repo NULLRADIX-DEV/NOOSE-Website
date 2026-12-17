@@ -13,6 +13,17 @@
         <MudMenuItem Icon="@Icons.Material.Filled.Send" OnClick="OpenAsync">In Discord teilen</MudMenuItem>
     }
 }
+else if (_channels.Count > 0 && AsDrop)
+{
+    @if (Restricted)
+    {
+        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="Teilen gesperrt (Verschlusssache)" Disabled="true" />
+    }
+    else
+    {
+        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" OnClick="OpenAsync" />
+    }
+}
 else if (_channels.Count > 0)
 {
     @if (Restricted)
@@ -39,6 +50,8 @@ else if (_channels.Count > 0)
     [Parameter] public bool Restricted { get; set; }
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
     /// <summary>Channels loaded by the page; set means no own load.</summary>
     [Parameter] public RecordHeaderState? Preloaded { get; set; }
 

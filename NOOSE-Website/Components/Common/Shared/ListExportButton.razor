@@ -10,6 +10,10 @@
         CSV herunterladen
     </MudMenuItem>
 }
+else if (_mayExport && AsDrop)
+{
+    <ActionDrop Icon="@Icons.Material.Filled.Download" Label="CSV herunterladen" OnClick="ExportAsync" Disabled="@(Disabled || _busy)" />
+}
 else if (_mayExport)
 {
     <MudTooltip Text="Die gefilterte Liste in der angezeigten Sortierung als CSV herunterladen">
@@ -28,6 +32,8 @@ else if (_mayExport)
     [Parameter] public bool Disabled { get; set; }
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _mayExport;

@@ -382,6 +382,329 @@
 
     if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }
 
+    var DROP_LEVEL = {
+        mittel: { k: 170, c: 22, stagger: 38, stretch: 3200, maxS: 0.14 },
+        krass: { k: 240, c: 16, stagger: 46, stretch: 1500, maxS: 0.42 }
+    };
+    var DROP_D = 40;
+    var DROP_GAP = 8;
+    var DROP_DOWN = 12;
+    var DROP_CLOSE = 300;
+    var DROP_PAD = 8;
+    var DROP_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    var dropHosts = new Map();
+    var phoneQuery = window.matchMedia ? window.matchMedia('(max-width: 599.98px)') : null;
+
+    function attachDrops(id) {
+        var host = document.getElementById(id);
+        var known = dropHosts.get(id);
+        if (known && known.host === host) { return; }
+        if (known) { detachDrops(id); }
+        if (!host) { return; }
+        var st = {
+            host: host,
+            trig: host.querySelector('.noose-tropfen-knopf'),
+            list: host.querySelector('.noose-tropfen-liste'),
+            goo: host.querySelector('.noose-tropfen-goo'),
+            anchor: host.querySelector('.noose-tropfen-anker'),
+            drops: [], open: false, hovered: false, running: false, last: 0, timer: 0,
+            mode: 'links', gl: 0, gt: 0, off: [], dead: false
+        };
+        if (!st.trig || !st.list || !st.goo) { return; }
+        dropHosts.set(id, st);
+        listen(st, host, 'pointerenter', function (e) {
+            if (e.pointerType !== 'mouse') { return; }
+            window.clearTimeout(st.timer);
+            if (!st.open) { st.hovered = true; openDrops(st); }
+        });
+        listen(st, host, 'pointerleave', function (e) { if (e.pointerType === 'mouse') { armClose(st); } });
+        listen(st, st.trig, 'click', function () {
+            if (!st.open) { openDrops(st); } else if (st.hovered) { st.hovered = false; } else { closeDrops(st, false); }
+        });
+        listen(st, st.list, 'click', function (e) {
+            var entry = entryOf(st, e.target);
+            if (entry && !entry.querySelector('.mud-menu')) { window.setTimeout(function () { closeDrops(st, false); }, 0); }
+        });
+        listen(st, document, 'pointerdown', function (e) {
+            if (st.open && !host.contains(e.target) && !(e.target.closest && e.target.closest('.noose-tropfen-menue'))) { closeDrops(st, false); }
+        }, true);
+        listen(st, host, 'keydown', function (e) { dropKey(st, e); });
+        listen(st, host, 'focusout', function (e) {
+            var to = e.relatedTarget;
+            if (st.open && to && !host.contains(to) && !(to.closest && to.closest('.noose-tropfen-menue'))) { closeDrops(st, false); }
+        });
+        st.width = window.innerWidth;
+        listen(st, window, 'resize', function () {
+            if (window.innerWidth !== st.width) { st.width = window.innerWidth; closeDrops(st, false); }
+        });
+        st.observer = new MutationObserver(function () { syncDrops(st); });
+        st.observer.observe(st.list, { childList: true, subtree: true });
+        syncDrops(st);
+        host.setAttribute('data-tropfen-bereit', '');
+    }
+
+    function detachDrops(id) {
+        var st = dropHosts.get(id);
+        if (!st) { return; }
+        dropHosts.delete(id);
+        st.dead = true;
+        window.clearTimeout(st.timer);
+        if (st.observer) { st.observer.disconnect(); }
+        st.off.forEach(function (f) { f(); });
+        st.off = [];
+    }
+
+    function listen(st, target, type, fn, capture) {
+        target.addEventListener(type, fn, !!capture);
+        st.off.push(function () { target.removeEventListener(type, fn, !!capture); });
+    }
+
+    function entryOf(st, node) {
+        while (node && node.parentElement !== st.list) { node = node.parentElement; }
+        return node || null;
+    }
+
+    function dropButtons(st) {
+        return [].slice.call(st.list.querySelectorAll('button, a[href]'));
+    }
+
+    function syncDrops(st) {
+        if (st.dead) { return; }
+        var entries = [].slice.call(st.list.children);
+        var next = entries.map(function (el) {
+            var d = st.drops.filter(function (x) { return x.el === el; })[0];
+            if (!d) {
+                var blob = document.createElement('span');
+                blob.className = 'noose-tropfen-blase';
+                st.goo.appendChild(blob);
+                d = { el: el, blob: blob, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, start: 0 };
+            }
+            return d;
+        });
+        st.drops.forEach(function (d) { if (next.indexOf(d) < 0) { d.blob.remove(); } });
+        st.drops = next;
+        dropButtons(st).forEach(function (b) {
+            if (st.open) { b.removeAttribute('tabindex'); } else { b.tabIndex = -1; }
+        });
+        if (st.open) {
+            layoutDrops(st);
+            runDrops(st);
+        } else {
+            sizeGoo(st, []);
+            st.drops.forEach(function (d) { drawDrop(st, d, 0, 0); });
+        }
+    }
+
+    function headOf(st) {
+        return st.host.closest('.noose-aktenkopf, .noose-kopf-umbruch') || st.host.parentElement;
+    }
+
+    function freeLeft(st, hr) {
+        var head = headOf(st);
+        var edge = Math.max(0, head ? head.getBoundingClientRect().left : 0);
+        var cy = hr.top + hr.height / 2;
+        var top = cy - DROP_D / 2 - 4;
+        var bottom = cy + DROP_D / 2 + 4;
+        var take = function (r) {
+            if (r.width < 1 || r.height < 1 || r.left >= hr.left - 1) { return; }
+            if (r.bottom > top && r.top < bottom) { edge = Math.max(edge, r.right); }
+        };
+        if (head) {
+            var walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+            var range = document.createRange();
+            for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+                if (!n.data.trim() || st.host.contains(n)) { continue; }
+                range.selectNodeContents(n);
+                [].forEach.call(range.getClientRects(), take);
+            }
+            [].forEach.call(head.querySelectorAll('button, a, img, svg, input, .mud-chip'), function (el) {
+                if (!st.host.contains(el)) { take(el.getBoundingClientRect()); }
+            });
+        }
+        return hr.left - edge - DROP_GAP;
+    }
+
+    function rowTop(st, hr) {
+        var head = headOf(st);
+        var title = head ? head.querySelector('.noose-aktenkopf-titel h1, .mud-typography-h4') : null;
+        var y = DROP_D + DROP_GAP * 2 + 6;
+        if (title) {
+            var range = document.createRange();
+            range.selectNodeContents(title);
+            var tr = range.getBoundingClientRect();
+            y = Math.max(y, tr.bottom + DROP_GAP / 2 + DROP_D / 2 - (hr.top + hr.height / 2));
+        }
+        return y;
+    }
+
+    function layoutDrops(st) {
+        var n = st.drops.length;
+        var hr = st.host.getBoundingClientRect();
+        var step = DROP_D + DROP_GAP;
+        var targets = [];
+        var i;
+        st.host.classList.remove('noose-tropfen-rechts');
+        if (phoneQuery && phoneQuery.matches) {
+            st.mode = 'unten';
+            var below = window.innerHeight - hr.bottom - DROP_GAP;
+            var above = hr.top - DROP_GAP;
+            var want = n * (DROP_D + DROP_DOWN);
+            var up = below < want && above > below;
+            var room = up ? above : below;
+            var down = Math.max(DROP_D + 4, Math.min(DROP_D + DROP_DOWN, room / Math.max(n, 1)));
+            for (i = 0; i < n; i++) { targets.push({ x: 0, y: (up ? -1 : 1) * ((i + 1) * down + 4) }); }
+            var vw = document.documentElement.clientWidth;
+            var left = hr.left - DROP_GAP;
+            var right = vw - hr.right - DROP_GAP;
+            if (right > left) { st.host.classList.add('noose-tropfen-rechts'); }
+            st.host.style.setProperty('--noose-tropfen-text-max', Math.max(40, Math.floor(Math.max(left, right) - 4)) + 'px');
+        } else if (n * step + 4 <= freeLeft(st, hr)) {
+            st.mode = 'links';
+            for (i = 0; i < n; i++) { targets.push({ x: -(i + 1) * step - 4, y: 0 }); }
+        } else {
+            st.mode = 'reihe';
+            var head = headOf(st);
+            var minLeft = Math.max(DROP_GAP, head ? head.getBoundingClientRect().left : 0);
+            var perRow = Math.max(1, Math.floor((hr.left + hr.width / 2 - DROP_D / 2 - minLeft) / step) + 1);
+            var y0 = rowTop(st, hr);
+            for (i = 0; i < n; i++) { targets.push({ x: -(i % perRow) * step, y: y0 + Math.floor(i / perRow) * step }); }
+        }
+        st.drops.forEach(function (d, j) { d.tx = targets[j].x; d.ty = targets[j].y; });
+        st.list.setAttribute('aria-orientation', st.mode === 'links' ? 'horizontal' : 'vertical');
+        sizeGoo(st, targets);
+    }
+
+    function sizeGoo(st, targets) {
+        var w = st.host.offsetWidth || 40;
+        var h = st.host.offsetHeight || 40;
+        var l = 0, t = 0, r = w, b = h;
+        targets.forEach(function (p) {
+            l = Math.min(l, w / 2 + p.x - DROP_D / 2 - DROP_PAD);
+            t = Math.min(t, h / 2 + p.y - DROP_D / 2 - DROP_PAD);
+            b = Math.max(b, h / 2 + p.y + DROP_D / 2 + DROP_PAD);
+        });
+        st.gl = l;
+        st.gt = t;
+        var s = st.goo.style;
+        s.left = l + 'px';
+        s.top = t + 'px';
+        s.width = (r - l) + 'px';
+        s.height = (b - t) + 'px';
+        if (st.anchor) { st.anchor.style.transform = 'translate(' + (w / 2 - DROP_D / 2 - l) + 'px,' + (h / 2 - DROP_D / 2 - t) + 'px)'; }
+    }
+
+    function drawDrop(st, d, s, a) {
+        var w = st.host.offsetWidth || 40;
+        var h = st.host.offsetHeight || 40;
+        var bx = w / 2 + d.x - DROP_D / 2 - st.gl;
+        var by = h / 2 + d.y - DROP_D / 2 - st.gt;
+        d.blob.style.transform = 'translate(' + bx + 'px,' + by + 'px) rotate(' + a + 'rad) scale(' + (1 + s) + ',' + (1 - s * 0.55) + ') rotate(' + (-a) + 'rad)';
+        d.el.style.transform = 'translate(' + d.x + 'px,' + d.y + 'px)';
+    }
+
+    function stepDrops(st, now) {
+        if (st.dead) { st.running = false; return; }
+        var total = Math.min((now - st.last) / 1000, 0.1);
+        st.last = now;
+        var cfg = DROP_LEVEL[level()];
+        var moving = false;
+        st.drops.forEach(function (d) {
+            if (now < d.start) { drawDrop(st, d, 0, 0); moving = true; return; }
+            for (var t = 0; t < total; t += 1 / 240) {
+                var dt = Math.min(1 / 240, total - t);
+                d.vx += (cfg.k * (d.tx - d.x) - cfg.c * d.vx) * dt;
+                d.vy += (cfg.k * (d.ty - d.y) - cfg.c * d.vy) * dt;
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+            }
+            var v = Math.hypot(d.vx, d.vy);
+            var rest = Math.hypot(d.tx - d.x, d.ty - d.y);
+            if (v > 4 || rest > 0.4) { moving = true; } else { d.x = d.tx; d.y = d.ty; d.vx = 0; d.vy = 0; }
+            drawDrop(st, d, Math.min(v / cfg.stretch, cfg.maxS), Math.atan2(d.vy, d.vx));
+            d.el.classList.toggle('noose-tropfen-da', st.open && rest < 8);
+        });
+        if (moving) {
+            requestAnimationFrame(function (n) { stepDrops(st, n); });
+            return;
+        }
+        st.running = false;
+        st.host.classList.remove('noose-tropfen-fliesst');
+        if (!st.open) { sizeGoo(st, []); st.drops.forEach(function (d) { drawDrop(st, d, 0, 0); }); }
+    }
+
+    function runDrops(st) {
+        st.host.classList.add('noose-tropfen-fliesst');
+        if (st.running) { return; }
+        st.running = true;
+        st.last = performance.now();
+        requestAnimationFrame(function (n) { stepDrops(st, n); });
+    }
+
+    function openDrops(st) {
+        window.clearTimeout(st.timer);
+        if (st.open || st.dead || !st.drops.length) { return; }
+        st.open = true;
+        st.host.classList.add('noose-tropfen-offen');
+        st.trig.setAttribute('aria-expanded', 'true');
+        st.list.removeAttribute('inert');
+        st.list.removeAttribute('aria-hidden');
+        dropButtons(st).forEach(function (b) { b.removeAttribute('tabindex'); });
+        layoutDrops(st);
+        var cfg = DROP_LEVEL[level()];
+        var now = performance.now();
+        st.drops.forEach(function (d, i) { d.start = now + i * cfg.stagger; });
+        runDrops(st);
+    }
+
+    function closeDrops(st, focusTrigger) {
+        window.clearTimeout(st.timer);
+        st.hovered = false;
+        if (!st.open || st.dead) { return; }
+        var inside = st.list.contains(document.activeElement);
+        st.open = false;
+        st.host.classList.remove('noose-tropfen-offen');
+        st.trig.setAttribute('aria-expanded', 'false');
+        dropButtons(st).forEach(function (b) { b.tabIndex = -1; });
+        st.list.setAttribute('inert', '');
+        st.list.setAttribute('aria-hidden', 'true');
+        if (inside || focusTrigger) { st.trig.focus(); }
+        var cfg = DROP_LEVEL[level()];
+        var now = performance.now();
+        var n = st.drops.length;
+        st.drops.forEach(function (d, i) {
+            d.tx = 0;
+            d.ty = 0;
+            d.start = now + (n - 1 - i) * cfg.stagger * 0.5;
+            d.el.classList.remove('noose-tropfen-da');
+        });
+        runDrops(st);
+    }
+
+    function armClose(st) {
+        window.clearTimeout(st.timer);
+        var tick = function () {
+            if (document.querySelector('.mud-popover-open.noose-tropfen-menue')) { st.timer = window.setTimeout(tick, DROP_CLOSE); return; }
+            closeDrops(st, false);
+        };
+        st.timer = window.setTimeout(tick, DROP_CLOSE);
+    }
+
+    function dropKey(st, e) {
+        if (e.key === 'Escape') {
+            if (st.open) { closeDrops(st, true); }
+            return;
+        }
+        if (!st.open || DROP_KEYS.indexOf(e.key) < 0) { return; }
+        var items = st.drops.map(function (d) { return d.el.querySelector('button:not(:disabled), a[href]'); }).filter(Boolean);
+        if (!items.length) { return; }
+        e.preventDefault();
+        var ahead = st.mode === 'unten'
+            ? e.key === 'ArrowDown' || e.key === 'ArrowRight'
+            : e.key === 'ArrowLeft' || e.key === 'ArrowDown';
+        var i = items.indexOf(document.activeElement);
+        items[i < 0 ? 0 : (i + (ahead ? 1 : items.length - 1)) % items.length].focus();
+    }
+
     var WAIT_MAX = 250;
     var REPEAT_GAP = 3000;
     var LIST_TYPES = ['personen', 'fraktionen', 'vorgaenge', 'operationen', 'personengruppen', 'parteien', 'drogenrouten', 'taskforces'];
@@ -645,8 +968,8 @@
         level: level,
         spring: spring,
         pageReady: pageReady,
-        attachDrops: noop,
-        detachDrops: noop,
+        attachDrops: attachDrops,
+        detachDrops: detachDrops,
         bumpBadge: bumpBadge,
         get transitioning() { return vt !== null; }
     };

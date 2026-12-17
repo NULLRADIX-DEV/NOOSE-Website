@@ -9,6 +9,10 @@
         Dossier herunterladen
     </MudMenuItem>
 }
+else if (_mayExport && AsDrop)
+{
+    <ActionDrop Icon="@Icons.Material.Filled.FileDownload" Label="Dossier herunterladen" OnClick="ExportAsync" Disabled="_busy" />
+}
 else if (_mayExport)
 {
     <MudTooltip Text="Dossier (.md) – die ganze Akte als Datei herunterladen">
@@ -22,6 +26,8 @@ else if (_mayExport)
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _mayExport;

@@ -10,6 +10,13 @@
         @(_followed ? "Nicht mehr folgen" : "Dieser Akte folgen")
     </MudMenuItem>
 }
+else if (_mayWrite && AsDrop)
+{
+    <ActionDrop Icon="@(_followed ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
+                Color="@(_followed ? Color.Warning : Color.Default)" Active="_followed"
+                Label="@(_followed ? "Nicht mehr folgen" : "Dieser Akte folgen")"
+                OnClick="ToggleAsync" Disabled="_busy" />
+}
 else if (_mayWrite)
 {
     <MudButton Variant="@(_followed ? Variant.Filled : Variant.Outlined)"
@@ -27,6 +34,8 @@ else if (_mayWrite)
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    [Parameter] public bool AsDrop { get; set; }
     /// <summary>Follow state loaded with the head; skips the own load.</summary>
     [Parameter] public bool? Followed { get; set; }
     /// <summary>Follow state loaded by the page; set means no own load.</summary>

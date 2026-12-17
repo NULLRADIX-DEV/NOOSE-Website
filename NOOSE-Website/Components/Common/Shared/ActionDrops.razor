@@ -1,0 +1,57 @@
+@* The ⋯ drop of a head: holds the secondary actions, fluid.js moves them. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="noose-tropfen" id="@_id">
+    <div class="noose-tropfen-goo" aria-hidden="true"><span class="noose-tropfen-anker"></span></div>
+    <MudIconButton Icon="@Icons.Material.Filled.MoreHoriz" Color="Color.Inherit" Class="noose-tropfen-knopf"
+                   aria-label="@Label" aria-haspopup="true" aria-expanded="false" aria-controls="@ListId" />
+    <div class="noose-tropfen-liste" id="@ListId" role="menu" aria-label="@Label" aria-hidden="true" inert>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>The drops: <c>ActionDrop</c>s and buttons with <c>AsDrop</c>, each behind its own check.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter] public string Label { get; set; } = "Weitere Aktionen";
+
+    private readonly string _id = "noose-tropfen-" + Guid.NewGuid().ToString("N")[..10];
+    private bool _attached;
+
+    private string ListId => _id + "-liste";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.attachDrops", _id);
+            _attached = true;
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            /* ignore */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_attached)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("nooseFluid.detachDrops", _id);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
+        {
+            /* ignore */
+        }
+    }
+}

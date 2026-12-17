@@ -189,12 +189,54 @@ public sealed class FluidScriptScanTests
         Assert.Contains("window.setTimeout(function () { settle(state, true); }, WAIT_MAX);", script);
         Assert.Contains("typeof document.startViewTransition === 'function'", script);
         Assert.Contains("state.transition.skipTransition()", script);
-        Assert.DoesNotContain("preventDefault", script);
+        var outsideDrops = script.Replace(DropsCode(script), "", StringComparison.Ordinal);
+        Assert.DoesNotContain("preventDefault", outsideDrops);
         Assert.DoesNotContain("stopPropagation", script);
 
         var replace = script[script.IndexOf("history.replaceState = function", StringComparison.Ordinal)..];
         replace = replace[..replace.IndexOf("};", StringComparison.Ordinal)];
         Assert.DoesNotContain("begin(", replace);
+    }
+
+    private static string DropsCode(string script)
+    {
+        var start = script.IndexOf("var DROP_LEVEL = {", StringComparison.Ordinal);
+        var end = script.IndexOf("var WAIT_MAX = 250;", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "drop code not before the page change");
+        return script[start..end];
+    }
+
+    [Fact]
+    public void Drops_are_wired_and_clean_up()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var drops = DropsCode(script);
+
+        Assert.Contains("attachDrops: attachDrops,", script);
+        Assert.Contains("detachDrops: detachDrops,", script);
+        Assert.DoesNotContain("attachDrops: noop", script);
+        // removable listeners only
+        Assert.Equal(0, System.Text.RegularExpressions.Regex.Matches(drops, @"(?<!target)\.addEventListener\(").Count);
+        Assert.Contains("st.off.forEach(function (f) { f(); });", drops);
+        Assert.Contains("st.observer.disconnect();", drops);
+        Assert.Contains("window.clearTimeout(st.timer);", drops);
+        Assert.Contains("var DROP_CLOSE = 300;", drops);
+        Assert.Contains("if (e.pointerType !== 'mouse') { return; }", drops);
+    }
+
+    [Fact]
+    public void Closed_drops_leave_the_tab_order()
+    {
+        var drops = DropsCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
+
+        Assert.Contains("st.list.setAttribute('inert', '');", drops);
+        Assert.Contains("st.list.setAttribute('aria-hidden', 'true');", drops);
+        Assert.Contains("b.tabIndex = -1;", drops);
+        Assert.Contains("st.trig.setAttribute('aria-expanded', 'false');", drops);
+        Assert.Contains("if (inside || focusTrigger) { st.trig.focus(); }", drops);
+        // arrow keys only
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(drops, "preventDefault"));
+        Assert.Contains("if (!st.open || DROP_KEYS.indexOf(e.key) < 0) { return; }", drops);
     }
 
     [Fact]

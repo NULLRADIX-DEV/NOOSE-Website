@@ -1,0 +1,46 @@
+@* One secondary action of ActionDrops, behind its own permission check. *@
+
+<div class="@EntryClass">
+    @if (Menu is not null)
+    {
+        <MudMenu Dense="true" Disabled="@Disabled" PopoverClass="noose-tropfen-menue"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ActivatorContent>
+                <MudTooltip Text="@Label">
+                    <MudIconButton Icon="@Icon" Color="@Color" Disabled="@Disabled" OnClick="@context.ToggleAsync"
+                                   aria-label="@Label" aria-haspopup="true" role="menuitem" />
+                </MudTooltip>
+            </ActivatorContent>
+            <ChildContent>@Menu</ChildContent>
+        </MudMenu>
+    }
+    else
+    {
+        <MudTooltip Text="@Label">
+            <MudIconButton Icon="@Icon" Color="@Color" Href="@Href" Target="@Target" OnClick="OnClick"
+                           Disabled="@Disabled" aria-label="@Label" role="menuitem" />
+        </MudTooltip>
+    }
+    <span class="noose-tropfen-text" aria-hidden="true">@Label</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    /// <summary>Tooltip, accessible name and phone caption.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string? Target { get; set; }
+    [Parameter] public Color Color { get; set; } = Color.Default;
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Toggle state; the caller shows it in the icon as well.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>Menu entries; the drop then opens a normal dropdown.</summary>
+    [Parameter] public RenderFragment? Menu { get; set; }
+
+    private string EntryClass => Active ? "noose-tropfen-eintrag noose-tropfen-an" : "noose-tropfen-eintrag";
+}

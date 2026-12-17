@@ -5040,6 +5040,108 @@ button.noose-zeile {
     }
 }
 
+/* Action drops: fluid.js places each drop, the goo layer only decorates. */
+@media screen {
+    .noose-tropfen {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+        align-self: center;
+    }
+
+    .noose-tropfen.noose-tropfen-offen {
+        z-index: 6;
+    }
+
+    .noose-tropfen:not(:has(.noose-tropfen-eintrag)) {
+        display: none;
+    }
+
+    .noose-tropfen-knopf {
+        position: relative;
+        z-index: 2;
+    }
+
+    .noose-tropfen-knopf .mud-icon-root {
+        transition: transform var(--noose-fluss-eintritt) var(--noose-feder);
+    }
+
+    .noose-tropfen-offen .noose-tropfen-knopf .mud-icon-root {
+        transform: rotate(90deg);
+    }
+
+    .noose-tropfen-goo {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-tropfen-offen > .noose-tropfen-goo,
+    .noose-tropfen-fliesst > .noose-tropfen-goo {
+        opacity: 1;
+    }
+
+    .noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-k);
+    }
+
+    [data-fluid=mittel] .noose-tropfen-fliesst > .noose-tropfen-goo {
+        filter: url(#noose-goo-m);
+    }
+
+    .noose-tropfen-anker,
+    .noose-tropfen-blase {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background-color: #46403a;
+    }
+
+    .noose-tropfen-liste {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .noose-tropfen-eintrag {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 1;
+        width: 40px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
+        opacity: 0;
+        transition: opacity var(--noose-dauer) var(--noose-kurve);
+    }
+
+    .noose-tropfen-eintrag.noose-tropfen-da {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .noose-tropfen-eintrag .mud-icon-button {
+        width: 40px;
+        height: 40px;
+        padding: 8px;
+    }
+
+    .noose-tropfen-text {
+        display: none;
+    }
+}
+
 /* === Handy-Ansicht === */
 /* Phone and narrow rules only. "schmal" is below 960px, "Handy" below 600px; at 960px and up nothing here applies, and
    print never sees a screen rule. Every rule in this section sits in one of these wrappers, checked by
@@ -5843,5 +5945,32 @@ button.noose-zeile {
 
     .mud-main-content .mud-table-root .mud-table-cell:first-child {
         padding-inline-start: 12px;
+    }
+}
+
+/* action drops on a phone: downward, each with its caption */
+@media screen and (max-width: 599.98px) {
+    .noose-tropfen-text {
+        display: block;
+        position: absolute;
+        top: 50%;
+        right: calc(100% + 10px);
+        max-width: var(--noose-tropfen-text-max, 200px);
+        padding: 2px 8px;
+        border-radius: 6px;
+        overflow: hidden;
+        background-color: var(--mud-palette-surface);
+        color: var(--mud-palette-text-primary);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        pointer-events: none;
+        transform: translateY(-50%);
+    }
+
+    .noose-tropfen-rechts .noose-tropfen-text {
+        right: auto;
+        left: calc(100% + 10px);
     }
 }
