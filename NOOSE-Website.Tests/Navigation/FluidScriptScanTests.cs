@@ -76,6 +76,82 @@ public sealed class FluidScriptScanTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rail, "data-fluid-zahl").Count);
     }
 
+    private static string SnackAndBellCode(string script)
+    {
+        var start = script.IndexOf("var SNACK_OUT = ", StringComparison.Ordinal);
+        var end = script.IndexOf("function enterRows(", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "snackbar and bell code not before the rows");
+        return script[start..end];
+    }
+
+    [Fact]
+    public void Snackbar_glide_is_short_and_moves_only_transform_and_opacity()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+        var code = SnackAndBellCode(script);
+
+        var outMs = int.Parse(Regex.Match(code, @"var SNACK_OUT = (\d+);").Groups[1].Value);
+        Assert.InRange(outMs, 100, 300);
+        var flowMs = int.Parse(Regex.Match(code, @"var SNACK_FLOW = (\d+);").Groups[1].Value);
+        Assert.InRange(flowMs, 100, 900);
+        Assert.Contains("{ opacity: 0, transform: 'translateY(24px) scale(0.94)' }", code);
+        Assert.Contains("{ duration: SNACK_OUT, easing: 'ease-in', fill: 'forwards' }", code);
+        Assert.Contains("setTimeout(function () { g.remove(); }, SNACK_OUT + 40);", code);
+        Assert.Contains("composite: 'add'", code);
+        Assert.Contains("var g = build(s, rect);", code);
+
+        // keyframes stay compositor-only
+        var frames = Regex.Matches(code, @"\.animate\(\s*\[(?<k>[^\]]*)\]", RegexOptions.Singleline);
+        Assert.Equal(2, frames.Count);
+        foreach (Match f in frames)
+        {
+            var props = Regex.Matches(f.Groups["k"].Value, @"(\w+):").Select(m => m.Groups[1].Value).Distinct();
+            Assert.All(props, p => Assert.Contains(p, new[] { "opacity", "transform" }));
+        }
+
+        Assert.Contains("rec.target.id === 'mud-snackbar-container'", script);
+        Assert.Contains("eachMatch(n, '.mud-snackbar', function (s) { if (snacks.has(s)) { glideSnack(s); } });", script);
+        Assert.Contains("if (boxes) { boxes.forEach(function (box) { measureSnacks(box, true); }); }", script);
+    }
+
+    [Fact]
+    public void Snackbar_hands_its_show_and_hide_to_the_fluid_layer()
+    {
+        var program = Read("Program.cs");
+
+        Assert.Contains("config.SnackbarConfiguration.ShowTransitionDuration = 0;", program);
+        Assert.Contains("config.SnackbarConfiguration.HideTransitionDuration = 0;", program);
+    }
+
+    [Fact]
+    public void Bell_swings_only_when_a_live_count_rises()
+    {
+        var code = SnackAndBellCode(Read(Path.Combine("wwwroot", "js", "fluid.js")));
+
+        Assert.Contains("var BELL_SWING = 18;", code);
+        Assert.Contains("var BELL_TIME = 800;", code);
+        Assert.Contains("if (!(now > before)) { return; }", code);
+        Assert.Contains("var before = rings.has(el) ? rings.get(el) : now;", code);
+        Assert.Contains("if (last) { last.cancel(); }", code);
+        Assert.Contains("svg.style.transformOrigin = '50% 10%';", code);
+        Assert.Contains("{ duration: BELL_TIME, easing: 'linear' }", code);
+        Assert.Contains("Math.exp(-3 * t) * Math.sin(t * Math.PI * 5)", code);
+
+        var bell = Read(Path.Combine("Components", "Layout", "NotificationBell.razor"));
+        Assert.Contains("data-fluid-glocke=\"@_rings\"", bell);
+        Assert.Single(Regex.Matches(bell, @"_rings\+\+"));
+        Assert.Contains("var ready = !_load;", bell);
+        Assert.Contains("if (ready && _unread > before)", bell);
+
+        // not on load
+        var init = bell[bell.IndexOf("OnInitializedAsync", StringComparison.Ordinal)..bell.IndexOf("private async Task LoadAsync", StringComparison.Ordinal)];
+        Assert.DoesNotContain("_rings", init);
+        var load = bell[bell.IndexOf("private async Task LoadAsync", StringComparison.Ordinal)..bell.IndexOf("private async Task OpenAsync", StringComparison.Ordinal)];
+        Assert.DoesNotContain("_rings", load);
+        var received = bell[bell.IndexOf("private void OnReceived", StringComparison.Ordinal)..];
+        Assert.Contains("_rings++", received);
+    }
+
     [Fact]
     public void Row_entry_stays_within_its_limits()
     {

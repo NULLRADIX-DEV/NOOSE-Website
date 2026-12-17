@@ -221,6 +221,7 @@
     var badgeObserver = typeof MutationObserver === 'function' ? new MutationObserver(function (records) {
         var seen = new Set();
         records.forEach(function (rec) {
+            if (rec.type === 'attributes') { ringBell(rec.target); return; }
             var el = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
             while (el && !el.hasAttribute('data-fluid-zahl')) { el = el.parentElement; }
             if (el && !seen.has(el)) { seen.add(el); bumpBadge(el); }
@@ -234,7 +235,11 @@
     function watchBadge(el) {
         if (!badgeObserver || lastText.has(el)) { return; }
         lastText.set(el, el.textContent);
-        badgeObserver.observe(el, { characterData: true, childList: true, subtree: true });
+        var bell = el.hasAttribute('data-fluid-glocke');
+        if (bell) { rings.set(el, ringCount(el)); }
+        badgeObserver.observe(el, bell
+            ? { characterData: true, childList: true, subtree: true, attributes: true, attributeFilter: ['data-fluid-glocke'] }
+            : { characterData: true, childList: true, subtree: true });
     }
 
     function bumpBadge(el) {
@@ -255,6 +260,95 @@
             [{ transform: up ? 'scale(1.3, 0.7)' : 'scale(0.7, 1.3)' }, { transform: 'scale(1, 1)' }],
             { duration: 850, easing: badgeSpring.easing }
         ));
+    }
+
+    var SNACK_OUT = 260;
+    var SNACK_FLOW = 640;
+    var BELL_SWING = 18;
+    var BELL_TIME = 800;
+    var rings = new WeakMap();
+    var swings = new WeakMap();
+    var snacks = new Map();
+    var snackEase = null;
+    var swingFrames = null;
+
+    function ringCount(el) {
+        return parseInt(el.getAttribute('data-fluid-glocke'), 10) || 0;
+    }
+
+    function ringBell(el) {
+        if (!el.isConnected || !el.hasAttribute('data-fluid-glocke')) { return; }
+        var now = ringCount(el);
+        var before = rings.has(el) ? rings.get(el) : now;
+        rings.set(el, now);
+        // rises only
+        if (!(now > before)) { return; }
+        var svg = el.querySelector('button svg');
+        if (!svg || !svg.animate) { return; }
+        if (!swingFrames) {
+            swingFrames = [];
+            for (var i = 0; i <= 16; i++) {
+                var t = i / 16;
+                var deg = BELL_SWING * Math.exp(-3 * t) * Math.sin(t * Math.PI * 5);
+                swingFrames.push({ transform: 'rotate(' + deg.toFixed(2) + 'deg)' });
+            }
+        }
+        var last = swings.get(svg);
+        if (last) { last.cancel(); }
+        svg.style.transformOrigin = '50% 10%';
+        swings.set(svg, svg.animate(swingFrames, { duration: BELL_TIME, easing: 'linear' }));
+    }
+
+    function isSnack(n) {
+        return n.nodeType === 1 && n.classList.contains('mud-snackbar') && !n.classList.contains('noose-nachbild');
+    }
+
+    // transform-free offsets
+    function snackRect(box, br, s) {
+        return { left: br.left + s.offsetLeft, top: br.top + s.offsetTop, width: s.offsetWidth, height: s.offsetHeight };
+    }
+
+    function measureSnacks(box, flow) {
+        if (!box.isConnected) { return; }
+        var br = box.getBoundingClientRect();
+        [].forEach.call(box.children, function (s) {
+            if (!isSnack(s)) { return; }
+            var r = snackRect(box, br, s);
+            var old = snacks.get(s);
+            snacks.set(s, r);
+            if (!flow || !old || !s.animate) { return; }
+            var dy = old.top - r.top;
+            if (Math.abs(dy) < 1) { return; }
+            if (!snackEase) {
+                snackEase = getComputedStyle(root).getPropertyValue('--noose-feder-fest-mittel').trim() || 'ease-out';
+            }
+            s.animate(
+                [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0)' }],
+                { duration: SNACK_FLOW, easing: snackEase, composite: 'add' }
+            );
+        });
+    }
+
+    function glideSnack(s) {
+        var rect = snacks.get(s);
+        snacks.delete(s);
+        if (!rect || rect.width < 1 || rect.height < 1) { return; }
+        var g = build(s, rect);
+        if (!g || !g.animate) { return; }
+        g.style.zIndex = 'var(--mud-zindex-snackbar)';
+        g.style.animation = 'none';
+        document.body.appendChild(g);
+        g.animate(
+            [{ transform: 'none' }, { opacity: 0, transform: 'translateY(24px) scale(0.94)' }],
+            { duration: SNACK_OUT, easing: 'ease-in', fill: 'forwards' }
+        );
+        setTimeout(function () { g.remove(); }, SNACK_OUT + 40);
+    }
+
+    function measureAllSnacks() {
+        snacks.forEach(function (r, s) { if (!s.isConnected) { snacks.delete(s); } });
+        if (!snacks.size) { return; }
+        [].forEach.call(document.querySelectorAll('#mud-snackbar-container'), function (box) { measureSnacks(box, false); });
     }
 
     function enterRows(rows, live) {
@@ -329,7 +423,18 @@
 
     function onMutations(records) {
         var batches = null;
+        var boxes = null;
         records.forEach(function (rec) {
+            if (rec.type === 'childList' && rec.target.id === 'mud-snackbar-container') {
+                if (!boxes) { boxes = new Set(); }
+                boxes.add(rec.target);
+            }
+            if (snacks.size) {
+                [].forEach.call(rec.removedNodes, function (n) {
+                    if (n.nodeType !== 1 || n.classList.contains('noose-nachbild')) { return; }
+                    eachMatch(n, '.mud-snackbar', function (s) { if (snacks.has(s)) { glideSnack(s); } });
+                });
+            }
             if (rec.type === 'attributes') {
                 var t = rec.target;
                 if (!t.classList.contains('mud-popover') || !t.matches(popoverSelector)) { return; }
@@ -367,6 +472,7 @@
             });
         });
         if (batches) { batches.forEach(settleRows); }
+        if (boxes) { boxes.forEach(function (box) { measureSnacks(box, true); }); }
     }
 
     function watchOverlays() {
@@ -378,6 +484,8 @@
     function start() {
         watchOverlays();
         [].forEach.call(document.querySelectorAll('[data-fluid-zahl]'), watchBadge);
+        [].forEach.call(document.querySelectorAll('#mud-snackbar-container'), function (box) { measureSnacks(box, false); });
+        window.addEventListener('resize', measureAllSnacks);
     }
 
     if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }

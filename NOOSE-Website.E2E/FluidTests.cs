@@ -140,6 +140,78 @@ public sealed class FluidTests(E2EFixture fixture)
         }
     }
 
+    [E2EFact]
+    public async Task Snackbar_glides_out()
+    {
+        var page = await fixture.NewPageAsync(375, 812);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            await page.Locator("#mud-snackbar-container").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
+            await page.EvaluateAsync("""
+                () => {
+                  const s = document.createElement('div');
+                  s.id = 'e2e-meldung';
+                  s.className = 'mud-snackbar mud-alert-filled-success';
+                  s.textContent = 'Gespeichert';
+                  document.getElementById('mud-snackbar-container').appendChild(s);
+                }
+                """);
+            await page.WaitForTimeoutAsync(800);
+            await page.EvaluateAsync("() => document.getElementById('e2e-meldung').remove()");
+
+            var gliding = await page.EvaluateAsync<bool>(
+                "() => [...document.querySelectorAll('.mud-snackbar.noose-nachbild')].some(g => g.getAnimations().length > 0)");
+            Assert.True(gliding);
+            var width = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
+            Assert.True(width <= 375, $"Seite scrollt seitlich ({width} px)");
+
+            await page.WaitForTimeoutAsync(1_000);
+            Assert.Equal(0, await page.Locator(".mud-snackbar.noose-nachbild").CountAsync());
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Bell_swings_on_new_notification()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            var bell = page.Locator("[data-fluid-glocke]").First;
+            await bell.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+            await page.WaitForTimeoutAsync(300);
+
+            var idle = await page.EvaluateAsync<bool>(
+                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().length === 0");
+            Assert.True(idle);
+
+            // simulates a push
+            await page.EvaluateAsync("""
+                () => {
+                  const b = document.querySelector('[data-fluid-glocke]');
+                  b.setAttribute('data-fluid-glocke', String((parseInt(b.getAttribute('data-fluid-glocke'), 10) || 0) + 1));
+                }
+                """);
+            await page.WaitForFunctionAsync(
+                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().some(a => a.playState === 'running')",
+                null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+
+            await page.WaitForTimeoutAsync(1_000);
+            var settled = await page.EvaluateAsync<bool>(
+                "() => document.querySelector('[data-fluid-glocke] button svg').getAnimations().length === 0");
+            Assert.True(settled);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     private const string RowLink = ".mud-table-body tr.mud-table-row a[href^='/personen/']";
     private static readonly PageWaitForFunctionOptions Long = new() { Timeout = 15_000 };
 

@@ -78,7 +78,13 @@ CultureInfo.DefaultThreadCurrentUICulture = germanCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddMudServices();
+builder.Services.AddMudServices(config =>
+{
+    // fluidity animates instead
+    config.SnackbarConfiguration.ShowTransitionDuration = 0;
+    config.SnackbarConfiguration.HideTransitionDuration = 0;
+    config.SnackbarConfiguration.VisibleStateDuration = 6500;
+});
 builder.Services.AddTransient<MudBlazor.MudLocalizer, GermanMudLocalizer>();
 
 builder.Services.AddHttpContextAccessor();
