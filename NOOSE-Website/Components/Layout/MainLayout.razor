@@ -253,7 +253,7 @@
     // the classic icon rail is wider at rest and folds to its rail on desktop (app.css)
     private bool _classicNav;
 
-    private FluidLevel _fluid = FluidLevel.Krass;
+    private FluidLevel _fluid = FluidLevel.Mittel;
     private FluidLevel? _fluidSent;
     private bool _interactive;
     private bool _fluidKnown;
@@ -268,7 +268,7 @@
         var level = _fluid;
         try
         {
-            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Mittel ? "mittel" : "krass");
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Krass ? "krass" : "mittel");
             _fluidSent = level;
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)

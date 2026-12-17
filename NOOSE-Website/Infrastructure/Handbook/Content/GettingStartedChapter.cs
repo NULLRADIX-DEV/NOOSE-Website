@@ -143,11 +143,11 @@ internal static class GettingStartedChapter
                 <p>Seiten und einzelne Akten lassen sich als <strong>Favorit</strong> anheften; sie stehen
                 danach ganz oben. Und du kannst festlegen, welche Seite nach dem Anmelden zuerst erscheint -
                 nicht jeder fängt sinnvollerweise im Lagezentrum an.</p>
-                <p>Im Reiter <em>Lesen</em> stellst du außerdem ein, wie kräftig sich die Seite bewegt. Steht
-                <em>Bewegung: Krass</em> an, wie es von Haus aus ist, schwingen Seitenwechsel, Akten, die aus der
-                Liste aufgehen, Dialoge, Menüs und die Markierungen in Menü und Abschnittsleiste deutlich nach.
-                Schaltest du es aus, gilt <strong>Mittel</strong>: dieselben Bewegungen, nur kürzer und ruhiger.
-                Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
+                <p>Im Reiter <em>Lesen</em> stellst du außerdem ein, wie kräftig sich die Seite bewegt. Von Haus aus
+                gilt <strong>Mittel</strong>: Dialoge, Menüs und die Markierungen in Menü und Abschnittsleiste
+                bewegen sich kurz und ruhig. Schaltest du <em>Bewegung: Krass</em> an, schwingen sie und Akten, die
+                aus der Liste aufgehen, deutlich nach. Der Seitenwechsel ist in beiden Fällen nur ein kurzes
+                Einblenden. Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
                 """,
                 Steps:
                 [

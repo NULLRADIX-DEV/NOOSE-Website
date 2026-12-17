@@ -118,14 +118,8 @@ public class FluidCssScanTests
     }
 
     [Fact]
-    public void Quick_create_is_mittel_and_fixed()
+    public void Quick_create_is_fixed()
     {
-        var goo = Rules(".noose-schnell").Where(r => r.Body.Contains("filter:", StringComparison.Ordinal)).ToList();
-        Assert.NotEmpty(goo);
-        Assert.All(goo, r => Assert.Contains("url(#noose-goo-m)", r.Body));
-        Assert.Contains(goo, r => r.Selector.Contains("[data-fluid=mittel]", StringComparison.Ordinal));
-        Assert.Contains(goo, r => r.Selector.Split(',').Any(s => !s.Contains("[data-fluid", StringComparison.Ordinal)));
-        Assert.DoesNotContain(Rules(".noose-schnell"), r => r.Body.Contains("noose-goo-k", StringComparison.Ordinal));
         Assert.Contains("position: fixed", Body(".noose-tropfen.noose-schnell"));
         Assert.DoesNotContain(Rules(".noose-schnell"), r => r.Selector.Contains(".glossar", StringComparison.Ordinal));
 

@@ -62,8 +62,8 @@ public sealed class NavPreferences
     /// </remarks>
     public bool GlossarBlasen { get; set; } = true;
 
-    /// <summary>How lively the interface moves; Krass by default.</summary>
-    public FluidLevel Bewegung { get; set; } = FluidLevel.Krass;
+    /// <summary>How lively the interface moves; Mittel by default.</summary>
+    public FluidLevel Bewegung { get; set; } = FluidLevel.Mittel;
 
     /// <summary>List views the agent named and kept: a route plus its filters, in the order they were saved.</summary>
     /// <remarks>

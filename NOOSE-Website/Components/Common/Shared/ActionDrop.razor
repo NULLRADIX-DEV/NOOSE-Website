@@ -7,7 +7,7 @@
                  AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
             <ActivatorContent>
                 <MudTooltip Text="@Label" Placement="@TooltipPlacement">
-                    <MudIconButton Icon="@Icon" Color="@Color" Disabled="@Disabled" OnClick="@context.ToggleAsync"
+                    <MudIconButton Icon="@Icon" Color="@Shown" Disabled="@Disabled" OnClick="@context.ToggleAsync"
                                    aria-label="@Label" aria-haspopup="true" role="menuitem" />
                 </MudTooltip>
             </ActivatorContent>
@@ -17,7 +17,7 @@
     else
     {
         <MudTooltip Text="@Label" Placement="@TooltipPlacement">
-            <MudIconButton Icon="@Icon" Color="@Color" Href="@Href" Target="@Target" OnClick="OnClick"
+            <MudIconButton Icon="@Icon" Color="@Shown" Href="@Href" Target="@Target" OnClick="OnClick"
                            Disabled="@Disabled" aria-label="@Label" role="menuitem" />
         </MudTooltip>
     }
@@ -42,6 +42,29 @@
 
     /// <summary>Menu entries; the drop then opens a normal dropdown.</summary>
     [Parameter] public RenderFragment? Menu { get; set; }
+
+    private Color Shown => Color != Color.Default ? Color : Tones.GetValueOrDefault(Icon, Color.Default);
+
+    /// <summary>Colour per icon when the caller sets none.</summary>
+    internal static readonly IReadOnlyDictionary<string, Color> Tones = new Dictionary<string, Color>
+    {
+        [Icons.Material.Filled.Delete] = Color.Error,
+        [Icons.Material.Outlined.Delete] = Color.Error,
+        [Icons.Material.Filled.DeleteForever] = Color.Error,
+        [Icons.Material.Filled.Close] = Color.Error,
+        [Icons.Material.Filled.Cancel] = Color.Error,
+        [Icons.Material.Filled.Block] = Color.Error,
+        [Icons.Material.Filled.PersonRemove] = Color.Error,
+        [Icons.Material.Filled.HideImage] = Color.Error,
+        [Icons.Material.Filled.PersonOutline] = Color.Warning,
+        [Icons.Material.Filled.RestoreFromTrash] = Color.Success,
+        [Icons.Material.Filled.Restore] = Color.Success,
+        [Icons.Material.Filled.Edit] = Color.Primary,
+        [Icons.Material.Filled.Refresh] = Color.Primary,
+        [Icons.Material.Filled.MoveDown] = Color.Primary,
+        [Icons.Material.Filled.MyLocation] = Color.Secondary,
+        [Icons.Material.Filled.FolderSpecial] = Color.Secondary,
+    };
 
     private string EntryClass => Active ? "noose-tropfen-eintrag noose-tropfen-an" : "noose-tropfen-eintrag";
 }
