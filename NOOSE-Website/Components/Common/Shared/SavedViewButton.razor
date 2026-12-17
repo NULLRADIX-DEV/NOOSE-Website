@@ -50,7 +50,7 @@ else if (!string.IsNullOrEmpty(_agentId) && !_isDemo)
     /// </remarks>
     [Parameter] public bool AsMenuItem { get; set; }
 
-    /// <summary>Renders the menu as a drop of <c>ActionDrops</c>; it still hands views over to the list.</summary>
+    /// <summary>Renders the menu as a drop; views still go to the list.</summary>
     [Parameter] public bool AsDrop { get; set; }
 
     private string? _agentId;

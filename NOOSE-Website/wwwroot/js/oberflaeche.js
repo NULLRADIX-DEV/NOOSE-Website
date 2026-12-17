@@ -102,15 +102,22 @@
         }
     }
 
+    // fluid clones, tip
+    function overlayOnly(node) {
+        return node.nodeType === 1 && (node.classList.contains('noose-nachbild') || node.classList.contains('noose-tip'));
+    }
+
     new MutationObserver(function (records) {
         // stale tip
         if (over && !over.isConnected) { hide(); }
         records.forEach(function (record) {
             // text outside labels
             if (record.type === 'characterData' && !record.target.parentElement?.closest('.mud-button-label')) { return; }
+            // no rescan
+            if (record.type === 'childList' && [].every.call(record.addedNodes, overlayOnly) && [].every.call(record.removedNodes, overlayOnly)) { return; }
             // siblings decide lone
             collect(record.target, record.type === 'childList');
-            record.addedNodes.forEach(function (node) { collect(node, true); });
+            record.addedNodes.forEach(function (node) { if (!overlayOnly(node)) { collect(node, true); } });
         });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     collect(document.body, true);

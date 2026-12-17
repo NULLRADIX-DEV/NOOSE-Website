@@ -40,7 +40,7 @@
     var tracked = new Map();
     var popoverSelector = '.mud-popover:not(.noose-nachbild):not(.noose-kopfmenue-popover):not([class*="mud-tooltip"])';
     var resizer = typeof ResizeObserver === 'function' ? new ResizeObserver(function (entries) {
-        entries.forEach(function (e) { remember(e.target); });
+        entries.forEach(function (e) { remember(e.target, true); });
     }) : null;
 
     function notePoint(x, y) {
@@ -62,7 +62,7 @@
     }, true);
 
     document.addEventListener('animationend', function (e) {
-        if (tracked.has(e.target)) { remember(e.target); }
+        if (tracked.has(e.target)) { remember(e.target, true); }
         if (e.animationName === 'noose-tab-ein') { e.target.classList.remove('noose-reiter-neu'); }
     }, true);
 
@@ -105,7 +105,7 @@
         tracked.forEach(function (info, el) { remember(el); });
     }
 
-    function remember(el) {
+    function remember(el, deep) {
         var info = tracked.get(el);
         if (!info) { return; }
         var running = el.getAnimations().some(function (a) { return a.animationName && a.animationName.indexOf('noose-') === 0; });
@@ -113,7 +113,11 @@
         var r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1 || r.left < -5000 || r.top < -5000) { return; }
         info.rect = { left: r.left, top: r.top, width: r.width, height: r.height };
-        if (info.snap !== undefined) { info.snap = el.firstElementChild ? build(el, info.rect) : null; }
+        // gone at close
+        if (info.snap !== undefined && (deep || info.dirty || !info.snap)) {
+            info.snap = el.firstElementChild ? copy(el) : null;
+            info.dirty = false;
+        }
     }
 
     function setOrigin(el, clamp) {
@@ -151,10 +155,10 @@
         var settle = function () {
             if (!el.isConnected || !tracked.has(el)) { return; }
             if (!setOrigin(el, clamp) && ++tries < 4) { requestAnimationFrame(settle); return; }
-            remember(el);
+            remember(el, true);
         };
         settle();
-        requestAnimationFrame(function () { requestAnimationFrame(function () { remember(el); }); });
+        requestAnimationFrame(function () { requestAnimationFrame(function () { remember(el, true); }); });
     }
 
     function untrack(el) {
@@ -164,15 +168,30 @@
         return info;
     }
 
-    function build(el, rect) {
-        if (!rect || el.querySelector('input[type=password]')) { return null; }
+    function copy(el) {
+        if (el.querySelector('input[type=password]')) { return null; }
         var g = el.cloneNode(true);
         g.removeAttribute('id');
         [].forEach.call(g.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
         [].forEach.call(g.querySelectorAll('iframe, video, audio, object, embed'), function (n) { n.remove(); });
+        // never announced
+        [g].concat([].slice.call(g.querySelectorAll('[role], [aria-live], [aria-atomic]'))).forEach(function (n) {
+            n.removeAttribute('role');
+            n.removeAttribute('aria-live');
+            n.removeAttribute('aria-atomic');
+        });
         g.classList.add('noose-nachbild');
         g.setAttribute('aria-hidden', 'true');
         g.setAttribute('inert', '');
+        return g;
+    }
+
+    function build(el, rect) {
+        return rect ? place(copy(el), rect) : null;
+    }
+
+    function place(g, rect) {
+        if (!g || !rect) { return null; }
         var s = g.style;
         s.position = 'fixed';
         s.left = rect.left + 'px';
@@ -198,7 +217,7 @@
     function closed(el) {
         var info = untrack(el);
         if (!info) { return; }
-        show(info.snap !== undefined ? info.snap : build(el, info.rect));
+        show(info.snap !== undefined ? place(info.snap, info.rect) : build(el, info.rect));
     }
 
     function eachMatch(node, selector, fn) {
@@ -330,6 +349,8 @@
     }
 
     function glideSnack(s) {
+        // moved, not gone
+        if (s.isConnected) { return; }
         var rect = snacks.get(s);
         snacks.delete(s);
         if (!rect || rect.width < 1 || rect.height < 1) { return; }
@@ -421,10 +442,18 @@
         reads.forEach(function (f) { writeFade(f, br); });
     }
 
+    function markDirty(node) {
+        var el = node.nodeType === 1 ? node : node.parentElement;
+        var host = el && el.closest('.mud-popover');
+        var info = host && tracked.get(host);
+        if (info) { info.dirty = true; }
+    }
+
     function onMutations(records) {
         var batches = null;
         var boxes = null;
         records.forEach(function (rec) {
+            if (tracked.size) { markDirty(rec.target); }
             if (rec.type === 'childList' && rec.target.id === 'mud-snackbar-container') {
                 if (!boxes) { boxes = new Set(); }
                 boxes.add(rec.target);
@@ -856,8 +885,10 @@
     var WAIT_MAX = 250;
     var REPEAT_GAP = 3000;
     var LIST_TYPES = ['personen', 'fraktionen', 'vorgaenge', 'operationen', 'personengruppen', 'parteien', 'drogenrouten', 'taskforces'];
+    var INTENT_MAX = 1000;
     var vt = null;
     var lastBegin = null;
+    var intent = null;
     var interactive = false;
     var currentPath = norm(location.pathname);
 
@@ -1075,8 +1106,22 @@
             to = link ? pathOf(link.href) : null;
         }
         if (to === null || to === undefined || to === currentPath) { return; }
-        safeBegin(currentPath, to, row && LIST_TYPES.indexOf(currentPath) >= 0 ? row : null);
+        var hint = { from: currentPath, to: to, row: row && LIST_TYPES.indexOf(currentPath) >= 0 ? row : null, t: performance.now() };
+        intent = hint;
+        // page handlers first
+        window.setTimeout(function () {
+            if (intent !== hint || e.defaultPrevented) { return; }
+            intent = null;
+            if (hint.from === currentPath) { safeBegin(hint.from, hint.to, hint.row); }
+        }, 0);
     }, true);
+
+    function takeRow(path) {
+        var hint = intent;
+        intent = null;
+        if (!hint || hint.to !== path || performance.now() - hint.t > INTENT_MAX) { return null; }
+        return hint.row && hint.row.isConnected ? hint.row : null;
+    }
 
     var pushState = history.pushState;
     var replaceState = history.replaceState;
@@ -1085,7 +1130,8 @@
         var from = currentPath;
         var result = pushState.apply(this, arguments);
         currentPath = norm(location.pathname);
-        if (currentPath !== from) { safeBegin(from, currentPath, null); }
+        var row = takeRow(currentPath);
+        if (currentPath !== from) { safeBegin(from, currentPath, row); }
         return result;
     };
 

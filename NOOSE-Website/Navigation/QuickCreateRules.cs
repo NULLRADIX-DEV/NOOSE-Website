@@ -13,7 +13,7 @@ public static class QuickCreateRules
     // not records
     private static readonly FrozenSet<string> NotRecords = new[] { "neu", "papierkorb" }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>True on the list and record pages of the four types, never in editors or on print pages.</summary>
+    /// <summary>True on list and record pages of the four types, never editors or print.</summary>
     public static bool Shows(string? path)
     {
         var clean = (path ?? string.Empty).Split('?')[0].Split('#')[0].Trim('/').ToLowerInvariant();

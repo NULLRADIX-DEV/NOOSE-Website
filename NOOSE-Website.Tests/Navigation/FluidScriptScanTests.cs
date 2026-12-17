@@ -67,6 +67,64 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
+    public void Overlay_clone_is_built_off_the_click_path()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        // click refreshes rect
+        Assert.Contains("tracked.forEach(function (info, el) { remember(el); });", script);
+        Assert.Contains("if (info.snap !== undefined && (deep || info.dirty || !info.snap)) {", script);
+        Assert.Contains("entries.forEach(function (e) { remember(e.target, true); });", script);
+        Assert.Contains("if (tracked.has(e.target)) { remember(e.target, true); }", script);
+        Assert.Contains("if (tracked.size) { markDirty(rec.target); }", script);
+        Assert.Contains("show(info.snap !== undefined ? place(info.snap, info.rect) : build(el, info.rect));", script);
+        Assert.Equal(2, Regex.Matches(script, @"\.cloneNode\(").Count);
+
+        var refresh = script[script.IndexOf("function refreshAll()", StringComparison.Ordinal)..script.IndexOf("function remember(", StringComparison.Ordinal)];
+        Assert.DoesNotContain("copy(", refresh);
+        Assert.DoesNotContain("build(", refresh);
+    }
+
+    [Fact]
+    public void Clones_are_silent_and_a_moved_snackbar_keeps_still()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        var copy = script[script.IndexOf("function copy(el)", StringComparison.Ordinal)..script.IndexOf("function build(el, rect)", StringComparison.Ordinal)];
+        Assert.Contains("g.querySelectorAll('[role], [aria-live], [aria-atomic]')", copy);
+        Assert.Contains("n.removeAttribute('role');", copy);
+        Assert.Contains("n.removeAttribute('aria-live');", copy);
+        Assert.Contains("n.removeAttribute('aria-atomic');", copy);
+        Assert.Contains("return rect ? place(copy(el), rect) : null;", script);
+
+        var glide = script[script.IndexOf("function glideSnack(s)", StringComparison.Ordinal)..];
+        var guard = glide.IndexOf("if (s.isConnected) { return; }", StringComparison.Ordinal);
+        Assert.True(guard > 0 && guard < glide.IndexOf("snacks.delete(s);", StringComparison.Ordinal), "Rückkehrprüfung fehlt vor dem Klon");
+    }
+
+    [Fact]
+    public void Click_lets_page_handlers_run_before_a_page_change()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js")).Replace("\r\n", "\n");
+        var start = script.IndexOf("document.addEventListener('click', function (e) {\n        if (e.defaultPrevented", StringComparison.Ordinal);
+        var end = script.IndexOf("function takeRow(", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "Klick-Handler fehlt");
+        var click = script[start..end];
+
+        Assert.Single(Regex.Matches(click, @"safeBegin\("));
+        Assert.True(click.IndexOf("window.setTimeout(function () {", StringComparison.Ordinal) < click.IndexOf("safeBegin(", StringComparison.Ordinal),
+            "der Seitenwechsel startet vor den Seiten-Handlern");
+        Assert.Contains("if (intent !== hint || e.defaultPrevented) { return; }", click);
+        Assert.Contains("var INTENT_MAX = 1000;", script);
+        Assert.Contains("return hint.row && hint.row.isConnected ? hint.row : null;", script);
+
+        var push = script[script.IndexOf("history.pushState = function", StringComparison.Ordinal)..];
+        push = push[..push.IndexOf("};", StringComparison.Ordinal)];
+        Assert.Contains("var row = takeRow(currentPath);", push);
+        Assert.Contains("if (currentPath !== from) { safeBegin(from, currentPath, row); }", push);
+    }
+
+    [Fact]
     public void Badges_carry_the_number_marker()
     {
         foreach (var file in new[] { "NavBadgeChip.razor", "NotificationBell.razor" })
@@ -334,7 +392,7 @@ public sealed class FluidScriptScanTests
         var up = drops.IndexOf("if (st.up) {", StringComparison.Ordinal);
         Assert.True(up > 0 && up < drops.IndexOf("phoneQuery.matches", StringComparison.Ordinal));
         Assert.Contains("targets.push({ x: 0, y: -((i + 1) * rise + 4 + lead) });", drops);
-        // stays below app bar
+        // below app bar
         Assert.Contains("var space = hr.top - (bar ? bar.getBoundingClientRect().bottom : 0) - DROP_GAP - 4;", drops);
         Assert.Contains("var rise = Math.max(DROP_D + 4, Math.min(step, space / Math.max(n, 1)));", drops);
 

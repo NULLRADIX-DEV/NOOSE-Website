@@ -113,4 +113,21 @@ public sealed class OberflaecheScriptScanTests
         Assert.True(filter >= 0, "closest('.mud-button-label') fehlt im Observer");
         Assert.True(collect > filter, "gefiltert wird vor dem Sammeln");
     }
+
+    [Fact]
+    public void Fluid_clones_and_the_tip_never_trigger_a_rescan()
+    {
+        var script = Script();
+        var only = Between(script, "function overlayOnly(", "new MutationObserver(");
+        Assert.Contains("node.nodeType === 1", only);
+        Assert.Contains("classList.contains('noose-nachbild')", only);
+        Assert.Contains("classList.contains('noose-tip')", only);
+
+        var observer = Between(script, "new MutationObserver(", ".observe(");
+        var skip = observer.IndexOf("if (record.type === 'childList' && [].every.call(record.addedNodes, overlayOnly) && [].every.call(record.removedNodes, overlayOnly)) { return; }", StringComparison.Ordinal);
+        var collect = observer.IndexOf("collect(record.target", StringComparison.Ordinal);
+        Assert.True(skip >= 0, "Klone und Tooltip werden nicht übersprungen");
+        Assert.True(collect > skip, "übersprungen wird vor dem Sammeln");
+        Assert.Contains("record.addedNodes.forEach(function (node) { if (!overlayOnly(node)) { collect(node, true); } });", observer);
+    }
 }

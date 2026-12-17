@@ -273,7 +273,7 @@ public sealed class MotionCssScanTests
         Assert.Empty(offenders);
     }
 
-    /// <summary>Every @keyframes block with its name, body and whether it sits in the Fluidity section.</summary>
+    /// <summary>Every @keyframes block: name, body and Fluidity flag.</summary>
     private static List<(string File, string Name, string Body, bool Fluid)> KeyframeBlocks()
     {
         var blocks = new List<(string, string, string, bool)>();

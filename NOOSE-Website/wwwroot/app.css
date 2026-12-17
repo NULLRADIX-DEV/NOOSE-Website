@@ -4769,7 +4769,7 @@ button.noose-zeile {
 
     .noose-schimmer {
         position: relative;
-        overflow: hidden;
+        overflow: clip;
     }
 
     .noose-schimmer::after {

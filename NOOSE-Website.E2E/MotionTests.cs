@@ -131,7 +131,7 @@ public sealed class MotionTests(E2EFixture fixture)
         await page.EvaluateAsync<bool>("([s, n]) => document.querySelector(s).classList.contains(n)", new[] { selector, name });
 
     private static Task WaitForRestAsync(IPage page) =>
-        page.WaitForFunctionAsync("document.getAnimations().every(a => a.playState === 'finished')", null, Wait);
+        page.WaitForFunctionAsync("document.getAnimations().every(a => a.playState === 'finished' || a.animationName === 'noose-schimmer')", null, Wait);
 
     [E2EFact]
     public async Task Motion_runs_with_reduced_motion_requested()
@@ -184,7 +184,7 @@ public sealed class MotionTests(E2EFixture fixture)
                     aktiv: aktiv.length,
                     background: style ? style.backgroundColor : '',
                     shadow: style ? style.boxShadow : '',
-                    animations: document.getAnimations().filter(a => a.playState !== 'finished').length,
+                    animations: document.getAnimations().filter(a => a.playState !== 'finished' && a.animationName !== 'noose-schimmer').length,
                     pills: [...document.querySelectorAll('.record-rail .noose-gleiter')].filter(p => getComputedStyle(p).display !== 'none').length
                   };
                 }

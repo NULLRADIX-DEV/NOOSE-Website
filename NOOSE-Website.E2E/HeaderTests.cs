@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>The page header on a 375 px phone: secondary actions in the drop, from the very first paint on.</summary>
+/// <summary>Phone header at 375 px: secondary actions sit in the drop from first paint.</summary>
 [Collection(E2ECollection.Name)]
 public sealed class HeaderTests(E2EFixture fixture)
 {
@@ -94,7 +94,7 @@ public sealed class HeaderTests(E2EFixture fixture)
         }
     }
 
-    /// <summary>From 960 px up: main action in the row, the rest in the drop, no ⋮ menu.</summary>
+    /// <summary>From 960 px: main action in the row, the rest in the drop, no ⋮ menu.</summary>
     [E2EFact]
     public async Task Wide_header_keeps_main_action_and_drop()
     {

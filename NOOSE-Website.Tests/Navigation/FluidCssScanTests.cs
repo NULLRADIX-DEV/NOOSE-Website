@@ -227,6 +227,9 @@ public class FluidCssScanTests
 
         var rules = Rules(".noose-schimmer");
         Assert.NotEmpty(rules);
+        // keeps text baseline
+        Assert.Contains("overflow: clip;", rules.Single(r => r.Selector.EndsWith(".noose-schimmer", StringComparison.Ordinal)).Body);
+        Assert.DoesNotContain(rules, r => r.Body.Contains("overflow: hidden", StringComparison.Ordinal));
         var streak = rules.Single(r => r.Selector.Contains("::after", StringComparison.Ordinal)).Body;
         Assert.Contains("var(--noose-fluss-schimmer) linear infinite", streak);
         var frames = Regex.Match(Section(), @"@keyframes noose-schimmer\s*\{(?<b>.*?\})\s*\}", RegexOptions.Singleline).Groups["b"].Value;

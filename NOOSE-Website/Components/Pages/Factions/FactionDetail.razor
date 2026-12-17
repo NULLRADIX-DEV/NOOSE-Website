@@ -247,8 +247,10 @@ else
             <SectionShown Shown="ThreatShownAsync" Hidden="ThreatHidden" />
             @if (_threatLoaded)
             {
-                <HazardPanel Score="_faction.ThreatScore" Confidence="_faction.ThreatConfidence"
-                                  DetailJson="@_threatJson" />
+                <div class="noose-eintritt">
+                    <HazardPanel Score="_faction.ThreatScore" Confidence="_faction.ThreatConfidence"
+                                 DetailJson="@_threatJson" />
+                </div>
             }
             else
             {

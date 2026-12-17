@@ -418,7 +418,7 @@ public sealed class PageHeaderScanTests
         }
     }
 
-    /// <summary>Every drop of a file with all checks around it, inside and outside its block.</summary>
+    /// <summary>Every drop of a file with all checks around it.</summary>
     private static List<string> DropGuards(string razor)
     {
         var result = new List<string>();
@@ -431,7 +431,7 @@ public sealed class PageHeaderScanTests
         return result;
     }
 
-    /// <summary>Drop tags outside every drop block; the button components themselves are exempt.</summary>
+    /// <summary>Drop tags outside every drop block; button components exempt.</summary>
     private static List<string> StrayDrops(string razor)
     {
         if (razor.Contains("public bool AsDrop", StringComparison.Ordinal))
@@ -495,7 +495,7 @@ public sealed class PageHeaderScanTests
         return text[(open + 1)..];
     }
 
-    /// <summary>Every action in a text with its checks, and the checks still open at its end.</summary>
+    /// <summary>Every action in a text with its checks, plus checks open at the end.</summary>
     private static (List<string> Actions, List<string> Open) Walk(string region, bool drops, IEnumerable<string>? outer = null)
     {
         region = Regex.Replace(region, @"@\*.*?\*@", m => new string(' ', m.Length), RegexOptions.Singleline);

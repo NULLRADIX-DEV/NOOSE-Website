@@ -23,7 +23,7 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     /// <summary>Renders the action as a menu entry (the ⋮ menu of a narrow page header), behind the same check.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
-    /// <summary>Renders the action as a drop of <c>ActionDrops</c>, behind the same check.</summary>
+    /// <summary>Renders the action as a drop, behind the same check.</summary>
     [Parameter] public bool AsDrop { get; set; }
 
     private void Create()

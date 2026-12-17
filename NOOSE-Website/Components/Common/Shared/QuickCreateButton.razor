@@ -1,4 +1,4 @@
-@* Bottom right on list and record pages: new person, faction, case or operation, each behind its list's own check. *@
+@* Bottom right on list and record pages, each entry behind its list's check. *@
 @using NOOSE_Website.Navigation
 
 @* retry per page *@
@@ -28,7 +28,7 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
-    /// <summary>Current path; the button decides with <see cref="QuickCreateRules.Shows"/>.</summary>
+    /// <summary>Current path for <see cref="QuickCreateRules.Shows"/>.</summary>
     [Parameter, EditorRequired] public string Path { get; set; } = string.Empty;
 
     private bool _show;
