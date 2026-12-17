@@ -73,4 +73,71 @@ public sealed class FluidTests(E2EFixture fixture)
             await page.Context.CloseAsync();
         }
     }
+
+    [E2EFact]
+    public async Task New_rows_settle_within_300_ms()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            var rows = page.Locator(".mud-table-body tr");
+            await rows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+            var first = await rows.First.InnerTextAsync();
+
+            var next = page.Locator(".mud-table-pagination-actions button:not([disabled])").Nth(2);
+            if (await next.CountAsync() > 0 && await next.IsEnabledAsync())
+                await next.ClickAsync();
+            else
+                await page.Locator(".mud-table-head th").Nth(2).ClickAsync();
+
+            await page.WaitForFunctionAsync(
+                "first => { const r = document.querySelector('.mud-table-body tr'); return !!r && r.innerText !== first; }",
+                first, new PageWaitForFunctionOptions { Timeout = 15_000 });
+            await page.WaitForTimeoutAsync(300);
+
+            var unsettled = await page.EvaluateAsync<int>("""
+                () => [...document.querySelectorAll('.mud-table-body tr')].filter(r => {
+                  const s = getComputedStyle(r);
+                  return s.opacity !== '1' || (s.transform !== 'none' && s.transform !== 'matrix(1, 0, 0, 1, 0, 0)') || r.getAnimations().length > 0;
+                }).length
+                """);
+            Assert.Equal(0, unsettled);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Badge_bounces_when_count_changes()
+    {
+        var page = await fixture.NewPageAsync(1280, 800);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/dashboard");
+            await page.EvaluateAsync("""
+                () => {
+                  const b = document.createElement('span');
+                  b.id = 'e2e-zahl';
+                  b.setAttribute('data-fluid-zahl', 'true');
+                  b.style.display = 'inline-block';
+                  b.textContent = '3';
+                  document.querySelector('.mud-main-content').appendChild(b);
+                }
+                """);
+            await page.WaitForTimeoutAsync(100);
+            await page.EvaluateAsync("() => { document.getElementById('e2e-zahl').firstChild.data = '4'; }");
+
+            await page.WaitForFunctionAsync(
+                "() => document.getElementById('e2e-zahl').getAnimations().some(a => a.playState === 'running')",
+                null, new PageWaitForFunctionOptions { Timeout = 5_000 });
+            Assert.Equal("4", await page.Locator("#e2e-zahl").InnerTextAsync());
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 }

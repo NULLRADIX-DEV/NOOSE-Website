@@ -171,8 +171,107 @@
     }
 
     var hadOpen = /(^|\s)mud-popover-open(\s|$)/;
+    var ROW_STEP = 30;
+    var ROW_MAX = 8;
+    var ROW_TOTAL = 300;
+    var ROW_FADE = 120;
+    var rowEase = null;
+    var badgeSpring = null;
+    var lastText = new WeakMap();
+    var badgeObserver = typeof MutationObserver === 'function' ? new MutationObserver(function (records) {
+        var seen = new Set();
+        records.forEach(function (rec) {
+            var el = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
+            while (el && !el.hasAttribute('data-fluid-zahl')) { el = el.parentElement; }
+            if (el && !seen.has(el)) { seen.add(el); bumpBadge(el); }
+        });
+    }) : null;
+
+    function inPrint(el) {
+        return !!el.closest('.druck-seite, .noose-druck');
+    }
+
+    function watchBadge(el) {
+        if (!badgeObserver || lastText.has(el)) { return; }
+        lastText.set(el, el.textContent);
+        badgeObserver.observe(el, { characterData: true, childList: true, subtree: true });
+    }
+
+    function bumpBadge(el) {
+        if (!el || !el.isConnected || inPrint(el)) { return; }
+        var text = el.textContent;
+        var before = lastText.get(el);
+        lastText.set(el, text);
+        if (before === text) { return; }
+        var target = el.querySelector('.mud-badge') || el;
+        if (!target.animate) { return; }
+        if (!badgeSpring) { badgeSpring = spring(15, 0.3); }
+        var up = !(parseInt(text, 10) < parseInt(before, 10));
+        var base = getComputedStyle(target).transform;
+        base = base && base !== 'none' ? base + ' ' : '';
+        target.animate(
+            [{ transform: base + (up ? 'scale(1.3, 0.7)' : 'scale(0.7, 1.3)') }, { transform: base + 'scale(1, 1)' }],
+            { duration: 800, easing: badgeSpring.easing }
+        );
+    }
+
+    function enterRows(rows) {
+        if (!rowEase) {
+            rowEase = getComputedStyle(root).getPropertyValue('--noose-feder-ruhig').trim() || 'ease-out';
+        }
+        var n = Math.min(rows.length, ROW_MAX);
+        for (var i = 0; i < n; i++) {
+            var delay = i * ROW_STEP;
+            rows[i].animate(
+                [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
+                { duration: ROW_TOTAL - delay, delay: delay, easing: rowEase, fill: 'backwards' }
+            );
+        }
+    }
+
+    function fadeRow(row, next, prev, body) {
+        var ref = next && next.isConnected ? next : (prev && prev.isConnected ? prev : null);
+        if (!ref) { return; }
+        var br = body.getBoundingClientRect();
+        var rr = ref.getBoundingClientRect();
+        if (rr.height < 1 || br.width < 1) { return; }
+        var g = row.cloneNode(true);
+        g.removeAttribute('id');
+        [].forEach.call(g.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        g.classList.add('noose-nachbild');
+        g.setAttribute('aria-hidden', 'true');
+        g.setAttribute('inert', '');
+        var widths = [].map.call(ref.children, function (c) { return c.getBoundingClientRect().width; });
+        [].forEach.call(g.children, function (c, i) {
+            c.style.flex = '0 0 ' + (widths[i] || 0) + 'px';
+            c.style.boxSizing = 'border-box';
+            c.style.overflow = 'hidden';
+        });
+        var s = g.style;
+        s.display = 'flex';
+        s.position = 'fixed';
+        s.left = br.left + 'px';
+        s.top = (ref === next ? rr.top : rr.bottom) + 'px';
+        s.width = br.width + 'px';
+        s.height = rr.height + 'px';
+        s.margin = '0';
+        s.pointerEvents = 'none';
+        document.body.appendChild(g);
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ROW_FADE, easing: 'ease-out', fill: 'forwards' });
+        setTimeout(function () { g.remove(); }, 180);
+    }
+
+    function settleRows(batch, body) {
+        if (!body.isConnected || inPrint(body)) { return; }
+        var added = batch.added.filter(function (r) { return r.isConnected; });
+        if (added.length) { enterRows(added); return; }
+        if (batch.removed.length) {
+            batch.removed.forEach(function (x) { fadeRow(x.node, x.next, x.prev, body); });
+        }
+    }
 
     function onMutations(records) {
+        var batches = null;
         records.forEach(function (rec) {
             if (rec.type === 'attributes') {
                 var t = rec.target;
@@ -183,8 +282,22 @@
                 else if (was && !now) { closed(t); }
                 return;
             }
+            if (rec.target.classList && rec.target.classList.contains('mud-table-body')) {
+                if (!batches) { batches = new Map(); }
+                var batch = batches.get(rec.target);
+                if (!batch) { batch = { added: [], removed: [] }; batches.set(rec.target, batch); }
+                [].forEach.call(rec.addedNodes, function (n) {
+                    if (n.nodeType === 1 && n.tagName === 'TR' && !n.classList.contains('noose-nachbild')) { batch.added.push(n); }
+                });
+                [].forEach.call(rec.removedNodes, function (n) {
+                    if (n.nodeType === 1 && n.tagName === 'TR' && !n.classList.contains('noose-nachbild')) {
+                        batch.removed.push({ node: n, prev: rec.previousSibling, next: rec.nextSibling });
+                    }
+                });
+            }
             [].forEach.call(rec.addedNodes, function (n) {
                 if (n.nodeType !== 1 || n.classList.contains('noose-nachbild')) { return; }
+                eachMatch(n, '[data-fluid-zahl]', watchBadge);
                 eachMatch(n, '.mud-dialog:not(.noose-nachbild)', function (d) { opened(d, false); });
                 eachMatch(n, '.mud-popover-open', function (p) { if (p.matches(popoverSelector)) { opened(p, true); } });
             });
@@ -194,6 +307,7 @@
                 eachMatch(n, '.mud-dialog, .mud-popover', function (d) { if (tracked.has(d)) { closed(d); } });
             });
         });
+        if (batches) { batches.forEach(settleRows); }
     }
 
     function watchOverlays() {
@@ -202,7 +316,12 @@
         });
     }
 
-    if (document.body) { watchOverlays(); } else { document.addEventListener('DOMContentLoaded', watchOverlays); }
+    function start() {
+        watchOverlays();
+        [].forEach.call(document.querySelectorAll('[data-fluid-zahl]'), watchBadge);
+    }
+
+    if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }
 
     function noop() { }
 
@@ -213,6 +332,6 @@
         pageReady: noop,
         attachDrops: noop,
         detachDrops: noop,
-        bumpBadge: noop
+        bumpBadge: bumpBadge
     };
 })();

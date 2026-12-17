@@ -5,7 +5,7 @@
 @inject LayoutSnapshotLoader Loader
 @inject NavigationManager Nav
 
-<MudBadge Content="_unread" Color="Color.Error" Overlap="true" Bordered="true" Visible="@(_unread > 0)">
+<MudBadge Content="_unread" Color="Color.Error" Overlap="true" Bordered="true" Visible="@(_unread > 0)" data-fluid-zahl="true">
     <MudMenu Icon="@(_unread > 0 ? Icons.Material.Filled.Notifications : Icons.Material.Filled.NotificationsNone)"
              Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
              PopoverClass="noose-glocke-popover"

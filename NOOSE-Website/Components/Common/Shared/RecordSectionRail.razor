@@ -46,7 +46,7 @@ else
                         @entry.Label
                         @if (entry.Badge is > 0)
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2 my-0">@entry.Badge</MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-2 my-0" data-fluid-zahl="true">@entry.Badge</MudChip>
                         }
                     </MudMenuItem>
                 }
@@ -77,7 +77,7 @@ else
                         @if (entry.Badge is > 0)
                         {
                             @* badge got clipped *@
-                            <span class="record-rail-badge" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
+                            <span class="record-rail-badge" data-fluid-zahl="true" aria-label="@($"{entry.Badge} offen")">@entry.Badge</span>
                         }
                     </MudButton>
                 }

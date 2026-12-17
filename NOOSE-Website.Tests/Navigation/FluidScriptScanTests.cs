@@ -64,4 +64,28 @@ public sealed class FluidScriptScanTests
         Assert.Contains("--noose-ursprung-x", script);
         Assert.Contains("iframe, video, audio, object, embed", script);
     }
+
+    [Fact]
+    public void Badges_carry_the_number_marker()
+    {
+        foreach (var file in new[] { "NavBadgeChip.razor", "NotificationBell.razor" })
+            Assert.Contains("data-fluid-zahl", Read(Path.Combine("Components", "Layout", file)));
+
+        var rail = Read(Path.Combine("Components", "Common", "Shared", "RecordSectionRail.razor"));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(rail, "data-fluid-zahl").Count);
+    }
+
+    [Fact]
+    public void Row_entry_stays_within_its_limits()
+    {
+        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
+
+        Assert.Contains("var ROW_STEP = 30;", script);
+        Assert.Contains("var ROW_MAX = 8;", script);
+        Assert.Contains("var ROW_TOTAL = 300;", script);
+        Assert.Contains("duration: ROW_TOTAL - delay", script);
+        Assert.Contains("var ROW_FADE = 120;", script);
+        Assert.True((8 - 1) * 30 < 300);
+        Assert.Contains("inPrint(", script);
+    }
 }
