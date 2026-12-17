@@ -42,13 +42,13 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
-    public void Goo_filters_exist_once_in_the_body()
+    public void Drops_glide_apart_without_goo()
     {
         var app = Read(Path.Combine("Components", "App.razor"));
-        var body = app[app.IndexOf("<body>", StringComparison.Ordinal)..];
+        var css = Read(Path.Combine("wwwroot", "app.css"));
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, "id=\"noose-goo-m\""));
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, "id=\"noose-goo-k\""));
+        Assert.DoesNotContain("noose-goo", app);
+        Assert.DoesNotContain("noose-goo", css);
     }
 
     [Fact]

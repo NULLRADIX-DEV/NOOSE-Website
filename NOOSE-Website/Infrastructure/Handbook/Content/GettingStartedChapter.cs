@@ -144,10 +144,10 @@ internal static class GettingStartedChapter
                 danach ganz oben. Und du kannst festlegen, welche Seite nach dem Anmelden zuerst erscheint -
                 nicht jeder fängt sinnvollerweise im Lagezentrum an.</p>
                 <p>Im Reiter <em>Lesen</em> stellst du außerdem ein, wie kräftig sich die Seite bewegt. Steht
-                <em>Bewegung: Krass</em> an, wie es von Haus aus ist, schwingen Seitenwechsel, Akten, die aus der
-                Liste aufgehen, Dialoge, Menüs und die Markierungen in Menü und Abschnittsleiste deutlich nach.
-                Schaltest du es aus, gilt <strong>Mittel</strong>: dieselben Bewegungen, nur kürzer und ruhiger.
-                Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
+                <em>Bewegung: Krass</em> an, wie es von Haus aus ist, schwingen Akten, die aus der Liste aufgehen,
+                Dialoge, Menüs und die Markierungen in Menü und Abschnittsleiste deutlich nach. Schaltest du es aus,
+                gilt <strong>Mittel</strong>: dieselben Bewegungen, nur kürzer und ruhiger. Der Seitenwechsel ist in beiden Fällen nur ein kurzes
+                Einblenden. Ganz ohne Bewegung geht es nicht. Die Wahl hängt an deinem Konto.</p>
                 """,
                 Steps:
                 [

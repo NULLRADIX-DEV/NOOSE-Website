@@ -26,10 +26,6 @@
 </head>
 
 <body>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <filter id="noose-goo-m" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="g" /><feComposite in="SourceGraphic" in2="g" operator="atop" /></filter>
-        <filter id="noose-goo-k" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="11" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" result="g" /><feComposite in="SourceGraphic" in2="g" operator="atop" /></filter>
-    </svg>
     <Routes @rendermode="@PageRenderMode" />
     <ReconnectModal />
     @* host-level so print/portal layouts surface circuit failures too *@
