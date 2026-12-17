@@ -125,7 +125,7 @@ else
                                 DraftKey='@(_edit ? $"dokument:{Id}" : $"dokument:neu:{_entityType}:{_entityId}")' />
             }
             @* the same two buttons as the title row, pinned to the bottom below 960px; gone from 960px up *@
-            <FormActions Class="noose-nur-schmal">
+            <FormActions Busy="@_saves" Class="noose-nur-schmal">
                 <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
                 @if (!_edit || _user.MayWrite() || _mayEditOwn)
                 {

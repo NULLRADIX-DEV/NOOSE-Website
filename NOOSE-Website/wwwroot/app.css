@@ -4669,12 +4669,12 @@ button.noose-zeile {
         --noose-feder: linear(0, 0.0392, 0.1177, 0.2138, 0.3141, 0.4109, 0.5001, 0.5797, 0.6493, 0.7092, 0.76, 0.8027, 0.8384, 0.868, 0.8925, 0.9126, 0.9291, 0.9425, 0.9535, 0.9624, 0.9696, 0.9755, 0.9802, 0.9841, 0.9872, 0.9897, 0.9917, 0.9933, 0.9946, 0.9957, 0.9965, 0.9972, 0.9978, 0.9982, 0.9986, 0.9988, 0.9991, 0.9993, 0.9994, 0.9995, 1);
     }
 
-    .mud-button-root:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root),
-    .mud-icon-button:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.noose-nav-rail .mud-icon-button) {
+    .mud-button-root:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary),
+    .mud-icon-button:not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button) {
         transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 500ms var(--noose-feder);
     }
 
-    .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active,
+    .mud-button-root:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):not(.noose-speichert .mud-button-filled-primary):active,
     .mud-icon-button:not(:disabled):not(.mud-disabled):not(.mud-switch-base):not(.mud-fab-menu-button):not(.mud-fab-menu-item):not(.record-rail .mud-button-root):not(.noose-nav-rail .mud-icon-button):active {
         transform: scale(0.94, 0.92);
         transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), transform 100ms ease-out;
@@ -4683,8 +4683,7 @@ button.noose-zeile {
     .noose-speichert .mud-button-filled-primary {
         opacity: 0.75;
         transform: scale(0.96);
-        pointer-events: none;
-        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+        transition: background-color var(--noose-dauer) var(--noose-kurve), color var(--noose-dauer) var(--noose-kurve), border-color var(--noose-dauer) var(--noose-kurve), opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
     }
 
     .noose-gespeichert .mud-button-filled-primary {
@@ -4696,7 +4695,8 @@ button.noose-zeile {
         to { transform: scale(1); }
     }
 
-    .mud-menu-list {
+    .noose-kopfmenue-popover .mud-menu-list,
+    .noose-kopfmenue-liste {
         animation: noose-menue-auf 500ms var(--noose-feder-ruhig) both;
         transform-origin: 100% 0;
     }
@@ -4706,9 +4706,12 @@ button.noose-zeile {
         to { opacity: 1; transform: scale(1); }
     }
 
-    .noose-kachel.cursor-pointer,
-    a.noose-karte {
+    .noose-kachel.cursor-pointer {
         transition: transform 200ms var(--noose-feder-ruhig);
+    }
+
+    a.noose-karte {
+        transition: background-color var(--noose-dauer) var(--noose-kurve), transform 200ms var(--noose-feder-ruhig);
     }
 
     .noose-kachel.cursor-pointer:hover,
@@ -4717,29 +4720,26 @@ button.noose-zeile {
     }
 
     .mud-chip {
-        transition: transform 200ms var(--noose-feder-ruhig);
-    }
-
-    .mud-chip.mud-clickable:hover {
-        transform: translateY(-1px);
-    }
-
-    .mud-tooltip {
-        transform: scale(0.94);
-        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+        transition: color 200ms var(--noose-kurve), background-color 200ms var(--noose-kurve), border-color 200ms var(--noose-kurve);
     }
 
     .mud-tooltip.mud-popover-open {
-        transform: scale(1);
+        animation: noose-tipp-auf 500ms var(--noose-feder-ruhig) both;
+    }
+
+    @keyframes noose-tipp-auf {
+        from { opacity: 0; }
+        to { opacity: 1; }
     }
 
     .noose-tip {
         transform: scale(0.94);
-        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
+        transition: opacity 130ms var(--noose-feder-ruhig), transform 130ms var(--noose-feder-ruhig);
     }
 
     .noose-tip.sichtbar {
         transform: scale(1);
+        transition: opacity 500ms var(--noose-feder-ruhig), transform 500ms var(--noose-feder-ruhig);
     }
 }
 

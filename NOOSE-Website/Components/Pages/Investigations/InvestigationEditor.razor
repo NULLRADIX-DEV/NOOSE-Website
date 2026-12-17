@@ -75,7 +75,7 @@ else
                                   MentionSource="MentionSource.InvestigationField" MentionContext="@Id" />
                 </MudItem>
             </MudGrid>
-            <FormActions>
+            <FormActions Busy="@_saving">
                 <MudButton Href="@(Id is null ? ListHref : $"/ermittlungen/{Id}")">Abbrechen</MudButton>
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
                            StartIcon="@Icons.Material.Filled.Save">@(Id is null ? "Anlegen" : "Speichern")</MudButton>

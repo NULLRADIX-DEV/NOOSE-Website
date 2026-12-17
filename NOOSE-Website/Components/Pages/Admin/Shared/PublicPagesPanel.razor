@@ -78,7 +78,7 @@ else if (_edit is not null)
             @* keyed by row: switching pages must re-initialise Quill instead of keeping the previous content *@
             <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
                             DraftKey='@(_edit is null ? null : $"oeffentliche-seite:{_edit.Id}")' />
-            <FormActions Class="noose-nur-schmal">
+            <FormActions Busy="@_save" Class="noose-nur-schmal">
                 <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
             </FormActions>

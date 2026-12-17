@@ -172,7 +172,7 @@ else
                             Profilbild: JPG, PNG, WebP oder GIF, höchstens 2 MB.
                             @(_isLeadership ? "Als Führungskraft greift dein Bild sofort." : "Dein Bild wird erst nach Freigabe durch die Führung sichtbar.")
                         </MudText>
-                        <FormActions Spacing="3">
+                        <FormActions Busy="@_save" Spacing="3">
                             <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
                                        Disabled="_save" StartIcon="@(_isLeadership ? Icons.Material.Filled.Save : Icons.Material.Filled.Send)">
                                 @(_isLeadership ? "Speichern" : "Zur Freigabe einreichen")

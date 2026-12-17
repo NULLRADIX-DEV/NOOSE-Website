@@ -76,7 +76,7 @@ else
             <MudText Typo="Typo.subtitle2">Vorlagen-Inhalt</MudText>
             <RichTextEditor @ref="_editor" Value="@_contentHtml" MinHeight="360px" Ai="TextAssistContext.PersonnelTemplate" Mentions="true"
                             DraftKey='@(_edit ? $"vorlage-personal:{Id}" : "vorlage-personal:neu")' />
-            <FormActions Class="noose-nur-schmal">
+            <FormActions Busy="@_saves" Class="noose-nur-schmal">
                 <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
                 <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
             </FormActions>

@@ -188,7 +188,7 @@ else
                               Label="Zusatznotiz (optional)" Lines="2" HelperText="@MentionInput.Hint"
                               DraftKey='@DraftKeys.In(DraftScope, "notiz")' />
 
-                <FormActions>
+                <FormActions Busy="@_saving">
                     <MudButton Href="@(IsEdit ? $"/asservatenkammer/eintrag/{Id}" : "/asservatenkammer")">Abbrechen</MudButton>
                     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
                                StartIcon="@Icons.Material.Filled.Save">

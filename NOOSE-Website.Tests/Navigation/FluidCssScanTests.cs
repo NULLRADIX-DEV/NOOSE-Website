@@ -32,6 +32,41 @@ public class FluidCssScanTests
     }
 
     [Fact]
+    public void Press_rules_keep_the_motion_exclusions()
+    {
+        string[] exclusions = [":not(.record-rail .mud-button-root)", ":not(.noose-nav-rail .mud-icon-button)", ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)"];
+        var press = Rules(".mud-button-root").Concat(Rules(".mud-icon-button"))
+            .Where(r => r.Body.Contains("transform 500ms var(--noose-feder)") || r.Body.Contains("scale(0.94")).ToList();
+        Assert.NotEmpty(press);
+        foreach (var (selector, _) in press)
+            foreach (var part in selector.Split(','))
+            {
+                var isButton = part.Contains(".mud-button-root", StringComparison.Ordinal);
+                foreach (var e in exclusions.Where(e => isButton || !e.Contains("record-rail")))
+                    Assert.True(part.Contains(e, StringComparison.Ordinal), $"{part.Trim()[..40]} fehlt {e}");
+            }
+    }
+
+    [Fact]
+    public void Menu_motion_is_scoped_to_the_header_menu()
+    {
+        Assert.DoesNotContain(Rules(".mud-menu-list"), r => r.Selector.Split(',').Any(s => s.Contains(".mud-menu-list", StringComparison.Ordinal) && !s.Contains(".noose-kopfmenue-popover", StringComparison.Ordinal)));
+        var rules = Rules(".noose-kopfmenue-popover");
+        Assert.NotEmpty(rules);
+        Assert.Contains(".noose-kopfmenue-liste", rules[0].Selector);
+        var razor = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Common", "Shared", "HeaderMenu.razor"));
+        Assert.Contains("PopoverClass=\"noose-kopfmenue-popover\"", razor);
+    }
+
+    [Fact]
+    public void Busy_save_button_is_excluded_from_the_press_rule_and_stays_clickable()
+    {
+        var busy = Rules(".noose-speichert .mud-button-filled-primary").Single(r => r.Body.Contains("opacity"));
+        Assert.DoesNotContain("pointer-events", busy.Body);
+        Assert.Contains(Rules(".mud-button-root"), r => r.Selector.Contains(":not(.noose-speichert .mud-button-filled-primary)"));
+    }
+
+    [Fact]
     public void Save_states_exist()
     {
         var section = Section();
@@ -43,19 +78,28 @@ public class FluidCssScanTests
         }
     }
 
+
     [Fact]
     public void Tooltip_and_chip_motion_is_calm()
     {
-        var rules = Rules(".noose-tip").Concat(Rules(".mud-tooltip")).Concat(Rules(".mud-chip")).ToList();
-        Assert.NotEmpty(rules);
-        foreach (var (selector, body) in rules)
+        var tips = Rules(".noose-tip").Concat(Rules(".mud-tooltip")).ToList();
+        Assert.NotEmpty(tips);
+        foreach (var (selector, body) in tips)
         {
             foreach (Match p in Regex.Matches(body, @"(?<![\w-])([a-z-]+)\s*:"))
-            {
-                var name = p.Groups[1].Value;
-                Assert.True(name is "opacity" or "transform" or "transition", $"{selector}: {name}");
-            }
-            if (body.Contains("transition")) Assert.Contains("var(--noose-feder-ruhig)", body);
+                Assert.True(p.Groups[1].Value is "opacity" or "transform" or "transition" or "animation", $"{selector}: {p.Groups[1].Value}");
+            if (selector.Contains(".mud-tooltip", StringComparison.Ordinal)) Assert.DoesNotContain("transform", body);
+            if (body.Contains("transition") || body.Contains("animation")) Assert.Contains("var(--noose-feder-ruhig)", body);
+        }
+
+        var chips = Rules(".mud-chip");
+        Assert.NotEmpty(chips);
+        foreach (var (selector, body) in chips)
+        {
+            Assert.DoesNotContain("transform", body);
+            foreach (Match p in Regex.Matches(body, @"(?<![\w-])([a-z-]+)\s*:"))
+                Assert.True(p.Groups[1].Value == "transition", $"{selector}: {p.Groups[1].Value}");
+            Assert.Contains("background-color 200ms", body);
         }
     }
 }

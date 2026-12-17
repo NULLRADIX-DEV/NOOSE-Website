@@ -68,7 +68,7 @@ else
 
             <RichTextEditor @ref="_editor" @key="_editorRevision" Value="@_html" DraftKey="@TextKey" MinHeight="360px" />
 
-            <FormActions>
+            <FormActions Busy="@_saves">
                 <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
                 <AuthorizeView Policy="@Policies.LeadershipWrite" Context="write">
                     @if (RegulationRules.MayManage(write.User) && _audienceOptions.Count > 0)
