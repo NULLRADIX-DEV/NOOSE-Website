@@ -94,9 +94,9 @@ public sealed class HeaderTests(E2EFixture fixture)
         }
     }
 
-    /// <summary>From 960 px: main action in the row, the rest in the drop, no ⋮ menu.</summary>
+    /// <summary>From 960 px: side actions in the drop, no ⋮ menu.</summary>
     [E2EFact]
-    public async Task Wide_header_keeps_main_action_and_drop()
+    public async Task Wide_header_puts_side_actions_in_the_drop()
     {
         var page = await fixture.NewPageAsync(1280, 900);
         try
@@ -105,7 +105,8 @@ public sealed class HeaderTests(E2EFixture fixture)
             await FluidTests.ReadyDropAsync(page);
 
             var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
-            await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToBeVisibleAsync();
+            // demo cannot write
+            await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToHaveCountAsync(0);
             await Assertions.Expect(row.Locator(DropButton)).ToBeVisibleAsync();
             await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveCountAsync(1);
             await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveCountAsync(1);

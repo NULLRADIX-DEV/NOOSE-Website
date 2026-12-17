@@ -504,7 +504,7 @@ public sealed class FluidTests(E2EFixture fixture)
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
-            var record = await RecordLinks.FindDetailPathAsync(page, "/personen");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/personen/");
             Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
@@ -543,7 +543,7 @@ public sealed class FluidTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator(".noose-schnell")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("[aria-label='Neu anlegen']")).ToHaveCountAsync(0);
 
-            var record = await RecordLinks.FindDetailPathAsync(page, "/personen");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/personen/");
             Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
