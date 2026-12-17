@@ -1,5 +1,4 @@
 ﻿@inherits LayoutComponentBase
-@inject NavigationManager Nav
 
 @* Public shell (career page, invite, applicant portal); no nav/drawer, no maintenance wall, no auth chrome. *@
 <MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
@@ -26,7 +25,6 @@
         <div class="noose-seite-inhalt">
             @Body
         </div>
-        <FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="mt-6">
             <MudLink Href="@LegalData.ImprintUrl" Target="_blank" rel="noopener noreferrer"

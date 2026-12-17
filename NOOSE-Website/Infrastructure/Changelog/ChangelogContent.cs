@@ -36,7 +36,7 @@ public static class ChangelogContent
     /// Raised to 10 when three lines of 3.0.00 closed the gap two merges had left at 3.0.22; each carries its former
     /// key as <c>LegacyKey</c>.
     /// </remarks>
-    public const int Revision = 11;
+    public const int Revision = 12;
 
     /// <param name="Key">Stable handle; renaming one orphans the old row and creates a second.</param>
     /// <param name="LegacyKey">The key this line shipped under before it moved into another release.</param>
@@ -1083,12 +1083,12 @@ public static class ChangelogContent
                 + "Hochladen als schnelle Vorschau.", "Bedienung"),
             Besser("3.2.26-erster-klick", "Nach einem Update reagieren die Listen schon beim ersten Klick "
                 + "schnell.", "Bedienung"),
-            Besser("3.2.27-seitenwechsel-ruhig", "Der Seitenwechsel ist jetzt nur noch ein kurzes, ruhiges "
-                + "Einblenden, und die Markierung im Menü springt kurz und glatt.", "Bedienung"),
+            Besser("3.2.27-seitenwechsel-ruhig", "Die Markierung im Menü springt jetzt kurz und glatt.", "Bedienung"),
             Fix("3.2.28-symbole-farbig", "Löschen ist wieder rot, Bearbeiten und Wiederherstellen haben wieder "
                 + "ihre Farben, auch in den Aktionsmenüs.", "Bedienung"),
             Fix("3.2.29-aktionen-einzeln", "Die Knöpfe hinter ⋯ gleiten einzeln heraus und kleben nicht mehr "
                 + "aneinander.", "Bedienung"),
+            Besser("3.2.30-seite-sofort", "Eine neue Seite erscheint jetzt sofort, ohne Übergang.", "Bedienung"),
         ]),
     ];
 }

@@ -104,30 +104,6 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
-    public void Click_lets_page_handlers_run_before_a_page_change()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js")).Replace("\r\n", "\n");
-        var start = script.IndexOf("document.addEventListener('click', function (e) {\n        if (e.defaultPrevented", StringComparison.Ordinal);
-        var end = script.IndexOf("function takeRow(", StringComparison.Ordinal);
-        Assert.True(start > 0 && end > start, "Klick-Handler fehlt");
-        var click = script[start..end];
-
-        Assert.Single(Regex.Matches(click, @"safeBegin\("));
-        Assert.True(click.IndexOf("window.setTimeout(function () {", StringComparison.Ordinal) < click.IndexOf("safeBegin(", StringComparison.Ordinal),
-            "der Seitenwechsel startet vor den Seiten-Handlern");
-        Assert.Contains("if (intent !== hint || e.defaultPrevented) { return; }", click);
-        Assert.True(click.IndexOf("if (a) { return; }", StringComparison.Ordinal) is > 0 and var i && i < click.IndexOf("safeBegin(", StringComparison.Ordinal),
-            "ein nativer Link startet keinen Seitenwechsel");
-        Assert.Contains("var INTENT_MAX = 1000;", script);
-        Assert.Contains("return hint.row && hint.row.isConnected ? hint.row : null;", script);
-
-        var push = script[script.IndexOf("history.pushState = function", StringComparison.Ordinal)..];
-        push = push[..push.IndexOf("};", StringComparison.Ordinal)];
-        Assert.Contains("var row = takeRow(currentPath);", push);
-        Assert.Contains("if (currentPath !== from) { safeBegin(from, currentPath, row); }", push);
-    }
-
-    [Fact]
     public void Badges_carry_the_number_marker()
     {
         foreach (var file in new[] { "NavBadgeChip.razor", "NotificationBell.razor" })
@@ -227,120 +203,22 @@ public sealed class FluidScriptScanTests
     }
 
     [Fact]
-    public void MainLayout_reports_page_ready()
-    {
-        var layout = Read(Path.Combine("Components", "Layout", "MainLayout.razor"));
-        var ready = Read(Path.Combine("Components", "Layout", "FluidPageReady.razor"));
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-
-        Assert.Contains("<FluidPageReady Path=\"@CurrentLocation.Path\" />", layout);
-        Assert.Contains("noose-seite-inhalt", layout);
-        Assert.Contains("OnAfterRenderAsync", ready);
-        Assert.Contains("\"nooseFluid.pageReady\"", ready);
-        Assert.Contains("pageReady: pageReady,", script);
-        Assert.DoesNotContain("pageReady: noop", script);
-    }
-
-    [Fact]
-    public void Every_layout_but_print_reports_page_ready()
-    {
-        // status shell nests
-        string[] exempt = ["PrintLayout.razor", "StatusPageLayout.razor"];
-        var layouts = Directory.EnumerateFiles(Path.Combine(ProjectDir(), "Components"), "*.razor", SearchOption.AllDirectories)
-            .Where(p => File.ReadAllText(p).Contains("@inherits LayoutComponentBase", StringComparison.Ordinal))
-            .ToList();
-
-        Assert.Contains(layouts, p => Path.GetFileName(p) == "MainLayout.razor");
-        var offenders = layouts
-            .Where(p => !exempt.Contains(Path.GetFileName(p)) && !File.ReadAllText(p).Contains("<FluidPageReady Path=", StringComparison.Ordinal))
-            .Select(Path.GetFileName)
-            .ToList();
-
-        Assert.Empty(offenders);
-        Assert.DoesNotContain("FluidPageReady", Read(Path.Combine("Components", "Layout", "PrintLayout.razor")));
-
-        var absolute = layouts.Where(p => File.ReadAllText(p).Contains("<FluidPageReady Path=\"@Nav.Uri\"", StringComparison.Ordinal))
-            .Select(Path.GetFileName)
-            .ToList();
-        Assert.Empty(absolute);
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-        Assert.Contains("try { p = new URL(p, location.href).pathname; }", script);
-        Assert.Contains("p.charAt(0) !== '/') { p = '/' + p; }", script);
-    }
-
-    [Fact]
-    public void Eintauchen_prefers_the_real_head()
+    public void Page_changes_appear_at_once()
     {
         var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
         var css = Read(Path.Combine("wwwroot", "app.css"));
 
-        Assert.Contains("querySelector('.noose-aktenkopf:not([aria-busy])')", script);
-        Assert.Contains("|| (late ? content().querySelector('.noose-aktenkopf') : null)", script);
-        Assert.Contains("window.setTimeout(function () { settle(state, true); }, WAIT_MAX);", script);
-        Assert.Contains("if (a.animationName !== 'noose-eintritt') { return; }", script);
-        Assert.Contains("html.noose-eintauchen .noose-aktenkopf.noose-eintritt {\n        animation: none;", css.Replace("\r\n", "\n"));
-    }
-
-    [Fact]
-    public void Page_snapshot_stays_below_the_app_bar()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-        var css = Read(Path.Combine("wwwroot", "app.css")).Replace("\r\n", "\n");
-
-        Assert.Contains("::view-transition-group(noose-seite) {\n        clip-path: inset(var(--noose-seite-kante, 0px) 0 -100vh 0);", css);
-        Assert.Contains("document.querySelector('.mud-appbar')", script);
-        Assert.Contains("root.style.setProperty('--noose-seite-kante'", script);
-    }
-
-    [Fact]
-    public void Script_never_breaks_blazor_navigation()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(script, @"(?<!function )\bbegin\(").Count);
-        Assert.Contains("try { begin(from, to, row); } catch (e) { /* ignore */ }", script);
-        Assert.Contains("} finally {\n            if (state.resolve) { state.resolve(); }", script.Replace("\r\n", "\n"));
-        Assert.Contains("if (vt && !vt.settled && currentPath !== from) { vt.to = currentPath; }", script);
-        Assert.Contains("updateCallbackDone.then(noop, noop)", script);
-        Assert.DoesNotContain("readyPath", script);
-    }
-
-    [Fact]
-    public void Print_layout_opts_out_of_transitions()
-    {
-        var print = Read(Path.Combine("Components", "Layout", "PrintLayout.razor"));
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-
-        Assert.Contains("<div class=\"druck-seite\" data-fluid-aus>", print);
-        Assert.Contains("!document.querySelector('[data-fluid-aus]')", script);
-        Assert.Contains("/(^|\\/)druck$/.test(path)", script);
-        Assert.Contains("path.indexOf('urkunden/') === 0", script);
-        Assert.Contains("isPrint(to) || isPrint(from)", script);
-    }
-
-    [Fact]
-    public void Page_change_never_waits_longer_than_250_ms()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-
-        Assert.Contains("var WAIT_MAX = 250;", script);
-        Assert.Contains("window.setTimeout(function () { settle(state, true); }, WAIT_MAX);", script);
-        Assert.Contains("typeof document.startViewTransition === 'function'", script);
-        Assert.Contains("state.transition.skipTransition()", script);
-        var outsideDrops = script.Replace(DropsCode(script), "", StringComparison.Ordinal);
-        Assert.DoesNotContain("preventDefault", outsideDrops);
-        Assert.DoesNotContain("stopPropagation", script);
-
-        var replace = script[script.IndexOf("history.replaceState = function", StringComparison.Ordinal)..];
-        replace = replace[..replace.IndexOf("};", StringComparison.Ordinal)];
-        Assert.DoesNotContain("begin(", replace);
+        Assert.DoesNotContain("startViewTransition", script);
+        Assert.DoesNotContain("history.pushState", script);
+        Assert.DoesNotContain("view-transition", css);
+        Assert.DoesNotContain("pageReady", script);
     }
 
     private static string DropsCode(string script)
     {
         var start = script.IndexOf("var DROP_LEVEL = {", StringComparison.Ordinal);
-        var end = script.IndexOf("var WAIT_MAX = 250;", StringComparison.Ordinal);
-        Assert.True(start > 0 && end > start, "drop code not before the page change");
+        var end = script.IndexOf("window.nooseFluid = {", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "drop code missing");
         return script[start..end];
     }
 
@@ -442,40 +320,5 @@ public sealed class FluidScriptScanTests
         foreach (Match e in entries)
             Assert.Contains($"Label=\"{e.Groups["l"].Value}\" Href=\"{e.Groups["h"].Value}\"", quick);
         Assert.Contains("role=\"menuitem\"", drop);
-    }
-
-    [Fact]
-    public void Script_names_only_the_record_card()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-        var names = System.Text.RegularExpressions.Regex.Matches(script, @"'view-transition-name', '([\w-]+)'")
-            .Select(m => m.Groups[1].Value).ToList();
-
-        Assert.Equal(["noose-akte"], names);
-        Assert.Contains("el.style.removeProperty('view-transition-name')", script);
-
-        // transition-only css names
-        var css = Regex.Replace(Read(Path.Combine("wwwroot", "app.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
-        var named = Regex.Matches(css, @"(?<sel>[^{}]+)\{\s*view-transition-name:\s*(?<n>[\w-]+);\s*\}")
-            .Select(m => $"{m.Groups["sel"].Value.Trim()} => {m.Groups["n"].Value}").ToList();
-        Assert.Equal(["html.noose-uebergang .noose-seite-inhalt => noose-seite", "html.noose-uebergang .noose-schnell => noose-schnell"], named);
-    }
-
-    [Fact]
-    public void Eintauchen_types_have_a_list_and_a_record_route()
-    {
-        var script = Read(Path.Combine("wwwroot", "js", "fluid.js"));
-        var m = System.Text.RegularExpressions.Regex.Match(script, @"var LIST_TYPES = \[(?<v>[^\]]+)\];");
-        Assert.True(m.Success);
-        var types = m.Groups["v"].Value.Split(',').Select(t => t.Trim().Trim('\'')).ToList();
-        Assert.Equal(8, types.Count);
-
-        var pages = Directory.EnumerateFiles(Path.Combine(ProjectDir(), "Components", "Pages"), "*.razor", SearchOption.AllDirectories)
-            .Select(File.ReadAllText).ToList();
-        foreach (var type in types)
-        {
-            Assert.Contains(pages, p => p.Contains($"@page \"/{type}\"", StringComparison.Ordinal) && p.Contains("<MudDataGrid", StringComparison.Ordinal));
-            Assert.Contains(pages, p => p.Contains($"@page \"/{type}/{{Id}}\"", StringComparison.Ordinal));
-        }
     }
 }

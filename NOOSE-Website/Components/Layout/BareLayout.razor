@@ -1,6 +1,4 @@
 @inherits LayoutComponentBase
-@inject NavigationManager Nav
 
 @* No shell and no gate: for a page that hands over to another before anything is drawn. *@
 @Body
-<FluidPageReady Path="@Nav.ToBaseRelativePath(Nav.Uri)" />
