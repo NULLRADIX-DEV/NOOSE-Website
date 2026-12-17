@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>The fluidity script is loaded by asset, honours no reduced-motion query, and the level is set before first paint.</summary>
+/// <summary>Fluid script wiring in App.razor.</summary>
 public sealed class FluidScriptScanTests
 {
     private static string ProjectDir([CallerFilePath] string here = "")

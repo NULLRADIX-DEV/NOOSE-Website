@@ -248,18 +248,20 @@
     private FluidLevel _fluid = FluidLevel.Krass;
     private FluidLevel? _fluidSent;
     private bool _interactive;
+    private bool _fluidKnown;
 
-    // only after first render
+    // post-render only
     private async Task PushFluidAsync()
     {
-        if (!_interactive || _fluidSent == _fluid)
+        if (!_interactive || !_fluidKnown || _fluidSent == _fluid)
         {
             return;
         }
-        _fluidSent = _fluid;
+        var level = _fluid;
         try
         {
-            await JS.InvokeVoidAsync("nooseFluid.setLevel", _fluid == FluidLevel.Mittel ? "mittel" : "krass");
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Mittel ? "mittel" : "krass");
+            _fluidSent = level;
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
@@ -371,6 +373,7 @@
         _drawerOpen = state.Prefs.DrawerOpen;
         _classicNav = state.Prefs.UsesClassicNav;
         _fluid = state.Prefs.Bewegung;
+        _fluidKnown = true;
         _avatarUrl = state.AvatarUrl;
     }
 
