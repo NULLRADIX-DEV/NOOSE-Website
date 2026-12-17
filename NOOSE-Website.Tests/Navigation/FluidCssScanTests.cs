@@ -42,7 +42,7 @@ public class FluidCssScanTests
     public void Press_effect_uses_spring_token()
     {
         Assert.Contains(Rules(":active"), r => r.Body.Contains("scale("));
-        Assert.Contains(Rules(".mud-button-root"), r => r.Body.Contains("transform 500ms var(--noose-feder)"));
+        Assert.Contains(Rules(".mud-button-root"), r => r.Body.Contains("transform 200ms var(--noose-feder)"));
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class FluidCssScanTests
     {
         string[] exclusions = [":not(.record-rail .mud-button-root)", ":not(.noose-nav-rail .mud-icon-button)", ":not(.mud-switch-base)", ":not(.mud-fab-menu-button)", ":not(.mud-fab-menu-item)"];
         var press = Rules(".mud-button-root").Concat(Rules(".mud-icon-button"))
-            .Where(r => r.Body.Contains("transform 500ms var(--noose-feder)") || r.Body.Contains("scale(0.94")).ToList();
+            .Where(r => r.Body.Contains("transform 200ms var(--noose-feder)") || r.Body.Contains("scale(0.94")).ToList();
         Assert.NotEmpty(press);
         foreach (var (selector, _) in press)
             foreach (var part in selector.Split(','))
