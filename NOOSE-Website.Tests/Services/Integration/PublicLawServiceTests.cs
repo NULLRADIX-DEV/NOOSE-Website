@@ -107,6 +107,18 @@ public sealed class PublicLawServiceTests
     }
 
     [Fact]
+    public async Task ReleasingAParagraph_RetiresTheInternalBookCache()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        Assert.False((await host.Laws.GetBookAsync("StGB"))!.Paragraphs.Single(l => l.Id == "s1").IsPublic);
+
+        await host.Service.SetPublicAsync("s1", true, Leader());
+
+        Assert.True((await host.Laws.GetBookAsync("StGB"))!.Paragraphs.Single(l => l.Id == "s1").IsPublic);
+    }
+
+    [Fact]
     public async Task ParagraphsAreGroupedByBookInReadingOrder()
     {
         using var ctx = await SeededAsync();

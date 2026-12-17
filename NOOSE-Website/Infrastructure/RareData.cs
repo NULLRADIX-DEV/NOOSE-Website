@@ -42,7 +42,7 @@ public sealed class RareData(IMemoryCache cache)
     public Task<T> GetAsync<T>(string area, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
         => GetCoreAsync($"rare:{area}:{Generation(area)}", area, load, ct);
 
-    /// <summary>One part of the area's value; <see cref="Retire"/> drops every part at once.</summary>
+    /// <summary>One cached part of an area.</summary>
     public Task<T> GetAsync<T>(string area, string part, Func<CancellationToken, Task<T>> load, CancellationToken ct = default)
         => GetCoreAsync($"rare:{area}:{Generation(area)}:{part}", area, load, ct);
 

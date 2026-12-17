@@ -279,7 +279,7 @@ public class LawService(IDbContextFactory<AppDbContext> dbFactory, IPublicLawSer
         DeletedById = l.DeletedById,
     };
 
-    // after the save, never before
+    // post-save only
     private Task AfterWriteAsync()
     {
         rare.Retire(RareData.Areas.LawBooks);

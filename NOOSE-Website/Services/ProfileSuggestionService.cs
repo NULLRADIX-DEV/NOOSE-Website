@@ -118,7 +118,7 @@ public class ProfileSuggestionService(IDbContextFactory<AppDbContext> dbFactory,
         RetireCatalogs(entry.Type);
     }
 
-    // after the commit, never inside it
+    // post-commit only
     private void RetireCatalogs(SuggestionType type)
     {
         if (type == SuggestionType.FinancingCategory)

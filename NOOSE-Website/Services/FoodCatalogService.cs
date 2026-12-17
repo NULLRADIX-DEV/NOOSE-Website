@@ -80,11 +80,11 @@ public class FoodCatalogService(
 
     private async Task<List<FoodItemDisplay>> LoadAsync(bool activeOnly, CancellationToken cancellationToken)
     {
-        // only the position rows are cached; evidence and stock stay live
+        // rows cached, stock live
         var cached = await rare.GetAsync(RareData.Areas.FoodCatalog, async ct =>
         {
             await using var catalogDb = await dbFactory.CreateDbContextAsync(ct);
-            // no Include: the required nav would inner-join away positions whose item is deleted
+            // Include drops deleted
             return await catalogDb.FoodItems.AsNoTracking().ToListAsync(ct);
         }, cancellationToken);
         var items = cached.Where(i => !activeOnly || i.IsActive).Select(Copy).ToList();
