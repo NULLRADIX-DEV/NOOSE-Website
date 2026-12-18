@@ -515,6 +515,68 @@ html, body {
     max-height: none;
 }
 
+/* stacked below 960 px */
+.noosei-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.noosei-chat-verlauf {
+    height: min(62vh, 760px);
+    min-height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+@media screen and (min-width: 960px) {
+    /* pane stops scrolling */
+    .record-rail-shell > .record-rail-content:has(> .noosei-chat) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .noosei-chat {
+        flex: 1 1 auto;
+        flex-direction: row;
+        min-height: 0;
+    }
+
+    .noosei-chat-liste {
+        flex: 0 0 25%;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .noosei-chat-liste-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+
+    .noosei-chat-haupt {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* input stays visible */
+    .noosei-chat-verlauf {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 160px;
+        overscroll-behavior: contain;
+    }
+}
+
 /* ---- NOOSEI-Chatantwort: Dokument-Typografie, aber auf Blasengröße gestutzt ---- */
 .noosei-antwort {
     font-size: .875rem;
