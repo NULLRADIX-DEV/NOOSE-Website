@@ -17,14 +17,14 @@
 }
 else
 {
-    <MudGrid Spacing="3">
-        <MudItem xs="12" md="3">
-            <MudPaper Elevation="0" Class="pa-2">
-                <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" Disabled="_busy">
-                    Neue Unterhaltung
-                </MudButton>
-                <MudList T="string" Dense="true" Class="mt-2">
+    <div class="noosei-chat">
+        <MudPaper Elevation="0" Class="pa-2 noosei-chat-liste">
+            <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" Disabled="_busy">
+                Neue Unterhaltung
+            </MudButton>
+            <div class="noosei-chat-liste-scroll mt-2">
+                <MudList T="string" Dense="true">
                     @foreach (var row in _conversations)
                     {
                         <MudListItem T="string" OnClick="() => OpenAsync(row.Id)"
@@ -57,10 +57,10 @@ else
                         Noch keine Unterhaltungen. Unterhaltungen sind privat — nur du siehst sie.
                     </MudText>
                 }
-            </MudPaper>
-        </MudItem>
+            </div>
+        </MudPaper>
 
-        <MudItem xs="12" md="9">
+        <div class="noosei-chat-haupt">
             @if (_quota is { } quota)
             {
                 <div class="d-flex align-center justify-space-between mb-2" style="gap:12px;">
@@ -121,8 +121,7 @@ else
             }
 
             @* newest stays visible *@
-            <MudPaper Class="pa-4 mb-3" Elevation="1"
-                      Style="height:min(62vh,760px);min-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse;">
+            <MudPaper Class="pa-4 mb-3 noosei-chat-verlauf" Elevation="1">
                 <div style="margin-bottom:auto;">
                 @if (_messages.Count == 0)
                 {
@@ -295,8 +294,8 @@ else
                         : "FIBI sieht nur, was du sehen darfst. Antworten sind KI-generiert und ungeprüft.")
                 </MudText>
             </div>
-        </MudItem>
-    </MudGrid>
+        </div>
+    </div>
 }
 
 @code {
