@@ -161,7 +161,8 @@ public class LlmQuotaService(
         // re-read the clock: a long turn can straddle Monday 00:00, and the row belongs in the week it finished in
         var (year, week) = IsoWeekPeriod.Current();
         // token floor under the reported cost: a route that omits usage.cost must not come out free
-        var quotaTokens = LlmQuotaMath.FromCost(
+        // gift: cost only
+        var quotaTokens = input.Gifted ? 0 : LlmQuotaMath.FromCost(
             input.Usage.CostUsd, input.Usage.PromptTokens, input.Usage.CompletionTokens,
             options.Value.PriceFor(input.Model));
         var thresholds = (await configService.GetAsync(cancellationToken)).Anomalies;

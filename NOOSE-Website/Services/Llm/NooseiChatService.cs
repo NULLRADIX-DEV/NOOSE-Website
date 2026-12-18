@@ -87,9 +87,10 @@ public sealed record NooseiAnchor(string EntityType, string EntityId)
 /// <param name="ScopeChanged">The owner's rights changed since the last turn, so the tool results of the
 /// conversation were withheld from the replay. Worth saying: to the reader it looks like NOOSEI forgot what it
 /// had just read.</param>
+/// <param name="Gifted">Answered on the gift model; nothing came off the quota.</param>
 public sealed record NooseiTurn(
     string ConversationId, NooseiChatMessage Answer, LlmQuotaStatus Quota, long QuotaTokens, bool Degraded,
-    bool ScopeChanged = false);
+    bool ScopeChanged = false, bool Gifted = false);
 
 /// <summary>NOOSEI conversations: owner-private threads with real multi-turn history and record-database tools.</summary>
 public interface INooseiChatService
@@ -294,7 +295,7 @@ public sealed class NooseiChatService(
         var stored = await AppendTurnAsync(db, conversation, turn, stamp, cancellationToken);
 
         return new NooseiTurn(conversation.Id, stored, answer.Charge.Status, answer.Charge.QuotaTokens,
-            answer.Degraded, scopeChanged);
+            answer.Degraded, scopeChanged, answer.Gifted);
     }
 
     public async Task RenameAsync(string conversationId, string title, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

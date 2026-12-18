@@ -10,7 +10,8 @@ public sealed record LlmResult(
     string? FinishReason,
     string? GenerationId,
     int Attempts,
-    long ElapsedMs)
+    long ElapsedMs,
+    string? ProviderContent = null)
 {
     public bool HasToolCalls => ToolCalls.Count > 0;
 }

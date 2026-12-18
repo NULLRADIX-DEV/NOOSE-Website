@@ -1090,6 +1090,10 @@ public static class ChangelogContent
                 + "aneinander.", "Bedienung"),
             Besser("3.2.30-seite-sofort", "Eine neue Seite erscheint jetzt sofort, ohne Übergang.", "Bedienung"),
             Besser("3.2.31-alles-schneller", "Fenster, Menüs, Meldungen und Knöpfe gehen deutlich schneller auf.", "Bedienung"),
+            Besser("3.2.32-fibi-eingabe", "Im FIBI-Chat steht der Senden-Knopf neben dem Eingabefeld, das Feld wächst mit "
+                + "deinem Text, Strg+Enter schickt die Frage ab, und die neueste Antwort bleibt im Blick.", "FIBI"),
+            Neu("3.2.33-fibi-geschenkt", "FIBI antwortet zeitweise über ein sehr starkes Modell, und deine Fragen kosten "
+                + "dann kein Kontingent. Der Chat zeigt an, wenn dein Kontingent gerade geschenkt ist.", "FIBI"),
         ]),
     ];
 }

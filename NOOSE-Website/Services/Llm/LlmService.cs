@@ -48,6 +48,10 @@ public class LlmService(IHttpClientFactory httpFactory, IOptions<LlmOptions> opt
         }
 
         var model = _o.ModelFor(provider, request.Context.Feature);
+        if (provider == LlmProvider.Claude)
+        {
+            return await new ClaudeTransport(httpFactory, _o, logger).CompleteAsync(request, model, cancellationToken);
+        }
         var payload = Payload(request, provider, model);
         // absolute per request, not a client BaseAddress: the upstream can change between two rounds of the same
         // deployment, and a pooled client that carried one endpoint's key would then hand it to the other

@@ -81,7 +81,8 @@ public sealed record LlmChargeInput(
     string? Prompt,
     string? Answer,
     IReadOnlyList<LlmContextRef>? ContextRefs,
-    LlmRequestTrace? Trace = null);
+    LlmRequestTrace? Trace = null,
+    bool Gifted = false);
 
 /// <summary>How a turn ran, beyond what it cost. Every field is optional, and an unset one means "not measured" —
 /// a caller that knows nothing about tools must not book a turn as one that made none.</summary>
