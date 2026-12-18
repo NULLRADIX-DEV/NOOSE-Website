@@ -32,9 +32,15 @@ public sealed class LlmOptions
     /// <summary>The model a feature runs on at one upstream: its override when configured, otherwise that
     /// upstream's default. Provider-aware because a model id is not portable — OpenRouter addresses the same
     /// model as <c>deepseek/deepseek-v4.1-flash</c> that DeepSeek itself calls <c>deepseek-flash</c>.</summary>
-    public string ModelFor(LlmProvider provider, LlmFeature feature) => provider == LlmProvider.DeepSeek
-        ? Pick(DeepSeek.ModelByFeature, feature, DeepSeek.Model)
-        : Pick(ModelByFeature, feature, Model);
+    public string ModelFor(LlmProvider provider, LlmFeature feature) => provider switch
+    {
+        LlmProvider.DeepSeek => Pick(DeepSeek.ModelByFeature, feature, DeepSeek.Model),
+        LlmProvider.Claude => Claude.Model,
+        _ => Pick(ModelByFeature, feature, Model),
+    };
+
+    /// <summary>Anthropic's API, served while the AI owner's monthly gift budget lasts.</summary>
+    public LlmClaudeOptions Claude { get; set; } = new();
 
     private static string Pick(Dictionary<LlmFeature, string> overrides, LlmFeature feature, string fallback)
         => overrides.TryGetValue(feature, out var model) && !string.IsNullOrWhiteSpace(model)
@@ -42,18 +48,43 @@ public sealed class LlmOptions
             : fallback;
 
     /// <summary>Endpoint address of an upstream.</summary>
-    public string BaseUrlFor(LlmProvider provider)
-        => provider == LlmProvider.DeepSeek ? DeepSeek.BaseUrl : BaseUrl;
+    public string BaseUrlFor(LlmProvider provider) => provider switch
+    {
+        LlmProvider.DeepSeek => DeepSeek.BaseUrl,
+        LlmProvider.Claude => Claude.BaseUrl,
+        _ => BaseUrl,
+    };
 
     /// <summary>Key of an upstream. Never rendered, never stored — user-secrets and env only.</summary>
-    public string ApiKeyFor(LlmProvider provider)
-        => provider == LlmProvider.DeepSeek ? DeepSeek.ApiKey : ApiKey;
+    public string ApiKeyFor(LlmProvider provider) => provider switch
+    {
+        LlmProvider.DeepSeek => DeepSeek.ApiKey,
+        LlmProvider.Claude => Claude.ApiKey,
+        _ => ApiKey,
+    };
 
     /// <summary>True when this upstream could serve a request right now.</summary>
     public bool IsConfiguredFor(LlmProvider provider)
         => Enabled
             && !string.IsNullOrWhiteSpace(ApiKeyFor(provider))
-            && !string.IsNullOrWhiteSpace(provider == LlmProvider.DeepSeek ? DeepSeek.Model : Model);
+            && !string.IsNullOrWhiteSpace(provider switch
+            {
+                LlmProvider.DeepSeek => DeepSeek.Model,
+                LlmProvider.Claude => Claude.Model,
+                _ => Model,
+            });
+
+    /// <summary>Turn clock of an upstream; a model that thinks long gets its own.</summary>
+    public int TurnTimeoutSecondsFor(LlmProvider provider)
+        => provider == LlmProvider.Claude ? Claude.TurnTimeoutSeconds : TurnTimeoutSeconds;
+
+    /// <summary>Spend after which the tools are withdrawn for the rest of the turn.</summary>
+    public decimal MaxCostPerTurnUsdFor(LlmProvider provider)
+        => provider == LlmProvider.Claude ? Claude.MaxCostPerTurnUsd : MaxCostPerTurnUsd;
+
+    /// <summary>Token guard of a turn, next to the cost guard.</summary>
+    public int MaxTokensPerTurnFor(LlmProvider provider)
+        => provider == LlmProvider.Claude ? Claude.MaxTokensPerTurn : MaxTokensPerTurn;
 
     /// <summary>The upstream a request actually goes to. A stored choice that lost its key or model falls back
     /// rather than failing every agent's next question — the switch can only ever select a usable endpoint.</summary>
@@ -90,7 +121,7 @@ public sealed class LlmOptions
         {
             return null;
         }
-        return Lookup(PriceByModel, model) ?? Lookup(DeepSeek.PriceByModel, model);
+        return Lookup(PriceByModel, model) ?? Lookup(DeepSeek.PriceByModel, model) ?? Lookup(Claude.PriceByModel, model);
     }
 
     private static LlmModelPrice? Lookup(Dictionary<string, LlmModelPrice> prices, string model)
@@ -223,12 +254,63 @@ public sealed class LlmDeepSeekOptions
     };
 }
 
+/// <summary>Anthropic's own API; the transport prices each round from the list below.</summary>
+public sealed class LlmClaudeOptions
+{
+    public string BaseUrl { get; set; } = "https://api.anthropic.com";
+
+    public string ApiKey { get; set; } = string.Empty;
+
+    public string Model { get; set; } = "claude-opus-5-5";
+
+    /// <summary>Thinking depth: low, medium, high, xhigh or max.</summary>
+    public string Effort { get; set; } = "xhigh";
+
+    /// <summary>Answer ceiling including thinking; a caller's smaller one would be spent on thinking alone.</summary>
+    public int MaxTokens { get; set; } = 16_000;
+
+    /// <summary>Budget of one round; deep thinking takes minutes, not seconds.</summary>
+    public int AttemptTimeoutSeconds { get; set; } = 300;
+
+    public int TurnTimeoutSeconds { get; set; } = 420;
+
+    public decimal MaxCostPerTurnUsd { get; set; } = 2.00m;
+
+    public int MaxTokensPerTurn { get; set; } = 800_000;
+
+    /// <summary>List prices; a refusal fallback may answer on another model, hence more than one row.</summary>
+    public Dictionary<string, LlmModelPrice> PriceByModel { get; set; } = new()
+    {
+        ["claude-opus-5-5"] = new LlmModelPrice
+        {
+            InputPerMillionUsd = 4.00m, OutputPerMillionUsd = 20.00m,
+            CacheReadPerMillionUsd = 0.20m, CacheWritePerMillionUsd = 5.00m,
+        },
+        ["claude-opus-5"] = new LlmModelPrice
+        {
+            InputPerMillionUsd = 5.00m, OutputPerMillionUsd = 25.00m,
+            CacheReadPerMillionUsd = 0.50m, CacheWritePerMillionUsd = 6.25m,
+        },
+        ["claude-opus-4-8"] = new LlmModelPrice
+        {
+            InputPerMillionUsd = 5.00m, OutputPerMillionUsd = 25.00m,
+            CacheReadPerMillionUsd = 0.50m, CacheWritePerMillionUsd = 6.25m,
+        },
+    };
+}
+
 /// <summary>Per-million-token list price of one model.</summary>
 public sealed class LlmModelPrice
 {
     public decimal InputPerMillionUsd { get; set; }
 
     public decimal OutputPerMillionUsd { get; set; }
+
+    /// <summary>Cached input; null charges the full input price.</summary>
+    public decimal? CacheReadPerMillionUsd { get; set; }
+
+    /// <summary>Input written to the cache; null charges the full input price.</summary>
+    public decimal? CacheWritePerMillionUsd { get; set; }
 }
 
 /// <summary>Where the structured-output fallback ladder starts for a deployment.</summary>

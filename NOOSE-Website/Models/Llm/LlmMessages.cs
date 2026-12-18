@@ -17,14 +17,16 @@ public sealed record LlmMessage(
     string? Content,
     IReadOnlyList<LlmToolCall>? ToolCalls = null,
     string? ToolCallId = null,
-    string? Name = null)
+    string? Name = null,
+    string? ProviderContent = null)
 {
     public static LlmMessage System(string text) => new(LlmRole.System, text);
 
     public static LlmMessage User(string text) => new(LlmRole.User, text);
 
-    public static LlmMessage Assistant(string? text, IReadOnlyList<LlmToolCall>? calls = null)
-        => new(LlmRole.Assistant, text, calls);
+    /// <param name="providerContent">Upstream content blocks as JSON, replayed unchanged within a turn; never stored.</param>
+    public static LlmMessage Assistant(string? text, IReadOnlyList<LlmToolCall>? calls = null, string? providerContent = null)
+        => new(LlmRole.Assistant, text, calls, ProviderContent: providerContent);
 
     /// <summary>Result handed back to the model for one of its tool calls.</summary>
     public static LlmMessage Tool(string callId, string name, string result)

@@ -60,7 +60,8 @@ public sealed record NooseiAnswer(
     IReadOnlyList<string>? BarrenTools = null,
     // the model this turn actually ran on. A caller that resolves the upstream a second time for its label can
     // catch the ten-second cache mid-turn over and record a name the request never used.
-    string? Model = null);
+    string? Model = null,
+    bool Gifted = false);
 
 /// <summary>The only way to reach the model. Enforces use permission, the weekly quota and the request log,
 /// so a new feature cannot get free tokens by calling the transport directly.</summary>
@@ -79,7 +80,8 @@ public class NooseiGateway(
     IOptions<LlmOptions> options,
     ILogger<NooseiGateway> logger,
     ITestLockService? testLocks = null,
-    Usage.IUsageTracker? usage = null) : INooseiGateway
+    Usage.IUsageTracker? usage = null,
+    IClaudeGiftService? gift = null) : INooseiGateway
 {
     /// <summary>Shown to the agent under a rescued partial answer. The stored <c>Truncated</c> chip says an answer was
     /// cut off; only this says the clock did it, which is the one case where asking again is cheaper than it looks.</summary>
@@ -139,13 +141,14 @@ public class NooseiGateway(
         // switch of the upstream would otherwise send half its transcript to one endpoint under one model id and
         // half to the other, and be judged against a boost it never spent under
         var providerState = await providerService.GetStateAsync(cancellationToken);
-        var provider = providerState.Active;
         var status = await quota.EnsureAvailableAsync(actor, cancellationToken, providerState.BoostPercent, call.Feature);
+        var gifted = gift is not null && await gift.IsGiftedAsync(actor, cancellationToken);
+        var provider = gifted ? LlmProvider.Claude : providerState.Active;
         var agentId = actor.GetAgentId() ?? throw new UnauthorizedAccessException("FIBI steht in dieser Rolle nicht zur Verfügung.");
 
         // the whole turn gets one budget; HttpClient.Timeout only bounds a single round
-        using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        turnCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _o.TurnTimeoutSeconds)));
+        var turnCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        turnCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _o.TurnTimeoutSecondsFor(provider))));
 
         var watch = Stopwatch.StartNew();
         var messages = new List<LlmMessage>(call.Messages);
@@ -172,7 +175,7 @@ public class NooseiGateway(
             while (true)
             {
                 rounds++;
-                var offerTools = !looping && OffersTools(call, rounds, total);
+                var offerTools = !looping && OffersTools(call, rounds, total, provider);
                 if (!offerTools && Withdrawn(call, rounds, total, looping) is { } reason)
                 {
                     withdrawal ??= reason;
@@ -186,15 +189,40 @@ public class NooseiGateway(
                 LlmResult result;
                 try
                 {
-                    result = await llm.CompleteAsync(Round(call, provider, messages, offerTools), actor, turnCts.Token);
+                    result = await RoundAsync();
                 }
-                catch (LlmCapabilityException ex) when (ex.ToolsRelated && offerTools)
+                // own clock too
+                catch (Exception ex) when (gifted && rounds == 1 && !cancellationToken.IsCancellationRequested
+                    && (ex is not OperationCanceledException || turnCts.IsCancellationRequested))
                 {
-                    // the endpoint cannot do tools at all — answer without file access rather than failing
-                    logger.LogWarning(ex, "FIBI: Endpunkt unterstützt keine Werkzeuge, Anfrage ohne Aktenzugriff wiederholt.");
-                    degraded = true;
-                    result = await llm.CompleteAsync(
-                        Round(call, provider, Flattened(messages), offerTools: false, sendTools: false), actor, turnCts.Token);
+                    logger.LogWarning(ex, "FIBI: Claude nicht verfügbar, Turn läuft über {Provider}.", providerState.Active);
+                    gifted = false;
+                    provider = providerState.Active;
+                    if (turnCts.IsCancellationRequested)
+                    {
+                        turnCts.Dispose();
+                        turnCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    }
+                    turnCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _o.TurnTimeoutSecondsFor(provider))));
+                    offerTools = !looping && OffersTools(call, rounds, total, provider);
+                    result = await RoundAsync();
+                }
+
+                async Task<LlmResult> RoundAsync()
+                {
+                    try
+                    {
+                        return await llm.CompleteAsync(Round(call, provider, messages, offerTools), actor, turnCts.Token);
+                    }
+                    // gift: fallback
+                    catch (LlmCapabilityException ex) when (ex.ToolsRelated && offerTools && !(gifted && rounds == 1))
+                    {
+                        // no tools: degrade
+                        logger.LogWarning(ex, "FIBI: Endpunkt unterstützt keine Werkzeuge, Anfrage ohne Aktenzugriff wiederholt.");
+                        degraded = true;
+                        return await llm.CompleteAsync(
+                            Round(call, provider, Flattened(messages), offerTools: false, sendTools: false), actor, turnCts.Token);
+                    }
                 }
 
                 total += result.Usage;
@@ -207,7 +235,7 @@ public class NooseiGateway(
                     break;
                 }
 
-                messages.Add(LlmMessage.Assistant(result.Text, result.ToolCalls));
+                messages.Add(LlmMessage.Assistant(result.Text, result.ToolCalls, result.ProviderContent));
                 var cap = Math.Max(1, _o.MaxToolCallsPerRound);
                 // the repeat decision stays sequential and in the model's own order: two identical calls in one
                 // round must always resolve the same way, and the refs must keep an order the source list can trust
@@ -288,12 +316,13 @@ public class NooseiGateway(
                 withdrawal = LlmToolWithdrawal.Answered;
             }
             var trace = Trace(last, attempts, modelMs, toolCalls, barren.Count, degraded, withdrawal, null);
-            var charge = await ChargeAsync(agentId, call, provider, total, last, refs, rounds, watch, success: true, error: null, trace);
+            var charge = await ChargeAsync(agentId, call, provider, total, last, refs, rounds, watch, success: true, error: null, trace, gifted);
             return new NooseiAnswer(answered, total, charge, rounds, messages, degraded,
                 IsCutOff(last),
                 refs,
                 barren,
-                last?.Model ?? _o.ModelFor(provider, call.Feature));
+                last?.Model ?? _o.ModelFor(provider, call.Feature),
+                gifted);
         }
         // the turn clock ran out with text already in hand. Handing that over beats a two-minute spinner that ends
         // in nothing while the quota was charged anyway — the agent's own cancel is not this case and falls through.
@@ -306,12 +335,12 @@ public class NooseiGateway(
                 LlmToolWithdrawal.TimeSpent, LlmFailureKind.Timeout);
             // booked as a success because the agent did get an answer; the failure kind is what says it was cut short
             var charge = await ChargeAsync(
-                agentId, call, provider, total, last, refs, rounds, watch, success: true, error: TurnTimedOut, trace);
+                agentId, call, provider, total, last, refs, rounds, watch, success: true, error: TurnTimedOut, trace, gifted);
             logger.LogWarning(
                 "FIBI-Turn nach {Elapsed} ms abgelaufen, Teilantwort ausgeliefert (Funktion {Feature}, {Rounds} Runden)",
                 watch.ElapsedMilliseconds, call.Feature, rounds);
             return new NooseiAnswer(partial + RanOutOfTime, total, charge, rounds, messages, degraded,
-                true, refs, barren, last?.Model ?? _o.ModelFor(provider, call.Feature));
+                true, refs, barren, last?.Model ?? _o.ModelFor(provider, call.Feature), gifted);
         }
         catch (Exception ex)
         {
@@ -319,7 +348,7 @@ public class NooseiGateway(
             var trace = Trace(last, attempts, modelMs, toolCalls, barren.Count, degraded, withdrawal,
                 LlmRequestTrace.Classify(ex, cancellationToken.IsCancellationRequested));
             // a failed call still gets a log row: it may have cost real money, and it must show up in the overview
-            var charge = await ChargeAsync(agentId, call, provider, total, last, refs, rounds, watch, success: false, error: ex.Message, trace);
+            var charge = await ChargeAsync(agentId, call, provider, total, last, refs, rounds, watch, success: false, error: ex.Message, trace, gifted);
             logger.LogWarning(ex, "FIBI-Anfrage fehlgeschlagen (Funktion {Feature}, {Rounds} Runden, Kontingent {Tokens})",
                 call.Feature, rounds, charge.QuotaTokens);
             throw;
@@ -327,6 +356,7 @@ public class NooseiGateway(
         finally
         {
             _ = status;
+            turnCts.Dispose();
         }
     }
 
@@ -343,11 +373,11 @@ public class NooseiGateway(
     private bool CanUseTools(NooseiCall call)
         => _o.ToolsEnabled && call.Tools is { Count: > 0 } && call.ToolExecutor is not null;
 
-    private bool OffersTools(NooseiCall call, int round, LlmUsage spent)
+    private bool OffersTools(NooseiCall call, int round, LlmUsage spent, LlmProvider provider)
         => CanUseTools(call)
             && round <= Math.Clamp(_o.MaxToolRounds, 1, 10)
-            && spent.CostUsd < _o.MaxCostPerTurnUsd
-            && spent.TotalTokens < _o.MaxTokensPerTurn;
+            && spent.CostUsd < _o.MaxCostPerTurnUsdFor(provider)
+            && spent.TotalTokens < _o.MaxTokensPerTurnFor(provider);
 
     /// <summary>Which ceiling took the tools away this round; null when this call never had any.</summary>
     private LlmToolWithdrawal? Withdrawn(NooseiCall call, int round, LlmUsage spent, bool looping)
@@ -441,7 +471,7 @@ public class NooseiGateway(
     private async Task<LlmQuotaCharge> ChargeAsync(
         string agentId, NooseiCall call, LlmProvider provider, LlmUsage total, LlmResult? last,
         IReadOnlyList<LlmContextRef> refs, int rounds, Stopwatch watch, bool success, string? error,
-        LlmRequestTrace? trace = null)
+        LlmRequestTrace? trace = null, bool gifted = false)
     {
         var input = new LlmChargeInput(
             agentId,
@@ -457,9 +487,15 @@ public class NooseiGateway(
             call.LoggedPrompt,
             success ? last?.Text : null,
             refs,
-            trace);
+            trace,
+            gifted);
 
         // charged with None on purpose: a circuit torn down mid-answer must not skip the meter
-        return await quota.TryChargeAsync(input, CancellationToken.None);
+        var charge = await quota.TryChargeAsync(input, CancellationToken.None);
+        if (provider == LlmProvider.Claude)
+        {
+            gift?.Invalidate();
+        }
+        return charge;
     }
 }

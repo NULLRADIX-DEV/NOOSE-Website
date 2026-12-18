@@ -331,9 +331,14 @@ builder.Services.AddHttpClient("llm", (sp, client) =>
     // Ceiling over all attempts; the per-attempt budget lives in LlmService.
     client.Timeout = TimeSpan.FromSeconds(Math.Max(5, o.TotalTimeoutSeconds));
 });
+// SDK owns timeouts
+builder.Services.AddHttpClient(ClaudeTransport.HttpClientName,
+    client => client.Timeout = System.Threading.Timeout.InfiniteTimeSpan)
+    .RemoveAllLoggers();
 builder.Services.AddScoped<ILlmService, LlmService>();
 // Which upstream NOOSEI talks to, and the quota boost it earns — the AI owner's switch.
 builder.Services.AddScoped<INooseiProviderService, NooseiProviderService>();
+builder.Services.AddScoped<IClaudeGiftService, ClaudeGiftService>();
 // NOOSEI token quota: the gateway is the only path to the transport, so nothing bypasses the meter.
 builder.Services.AddScoped<ILlmQuotaConfigService, LlmQuotaConfigService>();
 builder.Services.AddScoped<ILlmQuotaService, LlmQuotaService>();

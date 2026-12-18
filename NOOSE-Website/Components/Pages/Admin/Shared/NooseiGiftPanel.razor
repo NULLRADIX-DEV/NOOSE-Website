@@ -1,0 +1,143 @@
+@using System.Security.Claims
+@using Microsoft.Extensions.Options
+@using NOOSE_Website.Authorization
+@using NOOSE_Website.Models.Llm
+@inject IOptions<LlmOptions> Options
+@inject IClaudeGiftService Gift
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h6" Class="mb-1">Geschenktes Kontingent</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+    Solange das Monatsbudget reicht, antwortet FIBI über @Options.Value.Claude.Model auf Stufe
+    <i>@Options.Value.Claude.Effort</i>, und keine Frage zieht Kontingent ab. Das Kontingent muss trotzdem reichen.
+    Ist die Grenze für alle erreicht, fragt nur noch das Board geschenkt, danach läuft alles wieder über den
+    Anbieter oben und zählt normal.
+</MudText>
+
+@if (_state is null || _settings is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-3">
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@StatusColour"
+                 Icon="@Icons.Material.Filled.Redeem">@StatusText</MudChip>
+        @if (_maySeeCost)
+        {
+            @* owner only *@
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Diesen Monat verbraucht: @_state.SpentUsd.ToString("0.00") $
+            </MudText>
+        }
+    </MudStack>
+
+    @if (!_state.Configured)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+            Für Claude ist kein Schlüssel hinterlegt. Er kommt aus den User Secrets bzw. den Umgebungsvariablen.
+        </MudAlert>
+    }
+
+    @if (_maySeeCost)
+    {
+        <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Disabled="!_mayEdit" Class="mb-2"
+                   Label="Geschenk aktiv" />
+        <MudStack Row="true" Spacing="3" Wrap="Wrap.Wrap">
+            <MudNumericField T="decimal" @bind-Value="_monthly" Label="Grenze für alle" Min="0"
+                             Max="@ClaudeGiftSettings.MaxMonthlyUsd" Step="1" Variant="Variant.Outlined"
+                             Margin="Margin.Dense" Disabled="!_mayEdit" Adornment="Adornment.End" AdornmentText="$ / Monat"
+                             Style="max-width:220px;" />
+            <MudNumericField T="decimal" @bind-Value="_board" Label="Grenze für das Board" Min="0"
+                             Max="@ClaudeGiftSettings.MaxMonthlyUsd" Step="1" Variant="Variant.Outlined"
+                             Margin="Margin.Dense" Disabled="!_mayEdit" Adornment="Adornment.End" AdornmentText="$ / Monat"
+                             Style="max-width:220px;" />
+        </MudStack>
+        @if (_mayEdit)
+        {
+            <MudStack Row="true" Spacing="2" Class="mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
+            </MudStack>
+        }
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">
+            Nur der KI-Eigner sieht die Beträge und stellt die Grenzen ein.
+        </MudAlert>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private ClaudeGiftState? _state;
+    private ClaudeGiftSettings? _settings;
+    private bool _maySeeCost;
+    private bool _mayEdit;
+    private bool _busy;
+    private bool _enabled;
+    private decimal _monthly;
+    private decimal _board;
+
+    private string StatusText => _state switch
+    {
+        { Configured: false } => "nicht eingerichtet",
+        { Settings.Enabled: false } => "aus",
+        { OpenForAll: true } => "geschenkt für alle",
+        { OpenForBoard: true } => "nur noch das Board",
+        _ => "für diesen Monat aufgebraucht",
+    };
+
+    private Color StatusColour => _state switch
+    {
+        { OpenForAll: true } => Color.Success,
+        { OpenForBoard: true } => Color.Warning,
+        _ => Color.Default,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _maySeeCost = _user.IsAiOwner();
+        _mayEdit = _maySeeCost && _user.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Gift.Invalidate();
+            _state = await Gift.GetStateAsync();
+            _settings = await Gift.GetEditableAsync();
+            _enabled = _settings.Enabled;
+            _monthly = _settings.MonthlyUsd;
+            _board = _settings.BoardMonthlyUsd;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Gift.SaveAsync(new ClaudeGiftSettings { Enabled = _enabled, MonthlyUsd = _monthly, BoardMonthlyUsd = _board }, _user);
+            Snackbar.Add("Geschenk gespeichert.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

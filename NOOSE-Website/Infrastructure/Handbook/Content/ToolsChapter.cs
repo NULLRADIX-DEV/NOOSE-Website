@@ -65,6 +65,10 @@ internal static class ToolsChapter
                 bis zur nächsten Woche oder bittest die Führung um mehr.</p>
                 <p>Das Kontingent wird in Punkten gerechnet, nicht in Geld. Was die Behörde tatsächlich
                 bezahlt, sieht nur, wer die KI betreibt.</p>
+                <p>Zeitweise ist das Kontingent <strong>geschenkt</strong>: Dann antwortet FIBI über ein sehr
+                starkes Modell, und keine Frage zieht etwas ab. Der Chat zeigt das mit einem Hinweis und dem Chip
+                <em>Geschenkt</em>. Ein Rest Kontingent muss trotzdem da sein. Ist das Geschenk für den Monat
+                aufgebraucht, läuft FIBI wieder wie gewohnt und zählt normal.</p>
                 <p>Der praktische Rat: Stell eine gute Frage statt fünf ungefährer. Und wenn du nur wissen
                 willst, ob es eine Akte gibt - dafür ist die Suche schneller und kostet nichts.</p>
                 <p>Ungewöhnliche Nutzung fällt auf: Die Führung sieht sie unter <em>Einstellungen</em> im

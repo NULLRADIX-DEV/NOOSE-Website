@@ -61,6 +61,11 @@
         "deepseek-flash": { "InputPerMillionUsd": 0.30, "OutputPerMillionUsd": 1.20 }
       }
     },
+    "Claude": {
+      "Model": "claude-opus-5-5",
+      "Effort": "xhigh",
+      "ApiKey": ""
+    },
     "AllowClassifiedEgress": true
   },
   "Ki": {

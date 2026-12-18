@@ -194,7 +194,7 @@ public sealed class KnowledgeCommands(
             }
         }
         var text = DiscordCards.Clip(answer.Text, 3300);
-        var footer = $"-# 🤖 FIBI · {turn.QuotaTokens:N0} Kontingent-Token"
+        var footer = (turn.Gifted ? "-# 🤖 FIBI · Kontingent geschenkt" : $"-# 🤖 FIBI · {turn.QuotaTokens:N0} Kontingent-Token")
             + (answer.Truncated ? " · gekürzt" : "")
             + (answer.Degraded || turn.Degraded ? " · ohne Aktenzugriff" : "");
         return BotReply.Of(DiscordCards.Card(DiscordCards.Sand,

@@ -6,6 +6,7 @@
 @inject INooseiProposalExecutor Proposals
 @inject ILogger<NooseiChatPanel> Logger
 @inject ILlmQuotaService Quota
+@inject IClaudeGiftService Gift
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -63,19 +64,40 @@ else
             @if (_quota is { } quota)
             {
                 <div class="d-flex align-center justify-space-between mb-2" style="gap:12px;">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@QuotaColour(quota)"
-                             Icon="@Icons.Material.Filled.Token">
-                        @quota.Remaining.ToString("N0") Token
-                    </MudChip>
+                    <div class="d-flex align-center flex-wrap" style="gap:6px;">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@QuotaColour(quota)"
+                                 Icon="@Icons.Material.Filled.Token">
+                            @quota.Remaining.ToString("N0") Token
+                        </MudChip>
+                        @if (_gifted)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary"
+                                     Icon="@Icons.Material.Filled.Redeem">Geschenkt</MudChip>
+                        }
+                    </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @* tokens only: an agent budgets in quota, never in money *@
-                        @if (_lastCost is { } cost)
+                        @if (_lastGifted)
+                        {
+                            <text>letzte Antwort: geschenkt · </text>
+                        }
+                        else if (_lastCost is { } cost)
                         {
                             <text>letzte Antwort: @cost.ToString("N0") Token · </text>
                         }
                         @quota.PeriodLabel
                     </MudText>
                 </div>
+            }
+
+            @if (_gifted && !Locked)
+            {
+                @* no money shown *@
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mb-2"
+                          Icon="@Icons.Material.Filled.Redeem">
+                    Dein Kontingent ist gerade geschenkt: FIBI läuft auf einem sehr starken Modell, und deine Fragen
+                    ziehen nichts von deinen Token ab.
+                </MudAlert>
             }
 
             @if (_quota?.IsBlocked == true)
@@ -98,7 +120,10 @@ else
                 </MudAlert>
             }
 
-            <MudPaper Class="pa-4 mb-3" Elevation="1" Style="min-height:40vh;max-height:60vh;overflow-y:auto;">
+            @* newest stays visible *@
+            <MudPaper Class="pa-4 mb-3" Elevation="1"
+                      Style="height:min(62vh,760px);min-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse;">
+                <div style="margin-bottom:auto;">
                 @if (_messages.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
@@ -231,28 +256,45 @@ else
                             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@step</MudText>
                         }
                         <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-1" />
-                        <div class="d-flex align-center mt-1" style="gap:8px;">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@_elapsed s</MudText>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                                       StartIcon="@Icons.Material.Filled.Stop" OnClick="Cancel">Abbrechen</MudButton>
-                        </div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@_elapsed s</MudText>
                     </div>
                 }
+                </div>
             </MudPaper>
 
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
-                @* NOOSEI resolves the token itself via loese_erwaehnung_auf, so an @ here points it at a record *@
-                <MentionInput @bind-Text="_input" Label="Frage an FIBI" Lines="3" HelperText="@MentionInput.Hint" MentionSource="MentionSource.Assistant"
-                              Class="flex-grow-1" Disabled="@(_busy || Locked)" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SendAsync"
-                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_input) || Locked)">Senden</MudButton>
-            </MudStack>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                @(_isPartner
-                    ? "FIBI beantwortet hier nur Rechtsfragen zu den Gesetzbüchern. Antworten sind KI-generiert und ungeprüft."
-                    : "FIBI sieht nur, was du sehen darfst. Antworten sind KI-generiert und ungeprüft.")
-            </MudText>
+            <div class="d-flex align-start" style="gap:8px;">
+                @* picker stays inside *@
+                <div style="flex:1 1 auto;min-width:0;">
+                    <MentionInput @bind-Text="_input" Placeholder="Frage an FIBI …" Lines="2" AutoGrow="true" MaxLines="10"
+                                  MentionSource="MentionSource.Assistant" OnSubmit="SendAsync"
+                                  Disabled="@(_busy || Locked)" />
+                </div>
+                @if (_busy)
+                {
+                    <MudTooltip Text="Abbrechen">
+                        <MudIconButton Icon="@Icons.Material.Filled.Stop" Variant="Variant.Filled" Color="Color.Default"
+                                       Style="margin-top:12px;" OnClick="Cancel" aria-label="Abbrechen" />
+                    </MudTooltip>
+                }
+                else
+                {
+                    <MudTooltip Text="Senden (Strg+Enter)">
+                        <MudIconButton Icon="@Icons.Material.Filled.Send" Variant="Variant.Filled" Color="Color.Primary"
+                                       Style="margin-top:12px;" OnClick="SendAsync" aria-label="Senden"
+                                       Disabled="@(string.IsNullOrWhiteSpace(_input) || Locked)" />
+                    </MudTooltip>
+                }
+            </div>
+            <div class="d-flex flex-wrap justify-space-between mt-1" style="gap:4px 16px;">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Strg+Enter sendet@(_isPartner ? string.Empty : " · " + MentionInput.Hint)
+                </MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @(_isPartner
+                        ? "FIBI beantwortet hier nur Rechtsfragen zu den Gesetzbüchern. Antworten sind KI-generiert und ungeprüft."
+                        : "FIBI sieht nur, was du sehen darfst. Antworten sind KI-generiert und ungeprüft.")
+                </MudText>
+            </div>
         </MudItem>
     </MudGrid>
 }
@@ -303,6 +345,8 @@ else
     private CancellationTokenSource? _cts;
     private LlmQuotaStatus? _quota;
     private long? _lastCost;
+    private bool _gifted;
+    private bool _lastGifted;
 
     private static Color QuotaColour(LlmQuotaStatus quota)
         => quota.IsBlocked || quota.UsedShare >= 0.9 ? Color.Error
@@ -363,7 +407,24 @@ else
             return;
         }
         await ReloadQuotaAsync();
+        await ReloadGiftAsync();
         await ReloadConversationsAsync();
+    }
+
+    private async Task ReloadGiftAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+        try
+        {
+            _gifted = await Gift.IsGiftedAsync(_user);
+        }
+        catch (Exception)
+        {
+            _gifted = false;
+        }
     }
 
     /// <summary>Picks up a new question from the command palette. The page stays alive across those navigations,
@@ -481,7 +542,7 @@ else
 
     private async Task SendAsync()
     {
-        if (string.IsNullOrWhiteSpace(_input) || _busy || _user is null)
+        if (string.IsNullOrWhiteSpace(_input) || _busy || Locked || _user is null)
         {
             return;
         }
@@ -489,6 +550,8 @@ else
         _messages.Add(NooseiChatMessage.FromAgent(question));
         _input = string.Empty;
         _busy = true;
+        _lastCost = null;
+        _lastGifted = false;
         _elapsed = 0;
         _steps.Clear();
         _steps.Add("FIBI arbeitet …");
@@ -513,6 +576,7 @@ else
             _messages.Add(turn.Answer);
             _quota = turn.Quota;
             _lastCost = turn.QuotaTokens;
+            _lastGifted = turn.Gifted;
             if (turn.Degraded)
             {
                 Snackbar.Add("FIBI konnte diesmal nicht auf die Aktendatenbank zugreifen.", Severity.Warning);
@@ -523,6 +587,7 @@ else
                 Snackbar.Add("Deine Rechte haben sich geändert. Frühere Werkzeug-Ergebnisse dieser Unterhaltung "
                     + "wurden verworfen; FIBI liest neu.", Severity.Info);
             }
+            await ReloadGiftAsync();
             await ReloadConversationsAsync();
         }
         catch (OperationCanceledException)
