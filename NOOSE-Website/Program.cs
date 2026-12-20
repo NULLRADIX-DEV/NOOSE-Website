@@ -797,7 +797,7 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     db.Database.SetCommandTimeout((int?)null);
 
-    // clearance backfill, best effort
+    // backfill or no start
     try
     {
         await using var clearanceDb = await scope.ServiceProvider
@@ -807,7 +807,8 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        app.Logger.LogWarning(ex, "Abgleich der Freigabestufen fehlgeschlagen; der Start läuft ohne weiter.");
+        app.Logger.LogCritical(ex, "Abgleich der Freigabestufen fehlgeschlagen; der Start wird abgebrochen.");
+        throw;
     }
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();

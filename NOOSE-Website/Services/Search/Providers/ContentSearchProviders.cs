@@ -33,7 +33,7 @@ public sealed class PersonDocSearchProvider(IDbContextFactory<AppDbContext> dbFa
             from d in db.PersonDocs
             where (d.Reason != null && d.Reason.Contains(s)) || (d.ReceivedInformation != null && d.ReceivedInformation.Contains(s))
                 || (deep && d.Faction != null && d.Faction.Contains(s))
-            join p in db.People.OnlyVisible(query.Scope) on d.PersonId equals p.Id
+            join p in db.People.OnlyVisible(db, query.Scope) on d.PersonId equals p.Id
             where !hasTags || db.TagMappings.Any(z => z.EntityType == nameof(Person) && z.EntityId == p.Id && tagIds.Contains(z.TagId))
             orderby d.Timestamp descending
             // TargetId is the person's, so the target type must say so

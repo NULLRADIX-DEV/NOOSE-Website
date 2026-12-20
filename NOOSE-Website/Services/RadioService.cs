@@ -30,7 +30,7 @@ public class RadioService(IDbContextFactory<AppDbContext> dbFactory) : IRadioSer
             .ToList();
 
         // faction frequencies are read live; the faction record stays the one place they are written
-        var factions = await db.Factions.AsNoTracking().OnlyActive().OnlyVisible(scope)
+        var factions = await db.Factions.AsNoTracking().OnlyActive().OnlyVisible(db, scope)
             .Where(f => f.Radio != null && f.Radio != "")
             .OrderBy(f => f.Name)
             .Select(f => new RadioFactionRow(f.Id, f.Name, f.Radio!, f.IsClassified, true))

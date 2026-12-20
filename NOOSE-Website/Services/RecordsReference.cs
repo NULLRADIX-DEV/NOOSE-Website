@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Regulation;
@@ -15,6 +16,7 @@ using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Data.Entities.Public;
+using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Common;
 
@@ -23,12 +25,16 @@ namespace NOOSE_Website.Services;
 /// <summary>Resolves (type, id) references to display name, classification flag, and href.</summary>
 public static class RecordsReference
 {
-    public readonly record struct Resolution(string Display, bool Classified, string? Href);
+    /// <summary>One resolved reference; Level is the clearance of a classified record type, else Open.</summary>
+    public readonly record struct Resolution(string Display, bool Classified, string? Href,
+        DocumentClassification Level = DocumentClassification.None);
 
     /// <summary>Batch-resolves all (type, id) refs; respects taskforce visibility.</summary>
+    /// <param name="clearance">When given, classified records the viewer may not read stay unresolved,
+    /// and so do the sources and pictures hanging on them.</param>
     public static async Task<Dictionary<(string Type, string Id), Resolution>> ResolveAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs, CancellationToken ct = default,
-        bool mayAllTaskforces = true, string? meId = null)
+        bool mayAllTaskforces = true, string? meId = null, ClearanceScope? clearance = null)
     {
         var map = new Dictionary<(string, string), Resolution>();
         if (refs.Count == 0)
@@ -36,7 +42,7 @@ public static class RecordsReference
             return map;
         }
 
-        await ResolveRecordsAsync(db, refs, map, mayAllTaskforces, meId, ct);
+        await ResolveRecordsAsync(db, refs, map, mayAllTaskforces, meId, clearance, ct);
 
         var sourceIds = refs.Where(r => r.Type == nameof(Source)).Select(r => r.Id).Distinct().ToList();
         if (sourceIds.Count > 0)
@@ -45,10 +51,14 @@ public static class RecordsReference
                 .Select(q => new { q.Id, q.Title, q.Type, q.Url, q.EntityType, q.EntityId })
                 .ToListAsync(ct);
             var parentsRefs = sources.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
-            await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, ct);
+            await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, clearance, ct);
             foreach (var q in sources)
             {
-                map.TryGetValue((q.EntityType, q.EntityId), out var parents);
+                // hidden parent hides it
+                if (!map.TryGetValue((q.EntityType, q.EntityId), out var parents) && clearance is not null)
+                {
+                    continue;
+                }
                 var href = q.Type switch
                 {
                     SourceType.Upload => $"/dateien/quellen/{q.Id}",
@@ -57,7 +67,7 @@ public static class RecordsReference
                 };
                 map[(nameof(Source), q.Id)] = new Resolution(
                     string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,
-                    parents.Classified, href);
+                    parents.Classified, href, parents.Level);
             }
         }
 
@@ -69,12 +79,16 @@ public static class RecordsReference
                 .Select(b => new { b.Id, b.EntityType, b.EntityId })
                 .ToListAsync(ct);
             var carrierRefs = images.Select(b => (b.EntityType, b.EntityId)).Distinct().ToList();
-            await ResolveRecordsAsync(db, carrierRefs, map, mayAllTaskforces, meId, ct);
+            await ResolveRecordsAsync(db, carrierRefs, map, mayAllTaskforces, meId, clearance, ct);
             foreach (var b in images)
             {
-                map.TryGetValue((b.EntityType, b.EntityId), out var carrier);
+                // hidden carrier hides it
+                if (!map.TryGetValue((b.EntityType, b.EntityId), out var carrier) && clearance is not null)
+                {
+                    continue;
+                }
                 map[(nameof(TextImage), b.Id)] = new Resolution("Bild", carrier.Classified,
-                    $"/dateien/textbilder/{b.Id}");
+                    $"/dateien/textbilder/{b.Id}", carrier.Level);
             }
         }
 
@@ -83,8 +97,12 @@ public static class RecordsReference
 
     private static async Task ResolveRecordsAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs,
-        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, CancellationToken ct)
+        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, ClearanceScope? clearance,
+        CancellationToken ct)
     {
+        IQueryable<T> Gate<T>(IQueryable<T> query) where T : class, IClassifiableRecord
+            => clearance is { } c ? query.OnlyVisible(db, c) : query;
+
         List<string> OpenIds(string type) => refs
             .Where(r => r.Type == type && !map.ContainsKey((type, r.Id)))
             .Select(r => r.Id).Distinct().ToList();
@@ -92,60 +110,66 @@ public static class RecordsReference
         var personIds = OpenIds(nameof(Person));
         if (personIds.Count > 0)
         {
-            foreach (var x in await db.People.Where(p => personIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.People.Where(p => personIds.Contains(p.Id)))
+                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(Person), x.Id)] = new($"{x.Name} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(Person), x.Id));
+                map[(nameof(Person), x.Id)] = new($"{x.Name} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Person), x.Id), x.SecrecyLevel);
             }
         }
 
         var factionIds = OpenIds(nameof(Faction));
         if (factionIds.Count > 0)
         {
-            foreach (var x in await db.Factions.Where(f => factionIds.Contains(f.Id))
-                .Select(f => new { f.Id, f.Name, f.CaseNumber, f.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.Factions.Where(f => factionIds.Contains(f.Id)))
+                .Select(f => new { f.Id, f.Name, f.CaseNumber, f.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(Faction), x.Id)] = new($"{x.Name} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(Faction), x.Id));
+                map[(nameof(Faction), x.Id)] = new($"{x.Name} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Faction), x.Id), x.SecrecyLevel);
             }
         }
 
         var groupsIds = OpenIds(nameof(PersonGroup));
         if (groupsIds.Count > 0)
         {
-            foreach (var x in await db.PersonGroups.Where(g => groupsIds.Contains(g.Id))
-                .Select(g => new { g.Id, g.Name, g.CaseNumber, g.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.PersonGroups.Where(g => groupsIds.Contains(g.Id)))
+                .Select(g => new { g.Id, g.Name, g.CaseNumber, g.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(PersonGroup), x.Id)] = new($"{x.Name} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(PersonGroup), x.Id));
+                map[(nameof(PersonGroup), x.Id)] = new($"{x.Name} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(PersonGroup), x.Id), x.SecrecyLevel);
             }
         }
 
         var partyIds = OpenIds(nameof(Party));
         if (partyIds.Count > 0)
         {
-            foreach (var x in await db.Parties.Where(p => partyIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.Parties.Where(p => partyIds.Contains(p.Id)))
+                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(Party), x.Id)] = new($"{x.Name} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(Party), x.Id));
+                map[(nameof(Party), x.Id)] = new($"{x.Name} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Party), x.Id), x.SecrecyLevel);
             }
         }
 
         var drugRouteIds = OpenIds(nameof(DrugRoute));
         if (drugRouteIds.Count > 0)
         {
-            foreach (var x in await db.DrugRoutes.Where(r => drugRouteIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.DrugRoutes.Where(r => drugRouteIds.Contains(r.Id)))
+                .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(DrugRoute), x.Id)] = new($"{x.Designation} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(DrugRoute), x.Id));
+                map[(nameof(DrugRoute), x.Id)] = new($"{x.Designation} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(DrugRoute), x.Id), x.SecrecyLevel);
             }
         }
 
         var operationIds = OpenIds(nameof(Operation));
         if (operationIds.Count > 0)
         {
-            foreach (var x in await db.Operations.Where(o => operationIds.Contains(o.Id))
-                .Select(o => new { o.Id, o.Title, o.CaseNumber, o.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.Operations.Where(o => operationIds.Contains(o.Id)))
+                .Select(o => new { o.Id, o.Title, o.CaseNumber, o.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(Operation), x.Id)] = new($"{x.Title} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(Operation), x.Id));
+                map[(nameof(Operation), x.Id)] = new($"{x.Title} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Operation), x.Id), x.SecrecyLevel);
             }
         }
 
@@ -166,10 +190,11 @@ public static class RecordsReference
         var caseIds = OpenIds(nameof(Case));
         if (caseIds.Count > 0)
         {
-            foreach (var x in await db.Cases.Where(v => caseIds.Contains(v.Id))
-                .Select(v => new { v.Id, v.Title, v.CaseNumber, v.IsClassified }).ToListAsync(ct))
+            foreach (var x in await Gate(db.Cases.Where(v => caseIds.Contains(v.Id)))
+                .Select(v => new { v.Id, v.Title, v.CaseNumber, v.SecrecyLevel }).ToListAsync(ct))
             {
-                map[(nameof(Case), x.Id)] = new($"{x.Title} ({x.CaseNumber})", x.IsClassified, SearchNavigation.For(nameof(Case), x.Id));
+                map[(nameof(Case), x.Id)] = new($"{x.Title} ({x.CaseNumber})",
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Case), x.Id), x.SecrecyLevel);
             }
         }
 
@@ -215,12 +240,18 @@ public static class RecordsReference
         var documentIds = OpenIds(nameof(Document));
         if (documentIds.Count > 0)
         {
-            foreach (var x in await db.Documents.Where(d => documentIds.Contains(d.Id))
-                .Select(d => new { d.Id, d.Title, Classified = d.IsClassified || d.IsTRUClassified || d.IsHRBClassified }).ToListAsync(ct))
+            var documents = db.Documents.Where(d => documentIds.Contains(d.Id));
+            if (clearance is { } viewer)
+            {
+                // all three layers
+                documents = documents.OnlyVisible(db, viewer);
+            }
+            foreach (var x in await documents
+                .Select(d => new { d.Id, d.Title, d.SecrecyLevel }).ToListAsync(ct))
             {
                 map[(nameof(Document), x.Id)] = new(
                     string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title,
-                    x.Classified, SearchNavigation.For(nameof(Document), x.Id));
+                    x.SecrecyLevel != DocumentClassification.None, SearchNavigation.For(nameof(Document), x.Id), x.SecrecyLevel);
             }
         }
 

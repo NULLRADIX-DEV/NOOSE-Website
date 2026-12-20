@@ -449,18 +449,15 @@ public class PublicFactionProfileService(
             return Empty();
         }
 
-        var scope = ViewerScope.From(actor);
         var rows = await db.Factions
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(f => ids.Contains(f.Id))
-            .Select(f => new { f.Id, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified })
+            .Select(f => new { f.Id, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Where(f => RecordVisibility.IsVisible(scope, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified))
-            .Select(f => f.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        return await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Faction),
+            rows.Select(f => (f.Id, f.SecrecyLevel)), ClearanceScope.From(actor), cancellationToken);
     }
 
     private static async Task RequireVisibleFactionAsync(AppDbContext db, string factionId, ClaimsPrincipal actor,

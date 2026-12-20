@@ -146,17 +146,17 @@ public static class Permission
         {
             return;
         }
-        if (!DocumentViewerScope.From(actor).CanSee(classification))
+        if (!ClearanceScope.From(actor).MayAssign(classification))
         {
             throw new UnauthorizedAccessException(
                 $"Du darfst die Stufe „{DocumentClassificationDisplay.Label(classification)}“ nicht vergeben.");
         }
     }
 
-    /// <summary>Require the actor's audience covers the record's secrecy level (leadership, or the record's own TRU/HRB).</summary>
+    /// <summary>Require the actor's clearance covers the record's level; SAP fails closed here.</summary>
     public static void RequireMaySeeClassified(ClaimsPrincipal actor, DocumentClassification level)
     {
-        if (!DocumentViewerScope.From(actor).CanSee(level))
+        if (!ClearanceScope.From(actor).CanSee(level))
         {
             throw new UnauthorizedAccessException(
                 "Diese Akte ist als Verschlusssache nur für die zuständige Stelle (Führung, HRT oder Administration Division) zugänglich.");

@@ -615,7 +615,7 @@ public class PersonService(
         var factions = await (
             from m in db.FactionMembers
             where m.PersonId == personId
-            join f in db.Factions.OnlyVisible(scope) on m.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, scope) on m.FactionId equals f.Id
             orderby f.Name
             select new PersonAffiliation(nameof(Faction), m.Id, f.Id, f.Name, f.CaseNumber, m.Rank, m.IsLead, m.CreatedAt, (DateTime?)null))
             .ToListAsync(cancellationToken);
@@ -623,7 +623,7 @@ public class PersonService(
         var groups = await (
             from m in db.PersonGroupMembers
             where m.PersonId == personId
-            join g in db.PersonGroups.OnlyVisible(scope) on m.PersonGroupId equals g.Id
+            join g in db.PersonGroups.OnlyVisible(db, scope) on m.PersonGroupId equals g.Id
             orderby g.Name
             select new PersonAffiliation(nameof(PersonGroup), m.Id, g.Id, g.Name, g.CaseNumber, m.Role, m.IsLead, m.CreatedAt, (DateTime?)null))
             .ToListAsync(cancellationToken);
@@ -644,7 +644,7 @@ public class PersonService(
         var personQuery = db.People.Where(p => ids.Contains(p.Id));
         personQuery = scope.PartnerAgency is { } agency
             ? personQuery.OnlyPartnerVisible(db, agency, scope.MeId)
-            : personQuery.OnlyVisible(scope);
+            : personQuery.OnlyVisible(db, scope);
         var visibleIds = (await personQuery.Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
         if (visibleIds.Count == 0)
         {
@@ -655,7 +655,7 @@ public class PersonService(
         var factions = await (
             from m in db.FactionMembers
             where visibleIds.Contains(m.PersonId)
-            join f in db.Factions.OnlyVisible(scope) on m.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, scope) on m.FactionId equals f.Id
             orderby f.Name
             select new { m.PersonId, Affiliation = new PersonAffiliation(nameof(Faction), m.Id, f.Id, f.Name, f.CaseNumber, m.Rank, m.IsLead, m.CreatedAt, (DateTime?)null) })
             .ToListAsync(cancellationToken);
@@ -663,7 +663,7 @@ public class PersonService(
         var groups = await (
             from m in db.PersonGroupMembers
             where visibleIds.Contains(m.PersonId)
-            join g in db.PersonGroups.OnlyVisible(scope) on m.PersonGroupId equals g.Id
+            join g in db.PersonGroups.OnlyVisible(db, scope) on m.PersonGroupId equals g.Id
             orderby g.Name
             select new { m.PersonId, Affiliation = new PersonAffiliation(nameof(PersonGroup), m.Id, g.Id, g.Name, g.CaseNumber, m.Role, m.IsLead, m.CreatedAt, (DateTime?)null) })
             .ToListAsync(cancellationToken);
@@ -1050,5 +1050,5 @@ public class PersonService(
     private static IQueryable<Person> VisiblePeople(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.People.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.People.OnlyVisible(scope);
+            : db.People.OnlyVisible(db, scope);
 }

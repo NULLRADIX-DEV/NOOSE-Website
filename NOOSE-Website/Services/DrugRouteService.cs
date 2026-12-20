@@ -90,7 +90,7 @@ public class DrugRouteService(
         PartnerContent blocked)
     {
         var partner = scope.IsPartner;
-        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var visibleFactions = db.Factions.OnlyVisible(db, scope);
         var stations = VisibleStations(db, scope, blocked);
         var map = new ListSortMap<DrugRoute>()
             .Add("bezeichnung", r => r.Designation)
@@ -120,7 +120,7 @@ public class DrugRouteService(
         PartnerContent blocked)
     {
         var partner = scope.IsPartner;
-        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var visibleFactions = db.Factions.OnlyVisible(db, scope);
         var stations = VisibleStations(db, scope, blocked);
         var photos = VisiblePhotos(db, scope, blocked);
         return routes.Select(r => new DrugRouteListRaw(r.Id, r.CaseNumber, r.Designation, r.Substance, r.FactionId,
@@ -672,9 +672,11 @@ public class DrugRouteService(
             .Where(p => p.DrugRouteId == routeId)
             .Include(p => p.Person)
             .ToListAsync(cancellationToken);
+        var seen = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            people.Where(p => p.Person is not null).Select(p => (p.PersonId, p.Person!.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         var visible = people
-            .Where(p => p.Person is not null && RecordVisibility.IsVisible(scope,
-                p.Person.IsClassified, p.Person.IsTRUClassified, p.Person.IsHRBClassified))
+            .Where(p => p.Person is not null && seen.Contains(p.PersonId))
             .ToList();
         if (scope.PartnerAgency is { } agency)
         {
@@ -895,7 +897,7 @@ public class DrugRouteService(
     private static IQueryable<DrugRoute> VisibleRoutes(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.DrugRoutes.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.DrugRoutes.OnlyVisible(scope);
+            : db.DrugRoutes.OnlyVisible(db, scope);
 
     private static string RequireDesignation(string? designation)
         => string.Join(' ', (designation ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } d

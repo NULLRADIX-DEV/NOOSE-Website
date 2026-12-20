@@ -171,7 +171,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _classificationOptions = DocumentViewerScope.AssignableOptions(_user);
+        _classificationOptions = ClearanceScope.From(_user).AssignableOptions();
         _edit = !string.IsNullOrEmpty(Id);
 
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);

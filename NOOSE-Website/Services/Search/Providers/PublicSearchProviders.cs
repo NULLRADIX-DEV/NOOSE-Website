@@ -47,7 +47,7 @@ public sealed class PublicWantedNoticeSearchProvider(IDbContextFactory<AppDbCont
                 || (f.LastArea != null && f.LastArea.Contains(s))
                 || (f.VehicleText != null && f.VehicleText.Contains(s))
                 || (f.ChargeHtml != null && f.ChargeHtml.Contains(s))
-            join p in db.People.OnlyVisible(query.Scope) on f.PersonId equals p.Id
+            join p in db.People.OnlyVisible(db, query.Scope) on f.PersonId equals p.Id
             orderby f.PublishedAt descending
             select new
             {
@@ -94,7 +94,7 @@ public sealed class PublicFactionProfileSearchProvider(IDbContextFactory<AppDbCo
         var raw = await (
             from p in db.OeffentlicheFraktionsprofile.AsNoTracking()
             where p.DisplayName.Contains(s) || (p.DescriptionHtml != null && p.DescriptionHtml.Contains(s))
-            join f in db.Factions.OnlyVisible(query.Scope) on p.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, query.Scope) on p.FactionId equals f.Id
             orderby p.PublishedAt descending
             select new
             {

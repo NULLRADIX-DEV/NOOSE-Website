@@ -125,7 +125,7 @@ public class FactionService(
     private static Expression<Func<Faction, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
     {
         var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
+        var visiblePeople = db.People.OnlyVisible(db, scope);
         return f => partner ? 0
             : db.FactionMembers.Count(m => m.FactionId == f.Id && visiblePeople.Any(p => p.Id == m.PersonId));
     }
@@ -578,7 +578,7 @@ public class FactionService(
     private static IQueryable<Faction> VisibleFactions(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.Factions.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Factions.OnlyVisible(scope);
+            : db.Factions.OnlyVisible(db, scope);
 
     // faction check first
     public async Task<List<DrugRoute>> GetRoutesAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -612,10 +612,12 @@ public class FactionService(
                 .ToListAsync(cancellationToken))
             .ToDictionary(r => r.Designation, r => r.Order, StringComparer.OrdinalIgnoreCase);
 
-        // Person == null means the record is trashed; classified people are leadership-only.
+        // null person: trashed
+        var seen = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            members.Where(m => m.Person is not null).Select(m => (m.PersonId, m.Person!.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         var visible = members
-            .Where(m => m.Person is not null && RecordVisibility.IsVisible(scope,
-                m.Person.IsClassified, m.Person.IsTRUClassified, m.Person.IsHRBClassified))
+            .Where(m => m.Person is not null && seen.Contains(m.PersonId))
             .ToList();
         if (scope.PartnerAgency is { } agency)
         {
@@ -1232,16 +1234,18 @@ public class FactionService(
     private static async Task<List<string>> OtherFactionMembershipsEndAsync(
         AppDbContext db, string personId, string keepFactionId, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
-        var scope = DocumentViewerScope.From(actor);
         var others = await db.FactionMembers
             .Include(m => m.Faction)
             .Where(m => m.PersonId == personId && m.FactionId != keepFactionId)
             .ToListAsync(cancellationToken);
+        var seen = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Faction),
+            others.Where(m => m.Faction is not null).Select(m => (m.FactionId, m.Faction!.SecrecyLevel)),
+            ClearanceScope.From(actor), cancellationToken);
 
         var endedFactionIds = new List<string>();
         foreach (var membership in others)
         {
-            if (membership.Faction is null || membership.Faction.IsDeleted || !scope.CanSee(membership.Faction.SecrecyLevel))
+            if (membership.Faction is null || membership.Faction.IsDeleted || !seen.Contains(membership.FactionId))
             {
                 continue;
             }

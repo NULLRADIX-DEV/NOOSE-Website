@@ -604,87 +604,103 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
         var result = new Dictionary<(string, string), RecordRef>();
         List<string> Ids(string type) => byType.TryGetValue(type, out var s) ? s.ToList() : new List<string>();
 
-        // in-memory because the delete filter is off here; the secrecy rules themselves stay the canonical ones
-        bool VisRestricted(bool c, bool tru, bool hrb) => RecordVisibility.IsVisible(scope, c, tru, hrb);
-        bool VisDocument(bool c, bool tru, bool hrb) => scope.CanSee(DocumentVisibility.LevelOf(c, tru, hrb));
+        // in memory: delete filter off
+        Task<HashSet<string>> SeenAsync(string type, IEnumerable<(string Id, DocumentClassification Level)> rows)
+            => RecordVisibility.VisibleLoadedIdsAsync(db, type, rows, scope.Clearance, ct);
 
         var personIds = Ids(nameof(Person));
         if (personIds.Count > 0)
         {
-            foreach (var x in await db.People.IgnoreQueryFilters().Where(p => personIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified, p.IsDeleted }).ToListAsync(ct))
+            var rows = await db.People.IgnoreQueryFilters().Where(p => personIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Name, p.SecrecyLevel, p.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Person), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(Person), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(Person), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
             }
         }
 
         var factionIds = Ids(nameof(Faction));
         if (factionIds.Count > 0)
         {
-            foreach (var x in await db.Factions.IgnoreQueryFilters().Where(f => factionIds.Contains(f.Id))
-                .Select(f => new { f.Id, f.Name, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified, f.IsDeleted }).ToListAsync(ct))
+            var rows = await db.Factions.IgnoreQueryFilters().Where(f => factionIds.Contains(f.Id))
+                .Select(f => new { f.Id, f.Name, f.SecrecyLevel, f.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Faction), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(Faction), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(Faction), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
             }
         }
 
         var groupIds = Ids(nameof(PersonGroup));
         if (groupIds.Count > 0)
         {
-            foreach (var x in await db.PersonGroups.IgnoreQueryFilters().Where(g => groupIds.Contains(g.Id))
-                .Select(g => new { g.Id, g.Name, g.IsClassified, g.IsTRUClassified, g.IsHRBClassified, g.IsDeleted }).ToListAsync(ct))
+            var rows = await db.PersonGroups.IgnoreQueryFilters().Where(g => groupIds.Contains(g.Id))
+                .Select(g => new { g.Id, g.Name, g.SecrecyLevel, g.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(PersonGroup), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(PersonGroup), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(PersonGroup), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
             }
         }
 
         var partyIds = Ids(nameof(Party));
         if (partyIds.Count > 0)
         {
-            foreach (var x in await db.Parties.IgnoreQueryFilters().Where(p => partyIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified, p.IsDeleted }).ToListAsync(ct))
+            var rows = await db.Parties.IgnoreQueryFilters().Where(p => partyIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Name, p.SecrecyLevel, p.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Party), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(Party), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(Party), x.Id)] = new RecordRef(x.Name, x.IsDeleted); }
             }
         }
 
         var drugRouteIds = Ids(nameof(DrugRoute));
         if (drugRouteIds.Count > 0)
         {
-            foreach (var x in await db.DrugRoutes.IgnoreQueryFilters().Where(r => drugRouteIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Designation, r.IsClassified, r.IsTRUClassified, r.IsHRBClassified, r.IsDeleted }).ToListAsync(ct))
+            var rows = await db.DrugRoutes.IgnoreQueryFilters().Where(r => drugRouteIds.Contains(r.Id))
+                .Select(r => new { r.Id, r.Designation, r.SecrecyLevel, r.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(DrugRoute), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(DrugRoute), x.Id)] = new RecordRef(x.Designation, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(DrugRoute), x.Id)] = new RecordRef(x.Designation, x.IsDeleted); }
             }
         }
 
         var operationIds = Ids(nameof(Operation));
         if (operationIds.Count > 0)
         {
-            foreach (var x in await db.Operations.IgnoreQueryFilters().Where(o => operationIds.Contains(o.Id))
-                .Select(o => new { o.Id, o.Title, o.IsClassified, o.IsTRUClassified, o.IsHRBClassified, o.IsDeleted }).ToListAsync(ct))
+            var rows = await db.Operations.IgnoreQueryFilters().Where(o => operationIds.Contains(o.Id))
+                .Select(o => new { o.Id, o.Title, o.SecrecyLevel, o.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Operation), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(Operation), x.Id)] = new RecordRef(x.Title, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(Operation), x.Id)] = new RecordRef(x.Title, x.IsDeleted); }
             }
         }
 
         var caseIds = Ids(nameof(Case));
         if (caseIds.Count > 0)
         {
-            foreach (var x in await db.Cases.IgnoreQueryFilters().Where(v => caseIds.Contains(v.Id))
-                .Select(v => new { v.Id, v.Title, v.IsClassified, v.IsTRUClassified, v.IsHRBClassified, v.IsDeleted }).ToListAsync(ct))
+            var rows = await db.Cases.IgnoreQueryFilters().Where(v => caseIds.Contains(v.Id))
+                .Select(v => new { v.Id, v.Title, v.SecrecyLevel, v.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Case), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisRestricted(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified)) { result[(nameof(Case), x.Id)] = new RecordRef(x.Title, x.IsDeleted); }
+                if (seen.Contains(x.Id)) { result[(nameof(Case), x.Id)] = new RecordRef(x.Title, x.IsDeleted); }
             }
         }
 
         var documentIds = Ids(nameof(Document));
         if (documentIds.Count > 0)
         {
-            foreach (var x in await db.Documents.IgnoreQueryFilters().Where(d => documentIds.Contains(d.Id))
-                .Select(d => new { d.Id, d.Title, d.IsClassified, d.IsTRUClassified, d.IsHRBClassified, d.IsDeleted }).ToListAsync(ct))
+            var rows = await db.Documents.IgnoreQueryFilters().Where(d => documentIds.Contains(d.Id))
+                .Select(d => new { d.Id, d.Title, d.SecrecyLevel, d.IsDeleted }).ToListAsync(ct);
+            var seen = await SeenAsync(nameof(Document), rows.Select(r => (r.Id, r.SecrecyLevel)));
+            foreach (var x in rows)
             {
-                if (VisDocument(x.IsClassified, x.IsTRUClassified, x.IsHRBClassified))
+                if (seen.Contains(x.Id))
                 {
                     result[(nameof(Document), x.Id)] = new RecordRef(string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title, x.IsDeleted);
                 }

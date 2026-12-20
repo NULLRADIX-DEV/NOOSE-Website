@@ -71,7 +71,7 @@ else
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
         _isLeadership = _user.IsLeadership();
-        _secrecyOptions = DocumentViewerScope.AssignableOptions(_user);
+        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions();
     }
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten

@@ -408,7 +408,7 @@ else
             return;
         }
         _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, _operation.SecrecyLevel);
-        _secrecyOptions = DocumentViewerScope.AssignableOptions(_user).Append(_operation.SecrecyLevel).Distinct()
+        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions().Append(_operation.SecrecyLevel).Distinct()
             .Select(c => (c.ToString(), DocumentClassificationDisplay.Label(c))).ToList();
     }
 

@@ -119,7 +119,7 @@ else
 
     private async Task UploadAsync()
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", DocumentViewerScope.AssignableOptions(_user));
+        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", ClearanceScope.From(_user).AssignableOptions());
         if (result is null || result.Files.Count == 0)
         {
             return;
@@ -154,7 +154,7 @@ else
 
     private async Task EditAsync(LibraryFile file)
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Datei bearbeiten", DocumentViewerScope.AssignableOptions(_user), file);
+        var result = await LibraryFileDialog.ShowAsync(DialogService, "Datei bearbeiten", ClearanceScope.From(_user).AssignableOptions(), file);
         if (result is null)
         {
             return;

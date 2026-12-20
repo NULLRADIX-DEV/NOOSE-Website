@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
-using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
@@ -15,26 +14,13 @@ namespace NOOSE_Website.Services;
 /// </remarks>
 public static class DocumentVisibility
 {
-    /// <summary>Secrecy level of a document. Unlike a record, here <c>IsClassified</c> means leadership-exclusive
-    /// rather than "restricted at all" — same three columns, different reading.</summary>
-    public static DocumentClassification LevelOf(bool classified, bool tru, bool hrb)
-        => classified ? DocumentClassification.Leadership
-            : tru ? DocumentClassification.Tru
-            : hrb ? DocumentClassification.Hrb
-            : DocumentClassification.None;
-
-    /// <summary>Documents the viewer may see: secrecy level, owning taskforce, and per-agent revocation.</summary>
+    /// <summary>Documents the viewer may see: clearance level, owning taskforce, and per-agent revocation.</summary>
     public static IQueryable<Document> OnlyVisible(this IQueryable<Document> query, AppDbContext db, DocumentViewerScope scope)
     {
-        // locals so EF parameterizes rather than baking the viewer's flags into the SQL
-        bool mayClassified = scope.MayClassified, isTru = scope.IsTru, isHrb = scope.IsHrb;
+        // locals keep parameters
         bool isLeadership = scope.IsLeadership, isAdmin = scope.IsAdmin;
         string? meId = scope.MeId;
-        return query
-            .Where(d => (!d.IsClassified && !d.IsTRUClassified && !d.IsHRBClassified)
-                || mayClassified
-                || (d.IsTRUClassified && isTru)
-                || (d.IsHRBClassified && isHrb))
+        return RecordVisibility.OnlyVisible(query, db, scope.Clearance)
             // taskforce-internal: members and leadership/admin only
             .Where(d => d.OwnerTaskforceId == null
                 || isLeadership
@@ -43,6 +29,14 @@ public static class DocumentVisibility
             .Where(d => isAdmin || meId == null
                 || !db.DocumentAccessExclusions.Any(x => x.DocumentId == d.Id && x.AgentId == meId));
     }
+
+    /// <summary>All three layers for a full viewer scope; shadows the generic record gate for documents.</summary>
+    public static IQueryable<Document> OnlyVisible(this IQueryable<Document> query, AppDbContext db, ViewerScope scope)
+        => query.OnlyVisible(db, scope.AsDocumentScope());
+
+    /// <summary>All three layers for a bare clearance, as a viewer without leadership or admin.</summary>
+    public static IQueryable<Document> OnlyVisible(this IQueryable<Document> query, AppDbContext db, ClearanceScope scope)
+        => query.OnlyVisible(db, new DocumentViewerScope(scope, IsLeadership: false, IsAdmin: false, scope.MeId));
 
     /// <summary>Point-check. Missing and invisible are the same answer — the caller must not learn which.</summary>
     public static Task<bool> IsVisibleAsync(

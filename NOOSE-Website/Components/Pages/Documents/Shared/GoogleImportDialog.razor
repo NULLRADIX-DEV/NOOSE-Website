@@ -112,7 +112,7 @@
         _ => _upload is not null,
     };
 
-    protected override void OnInitialized() => _classificationOptions = DocumentViewerScope.AssignableOptions(User);
+    protected override void OnInitialized() => _classificationOptions = ClearanceScope.From(User).AssignableOptions();
 
     private void Picked(GoogleDriveChoice choice) => _drive = choice;
 

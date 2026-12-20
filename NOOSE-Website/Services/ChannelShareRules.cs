@@ -58,8 +58,7 @@ public static class ChannelShareRules
 
     /// <summary>Whether the record carries any secrecy level; such a record is never shared.</summary>
     public static bool IsRestricted(IClassifiableRecord record)
-        => RecordVisibility.LevelOf(record.IsClassified, record.IsTRUClassified, record.IsHRBClassified)
-            != DocumentClassification.None;
+        => record.SecrecyLevel != DocumentClassification.None;
 
     /// <summary>Version of the stored list; a save must hand back the one it was loaded with. A hash, never the content.</summary>
     public static string Version(string? storedJson)

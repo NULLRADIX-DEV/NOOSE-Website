@@ -75,15 +75,15 @@ public sealed class DrugRouteListPageTests
         await using var db = ctx.NewContext();
         db.Factions.AddRange(
             Seed.Faction("fa", "Ballas"),
-            Seed.Faction("fb", "Vagos", f => f.IsClassified = true),
-            Seed.Faction("fc", "Families", f => { f.IsClassified = true; f.IsTRUClassified = true; }),
+            Seed.Faction("fb", "Vagos", f => f.SecrecyLevel = DocumentClassification.Leadership),
+            Seed.Faction("fc", "Families", f => f.SecrecyLevel = DocumentClassification.Tru),
             Seed.Faction("fd", "Gone", f => f.IsDeleted = true));
         await db.SaveChangesAsync();
         db.DrugRoutes.AddRange(
             R("r1", "Nord", "FIB-DR-1", r => { r.Substance = "Koks"; r.FactionId = "fa"; r.Classification = Classification.SuspicionCase; r.CreatedAt = Now.AddDays(-10); }),
             R("r2", "Sued", "FIB-DR-3", r => { r.Substance = "koks"; r.FactionId = "fb"; r.CreatedAt = Now.AddDays(-20); r.ModifiedAt = Now.AddDays(-2); }),
-            R("r3", "Ost", "FIB-DR-2", r => { r.Substance = "Koks"; r.FactionId = "fa"; r.IsClassified = true; r.CreatedAt = Now.AddDays(-30); }),
-            R("r4", "West", "FIB-DR-5", r => { r.Substance = "Meth"; r.IsClassified = true; r.IsTRUClassified = true; r.CreatedAt = Now.AddDays(-40); }),
+            R("r3", "Ost", "FIB-DR-2", r => { r.Substance = "Koks"; r.FactionId = "fa"; r.SecrecyLevel = DocumentClassification.Leadership; r.CreatedAt = Now.AddDays(-30); }),
+            R("r4", "West", "FIB-DR-5", r => { r.Substance = "Meth"; r.SecrecyLevel = DocumentClassification.Tru; r.CreatedAt = Now.AddDays(-40); }),
             R("r5", "Zentral", "FIB-DR-4", r => { r.IsArchived = true; r.FactionId = "fd"; r.CreatedAt = Now.AddDays(-50); }),
             R("r6", "Nebel", "FIB-DR-6", r => { r.Substance = "Koks  "; r.FactionId = "fc"; r.Classification = Classification.ReviewCase; r.CreatedAt = Now.AddDays(-60); }),
             R("r7", "Hafen", "FIB-DR-7", r => { r.Substance = "Gras"; r.CreatedAt = Now.AddDays(-70); }));
@@ -115,7 +115,7 @@ public sealed class DrugRouteListPageTests
         return routes.Select(r =>
         {
             var factionVisible = r.Faction is { } f && !scope.IsPartner
-                && RecordVisibility.IsVisible(scope, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified);
+                && scope.CanSee(f.SecrecyLevel);
             return new Shown(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance), r.FactionId,
                 factionVisible ? r.Faction!.Name : null, r.Stations.Count, RecordAvatar.ProfileId(r.Photos),
                 r.Classification, r.IsClassified, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived);

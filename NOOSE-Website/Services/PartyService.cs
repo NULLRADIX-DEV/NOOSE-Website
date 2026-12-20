@@ -105,7 +105,7 @@ public class PartyService(
     private static Expression<Func<Party, int>> MemberCountOf(AppDbContext db, ViewerScope scope)
     {
         var partner = scope.IsPartner;
-        var visiblePeople = db.People.OnlyVisible(scope);
+        var visiblePeople = db.People.OnlyVisible(db, scope);
         return pt => partner ? 0
             : db.PartyMembers.Count(m => m.PartyId == pt.Id && visiblePeople.Any(p => p.Id == m.PersonId));
     }
@@ -434,7 +434,7 @@ public class PartyService(
     private static IQueryable<Party> VisibleParties(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.Parties.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Parties.OnlyVisible(scope);
+            : db.Parties.OnlyVisible(db, scope);
 
     public async Task<List<PartyMember>> GetMembersAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -448,10 +448,12 @@ public class PartyService(
             .Include(m => m.Person)
             .ToListAsync(cancellationToken);
 
-        // Person == null → trashed; hide. Classified persons only for leadership.
+        // null person: trashed
+        var seen = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            members.Where(m => m.Person is not null).Select(m => (m.PersonId, m.Person!.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         var visible = members
-            .Where(m => m.Person is not null && RecordVisibility.IsVisible(scope,
-                m.Person.IsClassified, m.Person.IsTRUClassified, m.Person.IsHRBClassified))
+            .Where(m => m.Person is not null && seen.Contains(m.PersonId))
             .ToList();
         if (scope.PartnerAgency is { } agency)
         {

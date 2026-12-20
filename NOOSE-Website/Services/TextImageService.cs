@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Infrastructure.Presentations;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
@@ -90,8 +91,8 @@ public class TextImageService(
     /// <remarks>
     /// Routed through <see cref="RecordsReference"/> so a new record type inherits the gate instead of needing one:
     /// a reference that does not resolve — soft-deleted, or a taskforce the viewer is not in — is a miss, and a
-    /// classified record needs the classified read. Two types cannot answer through it: a library document carries
-    /// three secrecy flags plus per-agent revocation, and a personal file carries no flag at all although only
+    /// classified record needs the viewer's clearance. Two types cannot answer through it: a library document adds its
+    /// owning taskforce and per-agent revocation, and a personal file carries no flag at all although only
     /// leadership may read it. A rich-text carrier answers through <see cref="Visibility"/> instead, and only
     /// when its type is registered — anything else is a miss rather than a fall-through.
     /// </remarks>
@@ -113,8 +114,9 @@ public class TextImageService(
         }
 
         var map = await RecordsReference.ResolveAsync(db, [(entityType, entityId)], cancellationToken,
-            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId());
+            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), clearance: ClearanceScope.From(user));
+        // a level passed the clearance
         return map.TryGetValue((entityType, entityId), out var owner)
-            && (!owner.Classified || user.MayClassifiedRead());
+            && (owner.Level != DocumentClassification.None || !owner.Classified || user.MayClassifiedRead());
     }
 }

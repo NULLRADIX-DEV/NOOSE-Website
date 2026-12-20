@@ -22,7 +22,7 @@ public static class ClearanceLegacyReconciler
     private const string Key = nameof(Person.Id);
     private const int ChunkSize = 500;
 
-    private sealed record Row(string Id, bool Classified, bool Tru, bool Hrb, DocumentClassification Level);
+    internal sealed record Row(string Id, bool Classified, bool Tru, bool Hrb, DocumentClassification Level);
 
     /// <summary>Reconciles the nine record types; returns the rows changed.</summary>
     public static async Task<int> RunAsync(AppDbContext db, CancellationToken ct)
@@ -53,15 +53,18 @@ public static class ClearanceLegacyReconciler
             : legacy;
     }
 
+    /// <summary>Rows whose legacy flags say restricted, trashed ones included.</summary>
+    internal static IQueryable<Row> LoadQuery<T>(DbSet<T> set)
+        where T : class
+        => set.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => EF.Property<bool>(x, Classified) || EF.Property<bool>(x, Tru) || EF.Property<bool>(x, Hrb))
+            .Select(x => new Row(EF.Property<string>(x, Key), EF.Property<bool>(x, Classified),
+                EF.Property<bool>(x, Tru), EF.Property<bool>(x, Hrb), EF.Property<DocumentClassification>(x, Level)));
+
     private static async Task<int> ReconcileAsync<T>(DbSet<T> set, bool document, CancellationToken ct)
         where T : class
     {
-        // restores included
-        var rows = await set.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => EF.Property<bool>(x, Classified) || EF.Property<bool>(x, Tru) || EF.Property<bool>(x, Hrb))
-            .Select(x => new Row(EF.Property<string>(x, Key), EF.Property<bool>(x, Classified),
-                EF.Property<bool>(x, Tru), EF.Property<bool>(x, Hrb), EF.Property<DocumentClassification>(x, Level)))
-            .ToListAsync(ct);
+        var rows = await LoadQuery(set).ToListAsync(ct);
 
         var changed = 0;
         var targets = rows

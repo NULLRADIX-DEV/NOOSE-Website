@@ -7,7 +7,7 @@ namespace NOOSE_Website.Data.Entities.Common;
 
 /// <summary>An uploaded file in the central library; stored outside wwwroot, served only via a protected endpoint.</summary>
 [Table("BibliothekDateien")]
-public class LibraryFile : IAuditable, ISoftDelete
+public class LibraryFile : IAuditable, ISoftDelete, IClassifiableRecord
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

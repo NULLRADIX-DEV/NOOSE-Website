@@ -102,7 +102,7 @@
     [Parameter] public bool MayHighest { get; set; }
     [Parameter] public bool ShowMembers { get; set; }
     [Parameter] public bool IsLeadership { get; set; }
-    /// <summary>Secrecy levels the current user may assign (DocumentViewerScope.AssignableOptions).</summary>
+    /// <summary>Secrecy levels the current user may assign (ClearanceScope.AssignableOptions).</summary>
     [Parameter] public IReadOnlyList<DocumentClassification> SecrecyOptions { get; set; } = Array.Empty<DocumentClassification>();
 
     private async Task MemberAddAsync()

@@ -75,7 +75,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.People.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.People.OnlyVisible(scope);
+                : db.People.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(p => personIds.Contains(p.Id))
                          .Select(p => new { p.Id, p.Name, p.CaseNumber }).ToListAsync(cancellationToken))
@@ -87,7 +87,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.Factions.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.Factions.OnlyVisible(scope);
+                : db.Factions.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(f => factionIds.Contains(f.Id))
                          .Select(f => new { f.Id, f.Name, f.CaseNumber }).ToListAsync(cancellationToken))
@@ -99,7 +99,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.PersonGroups.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.PersonGroups.OnlyVisible(scope);
+                : db.PersonGroups.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(g => groupIds.Contains(g.Id))
                          .Select(g => new { g.Id, g.Name, g.CaseNumber }).ToListAsync(cancellationToken))
@@ -111,7 +111,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.Parties.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.Parties.OnlyVisible(scope);
+                : db.Parties.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(p => partyIds.Contains(p.Id))
                          .Select(p => new { p.Id, p.Name, p.CaseNumber }).ToListAsync(cancellationToken))
@@ -123,7 +123,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.DrugRoutes.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.DrugRoutes.OnlyVisible(scope);
+                : db.DrugRoutes.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(r => drugRouteIds.Contains(r.Id))
                          .Select(r => new { r.Id, r.Designation, r.CaseNumber }).ToListAsync(cancellationToken))
@@ -135,7 +135,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.Operations.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.Operations.OnlyVisible(scope);
+                : db.Operations.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(o => operationIds.Contains(o.Id))
                          .Select(o => new { o.Id, o.Title, o.CaseNumber }).ToListAsync(cancellationToken))
@@ -147,7 +147,7 @@ public static class SearchParentResolver
         {
             var q = scope.PartnerAgency is { } agency
                 ? db.Cases.OnlyPartnerVisible(db, agency, scope.MeId)
-                : db.Cases.OnlyVisible(scope);
+                : db.Cases.OnlyVisible(db, scope);
             q = includeArchived ? q : q.OnlyActive();
             foreach (var x in await q.Where(v => caseIds.Contains(v.Id))
                          .Select(v => new { v.Id, v.Title, v.CaseNumber }).ToListAsync(cancellationToken))

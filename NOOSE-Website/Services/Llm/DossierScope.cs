@@ -23,5 +23,5 @@ public static class DossierScope
 
     /// <summary>Secrecy level of a linked record from its three flags.</summary>
     public static DocumentClassification LevelOf(bool classified, bool tru, bool hrb)
-        => RecordVisibility.LevelOf(classified, tru, hrb);
+        => SecrecyMirror.FromLegacyRecord(classified, tru, hrb);
 }

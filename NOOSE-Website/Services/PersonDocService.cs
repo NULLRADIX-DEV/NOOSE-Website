@@ -51,7 +51,7 @@ public class PersonDocService(
             return new();
         }
         // subquery rather than a predicate on the navigation: the one gate is an IQueryable extension
-        var visiblePeople = db.People.OnlyVisible(scope).Select(p => p.Id);
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var docs = await db.PersonDocs
             .Include(d => d.Person)
             // null person trashed; the rest gate on the person's secrecy level

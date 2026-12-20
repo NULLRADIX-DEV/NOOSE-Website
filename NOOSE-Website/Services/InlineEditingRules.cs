@@ -20,7 +20,7 @@ public static class InlineEditingRules
             _ => false,
         }
         && user.MayWrite()
-        && DocumentViewerScope.From(user).CanSee(secrecy);
+        && ClearanceScope.From(user).CanSee(secrecy);
 
     /// <summary>Stored switch value; anything unknown means off.</summary>
     /// <summary>Secrecy the agent saw; falls back when unreadable.</summary>

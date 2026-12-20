@@ -33,14 +33,16 @@ public sealed class DocumentServiceTests
 
     // ---- scopes ------------------------------------------------------------
 
-    private static DocumentViewerScope PrivilegedScope(string? meId = "me")
-        => new(MayClassified: true, IsTru: false, IsHrb: false, IsLeadership: true, IsAdmin: false, MeId: meId);
+    // Board: sees every level
+    private static DocumentViewerScope PrivilegedScope(string meId = "me")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.AssistantDirector));
 
+    // no id: bare scope
     private static DocumentViewerScope PlainScope(string? meId = "me")
-        => new(MayClassified: false, IsTru: false, IsHrb: false, IsLeadership: false, IsAdmin: false, MeId: meId);
+        => meId is null ? default : DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent));
 
-    private static DocumentViewerScope TruScope(string? meId = "me")
-        => new(MayClassified: false, IsTru: true, IsHrb: false, IsLeadership: false, IsAdmin: false, MeId: meId);
+    private static DocumentViewerScope TruScope(string meId = "me")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent).AsTru());
 
     // ---- entity factory ----------------------------------------------------
 
@@ -92,9 +94,9 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("none"));
-            db.Documents.Add(Doc("lead", configure: d => d.IsClassified = true));
-            db.Documents.Add(Doc("tru", configure: d => d.IsTRUClassified = true));
-            db.Documents.Add(Doc("hrb", configure: d => d.IsHRBClassified = true));
+            db.Documents.Add(Doc("lead", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.Documents.Add(Doc("tru", configure: d => d.SecrecyLevel = DocumentClassification.Tru));
+            db.Documents.Add(Doc("hrb", configure: d => d.SecrecyLevel = DocumentClassification.Hrb));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -111,8 +113,8 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("none"));
-            db.Documents.Add(Doc("tru", configure: d => d.IsTRUClassified = true));
-            db.Documents.Add(Doc("lead", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("tru", configure: d => d.SecrecyLevel = DocumentClassification.Tru));
+            db.Documents.Add(Doc("lead", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -183,7 +185,7 @@ public sealed class DocumentServiceTests
         {
             db.Documents.Add(Doc("shared"));
             db.Documents.Add(Doc("unshared"));
-            db.Documents.Add(Doc("sharedButClassified", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("sharedButClassified", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.PartnerShares.Add(new PartnerShare { Id = "s1", EntityType = nameof(Document), EntityId = "shared", Agency = PartnerAgency.DoJ });
             db.PartnerShares.Add(new PartnerShare { Id = "s2", EntityType = nameof(Document), EntityId = "sharedButClassified", Agency = PartnerAgency.DoJ });
             db.SaveChanges();
@@ -241,7 +243,7 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("pub", "Public"));
-            db.Documents.Add(Doc("sec", "Secret", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("sec", "Secret", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -276,7 +278,7 @@ public sealed class DocumentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Documents.Add(Doc("d1", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -386,7 +388,7 @@ public sealed class DocumentServiceTests
         Assert.NotNull(stored);
         Assert.Equal("Titel", stored!.Title);
         Assert.Equal("Kat", stored.Category);
-        Assert.Equal(DocumentClassification.None, stored.Classification);
+        Assert.Equal(DocumentClassification.None, stored.SecrecyLevel);
         Assert.Contains("Hallo", stored.ContentHtml);
     }
 
@@ -441,7 +443,7 @@ public sealed class DocumentServiceTests
         var stored = db2.Documents.First(d => d.Id == "d1");
         Assert.Equal("Neu", stored.Title);
         Assert.Equal("NeueKat", stored.Category);
-        Assert.Equal(DocumentClassification.Tru, stored.Classification);
+        Assert.Equal(DocumentClassification.Tru, stored.SecrecyLevel);
         Assert.Contains("Neuer Inhalt", stored.ContentHtml);
     }
 
@@ -474,7 +476,7 @@ public sealed class DocumentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Documents.Add(Doc("d1", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -692,7 +694,7 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("d1"));
-            db.People.Add(Seed.Person("p1", "Geheim", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Sources.Add(new Source
             {
                 Id = "src1",

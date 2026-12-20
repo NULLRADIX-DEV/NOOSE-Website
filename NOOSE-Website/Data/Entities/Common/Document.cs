@@ -7,7 +7,7 @@ namespace NOOSE_Website.Data.Entities.Common;
 
 /// <summary>Reusable document in the central library; content stored as sanitized HTML, attached to records via generic sources.</summary>
 [Table("Dokumente")]
-public class Document : IAuditable, ISoftDelete
+public class Document : IAuditable, ISoftDelete, IClassifiableRecord
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

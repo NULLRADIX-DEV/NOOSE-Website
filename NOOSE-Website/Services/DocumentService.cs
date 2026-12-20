@@ -113,8 +113,8 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
             throw new UnauthorizedAccessException("Partner dürfen nur selbst erstellte Dokumente bearbeiten.");
         }
 
-        var scope = DocumentViewerScope.From(actor);
-        if (!scope.CanSee(document.Classification))
+        if (!await RecordVisibility.CanSeeLoadedAsync(db, nameof(Document), document.Id, document.SecrecyLevel,
+                ClearanceScope.From(actor), cancellationToken))
         {
             throw new UnauthorizedAccessException("Dieses Dokument ist eine Verschlusssache und dir nicht zugänglich.");
         }

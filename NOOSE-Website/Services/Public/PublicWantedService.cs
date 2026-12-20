@@ -1775,18 +1775,15 @@ public class PublicWantedService(
             return Empty();
         }
 
-        var scope = ViewerScope.From(actor);
         var rows = await db.People
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
+            .Select(p => new { p.Id, p.SecrecyLevel })
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Where(p => RecordVisibility.IsVisible(scope, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified))
-            .Select(p => p.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        return await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            rows.Select(p => (p.Id, p.SecrecyLevel)), ClearanceScope.From(actor), cancellationToken);
     }
 
     /// <summary>True when the notice's record is readable for the actor; a notice without a record has no gate yet.</summary>

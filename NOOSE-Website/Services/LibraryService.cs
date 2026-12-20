@@ -17,7 +17,7 @@ public class LibraryService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.LibraryFiles
-            .OnlyVisible(scope)
+            .OnlyVisible(db, scope)
             .OrderByDescending(d => d.ModifiedAt ?? d.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -52,7 +52,7 @@ public class LibraryService(
             FileNameSaved = fileName,
             ContentType = contentType,
             SizeBytes = sizeBytes,
-            Classification = classification,
+            SecrecyLevel = classification,
         };
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -77,18 +77,18 @@ public class LibraryService(
             ?? throw new InvalidOperationException("Datei nicht gefunden.");
 
         // may edit only if allowed to see the current level
-        if (!DocumentViewerScope.From(actor).CanSee(file.Classification))
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(LibraryFile), id, ClearanceScope.From(actor), cancellationToken))
         {
             throw new UnauthorizedAccessException("Diese Datei ist eine Verschlusssache und dir nicht zugänglich.");
         }
-        if (file.Classification != classification)
+        if (file.SecrecyLevel != classification)
         {
             Permission.RequireMayAssignClassification(actor, classification);
         }
 
         file.Title = title;
         file.Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
-        file.Classification = classification;
+        file.SecrecyLevel = classification;
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -108,12 +108,7 @@ public class LibraryService(
     public async Task<LibraryFile?> GetForDownloadAsync(string id, DocumentViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var file = await db.LibraryFiles.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-        if (file is null || !scope.CanSee(file.Classification))
-        {
-            // no existence leak: missing or not visible -> null
-            return null;
-        }
-        return file;
+        // missing or hidden: null
+        return await db.LibraryFiles.OnlyVisible(db, scope).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 }

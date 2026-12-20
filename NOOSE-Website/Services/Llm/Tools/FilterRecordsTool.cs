@@ -249,7 +249,7 @@ public sealed class FilterRecordsTool(
             .ToList(),
         nameof(Data.Entities.Common.LibraryFile) => (await library.GetListAsync(scope.AsDocumentScope(), cancellationToken))
             .Select(f => new Row(f.Id, f.Title, string.Empty, null,
-                RecordVisibility.LevelOf(f.IsClassified, f.IsTRUClassified, f.IsHRBClassified), null,
+                f.SecrecyLevel, null,
                 f.ModifiedAt, f.CreatedAt, string.IsNullOrWhiteSpace(f.Category) ? null : "Kategorie: " + f.Category))
             .ToList(),
         // the roster tier already dropped the reason before this ever sees the row

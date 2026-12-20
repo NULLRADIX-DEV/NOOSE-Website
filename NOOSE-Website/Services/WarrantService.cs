@@ -205,11 +205,11 @@ public class WarrantService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return type switch
         {
-            nameof(Person) => await db.People.AsNoTracking().OnlyVisible(scope)
+            nameof(Person) => await db.People.AsNoTracking().OnlyVisible(db, scope)
                 .Where(p => p.Id == id)
                 .Select(p => new WarrantTarget(p.Id, p.Name, p.CaseNumber))
                 .FirstOrDefaultAsync(cancellationToken),
-            nameof(Case) => await db.Cases.AsNoTracking().OnlyVisible(scope)
+            nameof(Case) => await db.Cases.AsNoTracking().OnlyVisible(db, scope)
                 .Where(c => c.Id == id)
                 .Select(c => new WarrantTarget(c.Id, c.Title, c.CaseNumber))
                 .FirstOrDefaultAsync(cancellationToken),
@@ -236,7 +236,7 @@ public class WarrantService(
 
     /// <summary>Person files a warrant of an investigation may name: the viewer's own gate, for partners the unclassified ones.</summary>
     private static IQueryable<Person> TargetPeople(AppDbContext db, ViewerScope scope)
-        => scope.IsPartner ? db.People.AsNoTracking().Where(p => !p.IsClassified) : db.People.AsNoTracking().OnlyVisible(scope);
+        => scope.IsPartner ? db.People.AsNoTracking().Where(p => !p.IsClassified) : db.People.AsNoTracking().OnlyVisible(db, scope);
 
     // ---- writes ----
 
@@ -307,13 +307,13 @@ public class WarrantService(
             }
         }
         // same answer for "missing" and "not yours to see"
-        if (personId is null || (!scope.IsPartner && !await db.People.OnlyVisible(scope).AnyAsync(p => p.Id == personId, cancellationToken)))
+        if (personId is null || (!scope.IsPartner && !await db.People.OnlyVisible(db, scope).AnyAsync(p => p.Id == personId, cancellationToken)))
         {
             throw new InvalidOperationException("Die Person wurde nicht gefunden.");
         }
         // a warrant of an investigation names no case: its partners would read a case nobody released to them
         var caseId = scope.IsPartner || investigationId is not null ? null : input.CaseId.TrimToNull();
-        if (caseId is not null && !await db.Cases.OnlyVisible(scope).AnyAsync(c => c.Id == caseId, cancellationToken))
+        if (caseId is not null && !await db.Cases.OnlyVisible(db, scope).AnyAsync(c => c.Id == caseId, cancellationToken))
         {
             throw new InvalidOperationException("Der Vorgang wurde nicht gefunden.");
         }

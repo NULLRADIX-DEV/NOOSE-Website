@@ -596,7 +596,7 @@ public class OperationService(
     private static IQueryable<Operation> VisibleOperations(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.Operations.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Operations.OnlyVisible(scope);
+            : db.Operations.OnlyVisible(db, scope);
 
     public async Task<List<OperationAgent>> GetAgentsAsync(string operationId, CancellationToken cancellationToken = default)
     {

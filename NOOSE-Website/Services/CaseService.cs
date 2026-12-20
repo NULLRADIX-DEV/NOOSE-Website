@@ -396,7 +396,7 @@ public class CaseService(
     private static IQueryable<Case> VisibleCases(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.Cases.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Cases.OnlyVisible(scope);
+            : db.Cases.OnlyVisible(db, scope);
 
     public async Task<List<CaseAgent>> GetAgentsAsync(string caseId, CancellationToken cancellationToken = default)
     {
