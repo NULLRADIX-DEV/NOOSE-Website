@@ -58,7 +58,7 @@ public static class AgentPrincipalExtensions
     public static string ClearanceClaimValue(ClearanceProgram program, DateTime? validUntil)
     {
         var end = validUntil is { } until
-            ? DateTime.SpecifyKind(until, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture)
+            ? AsUtc(until).ToString("O", CultureInfo.InvariantCulture)
             : string.Empty;
         return $"{(int)program}|{end}";
     }
@@ -94,15 +94,25 @@ public static class AgentPrincipalExtensions
         {
             return true;
         }
-        // a stamp without zone reads as UTC
-        if (!DateTime.TryParse(parts[1], CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var until))
+        if (!DateTime.TryParseExact(parts[1], ClearanceStampFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var until))
         {
             return false;
         }
-        validUntil = until;
+        validUntil = AsUtc(until);
         return true;
     }
+
+    /// <summary>The round-trip form the claim is written in, and plain seconds without zone.</summary>
+    private static readonly string[] ClearanceStampFormats = ["O", "s"];
+
+    /// <summary>The same instant in UTC; a value without zone already counts as UTC.</summary>
+    private static DateTime AsUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Local => value.ToUniversalTime(),
+        DateTimeKind.Utc => value,
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    };
 
     /// <summary>Home division from claim, or null outside the divisions. The Board is no value here, see <see cref="IsBoard"/>.</summary>
     public static Division? GetDivision(this ClaimsPrincipal user)

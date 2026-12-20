@@ -797,6 +797,19 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     db.Database.SetCommandTimeout((int?)null);
 
+    // clearance backfill, best effort
+    try
+    {
+        await using var clearanceDb = await scope.ServiceProvider
+            .GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        var reconciled = await NOOSE_Website.Infrastructure.ClearanceLegacyReconciler.RunAsync(clearanceDb, CancellationToken.None);
+        app.Logger.LogInformation("Freigabestufen mit den alten VS-Feldern abgeglichen: {Anzahl} Zeilen geändert.", reconciled);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Abgleich der Freigabestufen fehlgeschlagen; der Start läuft ohne weiter.");
+    }
+
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     if (!await roleManager.RoleExistsAsync("Admin"))
     {

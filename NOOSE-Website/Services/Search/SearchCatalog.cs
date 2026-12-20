@@ -568,6 +568,7 @@ public static class SearchCatalog
             ["InvestigationNote"] = "Teil einer Ermittlungsakte mit eigenen Tab- und Eintragsrechten.",
             ["InvestigationLink"] = "Verknüpfung einer Ermittlung; beide Enden haben eigene Rechte, sie zu listen wäre ein Zugriffs-Orakel.",
             ["DocumentAccessExclusion"] = "Entzugs-Zeile; sie zu listen wäre ein Zugriffs-Orakel.",
+            ["SapGrant"] = "Zeile einer SAP-Liste; sie zu listen wäre ein Zugriffs-Orakel.",
             ["CustomFieldDefinition"] = "Feld-Definition; die Werte sind durchsuchbar, die Definition ist Konfiguration.",
 
             // --- graded material and stale replays ---

@@ -245,6 +245,10 @@ public static class Visibility
             }
             case nameof(AdministrationChatRead):
                 return false;
+            // access rows, never addressed
+            case nameof(Data.Entities.Agents.AgentClearanceGrant):
+            case nameof(SapGrant):
+                return false;
             // leadership-only material
             case nameof(SituationReport):
                 return scope.MayClassifiedRead

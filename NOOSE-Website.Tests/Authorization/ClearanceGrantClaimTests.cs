@@ -111,6 +111,24 @@ public class ClearanceGrantClaimTests
     }
 
     [Fact]
+    public void A_local_end_is_stamped_as_the_same_instant()
+    {
+        var local = new DateTime(2026, 12, 21, 9, 30, 0, DateTimeKind.Utc).ToLocalTime();
+
+        Assert.Equal("2|2026-12-21T09:30:00.0000000Z",
+            AgentPrincipalExtensions.ClearanceClaimValue(ClearanceProgram.Rap, local));
+    }
+
+    [Fact]
+    public void A_stamp_with_offset_reads_as_its_instant()
+    {
+        var user = Member().Raw(AgentClaimTypes.Clearance, "2|2026-12-20T13:00:01.0000000+01:00").Build();
+
+        Assert.True(user.HoldsProgram(ClearanceProgram.Rap, Now));
+        Assert.False(user.HoldsProgram(ClearanceProgram.Rap, Now.AddSeconds(1)));
+    }
+
+    [Fact]
     public void A_grant_does_not_reach_an_account_that_is_not_internal()
     {
         var blocked = Scope(Member().WithStatus(AgentStatus.Blocked).WithGrant(ClearanceProgram.Rap, null));

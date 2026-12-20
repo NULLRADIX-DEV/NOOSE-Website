@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Audit;
 
@@ -239,7 +240,9 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 {
                     // a redacted field still counts as changed; only its value stays out
                     if (prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue)
-                        && !AuditRedaction.Hides(type, prop.Metadata.Name))
+                        && !AuditRedaction.Hides(type, prop.Metadata.Name)
+                        // logged once, as the level
+                        && !SecrecyMirror.IsLegacyFlag(entry.Entity, prop.Metadata.Name))
                     {
                         _changes[prop.Metadata.Name] = new[] { prop.OriginalValue, prop.CurrentValue };
                     }

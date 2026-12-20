@@ -1303,6 +1303,10 @@ public class AgentManagementService(
         // kept as history
         await db.AgentClearanceGrants.IgnoreQueryFilters().Where(x => x.GrantedById == agentId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
+        await db.SapGrants.Where(x => x.AgentId == agentId).ExecuteDeleteAsync(cancellationToken);
+        // kept as history
+        await db.SapGrants.Where(x => x.GrantedById == agentId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
         await db.MeetingAttendances.IgnoreQueryFilters().Where(x => x.AgentId == agentId)
             .ExecuteDeleteAsync(cancellationToken);
         await db.MeetingSignOffs.IgnoreQueryFilters().Where(x => x.AgentId == agentId)

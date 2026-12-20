@@ -65,6 +65,8 @@ public class AgentHandoverCoverageTests
         ["BuergerProfil.UserId"] = Own,
         ["DecorationAward.AgentId"] = Own,
         ["DocumentAccessExclusion.AgentId"] = Own,
+        ["SapGrant.AgentId"] = Own,
+        ["SapGrant.GrantedById"] = History,
         ["EmergencyAlarmRecipient.AgentId"] = "ein Alarm läuft höchstens 120 Minuten; die Antwort gehört dem gerufenen Agenten und ist nichts für einen Nachfolger",
         ["EvidenceEntry.HandlerAgentId"] = History,
         ["FahndungEinspruch.DecidedById"] = History,

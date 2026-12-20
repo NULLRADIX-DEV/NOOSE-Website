@@ -148,6 +148,7 @@ public static class AuditEntityDisplay
         "CaseAgent" => "Vorgang: Zugewiesener Agent",
         "CustomFieldValue" => "Custom-Feld: Wert",
         "DocumentAccessExclusion" => "Dokument: Zugriffssperre",
+        "SapGrant" => "Akte: SAP-Liste",
         "EmergencyAlarmRecipient" => "Einsatzalarm: Empfänger",
         "EvidenceEntryLine" => "Asservat-Eintrag: Position",
         "FactionAgent" => "Fraktion: Zugewiesener Agent",

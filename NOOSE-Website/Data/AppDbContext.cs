@@ -318,6 +318,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<PartnerUnitShare> PartnerUnitShares => Set<PartnerUnitShare>();
     public DbSet<PartnerUnitReleaseRule> PartnerUnitReleaseRules => Set<PartnerUnitReleaseRule>();
     public DbSet<DocumentAccessExclusion> DocumentAccessExclusions => Set<DocumentAccessExclusion>();
+    public DbSet<SapGrant> SapGrants => Set<SapGrant>();
 
     // ---- recruiting (applications, invites, tests) ----
     public DbSet<AgentInvite> AgentInvites => Set<AgentInvite>();
@@ -547,7 +548,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(p => p.IsArchived);
             b.HasIndex(p => p.Name);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(p => p.IsClassified);
+#pragma warning restore CS0618
             // growth and capture series scan a date window over the whole table
             b.HasIndex(p => p.CreatedAt);
             b.Property(p => p.KeeperId).HasMaxLength(64);
@@ -768,7 +771,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(d => d.ImportedById).HasMaxLength(64);
             b.HasIndex(d => d.Title);
             b.HasIndex(d => d.Category);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(d => d.IsClassified);
+#pragma warning restore CS0618
             b.HasIndex(d => d.OwnerTaskforceId);
         });
 
@@ -941,7 +946,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(f => f.IsArchived);
             b.HasIndex(f => f.Name);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(f => f.IsClassified);
+#pragma warning restore CS0618
 
             b.HasMany(f => f.Ranks).WithOne(r => r.Faction!)
                 .HasForeignKey(r => r.FactionId).OnDelete(DeleteBehavior.Cascade);
@@ -1037,7 +1044,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(g => g.IsArchived);
             b.HasIndex(g => g.Name);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(g => g.IsClassified);
+#pragma warning restore CS0618
 
             b.HasMany(g => g.Members).WithOne(m => m.PersonGroup!)
                 .HasForeignKey(m => m.PersonGroupId).OnDelete(DeleteBehavior.Cascade);
@@ -1077,7 +1086,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(p => p.IsArchived);
             b.HasIndex(p => p.Name);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(p => p.IsClassified);
+#pragma warning restore CS0618
 
             b.HasMany(p => p.Members).WithOne(m => m.Party!)
                 .HasForeignKey(m => m.PartyId).OnDelete(DeleteBehavior.Cascade);
@@ -1096,7 +1107,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(d => d.CaseNumber).IsUnique();
             b.HasIndex(d => d.IsArchived);
             b.HasIndex(d => d.Designation);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(d => d.IsClassified);
+#pragma warning restore CS0618
             b.HasIndex(d => d.FactionId);
 
             b.HasOne(d => d.Faction).WithMany()
@@ -1176,7 +1189,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(o => o.IsArchived);
             b.HasIndex(o => o.Title);
             b.HasIndex(o => o.Status);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(o => o.IsClassified);
+#pragma warning restore CS0618
 
             b.HasMany(o => o.Agents).WithOne(a => a.Operation!)
                 .HasForeignKey(a => a.OperationId).OnDelete(DeleteBehavior.Cascade);
@@ -1780,7 +1795,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(v => v.IsArchived);
             b.HasIndex(v => v.Title);
             b.HasIndex(v => v.Status);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(v => v.IsClassified);
+#pragma warning restore CS0618
             // cycle time and the open-vs-closed flow window on the completion date
             b.HasIndex(v => v.CompletedAt);
 
@@ -2336,7 +2353,9 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(d => d.ContentType).HasMaxLength(100).IsRequired();
             b.HasIndex(d => d.Title);
             b.HasIndex(d => d.Category);
+#pragma warning disable CS0618 // legacy mirror
             b.HasIndex(d => d.IsClassified);
+#pragma warning restore CS0618
         });
 
         modelBuilder.Entity<PartnerShare>(b =>
@@ -2398,6 +2417,20 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Agent>().WithMany()
                 .HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SapGrant>(b =>
+        {
+            b.Property(g => g.EntityType).HasMaxLength(128).IsRequired();
+            b.Property(g => g.EntityId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.AgentId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.GrantedById).HasMaxLength(64);
+            b.HasIndex(g => new { g.EntityType, g.EntityId });
+            b.HasIndex(g => g.AgentId);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.AgentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AgentClearanceGrant>(b =>
