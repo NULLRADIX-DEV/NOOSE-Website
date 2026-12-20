@@ -51,7 +51,7 @@
                             <MudChip T="string" Size="Size.Small" Class="ma-0"
                                      Variant="@(z.IsLead ? Variant.Filled : Variant.Outlined)"
                                      Color="@(z.IsLead ? Color.Warning : Color.Default)"
-                                     Icon="@TypeIcon(z.Type)" Href="@Route(z)">@z.Name</MudChip>
+                                     Icon="@TypeIcon(z.Type)" Href="@Route(z)">@z.Name@(z.IsSuspected ? " (Verdacht)" : "")</MudChip>
                         </MudTooltip>
                     }
                 </MudStack>
@@ -140,6 +140,10 @@
     private static string Title(PersonAffiliation z)
     {
         var parts = new List<string> { z.Type == nameof(PersonGroup) ? "Gruppe" : "Fraktion" };
+        if (z.IsSuspected)
+        {
+            parts.Add("Verdacht");
+        }
         if (z.IsLead)
         {
             parts.Add("Leitung");

@@ -33,7 +33,7 @@ else
     }
 
     @* a table on phones too: when, who and which record; action and field changes from 600px up *@
-    <MudTable Items="_page.Rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="0" Dense="true"
+    <MudTable Items="_page.Rows" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="0" Dense="true"
               Loading="_busy" LoadingProgressColor="Color.Primary">
         <HeaderContent>
             <MudTh>Zeitpunkt</MudTh>

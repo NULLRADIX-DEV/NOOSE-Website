@@ -13,7 +13,7 @@ public static class SuggestionTypeDisplay
         SuggestionType.PartyRole => "Rollen (Parteien)",
         SuggestionType.OperationType => "Einsatzarten",
         SuggestionType.CaseType => "Vorgangsarten",
-        SuggestionType.DrugRoute => "Drogenrouten",
+        SuggestionType.DrugRoute => "Routen",
         SuggestionType.FinancingCategory => "Finanzierungs-Kategorien",
         SuggestionType.EvidenceCategory => "Asservat-Kategorien",
         _ => "—",

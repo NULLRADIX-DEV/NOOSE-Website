@@ -141,7 +141,7 @@ public sealed class DrugRouteServiceTests
         var gave = FactionAuditChanges(ctx, "b");
         Assert.Contains(gave, c => c!.Contains("Übergeben an") && c.Contains("Ballas"));
         var took = FactionAuditChanges(ctx, "a");
-        Assert.Contains(took, c => c!.Contains("Drogenroute übernommen") && c.Contains("Vagos") && c.Contains("Kokain Nord"));
+        Assert.Contains(took, c => c!.Contains("Route übernommen") && c.Contains("Vagos") && c.Contains("Kokain Nord"));
         await threat.Received().NewCalculateAsync("a", Arg.Any<CancellationToken>());
         await threat.Received().NewCalculateAsync("b", Arg.Any<CancellationToken>());
     }

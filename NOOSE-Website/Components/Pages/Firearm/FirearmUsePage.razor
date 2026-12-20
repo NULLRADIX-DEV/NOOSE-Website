@@ -72,7 +72,7 @@
 }
 
 @* Breakpoint.None: on phones a table with the chosen columns; the delete action always stays *@
-<MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
+<MudTable Items="_rows" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
           Loading="_busy" LoadingProgressColor="Color.Primary">
     <HeaderContent>
         <MudTh Class="@Col("zeitpunkt")">Zeitpunkt</MudTh>

@@ -174,15 +174,21 @@ internal static class WantedChapter
                 Text, erfindet aber keine Gründe. Entscheiden tust du danach mit den Knöpfen darunter.</p>
                 """),
 
-            new Article("art-tickets", "buerger-tickets", "Bürger-Tickets",
-                "Anliegen an die Führungsebene - mit Schriftwechsel.",
+            new Article("art-tickets", "buerger-tickets", "Tickets",
+                "Bürger-Tickets und interne Anliegen an einer Stelle - mit Schriftwechsel.",
                 """
                 <p>Ein <strong>Ticket</strong> ist ein Anliegen eines Bürgers an die Führung: eine Beschwerde,
                 eine Anfrage, ein Anliegen, das in kein anderes Formular passt. Es hat einen Verlauf wie ein
-                Schriftwechsel - beide Seiten schreiben, bis es geschlossen wird.</p>
+                Schriftwechsel - beide Seiten schreiben, bis es geschlossen wird. Ein <strong>internes
+                Ticket</strong> legt ein Agent selbst an, mit dem Knopf <em>Internes Ticket</em>, für ein Anliegen
+                an die Führung.</p>
+                <p>Beide Arten liegen auf derselben Seite. Oben schaltest du zwischen <em>Alle Tickets</em>,
+                <em>Extern (Bürger)</em> und <em>Intern</em> um. Der Schalter gilt für jeden Reiter, auch für
+                <em>Beteiligt</em>, und bleibt in der Adresse stehen. In der Gesamtansicht trägt ein internes
+                Ticket den Zusatz <em>Intern</em>.</p>
                 <p>Tickets sind <strong>führungsvertraulich</strong>. Ihr Inhalt taucht deshalb bewusst nicht
                 im Änderungsprotokoll auf; wer nicht beteiligt ist, sieht sie nicht. Mitlesen darf die
-                Administration Division, in ihrem eigenen Bereich unter <em>Bürger-Tickets</em>. Antworten und
+                Administration Division, in ihrem eigenen Bereich unter <em>Tickets</em>. Antworten und
                 abschließen bleibt bei der Führung.</p>
                 <p>Bist du an einem Ticket beteiligt, findest du es unter <em>Meine Tickets</em> im Menü hinter
                 deinem Namen oben rechts - auch ohne Führungsrang.</p>

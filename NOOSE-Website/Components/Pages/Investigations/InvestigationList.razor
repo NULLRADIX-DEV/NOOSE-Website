@@ -50,7 +50,7 @@ else
                          Text="@($"{InvestigationDisplay.Plural(kind)} ({_rows.Count(r => r.Kind == kind)})")" />
         }
     </MudTabs>
-    <MudDataGrid T="InvestigationListItem" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+    <MudDataGrid T="InvestigationListItem" RowsPerPage="ListDefaults.RowsPerPage" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>

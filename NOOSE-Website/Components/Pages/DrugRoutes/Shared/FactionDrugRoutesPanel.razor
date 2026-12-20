@@ -1,16 +1,16 @@
 @* the routes a faction runs, as links to their own files *@
 <MudStack Spacing="1">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-        <MudText Typo="Typo.subtitle2">Drogenrouten</MudText>
+        <MudText Typo="Typo.subtitle2">Routen</MudText>
         @if (MayCreate)
         {
             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add"
-                       Href="@($"/drogenrouten/neu?fraktion={Uri.EscapeDataString(FactionId)}")">Neue Drogenroute</MudButton>
+                       Href="@($"/drogenrouten/neu?fraktion={Uri.EscapeDataString(FactionId)}")">Neue Route</MudButton>
         }
     </MudStack>
     @if (Routes.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Drogenroute erfasst.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Route erfasst.</MudText>
     }
     else
     {

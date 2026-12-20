@@ -23,7 +23,7 @@
 else
 {
     @* a table on phones too: codename, days and the actions stay, the rest is hidden below 600px *@
-    <MudTable Items="Radar.Rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true" T="InactivityRow">
+    <MudTable Items="Radar.Rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true" T="InactivityRow" RowsPerPage="ListDefaults.RowsPerPage">
         <HeaderContent>
             <MudTh><MudTableSortLabel T="InactivityRow" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="InactivityRow" SortBy="@(x => x.Rank)">Dienstgrad</MudTableSortLabel></MudTh>

@@ -77,7 +77,7 @@
     </MudAlert>
 }
 
-<MudTable Items="_page.Rows" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="0"
+<MudTable Items="_page.Rows" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="0"
           Loading="_busy" OnRowClick="@((TableRowClickEventArgs<LlmRequestRow> e) => OpenAsync(e.Item))"
           RowStyle="cursor:pointer;">
     <HeaderContent>

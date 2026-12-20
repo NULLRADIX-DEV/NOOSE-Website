@@ -32,6 +32,10 @@
                         <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@TypeDisplay(z.Type)</MudChip>
                         <MudLink Href="@Route(z)" Typo="Typo.body2"><b>@z.Name</b></MudLink>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@z.CaseNumber</MudText>
+                        @if (z.IsSuspected)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.HelpOutline">Verdacht</MudChip>
+                        }
                         @if (z.IsLead)
                         {
                             <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Star">Leitung</MudChip>

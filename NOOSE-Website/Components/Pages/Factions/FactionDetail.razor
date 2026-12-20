@@ -158,7 +158,7 @@ else
                         <ProfileList Title="Ränge" Icon="@Icons.Material.Filled.MilitaryTech" Values="@_ranks" />
                         @if (TabOn("bestaende"))
                         {
-                            <ProfileList Title="Drogenrouten" Icon="@Icons.Material.Filled.Route" Values="@_routes.Where(r => !r.IsArchived).Select(r => r.Designation)" />
+                            <ProfileList Title="Routen" Icon="@Icons.Material.Filled.Route" Values="@_routes.Where(r => !r.IsArchived).Select(r => r.Designation)" />
                         }
                         @if (TabOn("mitglieder"))
                         {

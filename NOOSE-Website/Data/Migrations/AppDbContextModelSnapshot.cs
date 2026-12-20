@@ -5353,6 +5353,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(100)")
                         .HasColumnName("Rang");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Status");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PersonId");

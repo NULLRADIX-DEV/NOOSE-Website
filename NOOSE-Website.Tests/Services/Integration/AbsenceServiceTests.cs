@@ -541,6 +541,147 @@ public class AbsenceServiceTests
         Assert.True(db.Absences.Any(a => a.Id == abs.Id));
     }
 
+    // ---------- managers and owners ----------
+
+    private static ClaimsPrincipal Administration(string id = "adm")
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).AsHrb().Build();
+
+    [Fact]
+    public async Task Administration_deletes_a_foreign_lapsed_absence()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(-10), Today.AddDays(-8));
+
+        await svc.DeleteAsync(abs.Id, Administration());
+
+        using var db = ctx.NewContext();
+        Assert.False(db.Absences.Any(a => a.Id == abs.Id));
+    }
+
+    [Fact]
+    public async Task Administration_moves_a_foreign_absence_into_the_past_but_keeps_its_reason()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(1), Today.AddDays(2));
+        var input = new AbsenceInput
+        {
+            From = AsInput(Today.AddDays(-3)),
+            To = AsInput(Today.AddDays(-2)),
+            Category = AbsenceCategory.Sick,
+            Reason = "überschrieben",
+        };
+
+        await svc.RefreshAsync(abs.Id, input, Administration());
+
+        using var db = ctx.NewContext();
+        var row = db.Absences.Single(a => a.Id == abs.Id);
+        Assert.Equal(Today.AddDays(-3), row.FromDate);
+        Assert.Equal(AbsenceCategory.Sick, row.Category);
+        // hidden from administration
+        Assert.Equal("geheim", row.Reason);
+    }
+
+    [Fact]
+    public async Task Leadership_keeps_the_reason_when_the_editor_hid_it()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(1), Today.AddDays(2));
+        var input = new AbsenceInput
+        {
+            From = AsInput(Today.AddDays(1)),
+            To = AsInput(Today.AddDays(4)),
+            KeepReason = true,
+        };
+
+        await svc.RefreshAsync(abs.Id, input, Leader());
+
+        using var db = ctx.NewContext();
+        Assert.Equal("geheim", db.Absences.Single(a => a.Id == abs.Id).Reason);
+    }
+
+    [Fact]
+    public async Task Administration_may_edit_every_row_of_the_team_list()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        SeedAbsence(ctx, "a1", Today.AddDays(1), Today.AddDays(3));
+        SeedAbsence(ctx, "a2", Today.AddDays(-5), Today.AddDays(-4));
+
+        var rows = await svc.GetListAsync(Administration(), AbsenceViewScope.Team);
+
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.True(r.MayEdit));
+        Assert.All(rows, r => Assert.Null(r.Reason));
+    }
+
+    [Fact]
+    public async Task Owner_fixes_a_fresh_entry_that_lies_in_the_past()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(-400), Today.AddDays(-398),
+            a => a.CreatedAt = DateTime.UtcNow.AddMinutes(-5));
+
+        var rows = await svc.GetListAsync(Owner("a1"), AbsenceViewScope.Own);
+        Assert.True(Assert.Single(rows).MayEdit);
+
+        var input = new AbsenceInput { From = AsInput(Today.AddDays(-35)), To = AsInput(Today.AddDays(-33)) };
+        await svc.RefreshAsync(abs.Id, input, Owner("a1"));
+
+        using var db = ctx.NewContext();
+        Assert.Equal(Today.AddDays(-35), db.Absences.Single(a => a.Id == abs.Id).FromDate);
+    }
+
+    [Fact]
+    public async Task Owner_deletes_a_fresh_entry_that_lies_in_the_past()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(-10), Today.AddDays(-8),
+            a => a.CreatedAt = DateTime.UtcNow.AddHours(-2));
+
+        await svc.DeleteAsync(abs.Id, Owner("a1"));
+
+        using var db = ctx.NewContext();
+        Assert.False(db.Absences.Any(a => a.Id == abs.Id));
+    }
+
+    [Fact]
+    public async Task Owner_may_not_touch_an_old_lapsed_entry()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today.AddDays(-10), Today.AddDays(-8),
+            a => a.CreatedAt = DateTime.UtcNow.AddDays(-9));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync(abs.Id, Owner("a1")));
+        var input = new AbsenceInput { From = AsInput(Today.AddDays(1)), To = AsInput(Today.AddDays(2)) };
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync(abs.Id, input, Owner("a1")));
+    }
+
+    [Fact]
+    public async Task Owner_may_not_backdate_a_running_entry_after_the_window()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+
+        var abs = SeedAbsence(ctx, "a1", Today, Today.AddDays(3),
+            a => a.CreatedAt = DateTime.UtcNow.AddDays(-2));
+        var input = new AbsenceInput { From = AsInput(Today.AddDays(-5)), To = AsInput(Today.AddDays(-4)) };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync(abs.Id, input, Owner("a1")));
+    }
+
     // ---------- RestoreAsync ----------
 
     [Fact]

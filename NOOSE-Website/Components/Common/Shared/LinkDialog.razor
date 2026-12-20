@@ -99,7 +99,7 @@
                     break;
 
                 case nameof(DrugRoute):
-                    <MudAutocomplete T="DrugRoute" Label="Drogenroute" @bind-Value="_drugRoute" AutoFocus="true"
+                    <MudAutocomplete T="DrugRoute" Label="Route" @bind-Value="_drugRoute" AutoFocus="true"
                                      SearchFunc="@SearchDrugRoutes" ToStringFunc="@(r => r?.Designation ?? string.Empty)"
                                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
@@ -475,7 +475,7 @@
         new(nameof(Faction), "Fraktion"),
         new(nameof(PersonGroup), "Personengruppe"),
         new(nameof(Party), "Partei"),
-        new(nameof(DrugRoute), "Drogenroute"),
+        new(nameof(DrugRoute), "Route"),
         new(nameof(Operation), "Operation"),
         new(nameof(Taskforce), "Taskforce"),
         new(nameof(Case), "Vorgang"),

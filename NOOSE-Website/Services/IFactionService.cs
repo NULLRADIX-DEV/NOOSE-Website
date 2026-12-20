@@ -62,7 +62,9 @@ public interface IFactionService
 
     /// <summary>Bulk-reconcile members in one operation: add existing/new persons (deduplicated) and remove the given memberships. Recomputes the faction score once.</summary>
     Task<BulkMemberResult> MembersBulkApplyAsync(string factionId, IReadOnlyList<MemberInput> toAdd, IReadOnlyList<string> memberIdsToRemove, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
-    Task MemberChangeAsync(string memberId, string? rank, bool isLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <param name="status">Confirmed or suspected; null keeps the stored one.</param>
+    Task MemberChangeAsync(string memberId, string? rank, bool isLead, ClaimsPrincipal actor,
+        FactionMemberStatus? status = null, CancellationToken cancellationToken = default);
     Task MemberRemoveAsync(string memberId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>NOOSE agents allocated to the faction (investigation leads first).</summary>

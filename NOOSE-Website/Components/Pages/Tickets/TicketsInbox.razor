@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @* The desk that replaces the public Discord ticket. The four desk tabs are leadership only, and the read-only
    supervision reads them; "Beteiligt" is every agent's own list. A section inside an AuthorizeView that does not
@@ -13,7 +14,7 @@
 
     <PageHeader Icon="@Icons.Material.Filled.Forum"
                 Title="Tickets"
-                Subtitle="Anliegen von Bürgern an die Führungsebene und interne Anliegen der Agenten.">
+                Subtitle="Bürger-Tickets und interne Anliegen der Agents an einer Stelle.">
         <Actions>
             <MudButton OnClick="OpenInternalAsync" Variant="Variant.Filled" Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.Add">Internes Ticket</MudButton>
@@ -21,19 +22,27 @@
     </PageHeader>
 }
 
+@* one switch everywhere *@
+<MudToggleGroup T="string" Value="_kind" ValueChanged="KindChangedAsync" Color="Color.Primary" Size="Size.Small"
+                Outlined="true" CheckMark="false" Class="mb-3" Style="max-width:520px;">
+    <MudToggleItem Value="@All" Text="Alle Tickets" />
+    <MudToggleItem Value="@External" Text="Extern (Bürger)" />
+    <MudToggleItem Value="@Internal" Text="Intern" />
+</MudToggleGroup>
+
 <RecordSectionRail>
     <AuthorizeView Policy="@Policies.TicketDesk" Context="deskCtx">
         <RecordSection Group="Schalter" Slug="offen" Label="Offen" Icon="@Icons.Material.Filled.Inbox">
-            <TicketsListPanel Scope="TicketInboxScope.Offen" />
+            <TicketsListPanel Scope="TicketInboxScope.Offen" Kind="Kind" />
         </RecordSection>
         <RecordSection Group="Schalter" Slug="bearbeitung" Label="In Bearbeitung" Icon="@Icons.Material.Filled.HourglassTop">
-            <TicketsListPanel Scope="TicketInboxScope.Bearbeitung" />
+            <TicketsListPanel Scope="TicketInboxScope.Bearbeitung" Kind="Kind" />
         </RecordSection>
         <RecordSection Group="Schalter" Slug="wartet" Label="Wartet auf Bürger" Icon="@Icons.Material.Filled.MarkEmailRead">
-            <TicketsListPanel Scope="TicketInboxScope.Wartet" />
+            <TicketsListPanel Scope="TicketInboxScope.Wartet" Kind="Kind" />
         </RecordSection>
         <RecordSection Group="Schalter" Slug="geschlossen" Label="Geschlossen" Icon="@Icons.Material.Filled.DoneAll">
-            <TicketsListPanel Scope="TicketInboxScope.Geschlossen" />
+            <TicketsListPanel Scope="TicketInboxScope.Geschlossen" Kind="Kind" />
         </RecordSection>
     </AuthorizeView>
     @* inside an AuthorizeView like the desk sections above, although the page policy already covers it: a direct
@@ -41,7 +50,7 @@
        leadership arriving at a bare /tickets *@
     <AuthorizeView Policy="@Policies.InternalAgent" Context="mineCtx">
         <RecordSection Group="Mein Dienst" Slug="beteiligt" Label="Beteiligt" Icon="@Icons.Material.Filled.Group">
-            <TicketParticipationPanel />
+            <TicketParticipationPanel Kind="Kind" />
         </RecordSection>
     </AuthorizeView>
 </RecordSectionRail>
@@ -53,9 +62,33 @@
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private const string All = "alle";
+    private const string External = "extern";
+    private const string Internal = "intern";
+
     private ClaimsPrincipal _user = default!;
+    private string _kind = All;
+
+    private TicketArt? Kind => _kind switch
+    {
+        External => TicketArt.Fuehrungsebene,
+        Internal => TicketArt.Intern,
+        _ => null,
+    };
+
+    protected override void OnInitialized()
+    {
+        var kind = QueryState.Read(Nav, "art");
+        _kind = kind is External or Internal ? kind : All;
+    }
 
     protected override async Task OnParametersSetAsync() => _user = (await AuthStateTask).User;
+
+    private async Task KindChangedAsync(string kind)
+    {
+        _kind = kind;
+        await QueryState.WriteAsync(JS, Nav, ("art", kind == All ? null : kind));
+    }
 
     private async Task OpenInternalAsync()
     {

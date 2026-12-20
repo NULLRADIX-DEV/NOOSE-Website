@@ -134,6 +134,7 @@ else
                 <MudTh>Zeitraum</MudTh>
                 <MudTh Class="noose-mobil-aus">Tage</MudTh>
                 <MudTh Class="noose-mobil-aus">Grund</MudTh>
+                <MudTh Style="width:110px;"></MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Agent"><b>@context.Codename</b></MudTd>
@@ -146,6 +147,18 @@ else
                 </MudTd>
                 <MudTd DataLabel="Tage" Class="noose-mobil-aus">@context.Days</MudTd>
                 <MudTd DataLabel="Grund" Class="noose-mobil-aus"><AbsenceCategoryChip Category="@context.Category" /></MudTd>
+                <MudTd>
+                    @* managers fix others *@
+                    @if (context.MayEdit)
+                    {
+                        <AuthorizeView Policy="@Policies.WriteAccess" Context="write">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                           OnClick="@(() => EditAsync(context))" aria-label="Abmeldung bearbeiten" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                           OnClick="@(() => DeleteAsync(context))" aria-label="Abmeldung löschen" />
+                        </AuthorizeView>
+                    }
+                </MudTd>
             </RowTemplate>
         </MudTable>
     }
@@ -225,9 +238,10 @@ else
 
     private async Task EditAsync(AbsenceRow row)
     {
-        var input = await AbsenceDialog.ShowAsync(DialogService, "Abmeldung bearbeiten",
+        var own = row.AgentId == _user.GetAgentId();
+        var input = await AbsenceDialog.ShowAsync(DialogService, own ? "Abmeldung bearbeiten" : $"Abmeldung von {row.Codename} bearbeiten",
             row.FromDate.ToDateTime(TimeOnly.MinValue), row.ToDate.ToDateTime(TimeOnly.MinValue),
-            row.Category, row.Reason);
+            row.Category, row.Reason, showReason: own);
         if (input is null)
         {
             return;
@@ -241,8 +255,9 @@ else
 
     private async Task DeleteAsync(AbsenceRow row)
     {
+        var whose = row.AgentId == _user.GetAgentId() ? "" : $" von {row.Codename}";
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Abmeldung löschen?",
-            $"Die Abmeldung vom {row.FromDate:dd.MM.yyyy} bis {row.ToDate:dd.MM.yyyy} wird in den Papierkorb verschoben.");
+            $"Die Abmeldung{whose} vom {row.FromDate:dd.MM.yyyy} bis {row.ToDate:dd.MM.yyyy} wird in den Papierkorb verschoben.");
         if (!ok)
         {
             return;

@@ -40,7 +40,7 @@
     @* a table on phones too (Breakpoint.None): fewer columns, the agent's choice. Below 600px the search takes the
        row and the four filters fold behind "Filter (n)"; ml-sm-2 keeps the 8px gap from 600px up only, where the
        filters stand side by side *@
-    <MudDataGrid @ref="_grid" T="ActivityListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+    <MudDataGrid @ref="_grid" T="ActivityListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" ToolBarWrapContent="true" Class="noose-filterleiste">
         <ToolBarContent>

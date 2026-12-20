@@ -372,6 +372,7 @@ public class FactionService(
                     PersonId = pid,
                     Rank = m.Rank.TrimToNull(),
                     IsLead = m.IsLead,
+                    Status = m.Status,
                 });
                 added.Add(pid);
             }
@@ -658,6 +659,7 @@ public class FactionService(
             PersonId = personId,
             Rank = input.Rank.TrimToNull(),
             IsLead = input.IsLead,
+            Status = input.Status,
         });
         if (input.RemoveFromOtherFactions)
         {
@@ -703,7 +705,7 @@ public class FactionService(
             : (await db.People.Where(p => requestedIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
 
         // Create new persons first, each on its own transaction, so the outer transaction stays short.
-        var resolved = new List<(string PersonId, string? Rank, bool IsLead, bool IsNew, bool RemoveFromOtherFactions)>();
+        var resolved = new List<(string PersonId, string? Rank, bool IsLead, bool IsNew, bool RemoveFromOtherFactions, FactionMemberStatus Status)>();
         var seenNewNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var created = 0;
         foreach (var m in toAdd)
@@ -712,7 +714,7 @@ public class FactionService(
             {
                 if (existingIds.Contains(m.PersonId))
                 {
-                    resolved.Add((m.PersonId, m.Rank, m.IsLead, false, m.RemoveFromOtherFactions));
+                    resolved.Add((m.PersonId, m.Rank, m.IsLead, false, m.RemoveFromOtherFactions, m.Status));
                 }
             }
             else if (!string.IsNullOrWhiteSpace(m.NewPersonName))
@@ -723,7 +725,7 @@ public class FactionService(
                     continue;
                 }
                 var person = await personService.CreateAsync(new PersonInput { Name = name }, actor, cancellationToken);
-                resolved.Add((person.Id, m.Rank, m.IsLead, true, m.RemoveFromOtherFactions));
+                resolved.Add((person.Id, m.Rank, m.IsLead, true, m.RemoveFromOtherFactions, m.Status));
                 created++;
             }
         }
@@ -758,6 +760,7 @@ public class FactionService(
                 PersonId = r.PersonId,
                 Rank = r.Rank.TrimToNull(),
                 IsLead = r.IsLead,
+                Status = r.Status,
             });
             affected.Add(r.PersonId);
             if (r.RemoveFromOtherFactions)
@@ -825,7 +828,8 @@ public class FactionService(
         return new BulkMemberResult(created, addedExisting, alreadyMembers, removed, oldFactionIds.Count);
     }
 
-    public async Task MemberChangeAsync(string memberId, string? rank, bool isLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task MemberChangeAsync(string memberId, string? rank, bool isLead, ClaimsPrincipal actor,
+        FactionMemberStatus? status = null, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var member = await db.FactionMembers.Include(m => m.Faction).FirstOrDefaultAsync(m => m.Id == memberId, cancellationToken)
@@ -837,6 +841,11 @@ public class FactionService(
         }
         member.Rank = rank.TrimToNull();
         member.IsLead = isLead;
+        // null keeps it
+        if (status is { } newStatus)
+        {
+            member.Status = newStatus;
+        }
         await db.SaveChangesAsync(cancellationToken);
         await FactionRecency.StampAsync(db, member.FactionId, FactionRecencyFacet.Members, cancellationToken);
         // Lead flag affects both the faction and the person score.

@@ -6,7 +6,7 @@
 @inject ICommentService CommentService
 @inject IAccessLogService AccessLog
 
-<PageTitle>@(_load || _route is null ? "Druckansicht" : $"Drogenroutenakte {_route.CaseNumber}") · FIB</PageTitle>
+<PageTitle>@(_load || _route is null ? "Druckansicht" : $"Routenakte {_route.CaseNumber}") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -18,7 +18,7 @@ else if (_route is null)
 }
 else
 {
-    <PrintFrame Title="@($"Drogenroutenakte {_route.CaseNumber}")" BackHref="@($"/drogenrouten/{Id}")"
+    <PrintFrame Title="@($"Routenakte {_route.CaseNumber}")" BackHref="@($"/drogenrouten/{Id}")"
                 PrintedBy="@_printBy" IsClassified="_route.IsClassified">
         <section>
             <h2>Stammdaten</h2>
@@ -26,7 +26,7 @@ else
                 <tbody>
                     <tr><th>Bezeichnung</th><td>@_route.Designation</td></tr>
                     <tr><th>Aktenzeichen</th><td>@_route.CaseNumber</td></tr>
-                    <tr><th>Substanz</th><td>@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</td></tr>
+                    <tr><th>Ware</th><td>@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</td></tr>
                     <tr><th>Fraktion</th><td>@(_route.Faction?.Name ?? (_route.FactionId is null ? "unbekannt" : "nicht einsehbar"))</td></tr>
                     @if (TabOn("einstufung"))
                     {
@@ -44,9 +44,9 @@ else
                     {
                         <tr><th>Bemerkungen</th><td class="druck-mehrzeilig"><MentionDisplay Text="@_route.Remarks" Plain="true" /></td></tr>
                     }
-                    @if (TabOn("fotos"))
+                    @if (TabOn("stationen"))
                     {
-                        <tr><th>Beweisfotos</th><td>@_photoCount</td></tr>
+                        <tr><th>Beweisbilder</th><td>@_photoCount</td></tr>
                     }
                     <tr><th>Zuletzt aktualisiert</th><td>@((_route.ModifiedAt ?? _route.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</td></tr>
                 </tbody>
@@ -58,7 +58,7 @@ else
             <section>
                 <h2>Stationen (@_stations.Count)</h2>
                 <table class="druck-tabelle">
-                    <thead><tr><th>Nr.</th><th>Art</th><th>Ort</th><th>Beschreibung</th>@if (TabOn("fotos")) { <th>Fotos</th> }</tr></thead>
+                    <thead><tr><th>Nr.</th><th>Art</th><th>Ort</th><th>Beschreibung</th><th>Beweisbilder</th></tr></thead>
                     <tbody>
                         @foreach (var s in _stations)
                         {
@@ -67,10 +67,7 @@ else
                                 <td>@DrugRouteStationKindDisplay.Name(s.Kind)</td>
                                 <td>@s.Location</td>
                                 <td class="druck-mehrzeilig">@(string.IsNullOrWhiteSpace(s.Description) ? "—" : s.Description)</td>
-                                @if (TabOn("fotos"))
-                                {
-                                    <td>@(_photos.Count(p => p.StationId == s.Id))</td>
-                                }
+                                <td>@(_photos.Count(p => p.StationId == s.Id))</td>
                             </tr>
                         }
                     </tbody>
@@ -150,15 +147,12 @@ else
             if (TabOn("stationen"))
             {
                 _stations = await RouteService.GetStationsAsync(Id, ViewerScope.From(user));
+                _photos = await RouteService.GetPhotosAsync(Id, ViewerScope.From(user));
+                _photoCount = _photos.Count;
             }
             if (TabOn("personen"))
             {
                 _people = await RouteService.GetPeopleAsync(Id, scope);
-            }
-            if (TabOn("fotos"))
-            {
-                _photos = await RouteService.GetPhotosAsync(Id, ViewerScope.From(user));
-                _photoCount = _photos.Count;
             }
             // partners: core only
             if (!user.IsPartner())

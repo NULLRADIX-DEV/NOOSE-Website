@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services;
@@ -227,7 +228,7 @@ public sealed class ListFirstPagePrefetcherTests
         };
 
         Assert.StartsWith(route + "\n{", key);
-        Assert.Contains("\"PageSize\":10", key);
+        Assert.Contains("\"PageSize\":25", key);
         Assert.Contains("\"Archive\":0", key);
     }
 
@@ -249,7 +250,7 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
             ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { Sorts = [new ListSort("titel", false)] } }));
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
-            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 25 } }));
+            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 50 } }));
     }
 
     [Fact]
@@ -260,7 +261,7 @@ public sealed class ListFirstPagePrefetcherTests
 
         foreach (var (file, text) in pages)
         {
-            Assert.DoesNotContain("RowsPerPage", text);
+            Assert.Contains("RowsPerPage=\"ListDefaults.RowsPerPage\"", text);
             var initial = text.Contains("InitialDirection=", StringComparison.Ordinal);
             Assert.Equal(threatFirst.Contains(file), initial);
             if (initial)
@@ -271,7 +272,7 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
         Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.FactionsQuery().Request.Sorts);
         Assert.Empty(ListFirstPagePrefetcher.CasesQuery().Request.Sorts);
-        Assert.Equal(10, ListFirstPagePrefetcher.FirstPageSize);
+        Assert.Equal(ListDefaults.RowsPerPage, ListFirstPagePrefetcher.FirstPageSize);
         Assert.Equal("lead", ListFirstPagePrefetcher.PeopleQuery(Leader).ActingAgentId);
     }
 
