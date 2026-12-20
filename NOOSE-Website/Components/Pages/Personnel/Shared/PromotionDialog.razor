@@ -26,13 +26,24 @@
                 <MudText Typo="Typo.subtitle2" Class="mb-1">Begründung</MudText>
                 <RichTextEditor @ref="_editor" MinHeight="200px" Ai="TextAssistContext.Promotion" Mentions="true"
                                 DraftKey='@($"beforderung:{AgentId}")' />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Wird im Posteingang für die Entscheidung angezeigt.</MudText>
+                @if (IsDirect)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Diesen Dienstgrad vergibst du selbst: Die Beförderung gilt sofort, die Begründung wird zum Beförderungsgrund.</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Wird im Posteingang für die Entscheidung angezeigt.</MudText>
+                }
+                @if (_missing)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">Für eine sofortige Beförderung ist eine Begründung nötig.</MudText>
+                }
             </div>
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Beantragen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">@(IsDirect ? "Befördern" : "Beantragen")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -43,6 +54,12 @@
     [Parameter] public string AgentId { get; set; } = string.Empty;
     [Parameter] public string Codename { get; set; } = string.Empty;
     [Parameter] public Rank Current { get; set; } = Rank.Trainee;
+
+    /// <summary>Target ranks the actor assigns alone skip the approval.</summary>
+    [Parameter] public Func<Rank, bool>? MayDecide { get; set; }
+
+    private bool IsDirect => MayDecide?.Invoke(_target) == true;
+    private bool _missing;
 
     private Rank _target;
     private RichTextEditor _editor = default!;
@@ -77,6 +94,11 @@
     private async Task Save()
     {
         var html = await _editor.GetHtmlAsync();
+        _missing = IsDirect && HtmlCleanup.PlainText(html).Length == 0;
+        if (_missing)
+        {
+            return;
+        }
         MudDialog.Close(DialogResult.Ok(new Choice(_target, html)));
     }
 
@@ -84,13 +106,15 @@
 
     public record Choice(Rank TargetRank, string? Justification);
 
-    public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentId, string codename, Rank current)
+    public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentId, string codename, Rank current,
+        Func<Rank, bool>? mayDecide = null)
     {
         var parameters = new DialogParameters<PromotionDialog>
         {
             { x => x.AgentId, agentId },
             { x => x.Codename, codename },
             { x => x.Current, current },
+            { x => x.MayDecide, mayDecide },
         };
         var reference = await dialog.ShowAsync<PromotionDialog>("Beförderung beantragen", parameters);
         var result = await reference.Result;

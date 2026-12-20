@@ -466,7 +466,15 @@ else
                 <MudTd DataLabel="Agent">
                     <MudLink Href="@($"/personal/{context.AgentId}")" Typo="Typo.body2">@AgentName(context.AgentId)</MudLink>
                 </MudTd>
-                <MudTd DataLabel="Ziel-Dienstgrad"><MudText Typo="Typo.body2">@RankDisplay.Name(context.TargetRank)</MudText></MudTd>
+                <MudTd DataLabel="Ziel-Dienstgrad">
+                    <MudText Typo="Typo.body2">
+                        @RankDisplay.Name(context.TargetRank)
+                        @if (IsDemotion(context))
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.TrendingDown">@PromotionRules.DemotionLabel</MudChip>
+                        }
+                    </MudText>
+                </MudTd>
                 <MudTd DataLabel="Begründung"><MudText Typo="Typo.caption" Class="mud-text-secondary">@if (string.IsNullOrWhiteSpace(context.Justification)) { <text>—</text> } else { <MentionDisplay Text="@context.Justification" /> }</MudText></MudTd>
                 <MudTd DataLabel="Beantragt">
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@(context.RequesterName ?? "—") · @context.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
@@ -1017,6 +1025,9 @@ else
 
     private string AgentName(string agentId) => _agentNames.GetValueOrDefault(agentId) ?? "Agent";
 
+    private bool IsDemotion(AgentPromotionRequest request)
+        => PromotionRules.IsDemotion(_agents.GetValueOrDefault(request.AgentId)?.Rank, request.TargetRank);
+
     private async Task PromotionDecide(AgentPromotionRequest request, bool approved)
     {
         // needs department
@@ -1042,7 +1053,7 @@ else
                     confirm => AgentService.PromotionDecideAsync(request.Id, approved, reason, confirm, _user, department)))
             {
                 Snackbar.Add(approved
-                    ? $"Beförderung von {AgentName(request.AgentId)} genehmigt."
+                    ? $"{PromotionRules.HistoryLabel(_agents.GetValueOrDefault(request.AgentId)?.Rank, request.TargetRank)} von {AgentName(request.AgentId)} genehmigt."
                     : $"Beförderungsantrag von {AgentName(request.AgentId)} abgelehnt.", approved ? Severity.Success : Severity.Info);
             }
         }

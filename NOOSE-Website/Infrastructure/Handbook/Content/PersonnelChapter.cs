@@ -165,6 +165,10 @@ internal static class PersonnelChapter
                 Chief) oder aus der Administration Division schlägt einen Agenten für den nächsten Dienstgrad vor
                 und begründet es. Der Antrag steht dann zur Entscheidung. Solange gegen den Agenten ein
                 Disziplinarverfahren läuft, lässt sich die Beförderung nicht genehmigen.</p>
+                <p>Darfst du den Zieldienstgrad selbst vergeben, entfällt der Umweg über die Genehmigung: Der
+                Knopf im Antrag heißt dann <em>Befördern</em>, die Begründung ist Pflicht und wird zum
+                Beförderungsgrund, und die Beförderung gilt sofort. Scheitert sie, etwa an einem laufenden
+                Disziplinarverfahren, bleibt der Antrag offen stehen.</p>
                 <p>Entscheiden darf erst ab <strong>Deputy Section Chief</strong>, und nur so weit, wie der
                 Dienstgrad reicht: Das <strong>Board</strong> entscheidet für alle Divisions. Ein <strong>Section
                 Chief</strong> oder <strong>Deputy Section Chief</strong> entscheidet nur in seiner eigenen
@@ -188,7 +192,8 @@ internal static class PersonnelChapter
                 anmelden, damit die neuen Rechte greifen.</p>
                 <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
                 pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
-                Antrag und eine Ablehnung erscheinen dort nicht.</p>
+                Antrag und eine Ablehnung erscheinen dort nicht. Im Dienstgrad-Verlauf und am Antrag heißt eine
+                Herabstufung <strong>Degradierung</strong> und zeigt einen Pfeil nach unten.</p>
                 <p>Die Seite prüft <strong>nicht</strong>, ob der Zielgrad der nächsthöhere ist - sie lässt auch
                 einen Sprung oder eine Herabstufung zu. Das ist Absicht, denn die Behördenleitung darf einen
                 Agenten auch außer der Reihe einstufen. Ein Section Chief oder Deputy Section Chief darf das nur

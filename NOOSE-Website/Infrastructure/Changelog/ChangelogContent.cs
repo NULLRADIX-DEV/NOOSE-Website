@@ -1107,6 +1107,10 @@ public static class ChangelogContent
                 + "ein Umschalter wechselt zwischen Alle, Extern und Intern.", "Tickets"),
             Neu("3.2.40-mitglied-verdacht", "Fraktionsmitglieder sind entweder bestätigt oder nur Verdacht, und die "
                 + "Mitgliederliste trennt beide Gruppen.", "Fraktionen"),
+            Besser("3.2.41-sofort-befoerdern", "Wer einen Dienstgrad selbst vergeben darf, befördert direkt aus dem "
+                + "Antrag, ohne ihn danach noch zu genehmigen.", "Personal"),
+            Besser("3.2.42-degradierung", "Eine Herabstufung über einen Antrag heißt im Dienstgrad-Verlauf und am Antrag "
+                + "jetzt Degradierung, mit Pfeil nach unten.", "Personal"),
         ]),
     ];
 }
