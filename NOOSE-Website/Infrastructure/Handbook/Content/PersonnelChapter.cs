@@ -192,7 +192,8 @@ internal static class PersonnelChapter
                 anmelden, damit die neuen Rechte greifen.</p>
                 <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
                 pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
-                Antrag und eine Ablehnung erscheinen dort nicht.</p>
+                Antrag und eine Ablehnung erscheinen dort nicht. Im Dienstgrad-Verlauf und am Antrag heißt eine
+                Herabstufung <strong>Degradierung</strong> und zeigt einen Pfeil nach unten.</p>
                 <p>Die Seite prüft <strong>nicht</strong>, ob der Zielgrad der nächsthöhere ist - sie lässt auch
                 einen Sprung oder eine Herabstufung zu. Das ist Absicht, denn die Behördenleitung darf einen
                 Agenten auch außer der Reihe einstufen. Ein Section Chief oder Deputy Section Chief darf das nur

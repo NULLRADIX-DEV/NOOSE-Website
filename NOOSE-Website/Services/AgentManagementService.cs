@@ -722,13 +722,13 @@ public class AgentManagementService(
             agent.Department = departmentAfter;
             if (alt != request.TargetRank)
             {
-                HistoryEntryAdd(agent.Id, alt, request.TargetRank, actor, "Beförderung");
+                HistoryEntryAdd(agent.Id, alt, request.TargetRank, actor, PromotionRules.HistoryLabel(alt, request.TargetRank));
             }
             // units follow rank
             var lost = UnitsFollowRank(agent, home, departmentBefore);
             TransferEntryAdd(agent.Id, home, agent.Division, actor, null);
             Audit(agent, AuditAction.Modified, actor,
-                $"Beförderung genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
+                $"{PromotionRules.HistoryLabel(alt, request.TargetRank)} genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
             await Save(agent, newStamp: true);
 
             // a request may also lower the rank, and that is no news for a channel

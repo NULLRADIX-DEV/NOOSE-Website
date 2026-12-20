@@ -73,6 +73,33 @@ public static class PromotionRules
     /// <summary>Cap of the decider's final reason, the column width.</summary>
     public const int MaxDecisionNoteLength = 2000;
 
+    /// <summary>History label of an approved request that raises the rank.</summary>
+    public const string PromotionLabel = "Beförderung";
+
+    /// <summary>History label of an approved request that lowers the rank.</summary>
+    public const string DemotionLabel = "Degradierung";
+
+    /// <summary>A target below the rank held is a demotion; a first rank never is.</summary>
+    public static bool IsDemotion(Rank? from, Rank to) => from is { } held && to < held;
+
+    /// <summary>Label of the history row an approved request writes.</summary>
+    public static string HistoryLabel(Rank? from, Rank to) => IsDemotion(from, to) ? DemotionLabel : PromotionLabel;
+
+    /// <summary>Rank held just before <paramref name="at"/>, read back from the history; null means now.</summary>
+    public static Rank? RankBefore(IEnumerable<AgentRankHistory> history, DateTime? at, Rank? current)
+    {
+        if (at is not { } moment)
+        {
+            return current;
+        }
+        var rows = history.ToList();
+        if (rows.Where(h => h.Timestamp < moment).MaxBy(h => h.Timestamp) is { } before)
+        {
+            return before.New;
+        }
+        return rows.Where(h => h.Timestamp >= moment).MinBy(h => h.Timestamp) is { } after ? after.Alt : current;
+    }
+
     /// <summary>May the actor give a target in <paramref name="targetDivision"/> the rank <paramref name="toRank"/>?</summary>
     /// <param name="fromRank">Current rank of the target; null for a first release.</param>
     public static bool MayAssign(PromotionStanding actor, Division? targetDivision, Rank? fromRank, Rank toRank)

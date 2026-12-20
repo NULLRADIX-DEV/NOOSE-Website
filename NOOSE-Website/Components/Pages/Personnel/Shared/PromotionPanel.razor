@@ -29,11 +29,13 @@
     {
         @foreach (var a in _requests)
         {
+            var down = IsDemotion(a);
             <MudPaper Class="pa-3" Elevation="1">
                 <MudStack Spacing="1">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                        <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.body2"><b>Ziel: @RankDisplay.Name(a.TargetRank)</b></MudText>
+                        <MudIcon Icon="@(down ? Icons.Material.Filled.TrendingDown : Icons.Material.Filled.TrendingUp)" Size="Size.Small"
+                                 Color="@(down ? Color.Warning : Color.Primary)" />
+                        <MudText Typo="Typo.body2"><b>@(down ? PromotionRules.DemotionLabel : PromotionRules.PromotionLabel) zum @RankDisplay.Name(a.TargetRank)</b></MudText>
                         <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColour(a.Status)">@PromotionStatusDisplay.Name(a.Status)</MudChip>
                     </MudStack>
                     @if (!string.IsNullOrWhiteSpace(a.Justification))
@@ -82,6 +84,7 @@
     private ClaimsPrincipal _user = default!;
     private PromotionStanding _standing;
     private List<AgentPromotionRequest> _requests = new();
+    private List<AgentRankHistory> _history = new();
 
     // a NOOSE rank cannot be granted to a partner account or to someone who left
     private bool _mayRequest => AgentSelection.IsSelectable(Agent);
@@ -97,8 +100,13 @@
     {
         _load = true;
         _requests = await PersonnelFileService.GetPromotionRequestsAsync(Agent.Id);
+        _history = await PersonnelFileService.GetRankHistoryAsync(Agent.Id);
         _load = false;
     }
+
+    // open: current rank
+    private bool IsDemotion(AgentPromotionRequest a)
+        => PromotionRules.IsDemotion(PromotionRules.RankBefore(_history, a.DecidedAt, Agent.Rank), a.TargetRank);
 
     private async Task RequestAsync()
     {
@@ -190,7 +198,7 @@
             if (await DivisionLimitConfirm.RunAsync(DialogService,
                     confirm => AgentService.PromotionDecideAsync(a.Id, approved, reason, confirm, _user, department)))
             {
-                Snackbar.Add(approved ? "Beförderung genehmigt." : "Antrag abgelehnt.", Severity.Success);
+                Snackbar.Add(approved ? $"{PromotionRules.HistoryLabel(Agent.Rank, a.TargetRank)} genehmigt." : "Antrag abgelehnt.", Severity.Success);
                 await LoadAsync();
                 await Changed.InvokeAsync();
             }
