@@ -99,3 +99,16 @@ public sealed class DiscordDisconnectHandler(DiscordBotStatus status) : IDisconn
         return ValueTask.CompletedTask;
     }
 }
+
+/// <summary>
+/// Marks the gateway as back after a resumed session. Discord asks for a reconnect every few hours; the session then
+/// resumes without a new Ready, so without this the settings page stays on "nicht verbunden" until the next restart.
+/// </summary>
+public sealed class DiscordResumeHandler(DiscordBotStatus status) : IResumeGatewayHandler
+{
+    public ValueTask HandleAsync()
+    {
+        status.Connected = true;
+        return ValueTask.CompletedTask;
+    }
+}

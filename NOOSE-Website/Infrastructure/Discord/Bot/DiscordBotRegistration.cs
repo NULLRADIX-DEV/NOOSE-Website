@@ -11,8 +11,9 @@ public static class DiscordBotRegistration
     /// <summary>Command code always; the gateway only with a bot token, so demo and frozen instances stay offline.</summary>
     public static IServiceCollection AddFibDiscordBot(this IServiceCollection services, IConfiguration configuration)
     {
+        var token = configuration["Discord:BotToken"]?.Trim();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<DiscordBotStatus>();
+        services.AddSingleton(new DiscordBotStatus { Configured = !string.IsNullOrEmpty(token) });
         services.AddSingleton<DiscordBotRateLimiter>();
         services.AddSingleton<BotScratch>();
         services.AddScoped<IDiscordBotSettingsService, DiscordBotSettingsService>();
@@ -31,7 +32,6 @@ public static class DiscordBotRegistration
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();
 
-        var token = configuration["Discord:BotToken"]?.Trim();
         if (string.IsNullOrEmpty(token))
         {
             return services;
@@ -51,6 +51,7 @@ public static class DiscordBotRegistration
         services.AddGatewayHandler<DiscordLinkPreviewHandler>(ServiceLifetime.Singleton);
         services.AddGatewayHandler<DiscordReadyHandler>(ServiceLifetime.Singleton);
         services.AddGatewayHandler<DiscordDisconnectHandler>(ServiceLifetime.Singleton);
+        services.AddGatewayHandler<DiscordResumeHandler>(ServiceLifetime.Singleton);
         services.AddSingleton<DiscordCommandRegistrar>();
         services.AddHostedService<DiscordBotWorker>();
         // sends queued posts
