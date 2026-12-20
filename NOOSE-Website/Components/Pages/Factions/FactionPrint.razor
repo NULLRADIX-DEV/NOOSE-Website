@@ -116,12 +116,13 @@ else
             <section>
                 <h2>Mitglieder (@_members.Count)</h2>
                 <table class="druck-tabelle">
-                    <thead><tr><th>Name</th><th>Rang</th><th>Seit</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Status</th><th>Rang</th><th>Seit</th></tr></thead>
                     <tbody>
-                        @foreach (var m in _members)
+                        @foreach (var m in _members.OrderBy(m => m.Status))
                         {
                             <tr>
                                 <td>@(m.Person?.Name ?? "—")@(m.IsLead ? " (Leitung)" : "")</td>
+                                <td>@FactionMemberStatusDisplay.Name(m.Status)</td>
                                 <td>@(string.IsNullOrWhiteSpace(m.Rank) ? "—" : m.Rank)</td>
                                 <td>@m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>
                             </tr>
@@ -186,9 +187,9 @@ else
         @if (_routes.Count > 0)
         {
             <section>
-                <h2>Drogenrouten</h2>
+                <h2>Routen</h2>
                 <table class="druck-tabelle">
-                    <thead><tr><th>Bezeichnung</th><th>Aktenzeichen</th><th>Substanz</th><th>Stationen</th></tr></thead>
+                    <thead><tr><th>Bezeichnung</th><th>Aktenzeichen</th><th>Ware</th><th>Stationen</th></tr></thead>
                     <tbody>
                         @foreach (var d in _routes)
                         {

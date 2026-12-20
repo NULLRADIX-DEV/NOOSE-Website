@@ -8,7 +8,7 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else if (_rows.Count == 0)
+else if (Shown.Count == 0)
 {
     <EmptyState Icon="@Icons.Material.Filled.Group" Title="Keine Beteiligung"
                 Text="Du bist an keinem Ticket beteiligt. Die Führung kann dich an einem hinzufügen." />
@@ -26,7 +26,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var row in _rows)
+            @foreach (var row in Shown)
             {
                 <tr style="cursor:pointer;" @onclick="@(() => Open(row.Id))" tabindex="0"
                     @onkeydown="@(e => { if (e.Key is "Enter" or " ") { Open(row.Id); } })">
@@ -55,8 +55,13 @@ else
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    /// <summary>Citizen or internal tickets only; null shows both.</summary>
+    [Parameter] public TicketArt? Kind { get; set; }
+
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<TicketParticipationRow> _rows = [];
+
+    private IReadOnlyList<TicketParticipationRow> Shown => Kind is { } kind ? _rows.Where(r => r.Kind == kind).ToList() : _rows;
     private bool _load = true;
 
     protected override void OnInitialized() => Broadcaster.Modified += OnModified;

@@ -34,34 +34,28 @@
     }
     else
     {
-        @foreach (var m in _members)
+        var confirmed = _members.Where(m => m.Status == FactionMemberStatus.Confirmed).ToList();
+        var suspected = _members.Where(m => m.Status == FactionMemberStatus.Suspected).ToList();
+        @* split when needed *@
+        @if (suspected.Count > 0)
         {
-            <MudPaper Class="pa-3" Elevation="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
-                        <MudIcon Icon="@Icons.Material.Filled.Badge" Color="Color.Primary" Size="Size.Small" />
-                        <MudLink Href="@($"/personen/{m.PersonId}")" Typo="Typo.body2"><b>@m.Person?.Name</b></MudLink>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@m.Person?.CaseNumber</MudText>
-                        @if (m.IsLead)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Star">Leitung</MudChip>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(m.Rank))
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@m.Rank</MudChip>
-                        }
-                    </MudStack>
-                    @if (_mayWrite)
-                    {
-                        <MudStack Row="true" Spacing="0">
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                           OnClick="@(() => EditAsync(m))" aria-label="Mitgliedschaft bearbeiten" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => RemoveAsync(m))" aria-label="Mitglied entfernen" />
-                        </MudStack>
-                    }
-                </MudStack>
-            </MudPaper>
+            <MudText Typo="Typo.subtitle2">Bestätigte Mitglieder (@confirmed.Count)</MudText>
+            @if (confirmed.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch kein Mitglied bestätigt.</MudText>
+            }
+        }
+        @foreach (var m in confirmed)
+        {
+            @MemberCard(m)
+        }
+        @if (suspected.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-2">Verdacht (@suspected.Count)</MudText>
+            @foreach (var m in suspected)
+            {
+                @MemberCard(m)
+            }
         }
     }
 </MudStack>
@@ -97,6 +91,40 @@
             _adopted = Preloaded;
         }
     }
+
+    private RenderFragment MemberCard(FactionMember m) => __builder =>
+    {
+        <MudPaper Class="pa-3" Elevation="1">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">
+                    <MudIcon Icon="@Icons.Material.Filled.Badge" Color="Color.Primary" Size="Size.Small" />
+                    <MudLink Href="@($"/personen/{m.PersonId}")" Typo="Typo.body2"><b>@m.Person?.Name</b></MudLink>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@m.Person?.CaseNumber</MudText>
+                    @if (m.Status == FactionMemberStatus.Suspected)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.HelpOutline">Verdacht</MudChip>
+                    }
+                    @if (m.IsLead)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Star">Leitung</MudChip>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(m.Rank))
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@m.Rank</MudChip>
+                    }
+                </MudStack>
+                @if (_mayWrite)
+                {
+                    <MudStack Row="true" Spacing="0">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                       OnClick="@(() => EditAsync(m))" aria-label="Mitgliedschaft bearbeiten" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                       OnClick="@(() => RemoveAsync(m))" aria-label="Mitglied entfernen" />
+                    </MudStack>
+                }
+            </MudStack>
+        </MudPaper>
+    };
 
     private async Task LoadAsync()
     {
@@ -154,14 +182,14 @@
 
     private async Task EditAsync(FactionMember m)
     {
-        var input = await MemberDialog.ShowToEditAsync(DialogService, Ranks, m.Person?.Name ?? "—", m.Rank, m.IsLead);
+        var input = await MemberDialog.ShowToEditAsync(DialogService, Ranks, m.Person?.Name ?? "—", m.Rank, m.IsLead, m.Status);
         if (input is null)
         {
             return;
         }
         try
         {
-            await FactionService.MemberChangeAsync(m.Id, input.Rank, input.IsLead, User);
+            await FactionService.MemberChangeAsync(m.Id, input.Rank, input.IsLead, User, input.Status);
             Snackbar.Add("Mitgliedschaft aktualisiert.", Severity.Success);
             await LoadAsync();
         }

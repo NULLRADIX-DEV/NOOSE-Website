@@ -1,5 +1,5 @@
 @* Drug route record head: substance, faction, counts and freshness. *@
-<RecordHead Kind="Drogenroute" Title="@Route.Designation" CaseNumber="@Route.CaseNumber"
+<RecordHead Kind="Route" Title="@Route.Designation" CaseNumber="@Route.CaseNumber"
             Stripe="@RecordHead.StripeFor(Route.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
@@ -25,7 +25,7 @@
         <ClassificationBadge Value="Route.Classification" />
     </Markers>
     <Facts>
-        <RecordFact Label="Substanz" Icon="@Icons.Material.Filled.Science">
+        <RecordFact Label="Ware" Icon="@Icons.Material.Filled.Inventory2">
             <span>@(string.IsNullOrWhiteSpace(Route.Substance) ? "—" : Route.Substance)</span>
         </RecordFact>
         <RecordFact Label="Fraktion" Icon="@Icons.Material.Filled.Groups">

@@ -25,8 +25,8 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
 
     public string Description =>
         "Listet alle Verbindungen einer Akte auf: Mitgliedschaften (bei einer Person ihre Fraktionen, "
-        + "Personengruppen, Parteien und Drogenrouten mit Rang; bei einer Fraktion, Personengruppe, Partei "
-        + "oder Drogenroute ihre Mitglieder bzw. Beteiligten), Beziehungen zwischen Personen (Feind, Verbündeter, Familie, …) und manuell gesetzte "
+        + "Personengruppen, Parteien und Routen mit Rang; bei einer Fraktion, Personengruppe, Partei "
+        + "oder Route ihre Mitglieder bzw. Beteiligten), Beziehungen zwischen Personen (Feind, Verbündeter, Familie, …) und manuell gesetzte "
         + "Verknüpfungen zu Vorgängen, Operationen und anderen Akten. "
         + "Nutze dies, um zu klären, wer zu wem gehört. Für die Frage, wie zwei bestimmte Akten "
         + "zusammenhängen, nimm stattdessen finde_verbindungsweg.";

@@ -15,6 +15,9 @@ public class AbsenceInput
 
     /// <summary>Free text; leadership only.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>Leaves the stored reason alone; set when the editor never showed it.</summary>
+    public bool KeepReason { get; set; }
 }
 
 /// <summary>One absence as shown in a list; Reason is already nulled for viewers who may not read it.</summary>

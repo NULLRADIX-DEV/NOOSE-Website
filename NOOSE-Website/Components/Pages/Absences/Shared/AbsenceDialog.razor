@@ -1,13 +1,17 @@
 <MudDialog>
     <DialogContent>
         <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:380px;">
-            <MudDatePicker @bind-Date="_from" @bind-Date:after="SyncTo" Label="Von" Editable="true"
-                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
-                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Event" />
+            @* click opens calendar *@
+            <MudDatePicker @bind-Date="_from" @bind-Date:after="SyncTo" Label="Von"
+                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
 
-            <MudDatePicker @bind-Date="_to" Label="Bis (einschließlich)" Editable="true"
-                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
-                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.EventAvailable" />
+            <MudDatePicker @bind-Date="_to" Label="Bis (einschließlich)"
+                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+
+            @if (PastWarning is { } warning)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true">@warning</MudAlert>
+            }
 
             <MudSelect T="AbsenceCategory" @bind-Value="_category" Label="Grund" Variant="Variant.Outlined" Dense="true"
                        Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Category">
@@ -17,8 +21,11 @@
                 }
             </MudSelect>
 
-            <MentionInput @bind-Text="_reason" Label="Anmerkung (optional)" Lines="3" MaxLength="500"
-                          HelperText="@($"Nur die Führung sieht diesen Text. {MentionInput.Hint}")" />
+            @if (ShowReason)
+            {
+                <MentionInput @bind-Text="_reason" Label="Anmerkung (optional)" Lines="3" MaxLength="500"
+                              HelperText="@($"Nur die Führung sieht diesen Text. {MentionInput.Hint}")" />
+            }
 
             @if (_days > 0)
             {
@@ -40,6 +47,9 @@
     [Parameter] public AbsenceCategory Category { get; set; } = AbsenceCategory.Vacation;
     [Parameter] public string? Reason { get; set; }
 
+    /// <summary>False for a foreign absence whose note the editor may not read.</summary>
+    [Parameter] public bool ShowReason { get; set; } = true;
+
     private DateTime? _from;
     private DateTime? _to;
     private AbsenceCategory _category = AbsenceCategory.Vacation;
@@ -48,6 +58,22 @@
     private bool Valid => _from is not null && _to is not null && _to >= _from;
 
     private int _days => Valid ? (_to!.Value.Date - _from!.Value.Date).Days + 1 : 0;
+
+    /// <summary>Loud hint when the chosen period lies in the past, the usual typo.</summary>
+    private string? PastWarning
+    {
+        get
+        {
+            var today = MeetingTime.Local(DateTime.UtcNow).Date;
+            if (_from is not { } from || from.Date >= today)
+            {
+                return null;
+            }
+            return _to is { } to && to.Date < today
+                ? "Achtung: Der gewählte Zeitraum liegt komplett in der Vergangenheit. Bitte prüfe Von und Bis."
+                : "Achtung: Der Zeitraum beginnt in der Vergangenheit. Bitte prüfe das Von-Datum.";
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -81,7 +107,8 @@
             From = _from,
             To = _to,
             Category = _category,
-            Reason = _reason,
+            Reason = ShowReason ? _reason : null,
+            KeepReason = !ShowReason,
         }));
     }
 
@@ -89,7 +116,8 @@
 
     /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
     public static async Task<AbsenceInput?> ShowAsync(IDialogService dialog, string title = "Abmelden",
-        DateTime? from = null, DateTime? to = null, AbsenceCategory category = AbsenceCategory.Vacation, string? reason = null)
+        DateTime? from = null, DateTime? to = null, AbsenceCategory category = AbsenceCategory.Vacation, string? reason = null,
+        bool showReason = true)
     {
         var parameters = new DialogParameters<AbsenceDialog>
         {
@@ -97,6 +125,7 @@
             { x => x.To, to },
             { x => x.Category, category },
             { x => x.Reason, reason },
+            { x => x.ShowReason, showReason },
         };
         var reference = await dialog.ShowAsync<AbsenceDialog>(title, parameters);
         var result = await reference.Result;

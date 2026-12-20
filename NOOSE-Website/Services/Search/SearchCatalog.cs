@@ -433,7 +433,7 @@ public static class SearchCatalog
             SearchTraits.Quick,
             "/dienstverordnung/absatz/{0}"),
         // appended like everything after the public area, never next to Party: the order is the NOOSEI schema prefix
-        new(nameof(DrugRoute), "Drogenroute", "Drogenrouten", SearchGroup.Records,
+        new(nameof(DrugRoute), "Route", "Routen", SearchGroup.Records,
             Icons.Material.Filled.Route, SearchHitShape.Record,
             SearchTraits.Tagged | SearchTraits.Fuzzy | SearchTraits.Quick | SearchTraits.SideIndexed
                 | SearchTraits.Partner | SearchTraits.Assistant,
@@ -500,8 +500,8 @@ public static class SearchCatalog
             ["FactionInventory"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["FactionWeaponStock"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["FactionDrugRoute"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
-            ["DrugRouteStation"] = "Station einer Drogenroute; die Route ist die Kategorie, Ort und Beschreibung sind kein eigener Treffer.",
-            ["DrugRoutePerson"] = "Beteiligung; die Person und die Drogenroute sind je eigene Kategorien.",
+            ["DrugRouteStation"] = "Station einer Route; die Route ist die Kategorie, Ort und Beschreibung sind kein eigener Treffer.",
+            ["DrugRoutePerson"] = "Beteiligung; die Person und die Route sind je eigene Kategorien.",
             ["DrugRoutePhoto"] = "Binärdatei ohne Text.",
             ["ClassificationHistory"] = "Einstufungs-Verlauf; die Akte selbst ist durchsuchbar.",
             ["AgentRankHistory"] = "Dienstgrad-Verlauf; die Personalakte ist durchsuchbar.",

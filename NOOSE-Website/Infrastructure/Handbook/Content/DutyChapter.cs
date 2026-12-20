@@ -145,7 +145,13 @@ internal static class DutyChapter
                 """
                 <p>Eine <strong>Abmeldung</strong> meldet, dass du für eine Zeit nicht verfügbar bist -
                 Urlaub, Prüfungen, Krankheit, was auch immer. Du gibst Zeitraum, Kategorie und optional einen
-                Grund an.</p>
+                Grund an. Ein Klick in <em>Von</em> oder <em>Bis</em> öffnet den Kalender. Liegt der Zeitraum in
+                der Vergangenheit, warnt das Formular deutlich.</p>
+                <p>Deine eigene Abmeldung änderst oder löschst du, solange sie läuft oder noch kommt. Einen
+                falschen Eintrag korrigierst du auch danach noch, bis 24 Stunden nach dem Anlegen. Später ist eine
+                abgelaufene Abmeldung ein Nachweis, dann ändern oder löschen sie nur noch die Führung und die
+                Administration Division. Die beiden bearbeiten auch Abmeldungen anderer Agents. Den Grund zeigt
+                das Formular dabei nicht, er bleibt, wie er ist.</p>
                 <p>Das ist keine Formalität. Wer abgemeldet ist, trägt beim Zuweisen einer <em>Aufgabe</em>,
                 eines <em>Termins</em> oder einer <em>Wiedervorlage</em> den Zusatz <em>abgemeldet bis …</em> -
                 im Anlegen-Formular ebenso wie später im Abschnitt <em>Beteiligte</em> beziehungsweise
@@ -306,7 +312,7 @@ internal static class DutyChapter
                 je Art eine Obergrenze: ein ausführlicher Einsatzbericht bringt viel, ein aufgeblähter nicht
                 unbegrenzt mehr. Die Spalte <em>Texte</em> zeigt, wie viele deiner Punkte aus Texten kommen.</p>
                 <ul>
-                <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Drogenroute 5,
+                <li><strong>Akten</strong>: Person 3, Fraktion, Personengruppe, Partei oder Route 5,
                 Vorgang 5, Operation und Ermittlung je 10 - dazu Textpunkte für Beschreibung, Ablauf, Bemerkungen,
                 Ergebnis und Tathergang, bei Operation und Ermittlung bis zu 20.</li>
                 <li><strong>In einer Ermittlung</strong>: Vernehmung 6 mit Textpunkten für Zusammenfassung, Fragen und

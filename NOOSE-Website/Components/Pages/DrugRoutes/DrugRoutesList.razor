@@ -5,11 +5,11 @@
 @inject IDrugRouteService RouteService
 @inject NavigationManager Nav
 
-<PageTitle>Drogenrouten · FIB</PageTitle>
+<PageTitle>Routen · FIB</PageTitle>
 
 @* no help button *@
-<PageHeader Icon="@Icons.Material.Filled.Route" Title="Drogenrouten" ShowHelp="false"
-            Subtitle="Drogenrouten mit Stationen, Beweisfotos, beteiligten Personen und betreibender Fraktion.">
+<PageHeader Icon="@Icons.Material.Filled.Route" Title="Routen" ShowHelp="false"
+            Subtitle="Routen für Drogen, Schwarzgeld, Waffen und andere Ware mit Stationen, Beweisbildern, beteiligten Personen und betreibender Fraktion.">
     <MoreActions>
         <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
         <AuthorizeView Policy="@Policies.Leadership">
@@ -24,7 +24,7 @@
     </MoreActionsMenu>
     <Actions>
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Drogenroute</MudButton>
+            <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Route</MudButton>
         </AuthorizeView>
     </Actions>
 </PageHeader>
@@ -33,11 +33,11 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-    <MudDataGrid @ref="_grid" T="DrugRouteListRow" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+    <MudDataGrid @ref="_grid" T="DrugRouteListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste" Groupable="true" GroupExpanded="true">
         <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Substanz, Fraktion)…" Immediate="true" DebounceInterval="300"
+            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Ware, Fraktion)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
             @* single filter, no fold *@
@@ -74,7 +74,7 @@
             </PropertyColumn>
             <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
             @* one folder per substance *@
-            <PropertyColumn Property="x => x.Substance" Title="Substanz" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")"
+            <PropertyColumn Property="x => x.Substance" Title="Ware" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")"
                             Grouping="true" GroupBy="@(x => x.Group)">
                 <GroupTemplate>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
@@ -123,14 +123,14 @@
                     <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Large" />
                     <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
                         <Authorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Drogenroute freigegeben.</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Route freigegeben.</MudText>
                         </Authorized>
                         <NotAuthorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Drogenrouten – lege die erste an.</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Routen – lege die erste an.</MudText>
                         </NotAuthorized>
                     </AuthorizeView>
                     <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                        <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Drogenroute</MudButton>
+                        <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Route</MudButton>
                     </AuthorizeView>
                 </MudStack>
             }
@@ -164,7 +164,7 @@
         new("Bezeichnung", r => r.Designation),
         new("Aktenzeichen", r => r.CaseNumber),
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
-        new("Substanz", r => r.Substance),
+        new("Ware", r => r.Substance),
         new("Fraktion", r => r.FactionName ?? (r.FactionId is null ? "unbekannt" : "nicht einsehbar")),
         new("Stationen", r => r.StationCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
@@ -175,7 +175,7 @@
     /// <summary>Phone picker columns, in table order.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("bezeichnung", "Bezeichnung"), ("aktenzeichen", "Aktenzeichen"), ("substanz", "Substanz"), ("fraktion", "Fraktion"),
+        ("bezeichnung", "Bezeichnung"), ("aktenzeichen", "Aktenzeichen"), ("substanz", "Ware"), ("fraktion", "Fraktion"),
         ("stationen", "Stationen"), ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("zuletzt", "Zuletzt"),
     ];
 

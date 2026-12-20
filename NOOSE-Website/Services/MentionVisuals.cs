@@ -54,7 +54,7 @@ public static class MentionVisuals
         nameof(Faction) => "Fraktion",
         nameof(PersonGroup) => "Gruppe",
         nameof(Party) => "Partei",
-        nameof(DrugRoute) => "Drogenroute",
+        nameof(DrugRoute) => "Route",
         nameof(Operation) => "Operation",
         nameof(Taskforce) => "Taskforce",
         nameof(Case) => "Vorgang",

@@ -35,7 +35,7 @@
 }
 else
 {
-    <MudDataGrid T="TaskforceRow" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
+    <MudDataGrid T="TaskforceRow" RowsPerPage="ListDefaults.RowsPerPage" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
                  Breakpoint="Breakpoint.None" Class="noose-filterleiste">
         <ToolBarContent>

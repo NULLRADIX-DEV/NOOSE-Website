@@ -10,7 +10,7 @@ public static class DrugRouteRules
             .ToLowerInvariant();
 
     /// <summary>Heading for routes without a substance.</summary>
-    public const string NoSubstance = "Ohne Substanz";
+    public const string NoSubstance = "Ohne Ware";
 
     /// <summary>Group heading per substance: the spelling most routes use, same rule as <see cref="Key"/>.</summary>
     public static Func<string?, string> SubstanceGroups(IEnumerable<string?> substances)

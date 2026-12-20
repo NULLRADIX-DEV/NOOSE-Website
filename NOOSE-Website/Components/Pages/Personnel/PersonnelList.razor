@@ -90,7 +90,7 @@ else
         </MudStack>
 
         @* Breakpoint.None: on phones the list stays a table with fewer columns instead of stacked cards *@
-        <MudTable Items="_filtered" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
+        <MudTable Items="_filtered" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
                   OnRowClick="@((TableRowClickEventArgs<Agent> e) => Open(e.Item))" T="Agent">
             <HeaderContent>
                 <MudTh Class="@Col("codename")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>

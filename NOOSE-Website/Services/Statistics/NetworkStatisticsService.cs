@@ -20,7 +20,7 @@ public class NetworkStatisticsService(
         ("Faction", "Fraktion"),
         ("PersonGroup", "Personengruppe"),
         ("Party", "Partei"),
-        ("DrugRoute", "Drogenroute"),
+        ("DrugRoute", "Route"),
         ("Operation", "Operation"),
         ("Case", "Vorgang"),
         ("Taskforce", "Taskforce"),

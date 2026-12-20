@@ -128,7 +128,7 @@ public class ThreatScoreConfigService(IDbContextFactory<AppDbContext> dbFactory,
         {
             (k.CapS1, "Cap S1"), (k.CapS2, "Cap S2"), (k.CapS3, "Cap S3"), (k.CapS4, "Cap S4"),
             (k.CapSize, "Cap Größe"), (k.LeadPoints, "Leitung-Punkte"), (k.EstatePoints, "Anwesen-Punkte"),
-            (k.CapWeapons, "Cap Waffen"), (k.CapInfra, "Cap Infrastruktur"), (k.DrugRouteWeight, "Drogenroute-Gewicht"),
+            (k.CapWeapons, "Cap Waffen"), (k.CapInfra, "Cap Infrastruktur"), (k.DrugRouteWeight, "Routen-Gewicht"),
             (k.ConflictWeight, "Konflikt-Gewicht"), (k.AllianceWeight, "Bündnis-Gewicht"),
             (k.DocHeatWeight, "Dok-Heat-Gewicht"), (k.PerMemberDocCap, "Pro-Mitglied-Dok-Cap"),
             (k.CapP1, "Cap P1"), (k.CapP2, "Cap P2"), (k.CapP3, "Cap P3"), (k.CapP4, "Cap P4"), (k.CapP5, "Cap P5"),

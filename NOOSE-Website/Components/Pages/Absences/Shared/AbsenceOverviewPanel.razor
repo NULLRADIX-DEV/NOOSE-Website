@@ -1,6 +1,7 @@
 @using NOOSE_Website.Services.Statistics
 @inject IAttendanceStatisticsService StatisticsService
 @inject IAbsenceService AbsenceService
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 
@@ -161,6 +162,7 @@ else if (_report is { } r)
                     <MudTh Class="noose-mobil-aus">Grund</MudTh>
                     <MudTh Class="noose-mobil-aus">Anmerkung</MudTh>
                     <MudTh>Kenntnisnahme</MudTh>
+                    <MudTh Style="width:110px;"></MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Agent"><b>@context.Codename</b></MudTd>
@@ -207,6 +209,17 @@ else if (_report is { } r)
                             </AuthorizeView>
                         }
                     </MudTd>
+                    <MudTd>
+                        @if (context.MayEdit)
+                        {
+                            <AuthorizeView Policy="@Policies.WriteAccess" Context="edit">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                               OnClick="@(() => EditAsync(context))" aria-label="Abmeldung bearbeiten" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                               OnClick="@(() => DeleteAsync(context))" aria-label="Abmeldung löschen" />
+                            </AuthorizeView>
+                        }
+                    </MudTd>
                 </RowTemplate>
             </MudTable>
         }
@@ -249,12 +262,50 @@ else if (_report is { } r)
         => _shown = _onlyOpen ? _all.Where(a => a.AcknowledgedAt is null).ToList() : _all;
 
     private async Task AcknowledgeAsync(AbsenceRow row)
+        => await RunAsync(async user =>
+        {
+            await AbsenceService.AcknowledgeAsync(row.Id, user);
+            Snackbar.Add("Kenntnisnahme vermerkt.", Severity.Success);
+        });
+
+    private async Task EditAsync(AbsenceRow row)
+    {
+        var input = await AbsenceDialog.ShowAsync(DialogService, $"Abmeldung von {row.Codename} bearbeiten",
+            row.FromDate.ToDateTime(TimeOnly.MinValue), row.ToDate.ToDateTime(TimeOnly.MinValue),
+            row.Category, row.Reason);
+        if (input is null)
+        {
+            return;
+        }
+        await RunAsync(async user =>
+        {
+            await AbsenceService.RefreshAsync(row.Id, input, user);
+            Snackbar.Add("Abmeldung geändert.", Severity.Success);
+        });
+    }
+
+    private async Task DeleteAsync(AbsenceRow row)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Abmeldung löschen?",
+            $"Die Abmeldung von {row.Codename} vom {row.FromDate:dd.MM.yyyy} bis {row.ToDate:dd.MM.yyyy} wird in den Papierkorb verschoben.");
+        if (!ok)
+        {
+            return;
+        }
+        await RunAsync(async user =>
+        {
+            await AbsenceService.DeleteAsync(row.Id, user);
+            Snackbar.Add("Abmeldung gelöscht.", Severity.Success);
+        });
+    }
+
+    /// <summary>Runs a write, reloads, and shows the service's message instead of a circuit error.</summary>
+    private async Task RunAsync(Func<ClaimsPrincipal, Task> action)
     {
         try
         {
             var user = (await AuthStateTask!).User;
-            await AbsenceService.AcknowledgeAsync(row.Id, user);
-            Snackbar.Add("Kenntnisnahme vermerkt.", Severity.Success);
+            await action(user);
             await LoadAsync();
         }
         catch (UnauthorizedAccessException ex)

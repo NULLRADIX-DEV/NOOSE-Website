@@ -191,7 +191,7 @@ public sealed class FilterRecordsTool(
             .ToList(),
         nameof(Data.Entities.DrugRoutes.DrugRoute) => (await drugRoutes.GetListAsync(scope, cancellationToken: cancellationToken))
             .Select(r => new Row(r.Id, r.Designation, r.CaseNumber, r.Classification, r.SecrecyLevel, null,
-                r.ModifiedAt, r.CreatedAt, string.IsNullOrWhiteSpace(r.Substance) ? null : "Substanz: " + r.Substance))
+                r.ModifiedAt, r.CreatedAt, string.IsNullOrWhiteSpace(r.Substance) ? null : "Ware: " + r.Substance))
             .ToList(),
         nameof(Data.Entities.Cases.Case) => (await cases.GetListAsync(scope, cancellationToken: cancellationToken))
             .Select(c => new Row(c.Id, c.Title, c.CaseNumber, c.Classification, c.SecrecyLevel, null,

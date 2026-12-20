@@ -45,8 +45,8 @@ public static class NavCatalog
         // after "fraktionen" on purpose: ByRoute keeps the first of two equal routes, so the trail still says Fraktionen
         new NavEntry("organisationen", "/fraktionen", Icons.Material.Filled.Groups, "Organisationen", NavSection.Akten, NavArea.Akten,
             Description: "Fraktionen, Personengruppen und Parteien"),
-        new NavEntry("drogenrouten", "/drogenrouten", Icons.Material.Filled.Route, "Drogenrouten", NavSection.Akten, NavArea.Akten,
-            Description: "Routen des Drogenhandels mit Stationen, Beweisfotos und beteiligten Personen"),
+        new NavEntry("drogenrouten", "/drogenrouten", Icons.Material.Filled.Route, "Routen", NavSection.Akten, NavArea.Akten,
+            Description: "Routen für Drogen, Schwarzgeld und Waffen mit Stationen, Beweisbildern und beteiligten Personen"),
         new NavEntry("vorgaenge", "/vorgaenge", Icons.Material.Filled.FolderSpecial, "Vorgänge", NavSection.VorgaengeEinsaetze, NavArea.Akten,
             Description: "Sammelakte, die mehrere Akten bündelt"),
 
@@ -127,9 +127,9 @@ public static class NavCatalog
         new NavEntry("admin.agenten", "/admin/agenten", Icons.Material.Filled.ManageAccounts, "Agenten-Verwaltung", NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "Dienstgrad, Status und Rechte der Agenten setzen"),
         // the Administration lists the same inbox as one of its sections
-        new NavEntry("tickets", "/tickets", Icons.Material.Filled.Forum, "Bürger-Tickets",
+        new NavEntry("tickets", "/tickets", Icons.Material.Filled.Forum, "Tickets",
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
-            Description: "Anliegen von Bürgern an die Führungsebene: Schriftwechsel und Abschluss",
+            Description: "Bürger-Tickets und interne Tickets an einer Stelle: umschalten, beantworten, abschließen",
             DrawerTwinOf: "administration.buergertickets"),
         new NavEntry("schusswaffengebrauch", "/schusswaffengebrauch", Icons.Material.Filled.GpsFixed, "Schusswaffengebrauch",
             NavSection.VerwaltungFuehrung, NavArea.Leitung,

@@ -13,7 +13,7 @@
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @implements IDisposable
 
-<PageTitle>@(_route?.Designation ?? "Drogenroute") · FIB</PageTitle>
+<PageTitle>@(_route?.Designation ?? "Route") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -22,7 +22,7 @@
 else if (_route is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Drogenroute nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
+        Route nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
     </MudAlert>
 }
 else
@@ -110,7 +110,7 @@ else
         <RecordSection Group="Akte" Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.Info">
             <MudStack Spacing="3">
                 <div>
-                    <MudText Typo="Typo.subtitle2">Substanz</MudText>
+                    <MudText Typo="Typo.subtitle2">Ware</MudText>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</MudText>
                 </div>
                 <div>
@@ -168,7 +168,7 @@ else
         }
         @if (TabOn("stationen"))
         {
-        <RecordSection Group="Route" Slug="stationen" Label="Stationen" Icon="@Icons.Material.Filled.Route">
+        <RecordSection Group="Route" Slug="stationen" Label="Beweisbilder" Icon="@Icons.Material.Filled.PhotoLibrary">
             <DrugRouteStationsPanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
         </RecordSection>
         }
@@ -176,12 +176,6 @@ else
         {
         <RecordSection Group="Route" Slug="personen" Label="Beteiligte Personen" Icon="@Icons.Material.Filled.Group">
             <DrugRoutePeoplePanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("fotos"))
-        {
-        <RecordSection Group="Anhänge" Slug="fotos" Label="Beweisfotos" Icon="@Icons.Material.Filled.PhotoLibrary">
-            <DrugRoutePhotoGallery RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
         </RecordSection>
         }
         @if (TabOn("verknuepfungen"))
@@ -252,7 +246,7 @@ else
     // section slugs
     private static readonly string[] _tabs =
     {
-        "uebersicht", "einstufung", "stationen", "personen", "fotos", "verknuepfungen", "kommentare", "historie",
+        "uebersicht", "einstufung", "stationen", "personen", "verknuepfungen", "kommentare", "historie",
     };
 
     // null = unrestricted
@@ -442,8 +436,8 @@ else
         {
             return;
         }
-        var reason = await ReasonDialog.ShowAsync(DialogService, "Drogenroute archivieren?",
-            "Diese Drogenroute verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
+        var reason = await ReasonDialog.ShowAsync(DialogService, "Route archivieren?",
+            "Diese Route verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
             + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann sie jeder mit Schreibrecht.",
             confirmText: "Archivieren", label: "Grund (optional)");
         if (reason is null)
@@ -453,7 +447,7 @@ else
         try
         {
             await RouteService.ArchiveAsync(_route.Id, reason, _user);
-            Snackbar.Add("Drogenroute archiviert.", Severity.Success);
+            Snackbar.Add("Route archiviert.", Severity.Success);
             await NewLoadAsync();
         }
         catch (Exception ex)
@@ -502,8 +496,8 @@ else
         {
             return;
         }
-        var reason = await CriticalReasonPrompt.DeleteAsync(DialogService, "Drogenroute löschen?",
-            "Die Drogenroute wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
+        var reason = await CriticalReasonPrompt.DeleteAsync(DialogService, "Route löschen?",
+            "Die Route wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
         if (reason is null)
         {
             return;
@@ -511,7 +505,7 @@ else
         try
         {
             await RouteService.DeleteAsync(_route.Id, reason, _user);
-            Snackbar.Add("Drogenroute in den Papierkorb verschoben.", Severity.Success);
+            Snackbar.Add("Route in den Papierkorb verschoben.", Severity.Success);
             Nav.NavigateTo("/drogenrouten");
         }
         catch (Exception ex)

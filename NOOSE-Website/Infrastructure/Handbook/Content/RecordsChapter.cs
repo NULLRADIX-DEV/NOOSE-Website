@@ -29,7 +29,7 @@ internal static class RecordsChapter
                 <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
                 <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
                 du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.
-                Das geht genauso in den Galerien von Fraktionen, Personengruppen, Parteien und Drogenrouten und bei
+                Das geht genauso in den Galerien von Fraktionen, Personengruppen und Parteien und bei
                 den Bildern unter <em>Quellen &amp; Anhänge</em>. Sind auf einer Seite mehrere davon zu sehen, nimmt
                 Strg+V die, in die du zuletzt geklickt hast, sonst die oberste.</p>
                 <p>Lege lieber <strong>eine</strong> Akte gut an als drei halbe. Wenn du unsicher bist, ob es
@@ -180,10 +180,16 @@ internal static class RecordsChapter
                 Fraktion entfernen</strong> - praktisch beim Wechsel zwischen Gruppierungen. Ohne diese
                 Auswahl bleibt sie in beiden Fraktionen. Vor der Bestätigung zeigt die Liste, in welchen
                 Fraktionen die Person derzeit steht.</p>
+                <p>Jedes Mitglied hat einen <strong>Status</strong>: <em>Bestätigtes Mitglied</em> oder
+                <em>Verdacht</em>. Wer nur vermutet wird, kommt als Verdacht in die Akte und rückt in den
+                bestätigten Teil, sobald die Mitgliedschaft belegt ist - über den Stift am Eintrag. Gibt es
+                Verdachtsfälle, teilt sich die Liste in <em>Bestätigte Mitglieder</em> und <em>Verdacht</em>.
+                Die Personenakte, der Druck und FIBI markieren den Verdacht ebenfalls. Beim Einfügen mehrerer
+                Namen gilt der gewählte Status für alle.</p>
                 <p>Vier dieser Bereiche haben eine <strong>eigene Aktualitäts-Ampel</strong>. Wer die
                 Mitgliederliste pflegt, setzt nur die Mitglieder-Ampel zurück - Stammdaten anzufassen zählt
                 nicht als „gepflegt“.</p>
-                <p>Unter <em>Bestände</em> stehen die <strong>Drogenrouten</strong>, die die Fraktion betreibt.
+                <p>Unter <em>Bestände</em> stehen die <strong>Routen</strong>, die die Fraktion betreibt.
                 Jede Route hat eine eigene Akte; von hier legst du eine neue an, die Fraktion ist dann schon
                 eingetragen.</p>
                 """,
@@ -214,15 +220,17 @@ internal static class RecordsChapter
                 """,
                 NavKey: "parteien"),
 
-            new Article("art-drogenrouten", "drogenrouten", "Drogenrouten",
-                "Die Route als eigene Akte: Stationen, Beweisfotos, Beteiligte und die Fraktion dahinter.",
+            new Article("art-drogenrouten", "drogenrouten", "Routen",
+                "Die Route als eigene Akte: Stationen mit Beweisbildern, Beteiligte und die Fraktion dahinter.",
                 """
-                <p>Eine <strong>Drogenroute</strong> hat eine eigene Akte. Darin hältst du fest, wie die Route
-                läuft, was ihr belegt habt und wer daran beteiligt ist.</p>
-                <p>Den Verlauf legst du als <em>Stationen</em> an, in der Reihenfolge der Route, zum Beispiel
-                Sammeln, Verarbeiten, Verkauf. Jede Station hat einen Ort, eine Beschreibung und eigene
-                Beweisfotos. Fotos, die zu keiner Station gehören, liegen in der Galerie der Akte. Entfernst du
-                eine Station, wandern ihre Fotos in die Galerie.</p>
+                <p>Eine <strong>Route</strong> hat eine eigene Akte. Darin hältst du fest, wie Drogen, Schwarzgeld,
+                Waffen oder andere Ware laufen, was ihr belegt habt und wer daran beteiligt ist. Was über die
+                Route läuft, steht im Feld <em>Ware</em>.</p>
+                <p>Den Verlauf legst du unter <em>Beweisbilder</em> als Stationen an, in der Reihenfolge der
+                Route, zum Beispiel Sammeln, Verarbeiten, Verkauf. Jede Station hat einen Ort, eine Beschreibung
+                und eigene Beweisbilder. Mit dem Stern machst du ein Bild zum Titelbild der Akte. Entfernst du
+                eine Station, bleiben ihre Bilder unter „Ohne Station“ erhalten. Dort stehen auch ältere Fotos,
+                die noch zu keiner Station gehören.</p>
                 <p>Personen, die an der Route beteiligt sind, verknüpfst du mit ihrer Personenakte und gibst
                 ihnen eine Rolle wie Fahrer oder Verkäufer.</p>
                 <p>Eine Route gehört <strong>höchstens einer Fraktion</strong>. Solange unklar ist, wer sie
@@ -233,8 +241,8 @@ internal static class RecordsChapter
                 <p>Jede Route gibt es nur einmal. Groß- und Kleinschreibung zählen dabei nicht, „Kokain Nord“
                 und „kokain nord“ sind dieselbe Route. Eine archivierte Route gibt ihren Namen frei; holst du
                 sie zurück, während eine andere Akte den Namen trägt, lehnt die Seite das ab.</p>
-                <p>Die Liste fasst die Routen nach ihrer <strong>Substanz</strong> zusammen: Unter „Bufo“ stehen
-                alle Bufo-Routen, Routen ohne Substanz unter „Ohne Substanz“. Auch hier zählt die Schreibweise
+                <p>Die Liste fasst die Routen nach ihrer <strong>Ware</strong> zusammen: Unter „Bufo“ stehen
+                alle Bufo-Routen, Routen ohne Ware unter „Ohne Ware“. Auch hier zählt die Schreibweise
                 nicht, die Überschrift nimmt die, die die meisten Routen tragen.</p>
                 """,
                 NavKey: "drogenrouten"),

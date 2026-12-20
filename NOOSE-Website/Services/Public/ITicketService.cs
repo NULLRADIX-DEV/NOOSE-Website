@@ -71,8 +71,9 @@ public interface ITicketService
 
     /// <param name="category">Narrows the tab to one concern; null shows every one of them.</param>
     /// <param name="byPriority">Orders by the desk priority instead of the newest activity.</param>
+    /// <param name="kind">Citizen or internal tickets only; null shows both.</param>
     Task<IReadOnlyList<TicketRow>> GetInboxAsync(TicketInboxScope scope, string? search, bool onlyMine,
-        ClaimsPrincipal actor, TicketKategorie? category = null, bool byPriority = false,
+        ClaimsPrincipal actor, TicketKategorie? category = null, bool byPriority = false, TicketArt? kind = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Sets or clears the hand-set desk order; null hands the row back to the automatic one.</summary>

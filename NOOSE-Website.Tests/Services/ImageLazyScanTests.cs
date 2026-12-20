@@ -79,7 +79,7 @@ public sealed partial class ImageLazyScanTests
             ["FactionPhotoGallery.razor"] = "MediumUrl",
             ["GroupPhotoGallery.razor"] = "MediumUrl",
             ["PartyPhotoGallery.razor"] = "MediumUrl",
-            ["DrugRoutePhotoGallery.razor"] = "MediumUrl",
+            ["DrugRouteStationsPanel.razor"] = "MediumUrl",
             ["PhotoGallery.razor"] = "MediumUrl",
         };
 

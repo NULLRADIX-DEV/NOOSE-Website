@@ -63,6 +63,15 @@
                               HelperText="Tipp: Ränge können in der Fraktion gepflegt werden." />
             }
 
+            <MudSelect T="FactionMemberStatus" @bind-Value="_status" Label="Status" Variant="Variant.Outlined" Dense="true"
+                       ToStringFunc="@(s => FactionMemberStatusDisplay.Name(s))"
+                       HelperText="Verdacht, solange die Mitgliedschaft nicht belegt ist.">
+                @foreach (var s in FactionMemberStatusDisplay.All)
+                {
+                    <MudSelectItem Value="s">@FactionMemberStatusDisplay.Name(s)</MudSelectItem>
+                }
+            </MudSelect>
+
             <MudSwitch T="bool" @bind-Value="_isLead" Color="Color.Primary" Label="Gehört zur Leaderschaft" />
         </MudStack>
     </DialogContent>
@@ -88,6 +97,7 @@
     [Parameter] public string? PersonNameExists { get; set; }
     [Parameter] public string? RankExists { get; set; }
     [Parameter] public bool IsLeadExists { get; set; }
+    [Parameter] public FactionMemberStatus StatusExists { get; set; }
 
     private bool IsEdit => PersonNameExists is not null;
 
@@ -96,6 +106,7 @@
     private string? _newName;
     private string? _rank;
     private bool _isLead;
+    private FactionMemberStatus _status;
     private List<PersonAffiliation> _otherFactions = new();
     private bool _removeFromOther;
 
@@ -107,6 +118,7 @@
         {
             _rank = RankExists;
             _isLead = IsLeadExists;
+            _status = StatusExists;
         }
     }
 
@@ -171,6 +183,7 @@
             PersonName = displayName,
             Rank = _rank,
             IsLead = _isLead,
+            Status = _status,
             RemoveFromOtherFactions = removeFromOther,
         }));
     }
@@ -193,9 +206,10 @@
         return result is { Canceled: false, Data: MemberInput e } ? e : null;
     }
 
-    /// <summary>Shows the dialog to change an existing member's rank/lead (person fixed).</summary>
+    /// <summary>Shows the dialog to change an existing member's rank, lead and status.</summary>
     public static async Task<MemberInput?> ShowToEditAsync(IDialogService dialog,
-        IReadOnlyList<string> ranks, string personName, string? rank, bool isLead)
+        IReadOnlyList<string> ranks, string personName, string? rank, bool isLead,
+        FactionMemberStatus status = FactionMemberStatus.Confirmed)
     {
         var parameters = new DialogParameters<MemberDialog>
         {
@@ -203,6 +217,7 @@
             { x => x.PersonNameExists, personName },
             { x => x.RankExists, rank },
             { x => x.IsLeadExists, isLead },
+            { x => x.StatusExists, status },
         };
         var reference = await dialog.ShowAsync<MemberDialog>("Mitgliedschaft bearbeiten", parameters);
         var result = await reference.Result;

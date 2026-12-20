@@ -27,7 +27,7 @@ public class RecencyService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCa
         new(nameof(Faction), "Fraktion", 60, 180),
         new(nameof(PersonGroup), "Personengruppe", 60, 180),
         new(nameof(Party), "Partei", 60, 180),
-        new(nameof(DrugRoute), "Drogenroute", 60, 180),
+        new(nameof(DrugRoute), "Route", 60, 180),
         new(nameof(Operation), "Operation", 30, 90),
         new(nameof(Taskforce), "Taskforce", 30, 90),
         new(nameof(Case), "Vorgang", 30, 90),
