@@ -1,0 +1,177 @@
+using System.Security.Claims;
+using NOOSE_Website.Authorization;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
+
+namespace NOOSE_Website.Tests.Authorization;
+
+public class ClearanceScopeTests
+{
+    private static readonly string[] Everyone =
+        ["Trainee", "SA GIU", "HRT", "Administration", "DSC", "SC", "AD", "Admin", "Supervision", "Partner"];
+
+    private static readonly string[] SeesAll = ["AD", "Admin", "Supervision"];
+
+    private static readonly string[] Internal = Everyone.Where(name => name != "Partner").ToArray();
+
+    private static ClaimsPrincipalBuilder Member(Rank rank) => ClaimsPrincipalBuilder.Agent().WithRank(rank);
+
+    private static ClaimsPrincipal Viewer(string name) => name switch
+    {
+        "Trainee" => Member(Rank.Trainee),
+        "SA GIU" => Member(Rank.SpecialAgent).WithDepartment(Department.Giu),
+        "HRT" => Member(Rank.SpecialAgent).AsTru().AsDivision(Division.Hrt),
+        "Administration" => Member(Rank.SpecialAgent).AsHrb(),
+        "DSC" => Member(Rank.DeputySectionChief),
+        "SC" => Member(Rank.SectionChief),
+        "AD" => Member(Rank.AssistantDirector),
+        "Admin" => Member(Rank.SpecialAgent).AsAdmin(),
+        "Supervision" => Member(Rank.SpecialAgent).AsTeamLead(),
+        "Partner" => ClaimsPrincipalBuilder.Agent().AsPartner(PartnerAgency.LSPD, PartnerRank.Member),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown viewer."),
+    };
+
+    private static ClearanceScope Scope(string name) => ClearanceScope.From(Viewer(name));
+
+    /// <summary>One row per viewer, expected true for the viewers named in <paramref name="seeing"/>.</summary>
+    private static void AddRows(TheoryData<string, DocumentClassification, bool, bool> data,
+        DocumentClassification level, bool onSap, string[] seeing, string[]? viewers = null)
+    {
+        foreach (var viewer in viewers ?? Everyone)
+        {
+            data.Add(viewer, level, onSap, seeing.Contains(viewer));
+        }
+    }
+
+    public static TheoryData<string, DocumentClassification, bool, bool> MatrixRows()
+    {
+        var data = new TheoryData<string, DocumentClassification, bool, bool>();
+        AddRows(data, DocumentClassification.None, false, Everyone);
+        AddRows(data, DocumentClassification.Fap, false, Internal);
+        AddRows(data, DocumentClassification.Leadership, false, SeesAll);
+        AddRows(data, DocumentClassification.Tru, false, [.. SeesAll, "HRT"]);
+        AddRows(data, DocumentClassification.Hrb, false, [.. SeesAll, "Administration"]);
+        AddRows(data, DocumentClassification.Sap, false, SeesAll);
+        // a partner is never on a SAP list
+        AddRows(data, DocumentClassification.Sap, true, Internal, Internal);
+        AddRows(data, DocumentClassification.DepartmentDoa, false, SeesAll);
+        AddRows(data, DocumentClassification.DepartmentGiu, false, [.. SeesAll, "SA GIU"]);
+        AddRows(data, DocumentClassification.DepartmentCiu, false, SeesAll);
+        return data;
+    }
+
+    [Fact]
+    public void Default_scope_sees_only_open()
+    {
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, default(ClearanceScope).CanSee(level));
+        }
+    }
+
+    [Fact]
+    public void An_undefined_level_is_hidden_even_from_a_viewer_who_sees_all()
+        => Assert.False(Scope("Admin").CanSee((DocumentClassification)99));
+
+    [Theory]
+    [MemberData(nameof(MatrixRows))]
+    public void Matrix(string viewer, DocumentClassification level, bool onSap, bool expected)
+        => Assert.Equal(expected, Scope(viewer).CanSee(level, onSap));
+
+    [Fact]
+    public void A_partner_who_is_also_flagged_admin_still_reads_only_open()
+    {
+        var scope = ClearanceScope.From(ClaimsPrincipalBuilder.Agent()
+            .AsPartner(PartnerAgency.DoJ, PartnerRank.Chief).AsAdmin());
+
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, scope.CanSee(level));
+        }
+    }
+
+    [Theory]
+    [InlineData("Trainee", "None,Fap")]
+    [InlineData("SA GIU", "None,Fap,DepartmentGiu")]
+    [InlineData("HRT", "None,Fap,Tru")]
+    [InlineData("Administration", "None,Fap,Hrb")]
+    [InlineData("DSC", "None,Fap,Sap")]
+    [InlineData("SC", "None,Fap,Sap")]
+    [InlineData("Supervision", "None")]
+    [InlineData("Partner", "None")]
+    public void Assignable_options(string viewer, string expected)
+        => Assert.Equal(expected, string.Join(",", Scope(viewer).AssignableOptions()));
+
+    [Theory]
+    [InlineData("AD")]
+    [InlineData("Admin")]
+    public void Assignable_options_cover_all_nine_levels_for_the_board_and_admin(string viewer)
+        => Assert.Equal(
+            string.Join(",", Enum.GetValues<DocumentClassification>().OrderBy(level => level)),
+            string.Join(",", Scope(viewer).AssignableOptions().OrderBy(level => level)));
+
+    [Fact]
+    public void Read_only_supervision_with_a_board_rank_still_gets_only_open()
+    {
+        var scope = ClearanceScope.From(Member(Rank.Director).AsTeamLead());
+
+        Assert.True(scope.SeesAll);
+        Assert.Equal("None", string.Join(",", scope.AssignableOptions()));
+    }
+
+    [Fact]
+    public void Default_scope_offers_only_open()
+        => Assert.Equal("None", string.Join(",", default(ClearanceScope).AssignableOptions()));
+
+    [Theory]
+    [InlineData("DSC", DocumentClassification.Leadership, false)]
+    [InlineData("AD", DocumentClassification.Leadership, true)]
+    [InlineData("Admin", DocumentClassification.Leadership, true)]
+    [InlineData("SA GIU", DocumentClassification.Sap, false)]
+    [InlineData("DSC", DocumentClassification.Sap, true)]
+    [InlineData("SA GIU", DocumentClassification.DepartmentCiu, false)]
+    [InlineData("HRT", DocumentClassification.Hrb, false)]
+    public void May_assign(string viewer, DocumentClassification level, bool expected)
+        => Assert.Equal(expected, Scope(viewer).MayAssign(level));
+
+    [Theory]
+    [InlineData(DocumentClassification.Leadership, DocumentClassification.Sap, true)]
+    [InlineData(DocumentClassification.Sap, DocumentClassification.Leadership, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.None, true)]
+    [InlineData(DocumentClassification.None, DocumentClassification.Fap, false)]
+    public void Loosening(DocumentClassification old, DocumentClassification @new, bool expected)
+        => Assert.Equal(expected, CriticalChange.LoosensSecrecy(old, @new));
+
+    [Fact]
+    public void Department_levels_map_both_ways()
+    {
+        foreach (var department in DepartmentDisplay.All)
+        {
+            var level = DocumentClassificationRules.ForDepartment(department);
+
+            Assert.Equal(department, DocumentClassificationRules.DepartmentOf(level));
+        }
+        Assert.Null(DocumentClassificationRules.DepartmentOf(DocumentClassification.Sap));
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.None, false, true)]
+    [InlineData(DocumentClassification.Fap, false, true)]
+    [InlineData(DocumentClassification.Leadership, true, false)]
+    [InlineData(DocumentClassification.Sap, true, false)]
+    [InlineData(DocumentClassification.DepartmentCiu, true, false)]
+    public void Restricted_and_channel_safe_levels(DocumentClassification level, bool restricted, bool channelSafe)
+    {
+        Assert.Equal(restricted, DocumentClassificationRules.IsRestricted(level));
+        Assert.Equal(channelSafe, DocumentClassificationRules.IsChannelSafe(level));
+    }
+
+    [Fact]
+    public void Chip_label_is_empty_only_for_an_open_record()
+    {
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, DocumentClassificationDisplay.ChipLabel(level).Length == 0);
+        }
+    }
+}

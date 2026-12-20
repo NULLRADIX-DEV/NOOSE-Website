@@ -25,7 +25,7 @@ public static class CriticalChange
     public static bool IsDowngrade(Classification old, Classification @new) => @new < old;
 
     /// <summary>Someone who could not read the record before may read it afterwards.</summary>
-    /// <remarks>Leadership is the narrowest audience, so only a move onto it never needs a reason.</remarks>
+    /// <remarks>Every move off a non-open level counts, except onto EAP.</remarks>
     public static bool LoosensSecrecy(DocumentClassification old, DocumentClassification @new)
         => old != DocumentClassification.None && @new != old && @new != DocumentClassification.Leadership;
 

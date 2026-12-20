@@ -1,0 +1,98 @@
+using System.Security.Claims;
+using NOOSE_Website.Models.Enums;
+
+namespace NOOSE_Website.Authorization;
+
+/// <summary>What a viewer may read and assign on clearance levels; the one rule behind every record read.</summary>
+/// <param name="SeesAll">Board, admin or read-only supervision: sees every level.</param>
+/// <param name="IsInternal">An in-house account with a rank, the audience of FAP.</param>
+/// <param name="HasRap">Holds the Rescue Access Program.</param>
+/// <param name="HasAap">Holds the Administrative Access Program.</param>
+/// <param name="Department">Department of the viewer, null while none is assigned.</param>
+/// <param name="MayAssignEap">May put a record on EAP.</param>
+/// <param name="MaySetSap">May put a record on SAP.</param>
+/// <param name="MeId">Agent id of the viewer.</param>
+/// <param name="MayWrite">May write at all; trailing and false by default, so a bare scope offers only Open.</param>
+public readonly record struct ClearanceScope(
+    bool SeesAll, bool IsInternal, bool HasRap, bool HasAap, Department? Department,
+    bool MayAssignEap, bool MaySetSap, string? MeId, bool MayWrite = false)
+{
+    // Open and FAP first, then the restricted levels in enum order
+    private static readonly DocumentClassification[] PickerOrder =
+    [
+        DocumentClassification.None,
+        DocumentClassification.Fap,
+        DocumentClassification.Leadership,
+        DocumentClassification.Tru,
+        DocumentClassification.Hrb,
+        DocumentClassification.Sap,
+        DocumentClassification.DepartmentDoa,
+        DocumentClassification.DepartmentGiu,
+        DocumentClassification.DepartmentCiu,
+    ];
+
+    /// <summary>Derives the scope from the signed-in agent's claims.</summary>
+    public static ClearanceScope From(ClaimsPrincipal user, DateTime utcNow)
+    {
+        var meId = user.GetAgentId();
+        if (user.IsPartner())
+        {
+            // fail closed: a partner reads Open only
+            return new ClearanceScope(false, false, false, false, null, false, false, meId);
+        }
+        return new ClearanceScope(
+            SeesAll: user.IsBoard() || user.IsAdmin() || user.IsOnlyReader(),
+            IsInternal: user.IsInternalAgent() && user.GetRank() is not null,
+            HasRap: user.IsTRU(),
+            HasAap: user.IsHRB(),
+            Department: user.GetDepartment(),
+            MayAssignEap: user.IsBoard() || user.IsAdmin(),
+            MaySetSap: user.IsLeadership() || user.IsAdmin(),
+            MeId: meId,
+            MayWrite: user.MayWrite());
+    }
+
+    /// <summary>Derives the scope from the signed-in agent's claims at the current time.</summary>
+    public static ClearanceScope From(ClaimsPrincipal user) => From(user, DateTime.UtcNow);
+
+    /// <summary>True if the viewer may read a record of this level; SAP also needs the viewer on the record's list.</summary>
+    public bool CanSee(DocumentClassification level, bool onSapList = false) => level switch
+    {
+        DocumentClassification.None => true,
+        DocumentClassification.Fap => IsInternal || SeesAll,
+        DocumentClassification.Leadership => SeesAll,
+        DocumentClassification.Tru => HasRap || SeesAll,
+        DocumentClassification.Hrb => HasAap || SeesAll,
+        DocumentClassification.Sap => onSapList || SeesAll,
+        DocumentClassification.DepartmentDoa or DocumentClassification.DepartmentGiu or DocumentClassification.DepartmentCiu
+            => SeesAll || (Department is not null && Department == DocumentClassificationRules.DepartmentOf(level)),
+        _ => false,
+    };
+
+    /// <summary>True if the viewer may put a record on this level; the write right itself is the caller's check.</summary>
+    public bool MayAssign(DocumentClassification level) => level switch
+    {
+        DocumentClassification.None or DocumentClassification.Fap => true,
+        DocumentClassification.Leadership => MayAssignEap,
+        DocumentClassification.Sap => MaySetSap,
+        _ => CanSee(level),
+    };
+
+    /// <summary>Levels the viewer may pick in an editor, Open only while they may not write.</summary>
+    public IReadOnlyList<DocumentClassification> AssignableOptions()
+    {
+        if (!MayWrite)
+        {
+            return [DocumentClassification.None];
+        }
+        var options = new List<DocumentClassification>();
+        foreach (var level in PickerOrder)
+        {
+            if (MayAssign(level))
+            {
+                options.Add(level);
+            }
+        }
+        return options;
+    }
+}

@@ -428,10 +428,15 @@ public class EnumDisplayTests_A
     // ---------------------------------------------------------------------
 
     [Theory]
-    [InlineData(DocumentClassification.None, "Keine Verschlusssache")]
-    [InlineData(DocumentClassification.Leadership, "Verschlusssache nur für Führung")]
-    [InlineData(DocumentClassification.Tru, "Verschlusssache nur für HRT")]
-    [InlineData(DocumentClassification.Hrb, "Verschlusssache nur für die Administration Division")]
+    [InlineData(DocumentClassification.None, "Offen")]
+    [InlineData(DocumentClassification.Leadership, "EAP – Executive Access Program (Board)")]
+    [InlineData(DocumentClassification.Tru, "RAP – Rescue Access Program (HRT)")]
+    [InlineData(DocumentClassification.Hrb, "AAP – Administrative Access Program (Administration)")]
+    [InlineData(DocumentClassification.Fap, "FAP – Federal Access Program (alle im FIB)")]
+    [InlineData(DocumentClassification.Sap, "SAP – Special Access Program (ausgewählte Agenten)")]
+    [InlineData(DocumentClassification.DepartmentDoa, "DOA intern")]
+    [InlineData(DocumentClassification.DepartmentGiu, "GIU intern")]
+    [InlineData(DocumentClassification.DepartmentCiu, "CIU intern")]
     public void DocumentClassification_Label_MapsEachValue(DocumentClassification classification, string expected)
     {
         Assert.Equal(expected, DocumentClassificationDisplay.Label(classification));
@@ -447,13 +452,18 @@ public class EnumDisplayTests_A
     [Fact]
     public void DocumentClassification_Label_Undefined_ReturnsNoneFallback()
     {
-        Assert.Equal("Keine Verschlusssache", DocumentClassificationDisplay.Label((DocumentClassification)Undefined));
+        Assert.Equal("Offen", DocumentClassificationDisplay.Label((DocumentClassification)Undefined));
     }
 
     [Theory]
-    [InlineData(DocumentClassification.Leadership, "Verschlusssache")]
-    [InlineData(DocumentClassification.Tru, "VS – HRT")]
-    [InlineData(DocumentClassification.Hrb, "VS – Administration")]
+    [InlineData(DocumentClassification.Leadership, "EAP")]
+    [InlineData(DocumentClassification.Tru, "RAP")]
+    [InlineData(DocumentClassification.Hrb, "AAP")]
+    [InlineData(DocumentClassification.Fap, "FAP")]
+    [InlineData(DocumentClassification.Sap, "SAP")]
+    [InlineData(DocumentClassification.DepartmentDoa, "DOA intern")]
+    [InlineData(DocumentClassification.DepartmentGiu, "GIU intern")]
+    [InlineData(DocumentClassification.DepartmentCiu, "CIU intern")]
     public void DocumentClassification_ChipLabel_MapsClassifiedValues(DocumentClassification classification, string expected)
     {
         Assert.Equal(expected, DocumentClassificationDisplay.ChipLabel(classification));

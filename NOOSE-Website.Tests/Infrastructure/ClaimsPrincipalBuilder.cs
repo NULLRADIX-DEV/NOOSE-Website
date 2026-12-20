@@ -40,6 +40,11 @@ public sealed class ClaimsPrincipalBuilder
     /// <summary>Home division claim; does not touch the TRU claim, so pair it with <see cref="AsTru"/> for an HRT member.</summary>
     public ClaimsPrincipalBuilder AsDivision(Division division)
         => Set(AgentClaimTypes.Division, ((int)division).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Department claim, written as the claims factory writes it.</summary>
+    public ClaimsPrincipalBuilder WithDepartment(Department department)
+        => Set(AgentClaimTypes.Department, ((int)department).ToString(CultureInfo.InvariantCulture));
+
     public ClaimsPrincipalBuilder AsTeamLead(bool value = true) => Flag(AgentClaimTypes.IsTeamLead, value);
     public ClaimsPrincipalBuilder AsDemo(bool value = true) => Flag(AgentClaimTypes.IsDemo, value);
 
