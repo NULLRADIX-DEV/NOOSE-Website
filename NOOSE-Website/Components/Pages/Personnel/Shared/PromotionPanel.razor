@@ -102,23 +102,69 @@
 
     private async Task RequestAsync()
     {
-        var choice = await PromotionDialog.ShowAsync(DialogService, Agent.Id, Agent.Codename, Agent.Rank ?? Rank.Trainee);
+        var choice = await PromotionDialog.ShowAsync(DialogService, Agent.Id, Agent.Codename, Agent.Rank ?? Rank.Trainee, MayDecideOwn);
         if (choice is null)
         {
             return;
         }
+        var direct = MayDecideOwn(choice.TargetRank);
+        Department? department = null;
+        if (direct)
+        {
+            var (proceed, picked) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, Agent, choice.TargetRank, _user);
+            if (!proceed)
+            {
+                return;
+            }
+            department = picked;
+        }
+        AgentPromotionRequest request;
         try
         {
-            await PersonnelFileService.PromotionRequestAsync(Agent.Id, choice.TargetRank, choice.Justification, _user);
+            request = await PersonnelFileService.PromotionRequestAsync(Agent.Id, choice.TargetRank, choice.Justification, _user);
             // the dialog closed before this write, so its draft is dropped here - by key, and only on success
             await RichTextEditor.DiscardDraftAsync(JS, _user.GetAgentId(), $"beforderung:{Agent.Id}");
-            Snackbar.Add("Beförderungsantrag eingereicht.", Severity.Success);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+            return;
         }
+        if (!direct)
+        {
+            Snackbar.Add("Beförderungsantrag eingereicht.", Severity.Success);
+            await LoadAsync();
+            return;
+        }
+        try
+        {
+            var reason = DirectReason(choice.Justification);
+            if (await DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.PromotionDecideAsync(request.Id, true, reason, confirm, _user, department)))
+            {
+                Snackbar.Add($"{Agent.Codename} ist jetzt {RankDisplay.Name(choice.TargetRank)}.", Severity.Success);
+                await Changed.InvokeAsync();
+            }
+            else
+            {
+                Snackbar.Add("Beförderungsantrag eingereicht, die Beförderung steht noch aus.", Severity.Info);
+            }
+        }
+        catch (Exception ex)
+        {
+            // request stays open
+            Snackbar.Add($"Antrag eingereicht, aber nicht genehmigt: {ex.Message}", Severity.Warning);
+        }
+        await LoadAsync();
+    }
+
+    // server checks again
+    private bool MayDecideOwn(Rank target) => _user.MayWrite() && PromotionRules.MayDecide(_standing, Agent, target);
+
+    private static string? DirectReason(string? justification)
+    {
+        var text = HtmlCleanup.PlainText(justification);
+        return text.Length <= PromotionRules.MaxDecisionNoteLength ? text.TrimToNull() : text[..PromotionRules.MaxDecisionNoteLength];
     }
 
     private async Task DecideAsync(AgentPromotionRequest a, bool approved)

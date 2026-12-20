@@ -165,6 +165,10 @@ internal static class PersonnelChapter
                 Chief) oder aus der Administration Division schlägt einen Agenten für den nächsten Dienstgrad vor
                 und begründet es. Der Antrag steht dann zur Entscheidung. Solange gegen den Agenten ein
                 Disziplinarverfahren läuft, lässt sich die Beförderung nicht genehmigen.</p>
+                <p>Darfst du den Zieldienstgrad selbst vergeben, entfällt der Umweg über die Genehmigung: Der
+                Knopf im Antrag heißt dann <em>Befördern</em>, die Begründung ist Pflicht und wird zum
+                Beförderungsgrund, und die Beförderung gilt sofort. Scheitert sie, etwa an einem laufenden
+                Disziplinarverfahren, bleibt der Antrag offen stehen.</p>
                 <p>Entscheiden darf erst ab <strong>Deputy Section Chief</strong>, und nur so weit, wie der
                 Dienstgrad reicht: Das <strong>Board</strong> entscheidet für alle Divisions. Ein <strong>Section
                 Chief</strong> oder <strong>Deputy Section Chief</strong> entscheidet nur in seiner eigenen
