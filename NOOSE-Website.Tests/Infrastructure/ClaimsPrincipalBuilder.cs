@@ -45,6 +45,13 @@ public sealed class ClaimsPrincipalBuilder
     public ClaimsPrincipalBuilder WithDepartment(Department department)
         => Set(AgentClaimTypes.Department, ((int)department).ToString(CultureInfo.InvariantCulture));
 
+    /// <summary>Adds one grant claim as the claims factory writes it; repeat the call for several grants.</summary>
+    public ClaimsPrincipalBuilder WithGrant(ClearanceProgram program, DateTime? untilUtc)
+    {
+        _claims.Add(new Claim(AgentClaimTypes.Clearance, AgentPrincipalExtensions.ClearanceClaimValue(program, untilUtc)));
+        return this;
+    }
+
     public ClaimsPrincipalBuilder AsTeamLead(bool value = true) => Flag(AgentClaimTypes.IsTeamLead, value);
     public ClaimsPrincipalBuilder AsDemo(bool value = true) => Flag(AgentClaimTypes.IsDemo, value);
 

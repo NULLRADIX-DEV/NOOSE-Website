@@ -641,7 +641,7 @@ public sealed class SavedSearchWatchTests : IDisposable
                 new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(),
                 NullLogger<RoleManager<IdentityRole>>.Instance);
             var claims = new AgentClaimsPrincipalFactory(users, roles, Options.Create(new IdentityOptions()),
-                new ConfigurationBuilder().Build());
+                new ConfigurationBuilder().Build(), ctx.Factory);
             return await new AgentPrincipalService(users, claims).BuildAsync(agentId, cancellationToken);
         }
     }

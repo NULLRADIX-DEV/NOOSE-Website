@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Announcements;
@@ -205,6 +206,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<AgentNote> AgentNotes => Set<AgentNote>();
     public DbSet<AgentEvaluation> AgentEvaluations => Set<AgentEvaluation>();
     public DbSet<AgentPromotionRequest> AgentPromotionRequests => Set<AgentPromotionRequest>();
+    public DbSet<AgentClearanceGrant> AgentClearanceGrants => Set<AgentClearanceGrant>();
     public DbSet<FirearmUse> FirearmUses => Set<FirearmUse>();
 
     // Administration Division workspace
@@ -2396,6 +2398,19 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Agent>().WithMany()
                 .HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AgentClearanceGrant>(b =>
+        {
+            b.Property(g => g.AgentId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.GrantedById).HasMaxLength(64);
+            b.Property(g => g.Reason).HasMaxLength(500);
+            // claims lookup
+            b.HasIndex(g => new { g.AgentId, g.Program });
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.AgentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AgentInvite>(b =>

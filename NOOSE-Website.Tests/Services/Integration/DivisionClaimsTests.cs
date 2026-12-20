@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Components.Account;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Tests.Infrastructure;
@@ -17,11 +18,12 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public class DivisionClaimsTests
 {
     /// <summary>The production factory over the account row, like every sign-in and every watcher run.</summary>
-    private static async Task<ClaimsPrincipal> BuildAsync(Agent agent)
+    private static async Task<ClaimsPrincipal> BuildAsync(Agent agent, params AgentClearanceGrant[] grants)
     {
         using var ctx = new SqliteTestContext();
         await using var db = ctx.NewContext();
         db.Users.Add(agent);
+        db.AgentClearanceGrants.AddRange(grants);
         await db.SaveChangesAsync();
 
         var users = new UserManager<Agent>(new UserStore<Agent>(db), Options.Create(new IdentityOptions()),
@@ -31,7 +33,7 @@ public class DivisionClaimsTests
             new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(),
             NullLogger<RoleManager<IdentityRole>>.Instance);
         var factory = new AgentClaimsPrincipalFactory(users, roles, Options.Create(new IdentityOptions()),
-            new ConfigurationBuilder().Build());
+            new ConfigurationBuilder().Build(), ctx.Factory);
         return await factory.CreateAsync(agent);
     }
 
@@ -129,6 +131,77 @@ public class DivisionClaimsTests
 
         Assert.Null(user.FindFirst(AgentClaimTypes.Division));
         Assert.False(user.IsBoard());
+    }
+
+    // ---- clearance grants ----
+
+    private static AgentClearanceGrant Grant(string agentId, ClearanceProgram program, DateTime? until, bool deleted = false)
+        => new()
+        {
+            AgentId = agentId,
+            Program = program,
+            GrantedAt = DateTime.UtcNow,
+            ValidUntil = until,
+            IsDeleted = deleted,
+        };
+
+    /// <summary>A day ahead at whole seconds, so the claim text can be compared exactly after the database round trip.</summary>
+    private static DateTime Tomorrow()
+    {
+        var at = DateTime.UtcNow.AddDays(1);
+        return new DateTime(at.Year, at.Month, at.Day, at.Hour, at.Minute, at.Second, DateTimeKind.Utc);
+    }
+
+    [Fact]
+    public async Task ActiveGrants_BecomeOneClaimEach()
+    {
+        var until = Tomorrow();
+
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false),
+            Grant("a", ClearanceProgram.Aap, null), Grant("a", ClearanceProgram.Rap, until));
+
+        string[] expected = ["1|", AgentPrincipalExtensions.ClearanceClaimValue(ClearanceProgram.Rap, until)];
+        Assert.Equal(expected,
+            user.FindAll(AgentClaimTypes.Clearance).Select(c => c.Value).Order(StringComparer.Ordinal).ToArray());
+        Assert.True(user.HoldsProgram(ClearanceProgram.Aap, DateTime.UtcNow));
+        Assert.True(user.HoldsProgram(ClearanceProgram.Rap, DateTime.UtcNow));
+        Assert.True(ClearanceScope.From(user).CanSee(DocumentClassification.Tru));
+    }
+
+    [Fact]
+    public async Task EndedGrant_CarriesNoClaim()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false),
+            Grant("a", ClearanceProgram.Rap, DateTime.UtcNow.AddMinutes(-1)));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Clearance));
+        Assert.False(ClearanceScope.From(user).CanSee(DocumentClassification.Tru));
+    }
+
+    [Fact]
+    public async Task RevokedGrant_CarriesNoClaim()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false),
+            Grant("a", ClearanceProgram.Aap, null, deleted: true));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Clearance));
+    }
+
+    [Fact]
+    public async Task GrantOfAnotherAgent_IsNotCarried()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false),
+            Grant("b", ClearanceProgram.Rap, null));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Clearance));
+    }
+
+    [Fact]
+    public async Task NoGrant_CarriesNoClaim()
+    {
+        var user = await BuildAsync(Row(Rank.SpecialAgent, Division.Id, isTru: false));
+
+        Assert.Null(user.FindFirst(AgentClaimTypes.Clearance));
     }
 
     // ---- departments ----

@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Services;
 
@@ -12,7 +14,8 @@ public class AgentClaimsPrincipalFactory(
     UserManager<Agent> userManager,
     RoleManager<IdentityRole> roleManager,
     IOptions<IdentityOptions> optionsAccessor,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    IDbContextFactory<AppDbContext> dbFactory)
     : UserClaimsPrincipalFactory<Agent, IdentityRole>(userManager, roleManager, optionsAccessor)
 {
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(Agent user)
@@ -55,6 +58,19 @@ public class AgentClaimsPrincipalFactory(
         {
             identity.AddClaim(new Claim(AgentClaimTypes.PartnerUnit, partnerUnit));
             identity.AddClaim(new Claim(AgentClaimTypes.IsPartnerUnitLead, user.IsPartnerUnitLead ? "true" : "false"));
+        }
+
+        // expiry rides along
+        var now = DateTime.UtcNow;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var grants = await db.AgentClearanceGrants.AsNoTracking()
+            .Where(g => g.AgentId == user.Id && (g.ValidUntil == null || g.ValidUntil > now))
+            .Select(g => new { g.Program, g.ValidUntil })
+            .ToListAsync();
+        foreach (var grant in grants)
+        {
+            identity.AddClaim(new Claim(AgentClaimTypes.Clearance,
+                AgentPrincipalExtensions.ClearanceClaimValue(grant.Program, grant.ValidUntil)));
         }
 
         return identity;

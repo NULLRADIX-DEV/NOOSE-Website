@@ -36,6 +36,8 @@ public class AgentHandoverCoverageTests
         ["Absence.AcknowledgedById"] = History,
         ["AgentAbduction.VictimAgentId"] = History,
         ["AgentBadge.AgentId"] = Own,
+        ["AgentClearanceGrant.AgentId"] = Own,
+        ["AgentClearanceGrant.GrantedById"] = History,
         ["AgentInvite.UsedByUserId"] = History,
         ["AgentModuleCompletion.AgentId"] = Own,
         ["AgentProbation.AgentId"] = Own,

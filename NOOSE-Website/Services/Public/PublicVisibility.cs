@@ -253,6 +253,7 @@ public static class PublicVisibility
             ["DivisionTransfer"] = Personnel,
             ["ServiceReference"] = Personnel,
             ["AgentRelationship"] = Personnel,
+            ["AgentClearanceGrant"] = Personnel,
             ["DecorationProposal"] = Personnel,
             ["ParliamentaryInquiry"] = "Anfrage des Parlaments an die Behörde; der Austausch läuft intern, nicht öffentlich.",
             ["FirearmUse"] = "Meldung eines Schusswaffengebrauchs mit Agent, Zeitpunkt und Begründung; Dienstinterna, "

@@ -43,8 +43,8 @@ public readonly record struct ClearanceScope(
         return new ClearanceScope(
             SeesAll: user.IsBoard() || user.IsAdmin() || user.IsOnlyReader(),
             IsInternal: user.IsInternalAgent() && user.GetRank() is not null,
-            HasRap: user.IsTRU(),
-            HasAap: user.IsHRB(),
+            HasRap: user.IsTRU() || user.HoldsProgram(ClearanceProgram.Rap, utcNow),
+            HasAap: user.IsHRB() || user.HoldsProgram(ClearanceProgram.Aap, utcNow),
             Department: user.GetDepartment(),
             MayAssignEap: user.IsBoard() || user.IsAdmin(),
             MaySetSap: user.IsLeadership() || user.IsAdmin(),
@@ -71,13 +71,22 @@ public readonly record struct ClearanceScope(
     };
 
     /// <summary>True if the viewer may put a record on this level; the write right itself is the caller's check.</summary>
-    public bool MayAssign(DocumentClassification level) => level switch
+    /// <remarks>An account that is neither internal nor sees all gets only Open; a rank-less admin keeps the full set.</remarks>
+    public bool MayAssign(DocumentClassification level)
     {
-        DocumentClassification.None or DocumentClassification.Fap => true,
-        DocumentClassification.Leadership => MayAssignEap,
-        DocumentClassification.Sap => MaySetSap,
-        _ => CanSee(level),
-    };
+        // fail closed
+        if (!IsInternal && !SeesAll)
+        {
+            return level == DocumentClassification.None;
+        }
+        return level switch
+        {
+            DocumentClassification.None or DocumentClassification.Fap => true,
+            DocumentClassification.Leadership => MayAssignEap,
+            DocumentClassification.Sap => MaySetSap,
+            _ => CanSee(level),
+        };
+    }
 
     /// <summary>Levels the viewer may pick in an editor, Open only while they may not write.</summary>
     public IReadOnlyList<DocumentClassification> AssignableOptions()

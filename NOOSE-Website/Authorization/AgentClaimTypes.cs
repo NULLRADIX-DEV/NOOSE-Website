@@ -20,4 +20,5 @@ public static class AgentClaimTypes
     public const string PartnerRank = "noose:partnerrang";
     public const string PartnerUnit = "noose:partnereinheit";
     public const string IsPartnerUnitLead = "noose:einheitsleitung";
+    public const string Clearance = "noose:freigabe";
 }

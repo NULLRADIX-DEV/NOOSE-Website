@@ -103,6 +103,8 @@ public class ClearanceScopeTests
     [InlineData("SC", "None,Fap,Sap")]
     [InlineData("Supervision", "None")]
     [InlineData("Partner", "None")]
+    [InlineData("Inactive", "None")]
+    [InlineData("Rankless", "None")]
     public void Assignable_options(string viewer, string expected)
         => Assert.Equal(expected, string.Join(",", Scope(viewer).AssignableOptions()));
 
@@ -127,6 +129,40 @@ public class ClearanceScopeTests
     public void Default_scope_offers_only_open()
         => Assert.Equal("None", string.Join(",", default(ClearanceScope).AssignableOptions()));
 
+    [Fact]
+    public void An_inactive_leadership_account_may_assign_only_open()
+    {
+        var scope = ClearanceScope.From(Member(Rank.DeputySectionChief).WithStatus(AgentStatus.Blocked));
+
+        Assert.Equal("None", string.Join(",", scope.AssignableOptions()));
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, scope.MayAssign(level));
+        }
+    }
+
+    [Fact]
+    public void A_default_scope_may_assign_only_open()
+    {
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, default(ClearanceScope).MayAssign(level));
+        }
+    }
+
+    /// <summary>A rank-less admin sees every level already, so it keeps the full set instead of falling to Open.</summary>
+    [Fact]
+    public void An_admin_without_a_rank_keeps_every_level()
+    {
+        var scope = ClearanceScope.From(ClaimsPrincipalBuilder.Agent().AsAdmin());
+
+        Assert.False(scope.IsInternal);
+        Assert.True(scope.SeesAll);
+        Assert.Equal(
+            string.Join(",", Enum.GetValues<DocumentClassification>().OrderBy(level => level)),
+            string.Join(",", scope.AssignableOptions().OrderBy(level => level)));
+    }
+
     [Theory]
     [InlineData("DSC", DocumentClassification.Leadership, false)]
     [InlineData("AD", DocumentClassification.Leadership, true)]
@@ -137,6 +173,10 @@ public class ClearanceScopeTests
     [InlineData("HRT", DocumentClassification.Hrb, false)]
     [InlineData("Inactive", DocumentClassification.Tru, false)]
     [InlineData("Rankless", DocumentClassification.DepartmentGiu, false)]
+    [InlineData("Inactive", DocumentClassification.Fap, false)]
+    [InlineData("Rankless", DocumentClassification.Fap, false)]
+    [InlineData("Inactive", DocumentClassification.None, true)]
+    [InlineData("Rankless", DocumentClassification.None, true)]
     public void May_assign(string viewer, DocumentClassification level, bool expected)
         => Assert.Equal(expected, Scope(viewer).MayAssign(level));
 

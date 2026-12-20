@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
@@ -52,6 +53,56 @@ public static class AgentPrincipalExtensions
 
     public static bool IsHRB(this ClaimsPrincipal user)
         => string.Equals(user.FindFirstValue(AgentClaimTypes.IsHRB), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Value of one clearance grant claim: program number, a pipe, then the end in round-trip form or nothing.</summary>
+    public static string ClearanceClaimValue(ClearanceProgram program, DateTime? validUntil)
+    {
+        var end = validUntil is { } until
+            ? DateTime.SpecifyKind(until, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture)
+            : string.Empty;
+        return $"{(int)program}|{end}";
+    }
+
+    /// <summary>Holds a single-agent grant of this program that has not ended at the given time; malformed claims count for nothing.</summary>
+    public static bool HoldsProgram(this ClaimsPrincipal user, ClearanceProgram program, DateTime utcNow)
+    {
+        foreach (var claim in user.FindAll(AgentClaimTypes.Clearance))
+        {
+            if (TryParseClearance(claim.Value, out var granted, out var validUntil)
+                && granted == program
+                && (validUntil is null || validUntil > utcNow))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool TryParseClearance(string value, out ClearanceProgram program, out DateTime? validUntil)
+    {
+        program = default;
+        validUntil = null;
+        var parts = value.Split('|');
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            || !Enum.IsDefined(typeof(ClearanceProgram), number))
+        {
+            return false;
+        }
+        program = (ClearanceProgram)number;
+        if (parts[1].Length == 0)
+        {
+            return true;
+        }
+        // a stamp without zone reads as UTC
+        if (!DateTime.TryParse(parts[1], CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var until))
+        {
+            return false;
+        }
+        validUntil = until;
+        return true;
+    }
 
     /// <summary>Home division from claim, or null outside the divisions. The Board is no value here, see <see cref="IsBoard"/>.</summary>
     public static Division? GetDivision(this ClaimsPrincipal user)

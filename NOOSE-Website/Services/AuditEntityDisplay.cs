@@ -51,6 +51,7 @@ public static class AuditEntityDisplay
         "DivisionTransfer" => "Versetzung",
         "ServiceReference" => "Dienstzeugnis",
         "AgentRelationship" => "Personalbeziehung",
+        "AgentClearanceGrant" => "Agent: Sicherheitsfreigabe",
         "DecorationProposal" => "Ehrungsvorschlag",
         "ParliamentaryInquiry" => "Parlamentarische Anfrage",
         "Decoration" => "Ehrenzeichen",
