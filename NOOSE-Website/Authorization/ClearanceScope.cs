@@ -17,7 +17,7 @@ public readonly record struct ClearanceScope(
     bool SeesAll, bool IsInternal, bool HasRap, bool HasAap, Department? Department,
     bool MayAssignEap, bool MaySetSap, string? MeId, bool MayWrite = false)
 {
-    // Open and FAP first, then the restricted levels in enum order
+    // open levels first
     private static readonly DocumentClassification[] PickerOrder =
     [
         DocumentClassification.None,
@@ -37,7 +37,7 @@ public readonly record struct ClearanceScope(
         var meId = user.GetAgentId();
         if (user.IsPartner())
         {
-            // fail closed: a partner reads Open only
+            // fail closed
             return new ClearanceScope(false, false, false, false, null, false, false, meId);
         }
         return new ClearanceScope(
@@ -55,17 +55,18 @@ public readonly record struct ClearanceScope(
     /// <summary>Derives the scope from the signed-in agent's claims at the current time.</summary>
     public static ClearanceScope From(ClaimsPrincipal user) => From(user, DateTime.UtcNow);
 
-    /// <summary>True if the viewer may read a record of this level; SAP also needs the viewer on the record's list.</summary>
+    /// <summary>True if the viewer may read this level; SAP also needs the viewer on the record's list.</summary>
+    /// <remarks>Only SeesAll reaches past IsInternal, so no restricted level is wider than FAP.</remarks>
     public bool CanSee(DocumentClassification level, bool onSapList = false) => level switch
     {
         DocumentClassification.None => true,
         DocumentClassification.Fap => IsInternal || SeesAll,
         DocumentClassification.Leadership => SeesAll,
-        DocumentClassification.Tru => HasRap || SeesAll,
-        DocumentClassification.Hrb => HasAap || SeesAll,
-        DocumentClassification.Sap => onSapList || SeesAll,
+        DocumentClassification.Tru => SeesAll || (IsInternal && HasRap),
+        DocumentClassification.Hrb => SeesAll || (IsInternal && HasAap),
+        DocumentClassification.Sap => SeesAll || (IsInternal && onSapList),
         DocumentClassification.DepartmentDoa or DocumentClassification.DepartmentGiu or DocumentClassification.DepartmentCiu
-            => SeesAll || (Department is not null && Department == DocumentClassificationRules.DepartmentOf(level)),
+            => SeesAll || (IsInternal && Department is not null && Department == DocumentClassificationRules.DepartmentOf(level)),
         _ => false,
     };
 

@@ -7,12 +7,12 @@ namespace NOOSE_Website.Tests.Authorization;
 
 public class ClearanceScopeTests
 {
-    private static readonly string[] Everyone =
-        ["Trainee", "SA GIU", "HRT", "Administration", "DSC", "SC", "AD", "Admin", "Supervision", "Partner"];
+    private static readonly string[] Internal =
+        ["Trainee", "SA GIU", "HRT", "Administration", "DSC", "SC", "AD", "Admin", "Supervision"];
+
+    private static readonly string[] Everyone = [.. Internal, "Partner", "Inactive", "Rankless"];
 
     private static readonly string[] SeesAll = ["AD", "Admin", "Supervision"];
-
-    private static readonly string[] Internal = Everyone.Where(name => name != "Partner").ToArray();
 
     private static ClaimsPrincipalBuilder Member(Rank rank) => ClaimsPrincipalBuilder.Agent().WithRank(rank);
 
@@ -28,6 +28,9 @@ public class ClearanceScopeTests
         "Admin" => Member(Rank.SpecialAgent).AsAdmin(),
         "Supervision" => Member(Rank.SpecialAgent).AsTeamLead(),
         "Partner" => ClaimsPrincipalBuilder.Agent().AsPartner(PartnerAgency.LSPD, PartnerRank.Member),
+        "Inactive" => Member(Rank.SpecialAgent).WithStatus(AgentStatus.Blocked)
+            .AsTru().AsHrb().WithDepartment(Department.Giu),
+        "Rankless" => ClaimsPrincipalBuilder.Agent().AsTru().AsHrb().WithDepartment(Department.Giu),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown viewer."),
     };
 
@@ -52,8 +55,7 @@ public class ClearanceScopeTests
         AddRows(data, DocumentClassification.Tru, false, [.. SeesAll, "HRT"]);
         AddRows(data, DocumentClassification.Hrb, false, [.. SeesAll, "Administration"]);
         AddRows(data, DocumentClassification.Sap, false, SeesAll);
-        // a partner is never on a SAP list
-        AddRows(data, DocumentClassification.Sap, true, Internal, Internal);
+        AddRows(data, DocumentClassification.Sap, true, Internal);
         AddRows(data, DocumentClassification.DepartmentDoa, false, SeesAll);
         AddRows(data, DocumentClassification.DepartmentGiu, false, [.. SeesAll, "SA GIU"]);
         AddRows(data, DocumentClassification.DepartmentCiu, false, SeesAll);
@@ -66,6 +68,7 @@ public class ClearanceScopeTests
         foreach (var level in Enum.GetValues<DocumentClassification>())
         {
             Assert.Equal(level == DocumentClassification.None, default(ClearanceScope).CanSee(level));
+            Assert.Equal(level == DocumentClassification.None, default(ClearanceScope).CanSee(level, onSapList: true));
         }
     }
 
@@ -87,6 +90,7 @@ public class ClearanceScopeTests
         foreach (var level in Enum.GetValues<DocumentClassification>())
         {
             Assert.Equal(level == DocumentClassification.None, scope.CanSee(level));
+            Assert.Equal(level == DocumentClassification.None, scope.CanSee(level, onSapList: true));
         }
     }
 
@@ -131,6 +135,8 @@ public class ClearanceScopeTests
     [InlineData("DSC", DocumentClassification.Sap, true)]
     [InlineData("SA GIU", DocumentClassification.DepartmentCiu, false)]
     [InlineData("HRT", DocumentClassification.Hrb, false)]
+    [InlineData("Inactive", DocumentClassification.Tru, false)]
+    [InlineData("Rankless", DocumentClassification.DepartmentGiu, false)]
     public void May_assign(string viewer, DocumentClassification level, bool expected)
         => Assert.Equal(expected, Scope(viewer).MayAssign(level));
 
@@ -156,9 +162,13 @@ public class ClearanceScopeTests
 
     [Theory]
     [InlineData(DocumentClassification.None, false, true)]
-    [InlineData(DocumentClassification.Fap, false, true)]
     [InlineData(DocumentClassification.Leadership, true, false)]
+    [InlineData(DocumentClassification.Tru, true, false)]
+    [InlineData(DocumentClassification.Hrb, true, false)]
+    [InlineData(DocumentClassification.Fap, false, true)]
     [InlineData(DocumentClassification.Sap, true, false)]
+    [InlineData(DocumentClassification.DepartmentDoa, true, false)]
+    [InlineData(DocumentClassification.DepartmentGiu, true, false)]
     [InlineData(DocumentClassification.DepartmentCiu, true, false)]
     public void Restricted_and_channel_safe_levels(DocumentClassification level, bool restricted, bool channelSafe)
     {
