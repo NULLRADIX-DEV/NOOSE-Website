@@ -6,6 +6,7 @@
 @inject IAgentManagementService AgentService
 @inject IInactivityRadarService RadarService
 @inject NavigationManager Nav
+@inject INavPreferencesService NavPrefs
 
 <PageTitle>Personal · FIB</PageTitle>
 
@@ -85,95 +86,124 @@ else
                     }
                 </MudSelect>
             }
-            <MobileColumnPicker ListKey="personal" Columns="_phoneColumnSet" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
+            @if (_tab == TabInternal)
+            {
+                @if (!_asList)
+                {
+                    <MudToggleGroup T="PersonnelBoardGrouping" Value="_grouping" ValueChanged="@(v => ViewChangedAsync(_asList, v))"
+                                    Color="Color.Primary" Size="Size.Small" Outlined="true" CheckMark="false" Class="flex-shrink-0 noose-umschalter" aria-label="Gruppieren nach">
+                        @foreach (var (grouping, label) in PersonnelBoard.Groupings)
+                        {
+                            <MudToggleItem Value="grouping" Text="@label" />
+                        }
+                    </MudToggleGroup>
+                }
+                <MudToggleGroup T="bool" Value="_asList" ValueChanged="@(v => ViewChangedAsync(v, _grouping))"
+                                Color="Color.Primary" Size="Size.Small" Outlined="true" CheckMark="false" Class="flex-shrink-0 noose-umschalter" aria-label="Ansicht">
+                    <MudToggleItem Value="false" Text="Board" />
+                    <MudToggleItem Value="true" Text="Liste" />
+                </MudToggleGroup>
+            }
+            @if (!ShowsBoard)
+            {
+                <MobileColumnPicker ListKey="personal" Columns="_phoneColumnSet" Defaults="PhoneDefaults"
+                                    VisibleChanged="@(v => _phoneColumns = v)" />
+            }
         </MudStack>
 
-        @* Breakpoint.None: on phones the list stays a table with fewer columns instead of stacked cards *@
-        <MudTable Items="_filtered" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
-                  OnRowClick="@((TableRowClickEventArgs<Agent> e) => Open(e.Item))" T="Agent">
-            <HeaderContent>
-                <MudTh Class="@Col("codename")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>
-                <MudTh Class="@Col("dienstnummer")"><MudTableSortLabel T="Agent" SortBy="@(x => x.BadgeNumber)">Dienstnummer</MudTableSortLabel></MudTh>
-                @if (_realNames.Regular)
-                {
-                    <MudTh Class="@Col("klarname")"><MudTableSortLabel T="Agent" SortBy="@(x => _realNames.Of(x))">Klarname</MudTableSortLabel></MudTh>
-                }
-                @if (_tab == TabTerminated)
-                {
-                    <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)">Letzter Dienstgrad</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("gekuendigtam")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedAt)" InitialDirection="SortDirection.Descending">Gekündigt am</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("gekuendigtvon")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedByName)">Gekündigt von</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("grund")">Grund</MudTh>
-                }
-                else if (_tab == TabPartner)
-                {
-                    <MudTh Class="@Col("behoerde")"><MudTableSortLabel T="Agent" SortBy="@(x => x.PartnerAgency)">Behörde</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("partnerrang")"><MudTableSortLabel T="Agent" SortBy="@(x => PartnerUnitDisplay.OfAccount(x.PartnerAgency, x.PartnerUnitId))">Einheit</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
-                }
-                else
-                {
-                    <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)" InitialDirection="SortDirection.Descending">Dienstgrad</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => UnitLabel(x))">Abteilung</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
-                }
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Codename" Class="@Col("codename")">
-                    <MudLink Href="@($"/personal/{context.Id}")" @onclick:stopPropagation="true">
-                        @(string.IsNullOrWhiteSpace(context.Codename) ? "Unbenannter Agent" : context.Codename)
-                    </MudLink>
-                </MudTd>
-                <MudTd DataLabel="Dienstnummer" Class="@Col("dienstnummer")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.BadgeNumber ?? "—")</MudText></MudTd>
-                @if (_realNames.Regular)
-                {
-                    <MudTd DataLabel="Klarname" Class="@Col("klarname")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(_realNames.Of(context) ?? "—")</MudText></MudTd>
-                }
-                @if (_tab == TabTerminated)
-                {
-                    <MudTd DataLabel="Letzter Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
-                    <MudTd DataLabel="Gekündigt am" Class="@Col("gekuendigtam")">@(context.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")</MudTd>
-                    <MudTd DataLabel="Gekündigt von" Class="@Col("gekuendigtvon")">@(context.TerminatedByName ?? "—")</MudTd>
-                    <MudTd DataLabel="Grund" Class="@Col("grund")">
-                        <MudTooltip Text="@context.TerminationReason">
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Shorten(context.TerminationReason)</MudText>
-                        </MudTooltip>
+        @if (ShowsBoard)
+        {
+            <PersonnelBoardPanel Agents="Internal" Shown="@_filtered.ToList()" Grouping="_grouping" RealNames="_realNames"
+                                 User="_user" Changed="ReloadAsync" />
+        }
+        else
+        {
+            @* Breakpoint.None: on phones the list stays a table with fewer columns instead of stacked cards *@
+            <MudTable Items="_filtered" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true"
+                      OnRowClick="@((TableRowClickEventArgs<Agent> e) => Open(e.Item))" T="Agent">
+                <HeaderContent>
+                    <MudTh Class="@Col("codename")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>
+                    <MudTh Class="@Col("dienstnummer")"><MudTableSortLabel T="Agent" SortBy="@(x => x.BadgeNumber)">Dienstnummer</MudTableSortLabel></MudTh>
+                    @if (_realNames.Regular)
+                    {
+                        <MudTh Class="@Col("klarname")"><MudTableSortLabel T="Agent" SortBy="@(x => _realNames.Of(x))">Klarname</MudTableSortLabel></MudTh>
+                    }
+                    @if (_tab == TabTerminated)
+                    {
+                        <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)">Letzter Dienstgrad</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("gekuendigtam")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedAt)" InitialDirection="SortDirection.Descending">Gekündigt am</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("gekuendigtvon")"><MudTableSortLabel T="Agent" SortBy="@(x => x.TerminatedByName)">Gekündigt von</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("grund")">Grund</MudTh>
+                    }
+                    else if (_tab == TabPartner)
+                    {
+                        <MudTh Class="@Col("behoerde")"><MudTableSortLabel T="Agent" SortBy="@(x => x.PartnerAgency)">Behörde</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("partnerrang")"><MudTableSortLabel T="Agent" SortBy="@(x => PartnerUnitDisplay.OfAccount(x.PartnerAgency, x.PartnerUnitId))">Einheit</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
+                    }
+                    else
+                    {
+                        <MudTh Class="@Col("dienstgrad")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Rank)" InitialDirection="SortDirection.Descending">Dienstgrad</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("status")"><MudTableSortLabel T="Agent" SortBy="@(x => AgentStatusDisplay.Name(x.Status))">Status</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => UnitLabel(x))">Abteilung</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
+                        <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
+                    }
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Codename" Class="@Col("codename")">
+                        <MudLink Href="@($"/personal/{context.Id}")" @onclick:stopPropagation="true">
+                            @(string.IsNullOrWhiteSpace(context.Codename) ? "Unbenannter Agent" : context.Codename)
+                        </MudLink>
                     </MudTd>
-                }
-                else if (_tab == TabPartner)
-                {
-                    <MudTd DataLabel="Behörde" Class="@Col("behoerde")">@PartnerAgencyDisplay.Name(context.PartnerAgency)</MudTd>
-                    <MudTd DataLabel="Einheit" Class="@Col("partnerrang")">@PartnerUnitDisplay.OfAccount(context.PartnerAgency, context.PartnerUnitId)@(context.IsPartnerUnitLead ? " · Leitung" : "")</MudTd>
-                    <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
-                }
-                else
-                {
-                    <MudTd DataLabel="Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
-                    <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
-                    <MudTd DataLabel="Abteilung" Class="@Col("abteilung")">@UnitLabel(context)</MudTd>
-                    <MudTd DataLabel="Department" Class="@Col("department")">
-                        @if (context.Department is { } department)
-                        {
-                            @DepartmentDisplay.Short(department)
-                        }
-                        else if (DepartmentRules.IsPending(context))
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
-                        }
-                    </MudTd>
-                    <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel" Class="@Col("hrb")">@(context.IsHRB ? "Ja" : "")</MudTd>
-                }
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Keine Agenten gefunden.</MudText>
-            </NoRecordsContent>
-            <PagerContent>
-                <TablePager />
-            </PagerContent>
-        </MudTable>
+                    <MudTd DataLabel="Dienstnummer" Class="@Col("dienstnummer")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.BadgeNumber ?? "—")</MudText></MudTd>
+                    @if (_realNames.Regular)
+                    {
+                        <MudTd DataLabel="Klarname" Class="@Col("klarname")"><MudText Typo="Typo.body2" Class="mud-text-secondary">@(_realNames.Of(context) ?? "—")</MudText></MudTd>
+                    }
+                    @if (_tab == TabTerminated)
+                    {
+                        <MudTd DataLabel="Letzter Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
+                        <MudTd DataLabel="Gekündigt am" Class="@Col("gekuendigtam")">@(context.TerminatedAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")</MudTd>
+                        <MudTd DataLabel="Gekündigt von" Class="@Col("gekuendigtvon")">@(context.TerminatedByName ?? "—")</MudTd>
+                        <MudTd DataLabel="Grund" Class="@Col("grund")">
+                            <MudTooltip Text="@context.TerminationReason">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Shorten(context.TerminationReason)</MudText>
+                            </MudTooltip>
+                        </MudTd>
+                    }
+                    else if (_tab == TabPartner)
+                    {
+                        <MudTd DataLabel="Behörde" Class="@Col("behoerde")">@PartnerAgencyDisplay.Name(context.PartnerAgency)</MudTd>
+                        <MudTd DataLabel="Einheit" Class="@Col("partnerrang")">@PartnerUnitDisplay.OfAccount(context.PartnerAgency, context.PartnerUnitId)@(context.IsPartnerUnitLead ? " · Leitung" : "")</MudTd>
+                        <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
+                    }
+                    else
+                    {
+                        <MudTd DataLabel="Dienstgrad" Class="@Col("dienstgrad")">@DivisionRules.RankName(context)</MudTd>
+                        <MudTd DataLabel="Status" Class="@Col("status")">@AgentStatusDisplay.Name(context.Status)</MudTd>
+                        <MudTd DataLabel="Abteilung" Class="@Col("abteilung")">@UnitLabel(context)</MudTd>
+                        <MudTd DataLabel="Department" Class="@Col("department")">
+                            @if (context.Department is { } department)
+                            {
+                                @DepartmentDisplay.Short(department)
+                            }
+                            else if (DepartmentRules.IsPending(context))
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@DepartmentRules.PendingLabel</MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="@AdministrationMembershipRules.ColumnLabel" Class="@Col("hrb")">@(context.IsHRB ? "Ja" : "")</MudTd>
+                    }
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Keine Agenten gefunden.</MudText>
+                </NoRecordsContent>
+                <PagerContent>
+                    <TablePager />
+                </PagerContent>
+            </MudTable>
+        }
     }
 }
 </RecordSection>
@@ -191,6 +221,7 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     // positions of the MudTabPanels; the last two are leadership-only
+    private const int TabInternal = 0;
     private const int TabPartner = 1;
     // the inactivity radar is leadership only, the Administration sees terminations without it
     private int TabInactive => _isLeadership ? 2 : -1;
@@ -208,6 +239,12 @@ else
     private InactivityRadar? _radar;
     private ClaimsPrincipal _user = default!;
     private bool _filtersOpen;
+    private bool _asList;
+    private PersonnelBoardGrouping _grouping;
+
+    private bool ShowsBoard => _tab == TabInternal && !_asList;
+
+    private List<Agent> Internal => _agents.Where(a => a.PartnerAgency == null && a.Status != AgentStatus.Terminated).ToList();
 
     /// <summary>Every column the three agent tabs can show, in table order; the real name only for who may see it.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
@@ -275,8 +312,45 @@ else
         _realNames = RealNameScope.For(_user);
         _isLeadership = _user.IsLeadership();
         _phoneColumnSet = _realNames.Regular ? PhoneColumns : PhoneColumns.Where(c => c.Key != "klarname").ToList();
+        await LoadViewAsync();
         await LoadAsync();
         _load = false;
+    }
+
+    private async Task LoadViewAsync()
+    {
+        if (_user.GetAgentId() is not { Length: > 0 } id)
+        {
+            return;
+        }
+        try
+        {
+            var prefs = await NavPrefs.GetAsync(id);
+            _asList = prefs.PersonnelView == NavPreferences.PersonnelListView;
+            _grouping = PersonnelBoard.ParseGrouping(prefs.PersonnelGrouping);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    private async Task ViewChangedAsync(bool asList, PersonnelBoardGrouping grouping)
+    {
+        _asList = asList;
+        _grouping = grouping;
+        if (_user.GetAgentId() is not { Length: > 0 } id)
+        {
+            return;
+        }
+        try
+        {
+            await NavPrefs.SetPersonnelViewAsync(id, asList, grouping);
+        }
+        catch
+        {
+            /* best effort */
+        }
     }
 
     private async Task LoadAsync()

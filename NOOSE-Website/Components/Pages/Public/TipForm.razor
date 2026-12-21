@@ -27,9 +27,6 @@
 <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
     <MudStack Spacing="4">
         <MudStack Spacing="2">
-            <MudText Typo="Typo.overline" Color="Color.Primary">
-                @(_capture ? "Ergreifungsmeldung" : "Bürgerhinweis")
-            </MudText>
             <MudText Typo="Typo.h4">@(_capture ? "Person gestellt melden" : "Beobachtung melden")</MudText>
             <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:680px;">
                 @if (_capture)

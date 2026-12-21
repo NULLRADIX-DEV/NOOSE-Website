@@ -88,6 +88,11 @@ public static class NooseTheme
             Tertiary = DefaultTertiary,
             Info = "#7F6F52",
         },
+        Typography = new Typography
+        {
+            Button = new ButtonTypography { TextTransform = "none", LetterSpacing = "normal" },
+            Overline = new OverlineTypography { TextTransform = "none", LetterSpacing = "normal", FontSize = ".8125rem", LineHeight = "1.75" },
+        },
         LayoutProperties = new LayoutProperties
         {
             DefaultBorderRadius = "8px",

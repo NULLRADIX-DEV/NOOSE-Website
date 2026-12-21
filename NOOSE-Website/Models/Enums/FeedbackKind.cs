@@ -32,7 +32,7 @@ public static class FeedbackKindDisplay
         FeedbackKind.Improvement => Icons.Material.Filled.Lightbulb,
         FeedbackKind.Bug => Icons.Material.Filled.BugReport,
         FeedbackKind.Complaint => Icons.Material.Filled.SentimentDissatisfied,
-        FeedbackKind.FeatureRequest => Icons.Material.Filled.AutoAwesome,
+        FeedbackKind.FeatureRequest => Icons.Material.Filled.Lightbulb,
         _ => Icons.Material.Filled.HelpOutline,
     };
 

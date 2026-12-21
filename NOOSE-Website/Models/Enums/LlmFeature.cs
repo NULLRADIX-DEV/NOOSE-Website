@@ -46,7 +46,7 @@ public static class LlmFeatureDisplay
 
     public static string Icon(LlmFeature feature) => feature switch
     {
-        LlmFeature.Brief => Icons.Material.Filled.AutoAwesome,
+        LlmFeature.Brief => Icons.Material.Filled.SmartToy,
         LlmFeature.Chat => Icons.Material.Filled.Forum,
         LlmFeature.Proofread => Icons.Material.Filled.Spellcheck,
         LlmFeature.Compose => Icons.Material.Filled.EditNote,
