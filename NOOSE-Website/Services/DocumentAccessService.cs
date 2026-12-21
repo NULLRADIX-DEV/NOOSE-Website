@@ -82,6 +82,7 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Dokument nicht gefunden.");
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
         var target = await db.Users.AsNoTracking()
             .Where(a => a.Id == agentId)
@@ -120,6 +121,7 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Dokument nicht gefunden.");
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
         var row = await db.DocumentAccessExclusions
             .FirstOrDefaultAsync(x => x.DocumentId == documentId && x.AgentId == agentId, cancellationToken);

@@ -8,7 +8,7 @@ using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
-public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocumentService
+public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGrantService sapGrants) : IDocumentService
 {
     public async Task<List<DocumentListItem>> GetListAsync(DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null)
     {
@@ -85,12 +85,13 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
             Title = title,
             Category = input.Category.TrimToNull(),
             ContentHtml = HtmlCleanup.Clean(input.ContentHtml),
-            Classification = input.Classification,
+            SecrecyLevel = input.Classification,
             OwnerTaskforceId = input.OwnerTaskforceId.TrimToNull(),
         };
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         db.Documents.Add(document);
+        await sapGrants.SetInSaveAsync(db, nameof(Document), document.Id, document.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return document;
     }
@@ -113,12 +114,8 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
             throw new UnauthorizedAccessException("Partner dürfen nur selbst erstellte Dokumente bearbeiten.");
         }
 
-        if (!await RecordVisibility.CanSeeLoadedAsync(db, nameof(Document), document.Id, document.SecrecyLevel,
-                ClearanceScope.From(actor), cancellationToken))
-        {
-            throw new UnauthorizedAccessException("Dieses Dokument ist eine Verschlusssache und dir nicht zugänglich.");
-        }
-        Permission.RequireMayAssignClassification(actor, input.Classification);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), document.Id, document.SecrecyLevel, cancellationToken);
+        Permission.RequireMayAssignClassification(actor, document.SecrecyLevel, input.Classification);
 
         document.Title = title;
         document.Category = input.Category.TrimToNull();
@@ -128,7 +125,8 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
         {
             document.ContentHtml = HtmlCleanup.Clean(input.ContentHtml);
         }
-        document.Classification = input.Classification;
+        document.SecrecyLevel = input.Classification;
+        await sapGrants.SetInSaveAsync(db, nameof(Document), id, input.Classification, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -138,6 +136,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), id, cancellationToken);
         // bypass audit interceptor
         var affected = await db.Documents
             .Where(d => d.Id == id)
@@ -167,6 +166,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory) : IDocum
         {
             throw new UnauthorizedAccessException("Nur der Ersteller oder die Führung darf dieses Dokument löschen.");
         }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), document.Id, document.SecrecyLevel, cancellationToken);
 
         db.Documents.Remove(document);
         await db.SaveChangesAsync(cancellationToken);

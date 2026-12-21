@@ -13,6 +13,7 @@
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @implements IDisposable
 
 <PageTitle>@(_operation?.Title ?? "Operation") · FIB</PageTitle>
@@ -341,7 +342,11 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _operation is null ? null : await tabs;
-        ApplyInlineMode((await settings).InlineEditing);
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         if (_operation is not null && TabOn("historie"))
         {
@@ -390,7 +395,11 @@ else
         var fresh = await head;
         _operation = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
-        ApplyInlineMode((await settings).InlineEditing);
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -401,14 +410,17 @@ else
         await _phases.RunAsync(run, Parts(id, scope));
     }
 
-    private void ApplyInlineMode(InlineEditingMode mode)
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
     {
-        if (_operation is null)
+        // Id may switch
+        if (_operation is not { } operation)
         {
             return;
         }
-        _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, _operation.SecrecyLevel);
-        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions().Append(_operation.SecrecyLevel).Distinct()
+        var onSapList = operation.SecrecyLevel == DocumentClassification.Sap
+            && (await SapGrants.GetAsync(nameof(Operation), operation.Id, _user)).Any(m => m.AgentId == _user.GetAgentId());
+        _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, operation.SecrecyLevel, onSapList);
+        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions().Append(operation.SecrecyLevel).Distinct()
             .Select(c => (c.ToString(), DocumentClassificationDisplay.Label(c))).ToList();
     }
 

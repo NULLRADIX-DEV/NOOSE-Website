@@ -283,6 +283,25 @@ public sealed class TagServiceTests
     }
 
     [Fact]
+    public async Task SetAsync_Throws_WhenRecordHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        var t1 = new Tag { Name = "One" };
+        using (var db = ctx.NewContext())
+        {
+            db.Tags.Add(t1);
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.SetAsync("Person", "p1", new[] { t1.Id }, NonLeader()));
+
+        using var check = ctx.NewContext();
+        Assert.False(await check.TagMappings.AnyAsync());
+    }
+
+    [Fact]
     public async Task SetAsync_ClearsAll_OnEmptySet()
     {
         using var ctx = new SqliteTestContext();

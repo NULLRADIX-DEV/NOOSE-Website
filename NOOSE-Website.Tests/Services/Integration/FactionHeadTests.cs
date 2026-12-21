@@ -30,7 +30,7 @@ public sealed class FactionHeadTests : IDisposable
             Substitute.For<IPersonService>(), Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
             Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            routes ?? Substitute.For<IDrugRouteService>());
+            routes ?? Substitute.For<IDrugRouteService>(), new SapGrantService(factory));
 
     private FactionService NewService(IDrugRouteService? routes = null) => NewService(_ctx.Factory, routes);
 
@@ -76,9 +76,7 @@ public sealed class FactionHeadTests : IDisposable
 
     private static void Everything(Faction f)
     {
-        f.IsClassified = true;
-        f.IsTRUClassified = true;
-        f.IsHRBClassified = true;
+        f.SecrecyLevel = DocumentClassification.Tru;
         f.AgingDisabled = true;
         f.CreatedById = "creator";
         f.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -141,9 +139,9 @@ public sealed class FactionHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("f-visible");
-        SeedFull("f-vs", f => f.IsClassified = true);
-        SeedFull("f-vs-tru", f => { f.IsClassified = true; f.IsTRUClassified = true; });
-        SeedFull("f-vs-hrb", f => { f.IsClassified = true; f.IsHRBClassified = true; });
+        SeedFull("f-vs", f => f.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("f-vs-tru", f => f.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("f-vs-hrb", f => f.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("f-deleted", f => f.IsDeleted = true);
         SeedShare("f-visible", PartnerAgency.LSPD);
         SeedShare("f-vs", PartnerAgency.LSPD);
@@ -184,7 +182,7 @@ public sealed class FactionHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_record_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("f-vs", f => f.IsClassified = true);
+        SeedFull("f-vs", f => f.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("f-deleted", f => f.IsDeleted = true);
         SeedFull("f-open");
         using (var db = _ctx.NewContext())

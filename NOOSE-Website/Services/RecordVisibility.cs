@@ -10,6 +10,7 @@ using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 
@@ -140,6 +141,40 @@ public static class RecordVisibility
     public static async Task<bool> CanSeeLoadedAsync(AppDbContext db, string entityType, string entityId,
         DocumentClassification level, ClearanceScope scope, CancellationToken cancellationToken = default)
         => (await VisibleLoadedIdsAsync(db, entityType, [(entityId, level)], scope, cancellationToken)).Contains(entityId);
+
+    /// <summary>One of the nine record types that carry a clearance level.</summary>
+    public static bool CarriesLevel(string entityType)
+        => entityType is nameof(Person) or nameof(Faction) or nameof(PersonGroup) or nameof(Party) or nameof(DrugRoute)
+            or nameof(Operation) or nameof(Case) or nameof(Document) or nameof(LibraryFile);
+
+    /// <summary>Stored level of a record, trashed ones included; null without a row or for a type that carries none.</summary>
+    public static Task<DocumentClassification?> StoredLevelAsync(AppDbContext db, string entityType, string entityId,
+        CancellationToken cancellationToken = default)
+        => entityType switch
+        {
+            nameof(Person) => LevelAsync(db.People, entityId, cancellationToken),
+            nameof(Faction) => LevelAsync(db.Factions, entityId, cancellationToken),
+            nameof(PersonGroup) => LevelAsync(db.PersonGroups, entityId, cancellationToken),
+            nameof(Party) => LevelAsync(db.Parties, entityId, cancellationToken),
+            nameof(DrugRoute) => LevelAsync(db.DrugRoutes, entityId, cancellationToken),
+            nameof(Operation) => LevelAsync(db.Operations, entityId, cancellationToken),
+            nameof(Case) => LevelAsync(db.Cases, entityId, cancellationToken),
+            nameof(Document) => LevelAsync(db.Documents, entityId, cancellationToken),
+            nameof(LibraryFile) => LevelAsync(db.LibraryFiles, entityId, cancellationToken),
+            _ => Task.FromResult<DocumentClassification?>(null),
+        };
+
+    private static Task<DocumentClassification?> LevelAsync<T>(IQueryable<T> set, string id,
+        CancellationToken cancellationToken)
+        where T : class, IClassifiableRecord
+        => set.IgnoreQueryFilters().Where(x => x.Id == id)
+            .Select(x => (DocumentClassification?)x.SecrecyLevel)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>Audit rows without the ones that name a SAP list, unless the viewer sees every level.</summary>
+    /// <remarks>Leadership reads the change log, a wider circle than the audience of a SAP record.</remarks>
+    public static IQueryable<AuditLog> WithoutSapLists(this IQueryable<AuditLog> rows, ClearanceScope scope)
+        => scope.SeesAll ? rows : rows.Where(a => a.EntityType != nameof(SapGrant));
 
     /// <summary>Agents who may read a record at this level: the same rule as <see cref="OnlyVisible{T}(IQueryable{T}, AppDbContext, ClearanceScope)"/> in agent terms.</summary>
     /// <remarks>

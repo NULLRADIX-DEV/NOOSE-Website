@@ -285,6 +285,7 @@ builder.Services.AddSingleton(NOOSE_Website.Services.Import.PdfInspectorCommand.
 builder.Services.AddSingleton<NOOSE_Website.Services.Import.IPdfInspector, NOOSE_Website.Services.Import.IsolatedPdfInspector>();
 builder.Services.AddScoped<IDocumentTemplateService, DocumentTemplateService>();
 builder.Services.AddScoped<IDocumentAccessService, DocumentAccessService>();
+builder.Services.AddScoped<ISapGrantService, SapGrantService>();
 builder.Services.AddScoped<IPlaceholderService, PlaceholderService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.RareData>();

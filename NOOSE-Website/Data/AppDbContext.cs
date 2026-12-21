@@ -2425,7 +2425,8 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(g => g.EntityId).HasMaxLength(64).IsRequired();
             b.Property(g => g.AgentId).HasMaxLength(64).IsRequired();
             b.Property(g => g.GrantedById).HasMaxLength(64);
-            b.HasIndex(g => new { g.EntityType, g.EntityId });
+            // one row per agent
+            b.HasIndex(g => new { g.EntityType, g.EntityId, g.AgentId }).IsUnique();
             b.HasIndex(g => g.AgentId);
             b.HasOne<Agent>().WithMany()
                 .HasForeignKey(g => g.AgentId).OnDelete(DeleteBehavior.Restrict);

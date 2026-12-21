@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Tests.Infrastructure;
@@ -215,48 +217,122 @@ public sealed class PermissionTests
         AssertAllowed(() => Permission.RequireMayAssignClassification(actor, DocumentClassification.Leadership));
     }
 
-    // ---------------------------------------------------------------- RequireMaySeeClassified
+    // ---------------------------------------------------------------- RequireMayAssignClassification (old, new)
 
     [Fact]
-    public void RequireMaySeeClassified_noneLevel_passesForAnyone()
+    public void RequireMayAssignClassification_unchangedLevel_passesWithoutTheRight()
     {
-        // None is visible to all; CanSee(None) is always true.
-        AssertAllowed(() => Permission.RequireMaySeeClassified(
-            ClaimsPrincipalBuilder.Agent(), DocumentClassification.None));
+        // listed, below leadership
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent);
+        AssertAllowed(() => Permission.RequireMayAssignClassification(actor,
+            DocumentClassification.Sap, DocumentClassification.Sap));
+        AssertDenied(() => Permission.RequireMayAssignClassification(actor,
+            DocumentClassification.None, DocumentClassification.Sap));
     }
 
-    [Theory]
-    [InlineData(DocumentClassification.Leadership, false, false, false, false)]
-    [InlineData(DocumentClassification.Leadership, false, false, true, true)]
-    [InlineData(DocumentClassification.Tru, false, false, false, false)]
-    [InlineData(DocumentClassification.Tru, true, false, false, true)]
-    [InlineData(DocumentClassification.Hrb, false, false, false, false)]
-    [InlineData(DocumentClassification.Hrb, false, true, false, true)]
-    public void RequireMaySeeClassified_gatedByViewerScope(
-        DocumentClassification level, bool tru, bool hrb, bool leadership, bool allowed)
-    {
-        var builder = ClaimsPrincipalBuilder.Agent();
-        if (tru) builder.AsTru();
-        if (hrb) builder.AsHrb();
-        if (leadership) builder.WithRank(Rank.SectionChief);
-        ClaimsPrincipal actor = builder.Build();
+    // ---------------------------------------------------------------- RequireMaySeeClassifiedAsync
 
+    private static async Task<Exception?> SeeAsync(ClaimsPrincipal actor, DocumentClassification level, params string[] sapList)
+    {
+        using var ctx = new SqliteTestContext();
+        using var db = ctx.NewContext();
+        db.SapGrants.AddRange(sapList.Select(a => new SapGrant { EntityType = nameof(Person), EntityId = "p1", AgentId = a }));
+        db.SaveChanges();
+        return await Record.ExceptionAsync(
+            () => Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), "p1", level));
+    }
+
+    [Fact]
+    public async Task RequireMaySeeClassified_noneLevel_passesForAnyone()
+        => Assert.Null(await SeeAsync(ClaimsPrincipalBuilder.Agent(), DocumentClassification.None));
+
+    [Theory]
+    [InlineData(DocumentClassification.Leadership, Rank.SpecialAgent, false, false, false)]
+    [InlineData(DocumentClassification.Leadership, Rank.SectionChief, false, false, false)]
+    [InlineData(DocumentClassification.Leadership, Rank.AssistantDirector, false, false, true)]
+    [InlineData(DocumentClassification.Tru, Rank.SectionChief, false, false, false)]
+    [InlineData(DocumentClassification.Tru, Rank.SpecialAgent, true, false, true)]
+    [InlineData(DocumentClassification.Hrb, Rank.SpecialAgent, true, false, false)]
+    [InlineData(DocumentClassification.Hrb, Rank.SpecialAgent, false, true, true)]
+    public async Task RequireMaySeeClassified_gatedByClearance(
+        DocumentClassification level, Rank rank, bool tru, bool hrb, bool allowed)
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(rank).AsTru(tru).AsHrb(hrb);
+
+        var refused = await SeeAsync(actor, level);
+
+        Assert.Equal(allowed, refused is null);
+        if (!allowed)
+        {
+            Assert.IsType<UnauthorizedAccessException>(refused);
+        }
+    }
+
+    [Fact]
+    public async Task RequireMaySeeClassified_onlyReader_seesLeadershipLevel()
+        // read-only supervision reads all
+        => Assert.Null(await SeeAsync(ClaimsPrincipalBuilder.Agent().AsTeamLead(), DocumentClassification.Leadership));
+
+    [Fact]
+    public async Task RequireMaySeeClassified_sap_asksTheRecordsOwnList()
+    {
+        ClaimsPrincipal chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief);
+
+        Assert.IsType<UnauthorizedAccessException>(await SeeAsync(chief, DocumentClassification.Sap, "other"));
+        Assert.Null(await SeeAsync(chief, DocumentClassification.Sap, "other", "chief"));
+    }
+
+    [Fact]
+    public async Task RequireMaySeeClassified_byId_readsTheStoredLevel()
+    {
+        using var ctx = new SqliteTestContext();
+        using var db = ctx.NewContext();
+        db.People.Add(Seed.Person("open"));
+        db.People.Add(Seed.Person("eap", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+        // trash keeps its level
+        db.People.Add(Seed.Person("trashed", configure: p =>
+        {
+            p.SecrecyLevel = DocumentClassification.Leadership;
+            p.IsDeleted = true;
+        }));
+        db.SaveChanges();
+        ClaimsPrincipal chief = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief);
+
+        Task Guard(string type, string id) => Permission.RequireMaySeeClassifiedAsync(db, chief, type, id);
+
+        await Guard(nameof(Person), "open");
+        await Guard(nameof(Person), "missing");
+        // type without a level
+        await Guard("Taskforce", "eap");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Guard(nameof(Person), "eap"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Guard(nameof(Person), "trashed"));
+    }
+
+    // ---------------------------------------------------------------- RequireSapListEdit
+
+    [Theory]
+    [InlineData(Rank.SpecialAgent, true, true)]
+    [InlineData(Rank.SectionChief, false, false)]
+    [InlineData(Rank.AssistantDirector, false, true)]
+    public void RequireSapListEdit_listedAgentOrBoard(Rank rank, bool onSapList, bool allowed)
+    {
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(rank);
         if (allowed)
         {
-            AssertAllowed(() => Permission.RequireMaySeeClassified(actor, level));
+            AssertAllowed(() => Permission.RequireSapListEdit(actor, onSapList));
         }
         else
         {
-            AssertDenied(() => Permission.RequireMaySeeClassified(actor, level));
+            AssertDenied(() => Permission.RequireSapListEdit(actor, onSapList));
         }
     }
 
     [Fact]
-    public void RequireMaySeeClassified_onlyReader_seesLeadershipLevel()
+    public void RequireSapListEdit_onlyReader_throws()
     {
-        // Read-only supervision reads classified content.
-        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().AsTeamLead();
-        AssertAllowed(() => Permission.RequireMaySeeClassified(actor, DocumentClassification.Leadership));
+        // sees all, writes nothing
+        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsTeamLead();
+        AssertDenied(() => Permission.RequireSapListEdit(actor, onSapList: true));
     }
 
     // ---------------------------------------------------------------- RequirePromotionDecide
@@ -692,14 +768,11 @@ public sealed class PermissionTests
     }
 
     [Fact]
-    public void RequireMaySeeClassified_outsideTheAudience_namesHrtAndAdministrationDivision()
+    public async Task RequireMaySeeClassified_outsideTheAudience_namesTheClearance()
     {
-        ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent);
+        var refused = await SeeAsync(ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent), DocumentClassification.Leadership);
 
-        var ex = Assert.Throws<UnauthorizedAccessException>(
-            () => Permission.RequireMaySeeClassified(actor, DocumentClassification.Leadership));
-
-        Assert.Contains("(Führung, HRT oder Administration Division)", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("Diese Akte ist für deine Sicherheitsfreigabe nicht freigegeben.", refused?.Message);
     }
 
     // ------------------------------------------------------- RequireHrbOrLeadershipWrite

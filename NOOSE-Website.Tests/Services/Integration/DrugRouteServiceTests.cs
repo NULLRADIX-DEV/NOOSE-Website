@@ -33,7 +33,8 @@ public sealed class DrugRouteServiceTests
         photos.SaveAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => $"{Guid.NewGuid():N}.jpg");
         return new DrugRouteService(ctx.Factory, caseNo, Substitute.For<IPersonService>(),
-            threat ?? Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), photos);
+            threat ?? Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), photos,
+            new SapGrantService(ctx.Factory));
     }
 
     private static void SeedFactions(SqliteTestContext ctx, Action<Faction>? vagos = null)
@@ -86,6 +87,37 @@ public sealed class DrugRouteServiceTests
 
         Assert.Null(ex.ExistingId);
         Assert.DoesNotContain("FIB-DR", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_sap_route_keeps_its_list_and_stays_out_of_reach_for_others()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(Seed.Agent("lead", Rank.Director), Seed.Agent("a1"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        var route = await svc.CreateAsync(new DrugRouteInput
+        {
+            Designation = "Meth Süd", SecrecyLevel = DocumentClassification.Sap, SapAgentIds = ["a1"],
+        }, Leader());
+
+        using (var db = ctx.NewContext())
+        {
+            Assert.Equal(["a1", "lead"], db.SapGrants.Where(g => g.EntityType == nameof(DrugRoute) && g.EntityId == route.Id)
+                .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal));
+        }
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync(route.Id, "Dublette", chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.StationAddAsync(route.Id, new() { Location = "Hafen" }, chief));
+
+        // no list given
+        await svc.RefreshAsync(route.Id, new DrugRouteInput { Designation = "Meth Süd", SecrecyLevel = DocumentClassification.Sap }, Leader());
+        using var check = ctx.NewContext();
+        Assert.Equal(2, check.SapGrants.Count());
     }
 
     [Fact]

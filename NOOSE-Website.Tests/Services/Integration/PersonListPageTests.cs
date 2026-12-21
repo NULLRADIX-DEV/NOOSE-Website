@@ -28,7 +28,7 @@ public sealed class PersonListPageTests
         return new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
             threat, Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>(), recency, new InlineThreatScoreQueue(threat));
+            Substitute.For<IPublicWantedService>(), recency, new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

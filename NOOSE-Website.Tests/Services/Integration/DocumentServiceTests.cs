@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for <see cref="DocumentService"/> against in-memory SQLite.</summary>
 public sealed class DocumentServiceTests
 {
-    private static DocumentService NewService(SqliteTestContext ctx) => new(ctx.Factory);
+    private static DocumentService NewService(SqliteTestContext ctx) => new(ctx.Factory, new SapGrantService(ctx.Factory));
 
     // ---- principals --------------------------------------------------------
 
@@ -516,6 +516,81 @@ public sealed class DocumentServiceTests
         };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync("d1", input, Junior()));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Throws_WhenTaskforceDocOfOthers()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Taskforces.Add(new Taskforce { Id = "tf", Name = "Alpha", CaseNumber = "FIB-TF-2026-0001" });
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf", AgentId = "member" });
+            db.Documents.Add(Doc("d1", configure: d => d.OwnerTaskforceId = "tf"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync("d1", ValidInput(), Junior("stranger")));
+        await svc.RefreshAsync("d1", ValidInput(), Junior("member"));
+
+        using var check = ctx.NewContext();
+        Assert.Equal("Neuer Titel", check.Documents.Single().Title);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Throws_WhenAccessWasRevoked()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1"));
+            db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { Id = "x1", DocumentId = "d1", AgentId = "jr" });
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).RefreshAsync("d1", ValidInput(), Junior()));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Sap_SavesLevelAndListTogether()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(Seed.Agent("dir", Rank.Director), Seed.Agent("a1"));
+            db.Documents.Add(Doc("d1"));
+            db.SaveChanges();
+        }
+        var input = ValidInput();
+        input.Classification = DocumentClassification.Sap;
+        input.SapAgentIds = ["a1"];
+
+        await NewService(ctx).RefreshAsync("d1", input, Leader());
+
+        using var check = ctx.NewContext();
+        Assert.Equal(DocumentClassification.Sap, check.Documents.Single().SecrecyLevel);
+        Assert.Equal(["a1", "dir"], check.SapGrants.Where(g => g.EntityType == nameof(Document) && g.EntityId == "d1")
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Leadership_below_the_board_neither_pins_nor_deletes_an_eap_document()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PinSetAsync("d1", true, chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync("d1", chief));
+
+        using var check = ctx.NewContext();
+        Assert.False(check.Documents.Single().Pinned);
     }
 
     // ---- PinSetAsync -------------------------------------------------------

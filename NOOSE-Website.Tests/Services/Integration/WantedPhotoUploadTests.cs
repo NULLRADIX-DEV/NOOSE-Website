@@ -67,7 +67,7 @@ public sealed class WantedPhotoUploadTests
         var threat = Substitute.For<IThreatScoreService>();
         var people = new PersonService(factory, peopleFiles, Substitute.For<IProfileSuggestionService>(), caseNumbers,
             threat, Substitute.For<INotificationService>(), wanted, Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(factory));
         return new Host(wanted, new WantedPhotoUploadService(wanted, people), peopleFiles, publicFiles);
     }
 
@@ -179,7 +179,7 @@ public sealed class WantedPhotoUploadTests
         var id = await DraftAsync(host);
         await using (var edit = ctx.NewContext())
         {
-            (await edit.People.SingleAsync(p => p.Id == PersonId)).IsClassified = true;
+            (await edit.People.SingleAsync(p => p.Id == PersonId)).SecrecyLevel = DocumentClassification.Leadership;
             await edit.SaveChangesAsync();
         }
 

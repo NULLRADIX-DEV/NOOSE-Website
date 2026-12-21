@@ -55,7 +55,7 @@ public sealed class PersonGroupServiceTests
             person ?? Substitute.For<IPersonService>(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            photo ?? PhotoStorage(), Substitute.For<IRecencyService>());
+            photo ?? PhotoStorage(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
     }
 
     private static PersonGroup Group(string id, string name = "Die Bande", Action<PersonGroup>? configure = null)
@@ -583,7 +583,7 @@ public sealed class PersonGroupServiceTests
             db.PersonGroups.Add(Group("g1"));
             db.People.Add(Seed.Person("p1", "Bravo"));
             db.People.Add(Seed.Person("p2", "Alpha"));
-            db.People.Add(Seed.Person("p3", "Zulu", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p3", "Zulu", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p4", "Deleted", p => p.IsDeleted = true));
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p1", IsLead = true });
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p2" });
@@ -607,7 +607,7 @@ public sealed class PersonGroupServiceTests
         {
             db.PersonGroups.Add(Group("g1"));
             db.People.Add(Seed.Person("p1", "Alpha"));
-            db.People.Add(Seed.Person("p2", "Bravo", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", "Bravo", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p1" });
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p2" });
             db.SaveChanges();

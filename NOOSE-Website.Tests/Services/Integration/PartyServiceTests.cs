@@ -50,7 +50,7 @@ public sealed class PartyServiceTests
             person ?? Substitute.For<IPersonService>(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            photo ?? PhotoStorage(), Substitute.For<IRecencyService>());
+            photo ?? PhotoStorage(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
     }
 
     private static Party NewParty(string id, string name = "Grove Street", Action<Party>? configure = null)

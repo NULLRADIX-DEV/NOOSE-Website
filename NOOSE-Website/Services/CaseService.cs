@@ -17,7 +17,7 @@ namespace NOOSE_Website.Services;
 
 public class CaseService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
-    INotificationService notifications, IRecencyService recency) : ICaseService
+    INotificationService notifications, IRecencyService recency, ISapGrantService sapGrants) : ICaseService
 {
     private static string MentionScope(Case v) => MentionNotify.Scope(v.Description, v.Summary, v.ClosingNote);
 
@@ -145,9 +145,7 @@ public class CaseService(
             Status = v.Status,
             CompletedAt = v.CompletedAt,
             Classification = v.Classification,
-            IsClassified = v.IsClassified,
-            IsTRUClassified = v.IsTRUClassified,
-            IsHRBClassified = v.IsHRBClassified,
+            SecrecyLevel = v.SecrecyLevel,
             AgingDisabled = v.AgingDisabled,
             CreatedAt = v.CreatedAt,
             CreatedById = v.CreatedById,
@@ -245,6 +243,7 @@ public class CaseService(
         await SuggestionsStageAsync(db, @case.IsRestricted, input.Type, cancellationToken);
 
         db.Cases.Add(@case);
+        await sapGrants.SetInSaveAsync(db, nameof(Case), @case.Id, @case.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         // Auto-assign the creator as case lead so at least one always exists.
@@ -275,8 +274,7 @@ public class CaseService(
         var @case = await db.Cases.FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{id}' nicht gefunden.");
 
-        // classified case is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, @case.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
 
         // Track the completion timestamp with the status: set on close, clear when reopened.
         var wasCompleted = CaseStatusDisplay.IsCompleted(@case.Status);
@@ -289,7 +287,7 @@ public class CaseService(
         @case.Description = input.Description.TrimToNull();
         @case.Summary = input.Summary.TrimToNull();
         @case.ClosingNote = input.ClosingNote.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, @case.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Case), id, @case.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         @case.SecrecyLevel = input.SecrecyLevel;
 
@@ -303,6 +301,7 @@ public class CaseService(
         }
 
         await SuggestionsStageAsync(db, @case.IsRestricted, input.Type, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Case), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(@case), "einem Vorgang",
@@ -318,6 +317,7 @@ public class CaseService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var @case = await db.Cases.FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
         db.Cases.Remove(@case);
         CriticalChange.NoteDeletion(db, nameof(Case), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -332,6 +332,7 @@ public class CaseService(
         var @case = await db.Cases.IgnoreQueryFilters()
             .FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
 
         @case.IsDeleted = false;
         @case.DeletedAt = null;
@@ -378,8 +379,7 @@ public class CaseService(
         var @case = await db.Cases.FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{id}' nicht gefunden.");
 
-        // classified case is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, @case.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Case), id, @case.Classification, @new, justification, actor);
         @case.Classification = @new;
@@ -438,8 +438,7 @@ public class CaseService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var @case = await db.Cases.FirstOrDefaultAsync(v => v.Id == caseId, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{caseId}' nicht gefunden.");
-        // classified case is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, @case.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
         await RequireLeadershipOrFFAsync(db, caseId, actor, cancellationToken);
         // Only leadership may grant the case-lead flag.
         if (asCaseLead)
@@ -475,8 +474,7 @@ public class CaseService(
         }
         if (allocation.Case is { } allocCase)
         {
-            // classified case is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, allocCase.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), allocCase.Id, allocCase.SecrecyLevel, cancellationToken);
         }
         await RequireLeadershipOrFFAsync(db, allocation.CaseId, actor, cancellationToken);
         db.CaseAgents.Remove(allocation);
@@ -491,6 +489,7 @@ public class CaseService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var allocation = await db.CaseAgents.FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken)
             ?? throw new InvalidOperationException("Zuteilung nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), allocation.CaseId, cancellationToken);
         allocation.IsCaseLead = @is;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -536,7 +535,7 @@ public class CaseService(
         var ids = new HashSet<string> { caseId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(Case), nameof(CaseAgent), nameof(Link) };
+        var types = new[] { nameof(Case), nameof(CaseAgent), nameof(Link), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))

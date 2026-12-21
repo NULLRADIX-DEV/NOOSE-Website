@@ -388,7 +388,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         var operation = await db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == operationId, cancellationToken)
             ?? throw new InvalidOperationException("Diese Operation gibt es nicht.");
         // checked up front: with nobody new to allocate the allocation would never ask
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         if (!actor.IsLeadership() && !await db.OperationAgents.AnyAsync(
                 a => a.OperationId == operationId && a.AgentId == meId && a.IsInvestigationLead, cancellationToken))
         {

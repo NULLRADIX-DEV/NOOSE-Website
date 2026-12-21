@@ -521,6 +521,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             return all;
         }
+        if (RecordVisibility.CarriesLevel(type))
+        {
+            // keyed by record
+            all = all.Concat(refine(db.AuditLogs.Where(a => a.EntityType == nameof(SapGrant) && a.EntityId == id)));
+        }
         foreach (var (childType, ids) in AuditChildren(db, type, id))
         {
             var branchType = childType;

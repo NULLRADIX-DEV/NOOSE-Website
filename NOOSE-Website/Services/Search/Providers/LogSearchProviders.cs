@@ -30,7 +30,7 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AuditLogs
+        var rows = await db.AuditLogs.WithoutSapLists(query.Scope.Clearance)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s))
                 || l.EntityType.Contains(s)
                 || (l.ChangesJson != null && l.ChangesJson.Contains(s)))

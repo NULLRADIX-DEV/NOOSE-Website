@@ -20,7 +20,7 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IOperationService" />
 public class OperationService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
-    INotificationService notifications, IRecencyService recency, IMemoryCache cache,
+    INotificationService notifications, IRecencyService recency, IMemoryCache cache, ISapGrantService sapGrants,
     IThreatScoreService? threat = null) : IOperationService
 {
     private static string MentionScope(Operation o)
@@ -237,9 +237,7 @@ public class OperationService(
             Start = o.Start,
             End = o.End,
             Classification = o.Classification,
-            IsClassified = o.IsClassified,
-            IsTRUClassified = o.IsTRUClassified,
-            IsHRBClassified = o.IsHRBClassified,
+            SecrecyLevel = o.SecrecyLevel,
             AgingDisabled = o.AgingDisabled,
             CreatedAt = o.CreatedAt,
             CreatedById = o.CreatedById,
@@ -327,9 +325,10 @@ public class OperationService(
             db.ClassificationHistory.Add(ClassificationHelper.Entry(nameof(Operation), operation.Id, input.Classification, input.ClassificationJustification, actor));
         }
 
-        await SuggestionsStageAsync(db, operation.IsClassified, input.Type, cancellationToken);
+        await SuggestionsStageAsync(db, operation.IsRestricted, input.Type, cancellationToken);
 
         db.Operations.Add(operation);
+        await sapGrants.SetInSaveAsync(db, nameof(Operation), operation.Id, operation.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         // creator auto-assigned as investigation lead (ensures at least one)
@@ -363,7 +362,7 @@ public class OperationService(
 
     public Task<FieldPatchResult<OperationField>> PatchFieldAsync(string id, FieldPatch<OperationField> patch,
         string? secrecyReason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => ApplyChangesAsync(id, [patch], secrecyReason, actor, cancellationToken);
+        => ApplyChangesAsync(id, [patch], secrecyReason, null, actor, cancellationToken);
 
     public async Task<FieldPatchResult<OperationField>> RefreshAsync(string id, OperationInput input, OperationInput loaded,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -374,15 +373,20 @@ public class OperationService(
             .Where(f => OperationFieldFormat.Of(f, input) != OperationFieldFormat.Of(f, loaded))
             .Select(f => new FieldPatch<OperationField>(f, OperationFieldFormat.Of(f, loaded), OperationFieldFormat.Of(f, input)))
             .ToList();
-        return patches.Count == 0
+        // untouched list stays
+        var sapAgentIds = input.SapAgentIds is { } wanted && loaded.SapAgentIds is { } before
+            && wanted.ToHashSet(StringComparer.Ordinal).SetEquals(before)
+                ? null
+                : input.SapAgentIds;
+        return patches.Count == 0 && sapAgentIds is null
             ? FieldPatchResult<OperationField>.Ok
-            : await ApplyChangesAsync(id, patches, input.SecrecyReason, actor, cancellationToken);
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
     }
 
     // all or nothing
     private async Task<FieldPatchResult<OperationField>> ApplyChangesAsync(string id,
-        IReadOnlyList<FieldPatch<OperationField>> patches, string? secrecyReason, ClaimsPrincipal actor,
-        CancellationToken cancellationToken)
+        IReadOnlyList<FieldPatch<OperationField>> patches, string? secrecyReason, IReadOnlyList<string>? sapAgentIds,
+        ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         Permission.RequireWriteAccess(actor);
 
@@ -406,6 +410,7 @@ public class OperationService(
             OperationFieldFormat.Set(input, patch.Field, patch.Value);
         }
         input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
         await ApplyAsync(db, operation, input, actor, cancellationToken);
         return FieldPatchResult<OperationField>.Ok;
     }
@@ -416,8 +421,7 @@ public class OperationService(
         var operation = await db.Operations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         return operation;
     }
 
@@ -444,11 +448,12 @@ public class OperationService(
         operation.Legitimation = input.Legitimation.TrimToNull();
         operation.InvolvedAgencies = input.InvolvedAgencies.TrimToNull();
         operation.Evidence = input.Evidence.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, operation.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Operation), id, operation.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         operation.SecrecyLevel = input.SecrecyLevel;
 
         await SuggestionsStageAsync(db, operation.IsRestricted, input.Type, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Operation), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         if (oldHeat != (operation.Status, operation.Type, operation.Start))
@@ -469,6 +474,7 @@ public class OperationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var operation = await db.Operations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         db.Operations.Remove(operation);
         CriticalChange.NoteDeletion(db, nameof(Operation), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -484,6 +490,7 @@ public class OperationService(
         var operation = await db.Operations.IgnoreQueryFilters()
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
 
         operation.IsDeleted = false;
         operation.DeletedAt = null;
@@ -577,8 +584,7 @@ public class OperationService(
         var operation = await db.Operations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Operation), id, operation.Classification, @new, justification, actor);
         operation.Classification = @new;
@@ -638,8 +644,7 @@ public class OperationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var operation = await db.Operations.FirstOrDefaultAsync(o => o.Id == operationId, cancellationToken)
             ?? throw new InvalidOperationException($"Operation '{operationId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         await RequireLeadershipOrELAsync(db, operationId, actor, cancellationToken);
         // only leadership may grant the lead flag
         if (asInvestigationLead)
@@ -675,8 +680,7 @@ public class OperationService(
         }
         if (allocation.Operation is { } allocOperation)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, allocOperation.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), allocOperation.Id, allocOperation.SecrecyLevel, cancellationToken);
         }
         await RequireLeadershipOrELAsync(db, allocation.OperationId, actor, cancellationToken);
         db.OperationAgents.Remove(allocation);
@@ -691,6 +695,7 @@ public class OperationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var allocation = await db.OperationAgents.FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken)
             ?? throw new InvalidOperationException("Zuteilung nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), allocation.OperationId, cancellationToken);
         allocation.IsInvestigationLead = @is;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -736,7 +741,7 @@ public class OperationService(
         var ids = new HashSet<string> { operationId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(Operation), nameof(OperationAgent), nameof(Link) };
+        var types = new[] { nameof(Operation), nameof(OperationAgent), nameof(Link), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))

@@ -639,7 +639,7 @@ public sealed class WarrantServiceTests : IDisposable
         var trashed = await _svc.CreateAsync(Input("src"), As(Agent()));
         await _svc.DeleteAsync(trashed.Id, As(Agent()));
 
-        var merge = new PersonMergeService(_factory, Substitute.For<IPublicWantedService>());
+        var merge = new PersonMergeService(_factory, Substitute.For<IPublicWantedService>(), new SapGrantService(_factory));
         await merge.MergeAsync("src", "dst", As(ClaimsPrincipalBuilder.Agent("dir").WithRank(Rank.Director).Build()));
 
         Assert.Equal("dst", Raw(live.Id).PersonId);

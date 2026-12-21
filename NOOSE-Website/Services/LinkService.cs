@@ -444,6 +444,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, sourceType, sourceId, cancellationToken);
 
         // don't let forged calls link to a classified/restricted target the actor can't see
         if (targetType is nameof(Person) or nameof(Faction) or nameof(PersonGroup) or nameof(Party) or nameof(DrugRoute)
@@ -633,6 +634,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         {
             return;
         }
+        await RequireMaySeeEndsAsync(db, actor, v, cancellationToken);
         v.Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -645,9 +647,17 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         {
             return;
         }
+        await RequireMaySeeEndsAsync(db, actor, v, cancellationToken);
         db.Links.Remove(v); // soft-delete via interceptor
         await db.SaveChangesAsync(cancellationToken);
 
         await ThreatNewCalculateAsync(v.SourceType, v.SourceId, v.TargetType, v.TargetId, cancellationToken);
+    }
+
+    private static async Task RequireMaySeeEndsAsync(AppDbContext db, ClaimsPrincipal actor, Link link,
+        CancellationToken cancellationToken)
+    {
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, link.SourceType, link.SourceId, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, link.TargetType, link.TargetId, cancellationToken);
     }
 }

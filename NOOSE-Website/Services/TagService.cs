@@ -119,6 +119,7 @@ public class TagService(IDbContextFactory<AppDbContext> dbFactory, RareData rare
         var target = tagIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToHashSet();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, entityType, entityId, cancellationToken);
         var existing = await db.TagMappings
             .Where(z => z.EntityType == entityType && z.EntityId == entityId)
             .ToListAsync(cancellationToken);

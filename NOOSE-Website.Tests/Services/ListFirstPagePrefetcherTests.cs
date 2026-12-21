@@ -34,7 +34,8 @@ public sealed class ListFirstPagePrefetcherTests
         recency.GetSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new RecencySettings(30, 90, false));
         return new CaseService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency);
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static IRouteAccessService OpenAll()

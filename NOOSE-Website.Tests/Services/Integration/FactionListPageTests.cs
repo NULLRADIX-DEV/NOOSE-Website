@@ -24,7 +24,8 @@ public sealed class FactionListPageTests
         return new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
             Substitute.For<IFactionPhotoStorageService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), recency, Substitute.For<IDrugRouteService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), recency, Substitute.For<IDrugRouteService>(),
+            new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

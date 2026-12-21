@@ -19,7 +19,7 @@ public sealed class ArchiveListPathTests
             threat,
             Substitute.For<INotificationService>(),
             Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader

@@ -124,6 +124,7 @@ public class RecencyService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCa
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, recordsType, id, cancellationToken);
 
         // Raw update keeps ModifiedAt untouched; otherwise toggling would reset the very freshness it controls.
         var affected = recordsType switch

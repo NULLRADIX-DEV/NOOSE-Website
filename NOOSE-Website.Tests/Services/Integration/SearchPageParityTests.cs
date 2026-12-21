@@ -119,7 +119,7 @@ public class SearchPageParityTests
         return new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<ICaseNumberService>(), threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static async Task<IReadOnlyList<string>> CanonicalAsync(
@@ -141,25 +141,26 @@ public class SearchPageParityTests
                 var factions = new FactionService(ctx.Factory, caseNo, suggest, People(ctx),
                     Substitute.For<IFactionPhotoStorageService>(), threat, notify,
                     Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
                 return (await factions.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Groups.PersonGroup):
                 var groups = new PersonGroupService(ctx.Factory, caseNo, People(ctx), threat, notify,
-                    Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>());
+                    Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await groups.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Parties.Party):
                 var parties = new PartyService(ctx.Factory, caseNo, suggest, People(ctx), threat, notify,
-                    Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>());
+                    Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await parties.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Operations.Operation):
-                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(),
+                    new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
                 return (await operations.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Cases.Case):
-                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>());
+                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await cases.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Taskforce):
@@ -167,13 +168,13 @@ public class SearchPageParityTests
                 return (await taskforces.GetListAsync(scope.MayAllTaskforces, scope.MeId)).Select(x => x.Id).ToList();
 
             case nameof(Document):
-                return (await new DocumentService(ctx.Factory).GetListAsync(docScope)).Select(x => x.Id).ToList();
+                return (await new DocumentService(ctx.Factory, new SapGrantService(ctx.Factory)).GetListAsync(docScope)).Select(x => x.Id).ToList();
 
             case nameof(Law):
                 return (await new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()).GetListAsync()).Select(x => x.Id).ToList();
 
             case nameof(LibraryFile):
-                var library = new LibraryService(ctx.Factory, Substitute.For<ILibraryStorageService>());
+                var library = new LibraryService(ctx.Factory, Substitute.For<ILibraryStorageService>(), new SapGrantService(ctx.Factory));
                 return (await library.GetListAsync(docScope)).Select(x => x.Id).ToList();
 
             case nameof(Informant):

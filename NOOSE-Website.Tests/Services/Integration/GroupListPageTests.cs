@@ -22,7 +22,8 @@ public sealed class GroupListPageTests
             .Returns(new RecencySettings(30, 90, agingDisabled));
         return new PersonGroupService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), recency);
+            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

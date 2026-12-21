@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
@@ -33,7 +34,8 @@ public sealed class OperationServiceTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
               .Returns("FIB-OP-2026-0001");
         var suggestion = Substitute.For<IProfileSuggestionService>();
-        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(),
+            new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
         return (svc, suggestion);
     }
 
@@ -532,7 +534,8 @@ public sealed class OperationServiceTests
         using var ctx = new SqliteTestContext();
         var notifications = Substitute.For<INotificationService>();
         var svc = new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), notifications, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+            Substitute.For<IProfileSuggestionService>(), notifications, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()),
+            new SapGrantService(ctx.Factory));
         SeedOp(ctx, Op("op1", configure: o => o.Remarks = "alt"));
 
         await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "neu @{Agent:a1}"), null, Leader());
@@ -591,6 +594,90 @@ public sealed class OperationServiceTests
 
         Assert.True(result.Saved);
         Assert.Equal("vom Kollegen", (await Stored(ctx)).Remarks);
+    }
+
+    // ---------- SAP list ----------
+
+    private static void SeedSapOp(SqliteTestContext ctx, params string[] listed)
+    {
+        using var db = ctx.NewContext();
+        db.Users.AddRange(Seed.Agent("lead", Rank.Director), Seed.Agent("a1"), Seed.Agent("a2"));
+        db.Operations.Add(Op("op1", secrecy: listed.Length > 0 ? DocumentClassification.Sap : DocumentClassification.None));
+        db.SapGrants.AddRange(listed.Select(a => new SapGrant { EntityType = nameof(Operation), EntityId = "op1", AgentId = a }));
+        db.SaveChanges();
+    }
+
+    private static string[] Listed(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        return db.SapGrants.Where(g => g.EntityType == nameof(Operation) && g.EntityId == "op1")
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public async Task PatchField_ToSap_ListsTheActor()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx);
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.None), nameof(DocumentClassification.Sap)), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal(["lead"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task PatchField_OnSap_LeavesTheListAlone()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var member = ClaimsPrincipalBuilder.Agent("a1").WithRank(Rank.SpecialAgent).Build();
+
+        // cannot assign SAP
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, null, "notiert"), null, member);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a1"], Listed(ctx));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PatchFieldAsync("op1",
+            Patch(OperationField.Remarks, "notiert", "x"), null, ClaimsPrincipalBuilder.Agent("a2").WithRank(Rank.SectionChief).Build()));
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_OnlyTheListChanged_IsSaved()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1", "a2"];
+
+        Assert.True((await svc.RefreshAsync("op1", input, loaded, Leader())).Saved);
+
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_UntouchedList_KeepsForeignChange()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        // a2 joined after loading
+        SeedSapOp(ctx, "a1", "a2");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1"];
+        input.Result = "erledigt";
+
+        Assert.True((await svc.RefreshAsync("op1", input, loaded, Leader())).Saved);
+
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+        Assert.Equal("erledigt", (await Stored(ctx)).Result);
     }
 
     // ---------- DeleteAsync ----------

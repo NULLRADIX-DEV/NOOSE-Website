@@ -71,6 +71,10 @@ public static class TimelineDisplay
         {
             return (TimelineCategory.Allocation, $"Agent {Verb("zugeteilt", "entfernt")}");
         }
+        if (entityType == nameof(SapGrant))
+        {
+            return (TimelineCategory.Allocation, "SAP-Liste geändert");
+        }
         if (entityType is nameof(PersonPhoto) or nameof(FactionPhoto) or nameof(PersonGroupPhoto) or nameof(PartyPhoto)
             or nameof(DrugRoutePhoto))
         {

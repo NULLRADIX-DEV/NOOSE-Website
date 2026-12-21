@@ -21,7 +21,7 @@ namespace NOOSE_Website.Services;
 public class PersonGroupService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IPersonService personService,
     IThreatScoreService threat, INotificationService notifications,
-    IPersonGroupPhotoStorageService photoStorage, IRecencyService recency) : IPersonGroupService
+    IPersonGroupPhotoStorageService photoStorage, IRecencyService recency, ISapGrantService sapGrants) : IPersonGroupService
 {
     private static string MentionScope(PersonGroup g) => MentionNotify.Scope(g.Description, g.Targets);
 
@@ -158,9 +158,7 @@ public class PersonGroupService(
             Kind = g.Kind,
             Classification = g.Classification,
             EstimatedMemberCount = g.EstimatedMemberCount,
-            IsClassified = g.IsClassified,
-            IsTRUClassified = g.IsTRUClassified,
-            IsHRBClassified = g.IsHRBClassified,
+            SecrecyLevel = g.SecrecyLevel,
             AgingDisabled = g.AgingDisabled,
             CreatedAt = g.CreatedAt,
             CreatedById = g.CreatedById,
@@ -249,6 +247,7 @@ public class PersonGroupService(
         }
 
         db.PersonGroups.Add(group);
+        await sapGrants.SetInSaveAsync(db, nameof(PersonGroup), group.Id, group.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         // import members from the create form, then build colleague links
@@ -259,10 +258,7 @@ public class PersonGroupService(
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct()
                 .ToList();
-            var existing = existingIds.Count == 0
-                ? new HashSet<string>()
-                : (await db.People.Where(p => existingIds.Contains(p.Id)).Select(p => p.Id)
-                    .ToListAsync(cancellationToken)).ToHashSet();
+            var existing = await RecordVisibility.VisibleIdsAsync<Person>(db, existingIds, ClearanceScope.From(actor), cancellationToken);
 
             var added = new List<string>();
             var seen = new HashSet<string>();
@@ -335,8 +331,7 @@ public class PersonGroupService(
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, group.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
 
         var oldMentions = MentionScope(group);
         group.Name = input.Name.Trim();
@@ -344,10 +339,11 @@ public class PersonGroupService(
         group.Targets = input.Targets.TrimToNull();
         group.Kind = input.Kind;
         group.EstimatedMemberCount = input.EstimatedMemberCount;
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, group.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(PersonGroup), id, group.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         group.SecrecyLevel = input.SecrecyLevel;
 
+        await sapGrants.SetInSaveAsync(db, nameof(PersonGroup), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(group), "einer Gruppenakte",
@@ -363,6 +359,7 @@ public class PersonGroupService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
         db.PersonGroups.Remove(group);
         CriticalChange.NoteDeletion(db, nameof(PersonGroup), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -377,6 +374,7 @@ public class PersonGroupService(
         var group = await db.PersonGroups.IgnoreQueryFilters()
             .FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
 
         group.IsDeleted = false;
         group.DeletedAt = null;
@@ -423,8 +421,7 @@ public class PersonGroupService(
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, group.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(PersonGroup), id, group.Classification, @new, justification, actor);
         group.Classification = @new;
@@ -481,8 +478,7 @@ public class PersonGroupService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{groupId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, group.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
 
         var personId = await PersonIdDetermineAsync(db, input.PersonId, input.NewPersonName, actor, cancellationToken);
         if (await db.PersonGroupMembers.AnyAsync(m => m.PersonGroupId == groupId && m.PersonId == personId, cancellationToken))
@@ -517,8 +513,7 @@ public class PersonGroupService(
             ?? throw new InvalidOperationException("Mitgliedschaft nicht gefunden.");
         if (member.PersonGroup is { } memberGroup)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberGroup.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), memberGroup.Id, memberGroup.SecrecyLevel, cancellationToken);
         }
         member.Role = role.TrimToNull();
         member.IsLead = isLead;
@@ -536,8 +531,7 @@ public class PersonGroupService(
         }
         if (member.PersonGroup is { } memberGroup)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberGroup.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), memberGroup.Id, memberGroup.SecrecyLevel, cancellationToken);
         }
         var personId = member.PersonId;
         // soft-delete keeps the membership as a history entry (exit date)
@@ -589,8 +583,7 @@ public class PersonGroupService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{groupId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, group.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
         await RequireLeadershipOrELAsync(db, groupId, actor, cancellationToken);
         // only leadership may grant the lead flag
         if (asInvestigationLead)
@@ -626,8 +619,7 @@ public class PersonGroupService(
         }
         if (allocation.PersonGroup is { } allocGroup)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, allocGroup.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), allocGroup.Id, allocGroup.SecrecyLevel, cancellationToken);
         }
         await RequireLeadershipOrELAsync(db, allocation.PersonGroupId, actor, cancellationToken);
         db.PersonGroupAgents.Remove(allocation);
@@ -642,6 +634,7 @@ public class PersonGroupService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var allocation = await db.PersonGroupAgents.FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken)
             ?? throw new InvalidOperationException("Zuteilung nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), allocation.PersonGroupId, cancellationToken);
         allocation.IsInvestigationLead = @is;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -714,7 +707,7 @@ public class PersonGroupService(
         var ids = new HashSet<string>(memberIds) { groupId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(PersonGroup), nameof(PersonGroupMember), nameof(PersonGroupAgent), nameof(Link) };
+        var types = new[] { nameof(PersonGroup), nameof(PersonGroupMember), nameof(PersonGroupAgent), nameof(Link), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
@@ -768,8 +761,7 @@ public class PersonGroupService(
         // Check existence and visibility before writing a file.
         var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{groupId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, group.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
 
         // The first photo becomes the title image automatically.
         var isFirst = !await db.PersonGroupPhotos.AnyAsync(f => f.PersonGroupId == groupId, cancellationToken);
@@ -810,8 +802,7 @@ public class PersonGroupService(
         }
         if (photo.PersonGroup is { } photoGroup)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoGroup.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), photoGroup.Id, photoGroup.SecrecyLevel, cancellationToken);
         }
         // The title image is the record's profile picture: hand it on instead of leaving the file blank.
         if (photo.IsTitleImage)
@@ -837,8 +828,7 @@ public class PersonGroupService(
             ?? throw new InvalidOperationException($"Foto '{photoId}' nicht gefunden.");
         if (photo.PersonGroup is { } photoGroup)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoGroup.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), photoGroup.Id, photoGroup.SecrecyLevel, cancellationToken);
         }
 
         // Exactly one title image per group: clear all siblings, mark this one.

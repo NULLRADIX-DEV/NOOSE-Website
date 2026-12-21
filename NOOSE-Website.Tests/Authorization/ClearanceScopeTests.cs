@@ -200,6 +200,61 @@ public class ClearanceScopeTests
         Assert.Null(DocumentClassificationRules.DepartmentOf(DocumentClassification.Sap));
     }
 
+    [Fact]
+    public void Stricter_orders_open_below_fap_below_the_restricted_siblings()
+    {
+        var levels = Enum.GetValues<DocumentClassification>();
+        foreach (var a in levels)
+        {
+            foreach (var b in levels)
+            {
+                var restricted = new[] { a, b }.Where(DocumentClassificationRules.IsRestricted).Distinct().ToList();
+                var expected = restricted.Count switch
+                {
+                    2 => DocumentClassification.Leadership,
+                    1 => restricted[0],
+                    _ => a == b ? a : DocumentClassification.Fap,
+                };
+
+                Assert.Equal(expected, DocumentClassificationRules.Stricter(a, b));
+            }
+        }
+    }
+
+    [Fact]
+    public void Stricter_lets_nobody_read_more_than_both_sources()
+    {
+        var viewers = new[]
+        {
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.Trainee),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).AsTru(),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).AsHrb(),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).AsTru().AsHrb(),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).WithDepartment(Department.Doa),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).WithDepartment(Department.Giu).AsTru(),
+            ClaimsPrincipalBuilder.Agent().WithRank(Rank.AssistantDirector),
+            ClaimsPrincipalBuilder.Agent().AsTeamLead(),
+            ClaimsPrincipalBuilder.Agent().AsPartner(PartnerAgency.LSPD, PartnerRank.Chief),
+        }.Select(b => ClearanceScope.From(b)).ToList();
+        var levels = Enum.GetValues<DocumentClassification>();
+
+        foreach (var a in levels)
+        {
+            foreach (var b in levels)
+            {
+                var merged = DocumentClassificationRules.Stricter(a, b);
+                foreach (var viewer in viewers)
+                {
+                    foreach (var listed in new[] { false, true })
+                    {
+                        Assert.True(!viewer.CanSee(merged, listed) || (viewer.CanSee(a, listed) && viewer.CanSee(b, listed)),
+                            $"{a} + {b} = {merged}");
+                    }
+                }
+            }
+        }
+    }
+
     [Theory]
     [InlineData(DocumentClassification.None, false, true)]
     [InlineData(DocumentClassification.Leadership, true, false)]

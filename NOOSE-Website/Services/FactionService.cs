@@ -23,7 +23,7 @@ public class FactionService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
     IPersonService personService, IFactionPhotoStorageService photoStorage, IThreatScoreService threat,
     INotificationService notifications, IPublicFactionProfileService publicProfiles, IRecencyService recency,
-    IDrugRouteService drugRoutes) : IFactionService
+    IDrugRouteService drugRoutes, ISapGrantService sapGrants) : IFactionService
 {
     private static string MentionScope(Faction f) => MentionNotify.Scope(f.Description, f.Targets, f.Estate);
 
@@ -202,9 +202,7 @@ public class FactionService(
             ThreatScore = f.ThreatScore,
             ThreatConfidence = f.ThreatConfidence,
             ScoreCalculatedAt = f.ScoreCalculatedAt,
-            IsClassified = f.IsClassified,
-            IsTRUClassified = f.IsTRUClassified,
-            IsHRBClassified = f.IsHRBClassified,
+            SecrecyLevel = f.SecrecyLevel,
             IsStateFaction = f.IsStateFaction,
             IsBadFaction = f.IsBadFaction,
             AgingDisabled = f.AgingDisabled,
@@ -328,6 +326,7 @@ public class FactionService(
         }
 
         db.Factions.Add(faction);
+        await sapGrants.SetInSaveAsync(db, nameof(Faction), faction.Id, faction.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         // Take over the members from the create form (existing + auto-created, deduplicated), then build colleague links.
@@ -338,10 +337,7 @@ public class FactionService(
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct()
                 .ToList();
-            var existing = existingIds.Count == 0
-                ? new HashSet<string>()
-                : (await db.People.Where(p => existingIds.Contains(p.Id)).Select(p => p.Id)
-                    .ToListAsync(cancellationToken)).ToHashSet();
+            var existing = await RecordVisibility.VisibleIdsAsync<Person>(db, existingIds, ClearanceScope.From(actor), cancellationToken);
 
             var added = new List<string>();
             var seen = new HashSet<string>();
@@ -420,8 +416,7 @@ public class FactionService(
             .FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         var oldMentions = MentionScope(faction);
         var wasRestricted = faction.IsRestricted;
@@ -434,7 +429,7 @@ public class FactionService(
         faction.RecognitionColor = input.RecognitionColor.TrimToNull();
         faction.Targets = input.Targets.TrimToNull();
         faction.Description = input.Description.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, faction.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Faction), id, faction.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         faction.SecrecyLevel = input.SecrecyLevel;
         faction.IsStateFaction = input.IsStateFaction;
@@ -468,6 +463,7 @@ public class FactionService(
             }
         }
 
+        await sapGrants.SetInSaveAsync(db, nameof(Faction), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         if (!StockSnapshot(faction).SequenceEqual(stockBefore, StringComparer.Ordinal))
         {
@@ -495,6 +491,7 @@ public class FactionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
         // Interceptor rewrites Remove to soft-delete.
         db.Factions.Remove(faction);
         CriticalChange.NoteDeletion(db, nameof(Faction), id, note, actor);
@@ -513,6 +510,7 @@ public class FactionService(
         var faction = await db.Factions.IgnoreQueryFilters()
             .FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         faction.IsDeleted = false;
         faction.DeletedAt = null;
@@ -559,8 +557,7 @@ public class FactionService(
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Faction), id, faction.Classification, @new, justification, actor);
         faction.Classification = @new;
@@ -643,8 +640,7 @@ public class FactionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{factionId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         var personId = await PersonIdDetermineAsync(db, input.PersonId, input.NewPersonName, actor, cancellationToken);
         if (await db.FactionMembers.AnyAsync(m => m.FactionId == factionId && m.PersonId == personId, cancellationToken))
@@ -698,13 +694,11 @@ public class FactionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{factionId}' nicht gefunden.");
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         // Which requested existing ids actually exist (batch, not per row).
         var requestedIds = toAdd.Select(m => m.PersonId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
-        var existingIds = requestedIds.Count == 0
-            ? new HashSet<string>()
-            : (await db.People.Where(p => requestedIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
+        var existingIds = await RecordVisibility.VisibleIdsAsync<Person>(db, requestedIds, ClearanceScope.From(actor), cancellationToken);
 
         // Create new persons first, each on its own transaction, so the outer transaction stays short.
         var resolved = new List<(string PersonId, string? Rank, bool IsLead, bool IsNew, bool RemoveFromOtherFactions, FactionMemberStatus Status)>();
@@ -838,8 +832,7 @@ public class FactionService(
             ?? throw new InvalidOperationException("Mitgliedschaft nicht gefunden.");
         if (member.Faction is { } memberFaction)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberFaction.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), memberFaction.Id, memberFaction.SecrecyLevel, cancellationToken);
         }
         member.Rank = rank.TrimToNull();
         member.IsLead = isLead;
@@ -865,8 +858,7 @@ public class FactionService(
         }
         if (member.Faction is { } memberFaction)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberFaction.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), memberFaction.Id, memberFaction.SecrecyLevel, cancellationToken);
         }
         var personId = member.PersonId;
         var factionId = member.FactionId;
@@ -924,8 +916,7 @@ public class FactionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{factionId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
         await RequireLeadershipOrELAsync(db, factionId, actor, cancellationToken);
         // Only leadership may grant the investigation-lead flag.
         if (asInvestigationLead)
@@ -961,8 +952,7 @@ public class FactionService(
         }
         if (allocation.Faction is { } allocFaction)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, allocFaction.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), allocFaction.Id, allocFaction.SecrecyLevel, cancellationToken);
         }
         await RequireLeadershipOrELAsync(db, allocation.FactionId, actor, cancellationToken);
         db.FactionAgents.Remove(allocation);
@@ -977,6 +967,7 @@ public class FactionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var allocation = await db.FactionAgents.FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken)
             ?? throw new InvalidOperationException("Zuteilung nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), allocation.FactionId, cancellationToken);
         allocation.IsInvestigationLead = @is;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -1026,7 +1017,7 @@ public class FactionService(
         var ids = new HashSet<string>(memberIds) { factionId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(Faction), nameof(FactionMember), nameof(FactionAgent), nameof(Link) };
+        var types = new[] { nameof(Faction), nameof(FactionMember), nameof(FactionAgent), nameof(Link), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
@@ -1079,8 +1070,7 @@ public class FactionService(
         // Check existence and visibility before writing a file.
         var faction = await db.Factions.FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException($"Fraktion '{factionId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, faction.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
 
         // The first photo becomes the title image automatically.
         var isFirst = !await db.FactionPhotos.AnyAsync(f => f.FactionId == factionId, cancellationToken);
@@ -1121,8 +1111,7 @@ public class FactionService(
         }
         if (photo.Faction is { } photoFaction)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoFaction.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), photoFaction.Id, photoFaction.SecrecyLevel, cancellationToken);
         }
         // The title image is the record's profile picture: hand it on instead of leaving the file blank.
         if (photo.IsTitleImage)
@@ -1148,8 +1137,7 @@ public class FactionService(
             ?? throw new InvalidOperationException($"Foto '{photoId}' nicht gefunden.");
         if (photo.Faction is { } photoFaction)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoFaction.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), photoFaction.Id, photoFaction.SecrecyLevel, cancellationToken);
         }
 
         // Exactly one title image per faction: clear all siblings, mark this one.
@@ -1207,7 +1195,7 @@ public class FactionService(
     /// <summary>Stages stock designations into the shared suggestion catalog; classified factions are excluded, staged within the caller's SaveChanges.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Faction faction, CancellationToken cancellationToken)
     {
-        if (faction.IsClassified)
+        if (faction.IsRestricted)
         {
             return;
         }

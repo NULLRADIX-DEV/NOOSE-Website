@@ -66,7 +66,8 @@ public sealed class GoogleImportServiceTests
         fetcher.FetchDocumentZipAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Export("Erste Fassung"));
         fetcher.IsDriveConfigured.Returns(true);
         var storage = new FakeImageStorage();
-        return (new GoogleImportService(ctx.Factory, fetcher, storage, NullLogger<GoogleImportService>.Instance), fetcher, storage);
+        return (new GoogleImportService(ctx.Factory, fetcher, storage, new SapGrantService(ctx.Factory),
+            NullLogger<GoogleImportService>.Instance), fetcher, storage);
     }
 
     private static GoogleDrivePick Pick(string id = DriveId) => new(id, "ya29.a0-test-token-for-one-fetch");
@@ -161,7 +162,7 @@ public sealed class GoogleImportServiceTests
         var (svc, _, _) = Build(ctx);
         var actor = Agent();
         var document = await svc.ImportDocumentAsync(new GoogleDocImportInput { Link = Link }, actor);
-        var documents = new DocumentService(ctx.Factory);
+        var documents = new DocumentService(ctx.Factory, new SapGrantService(ctx.Factory));
 
         await documents.RefreshAsync(document.Id, new DocumentInput { Title = "Neuer Titel", ContentHtml = "<p>überschrieben</p>" }, actor);
 
@@ -202,7 +203,7 @@ public sealed class GoogleImportServiceTests
         var document = await svc.ImportDocumentAsync(new GoogleDocImportInput { Link = Link }, actor);
 
         await svc.ConvertToEditableAsync(document.Id, actor);
-        await new DocumentService(ctx.Factory).RefreshAsync(document.Id,
+        await new DocumentService(ctx.Factory, new SapGrantService(ctx.Factory)).RefreshAsync(document.Id,
             new DocumentInput { Title = "x", ContentHtml = "<p>jetzt bearbeitbar</p>" }, actor);
 
         using var db = ctx.NewContext();
@@ -253,7 +254,7 @@ public sealed class GoogleImportServiceTests
         var (svc, _, _) = Build(ctx);
         var actor = Agent();
         var document = await svc.ImportDocumentAsync(new GoogleDocImportInput { Link = Link }, actor);
-        var documents = new DocumentService(ctx.Factory);
+        var documents = new DocumentService(ctx.Factory, new SapGrantService(ctx.Factory));
 
         await svc.ConvertToEditableAsync(document.Id, actor);
         await documents.RefreshAsync(document.Id, new DocumentInput { Title = "B", ContentHtml = "<p>Neu von B</p>" }, actor);

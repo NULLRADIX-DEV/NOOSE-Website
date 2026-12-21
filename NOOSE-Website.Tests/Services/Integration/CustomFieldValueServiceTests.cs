@@ -13,7 +13,7 @@ public sealed class CustomFieldValueServiceTests
     private static CustomFieldValueService Build(SqliteTestContext ctx)
         => new(ctx.Factory, Substitute.For<INotificationService>());
 
-    // Neither method calls a Permission guard; any principal is accepted by SetAsync.
+    // Board and admin: sees every record.
     private static ClaimsPrincipal Actor()
         => ClaimsPrincipalBuilder.Agent("author").AsAdmin().WithRank(Rank.Director).Build();
 
@@ -180,6 +180,25 @@ public sealed class CustomFieldValueServiceTests
     }
 
     // ---------- SetAsync ----------
+
+    [Fact]
+    public async Task SetAsync_Throws_WhenRecordHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.CustomFieldDefinitions.Add(Def("d1", name: "Feld1"));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Build(ctx).SetAsync("Person", "p1", new Dictionary<string, string?> { ["d1"] = "eins" }, chief));
+
+        using var check = ctx.NewContext();
+        Assert.False(await check.CustomFieldValues.AnyAsync());
+    }
 
     [Fact]
     public async Task SetAsync_AddsNewValues_ForActiveDefinitions()

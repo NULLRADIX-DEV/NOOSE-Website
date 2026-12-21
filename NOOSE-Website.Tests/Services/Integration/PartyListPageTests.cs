@@ -22,7 +22,8 @@ public sealed class PartyListPageTests
             .Returns(new RecencySettings(30, 90, agingDisabled));
         return new PartyService(ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPartyPhotoStorageService>(), recency);
+            Substitute.For<INotificationService>(), Substitute.For<IPartyPhotoStorageService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

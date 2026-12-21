@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
@@ -175,7 +176,8 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 isRestoration = true;
             }
 
-            if (entry.Entity is not IAuditable)
+            // SapGrantService logs names
+            if (entry.Entity is not IAuditable || entry.Entity is SapGrant)
             {
                 continue;
             }

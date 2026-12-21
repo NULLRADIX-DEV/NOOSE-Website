@@ -24,7 +24,8 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue,
+    ISapGrantService sapGrants) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -202,9 +203,7 @@ public class PersonService(
             LifeStatus = p.LifeStatus,
             DeadUntil = p.DeadUntil,
             Classification = p.Classification,
-            IsClassified = p.IsClassified,
-            IsTRUClassified = p.IsTRUClassified,
-            IsHRBClassified = p.IsHRBClassified,
+            SecrecyLevel = p.SecrecyLevel,
             IsWanted = p.IsWanted,
             WantedReason = p.WantedReason,
             AgingDisabled = p.AgingDisabled,
@@ -418,6 +417,7 @@ public class PersonService(
         }
 
         db.People.Add(person);
+        await sapGrants.SetInSaveAsync(db, nameof(Person), person.Id, person.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         // compute the initial person score (inputs now committed)
@@ -442,8 +442,7 @@ public class PersonService(
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var altStatus = person.LifeStatus;
         var altDeadUntil = person.DeadUntil;
@@ -452,7 +451,7 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         person.SecrecyLevel = input.SecrecyLevel;
         person.LifeStatus = input.LifeStatus;
@@ -477,6 +476,7 @@ public class PersonService(
         ChildrenMap(person, input);
         await SuggestionsStageAsync(db, person, cancellationToken);
 
+        await sapGrants.SetInSaveAsync(db, nameof(Person), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
         scoreQueue.Enqueue(id);
@@ -502,6 +502,7 @@ public class PersonService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
         db.People.Remove(person);
         CriticalChange.NoteDeletion(db, nameof(Person), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -520,6 +521,7 @@ public class PersonService(
         var person = await db.People.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         person.IsDeleted = false;
         person.DeletedAt = null;
@@ -566,8 +568,7 @@ public class PersonService(
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Person), id, person.Classification, @new, justification, actor);
         person.Classification = @new;
@@ -585,8 +586,7 @@ public class PersonService(
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // cannot flag a classified record you are not cleared for
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteWantedLift(db, id, person.IsWanted, wanted, reason, actor);
         var oldMentions = person.WantedReason;
@@ -899,8 +899,7 @@ public class PersonService(
         // check existence and visibility before writing any file
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var fileName = await fileStorage.SaveAsync(content, contentType, cancellationToken);
         var photo = new PersonPhoto
@@ -937,8 +936,7 @@ public class PersonService(
         }
         if (photo.Person is { } photoPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), photoPerson.Id, photoPerson.SecrecyLevel, cancellationToken);
         }
         // remove the DB row (source of truth) before the file
         db.PersonPhotos.Remove(photo);
@@ -958,6 +956,7 @@ public class PersonService(
         {
             return;
         }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), photo.PersonId, cancellationToken);
         photo.FocalPointX = x;
         photo.FocalPointY = y;
         await db.SaveChangesAsync(cancellationToken);
@@ -1000,7 +999,7 @@ public class PersonService(
             .ToListAsync(cancellationToken);
 
         var ids = new HashSet<string>(docIds) { personId };
-        var types = new[] { nameof(Person), nameof(PersonDoc) };
+        var types = new[] { nameof(Person), nameof(PersonDoc), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
@@ -1035,7 +1034,7 @@ public class PersonService(
     /// <summary>Stage profile values (weapons/vehicles/locations) for the shared suggestion catalog; classified records excluded. Caller persists it.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Person person, CancellationToken cancellationToken)
     {
-        if (person.IsClassified)
+        if (person.IsRestricted)
         {
             return;
         }

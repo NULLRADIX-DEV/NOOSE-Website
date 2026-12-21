@@ -346,7 +346,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         Link(W.Other, "Person", source);
         Link(W.Other, "Person", Open);
 
-        await new PersonMergeService(_world.Ctx.Factory, Substitute.For<IPublicWantedService>())
+        await new PersonMergeService(_world.Ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(_world.Ctx.Factory))
             .MergeAsync(source, Open, ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.Director).Build());
 
         await using var read = _world.Ctx.NewContext();

@@ -51,6 +51,7 @@ public class CustomFieldValueService(
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, entityType, entityId, cancellationToken);
 
         var definitions = await db.CustomFieldDefinitions
             .Where(d => d.EntityType == entityType && d.IsActive)

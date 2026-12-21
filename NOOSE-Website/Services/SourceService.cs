@@ -151,16 +151,9 @@ public class SourceService(
                     throw new InvalidOperationException("Bei einer Dokument-Quelle ist ein Ziel-Dokument erforderlich.");
                 }
                 // verify referenced document is visible; no existence leak of classified docs
-                await using (var checkDb = await dbFactory.CreateDbContextAsync(cancellationToken))
+                if (!await Visibility.IsRecordVisibleAsync(visDb, nameof(Document), input.TargetId, ViewerScope.From(actor), cancellationToken))
                 {
-                    var classifiedFlag = await checkDb.Documents
-                        .Where(d => d.Id == input.TargetId)
-                        .Select(d => (bool?)d.IsClassified)
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (classifiedFlag is null || (classifiedFlag == true && !actor.IsLeadership()))
-                    {
-                        throw new InvalidOperationException("Das gewählte Dokument wurde nicht gefunden.");
-                    }
+                    throw new InvalidOperationException("Das gewählte Dokument wurde nicht gefunden.");
                 }
                 source.TargetType = nameof(Document);
                 source.TargetId = input.TargetId;

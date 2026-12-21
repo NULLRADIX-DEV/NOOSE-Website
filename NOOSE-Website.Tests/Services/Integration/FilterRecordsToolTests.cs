@@ -37,12 +37,12 @@ public sealed class FilterRecordsToolTests
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
             threat, Substitute.For<INotificationService>(),
             Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
         var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
             Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
         return NooseiToolHost.Filter(
             people: people, factions: factions, laws: new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()), settings: settings);
     }

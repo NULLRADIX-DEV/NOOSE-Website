@@ -446,7 +446,7 @@ public partial class DemoDataService
                 Title = title,
                 Category = category,
                 Pinned = pinned,
-                IsClassified = classified,
+                SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 OwnerTaskforceId = taskforce is null ? null : records.Taskforces.GetValueOrDefault(taskforce)?.Id,
                 ContentHtml = html,
             };

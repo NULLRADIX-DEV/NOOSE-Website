@@ -113,7 +113,7 @@ public partial class DemoDataService
                 Type = spec.Type,
                 Status = spec.Status,
                 Classification = spec.Classification,
-                IsClassified = spec.Classified,
+                SecrecyLevel = spec.Classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 Description = spec.Description,
                 Summary = spec.Summary,
                 ClosingNote = spec.ClosingNote,

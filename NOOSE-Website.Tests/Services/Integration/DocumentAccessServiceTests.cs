@@ -422,6 +422,29 @@ public sealed class DocumentAccessServiceTests
     }
 
     [Fact]
+    public async Task Access_to_a_hidden_document_is_not_managed()
+    {
+        using var ctx = new SqliteTestContext();
+        AddDocument(ctx, "eap", d => d.SecrecyLevel = DocumentClassification.Leadership);
+        AddDocument(ctx, "own", d => d.CreatedById = "creator1");
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("t1"));
+            // revoked for the creator
+            db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "own", AgentId = "creator1", CreatedAt = Ts });
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RevokeAsync("eap", "t1", chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RestoreAsync("own", "creator1", Writer("creator1")));
+
+        using var check = ctx.NewContext();
+        Assert.Equal("own", check.DocumentAccessExclusions.Single().DocumentId);
+    }
+
+    [Fact]
     public async Task RestoreAsync_RemovesExclusion_AndBroadcasts_OnHappyPath()
     {
         using var ctx = new SqliteTestContext();

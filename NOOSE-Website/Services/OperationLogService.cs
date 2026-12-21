@@ -70,7 +70,7 @@ public class OperationLogService(IDbContextFactory<AppDbContext> dbFactory, Oper
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var operation = await LoadVisibleAsync(db, operationId, actor, cancellationToken)
             ?? throw new UnauthorizedAccessException("Diese Operation ist für dich nicht zugänglich.");
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         if (!OperationLogRules.IsOpen(operation.Status))
         {
             throw new InvalidOperationException("Das Einsatztagebuch öffnet, sobald die Operation läuft.");
@@ -120,7 +120,7 @@ public class OperationLogService(IDbContextFactory<AppDbContext> dbFactory, Oper
         }
         var operation = await LoadVisibleAsync(db, entry.OperationId, actor, cancellationToken)
             ?? throw new UnauthorizedAccessException("Diese Operation ist für dich nicht zugänglich.");
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
 
         db.OperationLogEntries.Remove(entry);
         await db.SaveChangesAsync(cancellationToken);
@@ -136,7 +136,7 @@ public class OperationLogService(IDbContextFactory<AppDbContext> dbFactory, Oper
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var operation = await LoadVisibleAsync(db, operationId, actor, cancellationToken)
             ?? throw new UnauthorizedAccessException("Diese Operation ist für dich nicht zugänglich.");
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
 
         var entries = await db.OperationLogEntries.AsNoTracking()
             .Where(e => e.OperationId == operationId)

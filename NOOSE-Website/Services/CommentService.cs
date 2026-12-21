@@ -120,6 +120,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         {
             throw new UnauthorizedAccessException("Diesen Kommentar darf nur der Verfasser oder die Führung löschen.");
         }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, comment.EntityType, comment.EntityId, cancellationToken);
         db.Comments.Remove(comment); // soft delete
         await db.SaveChangesAsync(cancellationToken);
     }

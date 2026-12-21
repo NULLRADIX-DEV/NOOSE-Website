@@ -93,6 +93,25 @@ public static class DocumentClassificationRules
     /// <summary>Every level but Open and FAP.</summary>
     public static bool IsRestricted(DocumentClassification level) => level is not (DocumentClassification.None or DocumentClassification.Fap);
 
+    /// <summary>Level of two merged records: Open below FAP below the rest, two different restricted levels give EAP.</summary>
+    /// <remarks>The restricted levels are siblings, so only the Board surely may read both sources.</remarks>
+    public static DocumentClassification Stricter(DocumentClassification a, DocumentClassification b)
+    {
+        if (a == b)
+        {
+            return a;
+        }
+        var (stepA, stepB) = (Step(a), Step(b));
+        return stepA > stepB ? a : stepB > stepA ? b : DocumentClassification.Leadership;
+
+        static int Step(DocumentClassification level) => level switch
+        {
+            DocumentClassification.None => 0,
+            DocumentClassification.Fap => 1,
+            _ => 2,
+        };
+    }
+
     /// <summary>May appear in a Discord channel: only Open and FAP.</summary>
     public static bool IsChannelSafe(DocumentClassification level) => level is DocumentClassification.None or DocumentClassification.Fap;
 }

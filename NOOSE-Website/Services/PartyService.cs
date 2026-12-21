@@ -21,7 +21,7 @@ namespace NOOSE_Website.Services;
 public class PartyService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IProfileSuggestionService suggestion,
     IPersonService personService, IThreatScoreService threat, INotificationService notifications,
-    IPartyPhotoStorageService photoStorage, IRecencyService recency) : IPartyService
+    IPartyPhotoStorageService photoStorage, IRecencyService recency, ISapGrantService sapGrants) : IPartyService
 {
     private static string MentionScope(Party p) => MentionNotify.Scope(p.Description, p.Targets, p.Remarks);
 
@@ -151,9 +151,7 @@ public class PartyService(
             CaseNumber = g.CaseNumber,
             Name = g.Name,
             Classification = g.Classification,
-            IsClassified = g.IsClassified,
-            IsTRUClassified = g.IsTRUClassified,
-            IsHRBClassified = g.IsHRBClassified,
+            SecrecyLevel = g.SecrecyLevel,
             AgingDisabled = g.AgingDisabled,
             CreatedAt = g.CreatedAt,
             CreatedById = g.CreatedById,
@@ -241,6 +239,7 @@ public class PartyService(
         }
 
         db.Parties.Add(party);
+        await sapGrants.SetInSaveAsync(db, nameof(Party), party.Id, party.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         // import members from the create form, then build colleague links
@@ -251,10 +250,7 @@ public class PartyService(
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct()
                 .ToList();
-            var existing = existingIds.Count == 0
-                ? new HashSet<string>()
-                : (await db.People.Where(p => existingIds.Contains(p.Id)).Select(p => p.Id)
-                    .ToListAsync(cancellationToken)).ToHashSet();
+            var existing = await RecordVisibility.VisibleIdsAsync<Person>(db, existingIds, ClearanceScope.From(actor), cancellationToken);
 
             var added = new List<string>();
             var seen = new HashSet<string>();
@@ -291,7 +287,7 @@ public class PartyService(
             }
             if (added.Count > 0)
             {
-                await SuggestionsStageAsync(db, party.IsClassified, input.Members.Select(m => m.Role), cancellationToken);
+                await SuggestionsStageAsync(db, party.IsRestricted, input.Members.Select(m => m.Role), cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 foreach (var pid in added)
                 {
@@ -328,18 +324,18 @@ public class PartyService(
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, party.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
 
         var oldMentions = MentionScope(party);
         party.Name = input.Name.Trim();
         party.Description = input.Description.TrimToNull();
         party.Targets = input.Targets.TrimToNull();
         party.Remarks = input.Remarks.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, party.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Party), id, party.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         party.SecrecyLevel = input.SecrecyLevel;
 
+        await sapGrants.SetInSaveAsync(db, nameof(Party), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(party), "einer Parteiakte",
@@ -355,6 +351,7 @@ public class PartyService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
         db.Parties.Remove(party);
         CriticalChange.NoteDeletion(db, nameof(Party), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -369,6 +366,7 @@ public class PartyService(
         var party = await db.Parties.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
 
         party.IsDeleted = false;
         party.DeletedAt = null;
@@ -415,8 +413,7 @@ public class PartyService(
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, party.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Party), id, party.Classification, @new, justification, actor);
         party.Classification = @new;
@@ -473,8 +470,7 @@ public class PartyService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == partyId, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{partyId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, party.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
 
         var personId = await PersonIdDetermineAsync(db, input.PersonId, input.NewPersonName, actor, cancellationToken);
         if (await db.PartyMembers.AnyAsync(m => m.PartyId == partyId && m.PersonId == personId, cancellationToken))
@@ -491,7 +487,7 @@ public class PartyService(
             Role = input.Role.TrimToNull(),
             IsLead = input.IsLead,
         });
-        await SuggestionsStageAsync(db, party.IsClassified, new[] { input.Role }, cancellationToken);
+        await SuggestionsStageAsync(db, party.IsRestricted, new[] { input.Role }, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await PartyColleaguesSyncAsync(db, personId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
@@ -509,12 +505,11 @@ public class PartyService(
             ?? throw new InvalidOperationException("Mitgliedschaft nicht gefunden.");
         if (member.Party is { } memberParty)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberParty.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), memberParty.Id, memberParty.SecrecyLevel, cancellationToken);
         }
         member.Role = role.TrimToNull();
         member.IsLead = isLead;
-        await SuggestionsStageAsync(db, member.Party?.IsClassified == true, new[] { role }, cancellationToken);
+        await SuggestionsStageAsync(db, member.Party?.IsRestricted != false, new[] { role }, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await threat.NewCalculatePersonScoreAsync(member.PersonId, cancellationToken);
     }
@@ -529,8 +524,7 @@ public class PartyService(
         }
         if (member.Party is { } memberParty)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, memberParty.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), memberParty.Id, memberParty.SecrecyLevel, cancellationToken);
         }
         var personId = member.PersonId;
         // soft-delete keeps the membership as a history entry (exit date)
@@ -582,8 +576,7 @@ public class PartyService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == partyId, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{partyId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, party.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
         await RequireLeadershipOrELAsync(db, partyId, actor, cancellationToken);
         // only leadership may grant the lead flag
         if (asInvestigationLead)
@@ -619,8 +612,7 @@ public class PartyService(
         }
         if (allocation.Party is { } allocParty)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, allocParty.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), allocParty.Id, allocParty.SecrecyLevel, cancellationToken);
         }
         await RequireLeadershipOrELAsync(db, allocation.PartyId, actor, cancellationToken);
         db.PartyAgents.Remove(allocation);
@@ -635,6 +627,7 @@ public class PartyService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var allocation = await db.PartyAgents.FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken)
             ?? throw new InvalidOperationException("Zuteilung nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), allocation.PartyId, cancellationToken);
         allocation.IsInvestigationLead = @is;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -684,7 +677,7 @@ public class PartyService(
         var ids = new HashSet<string>(memberIds) { partyId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(Party), nameof(PartyMember), nameof(PartyAgent), nameof(Link) };
+        var types = new[] { nameof(Party), nameof(PartyMember), nameof(PartyAgent), nameof(Link), nameof(SapGrant) };
 
         return await db.AuditLogs
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
@@ -738,8 +731,7 @@ public class PartyService(
         // Check existence and visibility before writing a file.
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == partyId, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{partyId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, party.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
 
         // The first photo becomes the title image automatically.
         var isFirst = !await db.PartyPhotos.AnyAsync(f => f.PartyId == partyId, cancellationToken);
@@ -780,8 +772,7 @@ public class PartyService(
         }
         if (photo.Party is { } photoParty)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoParty.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), photoParty.Id, photoParty.SecrecyLevel, cancellationToken);
         }
         // The title image is the record's profile picture: hand it on instead of leaving the file blank.
         if (photo.IsTitleImage)
@@ -807,8 +798,7 @@ public class PartyService(
             ?? throw new InvalidOperationException($"Foto '{photoId}' nicht gefunden.");
         if (photo.Party is { } photoParty)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoParty.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), photoParty.Id, photoParty.SecrecyLevel, cancellationToken);
         }
 
         // Exactly one title image per party: clear all siblings, mark this one.

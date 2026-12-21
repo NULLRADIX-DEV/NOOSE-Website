@@ -20,7 +20,7 @@ public sealed class DrugRouteHeadTests : IDisposable
     private DrugRouteService NewService()
         => new(_ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IPersonService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IDrugRoutePhotoStorageService>());
+            Substitute.For<IDrugRoutePhotoStorageService>(), new SapGrantService(_ctx.Factory));
 
     private int _seq;
 
@@ -87,9 +87,9 @@ public sealed class DrugRouteHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("r-visible");
-        SeedFull("r-vs", x => x.IsClassified = true);
-        SeedFull("r-vs-tru", x => { x.IsClassified = true; x.IsTRUClassified = true; });
-        SeedFull("r-vs-hrb", x => { x.IsClassified = true; x.IsHRBClassified = true; });
+        SeedFull("r-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("r-vs-tru", x => x.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("r-vs-hrb", x => x.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("r-deleted", x => x.IsDeleted = true);
         SeedShare("r-visible", PartnerAgency.LSPD);
         SeedShare("r-vs", PartnerAgency.LSPD);
@@ -130,7 +130,7 @@ public sealed class DrugRouteHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_record_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("r-vs", x => x.IsClassified = true);
+        SeedFull("r-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("r-deleted", x => x.IsDeleted = true);
         SeedFull("r-open");
         using (var db = _ctx.NewContext())
@@ -183,7 +183,7 @@ public sealed class DrugRouteHeadTests : IDisposable
         SeedFull("r-open");
         using (var db = _ctx.NewContext())
         {
-            db.Factions.Single(f => f.Id == "f-1").IsClassified = true;
+            db.Factions.Single(f => f.Id == "f-1").SecrecyLevel = DocumentClassification.Leadership;
             db.SaveChanges();
         }
         var svc = NewService();
@@ -242,9 +242,7 @@ public sealed class DrugRouteHeadTests : IDisposable
             x.ModifiedById = "mod";
             x.CreatedById = "cre";
             x.AgingDisabled = true;
-            x.IsClassified = true;
-            x.IsTRUClassified = true;
-            x.IsHRBClassified = true;
+            x.SecrecyLevel = DocumentClassification.Tru;
         });
         var svc = NewService();
         var scope = Leadership();

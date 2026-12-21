@@ -44,7 +44,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, actor.IsLeadership(), cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, ViewerScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die Ziel-Akte wurde nicht gefunden.");
         }
@@ -136,7 +136,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
             throw new InvalidOperationException("Ungültiger Antragstyp.");
         }
 
-        if (!await Visibility.IsRecordVisibleAsync(db, request.TargetType, request.TargetId, actor.IsLeadership(), cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, request.TargetType, request.TargetId, ViewerScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die Ziel-Akte ist nicht (mehr) für dich sichtbar.");
         }

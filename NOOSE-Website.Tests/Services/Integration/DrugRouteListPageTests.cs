@@ -19,7 +19,7 @@ public sealed class DrugRouteListPageTests
     private static DrugRouteService Build(SqliteTestContext ctx)
         => new(ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IPersonService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IDrugRoutePhotoStorageService>());
+            Substitute.For<IDrugRoutePhotoStorageService>(), new SapGrantService(ctx.Factory));
 
     private static ViewerScope Agent2() => ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("a2").WithRank(Rank.SpecialAgent).Build());

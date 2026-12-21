@@ -23,7 +23,7 @@ public sealed class ThreatScoreQueueTests
         => new(ctx.Factory, Substitute.For<NOOSE_Website.Infrastructure.Storage.IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(), queue);
+            Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(), queue, new SapGrantService(ctx.Factory));
 
     private static ThreatScoreWorker BuildWorker(ThreatScoreQueue queue, IThreatScoreService threat,
         ILogger<ThreatScoreWorker>? logger = null)

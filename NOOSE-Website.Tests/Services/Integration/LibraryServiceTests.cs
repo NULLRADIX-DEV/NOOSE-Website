@@ -23,7 +23,7 @@ public sealed class LibraryServiceTests
         storage.IsAllowedType(Arg.Any<string>()).Returns(allowType);
         storage.SaveAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("saved-file.bin");
-        return (new LibraryService(ctx.Factory, storage), storage);
+        return (new LibraryService(ctx.Factory, storage, new SapGrantService(ctx.Factory)), storage);
     }
 
     // Rank >= SpecialAgentInCharge(4) => IsLeadership(): may assign any level, may delete.
@@ -163,9 +163,9 @@ public sealed class LibraryServiceTests
         var file = await svc.UploadAsync("Secret", null, DocumentClassification.Tru,
             content, "s.pdf", "application/pdf", 1, TruWriter());
 
-        Assert.True(file.IsTRUClassified);
+        Assert.Equal(DocumentClassification.Tru, file.SecrecyLevel);
         using var check = ctx.NewContext();
-        Assert.True(await check.LibraryFiles.AnyAsync(f => f.IsTRUClassified));
+        Assert.Equal(DocumentClassification.Tru, (await check.LibraryFiles.SingleAsync()).SecrecyLevel);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class LibraryServiceTests
 
         using var check = ctx.NewContext();
         var row = await check.LibraryFiles.SingleAsync(f => f.Id == "f1");
-        Assert.True(row.IsClassified);
+        Assert.Equal(DocumentClassification.Leadership, row.SecrecyLevel);
     }
 
     [Fact]
@@ -307,7 +307,74 @@ public sealed class LibraryServiceTests
             () => svc.RefreshAsync("f1", "T", null, DocumentClassification.Leadership, TruWriter()));
     }
 
+    // ---------- SAP list ----------
+
+    [Fact]
+    public async Task Sap_file_keeps_its_list_with_the_level()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(Seed.Agent("lead", Rank.Director), Seed.Agent("a1"));
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+        using var content = new MemoryStream(new byte[] { 1 });
+
+        var file = await svc.UploadAsync("Akte", null, DocumentClassification.Sap,
+            content, "f.pdf", "application/pdf", 1, Leader(), ["a1"]);
+        Assert.Equal(["a1", "lead"], Listed(ctx, file.Id));
+
+        // no list given
+        await svc.RefreshAsync(file.Id, "Akte 2", null, DocumentClassification.Sap, Leader());
+        Assert.Equal(["a1", "lead"], Listed(ctx, file.Id));
+
+        await svc.RefreshAsync(file.Id, "Akte 2", null, DocumentClassification.Leadership, Leader());
+        Assert.Empty(Listed(ctx, file.Id));
+    }
+
+    [Fact]
+    public async Task Upload_with_a_refused_list_stores_no_file()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("lead", Rank.Director));
+            db.SaveChanges();
+        }
+        var (svc, storage) = Build(ctx);
+        using var content = new MemoryStream(new byte[] { 1 });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UploadAsync("Akte", null, DocumentClassification.Sap,
+            content, "f.pdf", "application/pdf", 1, Leader(), ["ghost"]));
+
+        await storage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        using var check = ctx.NewContext();
+        Assert.False(await check.LibraryFiles.AnyAsync());
+    }
+
+    private static string[] Listed(SqliteTestContext ctx, string fileId)
+    {
+        using var db = ctx.NewContext();
+        return db.SapGrants.Where(g => g.EntityType == nameof(LibraryFile) && g.EntityId == fileId)
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal).ToArray();
+    }
+
     // ---------- DeleteAsync ----------
+
+    [Fact]
+    public async Task DeleteAsync_Throws_ForLeadershipBelowTheBoard_OnEap()
+    {
+        using var ctx = new SqliteTestContext();
+        AddFile(ctx, "f1", DocumentClassification.Leadership);
+        var (svc, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.DeleteAsync("f1", ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build()));
+
+        using var check = ctx.NewContext();
+        Assert.True(await check.LibraryFiles.AnyAsync(f => f.Id == "f1"));
+    }
 
     [Fact]
     public async Task DeleteAsync_RemovesRow_OnHappyPath()

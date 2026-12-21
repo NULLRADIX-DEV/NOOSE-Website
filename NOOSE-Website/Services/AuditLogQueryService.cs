@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Common;
@@ -15,7 +16,7 @@ public class AuditLogQueryService(IDbContextFactory<AppDbContext> dbFactory) : I
         Permission.RequireClassifiedRead(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var q = db.AuditLogs.AsNoTracking().AsQueryable();
+        var q = db.AuditLogs.AsNoTracking().WithoutSapLists(ClearanceScope.From(actor));
         if (!string.IsNullOrWhiteSpace(filter.AgentId))
         {
             q = q.Where(x => x.AgentId == filter.AgentId);
@@ -95,7 +96,7 @@ public class AuditLogQueryService(IDbContextFactory<AppDbContext> dbFactory) : I
             .ToList();
 
         // union of types that actually appear in either log
-        var changeTypes = await db.AuditLogs.AsNoTracking().Select(x => x.EntityType).Distinct().ToListAsync(cancellationToken);
+        var changeTypes = await db.AuditLogs.AsNoTracking().WithoutSapLists(ClearanceScope.From(actor)).Select(x => x.EntityType).Distinct().ToListAsync(cancellationToken);
         var accessTypes = await db.AccessLogs.AsNoTracking().Select(x => x.EntityType).Distinct().ToListAsync(cancellationToken);
         var types = changeTypes.Union(accessTypes).OrderBy(t => t).ToList();
 

@@ -23,7 +23,7 @@ public sealed class OperationListPageTests
             .Returns(new RecencySettings(30, 90, false));
         return new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
-            cache ?? new MemoryCache(new MemoryCacheOptions()));
+            cache ?? new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(

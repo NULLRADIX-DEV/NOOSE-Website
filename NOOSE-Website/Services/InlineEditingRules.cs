@@ -11,8 +11,9 @@ public static class InlineEditingRules
     /// <summary>Same normalisation the save paths apply.</summary>
     public static string? Normalize(string? value) => value.TrimToNull();
 
-    /// <summary>Mirrors the write and secrecy guards, gated by the switch.</summary>
-    public static bool MayInline(InlineEditingMode mode, ClaimsPrincipal user, DocumentClassification secrecy)
+    /// <summary>Mirrors the write and clearance guards, gated by the switch; SAP needs the list membership.</summary>
+    public static bool MayInline(InlineEditingMode mode, ClaimsPrincipal user, DocumentClassification secrecy,
+        bool onSapList = false)
         => mode switch
         {
             InlineEditingMode.Alle => true,
@@ -20,7 +21,7 @@ public static class InlineEditingRules
             _ => false,
         }
         && user.MayWrite()
-        && ClearanceScope.From(user).CanSee(secrecy);
+        && ClearanceScope.From(user).CanSee(secrecy, onSapList);
 
     /// <summary>Stored switch value; anything unknown means off.</summary>
     /// <summary>Secrecy the agent saw; falls back when unreadable.</summary>

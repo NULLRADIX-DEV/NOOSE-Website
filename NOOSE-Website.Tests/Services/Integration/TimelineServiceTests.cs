@@ -55,7 +55,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedAt = Utc(1) });
             db.SaveChanges();
         }
@@ -73,7 +73,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedAt = Utc(1) });
             db.SaveChanges();
         }
@@ -723,7 +723,7 @@ public sealed class TimelineServiceTests
         {
             db.Factions.Add(Seed.Faction("f1"));
             db.People.Add(Seed.Person("pm", "Member"));
-            db.People.Add(Seed.Person("pv", "Covert", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("pv", "Covert", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.FactionMembers.Add(new FactionMember
             {
                 Id = "m1", FactionId = "f1", PersonId = "pm", CreatedAt = Utc(1), IsDeleted = true, DeletedAt = Utc(3),
@@ -914,7 +914,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedById = "other", CreatedAt = Utc(5) });
             db.SaveChanges();
         }

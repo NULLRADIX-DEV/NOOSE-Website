@@ -136,8 +136,7 @@ public class PersonDocService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var doc = await CreateDocAsync(db, personId, input, cancellationToken);
         // measures feed both faction heat and the person score
@@ -174,8 +173,7 @@ public class PersonDocService(
 
         if (doc.Person is { } docPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, docPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), docPerson.Id, docPerson.SecrecyLevel, cancellationToken);
         }
 
         // capture old state before overwriting; status re-evaluation needs both
@@ -305,8 +303,7 @@ public class PersonDocService(
         }
         if (doc.Person is { } docPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, docPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), docPerson.Id, docPerson.SecrecyLevel, cancellationToken);
         }
 
         // if this shot-doc set the current death window, undo the status on delete

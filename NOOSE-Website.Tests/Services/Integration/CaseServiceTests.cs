@@ -23,7 +23,8 @@ public sealed class CaseServiceTests
             .Returns("FIB-V-2026-0001");
         var suggestion = Substitute.For<IProfileSuggestionService>();
         return new CaseService(ctx.Factory, caseNo, suggestion,
-            notifications ?? Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+            notifications ?? Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(),
+            new SapGrantService(ctx.Factory));
     }
 
     // Director => IsLeadership() and MayHighestClassification().

@@ -66,7 +66,9 @@ public class RelationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await db.People.AnyAsync(p => p.Id == personBId, cancellationToken))
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), personAId, cancellationToken);
+        // hidden equals missing
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personBId, ClearanceScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die gewählte Person wurde nicht gefunden.");
         }
@@ -101,6 +103,7 @@ public class RelationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var relation = await db.PersonRelations.FindAsync([relationId], cancellationToken)
             ?? throw new InvalidOperationException("Beziehung nicht gefunden.");
+        await RequireMaySeeBothAsync(db, actor, relation, cancellationToken);
         if (relation.Type != type)
         {
             var duplicate = await db.PersonRelations.AnyAsync(r =>
@@ -135,6 +138,7 @@ public class RelationService(
         {
             return;
         }
+        await RequireMaySeeBothAsync(db, actor, b, cancellationToken);
         var personAId = b.PersonAId;
         var personBId = b.PersonBId;
         db.PersonRelations.Remove(b);
@@ -142,5 +146,12 @@ public class RelationService(
         // relation affects the score of both persons
         await threat.NewCalculatePersonScoreAsync(personAId, cancellationToken);
         await threat.NewCalculatePersonScoreAsync(personBId, cancellationToken);
+    }
+
+    private static async Task RequireMaySeeBothAsync(AppDbContext db, ClaimsPrincipal actor, PersonRelation relation,
+        CancellationToken cancellationToken)
+    {
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), relation.PersonAId, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), relation.PersonBId, cancellationToken);
     }
 }

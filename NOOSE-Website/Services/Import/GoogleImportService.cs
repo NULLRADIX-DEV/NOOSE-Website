@@ -32,6 +32,9 @@ public sealed class GoogleDocImportInput
     public string? Title { get; set; }
     public string? Category { get; set; }
     public DocumentClassification Classification { get; set; }
+
+    /// <summary>SAP list of the new document; the importing agent is always on it.</summary>
+    public IReadOnlyList<string>? SapAgentIds { get; set; }
 }
 
 /// <summary>Imports Google Docs into the document library and keeps imported originals current.</summary>
@@ -60,6 +63,7 @@ public sealed partial class GoogleImportService(
     IDbContextFactory<AppDbContext> dbFactory,
     IGoogleExportFetcher fetcher,
     ITextImageStorageService imageStorage,
+    ISapGrantService sapGrants,
     ILogger<GoogleImportService> logger) : IGoogleImportService
 {
     /// <summary>Imports and refreshes one agent may start within the quota window, Docs and Slides together.</summary>
@@ -87,11 +91,13 @@ public sealed partial class GoogleImportService(
 
             document.Title = Cap(TestEngine.Trim(input.Title) ?? conversion.Title ?? sourceName ?? "Google-Dokument", 300);
             document.Category = input.Category.TrimToNull() is { } category ? Cap(category, 120) : null;
-            document.Classification = input.Classification;
+            document.SecrecyLevel = input.Classification;
             document.ContentHtml = conversion.EditableHtml;
             document.ImportedHtml = input.Mode == GoogleImportMode.Original ? conversion.OriginalHtml : null;
             Stamp(document, sourceKind, sourceId, actor);
             db.Documents.Add(document);
+            await sapGrants.SetInSaveAsync(db, nameof(Document), document.Id, document.SecrecyLevel, input.SapAgentIds,
+                actor, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return document;
         }

@@ -1,4 +1,5 @@
 using System.Reflection;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
@@ -48,7 +49,8 @@ public static class HeadAsserts
         }
         foreach (var prop in rows[0].GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name))
+            // no level sets all
+            if (prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name) || SecrecyMirror.IsLegacyFlag(rows[0], prop.Name))
             {
                 continue;
             }

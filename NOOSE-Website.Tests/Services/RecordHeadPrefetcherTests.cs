@@ -44,7 +44,7 @@ public sealed class RecordHeadPrefetcherTests : IDisposable
         return new PersonService(_ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(), threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(),
-            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat));
+            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat), new SapGrantService(_ctx.Factory));
     }
 
     private async Task SeedAsync(Action<Person>? configure = null)
@@ -108,7 +108,7 @@ public sealed class RecordHeadPrefetcherTests : IDisposable
     [Fact]
     public async Task Warmed_hidden_record_yields_null()
     {
-        await SeedAsync(p => p.IsClassified = true);
+        await SeedAsync(p => p.SecrecyLevel = DocumentClassification.Leadership);
         var cache = NewCache();
         await Build(RealPeople()).WarmAsync("/personen/" + Id, Agent, cache, default);
 
@@ -150,7 +150,7 @@ public sealed class RecordHeadPrefetcherTests : IDisposable
         await Build(RealPeople()).WarmAsync("/personen/" + Id, Agent, cache, default);
         await using (var db = _ctx.NewContext())
         {
-            (await db.People.SingleAsync(p => p.Id == Id)).IsClassified = true;
+            (await db.People.SingleAsync(p => p.Id == Id)).SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
         var user = Substitute.For<ICurrentUserService>();

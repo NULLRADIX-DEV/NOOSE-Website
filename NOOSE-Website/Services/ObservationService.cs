@@ -127,8 +127,7 @@ public class ObservationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var orgId = input.OrgId.TrimToNull();
         var obs = new Observation
@@ -163,8 +162,7 @@ public class ObservationService(
 
         if (obs.Person is { } obsPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, obsPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), obsPerson.Id, obsPerson.SecrecyLevel, cancellationToken);
         }
 
         var oldText = MentionNotify.Scope(obs.Sighting, obs.Result);
@@ -194,8 +192,7 @@ public class ObservationService(
         }
         if (obs.Person is { } obsPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, obsPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), obsPerson.Id, obsPerson.SecrecyLevel, cancellationToken);
         }
 
         var personId = obs.PersonId;

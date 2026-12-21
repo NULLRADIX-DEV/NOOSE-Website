@@ -18,6 +18,9 @@ public class DocumentInput
     /// <summary>Classification level; the service checks the actor may set it.</summary>
     public DocumentClassification Classification { get; set; }
 
+    /// <summary>SAP list of the document; null leaves a stored list unchanged, an empty one is refused.</summary>
+    public IReadOnlyList<string>? SapAgentIds { get; set; }
+
     /// <summary>When set, the document is taskforce-internal (created from a taskforce's sources).</summary>
     public string? OwnerTaskforceId { get; set; }
 }
