@@ -125,6 +125,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         {
             document.ContentHtml = HtmlCleanup.Clean(input.ContentHtml);
         }
+        CriticalChange.NoteSecrecy(db, nameof(Document), id, document.SecrecyLevel, input.Classification, input.SecrecyReason, actor);
         document.SecrecyLevel = input.Classification;
         await sapGrants.SetInSaveAsync(db, nameof(Document), id, input.Classification, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

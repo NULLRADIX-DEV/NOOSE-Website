@@ -1,5 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
@@ -602,6 +604,60 @@ public sealed class PersonMergeServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).MergeAsync("src", "dst", chief));
 
         AssertUntouched(ctx);
+    }
+
+    [Fact]
+    public async Task MergeAsync_IgnoresLeftoverRowsOfANonSapFile()
+    {
+        using var ctx = new SqliteTestContext();
+        // leftovers on the open target
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1", "a2"], ["a2", "old"]);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1", "a2"], Listed(ctx, "dst"));
+        Assert.Empty(Listed(ctx, "src"));
+
+        // and on the open source
+        using var other = new SqliteTestContext();
+        SeedPair(other, DocumentClassification.None, DocumentClassification.Sap, ["old"], ["a1"]);
+
+        await NewService(other).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1"], Listed(other, "dst"));
+        Assert.Empty(Listed(other, "src"));
+    }
+
+    private sealed class FailingSave : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => throw new DbUpdateException("kaputt");
+    }
+
+    [Fact]
+    public async Task MergeAsync_MovesNothing_WhenTheFinalSaveFails()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1"]);
+        using (var db = ctx.NewContext())
+        {
+            db.Comments.Add(new Comment { EntityType = PersonType, EntityId = "src", Text = "geheim" });
+            db.SaveChanges();
+        }
+        var factory = new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(ctx.Connection).AddInterceptors(new FailingSave()).Options);
+        var publicWanted = Substitute.For<IPublicWantedService>();
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => new PersonMergeService(factory, publicWanted, new SapGrantService(factory)).MergeAsync("src", "dst", Boss()));
+
+        AssertUntouched(ctx);
+        using var read = ctx.NewContext();
+        Assert.Equal("src", read.Comments.Single().EntityId);
+        Assert.Equal(DocumentClassification.None, read.People.Single(p => p.Id == "dst").SecrecyLevel);
+        Assert.Equal(["a1"], Listed(ctx, "src"));
+        await publicWanted.DidNotReceiveWithAnyArgs().RetractForRecordAsync(default!, default!, default!, default);
     }
 
     [Fact]

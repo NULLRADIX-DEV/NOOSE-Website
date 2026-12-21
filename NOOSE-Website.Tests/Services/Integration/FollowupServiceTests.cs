@@ -414,6 +414,7 @@ public sealed class FollowupServiceTests
         var f = MakeFollowup("Person", "p11", x => { x.CreatedById = "other"; x.ResponsibleAgentId = "other"; });
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p11"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -433,6 +434,7 @@ public sealed class FollowupServiceTests
         var f = MakeFollowup("Person", "p12", x => x.CreatedById = "me");
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p12"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -455,6 +457,7 @@ public sealed class FollowupServiceTests
         var f = MakeFollowup("Person", "p13", x => x.CreatedById = "other");
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p13"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -483,6 +486,7 @@ public sealed class FollowupServiceTests
         });
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p14"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -507,6 +511,7 @@ public sealed class FollowupServiceTests
         var f = MakeFollowup("Person", "p15", x => x.CreatedById = "me");
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p15"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -527,6 +532,7 @@ public sealed class FollowupServiceTests
         var f = MakeFollowup("Person", "p16", x => { x.CreatedById = "other"; x.ResponsibleAgentId = "me"; });
         using (var db = ctx.NewContext())
         {
+            db.People.Add(Seed.Person("p16"));
             db.Followups.Add(f);
             db.SaveChanges();
         }
@@ -547,6 +553,89 @@ public sealed class FollowupServiceTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => svc.DeleteAsync("missing", Leader()));
+    }
+
+    // ---------- hidden record ----------
+
+    // EAP: above a Section Chief
+    private static string SeedOnHiddenRecord(SqliteTestContext ctx, Action<Followup> configure)
+    {
+        var f = MakeFollowup("Person", "vs", configure);
+        using var db = ctx.NewContext();
+        db.People.Add(Seed.Person("vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+        db.Followups.Add(f);
+        db.SaveChanges();
+        return f.Id;
+    }
+
+    private static Followup Stored(SqliteTestContext ctx, string id)
+    {
+        using var db = ctx.NewContext();
+        return db.Followups.AsNoTracking().Single(w => w.Id == id);
+    }
+
+    private static ClaimsPrincipal Chief()
+        => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+    [Fact]
+    public async Task RefreshAsync_Throws_WhenTheRecordIsHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        // creator and responsible alike
+        var id = SeedOnHiddenRecord(ctx, x => { x.CreatedById = "me"; x.ResponsibleAgentId = "me"; x.Note = "alt"; });
+        var svc = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.RefreshAsync(id, new FollowupInput(Future, "neu", "me"), Junior("me")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.RefreshAsync(id, new FollowupInput(Future, "neu", "me"), Chief()));
+
+        Assert.Equal("alt", Stored(ctx, id).Note);
+        Assert.Equal(Past, Stored(ctx, id).DueAt);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_OnAHiddenRecord_IsLeftToTheResponsibleAgent()
+    {
+        using var ctx = new SqliteTestContext();
+        var id = SeedOnHiddenRecord(ctx, x => { x.CreatedById = "creator"; x.ResponsibleAgentId = "me"; });
+        var svc = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CompleteAsync(id, Junior("creator")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CompleteAsync(id, Chief()));
+        Assert.False(Stored(ctx, id).Done);
+
+        await svc.CompleteAsync(id, Junior("me"));
+
+        Assert.True(Stored(ctx, id).Done);
+        Assert.Equal("me", Stored(ctx, id).DoneById);
+    }
+
+    [Fact]
+    public async Task ReopenAsync_Throws_WhenTheRecordIsHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        var id = SeedOnHiddenRecord(ctx, x => { x.CreatedById = "me"; x.ResponsibleAgentId = "me"; x.Done = true; });
+        var svc = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ReopenAsync(id, Junior("me")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ReopenAsync(id, Chief()));
+
+        Assert.True(Stored(ctx, id).Done);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Throws_WhenTheRecordIsHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        var id = SeedOnHiddenRecord(ctx, x => { x.CreatedById = "me"; x.ResponsibleAgentId = "me"; });
+        var svc = Build(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync(id, Junior("me")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync(id, Chief()));
+
+        // still there
+        Assert.Equal(id, Stored(ctx, id).Id);
     }
 
     // ---------- GetMyDueAsync ----------

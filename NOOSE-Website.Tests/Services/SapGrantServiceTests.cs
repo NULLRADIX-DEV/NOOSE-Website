@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Infrastructure.Storage;
@@ -296,6 +297,56 @@ public sealed class SapGrantServiceTests : IDisposable
         Assert.Equal(["a1", "a2"], members.Select(m => m.AgentId));
         Assert.Equal("Codename-a1", members[0].Codename);
         Assert.Equal(2, (await Grants().GetAsync(nameof(Person), Id, Board())).Count);
+    }
+
+    [Theory]
+    [InlineData("person")]
+    [InlineData("Taskforce")]
+    [InlineData("Widget")]
+    public async Task A_type_without_levels_has_no_list(string type)
+    {
+        using (var db = _ctx.NewContext())
+        {
+            // stray row
+            db.SapGrants.Add(new SapGrant { EntityType = type, EntityId = "x1", AgentId = "a1" });
+            db.Taskforces.Add(new Taskforce { Id = "x1", Name = "TF", CaseNumber = "FIB-TF-2026-0001" });
+            db.SaveChanges();
+        }
+
+        Assert.Empty(await Grants().GetAsync(type, "x1", Board()));
+    }
+
+    // ---------- trash ----------
+
+    [Fact]
+    public async Task A_trashed_sap_record_keeps_its_list_and_comes_back_behind_it()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1");
+        // real soft delete
+        var options = AuditChain.Options(_ctx, new AuditChain.FixedUser(new CurrentUserInfo("ad", "Codename-ad", false, false, false)));
+        var people = People(new TestDbContextFactory(options));
+
+        await people.DeleteAsync(Id, "Dublette", Board());
+
+        using (var db = _ctx.NewContext())
+        {
+            Assert.True(db.People.IgnoreQueryFilters().Single().IsDeleted);
+        }
+        Assert.Equal(["a1"], Listed());
+        Assert.False(await SeesAsync(A1()));
+
+        await people.RestoreAsync(Id, Board());
+
+        Assert.Equal(["a1"], Listed());
+        Assert.True(await SeesAsync(A1()));
+        Assert.False(await SeesAsync(Actor("a2", Rank.SpecialAgent)));
+        Assert.False(await SeesAsync(Dsc()));
+    }
+
+    private async Task<bool> SeesAsync(ClaimsPrincipal viewer)
+    {
+        await using var db = _ctx.NewContext();
+        return await Visibility.IsRecordVisibleAsync(db, nameof(Person), Id, ViewerScope.From(viewer));
     }
 
     // ---------- change log ----------

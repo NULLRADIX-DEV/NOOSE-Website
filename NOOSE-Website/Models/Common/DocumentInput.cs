@@ -18,6 +18,9 @@ public class DocumentInput
     /// <summary>Classification level; the service checks the actor may set it.</summary>
     public DocumentClassification Classification { get; set; }
 
+    /// <summary>Why the secrecy level is loosened; required by the service when the audience widens.</summary>
+    public string? SecrecyReason { get; set; }
+
     /// <summary>SAP list of the document; null leaves a stored list unchanged, an empty one is refused.</summary>
     public IReadOnlyList<string>? SapAgentIds { get; set; }
 

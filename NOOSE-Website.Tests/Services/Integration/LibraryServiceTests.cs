@@ -334,6 +334,39 @@ public sealed class LibraryServiceTests
     }
 
     [Fact]
+    public async Task Loosening_a_sap_file_needs_a_reason()
+    {
+        using var ctx = new SqliteTestContext();
+        AddFile(ctx, "f1", configure: f => f.SecrecyLevel = DocumentClassification.Sap);
+        using (var db = ctx.NewContext())
+        {
+            db.SapGrants.Add(new SapGrant { EntityType = nameof(LibraryFile), EntityId = "f1", AgentId = "a1" });
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => svc.RefreshAsync("f1", "Neu", null, DocumentClassification.None, Leader()));
+
+        // nothing saved
+        using (var check = ctx.NewContext())
+        {
+            var stored = check.LibraryFiles.Single();
+            Assert.Equal(("File f1", DocumentClassification.Sap), (stored.Title, stored.SecrecyLevel));
+            Assert.Equal(["a1"], Listed(ctx, "f1"));
+        }
+
+        await svc.RefreshAsync("f1", "Neu", null, DocumentClassification.None, Leader(), secrecyReason: "Lage vorbei");
+
+        using var read = ctx.NewContext();
+        Assert.Equal(DocumentClassification.None, read.LibraryFiles.Single().SecrecyLevel);
+        Assert.Empty(Listed(ctx, "f1"));
+        var note = Assert.Single(read.AuditLogs.ToList(), a => a.Action == AuditAction.Justified);
+        Assert.Equal((nameof(LibraryFile), "f1"), (note.EntityType, note.EntityId));
+        Assert.Contains("Lage vorbei", note.ChangesJson);
+    }
+
+    [Fact]
     public async Task Upload_with_a_refused_list_stores_no_file()
     {
         using var ctx = new SqliteTestContext();

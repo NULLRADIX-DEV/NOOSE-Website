@@ -265,6 +265,7 @@ public sealed class ObservationServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1"));
+            db.Factions.Add(Seed.Faction("f1"));
             db.SaveChanges();
         }
         var (svc, threat) = Build(ctx);
@@ -355,6 +356,7 @@ public sealed class ObservationServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1"));
+            db.PersonGroups.Add(new PersonGroup { Id = "g1", Name = "Gruppe" });
             db.Observations.Add(obs);
             db.SaveChanges();
         }
@@ -411,6 +413,59 @@ public sealed class ObservationServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.RefreshAsync(obs.Id, input, Junior()));
+    }
+
+    // ---------- linked organisation ----------
+
+    // f-vs is EAP, f1 open
+    private static void SeedOrgs(SqliteTestContext ctx, params Observation[] observations)
+    {
+        using var db = ctx.NewContext();
+        db.People.Add(Seed.Person("p1"));
+        db.Factions.AddRange(Seed.Faction("f1"),
+            Seed.Faction("f-vs", "Geheim", f => f.SecrecyLevel = DocumentClassification.Leadership));
+        db.Observations.AddRange(observations);
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task CreateAsync_RefusesAHiddenOrganisationLikeAMissingOne()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOrgs(ctx);
+        var (svc, _) = Build(ctx);
+
+        Task<Exception?> Refusal(string type, string id) => Record.ExceptionAsync(() => svc.CreateAsync("p1",
+            new ObservationInput { Start = T0, OrgType = type, OrgId = id }, Junior()));
+
+        var hidden = Assert.IsType<InvalidOperationException>(await Refusal(nameof(Faction), "f-vs"));
+        foreach (var (type, id) in new[] { (nameof(Faction), "ghost"), ("faction", "f-vs"), (nameof(Person), "p1") })
+        {
+            Assert.Equal(hidden.Message, Assert.IsType<InvalidOperationException>(await Refusal(type, id)).Message);
+        }
+
+        using var check = ctx.NewContext();
+        Assert.Equal(0, await check.Observations.CountAsync());
+    }
+
+    [Fact]
+    public async Task RefreshAsync_KeepsAHiddenOrganisationButNeverTakesANewOne()
+    {
+        using var ctx = new SqliteTestContext();
+        var linked = Obs("p1", T0, o => { o.OrgType = nameof(Faction); o.OrgId = "f-vs"; });
+        var open = Obs("p1", T0, o => { o.OrgType = nameof(Faction); o.OrgId = "f1"; o.Location = "alt"; });
+        SeedOrgs(ctx, linked, open);
+        var (svc, _) = Build(ctx);
+        var input = new ObservationInput { Start = T0, Location = "neu", OrgType = nameof(Faction), OrgId = "f-vs" };
+
+        await svc.RefreshAsync(linked.Id, input, Junior());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.RefreshAsync(open.Id, input, Junior()));
+
+        using var check = ctx.NewContext();
+        var kept = await check.Observations.SingleAsync(o => o.Id == linked.Id);
+        Assert.Equal(("neu", "f-vs"), (kept.Location, kept.OrgId));
+        var refused = await check.Observations.SingleAsync(o => o.Id == open.Id);
+        Assert.Equal(("alt", "f1"), (refused.Location, refused.OrgId));
     }
 
     // ---------- DeleteAsync ----------

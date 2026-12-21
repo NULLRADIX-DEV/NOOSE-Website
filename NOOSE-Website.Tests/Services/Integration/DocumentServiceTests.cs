@@ -575,6 +575,41 @@ public sealed class DocumentServiceTests
     }
 
     [Fact]
+    public async Task RefreshAsync_LooseningASapDocument_NeedsAReason()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1", "Alt", d => d.SecrecyLevel = DocumentClassification.Sap));
+            db.SapGrants.Add(new SapGrant { EntityType = nameof(Document), EntityId = "d1", AgentId = "a1" });
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.RefreshAsync("d1", ValidInput("Neu"), Leader()));
+
+        // nothing saved
+        using (var check = ctx.NewContext())
+        {
+            var stored = check.Documents.Single();
+            Assert.Equal(("Alt", DocumentClassification.Sap), (stored.Title, stored.SecrecyLevel));
+            Assert.Equal("a1", check.SapGrants.Single().AgentId);
+            Assert.Empty(check.AuditLogs.ToList());
+        }
+
+        var input = ValidInput("Neu");
+        input.SecrecyReason = "Einsatz abgeschlossen";
+        await svc.RefreshAsync("d1", input, Leader());
+
+        using var read = ctx.NewContext();
+        Assert.Equal(DocumentClassification.None, read.Documents.Single().SecrecyLevel);
+        Assert.Empty(read.SapGrants.ToList());
+        var note = Assert.Single(read.AuditLogs.ToList(), a => a.Action == AuditAction.Justified);
+        Assert.Equal((nameof(Document), "d1"), (note.EntityType, note.EntityId));
+        Assert.Contains("Einsatz abgeschlossen", note.ChangesJson);
+    }
+
+    [Fact]
     public async Task Leadership_below_the_board_neither_pins_nor_deletes_an_eap_document()
     {
         using var ctx = new SqliteTestContext();

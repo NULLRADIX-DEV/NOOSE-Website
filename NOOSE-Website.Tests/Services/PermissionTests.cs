@@ -308,6 +308,25 @@ public sealed class PermissionTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Guard(nameof(Person), "trashed"));
     }
 
+    [Theory]
+    [InlineData("person")]
+    [InlineData("PERSON")]
+    [InlineData("Person ")]
+    [InlineData("taskforce")]
+    [InlineData("Widget")]
+    [InlineData("SapGrant")]
+    [InlineData("")]
+    public async Task RequireMaySeeClassified_byId_refusesAnUnknownType(string type)
+    {
+        using var ctx = new SqliteTestContext();
+        using var db = ctx.NewContext();
+        // rank does not help
+        ClaimsPrincipal board = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsAdmin();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Permission.RequireMaySeeClassifiedAsync(db, board, type, "p1"));
+    }
+
     // ---------------------------------------------------------------- RequireSapListEdit
 
     [Theory]

@@ -21,6 +21,7 @@ public interface ISapGrantService
         IReadOnlyList<string>? agentIds, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Stages the lists of two merged records: united on SAP, dropped on every other level.</summary>
+    /// <remarks>Only a record stored as SAP brings its list; rows on any other are leftovers and are removed.</remarks>
     Task MergeInSaveAsync(AppDbContext db, string entityType, string sourceId, string targetId,
         DocumentClassification mergedLevel, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 }

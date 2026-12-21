@@ -312,6 +312,68 @@ public sealed class PersonDocServiceTests
             Arg.Any<PersonInput>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
     }
 
+    // ---------- linked organisation ----------
+
+    // f-vs is EAP, f1 open
+    private static void SeedOrgs(SqliteTestContext ctx, params PersonDoc[] docs)
+    {
+        using var db = ctx.NewContext();
+        db.People.Add(Seed.Person("p1"));
+        db.Factions.AddRange(Seed.Faction("f1"),
+            Seed.Faction("f-vs", "Geheim", f => f.SecrecyLevel = DocumentClassification.Leadership));
+        db.PersonDocs.AddRange(docs);
+        db.SaveChanges();
+    }
+
+    private static PersonDocInput OnFaction(string orgId, string type = nameof(Faction))
+        => new() { Timestamp = T0, Reason = "neu", Outcome = MeasureOutcome.RunningStill, OrgType = type, OrgId = orgId };
+
+    [Fact]
+    public async Task CreateAsync_RefusesAHiddenOrganisationLikeAMissingOne()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOrgs(ctx);
+        var (svc, person, _) = Build(ctx);
+
+        var hidden = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateAsync("p1", OnFaction("f-vs"), Junior()));
+        foreach (var input in new[] { OnFaction("ghost"), OnFaction("f-vs", "faction"), OnFaction("p1", nameof(Person)) })
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateAsync("p1", input, Junior()));
+            Assert.Equal(hidden.Message, refused.Message);
+        }
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateForNewPersonAsync("Neuzugang", OnFaction("f-vs"), Junior()));
+
+        // no person left behind
+        await person.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!);
+        using var check = ctx.NewContext();
+        Assert.Equal(0, await check.PersonDocs.CountAsync());
+        Assert.Null((await check.Factions.SingleAsync(f => f.Id == "f-vs")).DocsRefreshedAt);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_KeepsAHiddenOrganisationButNeverTakesANewOne()
+    {
+        using var ctx = new SqliteTestContext();
+        var linked = Doc("p1", T0, d => { d.OrgType = nameof(Faction); d.OrgId = "f-vs"; });
+        var open = Doc("p1", T0, d => { d.OrgType = nameof(Faction); d.OrgId = "f1"; d.Reason = "alt"; });
+        SeedOrgs(ctx, linked, open);
+        var (svc, _, _) = Build(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.RefreshAsync(open.Id, OnFaction("f-vs"), Junior()));
+        using (var check = ctx.NewContext())
+        {
+            var refused = await check.PersonDocs.SingleAsync(d => d.Id == open.Id);
+            Assert.Equal(("alt", "f1"), (refused.Reason, refused.OrgId));
+            Assert.Null((await check.Factions.SingleAsync(f => f.Id == "f-vs")).DocsRefreshedAt);
+        }
+
+        await svc.RefreshAsync(linked.Id, OnFaction("f-vs"), Junior());
+
+        using var read = ctx.NewContext();
+        var kept = await read.PersonDocs.SingleAsync(d => d.Id == linked.Id);
+        Assert.Equal(("neu", "f-vs"), (kept.Reason, kept.OrgId));
+    }
+
     // ---------- RefreshAsync ----------
 
     [Fact]

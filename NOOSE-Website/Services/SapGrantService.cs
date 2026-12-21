@@ -23,6 +23,11 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
     public async Task<IReadOnlyList<SapMemberView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
     {
+        // unknown types read as visible
+        if (!RecordVisibility.CarriesLevel(entityType))
+        {
+            return [];
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(viewer), cancellationToken))
         {
@@ -48,8 +53,7 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         }
 
         // before this save
-        var stays = await RecordVisibility.StoredLevelAsync(db, entityType, entityId, cancellationToken)
-            == DocumentClassification.Sap;
+        var stays = await IsStoredSapAsync(db, entityType, entityId, cancellationToken);
         if (stays && agentIds is null)
         {
             return;
@@ -119,17 +123,30 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
             return;
         }
 
-        var held = target.Select(g => g.AgentId).ToHashSet(StringComparer.Ordinal);
-        var moved = source.Where(g => !held.Contains(g.AgentId)).ToList();
+        // elsewhere rows are leftovers
+        var kept = await IsStoredSapAsync(db, entityType, targetId, cancellationToken) ? target : [];
+        var held = AgentIds(kept).ToHashSet(StringComparer.Ordinal);
+        var moved = await IsStoredSapAsync(db, entityType, sourceId, cancellationToken)
+            ? source.Where(g => !held.Contains(g.AgentId)).ToList()
+            : [];
+        var stale = target.Except(kept).ToList();
         db.SapGrants.RemoveRange(source.Except(moved));
+        db.SapGrants.RemoveRange(stale);
         foreach (var row in moved)
         {
             // keeps the granter
             row.EntityId = targetId;
         }
+        var joined = AgentIds(moved);
         await NoteAsync(db, sourceId, [], left, actor, cancellationToken);
-        await NoteAsync(db, targetId, AgentIds(moved), [], actor, cancellationToken);
+        await NoteAsync(db, targetId, joined, AgentIds(stale).Except(joined, StringComparer.Ordinal).ToList(), actor,
+            cancellationToken);
     }
+
+    /// <summary>The database still holds SAP for the record; a level only set in memory does not count.</summary>
+    private static async Task<bool> IsStoredSapAsync(AppDbContext db, string entityType, string entityId,
+        CancellationToken cancellationToken)
+        => await RecordVisibility.StoredLevelAsync(db, entityType, entityId, cancellationToken) == DocumentClassification.Sap;
 
     private static Task<List<SapGrant>> RowsAsync(AppDbContext db, string entityType, string entityId,
         CancellationToken cancellationToken)

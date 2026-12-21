@@ -129,7 +129,7 @@ public class ObservationService(
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
-        var orgId = input.OrgId.TrimToNull();
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, default, actor, cancellationToken);
         var obs = new Observation
         {
             PersonId = personId,
@@ -139,9 +139,8 @@ public class ObservationService(
             Sighting = input.Sighting.TrimToNull(),
             Result = input.Result.TrimToNull(),
             ObservingAgentId = input.ObservingAgentId.TrimToNull(),
-            OrgId = orgId,
-            // no orphan type without id
-            OrgType = orgId is null ? null : input.OrgType.TrimToNull(),
+            OrgId = org.Id,
+            OrgType = org.Type,
         };
 
         db.Observations.Add(obs);
@@ -165,6 +164,8 @@ public class ObservationService(
             await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), obsPerson.Id, obsPerson.SecrecyLevel, cancellationToken);
         }
 
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, (obs.OrgType, obs.OrgId), actor,
+            cancellationToken);
         var oldText = MentionNotify.Scope(obs.Sighting, obs.Result);
         obs.Start = input.Start;
         obs.End = input.End;
@@ -172,9 +173,7 @@ public class ObservationService(
         obs.Sighting = input.Sighting.TrimToNull();
         obs.Result = input.Result.TrimToNull();
         obs.ObservingAgentId = input.ObservingAgentId.TrimToNull();
-        var orgId = input.OrgId.TrimToNull();
-        obs.OrgId = orgId;
-        obs.OrgType = orgId is null ? null : input.OrgType.TrimToNull();
+        (obs.OrgType, obs.OrgId) = org;
 
         await db.SaveChangesAsync(cancellationToken);
         await threat.NewCalculatePersonScoreAsync(obs.PersonId, cancellationToken);

@@ -64,7 +64,8 @@ public class LibraryService(
     }
 
     public async Task RefreshAsync(string id, string title, string? category, DocumentClassification classification,
-        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, string? secrecyReason = null,
+        CancellationToken cancellationToken = default)
     {
         Permission.RequireWriteAccess(actor);
 
@@ -83,6 +84,7 @@ public class LibraryService(
 
         file.Title = title;
         file.Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
+        CriticalChange.NoteSecrecy(db, nameof(LibraryFile), id, file.SecrecyLevel, classification, secrecyReason, actor);
         file.SecrecyLevel = classification;
         await sapGrants.SetInSaveAsync(db, nameof(LibraryFile), id, classification, sapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

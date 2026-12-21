@@ -16,8 +16,10 @@ public interface ILibraryService
         ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
 
     /// <summary>Change title/category/classification (level only by those entitled); null sapAgentIds keep the SAP list.</summary>
+    /// <param name="secrecyReason">Why the level is loosened; required when the audience widens.</param>
     Task RefreshAsync(string id, string title, string? category, DocumentClassification classification,
-        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, string? secrecyReason = null,
+        CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

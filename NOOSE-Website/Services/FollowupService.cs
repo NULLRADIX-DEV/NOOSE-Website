@@ -106,6 +106,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
         var newDue = input.DueAt.ToUniversalTime();
         // moved date notifies again
@@ -131,6 +132,11 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        // own ones stay closable
+        if (!IsResponsible(w.ResponsibleAgentId, actor))
+        {
+            await RequireVisibleParentAsync(db, w, actor, cancellationToken);
+        }
 
         if (!w.Done)
         {
@@ -148,6 +154,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
         if (w.Done)
         {
@@ -167,6 +174,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireDelete(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
         db.Followups.Remove(w);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -332,6 +340,11 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
                 continue; // record trashed or unknown
             }
             var visible = parent.State == ParentState.Visible;
+            // own ones stay, unnamed
+            if (!visible && !IsResponsible(r.ResponsibleAgentId, actor))
+            {
+                continue;
+            }
             items.Add(new FollowupBacklogItem(
                 r.Id,
                 visible,
@@ -507,6 +520,10 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         }
         return map;
     }
+
+    /// <summary>The actor is the agent this follow-up is assigned to.</summary>
+    private static bool IsResponsible(string? responsibleAgentId, ClaimsPrincipal actor)
+        => !string.IsNullOrEmpty(responsibleAgentId) && responsibleAgentId == actor.GetAgentId();
 
     private static async Task RequireVisibleParentAsync(AppDbContext db, Followup w, ClaimsPrincipal actor,
         CancellationToken cancellationToken)

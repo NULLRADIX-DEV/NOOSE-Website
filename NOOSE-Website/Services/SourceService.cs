@@ -115,6 +115,12 @@ public class SourceService(
                 {
                     throw new InvalidOperationException("Bei einer internen Quelle ist eine Ziel-Akte erforderlich.");
                 }
+                // hidden, missing, unknown alike
+                if (!LinkService.KnownTypes.Contains(input.TargetType, StringComparer.Ordinal)
+                    || !await Visibility.IsRecordVisibleAsync(visDb, input.TargetType, input.TargetId, ViewerScope.From(actor), cancellationToken))
+                {
+                    throw new InvalidOperationException("Die gewählte Akte wurde nicht gefunden.");
+                }
                 source.TargetType = input.TargetType;
                 source.TargetId = input.TargetId;
                 break;

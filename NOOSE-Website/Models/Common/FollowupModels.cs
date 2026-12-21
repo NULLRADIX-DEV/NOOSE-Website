@@ -45,7 +45,7 @@ public sealed record FollowupPlanItem(
 /// <summary>The caller's plan; follow-ups on records they may not see are only counted.</summary>
 public sealed record FollowupPlan(IReadOnlyList<FollowupPlanItem> Items, int Hidden, bool Capped);
 
-/// <summary>One open follow-up in the leadership backlog; record fields stay null when the viewer may not see it.</summary>
+/// <summary>One open follow-up in the backlog; an own one on a hidden record has null record fields.</summary>
 public sealed record FollowupBacklogItem(
     string Id,
     bool RecordVisible,

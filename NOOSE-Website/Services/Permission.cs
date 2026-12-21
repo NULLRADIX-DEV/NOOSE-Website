@@ -177,14 +177,20 @@ public static class Permission
                 cancellationToken);
         if (!visible)
         {
-            throw new UnauthorizedAccessException("Diese Akte ist für deine Sicherheitsfreigabe nicht freigegeben.");
+            throw new UnauthorizedAccessException(NotCleared);
         }
     }
 
-    /// <summary>The same guard by id alone; a type or record without a stored level passes.</summary>
+    private const string NotCleared = "Diese Akte ist für deine Sicherheitsfreigabe nicht freigegeben.";
+
+    /// <summary>The same guard by id alone; a missing row or a type without levels passes, an unknown type never.</summary>
     public static async Task RequireMaySeeClassifiedAsync(AppDbContext db, ClaimsPrincipal actor, string entityType,
         string entityId, CancellationToken cancellationToken = default)
     {
+        if (!RecordVisibility.CarriesLevel(entityType) && !RecordVisibility.IsLevelFree(entityType))
+        {
+            throw new UnauthorizedAccessException(NotCleared);
+        }
         if (await RecordVisibility.StoredLevelAsync(db, entityType, entityId, cancellationToken) is { } level)
         {
             await RequireMaySeeClassifiedAsync(db, actor, entityType, entityId, level, cancellationToken);

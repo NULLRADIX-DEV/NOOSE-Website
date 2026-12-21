@@ -85,10 +85,7 @@ public class RecencyService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCa
     {
         Permission.RequireLeadership(actor);
 
-        if (Types.All(t => t.Type != recordsType))
-        {
-            throw new InvalidOperationException($"Unbekannter Aktentyp '{recordsType}'.");
-        }
+        RequireSupported(recordsType);
         // clamp: stale never before warning
         warningDays = Math.Max(0, warningDays);
         staleDays = Math.Max(warningDays, staleDays);
@@ -116,12 +113,21 @@ public class RecencyService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCa
         cache.Remove(CacheKey);
     }
 
+    private static void RequireSupported(string recordsType)
+    {
+        if (Types.All(t => t.Type != recordsType))
+        {
+            throw new InvalidOperationException($"Unbekannter Aktentyp '{recordsType}'.");
+        }
+    }
+
     public async Task SetRecordExemptionAsync(string recordsType, string id, bool disabled, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
         // ExecuteUpdate bypasses all interceptors, so guard both axes explicitly.
         Permission.RequireLeadership(actor);
         Permission.RequireWriteAccess(actor);
+        RequireSupported(recordsType);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await Permission.RequireMaySeeClassifiedAsync(db, actor, recordsType, id, cancellationToken);

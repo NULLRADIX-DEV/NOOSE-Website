@@ -2,14 +2,30 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Abductions;
+using NOOSE_Website.Data.Entities.Activities;
+using NOOSE_Website.Data.Entities.Administration;
+using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Data.Entities.Factions;
+using NOOSE_Website.Data.Entities.Financing;
+using NOOSE_Website.Data.Entities.Food;
 using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Jobs;
+using NOOSE_Website.Data.Entities.Kasse;
+using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Presentations;
+using NOOSE_Website.Data.Entities.Public;
+using NOOSE_Website.Data.Entities.Recruiting;
+using NOOSE_Website.Data.Entities.Regulation;
+using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
@@ -146,6 +162,17 @@ public static class RecordVisibility
     public static bool CarriesLevel(string entityType)
         => entityType is nameof(Person) or nameof(Faction) or nameof(PersonGroup) or nameof(Party) or nameof(DrugRoute)
             or nameof(Operation) or nameof(Case) or nameof(Document) or nameof(LibraryFile);
+
+    /// <summary>A known type without a level that carries links, tags, comments, fields or an aging exemption.</summary>
+    /// <remarks>Compared exactly, so a misspelled type is neither this nor <see cref="CarriesLevel"/>.</remarks>
+    public static bool IsLevelFree(string entityType)
+        => entityType is nameof(Taskforce) or nameof(Agent) or nameof(Job) or nameof(Appointment) or nameof(Law)
+            or nameof(Meeting) or nameof(MeetingAgendaItem) or nameof(PersonDoc) or nameof(Observation)
+            or nameof(Bewerbung) or nameof(Hinweis) or nameof(Ticket) or nameof(Presentation) or nameof(Warrant)
+            or nameof(RegulationParagraph) or nameof(AgentActivity) or nameof(AgentAbduction)
+            or nameof(EvidenceItem) or nameof(EvidenceEntry) or nameof(KassenBuchung)
+            or nameof(FinancingRequest) or nameof(FoodRequest) or nameof(AdministrationWorkspace)
+            or nameof(DisciplinaryProceeding) or nameof(ParliamentaryInquiry);
 
     /// <summary>Stored level of a record, trashed ones included; null without a row or for a type that carries none.</summary>
     public static Task<DocumentClassification?> StoredLevelAsync(AppDbContext db, string entityType, string entityId,

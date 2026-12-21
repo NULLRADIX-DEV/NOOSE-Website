@@ -43,6 +43,9 @@ public class PersonMergeService(
         var mergedLevel = DocumentClassificationRules.Stricter(source.SecrecyLevel, target.SecrecyLevel);
         Permission.RequireMayAssignClassification(actor, target.SecrecyLevel, mergedLevel);
 
+        // content and level together
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+
         // ---- children with no duplicate risk: reassign wholesale (bulk) ----
         await db.PersonDocs.Where(d => d.PersonId == sourceId)
             .ExecuteUpdateAsync(s => s.SetProperty(d => d.PersonId, targetId), cancellationToken);
@@ -362,6 +365,7 @@ public class PersonMergeService(
         CriticalChange.NoteDeletion(db, nameof(Person), sourceId, MergeReason(target), actor);
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
 
         // the source file is gone, and the merge may have classified the target without going through PersonService —
         // both leave a public notice standing that nothing backs any more

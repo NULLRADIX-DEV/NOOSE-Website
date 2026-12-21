@@ -251,6 +251,7 @@ public sealed class SourceServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("c5"));
+            db.Factions.Add(Seed.Faction("f-99"));
             db.SaveChanges();
         }
         var (svc, _) = Build(ctx);
@@ -260,6 +261,36 @@ public sealed class SourceServiceTests
 
         Assert.Equal("Faction", created.TargetType);
         Assert.Equal("f-99", created.TargetId);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Internal_RefusesAHiddenTargetLikeAMissingOne()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Seed.Person("c5"),
+                Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        Task<Exception?> Refusal(string type, string id) => Record.ExceptionAsync(() => svc.CreateAsync("Person", "c5",
+            new SourceInput { Type = SourceType.Internal, Title = "Verweis", TargetType = type, TargetId = id }, Junior()));
+
+        var hidden = Assert.IsType<InvalidOperationException>(await Refusal("Person", "vs"));
+        // unknown and misspelled types too
+        foreach (var (type, id) in new[] { ("Person", "ghost"), ("person", "vs"), ("Widget", "w1") })
+        {
+            Assert.Equal(hidden.Message, Assert.IsType<InvalidOperationException>(await Refusal(type, id)).Message);
+        }
+
+        using var check = ctx.NewContext();
+        Assert.False(await check.Sources.AnyAsync());
+        // the Board sees it
+        await svc.CreateAsync("Person", "c5",
+            new SourceInput { Type = SourceType.Internal, Title = "Verweis", TargetType = "Person", TargetId = "vs" }, Leader());
+        Assert.Equal("vs", (await check.Sources.SingleAsync()).TargetId);
     }
 
     [Fact]
