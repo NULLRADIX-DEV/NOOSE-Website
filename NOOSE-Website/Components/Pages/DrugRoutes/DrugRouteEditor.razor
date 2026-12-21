@@ -7,7 +7,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Drogenroute bearbeiten" : "Neue Drogenroute") · FIB</PageTitle>
+<PageTitle>@(IsEdit ? "Route bearbeiten" : "Neue Route") · FIB</PageTitle>
 
 @if (_load)
 {
@@ -16,14 +16,14 @@
 else if (_input is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Drogenroute nicht gefunden oder nicht zugänglich.
+        Route nicht gefunden oder nicht zugänglich.
     </MudAlert>
 }
 else
 {
     @* no help button *@
     <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Route)"
-                Title="@(IsEdit ? "Drogenroute bearbeiten" : "Neue Drogenroute anlegen")" ShowHelp="false" />
+                Title="@(IsEdit ? "Route bearbeiten" : "Neue Route anlegen")" ShowHelp="false" />
 
     <MudForm @ref="_form">
         <DrugRouteForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
@@ -38,7 +38,7 @@ else
     else
     {
         <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Stationen, Beweisfotos und beteiligte Personen ergänzt du in der Akte, sobald die Route angelegt ist.
+            Stationen mit Beweisbildern und beteiligte Personen ergänzt du in der Akte, sobald die Route angelegt ist.
         </MudText>
     }
 
@@ -199,7 +199,7 @@ else
             {
                 var route = await RouteService.CreateAsync(_input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Drogenroute {route.CaseNumber} angelegt.", Severity.Success);
+                Snackbar.Add($"Route {route.CaseNumber} angelegt.", Severity.Success);
                 Nav.NavigateTo($"/drogenrouten/{route.Id}");
             }
         }

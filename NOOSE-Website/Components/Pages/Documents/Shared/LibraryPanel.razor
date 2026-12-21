@@ -21,7 +21,7 @@
 else
 {
     @* a table in a tab of /dokumente: fixed phone columns (title and actions), no column picker *@
-    <MudTable Items="_filtered" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true" T="LibraryFile">
+    <MudTable Items="_filtered" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true" T="LibraryFile" RowsPerPage="ListDefaults.RowsPerPage">
         <HeaderContent>
             <MudTh><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.Title)">Titel</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.Category)">Kategorie</MudTableSortLabel></MudTh>

@@ -31,6 +31,13 @@
                 {
                     <MudTextField @bind-Value="_sharedRank" Label="Rang für alle (optional)" Variant="Variant.Outlined" />
                 }
+                <MudSelect T="FactionMemberStatus" @bind-Value="_sharedStatus" Label="Status für alle" Variant="Variant.Outlined"
+                           Dense="true" ToStringFunc="@(st => FactionMemberStatusDisplay.Name(st))">
+                    @foreach (var st in FactionMemberStatusDisplay.All)
+                    {
+                        <MudSelectItem Value="st">@FactionMemberStatusDisplay.Name(st)</MudSelectItem>
+                    }
+                </MudSelect>
             </MudStack>
         }
         else
@@ -165,6 +172,7 @@
     private int _stage = 1;
     private string? _pasteText;
     private string? _sharedRank;
+    private FactionMemberStatus _sharedStatus;
     private bool _busy;
     private List<BulkRow> _rows = new();
     private List<OrphanRow> _orphans = new();
@@ -322,21 +330,21 @@
             switch (r.Kind)
             {
                 case RowKind.Create:
-                    toAdd.Add(new MemberInput { NewPersonName = r.Display, Rank = _sharedRank, IsLead = false });
+                    toAdd.Add(new MemberInput { NewPersonName = r.Display, Rank = _sharedRank, IsLead = false, Status = _sharedStatus });
                     break;
                 case RowKind.AddExisting:
                     toAdd.Add(new MemberInput
                     {
-                        PersonId = r.SelectedPersonId!, Rank = _sharedRank, IsLead = false,
+                        PersonId = r.SelectedPersonId!, Rank = _sharedRank, IsLead = false, Status = _sharedStatus,
                         RemoveFromOtherFactions = r.RemoveFromOthers,
                     });
                     break;
                 case RowKind.Ambiguous:
                     toAdd.Add(r.CreateNewChosen
-                        ? new MemberInput { NewPersonName = r.Display, Rank = _sharedRank, IsLead = false }
+                        ? new MemberInput { NewPersonName = r.Display, Rank = _sharedRank, IsLead = false, Status = _sharedStatus }
                         : new MemberInput
                         {
-                            PersonId = r.SelectedPersonId!, Rank = _sharedRank, IsLead = false,
+                            PersonId = r.SelectedPersonId!, Rank = _sharedRank, IsLead = false, Status = _sharedStatus,
                             RemoveFromOtherFactions = r.RemoveFromOthers,
                         });
                     break;

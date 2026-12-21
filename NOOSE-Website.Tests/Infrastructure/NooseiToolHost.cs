@@ -154,7 +154,7 @@ public static class NooseiToolHost
             tickets ?? Quiet<ITicketService>(s =>
                 s.GetInboxAsync(Arg.Any<TicketInboxScope>(), Arg.Any<string?>(), Arg.Any<bool>(),
                     Arg.Any<ClaimsPrincipal>(), Arg.Any<TicketKategorie?>(), Arg.Any<bool>(),
-                    Arg.Any<CancellationToken>())
+                    Arg.Any<TicketArt?>(), Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult<IReadOnlyList<TicketRow>>([]))),
             press ?? Quiet<IPressReleaseService>(s =>
                 s.GetAllAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())

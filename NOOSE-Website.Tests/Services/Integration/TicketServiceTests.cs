@@ -1359,6 +1359,27 @@ public sealed class TicketServiceTests
         Assert.Equal(TicketKategorie.Vermisstenmeldung, Assert.Single(missing).Category);
     }
 
+    [Fact]
+    public async Task TheDeskSwitchesBetweenCitizenAndInternalTickets()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        await OpenAsync(host, subject: "Frage zur Fahndung");
+        await host.Service.OpenAsAgentAsync(
+            new TicketInput { Subject = "Frage zur Dienstplanung", Text = "Ich brauche eine Entscheidung dazu." },
+            [], Junior());
+
+        var all = await host.Service.GetInboxAsync(TicketInboxScope.Offen, null, false, Leader());
+        var citizen = await host.Service.GetInboxAsync(TicketInboxScope.Offen, null, false, Leader(),
+            kind: TicketArt.Fuehrungsebene);
+        var inside = await host.Service.GetInboxAsync(TicketInboxScope.Offen, null, false, Leader(),
+            kind: TicketArt.Intern);
+
+        Assert.Equal(2, all.Count);
+        Assert.Equal("Frage zur Fahndung", Assert.Single(citizen).Subject);
+        Assert.Equal("Frage zur Dienstplanung", Assert.Single(inside).Subject);
+    }
+
     // ---- internal tickets ----
 
     [Fact]

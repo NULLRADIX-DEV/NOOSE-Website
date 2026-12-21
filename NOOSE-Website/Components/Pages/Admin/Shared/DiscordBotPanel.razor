@@ -39,10 +39,16 @@ else
                 <dd class="@(BotStatus.LastError is null ? null : "mud-error-text")">@(BotStatus.LastError ?? "keiner")</dd>
             </div>
         </dl>
-        @if (!BotStatus.Connected)
+        @if (!BotStatus.Configured)
         {
             <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
                 Ohne Bot-Token auf dem Server startet der Bot nicht. Nach dem Eintragen den Container neu erstellen.
+            </MudAlert>
+        }
+        else if (!BotStatus.Connected)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+                Der Bot hat ein Token, ist aber gerade nicht mit Discord verbunden. Kurz nach einer Neuverbindung ist das normal; bleibt es so, steht der Grund unter „Letzter Fehler“ oder im Log des Containers.
             </MudAlert>
         }
 

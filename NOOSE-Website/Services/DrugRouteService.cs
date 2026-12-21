@@ -368,7 +368,7 @@ public class DrugRouteService(
         }
 
         await FactionsTouchedAsync(db, [factionId], cancellationToken);
-        await MentionNotify.DeltaAsync(notifications, null, MentionScope(route), "einer Drogenroutenakte",
+        await MentionNotify.DeltaAsync(notifications, null, MentionScope(route), "einer Routenakte",
             nameof(DrugRoute), route.Id, actor, cancellationToken);
         return route;
     }
@@ -380,7 +380,7 @@ public class DrugRouteService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Drogenroute '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
         Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
         Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
 
@@ -421,7 +421,7 @@ public class DrugRouteService(
         {
             await FactionsTouchedAsync(db, [oldFactionId, factionId], cancellationToken);
         }
-        await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(route), "einer Drogenroutenakte",
+        await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(route), "einer Routenakte",
             nameof(DrugRoute), id, actor, cancellationToken);
     }
 
@@ -433,7 +433,7 @@ public class DrugRouteService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Drogenroute '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
         db.DrugRoutes.Remove(route);
         CriticalChange.NoteDeletion(db, nameof(DrugRoute), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -448,7 +448,7 @@ public class DrugRouteService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Drogenroute '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
 
         await DesignationGate.WaitAsync(cancellationToken);
         try
@@ -489,7 +489,7 @@ public class DrugRouteService(
         try
         {
             var route = await db.DrugRoutes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
-                ?? throw new InvalidOperationException($"Drogenroute '{id}' nicht gefunden.");
+                ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
             factionId = route.FactionId;
             if (!archived && route.IsArchived)
             {
@@ -521,7 +521,7 @@ public class DrugRouteService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
-            ?? throw new InvalidOperationException($"Drogenroute '{id}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
         Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
 
         CriticalChange.NoteDowngrade(db, nameof(DrugRoute), id, route.Classification, @new, justification, actor);
@@ -911,7 +911,7 @@ public class DrugRouteService(
     private static async Task<DrugRoute> RequireWritableRouteAsync(AppDbContext db, string routeId, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var route = await db.DrugRoutes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == routeId, cancellationToken)
-            ?? throw new InvalidOperationException($"Drogenroute '{routeId}' nicht gefunden.");
+            ?? throw new InvalidOperationException($"Route '{routeId}' nicht gefunden.");
         Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
         return route;
     }
@@ -966,7 +966,7 @@ public class DrugRouteService(
 
         if (fromId is not null)
         {
-            var changes = new Dictionary<string, object?[]> { ["Drogenroute"] = [routeLabel, null] };
+            var changes = new Dictionary<string, object?[]> { ["Route"] = [routeLabel, null] };
             if (toId is not null)
             {
                 changes["Übergeben an"] = [null, Name(toId)];
@@ -977,7 +977,7 @@ public class DrugRouteService(
         {
             var changes = new Dictionary<string, object?[]>
             {
-                [fromId is null ? "Drogenroute" : "Drogenroute übernommen"] = [null, routeLabel],
+                [fromId is null ? "Route" : "Route übernommen"] = [null, routeLabel],
             };
             if (fromId is not null)
             {

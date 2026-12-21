@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services.Lists;
@@ -21,7 +22,7 @@ public sealed class ListFirstPagePrefetcher(
     public const string Parties = "/parteien";
 
     /// <summary>The grid's default rows per page.</summary>
-    public const int FirstPageSize = 10;
+    public const int FirstPageSize = ListDefaults.RowsPerPage;
 
     private static readonly HashSet<string> Routes = new([People, Factions, Cases, Operations, Groups, Parties],
         StringComparer.Ordinal);

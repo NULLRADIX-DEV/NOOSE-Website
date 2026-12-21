@@ -1094,6 +1094,23 @@ public static class ChangelogContent
                 + "deinem Text, Strg+Enter schickt die Frage ab, und die neueste Antwort bleibt im Blick.", "FIBI"),
             Neu("3.2.33-fibi-geschenkt", "FIBI antwortet zeitweise über ein sehr starkes Modell, und deine Fragen kosten "
                 + "dann kein Kontingent. Der Chat zeigt an, wenn dein Kontingent gerade geschenkt ist.", "FIBI"),
+            Neu("3.2.34-abmeldung-aendern", "Eine eigene Abmeldung lässt sich bearbeiten und löschen, solange sie läuft "
+                + "oder noch kommt. Die Führung und die Administration Division korrigieren auch fremde Einträge.", "Dienstbetrieb"),
+            Besser("3.2.35-abmeldung-kalender", "Ein Klick in Von oder Bis öffnet den Kalender, und ein Zeitraum in der "
+                + "Vergangenheit zeigt eine deutliche Warnung.", "Dienstbetrieb"),
+            Besser("3.2.36-routen", "Drogenrouten heißen jetzt Routen und erfassen auch Schwarzgeld, Waffen und "
+                + "andere Ware.", "Akten"),
+            Besser("3.2.37-beweisbilder", "In der Routenakte liegen die Fotos jetzt unter Beweisbilder direkt bei ihrer "
+                + "Station, der eigene Bereich Beweisfotos entfällt.", "Akten"),
+            Besser("3.2.38-mehr-zeilen", "Listen zeigen jetzt 25 Zeilen pro Seite statt 10.", "Bedienung"),
+            Besser("3.2.39-tickets-umschalten", "Bürger-Tickets und interne Tickets liegen unter Tickets an einer Stelle, "
+                + "ein Umschalter wechselt zwischen Alle, Extern und Intern.", "Tickets"),
+            Neu("3.2.40-mitglied-verdacht", "Fraktionsmitglieder sind entweder bestätigt oder nur Verdacht, und die "
+                + "Mitgliederliste trennt beide Gruppen.", "Fraktionen"),
+            Besser("3.2.41-sofort-befoerdern", "Wer einen Dienstgrad selbst vergeben darf, befördert direkt aus dem "
+                + "Antrag, ohne ihn danach noch zu genehmigen.", "Personal"),
+            Besser("3.2.42-degradierung", "Eine Herabstufung über einen Antrag heißt im Dienstgrad-Verlauf und am Antrag "
+                + "jetzt Degradierung, mit Pfeil nach unten.", "Personal"),
         ]),
     ];
 }

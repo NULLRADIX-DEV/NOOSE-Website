@@ -1,5 +1,6 @@
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Abstractions;
+using NOOSE_Website.Models.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace NOOSE_Website.Data.Entities.Factions;
@@ -23,6 +24,10 @@ public class FactionMember : IAuditable, ISoftDelete
 
     [Column("IstLeitung")]
     public bool IsLead { get; set; }
+
+    /// <summary>Confirmed member or only suspected.</summary>
+    [Column("Status")]
+    public FactionMemberStatus Status { get; set; }
 
     [Column("ErstelltAm")]
     public DateTime CreatedAt { get; set; }

@@ -58,13 +58,14 @@ public class AbsenceService(
                 a.Reason,
                 a.AcknowledgedAt,
                 a.AcknowledgedByName,
-                a.CreatedById,
+                a.CreatedAt,
             })
             .ToListAsync(cancellationToken);
 
-        // leadership may edit any absence; an owner only their own, and only while it has not lapsed
-        var today = MeetingTime.Day(DateTime.UtcNow);
-        var full = scope == AbsenceViewScope.All;
+        // managers edit everything
+        var now = DateTime.UtcNow;
+        var today = MeetingTime.Day(now);
+        var manage = AbsenceRules.MayManage(viewer);
         return rows.Select(a =>
         {
             var mine = a.AgentId == meId;
@@ -75,7 +76,7 @@ public class AbsenceService(
                 privateFields ? a.Reason : null,
                 privateFields ? a.AcknowledgedAt : null,
                 privateFields ? a.AcknowledgedByName : null,
-                full || (mine && a.ToDate >= today));
+                manage || (mine && AbsenceRules.OwnerMayChange(a.ToDate, a.CreatedAt, today, now)));
         }).ToList();
     }
 
@@ -155,13 +156,14 @@ public class AbsenceService(
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Abmeldung '{id}' nicht gefunden.");
 
-        RequireLeadershipOrOwner(absence, actor);
+        RequireManagerOrOwner(absence, actor);
         RequireNotPast(absence, actor);
         // block moving the coverage into the past: it would backdate an excuse onto a missed meeting
-        if (!actor.IsLeadership() && to < DateOnly.FromDateTime(MeetingTime.Local(DateTime.UtcNow)))
+        if (!AbsenceRules.MayManage(actor) && !AbsenceRules.IsFresh(absence.CreatedAt, DateTime.UtcNow)
+            && to < DateOnly.FromDateTime(MeetingTime.Local(DateTime.UtcNow)))
         {
             throw new UnauthorizedAccessException(
-                "Eine Abmeldung kann nur die Führung rückwirkend datieren.");
+                "Eine Abmeldung können nur die Führung und die Administration Division rückwirkend datieren.");
         }
 
         var oldReason = absence.Reason;
@@ -169,7 +171,11 @@ public class AbsenceService(
         absence.ToDate = to;
         absence.Days = to.DayNumber - from.DayNumber + 1;
         absence.Category = input.Category;
-        absence.Reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
+        // hidden reason stays
+        if (!input.KeepReason && MayReadReason(absence, actor))
+        {
+            absence.Reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
+        }
         // any change resets leadership's acknowledgement so they re-review the new period
         absence.AcknowledgedAt = null;
         absence.AcknowledgedById = null;
@@ -187,7 +193,7 @@ public class AbsenceService(
         var absence = await db.Absences.FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Abmeldung '{id}' nicht gefunden.");
 
-        RequireLeadershipOrOwner(absence, actor);
+        RequireManagerOrOwner(absence, actor);
         RequireNotPast(absence, actor);
 
         db.Absences.Remove(absence);
@@ -231,10 +237,10 @@ public class AbsenceService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Throws unless the actor is leadership or the absent agent themselves.</summary>
-    private static void RequireLeadershipOrOwner(Absence absence, ClaimsPrincipal actor)
+    /// <summary>Throws unless the actor manages absences or is the absent agent themselves.</summary>
+    private static void RequireManagerOrOwner(Absence absence, ClaimsPrincipal actor)
     {
-        if (actor.IsLeadership())
+        if (AbsenceRules.MayManage(actor))
         {
             return;
         }
@@ -242,23 +248,26 @@ public class AbsenceService(
         if (string.IsNullOrEmpty(agentId) || absence.AgentId != agentId)
         {
             throw new UnauthorizedAccessException(
-                "Diese Abmeldung darf nur der abgemeldete Agent selbst oder die Führung bearbeiten.");
+                "Diese Abmeldung dürfen nur der abgemeldete Agent selbst, die Führung und die Administration Division bearbeiten.");
         }
     }
 
-    /// <summary>A finished absence is evidence for the attendance statistics; only leadership may still touch it.</summary>
+    /// <summary>A lapsed absence is attendance evidence and stays with the managers.</summary>
     private static void RequireNotPast(Absence absence, ClaimsPrincipal actor)
     {
-        if (actor.IsLeadership())
+        var now = DateTime.UtcNow;
+        if (AbsenceRules.MayManage(actor)
+            || AbsenceRules.OwnerMayChange(absence.ToDate, absence.CreatedAt, DateOnly.FromDateTime(MeetingTime.Local(now)), now))
         {
             return;
         }
-        if (absence.ToDate < DateOnly.FromDateTime(MeetingTime.Local(DateTime.UtcNow)))
-        {
-            throw new UnauthorizedAccessException(
-                "Eine bereits abgelaufene Abmeldung kann nur noch die Führung ändern.");
-        }
+        throw new UnauthorizedAccessException(
+            "Eine bereits abgelaufene Abmeldung können nur noch die Führung und die Administration Division ändern.");
     }
+
+    /// <summary>Same tier as the lists: the owner, or a viewer granted every absence.</summary>
+    private static bool MayReadReason(Absence absence, ClaimsPrincipal actor)
+        => AbsenceVisibility.MayReadPrivateFields(Granted(actor, AbsenceViewScope.All), absence.AgentId == actor.GetAgentId());
 
     private static (DateOnly From, DateOnly To) Validated(AbsenceInput input)
     {

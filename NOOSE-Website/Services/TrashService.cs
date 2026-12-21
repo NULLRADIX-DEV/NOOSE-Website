@@ -75,7 +75,7 @@ public sealed class TrashService(
             groups.GetTrashAsync, TrashProjection.Group, groups.RestoreAsync),
         Source(new TrashKind("parteien", "Parteien", Icons.Material.Filled.AccountBalance, "/parteien"),
             parties.GetTrashAsync, TrashProjection.Party, parties.RestoreAsync),
-        Source(new TrashKind("drogenrouten", "Drogenrouten", Icons.Material.Filled.Route, "/drogenrouten"),
+        Source(new TrashKind("drogenrouten", "Routen", Icons.Material.Filled.Route, "/drogenrouten"),
             drugRoutes.GetTrashAsync, TrashProjection.DrugRoute, drugRoutes.RestoreAsync),
         Source(new TrashKind("vorgaenge", "Vorgänge", Icons.Material.Filled.FolderSpecial, "/vorgaenge"),
             cases.GetTrashAsync, TrashProjection.Case, cases.RestoreAsync),

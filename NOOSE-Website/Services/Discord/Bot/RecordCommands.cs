@@ -214,7 +214,7 @@ public sealed class RecordCommands(
         var routes = (await drugRoutes.GetForFactionAsync(faction.Id, call.Scope, call.Ct)).Where(r => !r.IsArchived).ToList();
         if (routes.Count > 0)
         {
-            parts.Add(DiscordCards.Text("**🧪 Drogenrouten:** " + string.Join(", ", routes.Take(8).Select(r => DiscordCards.Inline(r.Designation, 40)))));
+            parts.Add(DiscordCards.Text("**🧪 Routen:** " + string.Join(", ", routes.Take(8).Select(r => DiscordCards.Inline(r.Designation, 40)))));
         }
         var description = DiscordCards.PlainFromHtml(faction.Description, 400);
         if (description.Length > 0)
@@ -411,7 +411,7 @@ public sealed class RecordCommands(
             // typed with a typo: answer for the one route it clearly meant
             route = corrected;
         }
-        var parts = new List<IComponentContainerComponentProperties?> { DiscordCards.Header("🧪", route?.Designation ?? name, "Drogenroute"), DiscordCards.Line() };
+        var parts = new List<IComponentContainerComponentProperties?> { DiscordCards.Header("🧪", route?.Designation ?? name, "Route"), DiscordCards.Line() };
         if (route is null)
         {
             parts.Add(DiscordCards.Text("Zu dieser Route gibt es keine Akte, die du sehen darfst."));
@@ -420,7 +420,7 @@ public sealed class RecordCommands(
         var detail = await drugRoutes.GetDetailAsync(route.Id, call.Scope, call.Ct);
         parts.Add(DiscordCards.Text(DiscordCards.Fields(
             ("Aktenzeichen", route.CaseNumber),
-            ("Substanz", DiscordCards.Inline(route.Substance, 60)),
+            ("Ware", DiscordCards.Inline(route.Substance, 60)),
             ("Stationen", route.Stations.Count == 0 ? null : string.Join(" → ", route.Stations
                 .OrderBy(s => s.SortOrder).Take(8).Select(s => DiscordCards.Inline(s.Location, 40)))),
             ("Betrieben von", detail?.Faction is { } f ? DiscordCards.Inline(f.Name, 80) : "unbekannt"))));

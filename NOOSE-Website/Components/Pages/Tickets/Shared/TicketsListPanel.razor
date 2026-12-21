@@ -50,7 +50,7 @@ else
         <HeaderContent>
             <MudTh Class="@Col("aktenzeichen")">Aktenzeichen</MudTh>
             <MudTh Class="@Col("betreff")">Betreff</MudTh>
-            <MudTh Class="@Col("buerger")">Bürger</MudTh>
+            <MudTh Class="@Col("buerger")">Von</MudTh>
             <MudTh Class="@Col("kategorie")">Kategorie</MudTh>
             <MudTh Class="@Col("status")">Status</MudTh>
             <MudTh Class="@Col("bearbeiter")">Bearbeiter</MudTh>
@@ -74,8 +74,14 @@ else
                     }
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="Betreff" Class="@Col("betreff")">@context.Subject</MudTd>
-            <MudTd DataLabel="Bürger" Class="@Col("buerger")">@context.CitizenName</MudTd>
+            <MudTd DataLabel="Betreff" Class="@Col("betreff")">
+                @context.Subject
+                @if (Kind is null && context.Kind == TicketArt.Intern)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Class="ml-1">Intern</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Von" Class="@Col("buerger")">@context.CitizenName</MudTd>
             <MudTd DataLabel="Kategorie" Class="@Col("kategorie")">
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Text">
                     @TicketKategorieDisplay.Name(context.Category)
@@ -126,6 +132,12 @@ else
     [EditorRequired]
     public TicketInboxScope Scope { get; set; }
 
+    /// <summary>Citizen or internal tickets only; null shows both.</summary>
+    [Parameter] public TicketArt? Kind { get; set; }
+
+    private TicketArt? _shownKind;
+    private bool _ready;
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
@@ -145,7 +157,7 @@ else
     /// <summary>The table's columns for the phone column picker, in table order.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
-        ("aktenzeichen", "Aktenzeichen"), ("betreff", "Betreff"), ("buerger", "Bürger"), ("kategorie", "Kategorie"),
+        ("aktenzeichen", "Aktenzeichen"), ("betreff", "Betreff"), ("buerger", "Von"), ("kategorie", "Kategorie"),
         ("status", "Status"), ("bearbeiter", "Bearbeiter"), ("prioritaet", "Priorität"), ("wartet", "Wartet seit"),
         ("aktivitaet", "Letzte Aktivität"),
     ];
@@ -175,6 +187,15 @@ else
         }));
         Broadcaster.ListModified += OnListModified;
         await ReloadAsync();
+        _ready = true;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_ready && Kind != _shownKind)
+        {
+            await ReloadAsync();
+        }
     }
 
     private async Task ReloadAsync()
@@ -182,7 +203,8 @@ else
         _load = true;
         try
         {
-            _rows = await Tickets.GetInboxAsync(Scope, _search, _onlyMine, _user, _category, _byPriority);
+            _shownKind = Kind;
+            _rows = await Tickets.GetInboxAsync(Scope, _search, _onlyMine, _user, _category, _byPriority, Kind);
         }
         catch (Exception ex)
         {

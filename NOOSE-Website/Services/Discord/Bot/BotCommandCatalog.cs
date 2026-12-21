@@ -24,7 +24,7 @@ public static class BotCommandCatalog
             Str("text", "Wonach gesucht wird", required: true, max: 200), Share()),
         Slash("fraktion", "Fraktionsakte mit Bedrohung, Mitgliedern und Routen",
             Str("name", "Name oder Aktenzeichen", required: true, autocomplete: true), Share()),
-        Slash("route", "Wer hält diese Drogenroute?",
+        Slash("route", "Wer hält diese Route?",
             Str("name", "Bezeichnung der Route", required: true, autocomplete: true), Share()),
 
         // knowledge

@@ -324,6 +324,7 @@ public static class AuditDisplay
         "Status" when entityType == "InvestigationEvidence" => InvestigationDisplay.Name((InvestigationEvidenceStatus)n),
         "Check" when entityType == "InvestigationCharge" => InvestigationDisplay.Name((InvestigationChargeCheck)n),
         "Role" when entityType == "InvestigationParticipant" => InvestigationDisplay.Name((InvestigationRole)n),
+        "Status" when entityType == "FactionMember" => FactionMemberStatusDisplay.Name((FactionMemberStatus)n),
         _ => n.ToString(),
     };
 

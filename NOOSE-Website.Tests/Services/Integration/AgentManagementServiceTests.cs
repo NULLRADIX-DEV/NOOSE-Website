@@ -813,6 +813,21 @@ public class AgentManagementServiceTests
             default, default, default, default);
     }
 
+    [Theory]
+    [InlineData(Rank.SeniorSpecialAgent, Rank.SpecialAgent, "Degradierung")]
+    [InlineData(Rank.SpecialAgent, Rank.SeniorSpecialAgent, "Beförderung")]
+    public async Task PromotionDecideAsync_LabelsTheHistoryByDirection(Rank from, Rank to, string label)
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active, rank: from));
+        PromotionRequest(f, "t", to);
+
+        await f.Svc.PromotionDecideAsync("req1", approved: true, note: "Grund", false, Admin());
+
+        using var db = f.Ctx.NewContext();
+        Assert.Equal(label, db.AgentRankHistories.Single(h => h.AgentId == "t").Reason);
+    }
+
     [Fact]
     public async Task PromotionDecideAsync_RefusesAReasonLongerThanTheColumn()
     {

@@ -1,5 +1,6 @@
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Decorations;
@@ -440,5 +441,35 @@ public class PromotionRulesTests
         Assert.True(PromotionStanding.Of(Seed.Agent("a", Rank.Trainee, configure: a => a.IsAdmin = true)).IsAdmin);
         Assert.False(PromotionStanding.Of(Seed.Agent("a", Rank.Director, AgentStatus.Terminated, a => a.IsAdmin = true)).IsAdmin);
         Assert.Equal(new PromotionStanding(false, null, null), PromotionStanding.Of((Agent?)null));
+    }
+
+    // ---- direction ----
+
+    [Theory]
+    [InlineData(Rank.DeputyDirector, Rank.DeputySectionChief, true)]
+    [InlineData(Rank.SpecialAgent, Rank.SeniorSpecialAgent, false)]
+    [InlineData(Rank.SpecialAgent, Rank.SpecialAgent, false)]
+    [InlineData(null, Rank.Trainee, false)]
+    public void A_lower_target_is_a_demotion(Rank? from, Rank to, bool demotion)
+    {
+        Assert.Equal(demotion, PromotionRules.IsDemotion(from, to));
+        Assert.Equal(demotion ? "Degradierung" : "Beförderung", PromotionRules.HistoryLabel(from, to));
+    }
+
+    private static AgentRankHistory Row(Rank? alt, Rank neu, DateTime at) => new() { AgentId = "a", Alt = alt, New = neu, Timestamp = at };
+
+    [Fact]
+    public void The_rank_before_a_moment_comes_from_the_history()
+    {
+        var t0 = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var history = new[] { Row(null, Rank.Trainee, t0), Row(Rank.Trainee, Rank.SpecialAgent, t0.AddDays(1)) };
+
+        Assert.Equal(Rank.Trainee, PromotionRules.RankBefore(history, t0.AddHours(1), Rank.SpecialAgent));
+        // decision row excluded
+        Assert.Equal(Rank.Trainee, PromotionRules.RankBefore(history, t0.AddDays(1), Rank.SpecialAgent));
+        Assert.Equal(Rank.SpecialAgent, PromotionRules.RankBefore(history, t0.AddDays(2), Rank.SpecialAgent));
+        Assert.Null(PromotionRules.RankBefore(history, t0.AddDays(-1), Rank.SpecialAgent));
+        Assert.Equal(Rank.SpecialAgent, PromotionRules.RankBefore(history, null, Rank.SpecialAgent));
+        Assert.Equal(Rank.Director, PromotionRules.RankBefore([], t0, Rank.Director));
     }
 }

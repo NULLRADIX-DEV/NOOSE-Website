@@ -54,10 +54,10 @@ public static class PartnerTabCatalog
             new("wiedervorlagen", "Wiedervorlagen"), new("kommentare", "Kommentare"), new("zusatzfelder", "Zusatzfelder"),
             new("historie", "Zeitstrahl"),
         }),
-        new PartnerRecordType(nameof(DrugRoute), "drogenrouten", "Drogenrouten", new PartnerTab[]
+        new PartnerRecordType(nameof(DrugRoute), "drogenrouten", "Routen", new PartnerTab[]
         {
-            new("uebersicht", "Übersicht"), new("stationen", "Stationen"), new("personen", "Beteiligte Personen"),
-            new("fotos", "Beweisfotos"), new("einstufung", "Einstufung"), new("verknuepfungen", "Verknüpfungen"),
+            new("uebersicht", "Übersicht"), new("stationen", "Beweisbilder"), new("personen", "Beteiligte Personen"),
+            new("einstufung", "Einstufung"), new("verknuepfungen", "Verknüpfungen"),
             new("kommentare", "Kommentare"), new("historie", "Zeitstrahl"),
         }),
         new PartnerRecordType(nameof(Operation), "operationen", "Operationen", new PartnerTab[]

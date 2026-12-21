@@ -60,6 +60,7 @@ public class MemberInput
     public string PersonId { get; set; } = string.Empty;
     public string? Rank { get; set; }
     public bool IsLead { get; set; }
+    public FactionMemberStatus Status { get; set; }
 
     /// <summary>Display only; ignored by service.</summary>
     public string? PersonName { get; set; }

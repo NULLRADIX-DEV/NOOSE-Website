@@ -38,7 +38,7 @@ public static class ShortcutRoutes
         ["fraktionen"] = "Fraktion",
         ["personengruppen"] = "Personengruppe",
         ["parteien"] = "Partei",
-        ["drogenrouten"] = "Drogenroute",
+        ["drogenrouten"] = "Route",
         ["operationen"] = "Operation",
         ["taskforces"] = "Taskforce",
         ["vorgaenge"] = "Vorgang",

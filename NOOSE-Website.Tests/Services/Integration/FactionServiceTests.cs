@@ -886,6 +886,41 @@ public sealed class FactionServiceTests
     }
 
     [Fact]
+    public async Task MemberStatus_IsStoredOnAdd_AndKeptOrChangedOnEdit()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction(id: "f1"));
+            db.People.Add(Seed.Person(id: "p1", name: "Max"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await svc.MemberAddAsync("f1", new MemberInput { PersonId = "p1", Status = FactionMemberStatus.Suspected }, Leader());
+        string memberId;
+        using (var check = ctx.NewContext())
+        {
+            var added = await check.FactionMembers.SingleAsync(m => m.FactionId == "f1" && m.PersonId == "p1");
+            Assert.Equal(FactionMemberStatus.Suspected, added.Status);
+            memberId = added.Id;
+        }
+
+        // omitted keeps status
+        await svc.MemberChangeAsync(memberId, "Soldat", isLead: false, Leader());
+        using (var check = ctx.NewContext())
+        {
+            Assert.Equal(FactionMemberStatus.Suspected, (await check.FactionMembers.SingleAsync(m => m.Id == memberId)).Status);
+        }
+
+        await svc.MemberChangeAsync(memberId, "Soldat", isLead: false, Leader(), FactionMemberStatus.Confirmed);
+        using (var check = ctx.NewContext())
+        {
+            Assert.Equal(FactionMemberStatus.Confirmed, (await check.FactionMembers.SingleAsync(m => m.Id == memberId)).Status);
+        }
+    }
+
+    [Fact]
     public async Task MemberChangeAsync_Throws_OnUnknownMember()
     {
         using var ctx = new SqliteTestContext();

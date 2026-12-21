@@ -125,7 +125,7 @@ else
                         @foreach (var z in _affiliations)
                         {
                             <tr>
-                                <td>@z.Name@(z.IsLead ? " (Leitung)" : "")</td>
+                                <td>@z.Name@(z.IsLead ? " (Leitung)" : "")@(z.IsSuspected ? " (Verdacht)" : "")</td>
                                 <td>@z.CaseNumber</td>
                                 <td>@(string.IsNullOrWhiteSpace(z.Role) ? "—" : z.Role)</td>
                                 <td>@z.JoinedAt.ToLocalTime().ToString("dd.MM.yyyy")</td>

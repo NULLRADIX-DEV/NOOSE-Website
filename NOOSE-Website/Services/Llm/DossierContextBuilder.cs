@@ -334,6 +334,7 @@ public static partial class DossierContextBuilder
                     Hrb = x.Person != null && x.Person.IsHRBClassified,
                     RoleOrRank = x.Rank,
                     IsLead = x.IsLead,
+                    IsSuspected = x.Status == FactionMemberStatus.Suspected,
                 }),
             "Rang", view, ct);
 
@@ -355,7 +356,7 @@ public static partial class DossierContextBuilder
         var routes = await db.DrugRoutes.AsNoTracking().OnlyActive().Where(x => x.FactionId == id).CountAsync(ct);
         if (routes > 0)
         {
-            Line(sb, "Drogenrouten", routes.ToString());
+            Line(sb, "Routen", routes.ToString());
         }
         var photos = await db.FactionPhotos.AsNoTracking().Where(x => x.FactionId == id).CountAsync(ct);
         if (photos > 0)
@@ -475,10 +476,10 @@ public static partial class DossierContextBuilder
         var view = scope ?? DossierScope.ForRecord(r.SecrecyLevel);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Drogenroute");
+        sb.AppendLine("Route");
         Line(sb, "Aktenzeichen", r.CaseNumber);
         Line(sb, "Bezeichnung", r.Designation);
-        Line(sb, "Substanz", r.Substance);
+        Line(sb, "Ware", r.Substance);
         Line(sb, "Einstufung", ClassificationDisplay.Name(r.Classification));
         Line(sb, "Verschlusssache", r.IsRestricted ? $"Ja ({r.SecrecyLevel})" : "Nein");
         Line(sb, "Archiviert", r.IsArchived);
@@ -768,6 +769,10 @@ public static partial class DossierContextBuilder
             {
                 sb.Append(" | Leitung");
             }
+            if (m.IsSuspected)
+            {
+                sb.Append(" | nur Verdacht");
+            }
             sb.AppendLine();
         }
     }
@@ -792,6 +797,7 @@ public static partial class DossierContextBuilder
                 RoleLabel = "Rang",
                 RoleOrRank = m.Rank,
                 IsLead = m.IsLead,
+                IsSuspected = m.Status == FactionMemberStatus.Suspected,
             }).Take(Cap(25)).ToListAsync(ct));
         rows.AddRange(await db.PersonGroupMembers.AsNoTracking().Where(m => m.PersonId == personId)
             .Select(m => new AffiliationProj
@@ -822,7 +828,7 @@ public static partial class DossierContextBuilder
         rows.AddRange(await db.DrugRoutePeople.AsNoTracking().Where(m => m.PersonId == personId)
             .Select(m => new AffiliationProj
             {
-                Kind = "Drogenroute",
+                Kind = "Route",
                 Name = m.DrugRoute != null ? m.DrugRoute.Designation : null,
                 CaseNumber = m.DrugRoute != null ? m.DrugRoute.CaseNumber : null,
                 Classified = m.DrugRoute != null && m.DrugRoute.IsClassified,
@@ -864,6 +870,10 @@ public static partial class DossierContextBuilder
             if (a.IsLead)
             {
                 sb.Append(" | Leitung");
+            }
+            if (a.IsSuspected)
+            {
+                sb.Append(" | nur Verdacht");
             }
             sb.AppendLine();
         }
@@ -1099,6 +1109,7 @@ public static partial class DossierContextBuilder
         public bool Hrb { get; set; }
         public string? RoleOrRank { get; set; }
         public bool IsLead { get; set; }
+        public bool IsSuspected { get; set; }
     }
 
     /// <summary>Projection shape for one organisation a person belongs to.</summary>
@@ -1113,6 +1124,7 @@ public static partial class DossierContextBuilder
         public string RoleLabel { get; set; } = "Rolle";
         public string? RoleOrRank { get; set; }
         public bool IsLead { get; set; }
+        public bool IsSuspected { get; set; }
     }
 
     /// <summary>Projection shape for a record's assigned-agent roster.</summary>

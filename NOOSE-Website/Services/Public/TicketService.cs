@@ -533,7 +533,7 @@ public class TicketService(
     // ---- desk (leadership) ----
 
     public async Task<IReadOnlyList<TicketRow>> GetInboxAsync(TicketInboxScope scope, string? search, bool onlyMine,
-        ClaimsPrincipal actor, TicketKategorie? category = null, bool byPriority = false,
+        ClaimsPrincipal actor, TicketKategorie? category = null, bool byPriority = false, TicketArt? kind = null,
         CancellationToken cancellationToken = default)
     {
         Permission.RequireTicketRead(actor);
@@ -554,6 +554,10 @@ public class TicketService(
         if (category is { } wantedCategory)
         {
             query = query.Where(t => t.Category == wantedCategory);
+        }
+        if (kind is { } wantedKind)
+        {
+            query = query.Where(t => t.Kind == wantedKind);
         }
         if (!string.IsNullOrWhiteSpace(search))
         {
