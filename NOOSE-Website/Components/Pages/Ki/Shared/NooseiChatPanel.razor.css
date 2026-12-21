@@ -1,0 +1,151 @@
+/* transcript: speaker left, text right */
+.noosei-stand {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem 1.25rem;
+    padding-bottom: .6rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.noosei-chat-liste ::deep .noosei-offen {
+    border-radius: 6px;
+    background-color: var(--mud-palette-action-default-hover);
+}
+
+.noosei-titel {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: .875rem;
+    line-height: 1.43;
+}
+
+.noosei-protokoll {
+    width: 100%;
+    margin-bottom: auto;
+}
+
+.noosei-beginn {
+    max-width: 34rem;
+    padding: 1.5rem 0;
+}
+
+.noosei-beitrag {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 46rem);
+    gap: 1rem;
+    padding: 1rem .75rem 1rem 0;
+}
+
+.noosei-beitrag + .noosei-beitrag {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.noosei-wer {
+    display: flex;
+    flex-direction: column;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.43;
+}
+
+.noosei-ungeprueft {
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    font-weight: 400;
+}
+
+.noosei-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.noosei-text-frage {
+    color: var(--mud-palette-text-secondary);
+}
+
+.noosei-quellen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem .9rem;
+    margin-top: .75rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.noosei-quellen a {
+    color: var(--mud-palette-primary-lighten);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.noosei-frage,
+.noosei-schritte {
+    display: block;
+    padding: .4rem 0;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-primary-lighten);
+    font: inherit;
+    font-size: .875rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.noosei-schritte {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.noosei-frage:hover,
+.noosei-schritte:hover {
+    text-decoration: underline;
+}
+
+.noosei-frage:focus-visible,
+.noosei-schritte:focus-visible {
+    outline: 2px solid var(--mud-palette-primary-lighten);
+    outline-offset: 2px;
+}
+
+.noosei-schrittliste {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.noosei-eingabe {
+    display: flex;
+    align-items: flex-end;
+    gap: .75rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.noosei-eingabe-feld {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+@media screen and (min-width: 960px) {
+    .noosei-chat-liste {
+        padding-right: 1rem;
+        border-right: 1px solid var(--mud-palette-lines-default);
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noosei-beitrag {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .35rem;
+        padding-right: 0;
+    }
+
+    .noosei-wer {
+        flex-direction: row;
+        align-items: baseline;
+        gap: .5rem;
+    }
+}
