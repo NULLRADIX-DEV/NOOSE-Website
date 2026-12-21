@@ -2981,6 +2981,12 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     z-index: 2001 !important;
 }
 
+/* MudBlazor copies a picker's Style onto its popup paper too; a max-width meant for the field would cut the calendar */
+.mud-picker-popover-paper {
+    width: auto !important;
+    max-width: none !important;
+}
+
 /* evidence pictures of an investigation: thumbnails in the log, a bigger tile with a remove button in the form */
 .noose-beweisbild {
     width: 48px;
