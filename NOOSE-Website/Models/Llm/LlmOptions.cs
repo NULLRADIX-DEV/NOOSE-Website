@@ -261,7 +261,7 @@ public sealed class LlmClaudeOptions
 
     public string ApiKey { get; set; } = string.Empty;
 
-    public string Model { get; set; } = "claude-opus-5-5";
+    public string Model { get; set; } = "claude-opus-5-6";
 
     /// <summary>Thinking depth: low, medium, high, xhigh or max.</summary>
     public string Effort { get; set; } = "xhigh";
@@ -281,6 +281,11 @@ public sealed class LlmClaudeOptions
     /// <summary>List prices; a refusal fallback may answer on another model, hence more than one row.</summary>
     public Dictionary<string, LlmModelPrice> PriceByModel { get; set; } = new()
     {
+        ["claude-opus-5-6"] = new LlmModelPrice
+        {
+            InputPerMillionUsd = 4.00m, OutputPerMillionUsd = 20.00m,
+            CacheReadPerMillionUsd = 0.20m, CacheWritePerMillionUsd = 5.00m,
+        },
         ["claude-opus-5-5"] = new LlmModelPrice
         {
             InputPerMillionUsd = 4.00m, OutputPerMillionUsd = 20.00m,
