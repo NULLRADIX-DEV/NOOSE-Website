@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
@@ -671,5 +672,38 @@ public sealed class WarrantServiceTests : IDisposable
         Assert.False(provider.AppliesTo(new SearchViewer(partner, ViewerScope.From(partner), null, DateTime.UtcNow)));
         Assert.Equal(PartnerAccess.Never, provider.Partner);
         Assert.Contains(secret.Id, (await SearchAs(Leader(), secret.CaseNumber)).Select(h => h.TargetId));
+    }
+
+    // ---- investigation targets ----
+
+    [Fact]
+    public async Task A_partner_never_gets_a_fap_person_as_target()
+    {
+        using (var db = _ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p-fap", "Fritz Fap", p => p.SecrecyLevel = DocumentClassification.Fap));
+            db.Users.Add(Seed.Agent("partner", configure: a =>
+            {
+                a.Rank = null;
+                a.PartnerAgency = PartnerAgency.DoJ;
+                a.PartnerRank = PartnerRank.Chief;
+            }));
+            db.Investigations.Add(new Investigation { Id = "inv", Title = "Akte", CaseNumber = "FIB-ER-2026-0001" });
+            db.InvestigationParticipants.Add(new InvestigationParticipant
+            {
+                InvestigationId = "inv", AgentId = "partner", Role = InvestigationRole.Lead,
+            });
+            db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Otto", PersonId = "p-open" });
+            db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Fritz", PersonId = "p-fap" });
+            db.SaveChanges();
+        }
+
+        var targets = await _svc.GetInvestigationTargetsAsync("inv", As(Partner()));
+        Assert.Equal(["p-open"], targets.Select(t => t.Id));
+
+        var input = Input("p-fap");
+        input.InvestigationId = "inv";
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.CreateAsync(input, As(Partner())));
+        Assert.Equal("Die Person steht nicht mit Personenakte in dieser Ermittlung.", ex.Message);
     }
 }

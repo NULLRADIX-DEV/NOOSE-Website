@@ -234,9 +234,9 @@ public class WarrantService(
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>Person files a warrant of an investigation may name: the viewer's own gate, for partners the unclassified ones.</summary>
+    /// <summary>Person files a warrant may name: the viewer's own gate, for partners only the Open ones.</summary>
     private static IQueryable<Person> TargetPeople(AppDbContext db, ViewerScope scope)
-        => scope.IsPartner ? db.People.AsNoTracking().Where(p => !p.IsClassified) : db.People.AsNoTracking().OnlyVisible(db, scope);
+        => scope.IsPartner ? db.People.AsNoTracking().OnlyUnrestricted() : db.People.AsNoTracking().OnlyVisible(db, scope);
 
     // ---- writes ----
 
@@ -307,7 +307,7 @@ public class WarrantService(
             }
         }
         // same answer for "missing" and "not yours to see"
-        if (personId is null || (!scope.IsPartner && !await db.People.OnlyVisible(db, scope).AnyAsync(p => p.Id == personId, cancellationToken)))
+        if (personId is null || !await TargetPeople(db, scope).AnyAsync(p => p.Id == personId, cancellationToken))
         {
             throw new InvalidOperationException("Die Person wurde nicht gefunden.");
         }

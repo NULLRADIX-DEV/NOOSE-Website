@@ -2250,6 +2250,7 @@ public sealed class MySqlTranslationTests : IDisposable
         }
         return count;
     }
+
     [Fact]
     public void TheClearanceGate_TranslatesWithTheSapSubquery()
     {
@@ -2282,6 +2283,11 @@ public sealed class MySqlTranslationTests : IDisposable
         }
         Assert.Contains("`SapFreigaben`",
             _db.Users.WhoMaySee(_db, nameof(Person), "p1", DocumentClassification.Sap, now).ToQueryString(), StringComparison.Ordinal);
+        // document layers
+        var document = _db.Users.WhoMaySee(_db, nameof(NOOSE_Website.Data.Entities.Common.Document), "d1",
+            DocumentClassification.Tru, now).Select(a => a.Id).ToQueryString();
+        Assert.Contains("EXISTS", document, StringComparison.Ordinal);
+        Assert.Contains("`Abteilung`", document, StringComparison.Ordinal);
     }
 
     [Fact]

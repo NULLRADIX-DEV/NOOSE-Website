@@ -19,6 +19,7 @@ namespace NOOSE_Website.Services;
 public static class RecordVisibility
 {
     /// <summary>Records the viewer may see. Partners go through their own release gate at the call site.</summary>
+    /// <remarks>Clearance layer only; documents need the DocumentVisibility overloads for all three layers.</remarks>
     public static IQueryable<T> OnlyVisible<T>(this IQueryable<T> query, AppDbContext db, ClearanceScope scope)
         where T : class, IClassifiableRecord
     {
@@ -33,14 +34,18 @@ public static class RecordVisibility
         var meId = scope.IsInternal ? scope.MeId : null;
         var sap = meId is not null;
         var typeName = typeof(T).Name;
-        return query.Where(x => seesAll
-            || x.SecrecyLevel == DocumentClassification.None
-            || (fap && x.SecrecyLevel == DocumentClassification.Fap)
-            || (rap && x.SecrecyLevel == DocumentClassification.Tru)
-            || (aap && x.SecrecyLevel == DocumentClassification.Hrb)
+        // undefined level: nobody
+        return query.Where(x => x.SecrecyLevel == DocumentClassification.None
+            || ((seesAll || fap) && x.SecrecyLevel == DocumentClassification.Fap)
+            || (seesAll && x.SecrecyLevel == DocumentClassification.Leadership)
+            || ((seesAll || rap) && x.SecrecyLevel == DocumentClassification.Tru)
+            || ((seesAll || aap) && x.SecrecyLevel == DocumentClassification.Hrb)
+            || (seesAll && (x.SecrecyLevel == DocumentClassification.DepartmentDoa
+                || x.SecrecyLevel == DocumentClassification.DepartmentGiu
+                || x.SecrecyLevel == DocumentClassification.DepartmentCiu))
             || (hasDept && x.SecrecyLevel == dept)
-            || (sap && x.SecrecyLevel == DocumentClassification.Sap
-                && db.SapGrants.Any(g => g.EntityType == typeName && g.EntityId == x.Id && g.AgentId == meId)));
+            || (x.SecrecyLevel == DocumentClassification.Sap && (seesAll
+                || (sap && db.SapGrants.Any(g => g.EntityType == typeName && g.EntityId == x.Id && g.AgentId == meId)))));
     }
 
     /// <summary>Records the viewer may see, by the clearance a full viewer scope carries.</summary>
@@ -78,10 +83,16 @@ public static class RecordVisibility
         };
 
     /// <summary>Of a candidate id set, those the viewer may see. Absent = hidden.</summary>
+    /// <remarks>Documents are routed to DocumentVisibility, so they keep their taskforce and exclusion layers.</remarks>
     public static async Task<HashSet<string>> VisibleIdsAsync<T>(AppDbContext db, IReadOnlyCollection<string> ids,
         ClearanceScope scope, CancellationToken cancellationToken = default)
         where T : class, IClassifiableRecord
     {
+        if (typeof(T) == typeof(Document))
+        {
+            return await DocumentVisibility.VisibleIdsAsync(db, ids,
+                new DocumentViewerScope(scope, IsLeadership: false, IsAdmin: false, scope.MeId), cancellationToken);
+        }
         if (ids.Count == 0)
         {
             return new HashSet<string>(StringComparer.Ordinal);
@@ -131,12 +142,35 @@ public static class RecordVisibility
         => (await VisibleLoadedIdsAsync(db, entityType, [(entityId, level)], scope, cancellationToken)).Contains(entityId);
 
     /// <summary>Agents who may read a record at this level: the same rule as <see cref="OnlyVisible{T}(IQueryable{T}, AppDbContext, ClearanceScope)"/> in agent terms.</summary>
-    /// <remarks>Only active in-house accounts; TRU is read from the stored flag the division rules write.</remarks>
+    /// <remarks>
+    /// Only active in-house accounts. TRU follows the division exactly as the login claim derives it, so a stale
+    /// stored flag answers the same here as at sign-in. A document also needs its taskforce and exclusion layers,
+    /// and a document that is missing or trashed has no recipients.
+    /// </remarks>
     public static IQueryable<Agent> WhoMaySee(this IQueryable<Agent> agents, AppDbContext db, string entityType,
         string entityId, DocumentClassification level, DateTime utcNow)
     {
+        var cleared = ByLevel(agents.Where(a => a.Status == AgentStatus.Active && a.PartnerAgency == null),
+            db, entityType, entityId, level, utcNow);
+        if (entityType != nameof(Document))
+        {
+            return cleared;
+        }
+        // DocumentVisibility layers 2 and 3
+        var leadership = RankRules.LeadershipFloor;
+        return cleared
+            .Where(a => db.Documents.Any(d => d.Id == entityId && (d.OwnerTaskforceId == null
+                || a.IsAdmin || a.Rank >= leadership
+                || db.TaskforceAgents.Any(ta => ta.TaskforceId == d.OwnerTaskforceId && ta.AgentId == a.Id))))
+            .Where(a => a.IsAdmin || !db.DocumentAccessExclusions.Any(x => x.DocumentId == entityId && x.AgentId == a.Id));
+    }
+
+    /// <summary>The clearance layer of <see cref="WhoMaySee"/>.</summary>
+    private static IQueryable<Agent> ByLevel(IQueryable<Agent> active, AppDbContext db, string entityType,
+        string entityId, DocumentClassification level, DateTime utcNow)
+    {
         var board = DivisionRules.BoardFloor;
-        var active = agents.Where(a => a.Status == AgentStatus.Active && a.PartnerAgency == null);
+        var hrtFloor = DivisionRules.HrtMinimumRank;
         switch (level)
         {
             case DocumentClassification.None:
@@ -146,9 +180,12 @@ public static class RecordVisibility
             case DocumentClassification.Leadership:
                 return active.Where(a => a.Rank >= board || a.IsAdmin || a.IsTeamLead);
             case DocumentClassification.Tru:
+                // DivisionRules.IsTru(Of(agent)) in SQL
                 return active.Where(a => a.Rank >= board || a.IsAdmin || a.IsTeamLead
-                    || (a.Rank != null && (a.IsTRU || db.AgentClearanceGrants.Any(g => g.AgentId == a.Id
-                        && g.Program == ClearanceProgram.Rap && (g.ValidUntil == null || g.ValidUntil > utcNow)))));
+                    || (a.Rank >= hrtFloor && a.Rank < board
+                        && (a.Division == Division.Hrt || (a.Division == null && a.IsTRU)))
+                    || (a.Rank != null && db.AgentClearanceGrants.Any(g => g.AgentId == a.Id
+                        && g.Program == ClearanceProgram.Rap && (g.ValidUntil == null || g.ValidUntil > utcNow))));
             case DocumentClassification.Hrb:
                 return active.Where(a => a.Rank >= board || a.IsAdmin || a.IsTeamLead
                     || (a.Rank != null && (a.IsHRB || db.AgentClearanceGrants.Any(g => g.AgentId == a.Id
