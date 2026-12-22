@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NOOSE_Website.Data;
@@ -129,7 +130,10 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         Assert.Equal([Open, Shared], inv.Select(r => r.Id).Order().ToArray());
         Assert.DoesNotContain(inv, r => r.Display.Contains(SecretName));
 
-        Assert.Equal(3, (await _svc.GetForInvestigationAsync(W.Inv, W.Viewer("chief"))).Count);
+        Assert.Equal(3, (await _svc.GetForInvestigationAsync(W.Inv, Board())).Count);
+        // full access to the file, but EAP belongs to the Board
+        var chief = await _svc.GetForInvestigationAsync(W.Inv, W.Viewer("chief"));
+        Assert.Equal([Open, Shared], chief.Select(r => r.Id).Order().ToArray());
 
         // a partner sees released records only
         var sta = await _svc.GetForInvestigationAsync(W.Inv, W.Viewer("sta"));
@@ -249,9 +253,10 @@ public sealed class InvestigationLinkServiceTests : IDisposable
     [Fact]
     public async Task The_history_names_the_kind_of_record_never_its_title()
     {
-        // leadership reads the classified person and has full access to the file; the lead reads its history
-        var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, W.Viewer("chief"));
-        await _svc.RemoveAsync(id, W.Viewer("chief"));
+        // the Board reads the classified person and has full access to the file; the lead reads its history
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.CreateAsync(W.Inv, "Person", Secret, null, W.Viewer("chief")));
+        var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, Board());
+        await _svc.RemoveAsync(id, Board());
 
         var investigations = new InvestigationService(new TestDbContextFactory(_audited), Substitute.For<ICaseNumberService>(),
             Substitute.For<INotificationService>(), Substitute.For<IInvestigationPhotoStorageService>());
@@ -267,6 +272,9 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         });
         Assert.DoesNotContain(history, h => (h.What + h.Changes).Contains(SecretName) || (h.What + h.Changes).Contains(Secret));
     }
+
+    // same account, promoted to the Board
+    private static ClaimsPrincipal Board() => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.AssistantDirector).Build();
 
     private InvestigationService Investigations() => new(new TestDbContextFactory(_audited), Substitute.For<ICaseNumberService>(),
         Substitute.For<INotificationService>(), Substitute.For<IInvestigationPhotoStorageService>());
@@ -294,9 +302,9 @@ public sealed class InvestigationLinkServiceTests : IDisposable
     public async Task The_history_never_shows_a_link_label()
     {
         const string label = "V-Person, Deckname K.";
-        // leadership links the classified person; inv reads every tab of Inv but not the person
-        var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, W.Viewer("chief"));
-        await _svc.UpdateLabelAsync(id, label, W.Viewer("chief"));
+        // the Board links the classified person; inv reads every tab of Inv but not the person
+        var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, Board());
+        await _svc.UpdateLabelAsync(id, label, Board());
 
         var history = await Investigations().GetHistoryAsync(W.Inv, W.Viewer("inv"));
 

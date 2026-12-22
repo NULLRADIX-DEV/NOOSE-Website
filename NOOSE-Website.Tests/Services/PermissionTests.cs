@@ -172,24 +172,31 @@ public sealed class PermissionTests
     }
 
     [Theory]
-    // Leadership level: only classified-readers may assign.
-    [InlineData(DocumentClassification.Leadership, false, false, false, false)]
-    [InlineData(DocumentClassification.Leadership, false, false, true, true)]
-    // Tru level: classified-readers OR TRU.
-    [InlineData(DocumentClassification.Tru, false, false, false, false)]
-    [InlineData(DocumentClassification.Tru, true, false, false, true)]
-    [InlineData(DocumentClassification.Tru, false, false, true, true)]
-    // Hrb level: classified-readers OR HRB.
-    [InlineData(DocumentClassification.Hrb, false, false, false, false)]
-    [InlineData(DocumentClassification.Hrb, false, true, false, true)]
-    [InlineData(DocumentClassification.Hrb, false, false, true, true)]
+    // EAP: the Board only
+    [InlineData(DocumentClassification.Leadership, false, false, Rank.SpecialAgent, false)]
+    [InlineData(DocumentClassification.Leadership, true, true, Rank.SpecialAgent, false)]
+    [InlineData(DocumentClassification.Leadership, false, false, Rank.SectionChief, false)]
+    [InlineData(DocumentClassification.Leadership, false, false, Rank.AssistantDirector, true)]
+    // RAP: its holders and the Board
+    [InlineData(DocumentClassification.Tru, false, false, Rank.SpecialAgent, false)]
+    [InlineData(DocumentClassification.Tru, true, false, Rank.SpecialAgent, true)]
+    [InlineData(DocumentClassification.Tru, false, false, Rank.SectionChief, false)]
+    [InlineData(DocumentClassification.Tru, false, false, Rank.AssistantDirector, true)]
+    // AAP: its holders and the Board
+    [InlineData(DocumentClassification.Hrb, false, false, Rank.SpecialAgent, false)]
+    [InlineData(DocumentClassification.Hrb, false, true, Rank.SpecialAgent, true)]
+    [InlineData(DocumentClassification.Hrb, false, false, Rank.SectionChief, false)]
+    [InlineData(DocumentClassification.Hrb, false, false, Rank.AssistantDirector, true)]
+    // no rank, no level
+    [InlineData(DocumentClassification.Tru, true, false, null, false)]
+    [InlineData(DocumentClassification.Hrb, false, true, null, false)]
     public void RequireMayAssignClassification_higherLevels_gatedByViewerScope(
-        DocumentClassification classification, bool tru, bool hrb, bool leadership, bool allowed)
+        DocumentClassification classification, bool tru, bool hrb, Rank? rank, bool allowed)
     {
         var builder = ClaimsPrincipalBuilder.Agent();
         if (tru) builder.AsTru();
         if (hrb) builder.AsHrb();
-        if (leadership) builder.WithRank(Rank.SectionChief);
+        if (rank is { } held) builder.WithRank(held);
         ClaimsPrincipal actor = builder.Build();
 
         if (allowed)

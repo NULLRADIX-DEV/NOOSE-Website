@@ -769,7 +769,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .Select(f => f.Id)
             .ToQueryString();
 
-        Assert.Contains("IstVerschlusssache", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
     }
 
     [Fact]

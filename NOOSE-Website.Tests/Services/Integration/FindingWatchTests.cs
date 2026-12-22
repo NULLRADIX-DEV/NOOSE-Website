@@ -77,6 +77,17 @@ public sealed class FindingWatchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_finding_on_eap_files_rings_the_board_only()
+    {
+        SeedRule("Massen");
+        Reads("a1", 3, prefix: "eap", level: DocumentClassification.Leadership);
+
+        Assert.Equal(1, await _watch.RunAsync(DateTime.UtcNow));
+
+        Assert.Equal(["admin", "lead1"], AllNotices().Select(n => n.RecipientId).Order().ToList());
+    }
+
+    [Fact]
     public async Task The_flagged_leader_hears_nothing_about_himself()
     {
         SeedRule("Massen");
@@ -454,15 +465,22 @@ public sealed class FindingWatchTests : IDisposable
         return id;
     }
 
-    private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10)
+    // the files exist: a read of a missing one is nobody's shared finding
+    private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10,
+        DocumentClassification level = DocumentClassification.None)
     {
         using var db = _ctx.NewContext();
         for (var i = 0; i < count; i++)
         {
+            var id = $"{prefix}{i}";
+            if (!db.People.Any(p => p.Id == id))
+            {
+                db.People.Add(Seed.Person(id, configure: p => p.SecrecyLevel = level));
+            }
             db.AccessLogs.Add(new AccessLog
             {
                 AgentId = agent, AgentName = agent, Timestamp = DateTime.UtcNow.AddMinutes(-minutesAgo).AddSeconds(i),
-                EntityType = "Person", EntityId = $"{prefix}{i}",
+                EntityType = "Person", EntityId = id,
             });
         }
         db.SaveChanges();
