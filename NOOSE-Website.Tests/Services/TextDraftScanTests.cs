@@ -261,8 +261,11 @@ public sealed class TextDraftScanTests
             .ToList();
 
         Assert.NotEmpty(scopes);
+        var helpers = Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(WebRoot())!, "Components"), "*.cs", SearchOption.AllDirectories)
+            .Select(f => (Name: f, Text: File.ReadAllText(f)));
+        var callers = files.Select(f => (f.Name, f.Text)).Concat(helpers).ToList();
         var offenders = scopes
-            .Where(s => !files.Any(f => f.Name != s.File
+            .Where(s => !callers.Any(f => f.Name != s.File
                 && Regex.IsMatch(f.Text, @"\b" + s.Owner + @"\." + s.Member + @"\b")
                 && f.Text.Contains("TextDraft.DiscardScopeAsync(", StringComparison.Ordinal)))
             .Select(s => $"{s.Owner}.{s.Member}")

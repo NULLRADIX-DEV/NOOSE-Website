@@ -19,6 +19,9 @@ public interface IBewerbungService
     /// <summary>All applications (newest first) for the management overview. HRB/leadership only.</summary>
     Task<List<Bewerbung>> ListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Applications nobody has started on, for the navigation badge.</summary>
+    Task<int> GetNewCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>One application for the HRB detail view. HRB/leadership only.</summary>
     Task<Bewerbung?> GetForHrbAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

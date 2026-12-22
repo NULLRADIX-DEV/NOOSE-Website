@@ -4,6 +4,7 @@
 @inject IEmergencyAlarmService AlarmService
 @inject EmergencyAlarmBroadcaster Broadcaster
 @inject IDialogService DialogService
+@inject QuickActions Actions
 @inject NavigationManager Nav
 @using NOOSE_Website.Models.Navigation
 
@@ -154,11 +155,7 @@ else
         _triggers = true;
         try
         {
-            var id = await EmergencyAlarmDialog.ShowAsync(DialogService, _user);
-            if (id is not null)
-            {
-                Nav.NavigateTo($"/einsatzalarme/{id}");
-            }
+            await Actions.TriggerAlarmAsync(_user);
         }
         finally
         {

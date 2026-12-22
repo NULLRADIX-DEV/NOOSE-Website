@@ -10,6 +10,7 @@
 @inject IAuthorizationService Authorization
 @inject ITrashService Trash
 @inject IUsageTracker Usage
+@inject QuickActions Actions
 @inject Microsoft.Extensions.Logging.ILogger<CommandPalette> Logger
 @implements IAsyncDisposable
 
@@ -110,6 +111,7 @@
         // creating is barred for read-only supervision and demo accounts
         if (user.MayWrite())
         {
+            _commands.AddRange(await DutyActionsAsync(user));
             foreach (var (label, route) in CreateCommands)
             {
                 _commands.Add(new PaletteItem(label, "Neu anlegen", Icons.Material.Filled.Add, route));
@@ -124,6 +126,29 @@
                 _commands.Add(new PaletteItem($"Papierkorb · {kind.Label}", null, Icons.Material.Filled.Delete, $"/papierkorb?tab={kind.Key}"));
             }
         }
+    }
+
+    // same rights
+    private async Task<List<PaletteItem>> DutyActionsAsync(ClaimsPrincipal user)
+    {
+        var actions = new List<PaletteItem>();
+        if ((await Authorization.AuthorizeAsync(user, Policies.FirearmUseReport)).Succeeded)
+        {
+            actions.Add(Action("Schusswaffengebrauch melden", Icons.Material.Filled.GpsFixed, () => Actions.ReportFirearmUseAsync(user)));
+        }
+        actions.Add(Action("Abmeldung eintragen", Icons.Material.Filled.EventBusy, () => Actions.FileAbsenceAsync(user)));
+        if (!user.IsTeamLead())
+        {
+            actions.Add(new PaletteItem("Verpflegung anfordern", null, Icons.Material.Filled.Restaurant, "/verpflegung/neu", PaletteKind.Action));
+        }
+        if (EmergencyAlarmRules.MayTrigger(user))
+        {
+            actions.Add(Action("Einsatzalarm auslösen", Icons.Material.Filled.NotificationsActive, () => Actions.TriggerAlarmAsync(user)));
+        }
+        return actions;
+
+        static PaletteItem Action(string label, string icon, Func<Task> run)
+            => new(label, null, icon, string.Empty, PaletteKind.Action, Run: run);
     }
 
     private async Task<bool> AllowedAsync(ClaimsPrincipal user, NavSection section)
@@ -286,6 +311,12 @@
         await _auto.ClearAsync();
         // kind only, never the target
         await Usage.TrackAsync(_user, UsageCatalog.PalettePick(KindKey(item.Kind)));
+        if (item.Run is { } run)
+        {
+            StateHasChanged();
+            await run();
+            return;
+        }
         Nav.NavigateTo(item.Url);
     }
 
@@ -308,7 +339,7 @@
 
     /// <summary>What a row is, for the trailing chip. Icons come from the catalog, so the palette and the result
     /// list can never label the same category differently.</summary>
-    private enum PaletteKind { Command, Favorite, View, Recent, Record, Search, Noosei }
+    private enum PaletteKind { Command, Action, Favorite, View, Recent, Record, Search, Noosei }
 
     private static string KindKey(PaletteKind kind) => kind switch
     {
@@ -323,6 +354,7 @@
 
     private static string Badge(PaletteItem item) => item.Kind switch
     {
+        PaletteKind.Action => "Aktion",
         PaletteKind.Favorite => "Favorit",
         PaletteKind.View => "Ansicht",
         PaletteKind.Recent => "Zuletzt",
@@ -333,6 +365,7 @@
     };
 
     /// <param name="TypeName">German category name of a record hit; null for everything else.</param>
+    /// <param name="Run">What an action does instead of opening an address.</param>
     private record PaletteItem(string Label, string? Sub, string Icon, string Url,
-        PaletteKind Kind = PaletteKind.Command, string? TypeName = null);
+        PaletteKind Kind = PaletteKind.Command, string? TypeName = null, Func<Task>? Run = null);
 }

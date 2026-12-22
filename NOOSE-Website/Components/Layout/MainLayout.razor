@@ -126,7 +126,7 @@
         @* signed in is not enough: a citizen on an internal URL lands here, and most sections only shut out partners *@
         <AuthorizeView Policy="@Policies.ActiveAgent">
             <Authorized>
-                <NavMenu />
+                <NavMenu OpenPalette="OpenPaletteAsync" />
             </Authorized>
         </AuthorizeView>
     </MudDrawer>

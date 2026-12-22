@@ -9,6 +9,7 @@ using NOOSE_Website.Infrastructure.Shares;
 using NOOSE_Website.Models;
 using NOOSE_Website.Models.Administration;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Administration;
 using NOOSE_Website.Services.Public;
@@ -29,6 +30,10 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     private readonly IRegulationService _regulation = Substitute.For<IRegulationService>();
     private readonly IWarrantService _warrants = Substitute.For<IWarrantService>();
     private readonly IAdministrationChatService _chat = Substitute.For<IAdministrationChatService>();
+    private readonly IBewerbungService _applications = Substitute.For<IBewerbungService>();
+    private readonly ITicketService _tickets = Substitute.For<ITicketService>();
+    private readonly BewerbungBroadcaster _applicationBroadcaster = new();
+    private readonly TicketBroadcaster _ticketBroadcaster = new();
     private readonly INavBadgeCounts _counts = Substitute.For<INavBadgeCounts>();
     private readonly SharesBroadcaster _shares = new();
     private readonly AcknowledgmentBroadcaster _acknowledgments = new();
@@ -56,7 +61,8 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     }
 
     private NavBadgeState NewState() => new(_agents, _taskforces, _personnel, _requests, _wanted, _bounty, _board,
-        _regulation, _warrants, _chat, _shares, _acknowledgments, _hub, _chatBroadcaster,
+        _regulation, _warrants, _chat, _applications, _tickets, _shares, _acknowledgments, _hub, _chatBroadcaster,
+        _applicationBroadcaster, _ticketBroadcaster,
         NullLogger<NavBadgeState>.Instance);
 
     public async ValueTask DisposeAsync()
@@ -144,6 +150,45 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         Assert.Equal(2, _state.Count("financing"));
         Assert.Equal(2, _state.Count("food"));
         Assert.Equal(2, _state.Count("tips"));
+    }
+
+    [Fact]
+    public async Task A_bundle_sums_only_pages_the_viewer_may_open()
+    {
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(1);
+        _applications.GetNewCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(3);
+        _tickets.GetNewCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(5);
+        var inbox = NavCatalog.ByKey("eingang")!;
+
+        await _state.InitializeAsync(Leader(), live: true);
+
+        Assert.Equal(9, _state.Count(inbox, _ => true));
+        Assert.Equal("shares", _state.KeyOf(inbox, _ => true));
+        Assert.Equal(5, _state.Count(inbox, e => e.Key == "tickets"));
+        Assert.Equal(NavBadgeState.Tickets, _state.KeyOf(inbox, e => e.Key == "tickets"));
+    }
+
+    [Fact]
+    public async Task New_applications_and_tickets_recount_live_and_only_for_their_desk()
+    {
+        await _state.InitializeAsync(Leader(), live: true);
+        var trainee = NewState();
+        _more.Add(trainee);
+        await trainee.InitializeAsync(Trainee(), live: true);
+        _applications.ClearReceivedCalls();
+        _tickets.ClearReceivedCalls();
+        _applications.GetNewCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(1);
+        _tickets.GetNewCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        _applicationBroadcaster.Report("b1");
+        _ticketBroadcaster.Report("t1", "FIB-T-1");
+        await Settle();
+
+        Assert.Equal(1, _state.Count(NavBadgeState.Applications));
+        Assert.Equal(2, _state.Count(NavBadgeState.Tickets));
+        Assert.Equal(0, trainee.Count(NavBadgeState.Applications));
+        Assert.Single(_applications.ReceivedCalls());
+        Assert.Single(_tickets.ReceivedCalls());
     }
 
     [Fact]

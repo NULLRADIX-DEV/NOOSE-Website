@@ -4,6 +4,7 @@ using NOOSE_Website.Authorization;
 using NOOSE_Website.Infrastructure.Announcements;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Shares;
+using NOOSE_Website.Navigation;
 using NOOSE_Website.Services.Administration;
 using NOOSE_Website.Services.Public;
 
@@ -21,12 +22,22 @@ public sealed class NavBadgeState(
     IRegulationService regulationService,
     IWarrantService warrantService,
     IAdministrationChatService administrationChat,
+    IBewerbungService applications,
+    ITicketService tickets,
     SharesBroadcaster sharesBroadcaster,
     AcknowledgmentBroadcaster acknowledgmentBroadcaster,
     NavBadgeHub hub,
     AdministrationChatBroadcaster administrationChatBroadcaster,
+    BewerbungBroadcaster applicationBroadcaster,
+    TicketBroadcaster ticketBroadcaster,
     ILogger<NavBadgeState> logger) : IDisposable
 {
+    /// <summary>Badge key of new applications.</summary>
+    public const string Applications = "applications";
+
+    /// <summary>Badge key of tickets nobody took yet.</summary>
+    public const string Tickets = "tickets";
+
     // guards counts
     private readonly SemaphoreSlim _gate = new(1, 1);
     // newest read
@@ -51,12 +62,24 @@ public sealed class NavBadgeState(
         return NavBadgeHub.Owns(badgeKey) ? hub.Count(badgeKey) : _counts.GetValueOrDefault(badgeKey);
     }
 
+    /// <summary>Open items behind an entry; a bundle sums the pages the viewer may open.</summary>
+    public int Count(NavEntry entry, Func<NavEntry, bool> allowed)
+        => entry.Bundle is null ? Count(entry.BadgeKey) : NavAreaCatalog.Members(entry, allowed).Sum(e => Count(e.BadgeKey));
+
+    /// <summary>Badge key that colours an entry; a bundle takes its first page with something open.</summary>
+    public string? KeyOf(NavEntry entry, Func<NavEntry, bool> allowed)
+        => entry.Bundle is null
+            ? entry.BadgeKey
+            : NavAreaCatalog.Members(entry, allowed).FirstOrDefault(e => Count(e.BadgeKey) > 0)?.BadgeKey;
+
     // per-viewer gate
     private static bool MayHave(string badgeKey, ClaimsPrincipal user) => badgeKey switch
     {
         NavBadgeHub.Financing or NavBadgeHub.Food => user.IsLeadership(),
         NavBadgeHub.Tips => user.IsInternalAgent(),
         "administration-chat" => user.MayAdministrationWrite(),
+        Applications => user.MayStaffing(),
+        Tickets => user.MayTicketRead(),
         "shares" => user.MayHighestClassification() || user.IsLeadership(),
         _ => true
     };
@@ -77,10 +100,12 @@ public sealed class NavBadgeState(
             acknowledgmentBroadcaster.Modified += OnAcknowledgmentModified;
             administrationChatBroadcaster.Modified += OnAdministrationChatModified;
             administrationChatBroadcaster.ReadMarked += OnAdministrationChatRead;
+            applicationBroadcaster.Modified += OnApplicationModified;
+            ticketBroadcaster.ListModified += OnTicketModified;
             hub.Changed += OnHubChanged;
         }
         return _initialized ??= ReloadAsync(LoadSharesAsync, LoadAcknowledgmentsAsync, LoadRegulationAsync,
-            LoadFinancingAsync, LoadFoodAsync, LoadTipsAsync, LoadAdministrationChatAsync);
+            LoadFinancingAsync, LoadFoodAsync, LoadTipsAsync, LoadAdministrationChatAsync, LoadApplicationsAsync, LoadTicketsAsync);
     }
 
     // loaders run parallel
@@ -159,6 +184,12 @@ public sealed class NavBadgeState(
         => Set("administration-chat", async () => (await administrationChat.GetReadStateAsync(user)).Unread,
             "Administration-Badge", MayHave("administration-chat", user));
 
+    private Task LoadApplicationsAsync(ClaimsPrincipal user)
+        => Set(Applications, () => applications.GetNewCountAsync(user), "Bewerbungs-Badge", MayHave(Applications, user));
+
+    private Task LoadTicketsAsync(ClaimsPrincipal user)
+        => Set(Tickets, () => tickets.GetNewCountAsync(user), "Ticket-Badge", MayHave(Tickets, user));
+
     private async Task LoadSharedAsync(string badgeKey, ClaimsPrincipal user, string what)
     {
         if (!MayHave(badgeKey, user))
@@ -220,6 +251,18 @@ public sealed class NavBadgeState(
 
     private void OnSharesModified() => Fire(LoadSharesAsync);
 
+    private void OnApplicationModified(string id) => FireAllowed(Applications, LoadApplicationsAsync);
+
+    private void OnTicketModified(string id) => FireAllowed(Tickets, LoadTicketsAsync);
+
+    private void FireAllowed(string badgeKey, Func<ClaimsPrincipal, Task> loader)
+    {
+        if (_user is { } user && MayHave(badgeKey, user))
+        {
+            Fire(loader);
+        }
+    }
+
     // forward visible only
     private void OnHubChanged(string badgeKey)
     {
@@ -275,6 +318,8 @@ public sealed class NavBadgeState(
     {
         sharesBroadcaster.Modified -= OnSharesModified;
         acknowledgmentBroadcaster.Modified -= OnAcknowledgmentModified;
+        applicationBroadcaster.Modified -= OnApplicationModified;
+        ticketBroadcaster.ListModified -= OnTicketModified;
         hub.Changed -= OnHubChanged;
         administrationChatBroadcaster.Modified -= OnAdministrationChatModified;
         administrationChatBroadcaster.ReadMarked -= OnAdministrationChatRead;

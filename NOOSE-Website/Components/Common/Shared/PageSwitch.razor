@@ -1,0 +1,58 @@
+@* Pages that share one drawer entry switch here among themselves; each keeps its own address and rights.
+   Shows nothing while the viewer may open only one of them; partners reach record types one by one. *@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Components.Layout
+@inject IAuthorizationService Authorization
+@inject NavBadgeState Badges
+
+@if (_pages.Count > 1)
+{
+    <nav class="noose-mit-text d-flex flex-wrap ga-2 mb-3" aria-label="@_label">
+        @foreach (var item in _pages)
+        {
+            var current = item.Key == Current;
+            <MudButton Href="@item.Route" Size="Size.Small" StartIcon="@item.Icon"
+                       Variant="@(current ? Variant.Filled : Variant.Outlined)"
+                       Color="@(current ? Color.Primary : Color.Default)"
+                       aria-current="@(current ? "page" : null)">
+                @item.Label
+                <NavBadgeChip BadgeKey="@item.BadgeKey" Count="@Badges.Count(item.BadgeKey)" />
+            </MudButton>
+        }
+    </nav>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Catalog key of the page that shows the switch.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+
+    private IReadOnlyList<NavEntry> _pages = [];
+    private string? _label;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        if (user.IsPartner() || NavAreaCatalog.BundleOf(Current) is not { } bundle)
+        {
+            return;
+        }
+        var pages = new List<NavEntry>();
+        foreach (var page in NavAreaCatalog.Members(bundle, _ => true))
+        {
+            if ((await Authorization.AuthorizeAsync(user, NavSectionPolicy.For(page.Section))).Succeeded)
+            {
+                pages.Add(page);
+            }
+        }
+        _label = bundle.Label;
+        _pages = pages;
+        Badges.Changed += OnBadgesChanged;
+    }
+
+    private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Badges.Changed -= OnBadgesChanged;
+}

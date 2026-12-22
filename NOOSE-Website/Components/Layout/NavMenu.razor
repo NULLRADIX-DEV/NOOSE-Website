@@ -95,6 +95,7 @@
                               Placeholder="Menü durchsuchen…" Variant="Variant.Outlined" Margin="Margin.Dense"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.FilterList"
                               aria-label="Menü durchsuchen" />
+                @PaletteHint
             </div>
         </AuthorizeView>
 
@@ -166,6 +167,7 @@ else
                           Placeholder="Menü durchsuchen…" Variant="Variant.Outlined" Margin="Margin.Dense"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.FilterList"
                           aria-label="Menü durchsuchen" />
+            @PaletteHint
         </div>
     </AuthorizeView>
 
@@ -275,6 +277,12 @@ else
     private readonly Dictionary<string, CancellationTokenSource> _settles = new(StringComparer.Ordinal);
     private const int FoldMs = 150;
 
+    /// <summary>Opens the command palette of the layout.</summary>
+    [Parameter] public EventCallback OpenPalette { get; set; }
+
+    // needs a keyboard
+    private RenderFragment PaletteHint => @<button type="button" class="noose-nav-palette noose-schmal-aus" @onclick="OpenPalette">Strg+K: alles finden</button>;
+
     private bool Filtering => !string.IsNullOrWhiteSpace(_filter);
 
     // the Primary section is open to every account; anything else up here keeps its own gate
@@ -288,9 +296,7 @@ else
     private IReadOnlyList<NavEntry> VisibleEntries(NavArea area)
         => area == NavArea.Partner
             ? _partnerEntries
-            : NavPersonalization.Apply(
-                NavAreaCatalog.WithoutTwins(NavAreaCatalog.ListedEntries(area).Where(Allowed), Allowed),
-                _prefs).ToList();
+            : NavPersonalization.Apply(NavAreaCatalog.DrawerEntries(area, Allowed), _prefs).ToList();
 
     private bool IsOpen(string group) => _fold.Phase(group) == FoldPhase.Open;
 
@@ -452,7 +458,8 @@ else
     // a closed group sums its entries; the colour follows the most urgent one
     private GroupBadgeSum? GroupBadge(IEnumerable<NavEntry> entries)
     {
-        var counted = entries.Select(e => (e.BadgeKey, Count: Badges.Count(e.BadgeKey))).Where(x => x.Count > 0).ToList();
+        var counted = entries.SelectMany(e => e.Bundle is null ? [e] : NavAreaCatalog.Members(e, Allowed))
+            .Select(e => (e.BadgeKey, Count: Badges.Count(e.BadgeKey))).Where(x => x.Count > 0).ToList();
         if (counted.Count == 0)
         {
             return null;
@@ -494,7 +501,8 @@ else
         var result = new List<(string, List<NavEntry>)>();
         foreach (var area in areas)
         {
-            var hits = VisibleEntries(area)
+            // bundled pages too
+            var hits = VisibleEntries(area).SelectMany(e => NavAreaCatalog.Members(e, Allowed).Prepend(e))
                 .Where(e => e.Label.Contains(needle, StringComparison.OrdinalIgnoreCase)
                          || (e.Description?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false))
                 .ToList();
@@ -506,7 +514,11 @@ else
         return result;
     }
 
-    private bool IsCurrent(NavEntry entry) => _currentKey == entry.Key;
+    private bool IsCurrent(NavEntry entry) => _currentKey == entry.Key || CurrentMember(entry) is not null;
+
+    // lights up the bundle
+    private NavEntry? CurrentMember(NavEntry entry)
+        => _currentEntry is { } page && entry.Bundle?.Contains(page.Key, StringComparer.Ordinal) == true ? page : null;
 
     // once per navigation
     private NavEntry? _currentEntry;
@@ -520,11 +532,11 @@ else
         _currentKey = _currentEntry?.Key;
     }
 
-    private RenderFragment NavLink(NavEntry entry) =>@<MudNavLink Href="@entry.Route" Match="@entry.Match" Icon="@entry.Icon"
+    private RenderFragment NavLink(NavEntry entry) =>@<MudNavLink Href="@((CurrentMember(entry) ?? entry).Route)" Match="@entry.Match" Icon="@entry.Icon"
                                                                   title="@entry.Description"
                                                                   aria-current="@(IsCurrent(entry) ? "page" : null)">
         @entry.Label
-        <NavBadgeChip BadgeKey="@entry.BadgeKey" Count="@Badges.Count(entry.BadgeKey)" />
+        <NavBadgeChip BadgeKey="@Badges.KeyOf(entry, Allowed)" Count="@Badges.Count(entry, Allowed)" />
     </MudNavLink>;
 
     // page favorites gate by their section policy; partner page favorites gate by allowed types; records re-check on click
