@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
@@ -17,13 +19,16 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
     /// <summary>Change-log field naming the agents who left; printed verbatim.</summary>
     public const string RemovedField = "SAP-Liste entfernt";
 
+    /// <summary>Change-log field naming the kind of record the list belongs to; its id alone does not tell.</summary>
+    public const string RecordTypeField = "Aktenart";
+
     /// <summary>Refusal of a SAP record without any agent.</summary>
     public const string EmptyList = "Eine SAP-Akte braucht mindestens einen Agenten.";
 
     public async Task<IReadOnlyList<SapMemberView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
     {
-        // unknown types read as visible
+        // no level, no list
         if (!RecordVisibility.CarriesLevel(entityType))
         {
             return [];
@@ -48,7 +53,7 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         if (newLevel != DocumentClassification.Sap)
         {
             db.SapGrants.RemoveRange(rows);
-            await NoteAsync(db, entityId, [], AgentIds(rows), actor, cancellationToken);
+            await NoteAsync(db, entityType, entityId, [], AgentIds(rows), actor, cancellationToken);
             return;
         }
 
@@ -105,7 +110,7 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
             GrantedById = me,
             GrantedAt = DateTime.UtcNow,
         }));
-        await NoteAsync(db, entityId, added, AgentIds(removed), actor, cancellationToken);
+        await NoteAsync(db, entityType, entityId, added, AgentIds(removed), actor, cancellationToken);
     }
 
     public async Task MergeInSaveAsync(AppDbContext db, string entityType, string sourceId, string targetId,
@@ -118,8 +123,8 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         {
             db.SapGrants.RemoveRange(source);
             db.SapGrants.RemoveRange(target);
-            await NoteAsync(db, sourceId, [], left, actor, cancellationToken);
-            await NoteAsync(db, targetId, [], AgentIds(target), actor, cancellationToken);
+            await NoteAsync(db, entityType, sourceId, [], left, actor, cancellationToken);
+            await NoteAsync(db, entityType, targetId, [], AgentIds(target), actor, cancellationToken);
             return;
         }
 
@@ -138,8 +143,8 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
             row.EntityId = targetId;
         }
         var joined = AgentIds(moved);
-        await NoteAsync(db, sourceId, [], left, actor, cancellationToken);
-        await NoteAsync(db, targetId, joined, AgentIds(stale).Except(joined, StringComparer.Ordinal).ToList(), actor,
+        await NoteAsync(db, entityType, sourceId, [], left, actor, cancellationToken);
+        await NoteAsync(db, entityType, targetId, joined, AgentIds(stale).Except(joined, StringComparer.Ordinal).ToList(), actor,
             cancellationToken);
     }
 
@@ -155,8 +160,8 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
     private static List<string> AgentIds(IEnumerable<SapGrant> rows) => rows.Select(g => g.AgentId).ToList();
 
     /// <summary>Audit row naming who joined and left; filed under the record's id, not the row's.</summary>
-    private static async Task NoteAsync(AppDbContext db, string entityId, List<string> added, List<string> removed,
-        ClaimsPrincipal actor, CancellationToken cancellationToken)
+    private static async Task NoteAsync(AppDbContext db, string entityType, string entityId, List<string> added,
+        List<string> removed, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var ids = added.Concat(removed).ToList();
         if (ids.Count == 0)
@@ -169,15 +174,48 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         string Names(List<string> agents)
             => string.Join(", ", agents.Select(id => names.GetValueOrDefault(id, id)).Order(StringComparer.CurrentCultureIgnoreCase));
 
-        var changes = new Dictionary<string, object?[]>();
-        if (added.Count > 0)
+        db.AuditLogs.Add(Row(entityType, entityId, added.Count > 0 ? Names(added) : null,
+            removed.Count > 0 ? Names(removed) : null, actor));
+    }
+
+    private static AuditLog Row(string entityType, string entityId, string? added, string? removed, ClaimsPrincipal actor)
+    {
+        var changes = new Dictionary<string, object?[]> { [RecordTypeField] = [null, AuditEntityDisplay.Label(entityType)] };
+        if (added is not null)
         {
-            changes[AddedField] = [null, Names(added)];
+            changes[AddedField] = [null, added];
         }
-        if (removed.Count > 0)
+        if (removed is not null)
         {
-            changes[RemovedField] = [Names(removed), null];
+            changes[RemovedField] = [removed, null];
         }
-        db.AuditLogs.Add(ManualAudit.Row(nameof(SapGrant), entityId, AuditAction.Modified, actor, changes));
+        return ManualAudit.Row(nameof(SapGrant), entityId, AuditAction.Modified, actor, changes);
+    }
+
+    /// <summary>The records whose list names this agent.</summary>
+    internal static async Task<List<(string Type, string Id)>> SeatsAsync(AppDbContext db, string agentId,
+        CancellationToken cancellationToken)
+        => (await db.SapGrants.AsNoTracking().Where(g => g.AgentId == agentId)
+                .Select(g => new { g.EntityType, g.EntityId }).ToListAsync(cancellationToken))
+            .Select(g => (g.EntityType, g.EntityId)).ToList();
+
+    /// <summary>After a deleted account left these lists; returns the log rows, saved by the caller.</summary>
+    /// <remarks>A record without another member moves to EAP: the same readers as before, and no empty list.</remarks>
+    internal static async Task<List<AuditLog>> SeatsClearedAsync(AppDbContext db, List<(string Type, string Id)> seats,
+        string codename, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var log = seats.Select(s => Row(s.Type, s.Id, null, codename, actor)).ToList();
+        foreach (var group in seats.GroupBy(s => s.Type, s => s.Id))
+        {
+            var ids = group.ToList();
+            var held = await db.SapGrants.Where(g => g.EntityType == group.Key && ids.Contains(g.EntityId))
+                .Select(g => g.EntityId).Distinct().ToListAsync(cancellationToken);
+            foreach (var id in await RecordVisibility.SapToEapAsync(db, group.Key, ids.Except(held).ToList(), cancellationToken))
+            {
+                log.Add(ManualAudit.Row(group.Key, id, AuditAction.Modified, actor, ManualAudit.Change(
+                    nameof(IClassifiableRecord.SecrecyLevel), (int)DocumentClassification.Sap, (int)DocumentClassification.Leadership)));
+            }
+        }
+        return log;
     }
 }

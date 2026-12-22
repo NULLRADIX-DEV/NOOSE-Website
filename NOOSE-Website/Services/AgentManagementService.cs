@@ -1303,7 +1303,9 @@ public class AgentManagementService(
         // kept as history
         await db.AgentClearanceGrants.IgnoreQueryFilters().Where(x => x.GrantedById == agentId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
+        var sapSeats = await SapGrantService.SeatsAsync(db, agentId, cancellationToken);
         await db.SapGrants.Where(x => x.AgentId == agentId).ExecuteDeleteAsync(cancellationToken);
+        var sapLog = await SapGrantService.SeatsClearedAsync(db, sapSeats, codename, actor, cancellationToken);
         // kept as history
         await db.SapGrants.Where(x => x.GrantedById == agentId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
@@ -1426,6 +1428,7 @@ public class AgentManagementService(
             Action = AuditAction.Deleted,
             ChangesJson = JsonSerializer.Serialize(new { deletedCodename = codename, discordId }),
         });
+        db.AuditLogs.AddRange(sapLog);
         await db.SaveChangesAsync(cancellationToken);
 
         await tx.CommitAsync(cancellationToken);

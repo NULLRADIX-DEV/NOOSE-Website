@@ -364,6 +364,8 @@ public sealed class SapGrantServiceTests : IDisposable
         var changes = AuditDisplay.Parse(row.ChangesJson);
         Assert.Equal("Codename-a2", Assert.Single(changes, c => c.Field == SapGrantService.AddedField).New);
         Assert.Equal("Codename-ssa", Assert.Single(changes, c => c.Field == SapGrantService.RemovedField).Alt);
+        // the id alone does not tell the kind of record
+        Assert.Equal(AuditEntityDisplay.Label(nameof(Person)), Assert.Single(changes, c => c.Field == SapGrantService.RecordTypeField).New);
     }
 
     [Fact]
@@ -374,7 +376,8 @@ public sealed class SapGrantServiceTests : IDisposable
         var timeline = new TimelineService(_ctx.Factory);
 
         Assert.Contains(await People().GetHistoryAsync(Id, ViewerScope.From(A1())), a => a.EntityType == nameof(SapGrant));
-        Assert.Contains(await timeline.GetTimelineAsync(nameof(Person), Id, A1()), e => e.Title.Contains("SAP-Liste"));
+        var line = Assert.Single(await timeline.GetTimelineAsync(nameof(Person), Id, A1()), e => e.Title.Contains("SAP-Liste"));
+        Assert.Equal([SapGrantService.AddedField], line.Changes!.Select(c => c.Field));
 
         Assert.Empty(await People().GetHistoryAsync(Id, ViewerScope.From(Dsc())));
         Assert.Empty(await timeline.GetTimelineAsync(nameof(Person), Id, Dsc()));

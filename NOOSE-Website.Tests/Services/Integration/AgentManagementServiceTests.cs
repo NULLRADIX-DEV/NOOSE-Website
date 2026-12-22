@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Storage;
@@ -2146,6 +2147,43 @@ public class AgentManagementServiceTests
         using var db = f.Ctx.NewContext();
         Assert.False(db.Users.Any(u => u.Id == "t"));
         Assert.True(db.AuditLogs.Any(l => l.EntityId == "t" && l.Action == AuditAction.Deleted));
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_LeavesNoSapRecordWithoutAMemberAndLogsTheName()
+    {
+        using var f = Make();
+        Persist(f.Ctx,
+            NewAgent("t", AgentStatus.Active, cfg: a => a.Codename = "Gone"),
+            NewAgent("stays", AgentStatus.Active, Rank.SpecialAgent),
+            NewAgent("keepadmin", AgentStatus.Active, cfg: a => a.IsAdmin = true));
+        using (var seed = f.Ctx.NewContext())
+        {
+            seed.People.AddRange(
+                Seed.Person("alone", configure: p => p.SecrecyLevel = DocumentClassification.Sap),
+                Seed.Person("shared", configure: p => p.SecrecyLevel = DocumentClassification.Sap));
+            seed.SapGrants.AddRange(
+                new SapGrant { EntityType = "Person", EntityId = "alone", AgentId = "t" },
+                new SapGrant { EntityType = "Person", EntityId = "shared", AgentId = "t" },
+                new SapGrant { EntityType = "Person", EntityId = "shared", AgentId = "stays" });
+            seed.SaveChanges();
+        }
+
+        await f.Svc.DeleteAccountAsync("t", Admin("keepadmin"));
+
+        using var db = f.Ctx.NewContext();
+        // the Board alone reads both before and after
+        Assert.Equal(DocumentClassification.Leadership, db.People.Single(p => p.Id == "alone").SecrecyLevel);
+        Assert.Equal(DocumentClassification.Sap, db.People.Single(p => p.Id == "shared").SecrecyLevel);
+        Assert.Equal("stays", db.SapGrants.Single().AgentId);
+        var lists = db.AuditLogs.Where(l => l.EntityType == nameof(SapGrant)).ToList();
+        Assert.Equal(["alone", "shared"], lists.Select(l => l.EntityId).Order());
+        Assert.All(lists, l => Assert.Equal("Gone",
+            Assert.Single(AuditDisplay.Parse(l.ChangesJson), c => c.Field == SapGrantService.RemovedField).Alt));
+        var level = Assert.Single(db.AuditLogs.Where(l => l.EntityType == "Person").ToList());
+        Assert.Equal("alone", level.EntityId);
+        Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Leadership),
+            Assert.Single(AuditDisplay.Parse(level.ChangesJson, entityType: "Person")).New);
     }
 
     [Fact]

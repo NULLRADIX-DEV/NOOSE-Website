@@ -181,26 +181,67 @@ public static class RecordVisibility
     /// <summary>Stored level of a record, trashed ones included; null without a row or for a type that carries none.</summary>
     public static Task<DocumentClassification?> StoredLevelAsync(AppDbContext db, string entityType, string entityId,
         CancellationToken cancellationToken = default)
+        => LevelByTypeAsync(db, entityType, entityId, trashed: true, cancellationToken);
+
+    /// <summary>Level of a record outside the trash; null without one or for a type that carries none.</summary>
+    public static Task<DocumentClassification?> LiveLevelAsync(AppDbContext db, string entityType, string entityId,
+        CancellationToken cancellationToken = default)
+        => LevelByTypeAsync(db, entityType, entityId, trashed: false, cancellationToken);
+
+    private static Task<DocumentClassification?> LevelByTypeAsync(AppDbContext db, string entityType, string entityId,
+        bool trashed, CancellationToken cancellationToken)
         => entityType switch
         {
-            nameof(Person) => LevelAsync(db.People, entityId, cancellationToken),
-            nameof(Faction) => LevelAsync(db.Factions, entityId, cancellationToken),
-            nameof(PersonGroup) => LevelAsync(db.PersonGroups, entityId, cancellationToken),
-            nameof(Party) => LevelAsync(db.Parties, entityId, cancellationToken),
-            nameof(DrugRoute) => LevelAsync(db.DrugRoutes, entityId, cancellationToken),
-            nameof(Operation) => LevelAsync(db.Operations, entityId, cancellationToken),
-            nameof(Case) => LevelAsync(db.Cases, entityId, cancellationToken),
-            nameof(Document) => LevelAsync(db.Documents, entityId, cancellationToken),
-            nameof(LibraryFile) => LevelAsync(db.LibraryFiles, entityId, cancellationToken),
+            nameof(Person) => LevelAsync(db.People, entityId, trashed, cancellationToken),
+            nameof(Faction) => LevelAsync(db.Factions, entityId, trashed, cancellationToken),
+            nameof(PersonGroup) => LevelAsync(db.PersonGroups, entityId, trashed, cancellationToken),
+            nameof(Party) => LevelAsync(db.Parties, entityId, trashed, cancellationToken),
+            nameof(DrugRoute) => LevelAsync(db.DrugRoutes, entityId, trashed, cancellationToken),
+            nameof(Operation) => LevelAsync(db.Operations, entityId, trashed, cancellationToken),
+            nameof(Case) => LevelAsync(db.Cases, entityId, trashed, cancellationToken),
+            nameof(Document) => LevelAsync(db.Documents, entityId, trashed, cancellationToken),
+            nameof(LibraryFile) => LevelAsync(db.LibraryFiles, entityId, trashed, cancellationToken),
             _ => Task.FromResult<DocumentClassification?>(null),
         };
 
-    private static Task<DocumentClassification?> LevelAsync<T>(IQueryable<T> set, string id,
+    private static Task<DocumentClassification?> LevelAsync<T>(IQueryable<T> set, string id, bool trashed,
         CancellationToken cancellationToken)
         where T : class, IClassifiableRecord
-        => set.IgnoreQueryFilters().Where(x => x.Id == id)
+        => (trashed ? set.IgnoreQueryFilters() : set).Where(x => x.Id == id)
             .Select(x => (DocumentClassification?)x.SecrecyLevel)
             .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>Moves these records from SAP to EAP; returns the ids that were on SAP, trashed ones included.</summary>
+    internal static Task<List<string>> SapToEapAsync(AppDbContext db, string entityType, List<string> ids,
+        CancellationToken cancellationToken)
+        => entityType switch
+        {
+            nameof(Person) => SapToEapAsync(db.People, ids, cancellationToken),
+            nameof(Faction) => SapToEapAsync(db.Factions, ids, cancellationToken),
+            nameof(PersonGroup) => SapToEapAsync(db.PersonGroups, ids, cancellationToken),
+            nameof(Party) => SapToEapAsync(db.Parties, ids, cancellationToken),
+            nameof(DrugRoute) => SapToEapAsync(db.DrugRoutes, ids, cancellationToken),
+            nameof(Operation) => SapToEapAsync(db.Operations, ids, cancellationToken),
+            nameof(Case) => SapToEapAsync(db.Cases, ids, cancellationToken),
+            nameof(Document) => SapToEapAsync(db.Documents, ids, cancellationToken),
+            nameof(LibraryFile) => SapToEapAsync(db.LibraryFiles, ids, cancellationToken),
+            _ => Task.FromResult(new List<string>()),
+        };
+
+    private static async Task<List<string>> SapToEapAsync<T>(IQueryable<T> set, List<string> ids, CancellationToken cancellationToken)
+        where T : class, IClassifiableRecord
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        var onSap = set.IgnoreQueryFilters().Where(x => ids.Contains(x.Id) && x.SecrecyLevel == DocumentClassification.Sap);
+        var moved = await onSap.Select(x => x.Id).ToListAsync(cancellationToken);
+        // both levels mirror alike
+        await onSap.ExecuteUpdateAsync(s => s.SetProperty(
+            x => EF.Property<DocumentClassification>(x, nameof(IClassifiableRecord.SecrecyLevel)), DocumentClassification.Leadership), cancellationToken);
+        return moved;
+    }
 
     /// <summary>Of these references, the ones on a record or an entry of one the viewer may not see, trashed included.</summary>
     /// <remarks>For a line that outlives its target. A missing row counts as hidden, any other type is left out.</remarks>
