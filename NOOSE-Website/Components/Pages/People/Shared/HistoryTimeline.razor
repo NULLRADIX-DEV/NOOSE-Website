@@ -40,7 +40,7 @@ else
 
 @code {
     [Parameter, EditorRequired] public string PersonId { get; set; } = default!;
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     private bool _load = true;
     private List<AuditLog> _logs = new();
@@ -48,7 +48,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         // legacy; internal scope
-        _logs = await PersonService.GetHistoryAsync(PersonId, new ViewerScope(IsLeadership, IsLeadership, null, null));
+        _logs = await PersonService.GetHistoryAsync(PersonId, Viewer);
         _load = false;
     }
 

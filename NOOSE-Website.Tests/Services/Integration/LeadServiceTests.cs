@@ -280,7 +280,7 @@ public sealed class LeadServiceTests
         using var ctx = new SqliteTestContext();
         SeedPeople(ctx,
             Seed.Person("a", "Carlos Mendez"),
-            Seed.Person("b", "Carlos Mendez", p => p.IsClassified = true));
+            Seed.Person("b", "Carlos Mendez", p => p.SecrecyLevel = DocumentClassification.Leadership));
         var svc = Svc(ctx);
 
         Assert.Single(Duplicates(await FlatAsync(svc, Leader())));
@@ -296,7 +296,7 @@ public sealed class LeadServiceTests
             db.People.Add(Seed.Person(id: "p1", name: "Geheim", configure: p =>
             {
                 p.Classification = Classification.SecuredStateThreatening;
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
                 p.ModifiedAt = DateTime.UtcNow.AddDays(-60);
             }));
             db.SaveChanges();

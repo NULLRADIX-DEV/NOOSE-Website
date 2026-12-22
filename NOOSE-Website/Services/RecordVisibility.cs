@@ -26,7 +26,6 @@ using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Regulation;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Warrants;
-using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 
@@ -198,10 +197,24 @@ public static class RecordVisibility
             .Select(x => (DocumentClassification?)x.SecrecyLevel)
             .FirstOrDefaultAsync(cancellationToken);
 
-    /// <summary>Audit rows without the ones that name a SAP list, unless the viewer sees every level.</summary>
-    /// <remarks>Leadership reads the change log, a wider circle than the audience of a SAP record.</remarks>
-    public static IQueryable<AuditLog> WithoutSapLists(this IQueryable<AuditLog> rows, ClearanceScope scope)
-        => scope.SeesAll ? rows : rows.Where(a => a.EntityType != nameof(SapGrant));
+    /// <summary>Of these references, the ones on a record or person entry the viewer may not see, trashed included.</summary>
+    /// <remarks>For a line that outlives its target. A missing row counts as hidden, any other type is left out.</remarks>
+    public static async Task<HashSet<(string Type, string Id)>> HiddenRefsAsync(AppDbContext db,
+        IReadOnlyCollection<(string Type, string Id)> refs, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        var hidden = new HashSet<(string Type, string Id)>();
+        foreach (var group in refs.Distinct().GroupBy(r => r.Type))
+        {
+            if (LogVisibility.ReadableIds(db, group.Key, scope) is not { } readable)
+            {
+                continue;
+            }
+            var ids = group.Select(r => r.Id).ToList();
+            var seen = await readable.Where(id => ids.Contains(id)).ToListAsync(cancellationToken);
+            hidden.UnionWith(ids.Except(seen, StringComparer.Ordinal).Select(id => (group.Key, id)));
+        }
+        return hidden;
+    }
 
     /// <summary>Agents who may read a record at this level: the same rule as <see cref="OnlyVisible{T}(IQueryable{T}, AppDbContext, ClearanceScope)"/> in agent terms.</summary>
     /// <remarks>
@@ -227,8 +240,8 @@ public static class RecordVisibility
             .Where(a => a.IsAdmin || !db.DocumentAccessExclusions.Any(x => x.DocumentId == entityId && x.AgentId == a.Id));
     }
 
-    /// <summary>The clearance layer of <see cref="WhoMaySee"/>.</summary>
-    private static IQueryable<Agent> ByLevel(IQueryable<Agent> active, AppDbContext db, string entityType,
+    /// <summary>The clearance layer of <see cref="WhoMaySee"/>, without the two layers of a document.</summary>
+    internal static IQueryable<Agent> ByLevel(IQueryable<Agent> active, AppDbContext db, string entityType,
         string entityId, DocumentClassification level, DateTime utcNow)
     {
         var board = DivisionRules.BoardFloor;

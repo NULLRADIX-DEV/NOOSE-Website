@@ -54,6 +54,6 @@ public interface IWarrantService
     /// <summary>Leadership deletes any warrant; the requester only their own open request.</summary>
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    Task<List<WarrantView>> GetTrashAsync(CancellationToken cancellationToken = default);
+    Task<List<WarrantView>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 }

@@ -48,18 +48,18 @@ public class SearchPageParityTests
 
         // the six classifiable records: one open, one restricted at each audience
         db.People.Add(Seed.Person("p-open", "Otto Offen"));
-        db.People.Add(Seed.Person("p-vs", "Vera VS", p => p.IsClassified = true));
-        db.People.Add(Seed.Person("p-tru", "Tim TRU", p => { p.IsClassified = true; p.IsTRUClassified = true; }));
+        db.People.Add(Seed.Person("p-vs", "Vera VS", p => p.SecrecyLevel = DocumentClassification.Leadership));
+        db.People.Add(Seed.Person("p-tru", "Tim TRU", p => { p.SecrecyLevel = DocumentClassification.Tru; }));
         db.Factions.Add(Seed.Faction("f-open", "Offene Bande"));
-        db.Factions.Add(Seed.Faction("f-vs", "Geheimbund", f => f.IsClassified = true));
+        db.Factions.Add(Seed.Faction("f-vs", "Geheimbund", f => f.SecrecyLevel = DocumentClassification.Leadership));
         db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-open", Name = "Offene Gruppe", CaseNumber = "FIB-G-1" });
-        db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-vs", Name = "Geheime Gruppe", CaseNumber = "FIB-G-2", IsClassified = true });
+        db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-vs", Name = "Geheime Gruppe", CaseNumber = "FIB-G-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-open", Name = "Offene Partei", CaseNumber = "FIB-PA-1" });
-        db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-vs", Name = "Geheime Partei", CaseNumber = "FIB-PA-2", IsClassified = true });
+        db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-vs", Name = "Geheime Partei", CaseNumber = "FIB-PA-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-open", Title = "Offener Zugriff", CaseNumber = "FIB-O-1" });
-        db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-vs", Title = "Geheimer Zugriff", CaseNumber = "FIB-O-2", IsClassified = true });
+        db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-vs", Title = "Geheimer Zugriff", CaseNumber = "FIB-O-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Cases.Add(Seed.Case("v-open", "Offener Vorgang"));
-        db.Cases.Add(Seed.Case("v-vs", "Geheimer Vorgang", v => v.IsClassified = true));
+        db.Cases.Add(Seed.Case("v-vs", "Geheimer Vorgang", v => v.SecrecyLevel = DocumentClassification.Leadership));
 
         // taskforces gate on membership, not classification
         db.Taskforces.Add(new Taskforce { Id = "t-mine", Name = "Meine Einheit", CaseNumber = "FIB-TF-1" });
@@ -68,7 +68,7 @@ public class SearchPageParityTests
 
         // documents: three independent layers
         db.Documents.Add(new Document { Id = "d-open", Title = "Offenes Dokument", ContentHtml = "<p>x</p>" });
-        db.Documents.Add(new Document { Id = "d-vs", Title = "VS-Dokument", ContentHtml = "<p>x</p>", IsClassified = true });
+        db.Documents.Add(new Document { Id = "d-vs", Title = "VS-Dokument", ContentHtml = "<p>x</p>", SecrecyLevel = DocumentClassification.Leadership });
         db.Documents.Add(new Document { Id = "d-tf", Title = "Taskforce-Dokument", ContentHtml = "<p>x</p>", OwnerTaskforceId = "t-other" });
         db.Documents.Add(new Document { Id = "d-excl", Title = "Entzogenes Dokument", ContentHtml = "<p>x</p>" });
         db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "d-excl", AgentId = "me" });
@@ -83,7 +83,7 @@ public class SearchPageParityTests
         db.LibraryFiles.Add(new LibraryFile
         {
             Id = "lib-vs", Title = "VS-Datei", OriginalName = "b.pdf", FileNameSaved = "b",
-            ContentType = "application/pdf", SizeBytes = 1, IsClassified = true,
+            ContentType = "application/pdf", SizeBytes = 1, SecrecyLevel = DocumentClassification.Leadership,
         });
 
         db.Informants.Add(new Informant { Id = "i-mine", CaseNumber = "FIB-VP-1", RealName = "Meine VP", HandlerId = "me" });

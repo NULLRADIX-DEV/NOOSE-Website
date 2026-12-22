@@ -41,7 +41,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
     [Parameter] public IReadOnlyList<string> ExclusionFactionIds { get; set; } = Array.Empty<string>();
     [Parameter] public IReadOnlyList<string> ExclusionGroupsIds { get; set; } = Array.Empty<string>();
 
@@ -60,11 +60,11 @@
     {
         if (IsFaction)
         {
-            var hit = await FactionService.SearchAsync(value, IsLeadership, 20, token);
+            var hit = await FactionService.SearchAsync(value, Viewer, 20, token);
             return hit.Where(f => !ExclusionFactionIds.Contains(f.Id))
                 .Select(f => new RecordHit(f.Id, f.Name, f.CaseNumber));
         }
-        var groups = await GroupService.SearchAsync(value, IsLeadership, 20, token);
+        var groups = await GroupService.SearchAsync(value, Viewer, 20, token);
         return groups.Where(g => !ExclusionGroupsIds.Contains(g.Id))
             .Select(g => new RecordHit(g.Id, g.Name, g.CaseNumber));
     }
@@ -84,12 +84,12 @@
     public record RecordHit(string Id, string Name, string CaseNumber);
     public record AffiliationChoice(string Type, string TargetId, string? RankRole = null, bool IsLead = false);
 
-    public static async Task<AffiliationChoice?> ShowAsync(IDialogService dialog, bool isLeadership,
+    public static async Task<AffiliationChoice?> ShowAsync(IDialogService dialog, ViewerScope viewer,
         IReadOnlyList<string> exclusionFactionIds, IReadOnlyList<string> exclusionGroupsIds)
     {
         var parameters = new DialogParameters<AffiliationDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.ExclusionFactionIds, exclusionFactionIds },
             { x => x.ExclusionGroupsIds, exclusionGroupsIds },
         };

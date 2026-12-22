@@ -11,5 +11,4 @@ public sealed record PersonListQuery(ListRequest Request, ArchiveFilter Archive,
 /// <summary>One people list row.</summary>
 public sealed record PersonListRow(string Id, string CaseNumber, string Name, bool IsArchived,
     IReadOnlyList<string> Aliases, LifeStatus LifeStatus, DateTime? DeadUntil, LifeStatus EffectiveLifeStatus,
-    Classification Classification, int? ThreatScore, int? ThreatConfidence, bool IsClassified,
-    DocumentClassification SecrecyLevel, RecencyLevel Recency, DateTime Reference, string? KeeperId, string? DeputyId);
+    Classification Classification, int? ThreatScore, int? ThreatConfidence, DocumentClassification SecrecyLevel, RecencyLevel Recency, DateTime Reference, string? KeeperId, string? DeputyId);

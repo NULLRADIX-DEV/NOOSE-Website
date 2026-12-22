@@ -81,7 +81,7 @@ public class FactionService(
             .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", f => f.Classification)
             .Add("gefaehrdung", f => f.IsStateFaction ? -1 : f.ThreatScore ?? -1)
-            .Add("verschluss", f => f.IsClassified)
+            .Add("verschluss", f => f.SecrecyLevel)
             .Add("aktualitaet", level)
             .Add("aeltesterstand", reference);
 
@@ -116,8 +116,7 @@ public class FactionService(
             members,
             f.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            f.Classification, f.ThreatScore, f.ThreatConfidence, f.IsClassified,
-            f.IsTRUClassified, f.IsHRBClassified,
+            f.Classification, f.ThreatScore, f.ThreatConfidence, f.SecrecyLevel,
             f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt),
             MemberCountOf(db, scope)));
     }
@@ -140,8 +139,7 @@ public class FactionService(
             var reference = FactionRecency.Reference(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, docs);
             return new FactionListRow(r.Id, r.CaseNumber, r.Name, r.Kind, r.IsBadFaction, r.IsArchived,
                 r.MemberCount, r.TitleImagePhotoId, r.Classification, r.IsStateFaction ? null : r.ThreatScore,
-                r.ThreatConfidence, HazardLevelLogic.From(r.ThreatScore), r.IsClassified,
-                RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+                r.ThreatConfidence, HazardLevelLogic.From(r.ThreatScore), r.SecrecyLevel,
                 c.LevelOf(r.IsStateFaction || r.AgingDisabled, r.IsArchived, reference), reference,
                 FactionRecency.Oldest(r.CreatedAt, r.MembersAt, r.StockAt, r.ActivitiesAt, r.DocsAt, includeDocs));
         }).ToList();
@@ -149,8 +147,8 @@ public class FactionService(
 
     public sealed record FactionListRaw(string Id, string CaseNumber, string Name, string Kind, bool IsBadFaction,
         bool IsArchived, bool IsStateFaction, bool AgingDisabled, int MemberCount, string? TitleImagePhotoId,
-        Classification Classification, int? ThreatScore, int? ThreatConfidence, bool IsClassified,
-        bool IsTru, bool IsHrb, DateTime CreatedAt, DateTime? MembersAt,
+        Classification Classification, int? ThreatScore, int? ThreatConfidence, DocumentClassification SecrecyLevel,
+        DateTime CreatedAt, DateTime? MembersAt,
         DateTime? StockAt, DateTime? ActivitiesAt, DateTime? DocsAt);
 
     public async Task<Faction?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -264,20 +262,21 @@ public class FactionService(
             : json;
     }
 
-    public async Task<List<Faction>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Faction>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Factions.IgnoreQueryFilters()
             .Where(f => f.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(f => f.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<Faction>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<Faction>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // a picker must not offer a record that was filed away
-        var query = db.Factions.OnlyActive().Where(f => isLeadership || !f.IsClassified);
+        var query = db.Factions.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -989,10 +988,10 @@ public class FactionService(
         }
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string factionId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), factionId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Faction), factionId, scope, cancellationToken))
         {
             return new();
         }
@@ -1051,7 +1050,8 @@ public class FactionService(
                 ? photo
                 : null;
         }
-        return photo.Faction.IsClassified && !scope.MayClassifiedRead ? null : photo;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(Faction), photo.FactionId, photo.Faction.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<FactionPhoto> PhotoAddAsync(string factionId, Stream content, string originalName, string contentType, long size, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

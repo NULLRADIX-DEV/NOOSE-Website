@@ -234,7 +234,7 @@
         _busy = true;
         try
         {
-            var matches = await PersonService.FindByNamesAsync(distinct, User.IsLeadership());
+            var matches = await PersonService.FindByNamesAsync(distinct, ViewerScope.From(User));
             var byKey = matches
                 .GroupBy(p => Key(p.Name))
                 .ToDictionary(g => g.Key, g => g.ToList());

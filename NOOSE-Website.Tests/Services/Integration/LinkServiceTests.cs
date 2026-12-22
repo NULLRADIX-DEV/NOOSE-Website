@@ -221,27 +221,6 @@ public sealed class LinkServiceTests
         Assert.Equal("f1", result[1].OtherId);
     }
 
-    // ---- GetForRecordAsync (bool/meId overload) ----------------------------
-
-    [Fact]
-    public async Task GetForRecordAsync_BoolOverload_ReturnsLinks()
-    {
-        using var ctx = new SqliteTestContext();
-        using (var db = ctx.NewContext())
-        {
-            db.People.Add(Seed.Person("p1", "Max"));
-            db.Factions.Add(Seed.Faction("f1", "Ballas"));
-            db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = "f1" });
-            db.SaveChanges();
-        }
-        var (svc, _) = NewService(ctx);
-
-        var result = await svc.GetForRecordAsync("Person", "p1", isLeadership: true, meId: "me");
-
-        var link = Assert.Single(result);
-        Assert.Equal("f1", link.OtherId);
-    }
-
     // ---- restricted jobs ---------------------------------------------------
 
     // Person p1 linked to a restricted job that only its creator and "assignee" may see.

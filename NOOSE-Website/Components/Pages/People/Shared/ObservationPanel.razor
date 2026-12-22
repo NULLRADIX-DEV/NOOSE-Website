@@ -115,7 +115,7 @@
 
     private async Task NewAsync()
     {
-        var input = await ObservationDialog.ShowAsync(DialogService, User.IsLeadership(), User.GetAgentId(), PersonId);
+        var input = await ObservationDialog.ShowAsync(DialogService, ViewerScope.From(User), User.GetAgentId(), PersonId);
         if (input is null)
         {
             return;

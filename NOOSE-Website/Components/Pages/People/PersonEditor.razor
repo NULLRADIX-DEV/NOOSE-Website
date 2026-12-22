@@ -111,7 +111,6 @@ else
     // one scope for every text field of the page; dropped once the save went through
     private string DraftScope => IsEdit ? $"person:{Id}" : "person:neu";
     private bool _mayHighest;
-    private bool _isLeadership;
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
@@ -123,7 +122,6 @@ else
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _isLeadership = _user.IsLeadership();
         _secrecyOptions = ClearanceScope.From(_user).AssignableOptions();
     }
 
@@ -205,7 +203,7 @@ else
             else
             {
                 var numbers = _input.PhoneNumbers.Select(t => t.Number).Where(n => !string.IsNullOrWhiteSpace(n));
-                var duplicates = await PersonService.FindDuplicatesAsync(_input.Name, numbers, _isLeadership);
+                var duplicates = await PersonService.FindDuplicatesAsync(_input.Name, numbers, ViewerScope.From(_user));
                 if (duplicates.Count > 0)
                 {
                     var next = await DuplicateDialog.ShowAsync(DialogService, duplicates);

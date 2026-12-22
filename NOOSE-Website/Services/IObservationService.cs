@@ -11,10 +11,10 @@ public interface IObservationService
     Task<List<ObservationDisplay>> GetForPersonAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>All observations incl. owning person; visibility-filtered.</summary>
-    Task<List<ObservationDisplay>> GetAllAsync(bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<ObservationDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Observations linked to an organization (faction/person group); visibility-filtered.</summary>
-    Task<List<ObservationDisplay>> GetForOrgAsync(string orgType, string orgId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<ObservationDisplay>> GetForOrgAsync(string orgType, string orgId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task<Observation> CreateAsync(string personId, ObservationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

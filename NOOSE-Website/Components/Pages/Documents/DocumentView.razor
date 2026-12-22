@@ -183,7 +183,7 @@ else
         if (_document is not null && !_isPartner)
         {
             // partners: skip attachment fan-out
-            _attachments = await DocumentService.GetAttachmentsAsync(Id, _isLeadership, _user.GetAgentId());
+            _attachments = await DocumentService.GetAttachmentsAsync(Id, ViewerScope.From(_user));
             _mayDelete = _isLeadership
                 || (_document.CreatedById is not null && _document.CreatedById == _user.GetAgentId());
             _canManageAccess = await AccessService.CanManageAccessAsync(Id, _user);

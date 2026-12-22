@@ -98,7 +98,7 @@ else
         _load = true;
         try
         {
-            _rows = await Trash.GetAsync(Kind);
+            _rows = await Trash.GetAsync(Kind, (await AuthStateTask).User);
         }
         catch (Exception ex)
         {

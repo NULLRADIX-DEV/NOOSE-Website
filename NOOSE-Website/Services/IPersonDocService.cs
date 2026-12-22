@@ -11,7 +11,7 @@ public interface IPersonDocService
     Task<List<PersonDocDisplay>> GetForPersonAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>All docs incl. owning person and resolved link; classified-filtered.</summary>
-    Task<List<PersonDocDisplay>> GetAllAsync(bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<PersonDocDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Docs linked to an org (faction/group); visibility-filtered, partner-filtered when scope is a partner.</summary>
     Task<List<PersonDocDisplay>> GetForOrgAsync(string orgType, string orgId, ViewerScope scope, CancellationToken cancellationToken = default);

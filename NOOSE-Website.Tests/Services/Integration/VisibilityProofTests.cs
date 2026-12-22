@@ -20,7 +20,7 @@ public sealed class VisibilityProofTests : IDisposable
     {
         using var db = _ctx.NewContext();
         db.People.AddRange(
-            Infrastructure.Seed.Person("p-vs", configure: p => p.IsClassified = true),
+            Infrastructure.Seed.Person("p-vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership),
             Infrastructure.Seed.Person("p-open"));
         db.SaveChanges();
     }

@@ -230,7 +230,7 @@
 
     private async Task NewRelationAsync()
     {
-        var input = await RelationDialog.ShowAsync(DialogService, User.IsLeadership(), PersonId);
+        var input = await RelationDialog.ShowAsync(DialogService, ViewerScope.From(User), PersonId);
         if (input is null)
         {
             return;

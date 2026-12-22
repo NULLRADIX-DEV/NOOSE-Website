@@ -77,8 +77,8 @@ public class ListExportTests
     public void Secrecy_IsTheChipLabel_OnlyForAClassifiedRow()
     {
         Assert.Equal(DocumentClassificationDisplay.ChipLabel(DocumentClassification.Tru),
-            ExportText.Secrecy(true, DocumentClassification.Tru));
-        Assert.Equal("", ExportText.Secrecy(false, DocumentClassification.Tru));
+            ExportText.Secrecy(DocumentClassification.Tru));
+        Assert.Equal("", ExportText.Secrecy(DocumentClassification.None));
     }
 
     [Fact]

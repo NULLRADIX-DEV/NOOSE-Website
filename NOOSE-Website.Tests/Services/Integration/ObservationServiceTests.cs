@@ -145,7 +145,7 @@ public sealed class ObservationServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetAllAsync(isLeadership: true);
+        var result = await svc.GetAllAsync(TestScopes.Leader);
 
         Assert.Equal(2, result.Count);
     }
@@ -164,7 +164,7 @@ public sealed class ObservationServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetAllAsync(isLeadership: false);
+        var result = await svc.GetAllAsync(TestScopes.Junior);
 
         var display = Assert.Single(result);
         Assert.Equal("p1", display.Obs.PersonId);
@@ -183,7 +183,7 @@ public sealed class ObservationServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetAllAsync(isLeadership: true);
+        var result = await svc.GetAllAsync(TestScopes.Leader);
 
         Assert.Empty(result);
     }
@@ -206,7 +206,7 @@ public sealed class ObservationServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetForOrgAsync(nameof(Faction), "f1", isLeadership: true);
+        var result = await svc.GetForOrgAsync(nameof(Faction), "f1", TestScopes.Leader);
 
         var display = Assert.Single(result);
         Assert.Equal("Ballas", display.OrgName);
@@ -228,7 +228,7 @@ public sealed class ObservationServiceTests
         var (svc, _) = Build(ctx);
 
         // classified faction is not visible to a plain (non-leadership) viewer
-        var result = await svc.GetForOrgAsync(nameof(Faction), "f1", isLeadership: false);
+        var result = await svc.GetForOrgAsync(nameof(Faction), "f1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

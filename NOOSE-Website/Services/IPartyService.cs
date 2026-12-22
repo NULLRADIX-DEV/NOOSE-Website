@@ -29,8 +29,8 @@ public interface IPartyService
 
     /// <summary>Targets, description and remarks of the party; null if not visible.</summary>
     Task<PartyBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<Party>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<Party>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<Party>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<Party>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     Task<Party> CreateAsync(PartyInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, PartyInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -48,7 +48,7 @@ public interface IPartyService
     Task ClassificationSetAsync(string id, Classification @new, string? justification, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Party members incl. person; classified persons only for leadership.</summary>
+    /// <summary>Party members incl. person; only persons the viewer may see.</summary>
     Task<List<PartyMember>> GetMembersAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default);
     Task MemberAddAsync(string partyId, PartyMemberInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task MemberChangeAsync(string memberId, string? role, bool isLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -73,7 +73,7 @@ public interface IPartyService
     Task InvestigationLeadSetAsync(string allocationId, bool @is, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries of the party and its memberships (record history; classified-filtered).</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string partyId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Party photos (title image first, then by capture time).</summary>
     Task<List<PartyPhoto>> GetPhotosAsync(string partyId, CancellationToken cancellationToken = default);

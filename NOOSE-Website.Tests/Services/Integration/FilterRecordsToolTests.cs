@@ -73,7 +73,7 @@ public sealed class FilterRecordsToolTests
         db.People.Add(Infrastructure.Seed.Person(id: "p-secret", name: "Gerd Geheim", configure: p =>
         {
             p.Classification = Classification.SuspicionCase;
-            p.IsClassified = true;
+            p.SecrecyLevel = DocumentClassification.Leadership;
             p.ThreatScore = 90;
         }));
         db.SaveChanges();
@@ -227,7 +227,7 @@ public sealed class FilterRecordsToolTests
         {
             db.People.Add(Infrastructure.Seed.Person(id: "p-secret-wanted", name: "Gerd Geheim", configure: p =>
             {
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
                 p.IsWanted = true;
             }));
             await db.SaveChangesAsync();

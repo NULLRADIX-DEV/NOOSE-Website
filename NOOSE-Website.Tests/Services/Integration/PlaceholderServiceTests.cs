@@ -190,7 +190,7 @@ public sealed class PlaceholderServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -207,7 +207,7 @@ public sealed class PlaceholderServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -528,7 +528,7 @@ public sealed class PlaceholderServiceTests
         {
             db.People.Add(Seed.Person("p1", "Geheimer Name", p =>
             {
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
                 p.CaseNumber = "FIB-P-2026-0099";
             }));
             db.SaveChanges();
@@ -549,7 +549,7 @@ public sealed class PlaceholderServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheimer Name", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheimer Name", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);

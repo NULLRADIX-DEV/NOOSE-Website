@@ -16,13 +16,11 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         var baseQuery = partnerAgency is { } agency
             ? db.Documents.OnlyPartnerVisible(db, agency, partnerAgentId)
             : db.Documents.OnlyVisible(db, scope);
-        var rows = await baseQuery
+        return await baseQuery
             .OrderByDescending(d => d.Pinned)
             .ThenByDescending(d => d.ModifiedAt ?? d.CreatedAt)
-            .Select(d => new DocumentRow(d.Id, d.Title, d.Category, d.IsClassified, d.IsTRUClassified, d.IsHRBClassified,
-                d.ModifiedAt ?? d.CreatedAt, d.Pinned))
+            .Select(d => new DocumentListItem(d.Id, d.Title, d.Category, d.SecrecyLevel, d.ModifiedAt ?? d.CreatedAt, d.Pinned))
             .ToListAsync(cancellationToken);
-        return rows.Select(ToListItem).ToList();
     }
 
     public async Task<List<DocumentListItem>> SearchAsync(string? searchText, DocumentViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
@@ -36,25 +34,11 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
             query = query.Where(d => d.Title.Contains(s) || (d.Category != null && d.Category.Contains(s)));
         }
 
-        var rows = await query
+        return await query
             .OrderByDescending(d => d.ModifiedAt ?? d.CreatedAt)
             .Take(max)
-            .Select(d => new DocumentRow(d.Id, d.Title, d.Category, d.IsClassified, d.IsTRUClassified, d.IsHRBClassified,
-                d.ModifiedAt ?? d.CreatedAt, d.Pinned))
+            .Select(d => new DocumentListItem(d.Id, d.Title, d.Category, d.SecrecyLevel, d.ModifiedAt ?? d.CreatedAt, d.Pinned))
             .ToListAsync(cancellationToken);
-        return rows.Select(ToListItem).ToList();
-    }
-
-    private sealed record DocumentRow(string Id, string Title, string? Category,
-        bool IsClassified, bool IsTRUClassified, bool IsHRBClassified, DateTime Refreshed, bool Pinned);
-
-    private static DocumentListItem ToListItem(DocumentRow d)
-    {
-        var classification = d.IsClassified ? DocumentClassification.Leadership
-            : d.IsTRUClassified ? DocumentClassification.Tru
-            : d.IsHRBClassified ? DocumentClassification.Hrb
-            : DocumentClassification.None;
-        return new DocumentListItem(d.Id, d.Title, d.Category, classification, d.Refreshed, d.Pinned);
     }
 
     public async Task<Document?> GetAsync(string id, DocumentViewerScope scope, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, string? partnerAgentId = null)
@@ -173,7 +157,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<List<DocumentAttachment>> GetAttachmentsAsync(string documentId, bool isLeadership, string? meId, CancellationToken cancellationToken = default)
+    public async Task<List<DocumentAttachment>> GetAttachmentsAsync(string documentId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var sources = await db.Sources
@@ -188,14 +172,15 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         }
 
         var refs = sources.Select(q => (q.EntityType, q.EntityId)).ToList();
-        var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTaskforces: isLeadership, meId: meId);
+        var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTaskforces: scope.MayAllTaskforces,
+            meId: scope.MeId, viewer: scope.AsDocumentScope());
 
         var result = new List<DocumentAttachment>();
         foreach (var q in sources)
         {
             if (map.TryGetValue((q.EntityType, q.EntityId), out var a))
             {
-                if (!isLeadership && a.Classified)
+                if (a.IsCovert && !scope.MayClassifiedRead)
                 {
                     continue;
                 }

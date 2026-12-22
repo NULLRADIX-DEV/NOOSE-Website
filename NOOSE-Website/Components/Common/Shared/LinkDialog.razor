@@ -615,11 +615,11 @@
         }
         if (_targetType == nameof(PersonDoc) && _allDocs is null)
         {
-            _allDocs = await DocService.GetAllAsync(IsLeadership);
+            _allDocs = await DocService.GetAllAsync(_scope);
         }
         if (_targetType == nameof(Observation) && _allObservations is null)
         {
-            _allObservations = await ObservationService.GetAllAsync(IsLeadership);
+            _allObservations = await ObservationService.GetAllAsync(_scope);
         }
         if (_targetType == nameof(Bewerbung) && _allBewerbungen is null && _user is not null)
         {
@@ -647,24 +647,24 @@
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
     {
-        var hit = await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        var hit = await PersonService.SearchAsync(value, _scope, 20, token);
         return Allowed(nameof(Person), hit, p => p.Id);
     }
 
     private async Task<IEnumerable<Faction>> SearchFactions(string value, CancellationToken token)
-        => Allowed(nameof(Faction), await FactionService.SearchAsync(value, IsLeadership, 20, token), f => f.Id);
+        => Allowed(nameof(Faction), await FactionService.SearchAsync(value, _scope, 20, token), f => f.Id);
 
     private async Task<IEnumerable<PersonGroup>> SearchGroups(string value, CancellationToken token)
-        => Allowed(nameof(PersonGroup), await GroupService.SearchAsync(value, IsLeadership, 20, token), g => g.Id);
+        => Allowed(nameof(PersonGroup), await GroupService.SearchAsync(value, _scope, 20, token), g => g.Id);
 
     private async Task<IEnumerable<Party>> SearchParties(string value, CancellationToken token)
-        => Allowed(nameof(Party), await PartyService.SearchAsync(value, IsLeadership, 20, token), p => p.Id);
+        => Allowed(nameof(Party), await PartyService.SearchAsync(value, _scope, 20, token), p => p.Id);
 
     private async Task<IEnumerable<DrugRoute>> SearchDrugRoutes(string value, CancellationToken token)
-        => Allowed(nameof(DrugRoute), await DrugRouteService.SearchAsync(value, IsLeadership, 20, token), r => r.Id);
+        => Allowed(nameof(DrugRoute), await DrugRouteService.SearchAsync(value, _scope, 20, token), r => r.Id);
 
     private async Task<IEnumerable<Operation>> SearchOperations(string value, CancellationToken token)
-        => Allowed(nameof(Operation), await OperationService.SearchAsync(value, IsLeadership, 20, token), o => o.Id);
+        => Allowed(nameof(Operation), await OperationService.SearchAsync(value, _scope, 20, token), o => o.Id);
 
     private async Task<IEnumerable<Taskforce>> SearchTaskforces(string value, CancellationToken token)
         => Allowed(nameof(Taskforce), await TaskforceService.SearchAsync(value, _mayAllTf, _meId, 20, token), t => t.Id);

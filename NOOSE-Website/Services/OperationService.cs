@@ -129,7 +129,7 @@ public class OperationService(
             .Add("status", o => o.Status)
             .Add("beginn", o => o.Start)
             .Add("einstufung", o => o.Classification)
-            .Add("verschluss", o => o.IsClassified)
+            .Add("verschluss", o => o.SecrecyLevel)
             .Add("aktualitaet", level)
             .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt);
 
@@ -162,8 +162,7 @@ public class OperationService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<OperationListRaw> Project(IQueryable<Operation> operations)
         => operations.Select(o => new OperationListRaw(o.Id, o.CaseNumber, o.Title, o.Type ?? "", o.Status, o.Start,
-            o.Classification, o.IsClassified, o.IsTRUClassified, o.IsHRBClassified,
-            o.IsArchived, o.AgingDisabled, o.ModifiedAt ?? o.CreatedAt));
+            o.Classification, o.SecrecyLevel, o.IsArchived, o.AgingDisabled, o.ModifiedAt ?? o.CreatedAt));
 
     private static async Task<IReadOnlyList<OperationListRow>> ToRowsAsync(AppDbContext db, List<OperationListRaw> rows,
         ViewerScope scope, RecencyCutoffs cutoffs, CancellationToken cancellationToken)
@@ -194,14 +193,13 @@ public class OperationService(
                 ? list.OrderByDescending(a => a.IsInvestigationLead)
                     .ThenBy(a => a.Codename, StringComparer.OrdinalIgnoreCase).ToList()
                 : [],
-            r.Type, r.Status, r.Start, r.Classification, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
-            r.IsArchived,
+            r.Type, r.Status, r.Start, r.Classification, r.SecrecyLevel, r.IsArchived,
             cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
     }
 
     public sealed record OperationListRaw(string Id, string CaseNumber, string Title, string Type,
-        OperationStatus Status, DateTime? Start, Classification Classification, bool IsClassified,
-        bool IsTru, bool IsHrb, bool IsArchived, bool AgingDisabled, DateTime Reference);
+        OperationStatus Status, DateTime? Start, Classification Classification, DocumentClassification SecrecyLevel,
+        bool IsArchived, bool AgingDisabled, DateTime Reference);
 
     public async Task<Operation?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -266,20 +264,21 @@ public class OperationService(
     public static IQueryable<OperationBody> BodyProjection(IQueryable<Operation> operations) => operations.AsNoTracking()
         .Select(o => new OperationBody(o.Expiry, o.Result, o.Remarks, o.Legitimation, o.InvolvedAgencies, o.Evidence));
 
-    public async Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Operation>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Operations.IgnoreQueryFilters()
             .Where(o => o.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(o => o.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<Operation>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<Operation>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // a picker must not offer a record that was filed away
-        var query = db.Operations.OnlyActive().Where(o => isLeadership || !o.IsClassified);
+        var query = db.Operations.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -717,10 +716,10 @@ public class OperationService(
         }
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string operationId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string operationId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), operationId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Operation), operationId, scope, cancellationToken))
         {
             return new();
         }

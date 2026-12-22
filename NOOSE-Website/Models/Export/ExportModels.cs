@@ -57,8 +57,8 @@ public static class ExportText
         => score is { } s ? $"{HazardLevelLogic.Name(level)} ({s})" : "";
 
     /// <summary>The lock chip's label; empty for an open record.</summary>
-    public static string Secrecy(bool classified, DocumentClassification level)
-        => classified ? DocumentClassificationDisplay.ChipLabel(level) : "";
+    public static string Secrecy(DocumentClassification level)
+        => level == DocumentClassification.None ? "" : DocumentClassificationDisplay.ChipLabel(level);
 
     public static string Flag(bool value) => value ? "Ja" : "";
 

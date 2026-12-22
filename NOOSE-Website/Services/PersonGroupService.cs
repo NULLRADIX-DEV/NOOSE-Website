@@ -76,7 +76,7 @@ public class PersonGroupService(
             .Add("kategorie", g => g.Kind)
             .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", g => g.Classification)
-            .Add("verschluss", g => g.IsClassified)
+            .Add("verschluss", g => g.SecrecyLevel)
             .Add("aktualitaet", ComputedColumns.RecencyLevelOf<PersonGroup>(cutoffs, g => g.ModifiedAt ?? g.CreatedAt,
                 g => g.AgingDisabled, g => g.IsArchived))
             .Add("zuletzt", g => g.ModifiedAt ?? g.CreatedAt);
@@ -103,7 +103,7 @@ public class PersonGroupService(
             members,
             g.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            g.Classification, g.IsClassified, g.IsTRUClassified, g.IsHRBClassified, g.ModifiedAt ?? g.CreatedAt),
+            g.Classification, g.SecrecyLevel, g.ModifiedAt ?? g.CreatedAt),
             MemberCountOf(db, scope)));
     }
 
@@ -117,12 +117,12 @@ public class PersonGroupService(
 
     private static List<GroupListRow> ToRows(List<GroupListRaw> rows, RecencyCutoffs c)
         => rows.Select(r => new GroupListRow(r.Id, r.CaseNumber, r.Name, r.Kind, r.IsArchived, r.MemberCount,
-            r.TitleImagePhotoId, r.Classification, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
             c.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
 
     public sealed record GroupListRaw(string Id, string CaseNumber, string Name, GroupsKind Kind, bool IsArchived,
         bool AgingDisabled, int MemberCount, string? TitleImagePhotoId, Classification Classification,
-        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference);
+        DocumentClassification SecrecyLevel, DateTime Reference);
 
     public async Task<PersonGroup?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -194,20 +194,21 @@ public class PersonGroupService(
     public static IQueryable<PersonGroupBody> BodyProjection(IQueryable<PersonGroup> groups) => groups.AsNoTracking()
         .Select(g => new PersonGroupBody(g.Targets, g.Description));
 
-    public async Task<List<PersonGroup>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<PersonGroup>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.PersonGroups.IgnoreQueryFilters()
             .Where(g => g.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(g => g.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<PersonGroup>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<PersonGroup>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // a picker must not offer a record that was filed away
-        var query = db.PersonGroups.OnlyActive().Where(g => isLeadership || !g.IsClassified);
+        var query = db.PersonGroups.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -679,10 +680,10 @@ public class PersonGroupService(
             : new PersonGroupProgress(0, null);
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string groupId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), groupId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(PersonGroup), groupId, scope, cancellationToken))
         {
             return new();
         }
@@ -741,8 +742,8 @@ public class PersonGroupService(
                 ? photo
                 : null;
         }
-        // the record's own audience (TRU/HRB) reads it too, not leadership alone
-        return scope.CanSee(photo.PersonGroup.SecrecyLevel) ? photo : null;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(PersonGroup), photo.PersonGroupId, photo.PersonGroup.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<PersonGroupPhoto> PhotoAddAsync(string groupId, Stream content, string originalName, string contentType, long size, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

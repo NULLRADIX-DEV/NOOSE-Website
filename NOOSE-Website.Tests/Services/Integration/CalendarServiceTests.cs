@@ -52,7 +52,7 @@ public sealed class CalendarServiceTests
         CaseNumber = "FIB-OP-" + id,
         Title = "Op-" + id,
         Start = start,
-        IsClassified = classified,
+        SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None,
         Status = OperationStatus.Planned,
     };
 

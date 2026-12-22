@@ -114,9 +114,9 @@ public class TextImageService(
         }
 
         var map = await RecordsReference.ResolveAsync(db, [(entityType, entityId)], cancellationToken,
-            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), clearance: ClearanceScope.From(user));
+            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), viewer: DocumentViewerScope.From(user));
         // a level passed the clearance
         return map.TryGetValue((entityType, entityId), out var owner)
-            && (owner.Level != DocumentClassification.None || !owner.Classified || user.MayClassifiedRead());
+            && (!owner.IsCovert || user.MayClassifiedRead());
     }
 }

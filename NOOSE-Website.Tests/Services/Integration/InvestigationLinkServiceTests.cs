@@ -39,7 +39,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         using var db = _world.Ctx.NewContext();
         db.People.AddRange(
             Seed.Person(Open, "Olaf Offen"),
-            Seed.Person(Secret, SecretName, p => p.IsClassified = true),
+            Seed.Person(Secret, SecretName, p => p.SecrecyLevel = DocumentClassification.Leadership),
             Seed.Person(Shared, "Sina Freigabe"));
         db.PartnerShares.Add(new PartnerShare { EntityType = "Person", EntityId = Shared, Agency = PartnerAgency.DoJ, IncludesChildren = true });
         db.SaveChanges();

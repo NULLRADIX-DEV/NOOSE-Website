@@ -469,7 +469,7 @@ public sealed class CaseServiceTests
         }
         var svc = Build(ctx);
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("dead", result[0].Id);
@@ -478,7 +478,7 @@ public sealed class CaseServiceTests
     // ---------- SearchAsync ----------
 
     [Fact]
-    public async Task SearchAsync_ScopeOverload_FiltersByTextAndClassification()
+    public async Task SearchAsync_FiltersByTextAndClassification()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -498,7 +498,7 @@ public sealed class CaseServiceTests
     }
 
     [Fact]
-    public async Task SearchAsync_BoolOverload_LeadershipSeesClassified()
+    public async Task SearchAsync_LeadershipSeesClassified()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -508,14 +508,14 @@ public sealed class CaseServiceTests
         }
         var svc = Build(ctx);
 
-        var result = await svc.SearchAsync("Geheim", isLeadership: true);
+        var result = await svc.SearchAsync("Geheim", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("s", result[0].Id);
     }
 
     [Fact]
-    public async Task SearchAsync_BoolOverload_NonLeadershipHidesClassified()
+    public async Task SearchAsync_NonLeadershipHidesClassified()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -525,7 +525,7 @@ public sealed class CaseServiceTests
         }
         var svc = Build(ctx);
 
-        var result = await svc.SearchAsync("Geheim", isLeadership: false);
+        var result = await svc.SearchAsync("Geheim", TestScopes.Junior);
 
         Assert.Empty(result);
     }
@@ -944,7 +944,7 @@ public sealed class CaseServiceTests
         }
         var svc = Build(ctx);
 
-        var result = await svc.GetHistoryAsync("c1", isLeadership: false);
+        var result = await svc.GetHistoryAsync("c1", TestScopes.Junior);
 
         Assert.Equal(2, result.Count);
         Assert.All(result, a => Assert.Equal(nameof(Case), a.EntityType));
@@ -969,7 +969,7 @@ public sealed class CaseServiceTests
         }
         var svc = Build(ctx);
 
-        var result = await svc.GetHistoryAsync("c1", isLeadership: false);
+        var result = await svc.GetHistoryAsync("c1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

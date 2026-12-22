@@ -1,11 +1,12 @@
 using NOOSE_Website.Models.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
+using NOOSE_Website.Models.Abstractions;
 
 namespace NOOSE_Website.Infrastructure.Audit;
 
 /// <summary>Immutable change-log entry: who changed what on which entity, when. Written by <see cref="AuditSaveChangesInterceptor"/>.</summary>
 [Table("AuditLogs")]
-public class AuditLog
+public class AuditLog : IRecordLogRow
 {
     public long Id { get; set; }
     [Column("Zeitpunkt")]

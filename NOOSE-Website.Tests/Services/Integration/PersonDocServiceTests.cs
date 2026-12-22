@@ -147,7 +147,7 @@ public sealed class PersonDocServiceTests
         }
         var (svc, _, _) = Build(ctx);
 
-        var result = await svc.GetAllAsync(isLeadership: true);
+        var result = await svc.GetAllAsync(TestScopes.Leader);
 
         Assert.Equal(2, result.Count);
     }
@@ -166,7 +166,7 @@ public sealed class PersonDocServiceTests
         }
         var (svc, _, _) = Build(ctx);
 
-        var result = await svc.GetAllAsync(isLeadership: false);
+        var result = await svc.GetAllAsync(TestScopes.Junior);
 
         var display = Assert.Single(result);
         Assert.Equal("p1", display.Doc.PersonId);

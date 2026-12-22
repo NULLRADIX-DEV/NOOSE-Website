@@ -91,7 +91,7 @@
 
     private async Task EditAsync()
     {
-        var input = await DocDialog.ShowToEditAsync(DialogService, Doc, User.IsLeadership(), OrgName, OrgCaseNumber);
+        var input = await DocDialog.ShowToEditAsync(DialogService, Doc, ViewerScope.From(User), OrgName, OrgCaseNumber);
         if (input is null)
         {
             return;

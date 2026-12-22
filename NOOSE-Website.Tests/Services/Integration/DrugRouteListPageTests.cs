@@ -105,7 +105,7 @@ public sealed class DrugRouteListPageTests
 
     private sealed record Shown(string Id, string CaseNumber, string Designation, string? Substance, string Group,
         string? FactionId, string? FactionName, int Stations, string? Title, Classification Classification,
-        bool IsClassified, DocumentClassification Secrecy, DateTime Reference, bool IsArchived);
+        DocumentClassification Secrecy, DateTime Reference, bool IsArchived);
 
     /// <summary>The old full list, masked like the old page.</summary>
     private static async Task<List<Shown>> Today(DrugRouteService svc, ViewerScope scope, ArchiveFilter archive)
@@ -118,12 +118,12 @@ public sealed class DrugRouteListPageTests
                 && scope.CanSee(f.SecrecyLevel);
             return new Shown(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance), r.FactionId,
                 factionVisible ? r.Faction!.Name : null, r.Stations.Count, RecordAvatar.ProfileId(r.Photos),
-                r.Classification, r.IsClassified, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived);
+                r.Classification, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived);
         }).ToList();
     }
 
     private static Shown Show(DrugRouteListRow r) => new(r.Id, r.CaseNumber, r.Designation, r.Substance, r.Group,
-        r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.IsClassified, r.SecrecyLevel,
+        r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
         r.Reference, r.IsArchived);
 
     [Theory]
@@ -392,7 +392,7 @@ public sealed class DrugRouteListPageTests
         "fraktion" => r.FactionName ?? "",
         "stationen" => r.StationCount,
         "einstufung" => (int)r.Classification,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),
     };

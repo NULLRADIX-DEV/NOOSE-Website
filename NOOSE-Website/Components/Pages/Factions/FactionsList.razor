@@ -123,9 +123,9 @@
                     }
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
+                    @if (context.Item.SecrecyLevel != DocumentClassification.None)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
@@ -199,7 +199,7 @@
         [nameof(FactionListRow.MemberCount)] = "mitglieder",
         [nameof(FactionListRow.Classification)] = "einstufung",
         [nameof(FactionListRow.ThreatScore)] = "gefaehrdung",
-        [nameof(FactionListRow.IsClassified)] = "verschluss",
+        [nameof(FactionListRow.SecrecyLevel)] = "verschluss",
         [nameof(FactionListRow.Level)] = "aktualitaet",
         [nameof(FactionListRow.Reference)] = "aeltesterstand",
     };
@@ -214,7 +214,7 @@
         new("Mitglieder", r => r.MemberCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
         new("Gefährdung", r => ExportText.Hazard(r.Hazard, r.ThreatScore)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Verschluss", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Ältester Stand", r => ExportText.Stamp(r.Reference.ToLocalTime())),
         new("Ältester Bereich", r => FactionRecencyFacetDisplay.Name(r.OldestFacet)),

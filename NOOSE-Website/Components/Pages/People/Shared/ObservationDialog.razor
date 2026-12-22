@@ -99,7 +99,7 @@
     /// <summary>Set when editing: existing values to prefill. Null = create.</summary>
     [Parameter] public ObservationInput? Exists { get; set; }
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     [Parameter] public string? DefaultAgentId { get; set; }
 
@@ -139,7 +139,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _mayRealName = IsLeadership;
+        _mayRealName = Viewer.IsLeadership;
         // before the first await: the fields render then, and their draft takes that text for the saved one
         if (Exists is not null)
         {
@@ -197,10 +197,10 @@
     {
         if (IsFaction)
         {
-            var hit = await FactionService.SearchAsync(value, IsLeadership, 20, token);
+            var hit = await FactionService.SearchAsync(value, Viewer, 20, token);
             return hit.Select(f => new AffiliationDialog.RecordHit(f.Id, f.Name, f.CaseNumber));
         }
-        var groups = await GroupService.SearchAsync(value, IsLeadership, 20, token);
+        var groups = await GroupService.SearchAsync(value, Viewer, 20, token);
         return groups.Select(g => new AffiliationDialog.RecordHit(g.Id, g.Name, g.CaseNumber));
     }
 
@@ -251,12 +251,12 @@
 
     /// <summary>Shows the dialog (create) and returns the input, or null on cancel.</summary>
     /// <remarks>The caller drops <see cref="NewDraftScope"/> once the observation is stored, not before.</remarks>
-    public static async Task<ObservationInput?> ShowAsync(IDialogService dialog, bool isLeadership,
+    public static async Task<ObservationInput?> ShowAsync(IDialogService dialog, ViewerScope viewer,
         string? defaultAgentId, string? personId)
     {
         var parameters = new DialogParameters<ObservationDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.DefaultAgentId, defaultAgentId },
             { x => x.PersonId, personId },
             { x => x.DraftScope, NewDraftScope(personId) },
@@ -267,7 +267,7 @@
     }
 
     /// <summary>Shows the dialog in edit mode (prefilled) and returns the changed input, or null on cancel.</summary>
-    public static async Task<ObservationInput?> ShowToEditAsync(IDialogService dialog, Observation obs, bool isLeadership,
+    public static async Task<ObservationInput?> ShowToEditAsync(IDialogService dialog, Observation obs, ViewerScope viewer,
         string? orgName, string? orgCaseNumber)
     {
         var exists = new ObservationInput
@@ -284,7 +284,7 @@
         var parameters = new DialogParameters<ObservationDialog>
         {
             { x => x.Exists, exists },
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.ExistsOrgName, orgName },
             { x => x.ExistsOrgCaseNumber, orgCaseNumber },
             { x => x.PersonId, obs.PersonId },

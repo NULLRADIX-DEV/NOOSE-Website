@@ -62,12 +62,12 @@ public sealed class PersonListPageTests
     [
         P("p1", "Alpha", "FIB-P-1", p => { p.Classification = Classification.SuspicionCase; p.ThreatScore = 40; p.CreatedAt = Now.AddDays(-100);
             p.Aliases.Add(new PersonAlias { Id = "a1", PersonId = "p1", AliasName = "Zed" }); }),
-        P("p2", "Bravo", "FIB-P-3", p => { p.Classification = Classification.ReviewCase; p.IsClassified = true; p.ThreatScore = 90; p.CreatedAt = Now.AddDays(-40);
+        P("p2", "Bravo", "FIB-P-3", p => { p.Classification = Classification.ReviewCase; p.SecrecyLevel = DocumentClassification.Leadership; p.ThreatScore = 90; p.CreatedAt = Now.AddDays(-40);
             p.LifeStatus = LifeStatus.Dead; p.DeadUntil = Now.AddDays(5); p.KeeperId = "me";
             p.Aliases.Add(new PersonAlias { Id = "a2", PersonId = "p2", AliasName = "Mo" });
             p.Aliases.Add(new PersonAlias { Id = "a3", PersonId = "p2", AliasName = "Ab" }); }),
         P("p3", "Charlie", "FIB-P-2", p => { p.Classification = Classification.SecuredStateThreatening; p.LifeStatus = LifeStatus.Fugitive; p.DeputyId = "me"; }),
-        P("p4", "Delta", "FIB-P-5", p => { p.IsClassified = true; p.IsTRUClassified = true; p.ThreatScore = 10; p.LifeStatus = LifeStatus.Dead; p.DeadUntil = Now.AddDays(-1);
+        P("p4", "Delta", "FIB-P-5", p => { p.SecrecyLevel = DocumentClassification.Tru; p.ThreatScore = 10; p.LifeStatus = LifeStatus.Dead; p.DeadUntil = Now.AddDays(-1);
             p.ModifiedAt = Now.AddDays(-3); }),
         P("p5", "Echo", "FIB-P-4", p => { p.AgingDisabled = true; p.CreatedAt = Now.AddDays(-200); p.KeeperId = "other"; }),
     ];
@@ -84,7 +84,7 @@ public sealed class PersonListPageTests
 
         Assert.Equal(5, leader.Total);
         Assert.Equal(3, junior.Total);
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(junior.Total, junior.Items.Count);
     }
 
@@ -224,7 +224,7 @@ public sealed class PersonListPageTests
         "lebensstatus" => LifeStatusDisplay.Name(r.EffectiveLifeStatus),
         "einstufung" => (int)r.Classification,
         "gefaehrdung" => r.ThreatScore ?? -1,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Recency,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

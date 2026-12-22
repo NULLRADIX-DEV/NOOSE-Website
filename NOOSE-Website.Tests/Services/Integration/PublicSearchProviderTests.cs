@@ -53,7 +53,7 @@ public class PublicSearchProviderTests
             db.People.Add(Seed.Person("p-vs", "Vera Verschluss", p =>
             {
                 p.CaseNumber = "FIB-P-2026-0002";
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
             {
@@ -150,7 +150,7 @@ public class PublicSearchProviderTests
         await using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction("f-open", "Offene Bande"));
-            db.Factions.Add(Seed.Faction("f-vs", "Geheime Bande", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f-vs", "Geheime Bande", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.OeffentlicheFraktionsprofile.Add(new OeffentlichesFraktionsprofil
             {
                 Id = "p1", FactionId = "f-open", DisplayName = Needle + " offen",

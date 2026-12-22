@@ -9,8 +9,8 @@ public interface ITrashService
     /// <summary>Restorable record types, in trash-page order.</summary>
     IReadOnlyList<TrashKind> Kinds { get; }
 
-    /// <summary>Deleted records of one kind, newest deletion first.</summary>
-    Task<List<TrashItem>> GetAsync(string kind, CancellationToken cancellationToken = default);
+    /// <summary>Deleted records of one kind the viewer may see, newest deletion first.</summary>
+    Task<List<TrashItem>> GetAsync(string kind, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
     /// <summary>Restores one record through its own service, so guards and audit still run.</summary>
     Task RestoreAsync(string kind, string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

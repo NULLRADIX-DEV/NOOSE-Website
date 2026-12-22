@@ -94,7 +94,7 @@ public class TrashServiceTests
     public async Task Unknown_kind_is_rejected_rather_than_silently_empty()
     {
         var service = Build();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetAsync("gibtsnicht"));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetAsync("gibtsnicht", new ClaimsPrincipal()));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => service.RestoreAsync("gibtsnicht", "id", new ClaimsPrincipal()));
     }
@@ -102,13 +102,13 @@ public class TrashServiceTests
     [Fact]
     public async Task Get_projects_the_owning_service_rows_newest_deletion_first()
     {
-        _people.GetTrashAsync(Arg.Any<CancellationToken>()).Returns(
+        _people.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(
         [
             new Person { Id = "old", Name = "Alt", CaseNumber = "A-1", DeletedAt = new DateTime(2026, 1, 1) },
             new Person { Id = "new", Name = "Neu", CaseNumber = "A-2", DeletedAt = new DateTime(2026, 5, 1) },
         ]);
 
-        var rows = await Build().GetAsync("personen");
+        var rows = await Build().GetAsync("personen", new ClaimsPrincipal());
 
         Assert.Equal(["new", "old"], rows.Select(r => r.Id));
         Assert.All(rows, r => Assert.Equal("personen", r.Kind));
@@ -118,8 +118,8 @@ public class TrashServiceTests
     [Fact]
     public async Task Kind_lookup_is_case_insensitive()
     {
-        _cases.GetTrashAsync(Arg.Any<CancellationToken>()).Returns([]);
-        var rows = await Build().GetAsync("VORGAENGE");
+        _cases.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns([]);
+        var rows = await Build().GetAsync("VORGAENGE", new ClaimsPrincipal());
         Assert.Empty(rows);
     }
 
@@ -166,7 +166,7 @@ public class TrashServiceTests
             },
         ]);
 
-        var rows = await Build().GetAsync("schusswaffengebrauch");
+        var rows = await Build().GetAsync("schusswaffengebrauch", actor);
         await Build().RestoreAsync("schusswaffengebrauch", "w1", actor);
 
         var row = Assert.Single(rows);
@@ -188,7 +188,7 @@ public class TrashServiceTests
                 new DateTime(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc), null),
         ]);
 
-        var rows = await Build().GetAsync("dienstverordnung");
+        var rows = await Build().GetAsync("dienstverordnung", actor);
         await Build().RestoreAsync("dienstverordnung", "p1", actor);
 
         Assert.Equal(["p1", "s1"], rows.Select(r => r.Id));

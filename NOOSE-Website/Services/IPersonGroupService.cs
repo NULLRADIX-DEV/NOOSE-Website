@@ -29,8 +29,8 @@ public interface IPersonGroupService
 
     /// <summary>Targets and description of the group; null if not visible.</summary>
     Task<PersonGroupBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<PersonGroup>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<PersonGroup>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<PersonGroup>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<PersonGroup>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     Task<PersonGroup> CreateAsync(PersonGroupInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, PersonGroupInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -48,7 +48,7 @@ public interface IPersonGroupService
     Task ClassificationSetAsync(string id, Classification @new, string? justification, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Group members incl. person; classified persons only for leadership.</summary>
+    /// <summary>Group members incl. person; only persons the viewer may see.</summary>
     Task<List<PersonGroupMember>> GetMembersAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default);
     Task MemberAddAsync(string groupId, GroupMemberInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task MemberChangeAsync(string memberId, string? role, bool isLead, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -79,7 +79,7 @@ public interface IPersonGroupService
     Task<PersonGroupProgress> GetProgressAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries of the group and its memberships (record history; classified-filtered).</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string groupId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string groupId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Group photos (title image first, then by capture time).</summary>
     Task<List<PersonGroupPhoto>> GetPhotosAsync(string groupId, CancellationToken cancellationToken = default);

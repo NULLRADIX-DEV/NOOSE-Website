@@ -160,7 +160,7 @@ public sealed class RecordHeaderServiceTests : IDisposable
     [Fact]
     public async Task Hidden_record_state_is_empty()
     {
-        var classified = SeedPerson("p-3", p => p.IsClassified = true);
+        var classified = SeedPerson("p-3", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var unreleased = SeedPerson("p-4");
         using (var db = _ctx.NewContext())
         {

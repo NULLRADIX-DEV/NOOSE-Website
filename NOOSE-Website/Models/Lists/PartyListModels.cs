@@ -8,5 +8,5 @@ public sealed record PartyListQuery(ListRequest Request, ArchiveFilter Archive);
 
 /// <summary>One party list row.</summary>
 public sealed record PartyListRow(string Id, string CaseNumber, string Name, bool IsArchived, int MemberCount,
-    string? TitleImagePhotoId, Classification Classification, bool IsClassified, DocumentClassification SecrecyLevel,
+    string? TitleImagePhotoId, Classification Classification, DocumentClassification SecrecyLevel,
     RecencyLevel Level, DateTime Reference);

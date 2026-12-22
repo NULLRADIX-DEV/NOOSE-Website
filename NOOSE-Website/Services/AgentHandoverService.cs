@@ -214,12 +214,13 @@ public sealed class AgentHandoverService(
             t.CaseNumber, $"/taskforces/{t.Id}", TaskforceRoleDisplay.IsLead(t.Role) ? TaskforceRoleDisplay.Name(t.Role) : null)));
 
         // the name comes from the linked person record when there is one
+        var namedPeople = db.People.OnlyVisible(db, scope);
         var informants = await db.Informants.AsNoTracking()
             .Where(i => i.HandlerId == agentId && i.Status != InformantStatus.Burned)
             .Select(i => new
             {
                 i.Id, i.CaseNumber,
-                Name = i.RealName ?? db.People.Where(p => p.Id == i.PersonId).Select(p => p.Name).FirstOrDefault(),
+                Name = i.RealName ?? namedPeople.Where(p => p.Id == i.PersonId).Select(p => p.Name).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
         candidates.AddRange(informants.Select(i => Record(HandoverKind.Informant, nameof(Informant), i.Id,

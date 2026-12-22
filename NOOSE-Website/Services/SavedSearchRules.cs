@@ -100,7 +100,9 @@ public static class SavedSearchRules
             Bit(scope.MayClassifiedRead), Bit(scope.MayAllTaskforces), Bit(scope.IsTru), Bit(scope.IsHrb),
             Bit(scope.IsLeadership), Bit(scope.MayAgenda), Bit(scope.IsAdmin), Bit(scope.MayRealName),
             Bit(scope.IsInternalAgent), scope.Rank is { } rank ? ((int)rank).ToString() : "-",
-            scope.PartnerAgency is { } agency ? ((int)agency).ToString() : "-", CatalogStamp);
+            scope.PartnerAgency is { } agency ? ((int)agency).ToString() : "-",
+            Bit(scope.Clearance.SeesAll), Bit(scope.Clearance.HasRap), Bit(scope.Clearance.HasAap),
+            scope.Clearance.Department is { } department ? ((int)department).ToString() : "-", CatalogStamp);
 
     /// <summary>Marks a baseline that ran short and gets one more try; it never equals a real stamp.</summary>
     public static string RetryStamp(string stamp) => "~" + stamp;

@@ -149,7 +149,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     /// <summary>Browser draft scope of the text field; the caller drops it once the source is stored.</summary>
     [Parameter] public string? DraftScope { get; set; }
@@ -169,10 +169,10 @@
     private string? _fileName;
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
-        => await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        => await PersonService.SearchAsync(value, Viewer, 20, token);
 
     private async Task<IEnumerable<Case>> SearchCases(string value, CancellationToken token)
-        => await CaseService.SearchAsync(value, IsLeadership, 20, token);
+        => await CaseService.SearchAsync(value, Viewer, 20, token);
 
     private async Task<IEnumerable<DocumentListItem>> SearchDocuments(string value, CancellationToken token)
         => await DocumentService.SearchAsync(value, DocumentScope, 20, token);
@@ -295,7 +295,7 @@
     {
         var parameters = new DialogParameters<SourceDialog>
         {
-            { x => x.IsLeadership, user.IsLeadership() },
+            { x => x.Viewer, ViewerScope.From(user) },
             { x => x.DocumentScope, DocumentViewerScope.From(user) },
             { x => x.ShowInternalToggle, showInternalToggle },
             { x => x.DraftScope, draftScope },

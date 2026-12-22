@@ -210,18 +210,18 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var isLeadership = actor.MayClassifiedRead();
         var refs = rows.Select(r => (r.EntityType, r.EntityId)).Distinct().ToList();
         var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken,
-            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId);
+            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId, viewer: DocumentViewerScope.From(actor));
 
         var result = new List<FollowupDashboardItem>();
         foreach (var r in rows)
         {
             if (!resolved.TryGetValue((r.EntityType, r.EntityId), out var a))
             {
-                continue; // record trashed or unknown
+                continue; // record hidden, trashed or unknown
             }
-            if (a.Classified && !isLeadership)
+            if (a.IsCovert && !isLeadership)
             {
-                continue; // hide classified from non-leadership
+                continue; // no level, leadership only
             }
             result.Add(new FollowupDashboardItem(r.Id, a.Display, a.Href, r.DueAt, r.Note));
         }

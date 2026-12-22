@@ -203,7 +203,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Equal(new[] { "NewerDelete", "OlderDelete" }, result.Select(o => o.Title).ToArray());
     }
@@ -223,7 +223,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.SearchAsync("Razzia", isLeadership: false);
+        var result = await svc.SearchAsync("Razzia", TestScopes.Junior);
 
         // only the unclassified "Razzia" matches for a non-leadership viewer.
         Assert.Equal(new[] { "Razzia Downtown" }, result.Select(o => o.Title).ToArray());
@@ -243,7 +243,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.SearchAsync(null, isLeadership: true, max: 2);
+        var result = await svc.SearchAsync(null, TestScopes.Leader, max: 2);
 
         Assert.Equal(2, result.Count);
     }
@@ -1147,7 +1147,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.GetHistoryAsync("op1", isLeadership: true);
+        var result = await svc.GetHistoryAsync("op1", TestScopes.Leader);
 
         // newest first, scoped to this operation.
         Assert.Equal(2, result.Count);
@@ -1167,6 +1167,6 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        Assert.Empty(await svc.GetHistoryAsync("op1", isLeadership: false));
+        Assert.Empty(await svc.GetHistoryAsync("op1", TestScopes.Junior));
     }
 }

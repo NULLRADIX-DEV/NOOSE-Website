@@ -8,5 +8,4 @@ public sealed record GroupListQuery(ListRequest Request, ArchiveFilter Archive, 
 
 /// <summary>One person group list row.</summary>
 public sealed record GroupListRow(string Id, string CaseNumber, string Name, GroupsKind Kind, bool IsArchived,
-    int MemberCount, string? TitleImagePhotoId, Classification Classification, bool IsClassified,
-    DocumentClassification SecrecyLevel, RecencyLevel Level, DateTime Reference);
+    int MemberCount, string? TitleImagePhotoId, Classification Classification, DocumentClassification SecrecyLevel, RecencyLevel Level, DateTime Reference);

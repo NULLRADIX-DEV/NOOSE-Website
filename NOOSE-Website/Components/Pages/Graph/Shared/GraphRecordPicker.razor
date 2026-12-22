@@ -90,10 +90,15 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     // release-aware search
+    private ViewerScope _viewer;
     private bool _isPartner;
     private QuickHit? _partnerHit;
 
-    protected override async Task OnInitializedAsync() => _isPartner = (await AuthStateTask).User.IsPartner();
+    protected override async Task OnInitializedAsync()
+    {
+        _viewer = ViewerScope.From((await AuthStateTask).User);
+        _isPartner = _viewer.IsPartner;
+    }
 
     private async Task PartnerPickedAsync(QuickHit? hit)
     {
@@ -102,7 +107,6 @@ else
     }
 
     [Parameter] public string Label { get; set; } = "Akte suchen";
-    [Parameter] public bool IsLeadership { get; set; }
     [Parameter] public string? MeId { get; set; }
     [Parameter] public bool MayAllTf { get; set; }
     /// <summary>Raised on every selection change; null means cleared.</summary>
@@ -150,19 +154,19 @@ else
     }
 
     private async Task<IEnumerable<Person>> SearchPerson(string value, CancellationToken token)
-        => await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        => await PersonService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<Faction>> SearchFaction(string value, CancellationToken token)
-        => await FactionService.SearchAsync(value, IsLeadership, 20, token);
+        => await FactionService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<PersonGroup>> SearchGroup(string value, CancellationToken token)
-        => await GroupService.SearchAsync(value, IsLeadership, 20, token);
+        => await GroupService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<Party>> SearchParty(string value, CancellationToken token)
-        => await PartyService.SearchAsync(value, IsLeadership, 20, token);
+        => await PartyService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<DrugRoute>> SearchDrugRoute(string value, CancellationToken token)
-        => await DrugRouteService.SearchAsync(value, IsLeadership, 20, token);
+        => await DrugRouteService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<Operation>> SearchOperation(string value, CancellationToken token)
-        => await OperationService.SearchAsync(value, IsLeadership, 20, token);
+        => await OperationService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<Case>> SearchCase(string value, CancellationToken token)
-        => await CaseService.SearchAsync(value, IsLeadership, 20, token);
+        => await CaseService.SearchAsync(value, _viewer, 20, token);
     private async Task<IEnumerable<Taskforce>> SearchTaskforce(string value, CancellationToken token)
         => await TaskforceService.SearchAsync(value, MayAllTf, MeId, 20, token);
 

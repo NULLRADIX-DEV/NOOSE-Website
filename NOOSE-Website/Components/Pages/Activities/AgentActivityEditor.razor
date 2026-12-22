@@ -216,9 +216,9 @@ else
 
     private async Task<IEnumerable<AgentActivityOrgRef>> SearchOrgsAsync(string value, CancellationToken token)
     {
-        var isLead = _user.IsLeadership();
-        var factions = await FactionService.SearchAsync(value, isLead, 8, token);
-        var groups = await GroupService.SearchAsync(value, isLead, 8, token);
+        var viewer = ViewerScope.From(_user);
+        var factions = await FactionService.SearchAsync(value, viewer, 8, token);
+        var groups = await GroupService.SearchAsync(value, viewer, 8, token);
         var candidates = factions
             .Select(f => new AgentActivityOrgRef { TargetType = nameof(Faction), TargetId = f.Id, DisplayName = $"{f.Name} (Fraktion)" })
             .Concat(groups.Select(g => new AgentActivityOrgRef { TargetType = nameof(PersonGroup), TargetId = g.Id, DisplayName = $"{g.Name} (Gruppe)" }));

@@ -485,7 +485,7 @@ else
         }
         try
         {
-            _people = await PersonService.SearchAsync(_personSearch, _user.IsLeadership());
+            _people = await PersonService.SearchAsync(_personSearch, ViewerScope.From(_user));
         }
         catch (Exception ex)
         {

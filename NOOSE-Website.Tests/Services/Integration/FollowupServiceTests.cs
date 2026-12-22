@@ -70,7 +70,7 @@ public sealed class FollowupServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p2", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(MakeFollowup("Person", "p2", f => f.Note = "secret"));
             db.SaveChanges();
         }
@@ -240,7 +240,7 @@ public sealed class FollowupServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p8", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p8", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = Build(ctx);
@@ -707,7 +707,7 @@ public sealed class FollowupServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p20", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p20", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(MakeFollowup("Person", "p20", f => { f.ResponsibleAgentId = "me"; f.DueAt = Past; }));
             db.SaveChanges();
         }
@@ -725,7 +725,7 @@ public sealed class FollowupServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p21", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p21", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(MakeFollowup("Person", "p21", f => { f.ResponsibleAgentId = "lead"; f.DueAt = Past; }));
             db.SaveChanges();
         }

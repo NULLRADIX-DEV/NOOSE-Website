@@ -75,7 +75,7 @@
     private async Task<IEnumerable<Person>> Search(string value, CancellationToken token)
     {
         var user = (await AuthStateTask).User;
-        return await PersonService.SearchAsync(value, user.IsLeadership(), 15, token);
+        return await PersonService.SearchAsync(value, ViewerScope.From(user), 15, token);
     }
 
     private void Cancel() => MudDialog.Cancel();

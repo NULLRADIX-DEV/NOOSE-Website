@@ -26,7 +26,7 @@ else
 
     <MudForm @ref="_form">
         <FactionForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="@(!IsEdit && _mayHighest)"
-                     IsLeadership="_isLeadership" ShowMembers="@(!IsEdit)" SecrecyOptions="_secrecyOptions" />
+                     Viewer="_viewer" ShowMembers="@(!IsEdit)" SecrecyOptions="_secrecyOptions" />
     </MudForm>
     @if (IsEdit)
     {
@@ -58,7 +58,7 @@ else
     // one scope for every text field of the form; dropped once the save went through
     private string DraftScope => IsEdit ? $"fraktion:{Id}" : "fraktion:neu";
     private bool _mayHighest;
-    private bool _isLeadership;
+    private ViewerScope _viewer;
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
@@ -70,7 +70,7 @@ else
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _isLeadership = _user.IsLeadership();
+        _viewer = ViewerScope.From(_user);
         _secrecyOptions = ClearanceScope.From(_user).AssignableOptions();
     }
 

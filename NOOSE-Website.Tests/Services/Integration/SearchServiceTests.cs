@@ -89,7 +89,7 @@ public sealed class SearchServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("open", "Open Person"));
-            db.People.Add(Seed.Person("secret", "Secret Person", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("secret", "Secret Person", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -403,7 +403,7 @@ public sealed class SearchServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { Id = "c1", EntityType = nameof(Faction), EntityId = "f1", Text = "streng geheim Waffen" });
             db.SaveChanges();
         }
@@ -466,7 +466,7 @@ public sealed class SearchServiceTests
         {
             db.People.Add(Seed.Person("p1", "Target Alpha"));
             db.People.Add(Seed.Person("p2", "Target Beta"));
-            db.People.Add(Seed.Person("p3", "Target Gamma", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p3", "Target Gamma", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PartnerShares.Add(Share(nameof(Person), "p1"));            // shared, visible
             db.PartnerShares.Add(Share(nameof(Person), "p3"));            // shared but classified -> hidden
             db.SaveChanges();
@@ -516,7 +516,7 @@ public sealed class SearchServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("open", "Ziel Open"));
-            db.People.Add(Seed.Person("secret", "Ziel Secret", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("secret", "Ziel Secret", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);

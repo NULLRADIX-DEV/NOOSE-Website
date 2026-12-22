@@ -470,11 +470,12 @@ public class WarrantService(
         await SaveAsync(db, cancellationToken);
     }
 
-    public async Task<List<WarrantView>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<WarrantView>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Warrants.AsNoTracking().IgnoreQueryFilters()
             .Where(w => w.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(w => w.DeletedAt)
             .ToListAsync(cancellationToken);
         return await ProjectAsync(db, rows, DateTime.UtcNow, ignoreFilters: true, cancellationToken);

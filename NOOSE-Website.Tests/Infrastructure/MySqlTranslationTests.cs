@@ -2313,4 +2313,63 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.DoesNotContain("`IstGeloescht`", sql, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void TheLogGate_TranslatesWithItsChildAndRecordSubqueries()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.DeputySectionChief)
+            .WithDepartment(Department.Giu).Build());
+
+        foreach (var sql in new[]
+        {
+            _db.AuditLogs.OnlyReadable(_db, scope).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AccessLogs.OnlyReadable(_db, scope).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+        })
+        {
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+            // well below the statement limit
+            Assert.InRange(sql.Length, 1, 1_000_000);
+        }
+        // an export is logged as type:id
+        Assert.Contains("SUBSTRING", _db.AccessLogs.OnlyReadable(_db, scope).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheReadableIds_TranslateForEveryTypeAndKeepTheTrash()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var ids = new List<string> { "a", "b" };
+
+        foreach (var type in new[]
+        {
+            nameof(Person), "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "LibraryFile", "Document",
+            nameof(PersonDoc), nameof(Observation),
+        })
+        {
+            var sql = LogVisibility.ReadableIds(_db, type, scope)!.Where(id => ids.Contains(id)).ToQueryString();
+
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("`IstGeloescht`",
+            LogVisibility.ReadableIds(_db, nameof(Person), scope)!.ToQueryString(), StringComparison.Ordinal);
+        Assert.Null(LogVisibility.ReadableIds(_db, "Taskforce", scope));
+    }
+
+    [Fact]
+    public void ChildrenOfAPerson_TranslateThroughTheRecordGate()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var visible = _db.People.OnlyVisible(_db, scope).Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.Observations.Include(o => o.Person).Where(o => o.Person != null && visible.Contains(o.PersonId)).ToQueryString(),
+            _db.PersonDocs.Join(_db.People.OnlyVisible(_db, scope), d => d.PersonId, p => p.Id, (d, p) => new { d.Id, p.Name }).ToQueryString(),
+            _db.People.IgnoreQueryFilters().Where(p => p.IsDeleted).OnlyVisible(_db, scope).OrderByDescending(p => p.DeletedAt).ToQueryString(),
+        })
+        {
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        }
+    }
 }

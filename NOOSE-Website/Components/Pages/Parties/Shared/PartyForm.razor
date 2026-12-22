@@ -101,14 +101,14 @@
     [Parameter] public bool ShowClassification { get; set; }
     [Parameter] public bool MayHighest { get; set; }
     [Parameter] public bool ShowMembers { get; set; }
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
     /// <summary>Secrecy levels the current user may assign (ClearanceScope.AssignableOptions).</summary>
     [Parameter] public IReadOnlyList<DocumentClassification> SecrecyOptions { get; set; } = Array.Empty<DocumentClassification>();
 
     private async Task MemberAddAsync()
     {
         var exclusion = Input.Members.Select(m => m.PersonId).ToList();
-        var @new = await PartyMemberDialog.ShowAsync(DialogService, IsLeadership, exclusion);
+        var @new = await PartyMemberDialog.ShowAsync(DialogService, Viewer, exclusion);
         if (@new is null)
         {
             return;

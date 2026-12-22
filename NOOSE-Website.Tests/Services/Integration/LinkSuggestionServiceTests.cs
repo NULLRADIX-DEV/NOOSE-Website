@@ -273,7 +273,7 @@ public sealed class LinkSuggestionServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1", "Max Mueller"));
-            db.People.Add(Seed.Person("p2", "Anna Schmidt", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", "Anna Schmidt", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Factions.Add(Seed.Faction("f1", "Ballas"));
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "p1" });
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "p2" });
@@ -293,7 +293,7 @@ public sealed class LinkSuggestionServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1", "Max Mueller"));
-            db.People.Add(Seed.Person("p2", "Anna Schmidt", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", "Anna Schmidt", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Factions.Add(Seed.Faction("f1", "Ballas"));
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "p1" });
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "p2" });

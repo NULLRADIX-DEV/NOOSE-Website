@@ -70,7 +70,7 @@ public class CaseService(
             .Add("typ", c => c.Type ?? "")
             .Add("status", c => c.Status)
             .Add("einstufung", c => c.Classification)
-            .Add("verschluss", c => c.IsClassified)
+            .Add("verschluss", c => c.SecrecyLevel)
             .Add("aktualitaet", level)
             .Add("zuletzt", c => c.ModifiedAt ?? c.CreatedAt);
 
@@ -100,17 +100,15 @@ public class CaseService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<CaseListRaw> Project(IQueryable<Case> cases)
         => cases.Select(c => new CaseListRaw(c.Id, c.CaseNumber, c.Title, c.Type ?? "", c.Status, c.Classification,
-            c.IsClassified,
-            c.IsTRUClassified, c.IsHRBClassified,
-            c.IsArchived, c.AgingDisabled, c.ModifiedAt ?? c.CreatedAt));
+            c.SecrecyLevel, c.IsArchived, c.AgingDisabled, c.ModifiedAt ?? c.CreatedAt));
 
     private static List<CaseListRow> ToRows(List<CaseListRaw> rows, RecencyCutoffs cutoffs)
         => rows.Select(r => new CaseListRow(r.Id, r.CaseNumber, r.Title, r.Type, r.Status, r.Classification,
-            r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb), r.IsArchived, cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference),
+            r.SecrecyLevel, r.IsArchived, cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference),
             r.Reference)).ToList();
 
     public sealed record CaseListRaw(string Id, string CaseNumber, string Title, string Type, CaseStatus Status,
-        Classification Classification, bool IsClassified, bool IsTru, bool IsHrb, bool IsArchived,
+        Classification Classification, DocumentClassification SecrecyLevel, bool IsArchived,
         bool AgingDisabled, DateTime Reference);
 
     public async Task<Case?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -174,31 +172,21 @@ public class CaseService(
     public static IQueryable<CaseBody> BodyProjection(IQueryable<Case> cases) => cases.AsNoTracking()
         .Select(v => new CaseBody(v.Description, v.Summary, v.ClosingNote));
 
-    public async Task<List<Case>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Case>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Cases.IgnoreQueryFilters()
             .Where(v => v.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(v => v.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public Task<List<Case>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
-        => SearchAsync(searchText, new ViewerScope(isLeadership, isLeadership, null, null), max, cancellationToken);
-
     public async Task<List<Case>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var mayClassified = scope.MayClassifiedRead;
-        var isTru = scope.IsTru;
-        var isHrb = scope.IsHrb;
-        // surface a restricted case only when the viewer's secrecy scope covers its level (TRU/HRB audience or leadership)
         // a picker must not offer a record that was filed away
-        var query = db.Cases.OnlyActive().Where(v =>
-            !v.IsClassified
-            || mayClassified
-            || (v.IsTRUClassified && isTru)
-            || (!v.IsTRUClassified && v.IsHRBClassified && isHrb));
+        var query = db.Cases.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -511,10 +499,10 @@ public class CaseService(
         }
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string caseId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string caseId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Case), caseId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Case), caseId, scope, cancellationToken))
         {
             return new();
         }

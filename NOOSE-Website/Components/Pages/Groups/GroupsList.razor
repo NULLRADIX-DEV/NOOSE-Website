@@ -100,9 +100,9 @@
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
+                    @if (context.Item.SecrecyLevel != DocumentClassification.None)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
                     }
@@ -154,7 +154,7 @@
         [nameof(GroupListRow.Kind)] = "kategorie",
         [nameof(GroupListRow.MemberCount)] = "mitglieder",
         [nameof(GroupListRow.Classification)] = "einstufung",
-        [nameof(GroupListRow.IsClassified)] = "verschluss",
+        [nameof(GroupListRow.SecrecyLevel)] = "verschluss",
         [nameof(GroupListRow.Level)] = "aktualitaet",
         [nameof(GroupListRow.Reference)] = "zuletzt",
     };
@@ -168,7 +168,7 @@
         new("Kategorie", r => GroupsKindDisplay.Name(r.Kind)),
         new("Mitglieder", r => r.MemberCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Verschluss", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];

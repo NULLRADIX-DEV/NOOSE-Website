@@ -59,7 +59,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
     [Parameter] public IReadOnlyList<string> ExclusionPersonIds { get; set; } = Array.Empty<string>();
 
     // edit mode (person fixed): signalled by a set name
@@ -98,7 +98,7 @@
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
     {
-        var hit = await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        var hit = await PersonService.SearchAsync(value, Viewer, 20, token);
         return hit.Where(p => !ExclusionPersonIds.Contains(p.Id));
     }
 
@@ -140,11 +140,11 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    public static async Task<PartyMemberInput?> ShowAsync(IDialogService dialog, bool isLeadership, IReadOnlyList<string> exclusionPersonIds)
+    public static async Task<PartyMemberInput?> ShowAsync(IDialogService dialog, ViewerScope viewer, IReadOnlyList<string> exclusionPersonIds)
     {
         var parameters = new DialogParameters<PartyMemberDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.ExclusionPersonIds, exclusionPersonIds },
         };
         var reference = await dialog.ShowAsync<PartyMemberDialog>("Mitglied hinzufügen", parameters);

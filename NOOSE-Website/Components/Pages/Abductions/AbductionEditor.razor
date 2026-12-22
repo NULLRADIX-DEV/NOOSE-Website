@@ -143,7 +143,6 @@ else
 
     // one scope for every text field of the page; dropped once the save went through
     private string DraftScope => IsEdit ? $"entfuehrung:{Id}" : "entfuehrung:neu";
-    private bool _isLeadership;
 
     private string _perpType = nameof(Faction);
     private AffiliationDialog.RecordHit? _perp;
@@ -177,7 +176,6 @@ else
         _releasedTime = null;
 
         _user = (await AuthStateTask).User;
-        _isLeadership = _user.IsLeadership();
         _agents = await Agents.GetSelectableAsync();
 
         if (IsEdit)
@@ -240,15 +238,15 @@ else
     {
         if (_perpType == nameof(Faction))
         {
-            var hits = await FactionService.SearchAsync(value, _isLeadership, 20, token);
+            var hits = await FactionService.SearchAsync(value, ViewerScope.From(_user), 20, token);
             return hits.Select(f => new AffiliationDialog.RecordHit(f.Id, f.Name, f.CaseNumber));
         }
         if (_perpType == nameof(PersonGroup))
         {
-            var hits = await GroupService.SearchAsync(value, _isLeadership, 20, token);
+            var hits = await GroupService.SearchAsync(value, ViewerScope.From(_user), 20, token);
             return hits.Select(g => new AffiliationDialog.RecordHit(g.Id, g.Name, g.CaseNumber));
         }
-        var people = await PersonService.SearchAsync(value, _isLeadership, 20, token);
+        var people = await PersonService.SearchAsync(value, ViewerScope.From(_user), 20, token);
         return people.Select(p => new AffiliationDialog.RecordHit(p.Id, p.Name, p.CaseNumber));
     }
 

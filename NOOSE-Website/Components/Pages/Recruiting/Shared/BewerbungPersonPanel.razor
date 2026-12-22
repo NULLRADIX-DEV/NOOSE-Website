@@ -111,7 +111,7 @@
             _results = new();
             return;
         }
-        _results = await PersonService.SearchAsync(_search, User.IsLeadership());
+        _results = await PersonService.SearchAsync(_search, ViewerScope.From(User));
     }
 
     private async Task LinkAsync(string personId)

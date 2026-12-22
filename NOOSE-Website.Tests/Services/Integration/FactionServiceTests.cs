@@ -164,7 +164,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("dead", result[0].Id);
@@ -185,7 +185,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync("Ballas", isLeadership: false);
+        var result = await svc.SearchAsync("Ballas", TestScopes.Junior);
 
         // classified "Ballas Secret" excluded for non-leadership.
         Assert.Single(result);
@@ -204,7 +204,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync("Ballas", isLeadership: true);
+        var result = await svc.SearchAsync("Ballas", TestScopes.Leader);
 
         Assert.Equal(2, result.Count);
     }
@@ -1191,7 +1191,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("f1", isLeadership: true);
+        var result = await svc.GetHistoryAsync("f1", TestScopes.Leader);
 
         // faction + member audits, but not the unrelated "other" faction entry.
         Assert.Equal(2, result.Count);
@@ -1209,7 +1209,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("f1", isLeadership: false);
+        var result = await svc.GetHistoryAsync("f1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

@@ -50,7 +50,7 @@
 
             @if (_modeFocus)
             {
-                <GraphRecordPicker Label="Fokus-Akte" IsLeadership="_isLeadership" MeId="_meId" MayAllTf="_mayAllTf"
+                <GraphRecordPicker Label="Fokus-Akte" MeId="_meId" MayAllTf="_mayAllTf"
                                  Selected="FocusSelectedAsync" Preset="_focusPreset" />
                 @if (_focusPreset is not null && MarkName is not null)
                 {
@@ -252,9 +252,9 @@
                 <MudText Typo="Typo.subtitle1">Pfadsuche – wie hängen zwei Akten zusammen?</MudText>
             </MudStack>
             <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap">
-                <GraphRecordPicker Label="Von" IsLeadership="_isLeadership" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathA = w)" />
+                <GraphRecordPicker Label="Von" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathA = w)" />
                 <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Class="mud-text-secondary" />
-                <GraphRecordPicker Label="Nach" IsLeadership="_isLeadership" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathB = w)" />
+                <GraphRecordPicker Label="Nach" MeId="_meId" MayAllTf="_mayAllTf" Selected="@(w => _pathB = w)" />
                 <MudButton StartIcon="@Icons.Material.Filled.Route" Variant="Variant.Filled" Color="Color.Primary"
                            OnClick="PathSearchAsync" Disabled="@(_pathA is null || _pathB is null || _pathRunning)">Pfad finden</MudButton>
                 @if (_path?.Found == true)
@@ -319,7 +319,6 @@
     private const string ContainerId = "noose-graph";
 
     private ClaimsPrincipal _user = default!;
-    private bool _isLeadership;
     private string? _meId;
     private bool _mayAllTf;
 
@@ -388,7 +387,6 @@
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _isLeadership = _user.IsLeadership();
         _meId = _user.GetAgentId();
         _mayAllTf = _user.MayAllTaskforcesSee();
         _layouts = await LayoutService.GetForAgentAsync(_meId ?? string.Empty);

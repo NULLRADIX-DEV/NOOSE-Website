@@ -124,7 +124,7 @@
     {
         var factionIds = _affiliations.Where(z => z.Type == nameof(Faction)).Select(z => z.Id).ToList();
         var groupsIds = _affiliations.Where(z => z.Type == nameof(PersonGroup)).Select(z => z.Id).ToList();
-        var choice = await AffiliationDialog.ShowAsync(DialogService, User.IsLeadership(), factionIds, groupsIds);
+        var choice = await AffiliationDialog.ShowAsync(DialogService, ViewerScope.From(User), factionIds, groupsIds);
         if (choice is null)
         {
             return;

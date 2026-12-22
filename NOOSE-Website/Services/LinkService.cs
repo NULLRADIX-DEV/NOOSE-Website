@@ -55,9 +55,6 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
     public static readonly IReadOnlyList<string> InvolvedTypes =
         [nameof(Person), nameof(Faction), nameof(PersonGroup), nameof(Party)];
 
-    public Task<List<LinkDisplay>> GetForRecordAsync(string entityType, string entityId, bool isLeadership, string? meId, LinkKind? kind = null, CancellationToken cancellationToken = default)
-        => GetForRecordAsync(entityType, entityId, new ViewerScope(isLeadership, isLeadership, meId, null), kind, cancellationToken);
-
     public async Task<List<LinkDisplay>> GetForRecordAsync(string entityType, string entityId, ViewerScope scope, LinkKind? kind = null, CancellationToken cancellationToken = default)
     {
         var resolved = await ResolveAsync(entityType, entityId, scope, kind is null ? null : [kind.Value], cancellationToken);
@@ -108,98 +105,88 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
                     OtherId: isBy ? v.TargetId : v.SourceId);
         }).ToList();
 
-        // resolve targets per type, merged into one lookup map
-        var targets = new Dictionary<(string Type, string Id), (string Designation, bool Classified, string? Href)>();
+        // resolve what the viewer may see per type, merged into one lookup map; the rest stays out
+        var targets = new Dictionary<(string Type, string Id), (string Designation, string? Href)>();
 
         var personIds = pairs.Where(p => p.OtherType == nameof(Person)).Select(p => p.OtherId).Distinct().ToList();
         if (personIds.Count > 0)
         {
-            foreach (var x in await db.People.Where(p => personIds.Contains(p.Id))
-                         .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.People.OnlyVisible(db, scope).Where(p => personIds.Contains(p.Id))
+                         .Select(p => new { p.Id, p.Name, p.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Person), x.Id)] = ($"{x.Name} ({x.CaseNumber})", x.IsClassified, $"/personen/{x.Id}");
+                targets[(nameof(Person), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/personen/{x.Id}");
             }
         }
 
         var factionIds = pairs.Where(p => p.OtherType == nameof(Faction)).Select(p => p.OtherId).Distinct().ToList();
         if (factionIds.Count > 0)
         {
-            foreach (var x in await db.Factions.Where(f => factionIds.Contains(f.Id))
-                         .Select(f => new { f.Id, f.Name, f.CaseNumber, f.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Factions.OnlyVisible(db, scope).Where(f => factionIds.Contains(f.Id))
+                         .Select(f => new { f.Id, f.Name, f.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Faction), x.Id)] = ($"{x.Name} ({x.CaseNumber})", x.IsClassified, $"/fraktionen/{x.Id}");
+                targets[(nameof(Faction), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/fraktionen/{x.Id}");
             }
         }
 
         var groupsIds = pairs.Where(p => p.OtherType == nameof(PersonGroup)).Select(p => p.OtherId).Distinct().ToList();
         if (groupsIds.Count > 0)
         {
-            foreach (var x in await db.PersonGroups.Where(g => groupsIds.Contains(g.Id))
-                         .Select(g => new { g.Id, g.Name, g.CaseNumber, g.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.PersonGroups.OnlyVisible(db, scope).Where(g => groupsIds.Contains(g.Id))
+                         .Select(g => new { g.Id, g.Name, g.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(PersonGroup), x.Id)] = ($"{x.Name} ({x.CaseNumber})", x.IsClassified, $"/personengruppen/{x.Id}");
+                targets[(nameof(PersonGroup), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/personengruppen/{x.Id}");
             }
         }
 
         var partyIds = pairs.Where(p => p.OtherType == nameof(Party)).Select(p => p.OtherId).Distinct().ToList();
         if (partyIds.Count > 0)
         {
-            foreach (var x in await db.Parties.Where(p => partyIds.Contains(p.Id))
-                         .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Parties.OnlyVisible(db, scope).Where(p => partyIds.Contains(p.Id))
+                         .Select(p => new { p.Id, p.Name, p.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Party), x.Id)] = ($"{x.Name} ({x.CaseNumber})", x.IsClassified, $"/parteien/{x.Id}");
+                targets[(nameof(Party), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/parteien/{x.Id}");
             }
         }
 
         var drugRouteIds = pairs.Where(p => p.OtherType == nameof(DrugRoute)).Select(p => p.OtherId).Distinct().ToList();
         if (drugRouteIds.Count > 0)
         {
-            foreach (var x in await db.DrugRoutes.Where(r => drugRouteIds.Contains(r.Id))
-                         .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.DrugRoutes.OnlyVisible(db, scope).Where(r => drugRouteIds.Contains(r.Id))
+                         .Select(r => new { r.Id, r.Designation, r.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(DrugRoute), x.Id)] = ($"{x.Designation} ({x.CaseNumber})", x.IsClassified, $"/drogenrouten/{x.Id}");
+                targets[(nameof(DrugRoute), x.Id)] = ($"{x.Designation} ({x.CaseNumber})", $"/drogenrouten/{x.Id}");
             }
         }
 
         var operationIds = pairs.Where(p => p.OtherType == nameof(Operation)).Select(p => p.OtherId).Distinct().ToList();
         if (operationIds.Count > 0)
         {
-            foreach (var x in await db.Operations.Where(o => operationIds.Contains(o.Id))
-                         .Select(o => new { o.Id, o.Title, o.CaseNumber, o.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Operations.OnlyVisible(db, scope).Where(o => operationIds.Contains(o.Id))
+                         .Select(o => new { o.Id, o.Title, o.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Operation), x.Id)] = ($"{x.Title} ({x.CaseNumber})", x.IsClassified, $"/operationen/{x.Id}");
+                targets[(nameof(Operation), x.Id)] = ($"{x.Title} ({x.CaseNumber})", $"/operationen/{x.Id}");
             }
         }
 
-        // resolve only taskforces visible to the viewer; others stay hidden
+        // taskforces: membership, and a classified one for leadership only
         var taskforceIds = pairs.Where(p => p.OtherType == nameof(Taskforce)).Select(p => p.OtherId).Distinct().ToList();
         if (taskforceIds.Count > 0)
         {
             var visibleTf = await TaskforceVisibility.VisibleIdsAsync(db, taskforceIds, isLeadership, meId, cancellationToken);
-            foreach (var x in await db.Taskforces.Where(t => visibleTf.Contains(t.Id))
-                         .Select(t => new { t.Id, t.Name, t.CaseNumber, t.IsClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Taskforces.Where(t => visibleTf.Contains(t.Id) && (isLeadership || !t.IsClassified))
+                         .Select(t => new { t.Id, t.Name, t.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Taskforce), x.Id)] = ($"{x.Name} ({x.CaseNumber})", x.IsClassified, $"/taskforces/{x.Id}");
+                targets[(nameof(Taskforce), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/taskforces/{x.Id}");
             }
         }
 
-        // cases honour the viewer's full secrecy scope (TRU/HRB audience), not just leadership
         var caseIds = pairs.Where(p => p.OtherType == nameof(Case)).Select(p => p.OtherId).Distinct().ToList();
         if (caseIds.Count > 0)
         {
-            foreach (var x in await db.Cases.Where(v => caseIds.Contains(v.Id))
-                         .Select(v => new { v.Id, v.Title, v.CaseNumber, v.IsClassified, v.IsTRUClassified, v.IsHRBClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Cases.OnlyVisible(db, scope).Where(v => caseIds.Contains(v.Id))
+                         .Select(v => new { v.Id, v.Title, v.CaseNumber }).ToListAsync(cancellationToken))
             {
-                var level = !x.IsClassified ? DocumentClassification.None
-                    : x.IsTRUClassified ? DocumentClassification.Tru
-                    : x.IsHRBClassified ? DocumentClassification.Hrb
-                    : DocumentClassification.Leadership;
-                if (!scope.CanSee(level))
-                {
-                    continue;
-                }
-                // vetted by CanSee
-                targets[(nameof(Case), x.Id)] = ($"{x.Title} ({x.CaseNumber})", false, $"/vorgaenge/{x.Id}");
+                targets[(nameof(Case), x.Id)] = ($"{x.Title} ({x.CaseNumber})", $"/vorgaenge/{x.Id}");
             }
         }
 
@@ -211,7 +198,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Jobs.Where(a => visibleJobs.Contains(a.Id))
                          .Select(a => new { a.Id, a.Title, a.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Job), x.Id)] = ($"{x.Title} ({x.CaseNumber})", false, $"/aufgaben/{x.Id}");
+                targets[(nameof(Job), x.Id)] = ($"{x.Title} ({x.CaseNumber})", $"/aufgaben/{x.Id}");
             }
         }
 
@@ -222,7 +209,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Users.Where(u => agentIds.Contains(u.Id))
                          .Select(u => new { u.Id, u.Codename }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Agent), x.Id)] = (string.IsNullOrWhiteSpace(x.Codename) ? "(unbenannter Agent)" : x.Codename, false, null);
+                targets[(nameof(Agent), x.Id)] = (string.IsNullOrWhiteSpace(x.Codename) ? "(unbenannter Agent)" : x.Codename, null);
             }
         }
 
@@ -231,11 +218,11 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         if (docIds.Count > 0)
         {
             foreach (var x in await db.PersonDocs.Where(d => docIds.Contains(d.Id))
-                         .Join(db.People, d => d.PersonId, p => p.Id,
-                               (d, p) => new { d.Id, d.Timestamp, PersonId = p.Id, PersonName = p.Name, p.IsClassified })
+                         .Join(db.People.OnlyVisible(db, scope), d => d.PersonId, p => p.Id,
+                               (d, p) => new { d.Id, d.Timestamp, PersonId = p.Id, PersonName = p.Name })
                          .ToListAsync(cancellationToken))
             {
-                targets[(nameof(PersonDoc), x.Id)] = ($"Dok – {x.PersonName} ({x.Timestamp.ToLocalTime():dd.MM.yyyy})", x.IsClassified, $"/personen/{x.PersonId}?tab=doks");
+                targets[(nameof(PersonDoc), x.Id)] = ($"Dok – {x.PersonName} ({x.Timestamp.ToLocalTime():dd.MM.yyyy})", $"/personen/{x.PersonId}?tab=doks");
             }
         }
 
@@ -244,11 +231,11 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         if (observationIds.Count > 0)
         {
             foreach (var x in await db.Observations.Where(o => observationIds.Contains(o.Id))
-                         .Join(db.People, o => o.PersonId, p => p.Id,
-                               (o, p) => new { o.Id, o.Start, PersonId = p.Id, PersonName = p.Name, p.IsClassified })
+                         .Join(db.People.OnlyVisible(db, scope), o => o.PersonId, p => p.Id,
+                               (o, p) => new { o.Id, o.Start, PersonId = p.Id, PersonName = p.Name })
                          .ToListAsync(cancellationToken))
             {
-                targets[(nameof(Observation), x.Id)] = ($"Observation – {x.PersonName} ({x.Start.ToLocalTime():dd.MM.yyyy})", x.IsClassified, $"/personen/{x.PersonId}?tab=ueberwachung");
+                targets[(nameof(Observation), x.Id)] = ($"Observation – {x.PersonName} ({x.Start.ToLocalTime():dd.MM.yyyy})", $"/personen/{x.PersonId}?tab=ueberwachung");
             }
         }
 
@@ -259,13 +246,12 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Hinweise.Where(h => tipIds.Contains(h.Id))
                          .Select(h => new { h.Id, h.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Hinweis), x.Id)] = ($"Bürgerhinweis {x.CaseNumber}", false, $"/hinweise/{x.Id}");
+                targets[(nameof(Hinweis), x.Id)] = ($"Bürgerhinweis {x.CaseNumber}", $"/hinweise/{x.Id}");
             }
         }
 
         // citizen tickets: the case number only — the subject is written by the citizen and can name them. Resolved
-        // for the desk and for an agent attached to the row, exactly TicketVisibility. Vetted here, so it is flagged
-        // unclassified like the case arm above, or the leadership filter below would re-hide it from a participant.
+        // for the desk and for an agent attached to the row, exactly TicketVisibility.
         var ticketIds = pairs.Where(p => p.OtherType == nameof(Ticket)).Select(p => p.OtherId).Distinct().ToList();
         var readableTickets = ticketIds.Count > 0
             ? await TicketVisibility.ReadableIdsAsync(db, ticketIds, scope, cancellationToken)
@@ -275,18 +261,18 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Tickets.Where(t => readableTickets.Contains(t.Id))
                          .Select(t => new { t.Id, t.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Ticket), x.Id)] = ($"Bürger-Ticket {x.CaseNumber}", false, $"/tickets/{x.Id}");
+                targets[(nameof(Ticket), x.Id)] = ($"Bürger-Ticket {x.CaseNumber}", $"/tickets/{x.Id}");
             }
         }
 
-        // library documents: classified if any VS flag is set, leadership-gated below
+        // library documents: clearance, owning taskforce and per-agent revocation
         var documentIds = pairs.Where(p => p.OtherType == nameof(Document)).Select(p => p.OtherId).Distinct().ToList();
         if (documentIds.Count > 0)
         {
-            foreach (var x in await db.Documents.Where(d => documentIds.Contains(d.Id))
-                         .Select(d => new { d.Id, d.Title, Classified = d.IsClassified || d.IsTRUClassified || d.IsHRBClassified }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Documents.OnlyVisible(db, scope).Where(d => documentIds.Contains(d.Id))
+                         .Select(d => new { d.Id, d.Title }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Document), x.Id)] = (string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title, x.Classified, $"/dokumente/{x.Id}");
+                targets[(nameof(Document), x.Id)] = (string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title, $"/dokumente/{x.Id}");
             }
         }
 
@@ -297,7 +283,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Laws.Where(g => lawIds.Contains(g.Id))
                          .Select(g => new { g.Id, g.Paragraph, g.Title, g.LawBook }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Law), x.Id)] = ($"{x.Paragraph} {x.Title} ({x.LawBook})", false, $"/gesetze/{x.Id}");
+                targets[(nameof(Law), x.Id)] = ($"{x.Paragraph} {x.Title} ({x.LawBook})", $"/gesetze/{x.Id}");
             }
         }
 
@@ -308,7 +294,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Bewerbungen.Where(b => bewerbungIds.Contains(b.Id))
                          .Select(b => new { b.Id, b.Name, b.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Bewerbung), x.Id)] = ($"{x.Name} ({x.CaseNumber})", false, $"/bewerbungen/{x.Id}");
+                targets[(nameof(Bewerbung), x.Id)] = ($"{x.Name} ({x.CaseNumber})", $"/bewerbungen/{x.Id}");
             }
         }
 
@@ -319,7 +305,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Meetings.Where(m => meetingIds.Contains(m.Id))
                          .Select(m => new { m.Id, m.Title, m.CaseNumber }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Meeting), x.Id)] = ($"{x.Title} ({x.CaseNumber})", false, $"/besprechungen/{x.Id}");
+                targets[(nameof(Meeting), x.Id)] = ($"{x.Title} ({x.CaseNumber})", $"/besprechungen/{x.Id}");
             }
         }
 
@@ -336,18 +322,18 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
                 if (scope.MayAgenda || now >= MeetingVisibility.PublicFrom(x.Start, x.End))
                 {
                     targets[(nameof(MeetingAgendaItem), x.Id)] =
-                        ($"{x.MeetingTitle} – {x.Title}", false, $"/besprechungen/{x.MeetingId}?tab=agenda#top-{x.Id}");
+                        ($"{x.MeetingTitle} – {x.Title}", $"/besprechungen/{x.MeetingId}?tab=agenda#top-{x.Id}");
                 }
             }
         }
 
-        // vetted by PresentationVisibility, never flagged classified
+        // vetted by PresentationVisibility
         var presentationIds = pairs.Where(p => p.OtherType == nameof(Presentation)).Select(p => p.OtherId).Distinct().ToList();
         if (presentationIds.Count > 0)
         {
             foreach (var (id, title) in await PresentationVisibility.VisibleTitlesAsync(db, presentationIds, scope, cancellationToken))
             {
-                targets[(nameof(Presentation), id)] = (title, false, $"/praesentationen/{id}");
+                targets[(nameof(Presentation), id)] = (title, $"/praesentationen/{id}");
             }
         }
 
@@ -359,7 +345,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
                 .Select(p => p.Id).ToListAsync(cancellationToken);
             foreach (var (id, label) in await RegulationVisibility.LabelsAsync(db, visible, cancellationToken))
             {
-                targets[(nameof(RegulationParagraph), id)] = (label, false, $"/dienstverordnung/absatz/{id}");
+                targets[(nameof(RegulationParagraph), id)] = (label, $"/dienstverordnung/absatz/{id}");
             }
         }
 
@@ -370,7 +356,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             foreach (var x in await db.Warrants.OnlyVisible(db, scope).Where(w => warrantIds.Contains(w.Id) && w.InvestigationId == null)
                          .Select(w => new { w.Id, w.CaseNumber, w.Type }).ToListAsync(cancellationToken))
             {
-                targets[(nameof(Warrant), x.Id)] = ($"{WarrantTypeDisplay.Name(x.Type)} {x.CaseNumber}", false, $"/anordnungen/{x.Id}");
+                targets[(nameof(Warrant), x.Id)] = ($"{WarrantTypeDisplay.Name(x.Type)} {x.CaseNumber}", $"/anordnungen/{x.Id}");
             }
         }
 
@@ -402,16 +388,11 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
             if (targets.TryGetValue((p.OtherType, p.OtherId), out var info))
             {
-                // classified visible to leadership only
-                if (info.Classified && !isLeadership)
-                {
-                    continue;
-                }
                 result.Add((p.V.Kind, new LinkDisplay(p.V.Id, p.OtherType, p.OtherId, p.V.Label, info.Designation, p.V.Automatic, info.Href)));
             }
             else if (KnownTypes.Contains(p.OtherType))
             {
-                // known type but unresolved (trashed/unknown) -> hide
+                // known type but unresolved (hidden/trashed/unknown) -> hide
             }
             else
             {
@@ -446,12 +427,8 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await Permission.RequireMaySeeClassifiedAsync(db, actor, sourceType, sourceId, cancellationToken);
 
-        // don't let forged calls link to a classified/restricted target the actor can't see
-        if (targetType is nameof(Person) or nameof(Faction) or nameof(PersonGroup) or nameof(Party) or nameof(DrugRoute)
-                or nameof(Operation) or nameof(Taskforce) or nameof(Job) or nameof(Case) or nameof(Document) or nameof(Bewerbung)
-                or nameof(Meeting) or nameof(MeetingAgendaItem) or nameof(Hinweis) or nameof(Ticket)
-                or nameof(Presentation) or nameof(Warrant) or nameof(RegulationParagraph)
-            && !await Visibility.IsRecordVisibleAsync(db, targetType, targetId, ViewerScope.From(actor), cancellationToken))
+        // a forged call must not name a target the actor cannot pick; hidden, missing and unknown read alike
+        if (!await MayPickAsync(db, targetType, targetId, actor, cancellationToken))
         {
             throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (Verschlusssache oder nicht vorhanden).");
         }
@@ -480,6 +457,15 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         // links touching a faction affect its threat score -> recompute
         await ThreatNewCalculateAsync(sourceType, sourceId, targetType, targetId, cancellationToken);
     }
+
+    /// <summary>True if the link picker would offer this target to the actor.</summary>
+    /// <remarks>An agent is offered from the roster, not from the personnel file, which most agents may not open.</remarks>
+    private static async Task<bool> MayPickAsync(AppDbContext db, string targetType, string targetId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+        => targetType == nameof(Agent)
+            ? await db.Users.OnlySelectable().AnyAsync(u => u.Id == targetId, cancellationToken)
+            : KnownTypes.Contains(targetType, StringComparer.Ordinal)
+                && await Visibility.IsRecordVisibleAsync(db, targetType, targetId, ViewerScope.From(actor), cancellationToken);
 
     public async Task<BatchOutcome> CreateManyAsync(string anchorType, string anchorId,
         IReadOnlyCollection<(string Type, string Id)> targets, string? label, ClaimsPrincipal actor,

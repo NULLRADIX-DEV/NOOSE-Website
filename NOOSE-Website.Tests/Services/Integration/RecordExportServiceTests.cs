@@ -13,7 +13,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class RecordExportServiceTests
 {
     private static readonly ClaimsPrincipal Leader =
-        ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SectionChief).WithCodename("Hawk");
+        ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.AssistantDirector).WithCodename("Hawk");
 
     private static readonly ClaimsPrincipal Supervision =
         ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.SpecialAgent).AsTeamLead().WithCodename("Owl");
@@ -161,7 +161,7 @@ public sealed class RecordExportServiceTests
     public async Task Dossier_MarksAClassifiedRecord()
     {
         using var ctx = new SqliteTestContext();
-        var id = SeedPerson(ctx, p => p.IsClassified = true);
+        var id = SeedPerson(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
         var (service, _) = Create(ctx);
 
         var file = await service.DossierAsync(nameof(Person), id, Leader);

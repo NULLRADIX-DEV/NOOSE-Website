@@ -11,7 +11,7 @@ public sealed record OperationListQuery(ListRequest Request, ArchiveFilter Archi
 /// <summary>One operation list row.</summary>
 public sealed record OperationListRow(string Id, string CaseNumber, string Title,
     IReadOnlyList<OperationListAgent> Agents, string Type, OperationStatus Status, DateTime? Start,
-    Classification Classification, bool IsClassified, DocumentClassification SecrecyLevel, bool IsArchived,
+    Classification Classification, DocumentClassification SecrecyLevel, bool IsArchived,
     RecencyLevel Level, DateTime Reference)
 {
     /// <summary>Codenames, leads marked as EL.</summary>

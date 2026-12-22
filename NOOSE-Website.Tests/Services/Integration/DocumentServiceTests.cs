@@ -773,7 +773,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: true, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("p1", result[0].EntityId);
@@ -792,7 +792,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: true, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Leader);
 
         Assert.Empty(result);
     }
@@ -818,7 +818,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: false, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

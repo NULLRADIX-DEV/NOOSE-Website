@@ -125,7 +125,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     private MudForm _form = default!;
     private readonly PersonDocInput _input = new();
@@ -169,10 +169,10 @@
     {
         if (IsFaction)
         {
-            var hit = await FactionService.SearchAsync(value, IsLeadership, 20, token);
+            var hit = await FactionService.SearchAsync(value, Viewer, 20, token);
             return hit.Select(f => new AffiliationDialog.RecordHit(f.Id, f.Name, f.CaseNumber));
         }
-        var groups = await GroupService.SearchAsync(value, IsLeadership, 20, token);
+        var groups = await GroupService.SearchAsync(value, Viewer, 20, token);
         return groups.Select(g => new AffiliationDialog.RecordHit(g.Id, g.Name, g.CaseNumber));
     }
 
@@ -190,7 +190,7 @@
             : null;
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
-        => await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        => await PersonService.SearchAsync(value, Viewer, 20, token);
 
     private async Task Save()
     {
@@ -228,9 +228,9 @@
 
     /// <summary>Shows the dialog and returns the input (incl. person assignment), or null on cancel.</summary>
     /// <remarks>The caller drops <see cref="DraftScope"/> once the dok is stored, not before.</remarks>
-    public static async Task<DocCreateResult?> ShowAsync(IDialogService dialog, bool isLeadership)
+    public static async Task<DocCreateResult?> ShowAsync(IDialogService dialog, ViewerScope viewer)
     {
-        var parameters = new DialogParameters<DocCreateDialog> { { x => x.IsLeadership, isLeadership } };
+        var parameters = new DialogParameters<DocCreateDialog> { { x => x.Viewer, viewer } };
         var reference = await dialog.ShowAsync<DocCreateDialog>("Neues Dok", parameters);
         var result = await reference.Result;
         return result is { Canceled: false, Data: DocCreateResult e } ? e : null;

@@ -59,11 +59,11 @@ public sealed class CaseListPageTests
     private static Case[] Mixed() =>
     [
         C("c1", "Alpha", "FIB-V-1", c => { c.Type = "Mord"; c.Status = CaseStatus.Open; c.Classification = Classification.SuspicionCase; c.CreatedAt = Now.AddDays(-100); }),
-        C("c2", "Bravo", "FIB-V-3", c => { c.Type = "Raub"; c.Status = CaseStatus.InProcessing; c.Classification = Classification.ReviewCase; c.IsClassified = true; c.CreatedAt = Now.AddDays(-40); }),
+        C("c2", "Bravo", "FIB-V-3", c => { c.Type = "Raub"; c.Status = CaseStatus.InProcessing; c.Classification = Classification.ReviewCase; c.SecrecyLevel = DocumentClassification.Leadership; c.CreatedAt = Now.AddDays(-40); }),
         C("c3", "Charlie", "FIB-V-2", c => { c.Status = CaseStatus.Completed; c.Classification = Classification.SecuredStateThreatening; }),
-        C("c4", "Delta", "FIB-V-5", c => { c.IsClassified = true; c.IsTRUClassified = true; c.ModifiedAt = Now.AddDays(-3); }),
+        C("c4", "Delta", "FIB-V-5", c => { c.SecrecyLevel = DocumentClassification.Tru; c.ModifiedAt = Now.AddDays(-3); }),
         C("c5", "Echo", "FIB-V-4", c => { c.AgingDisabled = true; c.CreatedAt = Now.AddDays(-200); c.Type = "Betrug"; }),
-        C("c6", "Foxtrot", "FIB-V-6", c => { c.IsClassified = true; c.IsHRBClassified = true; }),
+        C("c6", "Foxtrot", "FIB-V-6", c => { c.SecrecyLevel = DocumentClassification.Hrb; }),
     ];
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class CaseListPageTests
         Assert.Equal(6, leader.Total);
         Assert.Equal(3, junior.Total);
         Assert.Equal(["c1", "c3", "c5"], junior.Items.Select(r => r.Id).Order());
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(4, hrb.Total);
         Assert.Contains(hrb.Items, r => r.Id == "c6");
         Assert.DoesNotContain(hrb.Items, r => r.Id == "c4");
@@ -250,7 +250,7 @@ public sealed class CaseListPageTests
         "typ" => r.Type,
         "status" => (int)r.Status,
         "einstufung" => (int)r.Classification,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Level,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

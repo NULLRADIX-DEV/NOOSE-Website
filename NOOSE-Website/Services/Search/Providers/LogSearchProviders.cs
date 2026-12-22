@@ -10,9 +10,8 @@ namespace NOOSE_Website.Services.Search.Providers;
 
 /// <summary>Change log. Leadership and the read-only supervision.</summary>
 /// <remarks>
-/// Invariant this relies on: <c>MayClassifiedRead</c> implies the viewer may see every record. That holds today
-/// because <c>MayAllTaskforcesSee</c> and <c>MayClassifiedRead</c> are the same rule. If the two ever diverge,
-/// this provider has to route its rows through <see cref="SearchParentResolver"/> instead.
+/// This audience sees every taskforce, but not every clearance level: rows of a record the viewer may not open are
+/// left out by <see cref="LogVisibility"/>, exactly as on the log page.
 /// </remarks>
 public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
@@ -30,7 +29,7 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AuditLogs.WithoutSapLists(query.Scope.Clearance)
+        var rows = await db.AuditLogs.OnlyReadable(db, query.Scope)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s))
                 || l.EntityType.Contains(s)
                 || (l.ChangesJson != null && l.ChangesJson.Contains(s)))
@@ -50,7 +49,7 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
     }
 }
 
-/// <summary>Access log. Same gate and the same invariant as the change log.</summary>
+/// <summary>Access log. Same gate and the same row filter as the change log.</summary>
 public sealed class AccessLogSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(AccessLog);
@@ -67,7 +66,7 @@ public sealed class AccessLogSearchProvider(IDbContextFactory<AppDbContext> dbFa
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AccessLogs
+        var rows = await db.AccessLogs.OnlyReadable(db, query.Scope)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s)) || l.EntityType.Contains(s))
             .OrderByDescending(l => l.Timestamp)
             .Take(query.PerCategory)

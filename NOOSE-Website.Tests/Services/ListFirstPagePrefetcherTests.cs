@@ -60,7 +60,7 @@ public sealed class ListFirstPagePrefetcherTests
         db.Cases.AddRange(
             Seed.Case("shared", "Geteilt", c => c.CaseNumber = "FIB-V-1"),
             Seed.Case("open", "Offen", c => c.CaseNumber = "FIB-V-2"),
-            Seed.Case("vs", "Verschluss", c => { c.CaseNumber = "FIB-V-3"; c.IsClassified = true; }));
+            Seed.Case("vs", "Verschluss", c => { c.CaseNumber = "FIB-V-3"; c.SecrecyLevel = DocumentClassification.Leadership; }));
         db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Case), EntityId = "shared", Agency = PartnerAgency.Parlament });
         await db.SaveChangesAsync();
     }

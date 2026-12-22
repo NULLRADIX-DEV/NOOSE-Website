@@ -45,7 +45,7 @@ public sealed class SearchServiceFuzzyTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Mayr", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Mayr", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SearchPhoneticKeys.Add(new SearchPhoneticKey
             {
                 EntityType = nameof(Person), EntityId = "p1", SourceId = "p1", Key = ColognePhonetic.Encode("Mayr"),

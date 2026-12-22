@@ -13,9 +13,6 @@ public interface ILinkService
     /// <summary>Links of a record for several kinds, loaded once; every kind has an entry.</summary>
     Task<IReadOnlyDictionary<LinkKind, List<LinkDisplay>>> GetForRecordByKindAsync(string entityType, string entityId, ViewerScope scope, IReadOnlyCollection<LinkKind> kinds, CancellationToken cancellationToken = default);
 
-    /// <summary>Internal-agent overload (print pages and non-partner panels); not partner-aware.</summary>
-    Task<List<LinkDisplay>> GetForRecordAsync(string entityType, string entityId, bool isLeadership, string? meId, LinkKind? kind = null, CancellationToken cancellationToken = default);
-
     Task CreateAsync(string sourceType, string sourceId, string targetType, string targetId, string? label, ClaimsPrincipal actor, LinkKind kind = LinkKind.Default, CancellationToken cancellationToken = default, IReadOnlyCollection<string>? allowedTargetTypes = null);
 
     /// <summary>Links many records to one anchor in a single save; the anchor is the source of every new link.</summary>

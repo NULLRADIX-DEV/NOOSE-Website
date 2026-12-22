@@ -102,19 +102,17 @@ else
     private string _search = string.Empty;
     private List<PersonDocDisplay> _docs = new();
     private ClaimsPrincipal _user = default!;
-    private bool _isLeadership;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _isLeadership = _user.IsLeadership();
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
         _load = true;
-        _docs = await DocService.GetAllAsync(_isLeadership);
+        _docs = await DocService.GetAllAsync(ViewerScope.From(_user));
         _load = false;
     }
 
@@ -148,7 +146,7 @@ else
 
     private async Task NewAsync()
     {
-        var result = await DocCreateDialog.ShowAsync(DialogService, _isLeadership);
+        var result = await DocCreateDialog.ShowAsync(DialogService, ViewerScope.From(_user));
         if (result is null)
         {
             return;
@@ -156,7 +154,7 @@ else
 
         // warn on same-name duplicates when creating a new record
         if (result.PersonId is null
-            && !await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, result.NewName, _isLeadership))
+            && !await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, result.NewName, ViewerScope.From(_user)))
         {
             return;
         }

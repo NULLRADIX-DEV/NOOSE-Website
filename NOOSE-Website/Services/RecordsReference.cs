@@ -27,14 +27,18 @@ public static class RecordsReference
 {
     /// <summary>One resolved reference; Level is the clearance of a classified record type, else Open.</summary>
     public readonly record struct Resolution(string Display, bool Classified, string? Href,
-        DocumentClassification Level = DocumentClassification.None);
+        DocumentClassification Level = DocumentClassification.None)
+    {
+        /// <summary>Flagged without a level: this resolver cannot tell who may read it.</summary>
+        public bool IsCovert => Classified && Level == DocumentClassification.None;
+    }
 
     /// <summary>Batch-resolves all (type, id) refs; respects taskforce visibility.</summary>
-    /// <param name="clearance">When given, classified records the viewer may not read stay unresolved,
+    /// <param name="viewer">When given, classified records the viewer may not read stay unresolved,
     /// and so do the sources and pictures hanging on them.</param>
     public static async Task<Dictionary<(string Type, string Id), Resolution>> ResolveAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs, CancellationToken ct = default,
-        bool mayAllTaskforces = true, string? meId = null, ClearanceScope? clearance = null)
+        bool mayAllTaskforces = true, string? meId = null, DocumentViewerScope? viewer = null)
     {
         var map = new Dictionary<(string, string), Resolution>();
         if (refs.Count == 0)
@@ -42,7 +46,7 @@ public static class RecordsReference
             return map;
         }
 
-        await ResolveRecordsAsync(db, refs, map, mayAllTaskforces, meId, clearance, ct);
+        await ResolveRecordsAsync(db, refs, map, mayAllTaskforces, meId, viewer, ct);
 
         var sourceIds = refs.Where(r => r.Type == nameof(Source)).Select(r => r.Id).Distinct().ToList();
         if (sourceIds.Count > 0)
@@ -51,11 +55,11 @@ public static class RecordsReference
                 .Select(q => new { q.Id, q.Title, q.Type, q.Url, q.EntityType, q.EntityId })
                 .ToListAsync(ct);
             var parentsRefs = sources.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
-            await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, clearance, ct);
+            await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, viewer, ct);
             foreach (var q in sources)
             {
                 // hidden parent hides it
-                if (!map.TryGetValue((q.EntityType, q.EntityId), out var parents) && clearance is not null)
+                if (!map.TryGetValue((q.EntityType, q.EntityId), out var parents) && viewer is not null)
                 {
                     continue;
                 }
@@ -79,11 +83,11 @@ public static class RecordsReference
                 .Select(b => new { b.Id, b.EntityType, b.EntityId })
                 .ToListAsync(ct);
             var carrierRefs = images.Select(b => (b.EntityType, b.EntityId)).Distinct().ToList();
-            await ResolveRecordsAsync(db, carrierRefs, map, mayAllTaskforces, meId, clearance, ct);
+            await ResolveRecordsAsync(db, carrierRefs, map, mayAllTaskforces, meId, viewer, ct);
             foreach (var b in images)
             {
                 // hidden carrier hides it
-                if (!map.TryGetValue((b.EntityType, b.EntityId), out var carrier) && clearance is not null)
+                if (!map.TryGetValue((b.EntityType, b.EntityId), out var carrier) && viewer is not null)
                 {
                     continue;
                 }
@@ -97,11 +101,11 @@ public static class RecordsReference
 
     private static async Task ResolveRecordsAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs,
-        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, ClearanceScope? clearance,
+        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, DocumentViewerScope? viewer,
         CancellationToken ct)
     {
         IQueryable<T> Gate<T>(IQueryable<T> query) where T : class, IClassifiableRecord
-            => clearance is { } c ? query.OnlyVisible(db, c) : query;
+            => viewer is { } v ? query.OnlyVisible(db, v.Clearance) : query;
 
         List<string> OpenIds(string type) => refs
             .Where(r => r.Type == type && !map.ContainsKey((type, r.Id)))
@@ -241,10 +245,10 @@ public static class RecordsReference
         if (documentIds.Count > 0)
         {
             var documents = db.Documents.Where(d => documentIds.Contains(d.Id));
-            if (clearance is { } viewer)
+            if (viewer is { } reader)
             {
                 // all three layers
-                documents = documents.OnlyVisible(db, viewer);
+                documents = documents.OnlyVisible(db, reader);
             }
             foreach (var x in await documents
                 .Select(d => new { d.Id, d.Title, d.SecrecyLevel }).ToListAsync(ct))
@@ -284,9 +288,9 @@ public static class RecordsReference
 
         // citizen tickets: case number only, never the subject, which the citizen wrote and which can name them.
         // Flagged classified on purpose: this resolver carries no participant list, only meId, so it cannot tell an
-        // attached agent from an uninvolved one. A classified reference renders as "verdeckte Akte" for EVERY viewer
-        // (CounterpartDisplay takes no rank) — the same treatment a classified person file gets, so a cross-reference
-        // never names a ticket. The case number is shown by the link panel alone, which asks TicketVisibility per row.
+        // attached agent from an uninvolved one. Flagged without a level it renders as "verdeckte Akte" for EVERY viewer
+        // (CounterpartDisplay takes no rank), so a cross-reference never names a ticket. The case number is shown by
+        // the link panel alone, which asks TicketVisibility per row.
         var ticketIds = OpenIds(nameof(Ticket));
         if (ticketIds.Count > 0)
         {

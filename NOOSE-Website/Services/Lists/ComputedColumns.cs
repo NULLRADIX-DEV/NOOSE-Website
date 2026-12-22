@@ -11,13 +11,6 @@ public readonly record struct RecencyCutoffs(bool TypeExempt, DateTime WarnBefor
     public static RecencyCutoffs From(RecencySettings settings, bool typeExempt, DateTime now)
         => new(typeExempt || settings.AgingDisabled, now.AddDays(-settings.WarningDays), now.AddDays(-settings.StaleDays));
 
-    /// <summary>Secrecy level of a record from its three flags.</summary>
-    public static DocumentClassification SecrecyOf(bool classified, bool tru, bool hrb)
-        => !classified ? DocumentClassification.None
-            : tru ? DocumentClassification.Tru
-            : hrb ? DocumentClassification.Hrb
-            : DocumentClassification.Leadership;
-
     /// <summary>In-memory twin of the SQL recency level.</summary>
     public RecencyLevel LevelOf(bool recordExempt, bool isArchived, DateTime reference)
         => TypeExempt || RecencyAssessment.NeverAges(recordExempt, isArchived) ? RecencyLevel.Fresh

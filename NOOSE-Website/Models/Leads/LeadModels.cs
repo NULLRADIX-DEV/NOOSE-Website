@@ -9,7 +9,6 @@ public sealed record Lead(
     string Title,
     string Detail,
     int Score,
-    bool Classified,
     string PrimaryType,
     string PrimaryId,
     string PrimaryName,

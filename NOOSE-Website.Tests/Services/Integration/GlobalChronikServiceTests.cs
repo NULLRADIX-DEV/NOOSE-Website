@@ -64,7 +64,7 @@ public sealed class GlobalChronikServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             Audit(db, nameof(Person), "s1", AuditAction.Created);
             db.SaveChanges();
         }
@@ -248,7 +248,7 @@ public sealed class GlobalChronikServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { Id = "k1", EntityType = nameof(Person), EntityId = "s1", Text = "streng vertraulich" });
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
             db.SaveChanges();
@@ -267,8 +267,7 @@ public sealed class GlobalChronikServiceTests
         {
             db.People.Add(Seed.Person(id: "t1", name: "TRU-Fall", configure: p =>
             {
-                p.IsClassified = true;
-                p.IsTRUClassified = true;
+                p.SecrecyLevel = DocumentClassification.Tru;
             }));
             db.Comments.Add(new Comment { Id = "k1", EntityType = nameof(Person), EntityId = "t1", Text = "nur TRU" });
             Audit(db, nameof(Comment), "k1", AuditAction.Created);
@@ -332,7 +331,7 @@ public sealed class GlobalChronikServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
-            db.People.Add(Seed.Person(id: "p1", name: "Verdeckter", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "p1", name: "Verdeckter", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.FactionMembers.Add(new FactionMember { Id = "m1", FactionId = "f1", PersonId = "p1" });
             Audit(db, nameof(FactionMember), "m1", AuditAction.Created);
             db.SaveChanges();
@@ -631,7 +630,7 @@ public sealed class GlobalChronikServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "s1", name: "Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             Audit(db, nameof(Person), "s1", AuditAction.Modified, at: Now);
             db.SaveChanges();
         }
@@ -723,7 +722,7 @@ public sealed class GlobalChronikServiceTests
         for (var i = 0; i < 100; i++)
         {
             var secret = i % 3 == 0;
-            db.People.Add(Seed.Person(id: $"p{i}", name: $"Person {i}", configure: p => p.IsClassified = secret));
+            db.People.Add(Seed.Person(id: $"p{i}", name: $"Person {i}", configure: p => p.SecrecyLevel = secret ? DocumentClassification.Leadership : DocumentClassification.None));
             Audit(db, nameof(Person), $"p{i}", AuditAction.Created, at: Ago(i * 7 + 1));
         }
         for (var k = 0; k < 10; k++)
@@ -774,7 +773,7 @@ public sealed class GlobalChronikServiceTests
         {
             for (var i = 0; i < 100; i++)
             {
-                db.People.Add(Seed.Person(id: $"s{i}", name: $"Geheim {i}", configure: p => p.IsClassified = true));
+                db.People.Add(Seed.Person(id: $"s{i}", name: $"Geheim {i}", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
                 Audit(db, nameof(Person), $"s{i}", AuditAction.Created, at: Ago(i + 1));
             }
             for (var d = 3; d < 10; d++)

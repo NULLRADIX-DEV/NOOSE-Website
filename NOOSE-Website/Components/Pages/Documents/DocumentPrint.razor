@@ -83,7 +83,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();
 
         _document = await DocumentService.GetAsync(Id, DocumentViewerScope.From(user), partnerAgency: user.GetPartnerAgency(), partnerAgentId: user.GetAgentId());
@@ -92,7 +91,7 @@ else
             // partners: skip attachment fan-out
             if (!user.IsPartner())
             {
-                _attachments = await DocumentService.GetAttachmentsAsync(Id, isLeadership, user.GetAgentId());
+                _attachments = await DocumentService.GetAttachmentsAsync(Id, ViewerScope.From(user));
             }
             await AccessLog.LogViewAsync(nameof(Document), Id);
         }

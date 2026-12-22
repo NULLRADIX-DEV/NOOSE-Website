@@ -8,13 +8,13 @@ public static class DuplicateCheck
 {
     /// <summary>True if user confirmed or name is empty.</summary>
     public static async Task<bool> MayNewRecordCreateAsync(
-        IDialogService dialog, IPersonService personService, string? newName, bool isLeadership, CancellationToken cancellationToken = default)
+        IDialogService dialog, IPersonService personService, string? newName, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(newName))
         {
             return true;
         }
-        var duplicates = await personService.FindDuplicatesAsync(newName.Trim(), Array.Empty<string>(), isLeadership, cancellationToken);
+        var duplicates = await personService.FindDuplicatesAsync(newName.Trim(), Array.Empty<string>(), viewer, cancellationToken);
         return duplicates.Count == 0 || await DuplicateDialog.ShowAsync(dialog, duplicates);
     }
 }

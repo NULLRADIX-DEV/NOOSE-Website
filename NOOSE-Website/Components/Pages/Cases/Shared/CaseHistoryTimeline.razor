@@ -40,14 +40,14 @@ else
 
 @code {
     [Parameter, EditorRequired] public string CaseId { get; set; } = default!;
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     private bool _load = true;
     private List<AuditLog> _logs = new();
 
     protected override async Task OnInitializedAsync()
     {
-        _logs = await CaseService.GetHistoryAsync(CaseId, IsLeadership);
+        _logs = await CaseService.GetHistoryAsync(CaseId, Viewer);
         _load = false;
     }
 

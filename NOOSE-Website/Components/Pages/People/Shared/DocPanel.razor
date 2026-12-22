@@ -122,7 +122,7 @@
 
     private async Task NewAsync()
     {
-        var input = await DocDialog.ShowAsync(DialogService, User.IsLeadership(), PersonId);
+        var input = await DocDialog.ShowAsync(DialogService, ViewerScope.From(User), PersonId);
         if (input is null)
         {
             return;

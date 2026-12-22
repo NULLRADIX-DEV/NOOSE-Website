@@ -16,7 +16,7 @@ public class AuditLogQueryService(IDbContextFactory<AppDbContext> dbFactory) : I
         Permission.RequireClassifiedRead(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var q = db.AuditLogs.AsNoTracking().WithoutSapLists(ClearanceScope.From(actor));
+        var q = db.AuditLogs.AsNoTracking().OnlyReadable(db, ViewerScope.From(actor));
         if (!string.IsNullOrWhiteSpace(filter.AgentId))
         {
             q = q.Where(x => x.AgentId == filter.AgentId);
@@ -55,7 +55,7 @@ public class AuditLogQueryService(IDbContextFactory<AppDbContext> dbFactory) : I
         Permission.RequireClassifiedRead(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var q = db.AccessLogs.AsNoTracking().AsQueryable();
+        var q = db.AccessLogs.AsNoTracking().OnlyReadable(db, ViewerScope.From(actor));
         if (!string.IsNullOrWhiteSpace(filter.AgentId))
         {
             q = q.Where(x => x.AgentId == filter.AgentId);

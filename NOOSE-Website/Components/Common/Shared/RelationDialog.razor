@@ -35,7 +35,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
     /// <summary>Person excluded from the picker.</summary>
     [Parameter] public string? ExclusionPersonId { get; set; }
 
@@ -45,7 +45,7 @@
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
     {
-        var hit = await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        var hit = await PersonService.SearchAsync(value, Viewer, 20, token);
         return ExclusionPersonId is null ? hit : hit.Where(p => p.Id != ExclusionPersonId);
     }
 
@@ -61,11 +61,11 @@
     private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
-    public static async Task<RelationInput?> ShowAsync(IDialogService dialog, bool isLeadership, string exclusionPersonId)
+    public static async Task<RelationInput?> ShowAsync(IDialogService dialog, ViewerScope viewer, string exclusionPersonId)
     {
         var parameters = new DialogParameters<RelationDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.ExclusionPersonId, exclusionPersonId },
         };
         var reference = await dialog.ShowAsync<RelationDialog>("Beziehung hinzufügen", parameters);

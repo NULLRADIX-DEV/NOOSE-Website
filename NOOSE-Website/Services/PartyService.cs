@@ -75,7 +75,7 @@ public class PartyService(
             .Add("name", pt => pt.Name)
             .Add("mitglieder", MemberCountOf(db, scope))
             .Add("einstufung", pt => pt.Classification)
-            .Add("verschluss", pt => pt.IsClassified)
+            .Add("verschluss", pt => pt.SecrecyLevel)
             .Add("aktualitaet", ComputedColumns.RecencyLevelOf<Party>(cutoffs, pt => pt.ModifiedAt ?? pt.CreatedAt,
                 pt => pt.AgingDisabled, pt => pt.IsArchived))
             .Add("zuletzt", pt => pt.ModifiedAt ?? pt.CreatedAt);
@@ -98,7 +98,7 @@ public class PartyService(
             members,
             pt.Photos.Where(p => p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            pt.Classification, pt.IsClassified, pt.IsTRUClassified, pt.IsHRBClassified, pt.ModifiedAt ?? pt.CreatedAt),
+            pt.Classification, pt.SecrecyLevel, pt.ModifiedAt ?? pt.CreatedAt),
             MemberCountOf(db, scope)));
     }
 
@@ -112,12 +112,12 @@ public class PartyService(
 
     private static List<PartyListRow> ToRows(List<PartyListRaw> rows, RecencyCutoffs c)
         => rows.Select(r => new PartyListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived, r.MemberCount,
-            r.TitleImagePhotoId, r.Classification, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
             c.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference)).ToList();
 
     public sealed record PartyListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
         bool AgingDisabled, int MemberCount, string? TitleImagePhotoId, Classification Classification,
-        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference);
+        DocumentClassification SecrecyLevel, DateTime Reference);
 
     public async Task<Party?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -187,20 +187,21 @@ public class PartyService(
     public static IQueryable<PartyBody> BodyProjection(IQueryable<Party> parties) => parties.AsNoTracking()
         .Select(p => new PartyBody(p.Targets, p.Description, p.Remarks));
 
-    public async Task<List<Party>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Party>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Parties.IgnoreQueryFilters()
             .Where(p => p.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(p => p.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<Party>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<Party>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // a picker must not offer a record that was filed away
-        var query = db.Parties.OnlyActive().Where(p => isLeadership || !p.IsClassified);
+        var query = db.Parties.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -649,10 +650,10 @@ public class PartyService(
         }
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string partyId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string partyId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), partyId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Party), partyId, scope, cancellationToken))
         {
             return new();
         }
@@ -711,8 +712,8 @@ public class PartyService(
                 ? photo
                 : null;
         }
-        // the record's own audience (TRU/HRB) reads it too, not leadership alone
-        return scope.CanSee(photo.Party.SecrecyLevel) ? photo : null;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(Party), photo.PartyId, photo.Party.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<PartyPhoto> PhotoAddAsync(string partyId, Stream content, string originalName, string contentType, long size, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

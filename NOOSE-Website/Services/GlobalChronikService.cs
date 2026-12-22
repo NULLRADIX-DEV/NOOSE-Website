@@ -488,9 +488,12 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
                 continue;
             }
             var (category, title) = TimelineDisplay.MapAudit(p.Row.EntityType, p.Row.Action);
-            var detail = hasDetail ? Render(d, records) : null;
+            // label, role and note were written about the hidden record
+            var covered = hasDetail && d.Reference is { } other && RecordVisibility.CarriesLevel(other.Type)
+                && !records.ContainsKey(other);
+            var detail = !hasDetail ? null : covered ? $"{d.Prefix}{HiddenRecord}" : Render(d, records);
             // the feed reads at a glance; the full before/after stays in the audit log view
-            var changes = AuditDisplay.Parse(p.Row.ChangesJson, maxValueLength: 90, entityType: p.Row.EntityType);
+            var changes = covered ? [] : AuditDisplay.Parse(p.Row.ChangesJson, maxValueLength: 90, entityType: p.Row.EntityType);
             // same rule as the record timeline: a tip's actor is the submitting account, and naming it here would
             // out an agent who reported through his civilian identity
             var hidden = TipAnonymity.HidesActor(p.Row.EntityType);
@@ -695,15 +698,11 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
         var documentIds = Ids(nameof(Document));
         if (documentIds.Count > 0)
         {
-            var rows = await db.Documents.IgnoreQueryFilters().Where(d => documentIds.Contains(d.Id))
-                .Select(d => new { d.Id, d.Title, d.SecrecyLevel, d.IsDeleted }).ToListAsync(ct);
-            var seen = await SeenAsync(nameof(Document), rows.Select(r => (r.Id, r.SecrecyLevel)));
-            foreach (var x in rows)
+            // all three layers
+            foreach (var x in await db.Documents.IgnoreQueryFilters().OnlyVisible(db, scope).Where(d => documentIds.Contains(d.Id))
+                .Select(d => new { d.Id, d.Title, d.IsDeleted }).ToListAsync(ct))
             {
-                if (seen.Contains(x.Id))
-                {
-                    result[(nameof(Document), x.Id)] = new RecordRef(string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title, x.IsDeleted);
-                }
+                result[(nameof(Document), x.Id)] = new RecordRef(string.IsNullOrWhiteSpace(x.Title) ? "Dokument" : x.Title, x.IsDeleted);
             }
         }
 

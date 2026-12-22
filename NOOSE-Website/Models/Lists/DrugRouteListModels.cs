@@ -9,4 +9,4 @@ public sealed record DrugRouteListQuery(ListRequest Request, ArchiveFilter Archi
 /// <summary>One drug route list row.</summary>
 public sealed record DrugRouteListRow(string Id, string CaseNumber, string Designation, string? Substance, string Group,
     string? FactionId, string? FactionName, int StationCount, string? TitleImagePhotoId, Classification Classification,
-    bool IsClassified, DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived);
+    DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived);

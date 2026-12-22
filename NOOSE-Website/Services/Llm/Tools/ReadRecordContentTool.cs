@@ -310,7 +310,7 @@ public sealed class ReadRecordContentTool(
             {
                 var rows = type == nameof(Person)
                     ? await observations.GetForPersonAsync(id, scope, ct)
-                    : await observations.GetForOrgAsync(type, id, scope.MayClassifiedRead, ct);
+                    : await observations.GetForOrgAsync(type, id, scope, ct);
                 return ("Observationen", rows
                     .OrderByDescending(o => o.Obs.Start)
                     .Select(o =>

@@ -28,10 +28,9 @@ public interface ICaseService
 
     /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<CaseBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<Case>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<Case>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<Case>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Search cases the viewer may see per their full secrecy scope (TRU/HRB audience, not just leadership).</summary>
+    /// <summary>Active cases the viewer may see, by title or case number.</summary>
     Task<List<Case>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     Task<Case> CreateAsync(CaseInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -69,5 +68,5 @@ public interface ICaseService
     Task CaseLeadSetAsync(string allocationId, bool @is, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries for the case and its assignments/links (classified-filtered).</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string caseId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string caseId, ViewerScope scope, CancellationToken cancellationToken = default);
 }

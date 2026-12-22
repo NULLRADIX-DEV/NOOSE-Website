@@ -60,7 +60,7 @@ public sealed class AgentActivityServiceTests
             Id = id,
             Name = name,
             CaseNumber = "FIB-G-2026-0001",
-            IsClassified = classified,
+            SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None,
             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         };
 
@@ -95,7 +95,7 @@ public sealed class AgentActivityServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.AgentActivities.Add(Activity("a1", links: new[] { (nameof(Faction), "f1") }));
             db.SaveChanges();
         }
@@ -113,7 +113,7 @@ public sealed class AgentActivityServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.AgentActivities.Add(Activity("a1", links: new[] { (nameof(Faction), "f1") }));
             db.SaveChanges();
         }

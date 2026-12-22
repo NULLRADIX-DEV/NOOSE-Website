@@ -68,11 +68,11 @@ public sealed class AgentActivityListPageTests
             Seed.Agent(id: "u2", configure: a => a.Codename = "Adler"));
         db.Factions.AddRange(
             Seed.Faction("fa", "Ballas"),
-            Seed.Faction("fb", "Vagos", f => f.IsClassified = true),
+            Seed.Faction("fb", "Vagos", f => f.SecrecyLevel = DocumentClassification.Leadership),
             Seed.Faction("fc", "Gone", f => f.IsDeleted = true));
         db.PersonGroups.AddRange(
             new PersonGroup { Id = "ga", Name = "Gruppe Offen", CaseNumber = "G1", CreatedAt = Utc(1, 1) },
-            new PersonGroup { Id = "gb", Name = "Gruppe Geheim", CaseNumber = "G2", IsClassified = true, CreatedAt = Utc(1, 1) });
+            new PersonGroup { Id = "gb", Name = "Gruppe Geheim", CaseNumber = "G2", SecrecyLevel = DocumentClassification.Leadership, CreatedAt = Utc(1, 1) });
         await db.SaveChangesAsync();
         db.AgentActivities.AddRange(
             A("a1", "Razzia Nord", Utc(3, 1, 23, 30), "u1", "Razzia", "<p>Hallo <b>Welt</b> Tresor</p>", (nameof(Faction), "fa"), (nameof(PersonGroup), "ga")),

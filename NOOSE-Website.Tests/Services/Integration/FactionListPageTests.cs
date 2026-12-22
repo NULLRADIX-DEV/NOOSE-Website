@@ -61,9 +61,9 @@ public sealed class FactionListPageTests
     private static Faction[] Mixed() =>
     [
         F("f1", "Alpha", "FIB-F-1", f => { f.Kind = "Gang"; f.Classification = Classification.SuspicionCase; f.ThreatScore = 40; f.CreatedAt = Now.AddDays(-100); }),
-        F("f2", "Bravo", "FIB-F-3", f => { f.Kind = "Konzern"; f.Classification = Classification.ReviewCase; f.IsClassified = true; f.ThreatScore = 90; f.IsBadFaction = true; f.CreatedAt = Now.AddDays(-40); }),
+        F("f2", "Bravo", "FIB-F-3", f => { f.Kind = "Konzern"; f.Classification = Classification.ReviewCase; f.SecrecyLevel = DocumentClassification.Leadership; f.ThreatScore = 90; f.IsBadFaction = true; f.CreatedAt = Now.AddDays(-40); }),
         F("f3", "Charlie", "FIB-F-2", f => { f.Classification = Classification.SecuredStateThreatening; f.IsStateFaction = true; f.ThreatScore = 70; f.CreatedAt = Now.AddDays(-200); }),
-        F("f4", "Delta", "FIB-F-5", f => { f.IsClassified = true; f.IsTRUClassified = true; f.ThreatScore = 10; f.ModifiedAt = Now.AddDays(-3); f.IsBadFaction = true; }),
+        F("f4", "Delta", "FIB-F-5", f => { f.SecrecyLevel = DocumentClassification.Tru; f.ThreatScore = 10; f.ModifiedAt = Now.AddDays(-3); f.IsBadFaction = true; }),
         F("f5", "Echo", "FIB-F-4", f => { f.AgingDisabled = true; f.Kind = "Mafia"; f.CreatedAt = Now.AddDays(-200); }),
     ];
 
@@ -79,7 +79,7 @@ public sealed class FactionListPageTests
 
         Assert.Equal(5, leader.Total);
         Assert.Equal(3, junior.Total);
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(junior.Total, junior.Items.Count);
         Assert.Single((await svc.GetPageAsync(Q(0, 1), Junior())).Items);
     }
@@ -227,7 +227,7 @@ public sealed class FactionListPageTests
             db.People.AddRange(
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pb", "Open2"),
-                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.IsClassified = true),
+                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pd", "Gone", p => { p.IsDeleted = true; }));
             await db.SaveChangesAsync();
             db.FactionMembers.AddRange(
@@ -328,7 +328,7 @@ public sealed class FactionListPageTests
         "mitglieder" => r.MemberCount,
         "einstufung" => (int)r.Classification,
         "gefaehrdung" => r.ThreatScore ?? -1,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Level,
         "aeltesterstand" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

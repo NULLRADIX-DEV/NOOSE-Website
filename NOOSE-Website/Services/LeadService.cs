@@ -3,13 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Cases;
+using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Leads;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Leads;
 
@@ -26,12 +30,16 @@ public interface ILeadService
 /// <inheritdoc cref="ILeadService" />
 public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache) : ILeadService
 {
-    private const string CacheKey = "leads:raw:v1";
+    private const string CacheKey = "leads:raw:v2";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
     private const int MaxPerKind = 20;
     private const int HubDegreeCap = 60; // skip super-hubs to bound O(deg^2)
     private const int StaleDays = 30;
     private const int ConflictWindowDays = 14;
+    private const int MinSharedContacts = 2;
+
+    /// <summary>A lead for nobody in particular; Shared holds the contacts a predicted link rests on.</summary>
+    private sealed record RawLead(Lead Lead, IReadOnlyList<string>? Shared = null);
 
     public async Task<IReadOnlyList<LeadGroup>> GetFeedAsync(ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
@@ -40,24 +48,102 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         {
             return Array.Empty<LeadGroup>();
         }
-        var mayVs = viewer.MayClassifiedRead();
 
         var raw = await cache.GetOrCreateAsync(CacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             return await ComputeRawAsync(cancellationToken);
-        }) ?? new List<Lead>();
+        }) ?? new List<RawLead>();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var dismissed = (await db.LeadDismissals.Select(d => d.LeadKey).ToListAsync(cancellationToken)).ToHashSet();
 
-        var visible = raw.Where(l => !dismissed.Contains(l.Key) && (!l.Classified || mayVs));
+        var open = raw.Where(l => !dismissed.Contains(l.Lead.Key)).ToList();
+        var visible = await VisibleKeysAsync(db, open, scope, cancellationToken);
 
-        return visible
+        return open
+            .Select(l => For(l, visible))
+            .OfType<Lead>()
             .GroupBy(l => l.Kind)
             .Select(g => new LeadGroup(g.Key, g.OrderByDescending(l => l.Score).ThenBy(l => l.Title).Take(MaxPerKind).ToList()))
             .OrderBy(g => (int)g.Kind)
             .ToList();
+    }
+
+    /// <summary>The lead as this viewer may read it; null when an end is hidden or too few shared contacts remain.</summary>
+    private static Lead? For(RawLead raw, HashSet<string> visible)
+    {
+        var lead = raw.Lead;
+        if (!visible.Contains(Key(lead.PrimaryType, lead.PrimaryId))
+            || (lead.SecondaryType is { } type && lead.SecondaryId is { } id && !visible.Contains(Key(type, id))))
+        {
+            return null;
+        }
+        if (raw.Shared is null)
+        {
+            return lead;
+        }
+        // a hidden contact must not count
+        var shared = raw.Shared.Count(visible.Contains);
+        return shared < MinSharedContacts
+            ? null
+            : lead with { Score = shared, Detail = SharedContacts(lead.PrimaryName, lead.SecondaryName!, shared) };
+    }
+
+    private static string SharedContacts(string first, string second, int count)
+        => $"{first} & {second} teilen {count} gemeinsame Kontakte, sind aber nicht verknüpft.";
+
+    /// <summary>Of every record the leads touch, the keys this viewer may read; one query per type.</summary>
+    private static async Task<HashSet<string>> VisibleKeysAsync(AppDbContext db, List<RawLead> leads, ViewerScope scope,
+        CancellationToken ct)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var l in leads)
+        {
+            keys.Add(Key(l.Lead.PrimaryType, l.Lead.PrimaryId));
+            if (l.Lead.SecondaryType is { } type && l.Lead.SecondaryId is { } id)
+            {
+                keys.Add(Key(type, id));
+            }
+            keys.UnionWith(l.Shared ?? []);
+        }
+
+        var visible = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in keys.GroupBy(Type))
+        {
+            var ids = group.Select(Id).ToList();
+            var seen = group.Key switch
+            {
+                nameof(Person) => await RecordVisibility.VisibleIdsAsync<Person>(db, ids, scope.Clearance, ct),
+                nameof(Faction) => await RecordVisibility.VisibleIdsAsync<Faction>(db, ids, scope.Clearance, ct),
+                nameof(PersonGroup) => await RecordVisibility.VisibleIdsAsync<PersonGroup>(db, ids, scope.Clearance, ct),
+                nameof(Party) => await RecordVisibility.VisibleIdsAsync<Party>(db, ids, scope.Clearance, ct),
+                nameof(DrugRoute) => await RecordVisibility.VisibleIdsAsync<DrugRoute>(db, ids, scope.Clearance, ct),
+                nameof(Operation) => await RecordVisibility.VisibleIdsAsync<Operation>(db, ids, scope.Clearance, ct),
+                nameof(Case) => await RecordVisibility.VisibleIdsAsync<Case>(db, ids, scope.Clearance, ct),
+                nameof(Document) => await DocumentVisibility.VisibleIdsAsync(db, ids, scope.AsDocumentScope(), ct),
+                nameof(Taskforce) => await TaskforceVisibility.VisibleIdsAsync(db, ids, scope.MayAllTaskforces, scope.MeId, ct),
+                // few of these, and each type has its own rule
+                _ => await OneByOneAsync(db, group.Key, ids, scope, ct),
+            };
+            visible.UnionWith(seen.Select(id => Key(group.Key, id)));
+        }
+        return visible;
+    }
+
+    private static async Task<HashSet<string>> OneByOneAsync(AppDbContext db, string type, List<string> ids, ViewerScope scope,
+        CancellationToken ct)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            // everyone knows the roster
+            if (type == nameof(Agent) || await Visibility.IsRecordVisibleAsync(db, type, id, scope, ct))
+            {
+                seen.Add(id);
+            }
+        }
+        return seen;
     }
 
     public async Task IgnoreAsync(string leadKey, LeadKind kind, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -98,11 +184,11 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // viewer-independent candidate set (cached); VS + dismissal are applied per request
-    private async Task<List<Lead>> ComputeRawAsync(CancellationToken cancellationToken)
+    // viewer-independent candidate set (cached); clearance + dismissal are applied per request
+    private async Task<List<RawLead>> ComputeRawAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var leads = new List<Lead>();
+        var leads = new List<RawLead>();
         await AddLinkPredictionAsync(db, leads, cancellationToken);
         await AddNewConflictAsync(db, leads, cancellationToken);
         await AddStaleHighClassificationAsync(db, leads, cancellationToken);
@@ -113,10 +199,10 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
     private sealed record DuplicateCandidate(int Person, PreparedName Name, string? Alias);
 
     // name against name or alias, never alias against alias (shared nicknames are noise); plus shared phone numbers
-    private static async Task AddDuplicatesAsync(AppDbContext db, List<Lead> leads, CancellationToken ct)
+    private static async Task AddDuplicatesAsync(AppDbContext db, List<RawLead> leads, CancellationToken ct)
     {
         var people = await db.People
-            .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified, p.IsArchived, p.CreatedAt })
+            .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsArchived, p.CreatedAt })
             .ToListAsync(ct);
         if (people.Count < 2)
         {
@@ -221,7 +307,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                 detail += $" {archived.Name} ist archiviert.";
             }
 
-            leads.Add(new Lead(
+            leads.Add(new RawLead(new Lead(
                 LeadKind.Duplicate,
                 string.CompareOrdinal(older.Id, newer.Id) < 0 ? $"DU|{older.Id}|{newer.Id}" : $"DU|{newer.Id}|{older.Id}",
                 "Mögliche Dublette",
@@ -233,13 +319,12 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                     DuplicateReason.SpelledAlike => 1,
                     _ => 0,
                 },
-                older.IsClassified || newer.IsClassified,
                 nameof(Person), older.Id, on, $"/personen/{older.Id}",
-                nameof(Person), newer.Id, nn, $"/personen/{newer.Id}"));
+                nameof(Person), newer.Id, nn, $"/personen/{newer.Id}")));
         }
     }
 
-    private static async Task AddLinkPredictionAsync(AppDbContext db, List<Lead> leads, CancellationToken ct)
+    private static async Task AddLinkPredictionAsync(AppDbContext db, List<RawLead> leads, CancellationToken ct)
     {
         var edges = await GraphEdgeLoader.LoadRawEdgesAsync(db, null, ct);
         var adj = new Dictionary<string, HashSet<string>>();
@@ -287,7 +372,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
 
         // qualifying pairs: >= 2 shared neighbours and no existing connection of any sort
         var qualifying = pairCount
-            .Where(kv => kv.Value >= 2
+            .Where(kv => kv.Value >= MinSharedContacts
                 && !(adj.TryGetValue(kv.Key.A, out var an) && an.Contains(kv.Key.B))
                 && !connected.Contains(kv.Key))
             .OrderByDescending(kv => kv.Value)
@@ -300,7 +385,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
 
         var ids = qualifying.SelectMany(kv => new[] { Id(kv.Key.A), Id(kv.Key.B) }).Distinct().ToList();
         var people = await db.People.Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified })
+            .Select(p => new { p.Id, p.Name, p.CaseNumber })
             .ToDictionaryAsync(p => p.Id, p => p, ct);
 
         foreach (var kv in qualifying)
@@ -313,15 +398,16 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
             }
             var an = Display(a.Name, a.CaseNumber);
             var bn = Display(b.Name, b.CaseNumber);
-            leads.Add(new Lead(
+            // a super-hub was not counted
+            var shared = adj[kv.Key.A].Intersect(adj[kv.Key.B]).Where(n => adj[n].Count <= HubDegreeCap).ToList();
+            leads.Add(new RawLead(new Lead(
                 LeadKind.LinkPrediction,
                 $"LP|{aid}|{bid}",
                 "Mögliche Verbindung",
-                $"{an} & {bn} teilen {kv.Value} gemeinsame Kontakte, sind aber nicht verknüpft.",
+                SharedContacts(an, bn, kv.Value),
                 kv.Value,
-                a.IsClassified || b.IsClassified,
                 nameof(Person), aid, an, $"/personen/{aid}",
-                nameof(Person), bid, bn, $"/personen/{bid}"));
+                nameof(Person), bid, bn, $"/personen/{bid}"), shared));
         }
     }
 
@@ -354,15 +440,14 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         return set;
     }
 
-    private static async Task AddNewConflictAsync(AppDbContext db, List<Lead> leads, CancellationToken ct)
+    private static async Task AddNewConflictAsync(AppDbContext db, List<RawLead> leads, CancellationToken ct)
     {
         var since = DateTime.UtcNow.AddDays(-ConflictWindowDays);
         var conflicts = await db.Links
             .Where(v => !v.Automatic && v.Kind == LinkKind.Conflict && v.CreatedAt >= since)
             .Select(v => new { v.Id, v.SourceType, v.SourceId, v.TargetType, v.TargetId, v.CreatedAt })
             .ToListAsync(ct);
-        // endpoints must be types whose resolved Classified flag reflects real visibility; membership-gated
-        // types (Taskforce/Job/Appointment) resolve as non-classified and would leak into the shared cached feed
+        // organisations and records only; a conflict names both ends
         conflicts = conflicts.Where(c => HonestConflictType(c.SourceType) && HonestConflictType(c.TargetType)).ToList();
         if (conflicts.Count == 0)
         {
@@ -382,50 +467,48 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                 continue;
             }
             var ageDays = Math.Max(0, (now - c.CreatedAt).TotalDays);
-            leads.Add(new Lead(
+            leads.Add(new RawLead(new Lead(
                 LeadKind.NewConflict,
                 $"NC|{c.Id}",
                 "Neuer Konflikt",
                 $"{src.Display} ⚔ {tgt.Display}",
                 (int)Math.Round(ConflictWindowDays - ageDays), // newer = higher
-                src.Classified || tgt.Classified,
                 c.SourceType, c.SourceId, src.Display, src.Href,
-                c.TargetType, c.TargetId, tgt.Display, tgt.Href));
+                c.TargetType, c.TargetId, tgt.Display, tgt.Href)));
         }
     }
 
-    private static async Task AddStaleHighClassificationAsync(AppDbContext db, List<Lead> leads, CancellationToken ct)
+    private static async Task AddStaleHighClassificationAsync(AppDbContext db, List<RawLead> leads, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var staleBefore = now.AddDays(-StaleDays);
 
         var people = await db.People.Where(p => p.Classification >= Classification.SuspicionCase)
-            .Select(p => new { p.Id, p.Name, p.IsClassified, p.Classification, Touched = p.ModifiedAt ?? p.CreatedAt })
+            .Select(p => new { p.Id, p.Name, p.Classification, Touched = p.ModifiedAt ?? p.CreatedAt })
             .ToListAsync(ct);
         foreach (var p in people.Where(p => p.Touched < staleBefore))
         {
             var days = (int)Math.Max(1, (now - p.Touched).TotalDays);
-            leads.Add(new Lead(
+            leads.Add(new RawLead(new Lead(
                 LeadKind.StaleHighClassification,
                 $"ST|{nameof(Person)}|{p.Id}",
                 "Veraltete Einstufung",
                 $"{p.Name} ({ClassificationDisplay.Name(p.Classification)}) – seit {days} Tagen nicht aktualisiert.",
                 days,
-                p.IsClassified,
-                nameof(Person), p.Id, p.Name, $"/personen/{p.Id}"));
+                nameof(Person), p.Id, p.Name, $"/personen/{p.Id}")));
         }
 
         // a faction counts as touched only through its four facets, matching the freshness light
         var factions = (await db.Factions.Where(f => f.Classification >= Classification.SuspicionCase)
                 .Select(f => new
                 {
-                    f.Id, f.Name, f.IsClassified, f.Classification, f.CreatedAt,
+                    f.Id, f.Name, f.Classification, f.CreatedAt,
                     f.MembersRefreshedAt, f.StockRefreshedAt, f.ActivitiesRefreshedAt, f.DocsRefreshedAt,
                 })
                 .ToListAsync(ct))
             .Select(f => new
             {
-                f.Id, f.Name, f.IsClassified, f.Classification,
+                f.Id, f.Name, f.Classification,
                 Touched = FactionRecency.Reference(f.CreatedAt, f.MembersRefreshedAt, f.StockRefreshedAt,
                     f.ActivitiesRefreshedAt, f.DocsRefreshedAt),
             })
@@ -433,15 +516,22 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         foreach (var f in factions.Where(f => f.Touched < staleBefore))
         {
             var days = (int)Math.Max(1, (now - f.Touched).TotalDays);
-            leads.Add(new Lead(
+            leads.Add(new RawLead(new Lead(
                 LeadKind.StaleHighClassification,
                 $"ST|{nameof(Faction)}|{f.Id}",
                 "Veraltete Einstufung",
                 $"{f.Name} ({ClassificationDisplay.Name(f.Classification)}) – seit {days} Tagen nicht aktualisiert.",
                 days,
-                f.IsClassified,
-                nameof(Faction), f.Id, f.Name, $"/fraktionen/{f.Id}"));
+                nameof(Faction), f.Id, f.Name, $"/fraktionen/{f.Id}")));
         }
+    }
+
+    private static string Key(string type, string id) => $"{type}:{id}";
+
+    private static string Type(string nodeKey)
+    {
+        var i = nodeKey.IndexOf(':');
+        return i > 0 ? nodeKey[..i] : string.Empty;
     }
 
     private static string Id(string nodeKey)

@@ -21,6 +21,11 @@ public class RelationService(
     public async Task<List<RelationDisplay>> GetForPersonAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // a relation follows both persons
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, scope.Clearance, cancellationToken))
+        {
+            return new();
+        }
         var raw = await db.PersonRelations
             .Include(b => b.PersonA)
             .Include(b => b.PersonB)
@@ -28,7 +33,9 @@ public class RelationService(
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        var isLeadership = scope.MayClassifiedRead;
+        var visible = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            raw.Select(b => b.PersonAId == personId ? b.PersonB : b.PersonA).OfType<Person>().Select(p => (p.Id, p.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         // partners: only relations to released persons
         HashSet<string>? releasedOthers = null;
         if (scope.PartnerAgency is { } agency)
@@ -45,7 +52,7 @@ public class RelationService(
             {
                 continue; // other side trashed
             }
-            if (other.IsClassified && !isLeadership)
+            if (!visible.Contains(other.Id))
             {
                 continue;
             }

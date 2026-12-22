@@ -108,7 +108,7 @@
     /// <summary>Set when editing: existing values to prefill. Null = create.</summary>
     [Parameter] public PersonDocInput? Exists { get; set; }
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     /// <summary>Person the dok belongs to; carries the visibility of a pasted image.</summary>
     [Parameter] public string? PersonId { get; set; }
@@ -146,10 +146,10 @@
     {
         if (IsFaction)
         {
-            var hit = await FactionService.SearchAsync(value, IsLeadership, 20, token);
+            var hit = await FactionService.SearchAsync(value, Viewer, 20, token);
             return hit.Select(f => new AffiliationDialog.RecordHit(f.Id, f.Name, f.CaseNumber));
         }
-        var groups = await GroupService.SearchAsync(value, IsLeadership, 20, token);
+        var groups = await GroupService.SearchAsync(value, Viewer, 20, token);
         return groups.Select(g => new AffiliationDialog.RecordHit(g.Id, g.Name, g.CaseNumber));
     }
 
@@ -235,11 +235,11 @@
     /// <summary>Shows the dialog and returns the input, or null on cancel.</summary>
     /// <remarks>The caller drops <see cref="NewDraftScope"/> once the dok is stored, not before: a failed save
     /// leaves the browser draft as the only copy of the text.</remarks>
-    public static async Task<PersonDocInput?> ShowAsync(IDialogService dialog, bool isLeadership, string? personId)
+    public static async Task<PersonDocInput?> ShowAsync(IDialogService dialog, ViewerScope viewer, string? personId)
     {
         var parameters = new DialogParameters<DocDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.PersonId, personId },
             { x => x.DraftScope, NewDraftScope(personId) },
         };
@@ -249,7 +249,7 @@
     }
 
     /// <summary>Shows the dialog in edit mode (prefilled) and returns the changed input, or null on cancel.</summary>
-    public static async Task<PersonDocInput?> ShowToEditAsync(IDialogService dialog, PersonDoc doc, bool isLeadership,
+    public static async Task<PersonDocInput?> ShowToEditAsync(IDialogService dialog, PersonDoc doc, ViewerScope viewer,
         string? orgName, string? orgCaseNumber)
     {
         var exists = new PersonDocInput
@@ -266,7 +266,7 @@
         var parameters = new DialogParameters<DocDialog>
         {
             { x => x.Exists, exists },
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.ExistsOrgName, orgName },
             { x => x.ExistsOrgCaseNumber, orgCaseNumber },
             { x => x.PersonId, doc.PersonId },

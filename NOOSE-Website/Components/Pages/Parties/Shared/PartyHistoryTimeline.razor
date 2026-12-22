@@ -39,14 +39,14 @@ else
 
 @code {
     [Parameter, EditorRequired] public string PartyId { get; set; } = default!;
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
 
     private bool _load = true;
     private List<AuditLog> _logs = new();
 
     protected override async Task OnInitializedAsync()
     {
-        _logs = await PartyService.GetHistoryAsync(PartyId, IsLeadership);
+        _logs = await PartyService.GetHistoryAsync(PartyId, Viewer);
         _load = false;
     }
 

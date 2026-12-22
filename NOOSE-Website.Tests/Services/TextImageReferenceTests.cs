@@ -1,6 +1,7 @@
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Tests.Infrastructure;
 
@@ -12,7 +13,7 @@ public class TextImageReferenceTests
     private static async Task<(SqliteTestContext Ctx, Person Person, string ImageId)> BuildAsync(bool classified)
     {
         var ctx = new SqliteTestContext();
-        var person = Seed.Person(configure: p => p.IsClassified = classified);
+        var person = Seed.Person(configure: p => p.SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None);
         var image = new TextImage
         {
             EntityType = nameof(Person),

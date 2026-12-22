@@ -64,7 +64,7 @@ public sealed class RecordOpenServiceTests : IDisposable
     public async Task Hidden_record_writes_no_row_and_returns_no_head(string kind)
     {
         Seed(
-            Infrastructure.Seed.Person("p-vs", configure: p => p.IsClassified = true),
+            Infrastructure.Seed.Person("p-vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership),
             Infrastructure.Seed.Person("p-open"),
             Infrastructure.Seed.Person("p-gone", configure: p => p.IsDeleted = true));
         var (id, scope) = kind switch

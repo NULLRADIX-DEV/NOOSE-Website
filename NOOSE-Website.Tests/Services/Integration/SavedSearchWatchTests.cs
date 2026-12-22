@@ -256,7 +256,7 @@ public sealed class SavedSearchWatchTests : IDisposable
         SeedPerson("Ballas Geheim", classified: true);
         await _watch.RunDueAsync(T0);
 
-        UpdateOwner(a => a.Rank = Rank.SectionChief);
+        UpdateOwner(a => a.Rank = Rank.AssistantDirector);
         Assert.Equal(0, await _watch.RunDueAsync(T0.AddHours(1)));
         Assert.Empty(Notices());
         Assert.Contains(SavedSearchRules.ReadKeys(Row(id).KnownHitsJson), k => k.StartsWith("Person:"));
@@ -269,7 +269,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     [Fact]
     public async Task A_demotion_takes_effect_on_the_next_run()
     {
-        SeedOwner(Rank.SectionChief);
+        SeedOwner(Rank.AssistantDirector);
         SeedWatched(new SearchCriteria { Text = "Ballas" });
         await _watch.RunDueAsync(T0);
 
@@ -563,7 +563,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     private string SeedPerson(string name, bool classified = false)
     {
         using var db = _ctx.NewContext();
-        var person = Seed.Person(name: name, configure: p => p.IsClassified = classified);
+        var person = Seed.Person(name: name, configure: p => p.SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None);
         db.People.Add(person);
         db.SaveChanges();
         return person.Id;

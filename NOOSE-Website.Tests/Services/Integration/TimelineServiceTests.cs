@@ -716,7 +716,7 @@ public sealed class TimelineServiceTests
     }
 
     [Fact]
-    public async Task GetTimelineAsync_RemovedMember_StillNamesThePerson_ClassifiedOneStaysCovert()
+    public async Task GetTimelineAsync_RemovedMember_StillNamesThePerson_RestrictedOneOnlyToWhoMayOpenIt()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -745,9 +745,15 @@ public sealed class TimelineServiceTests
 
         var removed = Assert.Single(result, e => e.Title.StartsWith("Mitglied entfernt"));
         Assert.StartsWith("Mitglied entfernt: Member (", removed.Title);
-        var covert = Assert.Single(result, e => e.Title.StartsWith("Mitglied aufgenommen"));
-        Assert.Equal("Mitglied aufgenommen: verdeckte Person", covert.Title);
-        Assert.Null(covert.Href);
+        var named = Assert.Single(result, e => e.Title.StartsWith("Mitglied aufgenommen"));
+        Assert.StartsWith("Mitglied aufgenommen: Covert (", named.Title);
+        Assert.Equal("/personen/pv", named.Href);
+
+        var forJunior = await svc.GetTimelineAsync("Faction", "f1",
+            ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.SpecialAgent).Build());
+        var hidden = Assert.Single(forJunior, e => e.Title.StartsWith("Mitglied aufgenommen"));
+        Assert.Equal("Mitglied aufgenommen: nicht verfügbare Person", hidden.Title);
+        Assert.Null(hidden.Href);
     }
 
     [Fact]

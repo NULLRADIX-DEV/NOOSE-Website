@@ -101,7 +101,7 @@ public class DrugRouteService(
                 : visibleFactions.Where(f => f.Id == r.FactionId).Select(f => f.Name).FirstOrDefault())
             .Add("stationen", r => stations.Count(s => s.DrugRouteId == r.Id))
             .Add("einstufung", r => r.Classification)
-            .Add("verschluss", r => r.IsClassified)
+            .Add("verschluss", r => r.SecrecyLevel)
             .Add("zuletzt", r => r.ModifiedAt ?? r.CreatedAt);
 
         var routes = VisibleRoutes(db, scope).Apply(q.Archive).AsNoTracking();
@@ -129,7 +129,7 @@ public class DrugRouteService(
             stations.Count(s => s.DrugRouteId == r.Id),
             photos.Where(p => p.DrugRouteId == r.Id && p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            r.Classification, r.IsClassified, r.IsTRUClassified, r.IsHRBClassified, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
+            r.Classification, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
     }
 
     /// <summary>Stations the viewer may count.</summary>
@@ -179,13 +179,13 @@ public class DrugRouteService(
         var substances = await VisibleRoutes(db, scope).Apply(query.Archive).Select(r => r.Substance).ToListAsync(cancellationToken);
         var group = DrugRouteRules.SubstanceGroups(substances);
         return rows.Select(r => new DrugRouteListRow(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance),
-            r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.IsClassified,
-            RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb), r.Reference, r.IsArchived)).ToList();
+            r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
+            r.Reference, r.IsArchived)).ToList();
     }
 
     public sealed record DrugRouteListRaw(string Id, string CaseNumber, string Designation, string? Substance,
         string? FactionId, string? FactionName, int StationCount, string? TitleImagePhotoId, Classification Classification,
-        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference, bool IsArchived);
+        DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived);
 
     public async Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -276,19 +276,20 @@ public class DrugRouteService(
     public static IQueryable<DrugRouteBody> BodyProjection(IQueryable<DrugRoute> routes) => routes.AsNoTracking()
         .Select(r => new DrugRouteBody(r.Description, r.Findings, r.Remarks));
 
-    public async Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<DrugRoute>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.DrugRoutes.IgnoreQueryFilters()
             .Where(r => r.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(r => r.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<DrugRoute>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.DrugRoutes.OnlyActive().Where(r => isLeadership || !r.IsClassified);
+        var query = db.DrugRoutes.OnlyActive().OnlyVisible(db, scope);
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
@@ -734,10 +735,10 @@ public class DrugRouteService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string routeId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, scope, cancellationToken))
         {
             return new();
         }
@@ -790,7 +791,8 @@ public class DrugRouteService(
                 ? photo
                 : null;
         }
-        return scope.CanSee(photo.DrugRoute.SecrecyLevel) ? photo : null;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(DrugRoute), photo.DrugRouteId, photo.DrugRoute.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<DrugRoutePhoto> PhotoAddAsync(string routeId, string? stationId, string? caption, Stream content, string originalName,

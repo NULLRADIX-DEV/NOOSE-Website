@@ -9,5 +9,5 @@ public sealed record CaseListQuery(ListRequest Request, ArchiveFilter Archive, C
 
 /// <summary>One case list row.</summary>
 public sealed record CaseListRow(string Id, string CaseNumber, string Title, string Type, CaseStatus Status,
-    Classification Classification, bool IsClassified, DocumentClassification SecrecyLevel, bool IsArchived,
+    Classification Classification, DocumentClassification SecrecyLevel, bool IsArchived,
     RecencyLevel Level, DateTime Reference);
