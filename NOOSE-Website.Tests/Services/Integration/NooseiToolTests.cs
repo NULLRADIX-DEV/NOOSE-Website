@@ -140,7 +140,7 @@ public sealed class NooseiToolTests
             Args($$"""{"typ":"Fraktion","id":"{{FactionId}}"}"""), NooseiToolContext.From(Leader()));
 
         Assert.DoesNotContain("Gerd Geheim", junior.Text);
-        Assert.DoesNotContain("Verschlusssache", junior.Text);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, junior.Text);
         Assert.Contains("Gerd Geheim", leader.Text);
     }
 
@@ -232,7 +232,7 @@ public sealed class NooseiToolTests
         Assert.Contains("Mitglieder", junior.Text);
         Assert.Contains("Otto Offen", junior.Text);
         Assert.DoesNotContain("Gerd Geheim", junior.Text);
-        Assert.DoesNotContain("Verschlusssache", junior.Text);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, junior.Text);
         Assert.Contains("Gerd Geheim", leader.Text);
     }
 

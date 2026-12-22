@@ -138,7 +138,7 @@ public partial class DemoDataService
                     "<ol><li>Observation Terminal Nord verlängern</li><li>Zeugenvernehmung Hafenarbeiter</li><li>Zugriff bei der dritten Lieferung</li></ol>",
                     "Freiwillige für die Nachtschicht suchen."),
             ]),
-            ("Einarbeitung neuer Trainees", "Die ersten Wochen im FIB: Akten, Funk, Verschlusssachen.", PresentationAccess.Public, null, Fuchs, 12,
+            ("Einarbeitung neuer Trainees", "Die ersten Wochen im FIB: Akten, Funk, Freigabestufen.", PresentationAccess.Public, null, Fuchs, 12,
             [
                 (SlideLayout.Title, "Willkommen im FIB", "<p>Einarbeitung für Trainees</p>", null),
                 (SlideLayout.Section, "Akten", null, null),

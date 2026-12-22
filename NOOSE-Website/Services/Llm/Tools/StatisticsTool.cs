@@ -64,7 +64,7 @@ public sealed class StatisticsTool(
             .Append(" | Operationen: ").Append(m.Operations)
             .Append(" | offene Vorgänge: ").Append(m.OpenCases).AppendLine();
         // counted for leadership only
-        sb.Append("• ").Append(viewer.MayClassifiedRead ? $"Verschlusssachen: {m.Classified} | " : string.Empty)
+        sb.Append("• ").Append(viewer.MayClassifiedRead ? $"eingestufte Akten (ohne FAP): {m.Classified} | " : string.Empty)
             .Append("überfällige Akten: ").Append(m.StaleRecords).AppendLine();
 
         Distribution(sb, "Personen nach Einstufung", report.PeopleByClassification);

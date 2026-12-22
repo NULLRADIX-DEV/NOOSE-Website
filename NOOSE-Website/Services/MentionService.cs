@@ -27,7 +27,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
     private const int CandidatesPerGroup = 5;
 
     /// <summary>Stands in for a target the viewer may not see; never the record's name.</summary>
-    internal const string ClassifiedLabel = "Verschlusssache";
+    internal const string ClassifiedLabel = SourceVisibility.HiddenTarget;
 
     /// <summary>Stands in for a target that is gone, trashed or outside the viewer's taskforces.</summary>
     internal const string MissingLabel = "(nicht verfügbar)";

@@ -233,7 +233,7 @@ public class BuergerService(IDbContextFactory<AppDbContext> dbFactory) : IBuerge
             return null;
         }
         return new LinkedPersonInfo(person.Id, person.Name, person.CaseNumber, person.ThreatScore,
-            person.ThreatConfidence, person.ScoreCalculatedAt, person.IsRestricted);
+            person.ThreatConfidence, person.ScoreCalculatedAt, person.SecrecyLevel);
     }
 
     public async Task SetNameAsync(string profileId, string firstName, string lastName, ClaimsPrincipal actor,

@@ -86,7 +86,7 @@ public static class MentionHtml
             }
             else if (seg.Hidden)
             {
-                sb.Append("<span class=\"erwaehnung erwaehnung-vs\">Verschlusssache</span>");
+                sb.Append("<span class=\"erwaehnung erwaehnung-vs\">").Append(MentionService.ClassifiedLabel).Append("</span>");
             }
             else if (!string.IsNullOrEmpty(seg.Href))
             {

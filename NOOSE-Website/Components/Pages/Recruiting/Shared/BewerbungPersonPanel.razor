@@ -11,10 +11,7 @@
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                 <MudLink Href="@($"/personen/{_linked.PersonId}")">@_linked.Name</MudLink>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@_linked.CaseNumber</MudText>
-                @if (_linked.IsClassified)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">VS</MudChip>
-                }
+                <ClearanceChip Level="_linked.SecrecyLevel" />
             </MudStack>
             @if (_linked.ThreatScore is { } score)
             {

@@ -488,16 +488,16 @@ public sealed class StoredTextLeakTests
 
         var all = (await tool.InvokeAsync(Args("""{"typ":"Person"}"""), context)).Text.Split('\n');
         Assert.Contains("| FAP", all.Single(l => l.Contains("Frida Fahndung")));
-        Assert.DoesNotContain("Verschlusssache", all.Single(l => l.Contains("Frida Fahndung")));
-        Assert.Contains("| Verschlusssache", all.Single(l => l.Contains("Emil Eapwald")));
+        Assert.DoesNotContain("eingestuft", all.Single(l => l.Contains("Frida Fahndung")));
+        Assert.Contains("| eingestuft", all.Single(l => l.Contains("Emil Eapwald")));
         var flagged = (await tool.InvokeAsync(Args("""{"typ":"Person","nur_verschlusssache":true}"""), context)).Text;
         Assert.DoesNotContain("Frida Fahndung", flagged);
 
         await using var read = ctx.NewContext();
         var fap = (await DossierContextBuilder.BuildAsync(read, nameof(Person), "p-fap", context.Scope))!.Value.Text;
-        Assert.Contains("Verschlusssache: Nein, aber FAP", fap);
+        Assert.Contains("Freigabestufe: FAP (nur FIB-intern, nicht eingestuft)", fap);
         var eap = (await DossierContextBuilder.BuildAsync(read, nameof(Person), "p-eap", context.Scope))!.Value.Text;
-        Assert.Contains("Verschlusssache: Ja (", eap);
+        Assert.Contains("Freigabestufe: EAP (eingestuft)", eap);
     }
 
     // ---- expiring grants ----

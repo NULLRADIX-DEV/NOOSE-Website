@@ -20,7 +20,8 @@ namespace NOOSE_Website.Services;
 
 /// <summary>Assembled, codename-safe dossier context for a record.</summary>
 /// <param name="Named">The record itself and every other one the text names, for the source list of what is made of it.</param>
-public readonly record struct DossierContext(string Title, string Text, bool IsClassified, IReadOnlyList<RecordRef>? Named = null);
+public readonly record struct DossierContext(string Title, string Text, bool IsClassified, IReadOnlyList<RecordRef>? Named = null,
+    DocumentClassification Level = DocumentClassification.None);
 
 /// <summary>Builds a comprehensive German plain-text dossier for a record, for AI summarisation.</summary>
 /// <remarks>Split across two files: the record kinds proper live here, everything the agency runs on — duty,
@@ -93,7 +94,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Lebensstatus", LifeStatusDisplay.Name(p.EffectiveLifeStatus));
         Line(sb, "Tot bis", Fmt(p.DeadUntil));
         Line(sb, "Einstufung", ClassificationDisplay.Name(p.Classification));
-        Line(sb, "Verschlusssache", Secrecy(p.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(p.SecrecyLevel));
         if (p.IsWanted)
         {
             Line(sb, "Zur Fahndung", string.IsNullOrWhiteSpace(p.WantedReason) ? "Ja" : $"Ja — {p.WantedReason}");
@@ -278,7 +279,7 @@ public static partial class DossierContextBuilder
         await AppendAffiliationsAsync(sb, db, id, view, ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Person), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted);
+        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted, Level: p.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildFactionAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -296,7 +297,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Name", f.Name);
         Line(sb, "Art", f.Kind);
         Line(sb, "Einstufung", ClassificationDisplay.Name(f.Classification));
-        Line(sb, "Verschlusssache", Secrecy(f.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(f.SecrecyLevel));
         Line(sb, "Staatsfraktion", f.IsStateFaction);
         Line(sb, "Badfrak", f.IsBadFaction);
         if (f.ThreatScore.HasValue)
@@ -366,7 +367,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Faction), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{f.Name} ({f.CaseNumber})", sb.ToString(), f.IsRestricted);
+        return new DossierContext($"{f.Name} ({f.CaseNumber})", sb.ToString(), f.IsRestricted, Level: f.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildPersonGroupAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -384,7 +385,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Name", g.Name);
         Line(sb, "Art", GroupsKindDisplay.Name(g.Kind));
         Line(sb, "Einstufung", ClassificationDisplay.Name(g.Classification));
-        Line(sb, "Verschlusssache", Secrecy(g.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(g.SecrecyLevel));
         if (g.EstimatedMemberCount.HasValue)
         {
             Line(sb, "Geschätzte Mitgliederzahl", g.EstimatedMemberCount.Value.ToString());
@@ -416,7 +417,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(PersonGroup), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{g.Name} ({g.CaseNumber})", sb.ToString(), g.IsRestricted);
+        return new DossierContext($"{g.Name} ({g.CaseNumber})", sb.ToString(), g.IsRestricted, Level: g.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildPartyAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -433,7 +434,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Aktenzeichen", p.CaseNumber);
         Line(sb, "Name", p.Name);
         Line(sb, "Einstufung", p.Classification.ToString());
-        Line(sb, "Verschlusssache", Secrecy(p.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(p.SecrecyLevel));
         Line(sb, "Ziele", p.Targets);
         Line(sb, "Bemerkungen", p.Remarks);
         Line(sb, "Beschreibung", p.Description);
@@ -462,7 +463,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Party), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted);
+        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted, Level: p.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildDrugRouteAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -480,7 +481,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Bezeichnung", r.Designation);
         Line(sb, "Ware", r.Substance);
         Line(sb, "Einstufung", ClassificationDisplay.Name(r.Classification));
-        Line(sb, "Verschlusssache", Secrecy(r.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(r.SecrecyLevel));
         Line(sb, "Archiviert", r.IsArchived);
 
         // named only where the viewer may open its file
@@ -546,7 +547,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(DrugRoute), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{r.Designation} ({r.CaseNumber})", sb.ToString(), r.IsRestricted);
+        return new DossierContext($"{r.Designation} ({r.CaseNumber})", sb.ToString(), r.IsRestricted, Level: r.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildOperationAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -565,7 +566,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Typ", o.Type);
         Line(sb, "Status", OperationStatusDisplay.Name(o.Status));
         Line(sb, "Einstufung", ClassificationDisplay.Name(o.Classification));
-        Line(sb, "Verschlusssache", Secrecy(o.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(o.SecrecyLevel));
         Line(sb, "Ort", o.Location);
         Line(sb, "Beginn", Fmt(o.Start));
         Line(sb, "Ende", Fmt(o.End));
@@ -582,7 +583,7 @@ public static partial class DossierContextBuilder
             "Ermittlungsleiter", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Operation), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{o.Title} ({o.CaseNumber})", sb.ToString(), o.IsRestricted);
+        return new DossierContext($"{o.Title} ({o.CaseNumber})", sb.ToString(), o.IsRestricted, Level: o.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildCaseAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -601,7 +602,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Typ", c.Type);
         Line(sb, "Status", CaseStatusDisplay.Name(c.Status));
         Line(sb, "Einstufung", ClassificationDisplay.Name(c.Classification));
-        Line(sb, "Verschlusssache", Secrecy(c.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(c.SecrecyLevel));
         Line(sb, "Beschreibung", c.Description);
         Line(sb, "Zusammenfassung", c.Summary);
         Line(sb, "Abschlussvermerk", c.ClosingNote);
@@ -613,7 +614,7 @@ public static partial class DossierContextBuilder
             "Fallführer", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Case), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), c.IsRestricted);
+        return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), c.IsRestricted, Level: c.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildTaskforceAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -680,7 +681,7 @@ public static partial class DossierContextBuilder
         sb.AppendLine("Dokument");
         Line(sb, "Titel", d.Title);
         Line(sb, "Kategorie", d.Category);
-        Line(sb, "VS-Stufe", DocumentClassificationDisplay.Label(d.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(d.SecrecyLevel));
         Line(sb, "Angepinnt", d.Pinned);
         if (!string.IsNullOrEmpty(d.OwnerTaskforceId))
         {
@@ -699,7 +700,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Document), id, includeClassificationHistory: false, view, ct);
-        return new DossierContext(d.Title, sb.ToString(), d.IsRestricted);
+        return new DossierContext(d.Title, sb.ToString(), d.IsRestricted, Level: d.SecrecyLevel);
     }
 
     /// <summary>A statute. The only stock with no classification at all, so the viewer scope is only ever used to
@@ -1015,8 +1016,8 @@ public static partial class DossierContextBuilder
 
     /// <summary>The level of a record as the dossier writes it.</summary>
     static string Secrecy(DocumentClassification level)
-        => DocumentClassificationRules.IsRestricted(level) ? $"Ja ({DocumentClassificationDisplay.ChipLabel(level)})"
-            : level == DocumentClassification.Fap ? "Nein, aber FAP (nur FIB-intern)" : "Nein";
+        => DocumentClassificationRules.IsRestricted(level) ? $"{DocumentClassificationDisplay.ChipLabel(level)} (eingestuft)"
+            : level == DocumentClassification.Fap ? "FAP (nur FIB-intern, nicht eingestuft)" : "Offen";
 
     static async Task<Dictionary<string, string>> CodenamesAsync(AppDbContext db, IEnumerable<string?> ids, CancellationToken ct)
     {

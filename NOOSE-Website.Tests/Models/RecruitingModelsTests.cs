@@ -1,4 +1,5 @@
-﻿using NOOSE_Website.Models.Recruiting;
+﻿using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Recruiting;
 
 namespace NOOSE_Website.Tests.Models;
 
@@ -150,14 +151,14 @@ public class RecruitingModelsTests
     [Fact]
     public void LinkedPersonInfo_ExposesPositionalProperties()
     {
-        var info = new LinkedPersonInfo("p1", "Doe", "FIB-P-2026-0001", 42, 80, null, true);
+        var info = new LinkedPersonInfo("p1", "Doe", "FIB-P-2026-0001", 42, 80, null, DocumentClassification.Hrb);
         Assert.Equal("p1", info.PersonId);
         Assert.Equal("Doe", info.Name);
         Assert.Equal("FIB-P-2026-0001", info.CaseNumber);
         Assert.Equal(42, info.ThreatScore);
         Assert.Equal(80, info.ThreatConfidence);
         Assert.Null(info.ScoreCalculatedAt);
-        Assert.True(info.IsClassified);
+        Assert.Equal(DocumentClassification.Hrb, info.SecrecyLevel);
     }
 
     // ----- mutable model defaults -----

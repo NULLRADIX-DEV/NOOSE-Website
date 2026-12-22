@@ -77,7 +77,7 @@ public class PublicWantedService(
     private const string NotFound = "Ausschreibung nicht gefunden.";
     private const string SourceNotFound = "Der Eintrag aus dem Steckbrief ist nicht mehr vorhanden.";
     private const string RecordNotFound = "Akte nicht gefunden.";
-    private const string Classified = "Eine eingestufte Akte wird nicht öffentlich ausgeschrieben.";
+    private const string Classified = "Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich ausgeschrieben.";
 
     // ---- outward reads ----
 

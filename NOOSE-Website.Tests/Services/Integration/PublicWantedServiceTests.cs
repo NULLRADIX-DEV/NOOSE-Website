@@ -205,7 +205,7 @@ public sealed class PublicWantedServiceTests
             () => host.Service.PublishAsync(id, null, Leader()));
 
         Assert.Equal("Akte nicht gefunden.", seen.Message);
-        Assert.Contains("eingestufte Akte", known.Message);
+        Assert.Contains("Freigabestufe „Offen“", known.Message);
     }
 
     [Fact]

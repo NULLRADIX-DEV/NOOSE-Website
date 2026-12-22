@@ -83,7 +83,7 @@ function baueTooltip(k) {
     div.className = 'noose-graph-tip';
     const typ = document.createElement('div');
     typ.style.cssText = 'font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#A8A29A;';
-    typ.textContent = k.type + (k.isClassified ? ' · Verschlusssache' : '') + (k.isArchived ? ' · Archiviert' : '');
+    typ.textContent = k.type + (k.isClassified ? ' · Eingestuft' : '') + (k.isArchived ? ' · Archiviert' : '');
     const name = document.createElement('div');
     name.style.cssText = 'font-weight:600;color:#ECE8E1;margin-top:2px;';
     name.textContent = k.designation;

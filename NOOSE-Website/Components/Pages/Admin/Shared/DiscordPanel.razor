@@ -14,7 +14,7 @@
         <p>
             Leite ausgewählte Ereignis-Kategorien zusätzlich in Discord-Channels weiter – pro Kategorie ein eigener
             Channel-Webhook. Der Nachrichtentext enthält nur einen generischen Hinweis und einen login-geschützten Link –
-            <b>niemals</b> Namen, Aktenzeichen, Notizen oder VS-Inhalte (die sieht man erst nach Login mit den nötigen
+            <b>niemals</b> Namen, Aktenzeichen, Notizen oder eingestufte Inhalte (die sieht man erst nach Login mit den nötigen
             Rechten). <b>Zusätzlich</b> wird angepingt: persönliche Kategorien (Erwähnung, Wiedervorlage) pingen die
             betroffene(n) Person(en) direkt, Broadcast-Kategorien die je Kategorie konfigurierte Rolle. Der Ping verrät
             nur <i>wer</i> bzw. <i>welche Rolle</i> gemeint ist – nicht den Inhalt.
@@ -91,7 +91,7 @@ else
                             <MudText Typo="Typo.body2">@NotificationTypeDisplay.Name(type)</MudText>
                             @if (IsInternal(type))
                             {
-                                <MudTooltip Text="Der Link kann auf eine eingestufte Akte führen – auf einen internen, zugriffsbeschränkten Channel legen.">
+                                <MudTooltip Text="Der Link kann auf eine interne Akte führen. Lege die Meldung auf einen internen, zugriffsbeschränkten Channel.">
                                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
                                              Icon="@Icons.Material.Filled.Lock">intern</MudChip>
                                 </MudTooltip>

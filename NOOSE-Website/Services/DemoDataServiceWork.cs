@@ -120,7 +120,7 @@ public partial class DemoDataService
                 "Mission Row Police Station", "Gemeinsames Lagebild, Absperrungen für den nächsten Zugriff.",
                 AppointmentVisibilityLevel.Public, "Habicht", [Habicht, Fuchs, DemoIdentity.AgentId]),
             ("Einweisung der neuen Trainees", AppointmentCategory.Meeting, AppointmentStatus.Planned, 1, 18, 2, false,
-                "Schulungsraum, FIB HQ", "Akten, Funk, Verschlusssachen. Bitte das Handbuch vorher lesen.",
+                "Schulungsraum, FIB HQ", "Akten, Funk, Freigabestufen. Bitte das Handbuch vorher lesen.",
                 AppointmentVisibilityLevel.Public, "Fuchs", [Fuchs, Specht, Reiher]),
             ("Personalgespräch Marder", AppointmentCategory.Meeting, AppointmentStatus.Postponed, 2, 16, 1, false,
                 "Büro Section Chief ID", "Nur für die Beteiligten.",

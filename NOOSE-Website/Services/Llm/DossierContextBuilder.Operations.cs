@@ -1018,12 +1018,12 @@ public static partial class DossierContextBuilder
         Line(sb, "Dateiname", f.OriginalName);
         Line(sb, "Dateityp", f.ContentType);
         Line(sb, "Größe", $"{f.SizeBytes / 1024} KB");
-        Line(sb, "Verschlusssache", Secrecy(f.SecrecyLevel));
+        Line(sb, "Freigabestufe", Secrecy(f.SecrecyLevel));
         Line(sb, "Hochgeladen", Fmt(f.CreatedAt));
         // the file itself is a binary the assistant never reads; only what the library knows about it
         sb.AppendLine("Der Dateiinhalt selbst steht nicht als Text zur Verfügung.");
 
-        return new DossierContext(f.Title, sb.ToString(), f.IsRestricted);
+        return new DossierContext(f.Title, sb.ToString(), f.IsRestricted, Level: f.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildTrainingModuleAsync(AppDbContext db, string id, CancellationToken ct)

@@ -10,12 +10,12 @@
     {
         if (Plain)
         {
-            <text>Verschlusssache</text>
+            @MentionService.ClassifiedLabel
         }
         else
         {
             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                     Icon="@Icons.Material.Filled.Lock" Class="mx-1">Verschlusssache</MudChip>
+                     Icon="@Icons.Material.Filled.Lock" Class="mx-1">@MentionService.ClassifiedLabel</MudChip>
         }
     }
     else if (seg.Type == nameof(TextImage))

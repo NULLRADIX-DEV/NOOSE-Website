@@ -375,7 +375,7 @@ public class PersonMergeService(
         await publicWanted.RetractForRecordAsync(sourceId, "Akte zusammengeführt.", actor, cancellationToken);
         if (targetBecomesRestricted)
         {
-            await publicWanted.RetractForRecordAsync(targetId, "Die Akte wurde eingestuft.", actor, cancellationToken);
+            await publicWanted.RetractForRecordAsync(targetId, "Die Akte hat nicht mehr die Freigabestufe „Offen“.", actor, cancellationToken);
         }
     }
 

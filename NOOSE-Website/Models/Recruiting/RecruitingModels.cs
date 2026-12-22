@@ -26,7 +26,7 @@ public record LinkedPersonInfo(
     int? ThreatScore,
     int? ThreatConfidence,
     DateTime? ScoreCalculatedAt,
-    bool IsClassified);
+    DocumentClassification SecrecyLevel);
 
 /// <summary>An active recruitment ban or blacklist entry, for the HRB panel and the applicant gate.</summary>
 public record BewerbungssperreInfo(

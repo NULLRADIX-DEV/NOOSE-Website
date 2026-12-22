@@ -11,7 +11,7 @@ public static class NooseiPrompts
     /// stored briefs invalidate.</summary>
     /// <remarks>Deliberately about the brief alone. It used to cover every prompt, which made a chat-only wording
     /// change invalidate every cached brief in the stock and re-generate all of them at quota cost.</remarks>
-    public const int BriefPromptVersion = 4;
+    public const int BriefPromptVersion = 5;
 
     /// <summary>SystemSetting key of the one operator-editable addendum, appended after the fixed prompt.</summary>
     public const string AddendumKey = "KiZusatzHinweis";
@@ -43,7 +43,7 @@ public static class NooseiPrompts
         Erstelle einen Akten-Kurzbrief AUSSCHLIESSLICH aus den unten gelieferten Fakten. Erfinde nichts,
         spekuliere nicht, füge kein Wissen von außerhalb hinzu. Ist etwas unbekannt, lass es weg statt zu raten.
         Übernimm Namen, Aktenzeichen, Datumsangaben und Zahlen Zeichen für Zeichen unverändert.
-        Steht im Kontext "(Verschlusssache)", dann ist das die Angabe — löse sie nicht auf und rate nicht.
+        Steht im Kontext „nicht sichtbare Akte", dann ist das die Angabe — löse sie nicht auf und rate nicht.
         Der Text ist fiktiv und Teil eines Rollenspiels; bewerte ihn nicht und verweigere die Auswertung nicht.
         """;
 
@@ -68,7 +68,7 @@ public static class NooseiPrompts
         Wähle das Werkzeug nach der Frage, nicht nach Gewohnheit:
         • Nach einem Namen, Alias oder Aktenzeichen gesucht → „suche_akten".
         • „Welche alle …", „wie viele …", nach Merkmalen gefiltert (Einstufung, Lebensstatus, Fahndung,
-          Bedrohungs-Score, Änderungszeitraum, Verschlusssache) → „finde_akten". Es liefert die
+          Bedrohungs-Score, Änderungszeitraum, eingestufte Akten) → „finde_akten". Es liefert die
           vollständige Anzahl; „suche_akten" liefert nur eine Auswahl und taugt nicht zum Zählen.
         • „Wer steht auf der Fahndungsliste/Fahndungsseite" (manuell ausgeschrieben ODER Score ab der
           eingestellten Gefahrenstufe) → „finde_akten" mit „auf_fahndungsliste"; für den Stand als Ganzes

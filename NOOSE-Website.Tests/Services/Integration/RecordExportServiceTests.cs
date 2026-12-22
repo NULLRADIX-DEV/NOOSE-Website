@@ -171,7 +171,7 @@ public sealed class RecordExportServiceTests
         var file = await service.DossierAsync(nameof(Person), id, Board);
 
         Assert.Null(await service.DossierAsync(nameof(Person), id, Leader));
-        Assert.Contains("> Personenakte · Verschlusssache", Encoding.UTF8.GetString(file!.Content));
+        Assert.Contains("> Personenakte · EAP", Encoding.UTF8.GetString(file!.Content));
     }
 
     [Fact]

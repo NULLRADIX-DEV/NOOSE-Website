@@ -80,7 +80,7 @@ public class MentionHtmlTests
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid1)}</p>",
             Map("Person", Guid1, "Geheime Person", classified: true), mayCovert: false);
 
-        Assert.Contains("Verschlusssache", result);
+        Assert.Contains(SourceVisibility.HiddenTarget, result);
         Assert.DoesNotContain("Geheime Person", result);
         Assert.DoesNotContain("<a ", result);
     }
@@ -92,7 +92,7 @@ public class MentionHtmlTests
             Map("Person", Guid1, "Geheime Person", classified: true), mayCovert: true);
 
         Assert.Contains("Geheime Person", result);
-        Assert.DoesNotContain("Verschlusssache", result);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, result);
     }
 
     // ---------- Rewrite: unresolved ----------

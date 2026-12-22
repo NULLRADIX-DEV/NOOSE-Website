@@ -248,7 +248,7 @@ public sealed class PublicFactionProfileServiceTests
             () => host.Service.PublishAsync(id, Senior()));
 
         // the senior may publish but not read classified files; telling him it is one would leak the classification
-        Assert.Contains("eingestufte Akte", forLeader.Message, StringComparison.Ordinal);
+        Assert.Contains("Freigabestufe „Offen“", forLeader.Message, StringComparison.Ordinal);
         Assert.Equal("Akte nicht gefunden.", forSenior.Message);
     }
 

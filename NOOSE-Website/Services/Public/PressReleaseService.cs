@@ -191,7 +191,7 @@ public class PressReleaseService(
         // the pages would withhold it
         if ((await PublicNoticeNames.ClosedReleasesAsync(db, [id], PublicNoticeNames.Outside, cancellationToken)).Count > 0)
         {
-            throw new InvalidOperationException("Diese Mitteilung nennt eine Ausschreibung zu einer eingestuften Akte und kann nicht veröffentlicht werden.");
+            throw new InvalidOperationException("Diese Mitteilung nennt eine Ausschreibung zu einer Akte, die nicht die Freigabestufe „Offen“ hat, und kann nicht veröffentlicht werden.");
         }
 
         if (row.Teaser.Length == 0)

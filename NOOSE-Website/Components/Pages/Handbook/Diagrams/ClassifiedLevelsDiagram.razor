@@ -1,48 +1,54 @@
-@* The four confidentiality levels side by side: who sees each one, and who sees nothing at all. *@
+@* The nine clearance levels: who reads each one and who sets it. *@
 
-<svg viewBox="0 0 640 300" role="img" aria-labelledby="vsLevelsTitle vsLevelsDesc"
+<svg viewBox="0 0 640 372" role="img" aria-labelledby="vsLevelsTitle vsLevelsDesc"
      style="width:100%;height:auto;max-width:640px;">
-    <title id="vsLevelsTitle">Die vier Stufen einer Verschlusssache</title>
+    <title id="vsLevelsTitle">Die neun Freigabestufen</title>
     <desc id="vsLevelsDesc">
-        Offen für alle internen Agenten, Führung ab Deputy Section Chief, HRT nur für die Division HRT,
-        Administration nur mit dem Kennzeichen Administration Division. Partnerkonten sehen keine Stufe.
+        Offen und FAP lesen alle Agenten des FIB, EAP das Board, RAP das HRT, AAP die Administration Division,
+        SAP die Agenten auf der Liste der Akte, die drei Department-Stufen die Mitglieder des Departments.
+        RAP und AAP gibt es auch einzeln vergeben. Das Board liest jede Stufe.
     </desc>
 
     @{
         var levels = new[]
         {
-            ("Offen", "Jeder interne Agent", "100 %"),
-            ("Führung", $"Ab {RankDisplay.DefaultName(RankRules.LeadershipFloor)}, dazu Admins", $"ab Rang {(int)RankRules.LeadershipFloor}"),
-            ("HRT", "Nur Konten der Division HRT", "Division"),
-            ("Administration", "Nur Konten der Administration Division", "Kennzeichen"),
+            ("Offen", "Alle Agenten des FIB", "Jeder mit Schreibrecht", false),
+            ("FAP", "Alle Agenten des FIB, nie Partner", "Jeder mit Schreibrecht", false),
+            ("EAP", "Board of Directors", "Board of Directors", true),
+            ("RAP", "HRT und einzeln vergeben", "Wer RAP liest", true),
+            ("AAP", "Administration und einzeln vergeben", "Wer AAP liest", true),
+            ("SAP", "Agenten auf der SAP-Liste der Akte", $"Ab {RankDisplay.DefaultName(RankRules.LeadershipFloor)}", true),
+            ("DOA, GIU, CIU intern", "Mitglieder des Departments", "Mitglieder des Departments", true),
         };
     }
 
+    <text x="32" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Stufe</text>
+    <text x="196" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Lesen</text>
+    <text x="432" y="16" font-size="11" fill="var(--mud-palette-text-secondary)">Setzen</text>
+
     @for (var i = 0; i < levels.Length; i++)
     {
-        var (name, who, hint) = levels[i];
-        var y = 20 + (i * 58);
-        var width = 596 - (i * 96);
+        var (name, readers, setters, restricted) = levels[i];
+        var y = 26 + (i * 42);
         @* wrapped in a group: Razor claims a bare <text> inside a code block for its own use *@
         <g>
-            <rect x="16" y="@y" width="@width" height="44" rx="6"
-                  fill="@(i == 0 ? "var(--mud-palette-surface)" : "var(--mud-palette-primary)")"
-                  opacity="@(i == 0 ? "1" : "0.22")"
-                  stroke="@(i == 0 ? "var(--mud-palette-lines-default)" : "var(--mud-palette-primary)")"
+            <rect x="16" y="@y" width="608" height="34" rx="6"
+                  fill="@(restricted ? "var(--mud-palette-primary)" : "var(--mud-palette-surface)")"
+                  opacity="@(restricted ? "0.22" : "1")"
+                  stroke="@(restricted ? "var(--mud-palette-primary)" : "var(--mud-palette-lines-default)")"
                   stroke-width="1.5" />
-            <text x="32" y="@(y + 20)" font-size="13" fill="var(--mud-palette-text-primary)">@name</text>
-            <text x="32" y="@(y + 36)" font-size="11" fill="var(--mud-palette-text-secondary)">@who</text>
-            <text x="@(width + 8)" y="@(y + 28)" font-size="10" text-anchor="end"
-                  fill="var(--mud-palette-text-secondary)">@hint</text>
+            <text x="32" y="@(y + 21)" font-size="13" fill="var(--mud-palette-text-primary)">@name</text>
+            <text x="196" y="@(y + 21)" font-size="11" fill="var(--mud-palette-text-primary)">@readers</text>
+            <text x="432" y="@(y + 21)" font-size="11" fill="var(--mud-palette-text-secondary)">@setters</text>
         </g>
     }
 
-    <line x1="16" y1="262" x2="624" y2="262"
+    <line x1="16" y1="330" x2="624" y2="330"
           stroke="var(--mud-palette-lines-default)" stroke-width="1" stroke-dasharray="4 4" />
-    <text x="16" y="280" font-size="11" fill="var(--mud-palette-warning)">
-        Was du nicht sehen darfst, existiert für dich nicht: keine Lücke, kein Hinweis, kein Suchtreffer.
+    <text x="16" y="348" font-size="11" fill="var(--mud-palette-text-primary)">
+        Board und Admins lesen und setzen jede Stufe, die Nur-Lese-Aufsicht liest jede.
     </text>
-    <text x="16" y="296" font-size="10" fill="var(--mud-palette-text-secondary)">
-        Partnerkonten von LSPD, DoJ und LSMD sehen keine dieser Stufen.
+    <text x="16" y="364" font-size="10" fill="var(--mud-palette-text-secondary)">
+        Partnerbehörden sehen nur offene Akten, die für sie freigegeben sind.
     </text>
 </svg>

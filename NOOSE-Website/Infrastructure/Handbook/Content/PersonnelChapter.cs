@@ -34,7 +34,7 @@ internal static class PersonnelChapter
                 <p>Die Akte ist in <strong>Reiter</strong> gegliedert: <em>Dienstaufsicht</em> (vorn, für die
                 Führung und die Administration Division), <em>Dienstgrad-Verlauf</em>, <em>Vermerke</em>, <em>Beurteilungen</em>, <em>Beförderungen</em>,
                 <em>Finanzierung</em>, <em>Verpflegung</em>, <em>KI-Kontingent</em>, <em>Module</em>, <em>Auszeichnungen</em>,
-                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Administration</em> und <em>Kommentare</em>. Oben auf der Akte
+                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Kommentare</em>. Oben auf der Akte
                 stehen die Knöpfe für Dienstausweis, Druckansicht und - wenn jemand geht - <em>Arbeit
                 übergeben</em>.</p>
                 <p>Sie ist der Führung vorbehalten. Deinen eigenen Stand siehst du in deinem Profil.</p>
@@ -157,8 +157,8 @@ internal static class PersonnelChapter
             new Article("art-wiedervorlagen-rueckstand", "wiedervorlagen-rueckstand", "Der Wiedervorlagen-Rückstand",
                 "Welche Wiedervorlagen in der Behörde liegen bleiben - und wie die Führung sie umhängt.",
                 """
-                <p>Unter <em>Wiedervorlagen-Rückstand</em> im Bereich <em>Leitung</em> sieht die Führung alle
-                offenen <strong>Wiedervorlagen</strong> der Behörde, nicht nur die eigenen. Zuerst stehen nur die
+                <p>Unter <em>Wiedervorlagen-Rückstand</em> im Bereich <em>Leitung</em> sieht die Führung die
+                offenen <strong>Wiedervorlagen</strong> aller Agenten zu den Akten, die sie selbst lesen darf. Zuerst stehen nur die
                 <strong>überfälligen</strong> da; schaltest du <em>Nur überfällige</em> aus, kommen die noch
                 anstehenden dazu. Sortieren lässt sich nach <em>Zuständig</em>, nach <em>Alter</em> - wie lange sie
                 schon überfällig ist - und nach <em>Akte</em>.</p>
@@ -172,8 +172,8 @@ internal static class PersonnelChapter
                 noch Agent - das steht hier in der Liste, als <em>gemeldet am …</em>. Jede Wiedervorlage meldet sich
                 nur einmal; erst ein neues Fälligkeitsdatum setzt das zurück. Im Profil lässt sich die Meldung
                 stummschalten.</p>
-                <p>Eine Akte, die du selbst nicht sehen darfst, bleibt auch hier unbenannt: Die Zeile zeigt nur
-                Zuständigen und Datum, ohne Akte und Notiz, und lässt sich nicht umhängen. Die
+                <p>Wiedervorlagen an Akten, deren Freigabestufe du nicht liest, fehlen in der Liste. Bist du selbst
+                zuständig, bleibt die Zeile stehen, aber ohne Akte und Notiz, und lässt sich nicht umhängen. Die
                 <strong>Nur-Lese-Aufsicht</strong> sieht die Liste, hängt aber nichts um.</p>
                 """,
                 NavKey: "wiedervorlagen.rueckstand"),
@@ -391,6 +391,43 @@ internal static class PersonnelChapter
                 """,
                 NavKey: "admin.agenten"),
 
+            new Article("art-einzelvergabe", "aap-und-rap-vergeben", "AAP und RAP einzeln vergeben",
+                "Einem Agenten eine Freigabe geben, die er nach Dienstgrad und Division nicht hätte.",
+                """
+                <p>Die meisten Freigaben ergeben sich von selbst: FAP hat jeder Agent mit Dienstgrad, EAP das Board, RAP
+                das HRT, AAP die Administration Division, und jedes Department liest seine eigene Stufe. Für alle anderen
+                Fälle lassen sich <strong>AAP</strong> und <strong>RAP</strong> einzeln vergeben. Was die Stufen öffnen,
+                steht unter <em>Freigabestufen</em>.</p>
+                <ul>
+                <li><strong>AAP</strong> vergeben und entziehen das Board, Admins und die Administration Division ab
+                Deputy Section Chief.</li>
+                <li><strong>RAP</strong> vergeben und entziehen das Board, Admins und die Leitung des HRT, also
+                Commanding Operator und Deputy Commanding Operator.</li>
+                </ul>
+                <p>Du vergibst in der Personalakte unter <em>Sicherheitsfreigaben</em> oder in der
+                <em>Agenten-Verwaltung</em>. Dort trägst du ein Ende mit Datum und Uhrzeit ein oder schaltest
+                <em>Unbefristet</em> ein. Hat der Agent die Freigabe schon einzeln, ersetzt du damit Ende und
+                Begründung. Dir selbst kannst du nichts vergeben. Bei einer gemeldeten Personalbeziehung lehnt die Seite
+                Vergabe und Entzug ab.</p>
+                <p><strong>Sie endet</strong> mit dem eingetragenen Ende, mit <em>Entziehen</em>, mit einer Kündigung und
+                beim Wechsel zu einer Partnerbehörde. Wird eine Kündigung zurückgenommen, kommt sie nicht wieder. Während
+                einer Sperre ruht sie nur. Eine Degradierung oder ein Divisionswechsel ändert an ihr nichts, dann musst
+                du sie selbst entziehen.</p>
+                <p><strong>Lesen</strong> können den Abschnitt der Agent selbst, das Board, Admins, die Administration
+                Division und die Nur-Lese-Aufsicht, die Leitung des HRT nur die Vergaben von RAP. Der Agent liest auch die
+                Begründung. Eine Benachrichtigung bekommt er nicht, aber er wird nach jeder Änderung einmal
+                abgemeldet.</p>
+                """,
+                Steps:
+                [
+                    new Step("Badge", "Personalakte öffnen",
+                        "Abschnitt Sicherheitsfreigaben, dann Freigabe vergeben. In der Agenten-Verwaltung steht dieselbe Aktion in der Zeile."),
+                    new Step("Event", "Ende festlegen",
+                        "Datum und Uhrzeit eintragen oder Unbefristet einschalten. Mit dem Ende endet der Zugriff von selbst."),
+                    new Step("LockOpen", "Entziehen",
+                        "Im selben Abschnitt neben der Freigabe. Abgelaufene Vergaben bleiben grau stehen."),
+                ]),
+
             new Article("art-bewerbungen", "bewerbungen", "Bewerbungen",
                 "Der Weg von außen in die Behörde.",
                 """
@@ -510,7 +547,8 @@ internal static class PersonnelChapter
                 <p>Jedes Partnerkonto gehört zu einer <strong>Einheit</strong> seiner Behörde, bei der DoJ etwa SID,
                 State Attorney Office oder Chief. Beide Freigaben gehen an eine Behörde, eine Einheit oder ein einzelnes
                 Konto. Die <strong>Typ-Erlaubnis</strong> je Einheit schränkt danach nur noch ein; sie gibt nichts
-                frei. Verschlusssachen sieht ein Partner nie. Ein Konto kann als <strong>Leitung</strong> seiner Einheit
+                frei. Ein Partner sieht nur Akten der Freigabestufe <em>Offen</em>, auch FAP bleibt im FIB. Bekommt eine
+                freigegebene Akte eine andere Stufe, verschwindet sie sofort für den Partner. Ein Konto kann als <strong>Leitung</strong> seiner Einheit
                 markiert sein; ob eine Leitung alle Ermittlungen der beteiligten Taskforces sieht, stellt die Einheit
                 ein.</p>
                 <p>Eine Einzelfreigabe lässt sich <strong>befristen</strong>: beim Freigeben wählst du
@@ -640,6 +678,8 @@ internal static class PersonnelChapter
                 <strong>Nachfolger</strong> oben gilt für alle Zeilen; einzelne Zeilen stellst du auf jemand anderen
                 um oder wählst sie ab. Eine Leitung oder Taskforce-Rolle geht mit über, außer der Nachfolger hat
                 dort schon eine eigene.</p>
+                <p>Einzeln vergebene Freigaben (<strong>AAP</strong> und <strong>RAP</strong>) enden mit der Kündigung und
+                kommen auch nicht zurück, wenn sie zurückgenommen wird.</p>
                 <p>Zwei Dinge gehen nicht über, sondern enden mit dem Ausscheiden: offene
                 <strong>Finanzierungsanträge</strong> und <strong>Verpflegungsanforderungen</strong> werden zurückgezogen
                 oder abgelehnt, weil Auszahlung und Ausgabe an den Antragsteller gingen, und seine Teilnahme an künftigen <strong>Terminen</strong> wird gestrichen.

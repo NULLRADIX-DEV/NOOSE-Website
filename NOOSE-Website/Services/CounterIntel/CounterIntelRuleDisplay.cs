@@ -29,7 +29,7 @@ public static class CounterIntelRuleDisplay
         }
         if (definition.ClassifiedOnly is { } classified)
         {
-            parts.Add(classified ? "nur VS" : "nur ohne VS");
+            parts.Add(classified ? "nur eingestufte Akten" : "keine eingestuften Akten");
         }
         if (definition.Classifications.Count > 0)
         {

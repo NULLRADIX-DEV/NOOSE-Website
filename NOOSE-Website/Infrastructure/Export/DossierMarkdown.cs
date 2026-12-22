@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Export;
@@ -24,7 +25,7 @@ public static partial class DossierMarkdown
         var body = kind is null ? lines : lines[1..];
 
         var output = new List<string> { $"# {OneLine(dossier.Title)}", "" };
-        var label = string.Join(" · ", new[] { kind, dossier.IsClassified ? "Verschlusssache" : null }
+        var label = string.Join(" · ", new[] { kind, DocumentClassificationDisplay.ChipLabel(dossier.Level) }
             .Where(s => !string.IsNullOrEmpty(s)));
         if (label.Length > 0)
         {

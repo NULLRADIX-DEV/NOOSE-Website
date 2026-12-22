@@ -60,7 +60,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         var random = await Observe(svc, nameof(InvestigationEvidence), W.Missing, scope);
 
         Assert.Equal(random, invisible);
-        Assert.DoesNotContain("Verschlusssache", invisible);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, invisible);
         Assert.DoesNotContain("Messer", invisible);
         Assert.DoesNotContain("ermittlungen", invisible);
         var seg = (await svc.ResolveAsync(Token(nameof(InvestigationEvidence), W.Evidence), scope)).Single();

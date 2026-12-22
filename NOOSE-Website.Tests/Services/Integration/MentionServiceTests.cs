@@ -194,7 +194,7 @@ public sealed class MentionServiceTests
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
         Assert.True(seg.Hidden);
-        Assert.Equal("Verschlusssache", seg.Text);
+        Assert.Equal(SourceVisibility.HiddenTarget, seg.Text);
         Assert.Null(seg.Href);
     }
 

@@ -35,11 +35,11 @@ internal static class DutyRegulationChapter
                 ihrem Department.</li>
                 <li><strong>Deputy Section Chief</strong> und <strong>Section Chief</strong> (Deputy Commanding
                 Operator, Commanding Operator): Beginn der Führung, beide leiten eine Division und haben dieselben
-                Rechte. Verschlusssachen werden sichtbar, sie stellen Beförderungsanträge, entscheiden in der eigenen
+                Rechte. Sie dürfen Akten auf SAP setzen, stellen Beförderungsanträge, entscheiden in der eigenen
                 Division über Beförderungen bis zum Special Agent in Charge und unterschreiben die Urkunden ihrer
                 Division. Ein Department haben sie nicht mehr, sie sind für alle zuständig.</li>
                 <li><strong>Assistant Director</strong> und darüber: das Board of Directors. Es entscheidet über
-                Beförderungen in allen Divisions.</li>
+                Beförderungen in allen Divisions und liest Akten jeder Freigabestufe.</li>
                 </ul>
                 <p>Was ein Dienstgrad im Dienst bedeutet, etwa Befugnisse, Freigaben, Ausrüstung und Gehalt,
                 regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
@@ -60,7 +60,8 @@ internal static class DutyRegulationChapter
                 wird jemand später wieder unter den Assistant Director gestuft, kehrt er dorthin zurück.</p>
                 <p>Quer zu den Divisions gibt es drei <strong>Departments</strong>: die <strong>Drug Observation
                 Administration (DOA)</strong>, die <strong>Gang Investigation Unit (GIU)</strong> und die
-                <strong>Criminal Investigation Unit (CIU)</strong>. Von Special Agent bis Special Agent in Charge
+                <strong>Criminal Investigation Unit (CIU)</strong>. Jedes hat eine eigene Freigabestufe, etwa
+                <em>GIU intern</em>, die seine Mitglieder lesen. Von Special Agent bis Special Agent in Charge
                 gehört jeder Agent zu genau einem Department, gleich ob er in der ID oder im HRT dient. Ein Trainee
                 hat keines, und die Führung ab Deputy Section Chief auch nicht: sie ist für alle Departments
                 zuständig. Wer dorthin aufsteigt, verliert sein Department. Die Special
@@ -78,7 +79,7 @@ internal static class DutyRegulationChapter
                 <p>Die <strong>Administration Division</strong> ist weder Division noch Department, sondern ein
                 zusätzliches Kennzeichen am Konto, das es schon ab Trainee gibt. Wer es trägt, behält Division und
                 Department. Auf der Seite darf er Bewerbungen bearbeiten, Tests zuweisen, Ausbildungsmodule
-                abhaken, Departments zuordnen und das Handbuch pflegen. Bewerbungen, Tests, Einarbeitung und
+                abhaken, Departments zuordnen, das Handbuch pflegen und Akten der Stufe AAP lesen. Bewerbungen, Tests, Einarbeitung und
                 Departments teilt sich die Administration Division nur mit dem Board; die übrige Führung, etwa die
                 Leitung des HRT, hat darauf keinen Zugriff.</p>
                 <p>Die Plätze je Einheit sind ein <strong>weiches Limit</strong>: Board 4, ID 27, HRT 9; die

@@ -102,11 +102,11 @@
                                 }
                             </div>
 
-                            <MudSelect T="bool?" Label="Verschlusssache" @bind-Value="_definition.ClassifiedOnly"
+                            <MudSelect T="bool?" Label="Eingestufte Akten" @bind-Value="_definition.ClassifiedOnly"
                                        Variant="Variant.Outlined" Dense="true">
                                 <MudSelectItem T="bool?" Value="@((bool?)null)">egal</MudSelectItem>
-                                <MudSelectItem T="bool?" Value="@((bool?)true)">nur VS-Akten</MudSelectItem>
-                                <MudSelectItem T="bool?" Value="@((bool?)false)">nur Akten ohne VS</MudSelectItem>
+                                <MudSelectItem T="bool?" Value="@((bool?)true)">nur eingestufte</MudSelectItem>
+                                <MudSelectItem T="bool?" Value="@((bool?)false)">keine eingestuften</MudSelectItem>
                             </MudSelect>
 
                             <MudSelect T="Classification" Label="Einstufung" MultiSelection="true"
@@ -435,7 +435,7 @@
             var parts = new List<string>();
             if (_definition.EntityTypes.Count > 0) parts.Add($"{_definition.EntityTypes.Count} Typ(en)");
             if (_definition.EntityIds.Count > 0) parts.Add($"{_definition.EntityIds.Count} Akte(n)");
-            if (_definition.ClassifiedOnly is { } c) parts.Add(c ? "nur VS" : "ohne VS");
+            if (_definition.ClassifiedOnly is { } c) parts.Add(c ? "nur eingestufte" : "keine eingestuften");
             if (_definition.Classifications.Count > 0) parts.Add($"{_definition.Classifications.Count} Einstufung(en)");
             if (_definition.TagIds.Count > 0) parts.Add($"{_definition.TagIds.Count} Tag(s)");
             return parts.Count == 0 ? "alle Akten" : string.Join(", ", parts);

@@ -78,7 +78,7 @@ public sealed class FilterRecordsTool(
             "score_max": { "type": "integer", "minimum": 0, "maximum": 100 },
             "geaendert_seit_tagen": { "type": "integer", "minimum": 1, "maximum": 3650,
                                       "description": "Nur Akten, die in diesem Zeitraum zuletzt geändert wurden." },
-            "nur_verschlusssache": { "type": "boolean", "description": "Nur als Verschlusssache geführte Akten." },
+            "nur_verschlusssache": { "type": "boolean", "description": "Nur eingestufte Akten: Freigabestufe EAP, RAP, AAP, SAP oder die eines Departments, dazu Taskforces unter Verschluss. Offene Akten und FAP zählen nicht." },
             "max": { "type": "integer", "minimum": 1, "maximum": 40, "description": "Höchstzahl gelisteter Akten." },
             "nur_anzahl": { "type": "boolean", "description": "Nur die Anzahl liefern, ohne Einzelakten." }
           }
@@ -156,7 +156,7 @@ public sealed class FilterRecordsTool(
             }
             if (DocumentClassificationRules.IsRestricted(row.Secrecy))
             {
-                sb.Append(" | Verschlusssache");
+                sb.Append(" | eingestufte Akte");
             }
             else if (row.Secrecy == DocumentClassification.Fap)
             {
@@ -436,7 +436,7 @@ public sealed class FilterRecordsTool(
             if (ScoreMin is { } min) { parts.Add($"Score ab {min}"); }
             if (ScoreMax is { } max) { parts.Add($"Score bis {max}"); }
             if (ChangedWithinDays is { } days) { parts.Add($"in den letzten {days} Tagen angelegt oder geändert"); }
-            if (ClassifiedOnly) { parts.Add("nur Verschlusssachen"); }
+            if (ClassifiedOnly) { parts.Add("nur eingestufte Akten"); }
             if (WantedOnly) { parts.Add("nur zur Fahndung ausgeschrieben"); }
             if (OnWantedBoard) { parts.Add("auf der Fahndungsliste"); }
             if (Status is { Length: > 0 } state) { parts.Add("Status " + state); }

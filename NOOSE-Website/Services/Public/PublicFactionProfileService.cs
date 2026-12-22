@@ -27,7 +27,7 @@ public class PublicFactionProfileService(
 
     private const string NotFound = "Organisationsprofil nicht gefunden.";
     private const string RecordNotFound = "Akte nicht gefunden.";
-    private const string Classified = "Eine eingestufte Akte wird nicht öffentlich dargestellt.";
+    private const string Classified = "Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich dargestellt.";
 
     // ---- outward reads ----
 

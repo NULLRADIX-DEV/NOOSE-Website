@@ -62,8 +62,8 @@ else
             <MudSwitch T="bool" @bind-Value="_linkPreview" Disabled="@(!_mayEdit)" Color="Color.Primary"
                        Label="Link-Vorschau für Akten" />
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Postet ein Agent einen Link auf eine Personen- oder Fraktionsakte, antwortet der Bot mit der Karte, so wie der
-                Poster sie sehen darf. Braucht im Discord-Entwicklerportal den Schalter <em>Message Content Intent</em>; ist er dort aus, muss auf dem Server <code>Discord__MessageContent=false</code> stehen, sonst verbindet sich der Bot nicht.
+                Postet ein Agent einen Link auf eine Personen- oder Fraktionsakte, antwortet der Bot mit der Karte, wenn
+                der Poster die Akte sehen darf und sie offen oder FAP ist. Bei einer eingestuften Akte steht dort nur „Eingestufte Akte“. Braucht im Discord-Entwicklerportal den Schalter <em>Message Content Intent</em>; ist er dort aus, muss auf dem Server <code>Discord__MessageContent=false</code> stehen, sonst verbindet sich der Bot nicht.
             </MudText>
         </section>
 

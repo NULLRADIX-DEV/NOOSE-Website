@@ -499,7 +499,7 @@ public class BewerbungService(
             return null;
         }
         return new LinkedPersonInfo(person.Id, person.Name, person.CaseNumber,
-            person.ThreatScore, person.ThreatConfidence, person.ScoreCalculatedAt, person.IsRestricted);
+            person.ThreatScore, person.ThreatConfidence, person.ScoreCalculatedAt, person.SecrecyLevel);
     }
 
     public async Task<List<BewerbungMessage>> GetMessagesAsync(string id, BewerbungMessageAudience audience, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

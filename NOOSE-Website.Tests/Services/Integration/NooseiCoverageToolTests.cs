@@ -464,7 +464,7 @@ public sealed class NooseiCoverageToolTests
             [
                 new(true, "Otto Offen", "Person", $"/personen/{id}"),
                 new(false, " und "),
-                new(true, "Verschlusssache", "Person", null, Hidden: true),
+                new(true, SourceVisibility.HiddenTarget, "Person", null, Hidden: true),
             ]));
 
         var result = await new ResolveMentionTool(mentions).InvokeAsync(
