@@ -43,7 +43,8 @@ public static class PublicNoticeNames
         => numbers.Any(n => texts.Any(t => t is not null && t.Contains(n, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Of these press releases, the ones whose draft or published text quotes a notice closed to the reader.</summary>
-    /// <remarks>Only bodies that carry some notice number are loaded; the numbers are compared in memory.</remarks>
+    /// <remarks>Titles and teasers decide first; a body is loaded only for a release they leave open, and only when it
+    /// carries some notice number.</remarks>
     public static async Task<HashSet<string>> ClosedReleasesAsync(AppDbContext db, IReadOnlyCollection<string> releaseIds,
         ClearanceScope reader, CancellationToken cancellationToken = default)
     {
@@ -51,24 +52,32 @@ public static class PublicNoticeNames
         {
             return [];
         }
-        var texts = await QuotingANotice(db, releaseIds.ToList())
-            .Select(m => new { m.Id, m.Title, m.Teaser, m.DraftHtml, m.ContentTitle, m.ContentTeaser, m.ContentHtml })
+        var ids = releaseIds.ToList();
+        var heads = await db.Pressemitteilungen.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => new { m.Id, m.Title, m.Teaser, m.ContentTitle, m.ContentTeaser })
             .ToListAsync(cancellationToken);
-        return texts.Where(m => Quotes(numbers, m.Title, m.Teaser, m.DraftHtml, m.ContentTitle, m.ContentTeaser, m.ContentHtml))
+        var closed = heads.Where(m => Quotes(numbers, m.Title, m.Teaser, m.ContentTitle, m.ContentTeaser))
             .Select(m => m.Id)
             .ToHashSet(StringComparer.Ordinal);
+        var undecided = heads.Select(m => m.Id).Where(id => !closed.Contains(id)).ToList();
+        if (undecided.Count > 0)
+        {
+            var bodies = await QuotingInTheBody(db, undecided)
+                .Select(m => new { m.Id, m.DraftHtml, m.ContentHtml })
+                .ToListAsync(cancellationToken);
+            closed.UnionWith(bodies.Where(m => Quotes(numbers, m.DraftHtml, m.ContentHtml)).Select(m => m.Id));
+        }
+        return closed;
     }
 
-    /// <summary>Of these releases, trash included, the ones with some notice number in any of their texts.</summary>
-    internal static IQueryable<Pressemitteilung> QuotingANotice(AppDbContext db, List<string> ids)
+    /// <summary>Of these releases, trash included, the ones with some notice number in a body.</summary>
+    internal static IQueryable<Pressemitteilung> QuotingInTheBody(AppDbContext db, List<string> ids)
     {
         const string marker = PublicWantedService.CaseNumberPrefix + "-";
         return db.Pressemitteilungen.IgnoreQueryFilters().AsNoTracking()
             .Where(m => ids.Contains(m.Id))
-            .Where(m => m.Title.Contains(marker) || m.Teaser.Contains(marker)
-                || (m.DraftHtml != null && m.DraftHtml.Contains(marker))
-                || (m.ContentTitle != null && m.ContentTitle.Contains(marker))
-                || (m.ContentTeaser != null && m.ContentTeaser.Contains(marker))
+            .Where(m => (m.DraftHtml != null && m.DraftHtml.Contains(marker))
                 || (m.ContentHtml != null && m.ContentHtml.Contains(marker)));
     }
 

@@ -506,8 +506,8 @@ public class PublicSearchProviderTests
             {
                 Id = "open", Title = Needle + " offen", Teaser = "x", Status = PressReleaseStatus.Entwurf, CreatedAt = start,
             });
-            // newer ones about the closed file
-            for (var i = 1; i <= 2; i++)
+            // newer ones about the closed file, more than a category shows
+            for (var i = 1; i <= 8; i++)
             {
                 db.Pressemitteilungen.Add(new Pressemitteilung
                 {
@@ -517,11 +517,14 @@ public class PublicSearchProviderTests
             }
             await db.SaveChangesAsync();
         }
-        async Task<List<string>> HitsAsync(Rank rank) => (await SearchTestHost.NewService(ctx).SearchAsync(Text(Needle),
+        var options = SearchTestHost.Settings();
+        options.PerCategory = 3;
+        async Task<List<string>> HitsAsync(Rank rank) => (await SearchTestHost.NewService(ctx, options: options).SearchAsync(Text(Needle),
                 ClaimsPrincipalBuilder.Agent("x").WithRank(rank).Build()))
             .Groups.Where(g => g.Category == nameof(Pressemitteilung)).SelectMany(g => g.Hit).Select(h => h.TargetId).Order().ToList();
 
         Assert.Equal(["open"], await HitsAsync(Rank.SectionChief));
-        Assert.Equal(["open", "zu1", "zu2"], await HitsAsync(Rank.Director));
+        // whoever reads them all gets the newest page
+        Assert.Equal(["zu6", "zu7", "zu8"], await HitsAsync(Rank.Director));
     }
 }

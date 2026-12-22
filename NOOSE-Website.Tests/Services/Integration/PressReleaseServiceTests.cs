@@ -708,4 +708,33 @@ public sealed class PressReleaseServiceTests
         Assert.Equal(PressReleaseService.WithheldTitle, Assert.Single(await host.Service.GetTrashAsync(ViewerScope.From(chief))).Title);
         Assert.Equal("Gefasst: Max Muster", Assert.Single(await host.Service.GetTrashAsync(TestScopes.Leader)).Title);
     }
+
+    [Fact]
+    public async Task OnlyReleasesTheHeadlinesLeaveOpen_LoadTheirBody()
+    {
+        using var ctx = await SeededAsync();
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            db.Pressemitteilungen.AddRange(
+                new Pressemitteilung { Id = "title", Title = "Zu FIB-FA-2026-0007", Teaser = "x", DraftHtml = "<p>FIB-FA-2026-0007</p>" },
+                new Pressemitteilung { Id = "body", Title = "Bericht", Teaser = "x", ContentHtml = "<p>FIB-FA-2026-0007</p>" },
+                new Pressemitteilung { Id = "other", Title = "Bericht", Teaser = "x", DraftHtml = "<p>FIB-FA-2026-0001</p>" });
+            await db.SaveChangesAsync();
+        }
+        var counter = new CountingCommandInterceptor();
+        await using var read = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(ctx.Connection).AddInterceptors(counter).Options);
+
+        Assert.Equal(["title"], await PublicNoticeNames.ClosedReleasesAsync(read, ["title"], PublicNoticeNames.Outside));
+        Assert.DoesNotContain(counter.Commands, c => c.Contains("EntwurfHtml", StringComparison.Ordinal));
+
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(read, ["title", "body", "other"], PublicNoticeNames.Outside);
+        Assert.Equal(["body", "title"], closed.Order());
+        Assert.Contains(counter.Commands, c => c.Contains("EntwurfHtml", StringComparison.Ordinal));
+    }
 }

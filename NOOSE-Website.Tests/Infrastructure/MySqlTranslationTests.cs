@@ -2492,7 +2492,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .Where(n => ids.Contains(n.RecipientId) && n.Type == NotificationType.RecordModified && n.Href == "/personen/p"
                 && (n.ReadAt == null || quiet.Contains(n.RecipientId)))
             .ToQueryString());
-        Assert.Contains("LIKE", PublicNoticeNames.QuotingANotice(_db, ids).Select(m => m.Id).ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("LIKE", PublicNoticeNames.QuotingInTheBody(_db, ids).Select(m => m.Id).ToQueryString(), StringComparison.Ordinal);
     }
 
     [Fact]
