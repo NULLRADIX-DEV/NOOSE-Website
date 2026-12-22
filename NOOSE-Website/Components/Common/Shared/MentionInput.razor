@@ -98,7 +98,6 @@
 
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
     private bool _isPartner;
-    private ViewerScope _viewer;
     private bool _mayRealName;
     private bool _mayWrite;
     private ClaimsPrincipal? _user;
@@ -127,7 +126,6 @@
             _user = user;
             _mayWrite = user.MayWrite();
             _isPartner = user.IsPartner();
-            _viewer = ViewerScope.From(user);
             _mayRealName = user.MayRealNameSee();
         }
     }
@@ -331,7 +329,7 @@
             _references = new();
             return;
         }
-        var segments = await MentionService.ResolveAsync(_text, _viewer);
+        var segments = await MentionService.ResolveAsync(_text, _user is null ? default : ViewerScope.From(_user));
         _references = segments.Where(s => s.IsReference).ToList();
     }
 

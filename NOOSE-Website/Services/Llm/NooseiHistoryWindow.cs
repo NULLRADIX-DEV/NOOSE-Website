@@ -12,7 +12,8 @@ public sealed record NooseiHistoryRow(
     string? ToolName = null,
     string? ToolCallId = null,
     string? ToolCallsJson = null,
-    bool IsError = false);
+    bool IsError = false,
+    string? SourcesJson = null);
 
 /// <summary>Builds the wire history of a follow-up turn: whole turns only, inside a token budget, with the older
 /// tool output compacted.</summary>

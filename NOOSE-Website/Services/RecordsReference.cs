@@ -101,6 +101,11 @@ public static class RecordsReference
             }
         }
 
+        // without a viewer the map holds closed records too
+        if (viewer is not null)
+        {
+            NamedRecords.Note(map.Keys);
+        }
         return map;
     }
 

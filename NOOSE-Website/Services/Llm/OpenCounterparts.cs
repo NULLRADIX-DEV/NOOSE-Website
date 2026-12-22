@@ -59,6 +59,7 @@ internal static class OpenCounterparts
                 names.Remove((nameof(Document), id));
             }
         }
+        NamedRecords.Note(names.Keys);
         return names;
     }
 }

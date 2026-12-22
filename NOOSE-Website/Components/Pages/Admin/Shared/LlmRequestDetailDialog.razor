@@ -69,15 +69,24 @@
             </div>
         }
 
-        <MudText Typo="Typo.overline" Class="mud-text-secondary">Eingabe</MudText>
-        <MudPaper Elevation="0" Class="pa-3 mb-3" Style="background:rgba(255,255,255,0.04);border-radius:8px;">
-            <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Prompt ?? "—")</MudText>
-        </MudPaper>
+        @if (Detail.TextWithheld)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur das Board.
+            </MudAlert>
+        }
+        else
+        {
+            <MudText Typo="Typo.overline" Class="mud-text-secondary">Eingabe</MudText>
+            <MudPaper Elevation="0" Class="pa-3 mb-3" Style="background:rgba(255,255,255,0.04);border-radius:8px;">
+                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Prompt ?? "—")</MudText>
+            </MudPaper>
 
-        <MudText Typo="Typo.overline" Class="mud-text-secondary">Antwort</MudText>
-        <MudPaper Elevation="0" Class="pa-3" Style="background:rgba(113,97,74,0.1);border-radius:8px;">
-            <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Answer ?? "—")</MudText>
-        </MudPaper>
+            <MudText Typo="Typo.overline" Class="mud-text-secondary">Antwort</MudText>
+            <MudPaper Elevation="0" Class="pa-3" Style="background:rgba(113,97,74,0.1);border-radius:8px;">
+                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Answer ?? "—")</MudText>
+            </MudPaper>
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Close">Schließen</MudButton>

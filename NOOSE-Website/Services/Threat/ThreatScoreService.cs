@@ -593,14 +593,17 @@ public class ThreatScoreService(
     {
         string? name;
         string href;
+        DocumentClassification level;
         if (entityType == nameof(Faction))
         {
-            name = await db.Factions.Where(f => f.Id == entityId).Select(f => f.Name).FirstOrDefaultAsync(ct);
+            var faction = await db.Factions.Where(f => f.Id == entityId).Select(f => new { f.Name, f.SecrecyLevel }).FirstOrDefaultAsync(ct);
+            (name, level) = (faction?.Name, faction?.SecrecyLevel ?? default);
             href = $"/fraktionen/{entityId}";
         }
         else if (entityType == nameof(Person))
         {
-            name = await db.People.Where(p => p.Id == entityId).Select(p => p.Name).FirstOrDefaultAsync(ct);
+            var person = await db.People.Where(p => p.Id == entityId).Select(p => new { p.Name, p.SecrecyLevel }).FirstOrDefaultAsync(ct);
+            (name, level) = (person?.Name, person?.SecrecyLevel ?? default);
             href = $"/personen/{entityId}";
         }
         else
@@ -612,9 +615,10 @@ public class ThreatScoreService(
             return;
         }
 
-        // leadership sees classified records, so no per-record visibility gate needed here
+        // the title names the record, and leadership below the Board does not read every level
         var leadershipIds = await db.Users.OnlySelectable()
             .Where(u => u.IsAdmin || (u.Rank != null && u.Rank >= RankRules.LeadershipFloor))
+            .WhoMaySee(db, entityType, entityId, level, DateTime.UtcNow)
             .Select(u => u.Id)
             .ToListAsync(ct);
 

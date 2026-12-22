@@ -388,6 +388,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
             if (targets.TryGetValue((p.OtherType, p.OtherId), out var info))
             {
+                NamedRecords.Note(p.OtherType, p.OtherId);
                 result.Add((p.V.Kind, new LinkDisplay(p.V.Id, p.OtherType, p.OtherId, p.V.Label, info.Designation, p.V.Automatic, info.Href)));
             }
             else if (KnownTypes.Contains(p.OtherType))

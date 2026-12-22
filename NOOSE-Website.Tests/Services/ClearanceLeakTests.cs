@@ -90,7 +90,7 @@ public sealed class ClearanceLeakTests
             cache ?? new DashboardCache(new MemoryCache(new MemoryCacheOptions()), TimeProvider.System), DbFanOutGate.Unbounded);
     }
 
-    private static FilterRecordsTool Filter(SqliteTestContext ctx)
+    internal static FilterRecordsTool Filter(SqliteTestContext ctx)
     {
         var threat = Substitute.For<IThreatScoreService>();
         return NooseiToolHost.Filter(people: new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
@@ -403,7 +403,8 @@ public sealed class ClearanceLeakTests
         using var ctx = new SqliteTestContext();
         SeedLevels(ctx);
         await using var db = ctx.NewContext();
-        var hidden = await HiddenNames.LoadAsync(db, ViewerScope.From(SectionChief()));
+        // rows from before the source list
+        var gate = await StoredAnswerGate.LoadAsync(db, ViewerScope.From(SectionChief()), [NooseiSources.Parse(null)]);
         static NooseiHistoryRow Row(string role, string content) => new(role, content, null, null, null, false);
         List<NooseiHistoryRow> rows =
         [
@@ -411,7 +412,7 @@ public sealed class ClearanceLeakTests
             Row("user", "Kennst du Emil Eapwald?"), Row("assistant", "Dazu liegt mir nichts vor."),
         ];
 
-        var kept = NooseiChatService.WithoutHiddenTurns(rows, hidden);
+        var kept = NooseiChatService.WithoutHiddenTurns(rows, gate);
 
         // the owner's own words are no evidence
         Assert.Equal(rows.Skip(2), kept);

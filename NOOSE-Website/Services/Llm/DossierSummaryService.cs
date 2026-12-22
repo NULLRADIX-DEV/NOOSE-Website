@@ -74,7 +74,7 @@ public sealed class DossierSummaryService(
         var stale = context is null || Hash(PromptRedactor.Clip(context.Value.Text)) != row.ContentHash;
         var view = View(row, stale);
         // an up-to-date one fits its readers; an old one was written under other levels
-        return stale && view.Brief is { } brief && (await HiddenNames.LoadAsync(db, scope, cancellationToken)).In(Flat(brief))
+        return stale && view.Brief is { } brief && await ClosedAsync(db, brief, scope, cancellationToken)
             ? new DossierSummaryView(IsConfigured, false, null, null, false)
             : view;
     }
@@ -111,6 +111,12 @@ public sealed class DossierSummaryService(
         // Unchanged source and no force → reuse, no model call.
         if (!force && existing is not null && existing.ContentHash == hash && existing.BriefJson is not null)
         {
+            // same text, same records: a brief from before the list gets it here
+            if (View(existing, stale: false).Brief is { Read: null } older)
+            {
+                existing.BriefJson = JsonSerializer.Serialize(older with { Read = context.Named ?? [] }, DossierBrief.Json);
+                await db.SaveChangesAsync(cancellationToken);
+            }
             return View(existing, stale: false);
         }
 
@@ -132,7 +138,7 @@ public sealed class DossierSummaryService(
             db.DossierSummaries.Add(existing);
         }
         existing.ContentHash = hash;
-        existing.BriefJson = JsonSerializer.Serialize(brief, DossierBrief.Json);
+        existing.BriefJson = JsonSerializer.Serialize(brief with { Read = context.Named ?? [] }, DossierBrief.Json);
         existing.SchemaVersion = NooseiSchemas.KurzbriefVersion;
         existing.PromptVersion = NooseiPrompts.BriefPromptVersion;
         // the upstream the brief actually ran on; a model id only identifies a model together with its endpoint
@@ -323,6 +329,19 @@ public sealed class DossierSummaryService(
     private static readonly Regex FenceRegex = new(@"^```[a-zA-Z]*\s*|\s*```$", RegexOptions.Multiline | RegexOptions.Compiled);
 
     // ---- helpers ----
+
+    /// <summary>True if the brief was made of a record this reader may not open.</summary>
+    /// <remarks>Its stored list decides; only a brief from before the list is searched for names.</remarks>
+    private static async Task<bool> ClosedAsync(AppDbContext db, DossierBrief brief, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        if (scope.Clearance.SeesAll)
+        {
+            return false;
+        }
+        return brief.Read is { } read
+            ? (await RecordVisibility.HiddenRefsAsync(db, read.Select(r => (r.Type, r.Id)).ToList(), scope, cancellationToken)).Count > 0
+            : (await HiddenNames.LoadAsync(db, scope, cancellationToken)).In(Flat(brief));
+    }
 
     /// <summary>Everything a brief says, for a search through it.</summary>
     private static string Flat(DossierBrief brief)

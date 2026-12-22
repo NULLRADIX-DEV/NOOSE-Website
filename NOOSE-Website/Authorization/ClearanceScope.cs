@@ -43,6 +43,10 @@ public readonly record struct ClearanceScope(
         : !IsInternal ? "open"
         : $"{(HasRap ? "r" : "-")}{(HasAap ? "a" : "-")}{(Department is { } d ? ((int)d).ToString() : "-")}:{MeId}";
 
+    /// <summary>The same levels for a shared figure; the agent id stays only for someone on a SAP list.</summary>
+    public ClearanceScope Shared(bool onSapList) => new(SeesAll, IsInternal, HasRap, HasAap, Department,
+        MayAssignEap: false, MaySetSap: false, MeId: onSapList && IsInternal && !SeesAll ? MeId : null);
+
     /// <summary>Derives the scope from the signed-in agent's claims.</summary>
     public static ClearanceScope From(ClaimsPrincipal user, DateTime utcNow)
     {

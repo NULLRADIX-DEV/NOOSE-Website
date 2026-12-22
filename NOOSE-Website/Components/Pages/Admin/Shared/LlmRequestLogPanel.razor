@@ -7,8 +7,16 @@
 @inject ISnackbar Snackbar
 
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Jede FIBI-Anfrage mit Eingabe, Antwort und Kosten. Der angehängte Akteninhalt wird bewusst nicht
-    mitgeschrieben — nur, welche Akten und Werkzeuge berührt wurden.
+    @if (_readsEveryText)
+    {
+        <text>Jede FIBI-Anfrage mit Eingabe, Antwort und Kosten. Der angehängte Akteninhalt wird bewusst nicht
+        mitgeschrieben — nur, welche Akten und Werkzeuge berührt wurden.</text>
+    }
+    else
+    {
+        <text>Jede FIBI-Anfrage mit ihren Kennzahlen. Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur
+        das Board; der Volltext sucht deshalb nur in deinen eigenen Anfragen.</text>
+    }
 </MudText>
 
 @* phones: full text on top, the other filters fold behind "Filter (n)"; from 600px up the grid stands as before *@
@@ -49,7 +57,7 @@
         <MudDatePicker @bind-Date="_to" Label="Bis" Variant="Variant.Outlined" Margin="Margin.Dense" />
     </MudItem>
     <MudItem xs="12" sm="6" md="3">
-        <MudTextField @bind-Value="_filter.Text" Label="Volltext" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <MudTextField @bind-Value="_filter.Text" Label="@(_readsEveryText ? "Volltext" : "Volltext (eigene Anfragen)")" Variant="Variant.Outlined" Margin="Margin.Dense" />
     </MudItem>
     <MudItem xs="12" sm="6" md="3" Class="@($"d-flex align-center {FilterClass}")">
         <MudSwitch T="bool" @bind-Value="_filter.AnomalousOnly" Color="Color.Warning" Label="Nur Auffällige" />
@@ -150,11 +158,13 @@
     /// <summary>Real money is the AI owner's alone. Counter-intelligence reads this log for behaviour, and
     /// behaviour is fully described by tokens.</summary>
     private bool _maySeeCost;
+    private bool _readsEveryText;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _maySeeCost = _user.IsAiOwner();
+        _readsEveryText = ViewerScope.From(_user).Clearance.SeesAll;
         // the rail recreates this panel on every section switch, so the filter lives in the URL
         ReadUrlState();
         try

@@ -19,7 +19,8 @@ using NOOSE_Website.Services.Search;
 namespace NOOSE_Website.Services;
 
 /// <summary>Assembled, codename-safe dossier context for a record.</summary>
-public readonly record struct DossierContext(string Title, string Text, bool IsClassified);
+/// <param name="Named">The record itself and every other one the text names, for the source list of what is made of it.</param>
+public readonly record struct DossierContext(string Title, string Text, bool IsClassified, IReadOnlyList<RecordRef>? Named = null);
 
 /// <summary>Builds a comprehensive German plain-text dossier for a record, for AI summarisation.</summary>
 /// <remarks>Split across two files: the record kinds proper live here, everything the agency runs on — duty,
@@ -32,6 +33,16 @@ public static partial class DossierContextBuilder
     /// the minimum-privilege scope a cached brief must be generated at.</param>
     public static async Task<DossierContext?> BuildAsync(
         AppDbContext db, string entityType, string entityId, ViewerScope? scope = null, CancellationToken cancellationToken = default)
+    {
+        using var named = NamedRecords.Collect();
+        named.Add(entityType, entityId);
+        return await DispatchAsync(db, entityType, entityId, scope, cancellationToken) is { } context
+            ? context with { Named = named.ToList() }
+            : null;
+    }
+
+    static async Task<DossierContext?> DispatchAsync(
+        AppDbContext db, string entityType, string entityId, ViewerScope? scope, CancellationToken cancellationToken)
         => entityType switch
         {
             nameof(Person) => await BuildPersonAsync(db, entityId, scope, cancellationToken),
@@ -245,6 +256,7 @@ public static partial class DossierContextBuilder
                 {
                     r.Type,
                     r.Note,
+                    OtherId = r.PersonAId == id ? r.PersonBId : r.PersonAId,
                     Other = r.PersonAId == id ? r.PersonB!.Name : r.PersonA!.Name,
                 }), ct);
         if (relTotal > 0)
@@ -252,6 +264,7 @@ public static partial class DossierContextBuilder
             sb.AppendLine($"— Beziehungen ({relTotal}) —");
             foreach (var r in relations)
             {
+                NamedRecords.Note(nameof(Person), r.OtherId);
                 sb.Append("• ").Append(RelationTypeDisplay.Name(r.Type)).Append(": ")
                     .Append(string.IsNullOrWhiteSpace(r.Other) ? "(unbekannt)" : r.Other);
                 if (Free(r.Note) is { Length: > 0 } note)
@@ -318,6 +331,7 @@ public static partial class DossierContextBuilder
             db.FactionMembers.AsNoTracking().Where(x => x.FactionId == id && members.Contains(x.PersonId))
                 .Select(x => new MemberProj
                 {
+                    PersonId = x.PersonId,
                     Name = x.Person!.Name,
                     RoleOrRank = x.Rank,
                     IsLead = x.IsLead,
@@ -383,6 +397,7 @@ public static partial class DossierContextBuilder
             db.PersonGroupMembers.AsNoTracking().Where(x => x.PersonGroupId == id && members.Contains(x.PersonId))
                 .Select(x => new MemberProj
                 {
+                    PersonId = x.PersonId,
                     Name = x.Person!.Name,
                     RoleOrRank = x.Role,
                     IsLead = x.IsLead,
@@ -428,6 +443,7 @@ public static partial class DossierContextBuilder
             db.PartyMembers.AsNoTracking().Where(x => x.PartyId == id && members.Contains(x.PersonId))
                 .Select(x => new MemberProj
                 {
+                    PersonId = x.PersonId,
                     Name = x.Person!.Name,
                     RoleOrRank = x.Role,
                     IsLead = x.IsLead,
@@ -470,7 +486,7 @@ public static partial class DossierContextBuilder
         // named only where the viewer may open its file
         if (r.FactionId is not null)
         {
-            Line(sb, "Fraktion", await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance)
+            LinkedLine(sb, "Fraktion", nameof(Faction), r.FactionId, await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance)
                 .Where(x => x.Id == r.FactionId).Select(x => x.Name).FirstOrDefaultAsync(ct));
         }
         Line(sb, "Beschreibung", r.Description);
@@ -502,6 +518,7 @@ public static partial class DossierContextBuilder
         var people = db.DrugRoutePeople.AsNoTracking().Where(x => x.DrugRouteId == id && members.Contains(x.PersonId))
             .Select(x => new MemberProj
             {
+                PersonId = x.PersonId,
                 Name = x.Person!.Name,
                 RoleOrRank = x.Role,
                 IsLead = false,
@@ -512,6 +529,7 @@ public static partial class DossierContextBuilder
             sb.AppendLine($"— Beteiligte Personen ({peopleTotal}) —");
             foreach (var m in peopleRows)
             {
+                NamedRecords.Note(nameof(Person), m.PersonId);
                 sb.Append("• ").Append(string.IsNullOrWhiteSpace(m.Name) ? "(unbekannt)" : m.Name);
                 if (!string.IsNullOrWhiteSpace(m.RoleOrRank))
                 {
@@ -726,6 +744,7 @@ public static partial class DossierContextBuilder
         sb.AppendLine($"— Mitglieder ({total}) —");
         foreach (var m in rows)
         {
+            NamedRecords.Note(nameof(Person), m.PersonId);
             sb.Append("• ").Append(string.IsNullOrWhiteSpace(m.Name) ? "(unbekannt)" : m.Name);
             if (!string.IsNullOrWhiteSpace(m.RoleOrRank))
             {
@@ -759,6 +778,8 @@ public static partial class DossierContextBuilder
             .Select(m => new AffiliationProj
             {
                 Kind = "Fraktion",
+                Type = nameof(Faction),
+                Id = m.FactionId,
                 Name = m.Faction!.Name,
                 CaseNumber = m.Faction!.CaseNumber,
                 RoleLabel = "Rang",
@@ -770,6 +791,8 @@ public static partial class DossierContextBuilder
             .Select(m => new AffiliationProj
             {
                 Kind = "Personengruppe",
+                Type = nameof(PersonGroup),
+                Id = m.PersonGroupId,
                 Name = m.PersonGroup!.Name,
                 CaseNumber = m.PersonGroup!.CaseNumber,
                 RoleLabel = "Rolle",
@@ -780,6 +803,8 @@ public static partial class DossierContextBuilder
             .Select(m => new AffiliationProj
             {
                 Kind = "Partei",
+                Type = nameof(Party),
+                Id = m.PartyId,
                 Name = m.Party!.Name,
                 CaseNumber = m.Party!.CaseNumber,
                 RoleLabel = "Rolle",
@@ -790,6 +815,8 @@ public static partial class DossierContextBuilder
             .Select(m => new AffiliationProj
             {
                 Kind = "Route",
+                Type = nameof(DrugRoute),
+                Id = m.DrugRouteId,
                 Name = m.DrugRoute!.Designation,
                 CaseNumber = m.DrugRoute!.CaseNumber,
                 RoleLabel = "Rolle",
@@ -804,6 +831,7 @@ public static partial class DossierContextBuilder
         sb.AppendLine($"— Zugehörigkeiten ({rows.Count}) —");
         foreach (var a in rows)
         {
+            NamedRecords.Note(a.Type, a.Id);
             sb.Append("• ").Append(a.Kind).Append(": ");
             if (string.IsNullOrWhiteSpace(a.Name))
             {
@@ -881,6 +909,7 @@ public static partial class DossierContextBuilder
                     sb.Append("• ").Append(SourceTypeDisplay.Name(s.Type)).Append(": ").AppendLine(SourceVisibility.HiddenTarget);
                     continue;
                 }
+                NamedRecords.Note(s.TargetType, s.TargetId);
                 var extra = !string.IsNullOrWhiteSpace(s.Description) ? s.Description
                     : !string.IsNullOrWhiteSpace(s.Url) ? s.Url : null;
                 sb.Append("• ").Append(SourceTypeDisplay.Name(s.Type)).Append(": ")
@@ -986,7 +1015,8 @@ public static partial class DossierContextBuilder
 
     /// <summary>The level of a record as the dossier writes it.</summary>
     static string Secrecy(DocumentClassification level)
-        => level == DocumentClassification.None ? "Nein" : $"Ja ({DocumentClassificationDisplay.ChipLabel(level)})";
+        => DocumentClassificationRules.IsRestricted(level) ? $"Ja ({DocumentClassificationDisplay.ChipLabel(level)})"
+            : level == DocumentClassification.Fap ? "Nein, aber FAP (nur FIB-intern)" : "Nein";
 
     static async Task<Dictionary<string, string>> CodenamesAsync(AppDbContext db, IEnumerable<string?> ids, CancellationToken ct)
     {
@@ -1024,6 +1054,16 @@ public static partial class DossierContextBuilder
         }
     }
 
+    /// <summary>A line that names another record; nothing without a name.</summary>
+    static void LinkedLine(StringBuilder sb, string label, string type, string? id, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            NamedRecords.Note(type, id);
+            Line(sb, label, name);
+        }
+    }
+
     /// <summary>Free text on its way out. Mention tokens carry raw GUIDs of possibly classified records and would
     /// otherwise ship verbatim, so they are dropped here rather than at every append site.</summary>
     static string Free(string? text) => MentionParser.Strip(text).Trim();
@@ -1040,6 +1080,7 @@ public static partial class DossierContextBuilder
     /// <summary>Projection shape for a record's member roster.</summary>
     sealed class MemberProj
     {
+        public string PersonId { get; set; } = string.Empty;
         public string? Name { get; set; }
         public string? RoleOrRank { get; set; }
         public bool IsLead { get; set; }
@@ -1050,6 +1091,8 @@ public static partial class DossierContextBuilder
     sealed class AffiliationProj
     {
         public string Kind { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+        public string Id { get; set; } = string.Empty;
         public string? Name { get; set; }
         public string? CaseNumber { get; set; }
         public string RoleLabel { get; set; } = "Rolle";

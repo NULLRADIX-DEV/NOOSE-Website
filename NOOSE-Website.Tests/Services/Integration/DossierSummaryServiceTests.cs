@@ -156,7 +156,38 @@ public sealed class DossierSummaryServiceTests
         await Calls(gateway, 1);
     }
 
-    /// <summary>The brief names the Ballas; it was written while everybody could read them.</summary>
+    /// <summary>The brief never says "Vagos", but it was made of a file that did; the namesake of its Ballas is another matter.</summary>
+    [Fact]
+    public async Task Get_StaleBrief_FollowsItsSourceList()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1", "Max Mustermann");
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction("f1", "Vagos"));
+            db.FactionMembers.Add(new Data.Entities.Factions.FactionMember { FactionId = "f1", PersonId = "p1" });
+            db.Factions.Add(Seed.Faction("f2", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var svc = Svc(ctx, Gateway());
+        await svc.GenerateAsync(nameof(Person), "p1", Leader(), force: false);
+        Rename(ctx, "p1", "Moritz Mustermann");
+        var junior = ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build();
+
+        var before = await svc.GetAsync(nameof(Person), "p1", junior);
+        Assert.True(before!.Exists);
+        Assert.Contains(new RecordRef("Faction", "f1"), before.Brief!.Read!);
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Single(f => f.Id == "f1").SecrecyLevel = DocumentClassification.Leadership;
+            db.SaveChanges();
+        }
+
+        Assert.False((await svc.GetAsync(nameof(Person), "p1", junior))!.Exists);
+        Assert.True((await svc.GetAsync(nameof(Person), "p1", Leader()))!.Exists);
+    }
+
+    /// <summary>A brief from before the source list; it names the Ballas, who everybody could read then.</summary>
     [Fact]
     public async Task Get_StaleBrief_IsWithheldFromAReaderWhoMayNoLongerReadARecordInIt()
     {
@@ -167,6 +198,7 @@ public sealed class DossierSummaryServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.DossierSummaries.Single().BriefJson = BriefJson;
             db.SaveChanges();
         }
         Rename(ctx, "p1", "Moritz Mustermann");

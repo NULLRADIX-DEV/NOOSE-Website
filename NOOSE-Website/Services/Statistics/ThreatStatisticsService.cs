@@ -20,7 +20,9 @@ public class ThreatStatisticsService(
 
     public async Task<ChartGrid> GetScoreHistogramAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:histogram:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:histogram:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -44,10 +46,13 @@ public class ThreatStatisticsService(
                 new ChartSeriesData("Fraktionen", Bucketise(factionScores)),
             ]);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<ChartMatrix> GetBandOverTimeAsync(StatisticsScope scope, string entityType,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:bands:v1:{entityType}:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:bands:v1:{entityType}:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -93,6 +98,7 @@ public class ThreatStatisticsService(
                 cells.Select(c => (IReadOnlyList<int>)c).ToList(),
                 max);
         }) ?? ChartMatrix.Empty;
+    }
 
     public async Task<ChartGrid> GetComponentProfilesAsync(StatisticsScope scope, string entityType, int topN = 3,
         CancellationToken cancellationToken = default)
@@ -165,7 +171,9 @@ public class ThreatStatisticsService(
 
     public async Task<ThreatHeadline> GetHeadlineAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:headline:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:headline:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -195,6 +203,7 @@ public class ThreatStatisticsService(
                     .Select(s => (double)s.ThreatConfidence!.Value)
                     .DefaultIfEmpty(0).Average(), 1));
         }) ?? new ThreatHeadline(0, 0, 0, 0, 0);
+    }
 
     /// <summary>Ids of the parent records the viewer may see; the classification gate for the history table.</summary>
     private static async Task<List<string>> VisibleIdsAsync(AppDbContext db, StatisticsScope scope,

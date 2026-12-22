@@ -74,8 +74,8 @@ public sealed class StatisticsTool(
         Distribution(sb, "Maßnahmen nach Ausgang", report.MeasureOutcomes);
         Distribution(sb, "Vorgänge nach Status", report.CasesByStatus);
 
-        Top(sb, "Personen mit dem höchsten Bedrohungs-Score", report.TopPeople);
-        Top(sb, "Fraktionen mit dem höchsten Bedrohungs-Score", report.TopFactions);
+        Top(sb, "Personen mit dem höchsten Bedrohungs-Score", "Person", report.TopPeople);
+        Top(sb, "Fraktionen mit dem höchsten Bedrohungs-Score", "Faction", report.TopFactions);
 
         if (!viewer.Clearance.SeesAll)
         {
@@ -135,7 +135,7 @@ public sealed class StatisticsTool(
             .AppendLine(string.Join(", ", segments.Select(s => $"{s.Designation} {s.Count}")));
     }
 
-    private static void Top(StringBuilder sb, string title, IReadOnlyList<StatisticsTopEntry> entries)
+    private static void Top(StringBuilder sb, string title, string type, IReadOnlyList<StatisticsTopEntry> entries)
     {
         if (entries.Count == 0)
         {
@@ -144,6 +144,7 @@ public sealed class StatisticsTool(
         sb.Append(title).AppendLine(":");
         foreach (var entry in entries)
         {
+            NamedRecords.Note(type, SituationReportRedaction.LastSegment(entry.Href));
             sb.Append("• ").Append(entry.Name)
                 .Append(" | Aktenzeichen: ").Append(string.IsNullOrWhiteSpace(entry.CaseNumber) ? "—" : entry.CaseNumber)
                 .Append(" | Score: ").Append(entry.Score).AppendLine();

@@ -154,9 +154,13 @@ public sealed class FilterRecordsTool(
             {
                 sb.Append(" | ").Append(extra);
             }
-            if (row.Secrecy != DocumentClassification.None)
+            if (DocumentClassificationRules.IsRestricted(row.Secrecy))
             {
                 sb.Append(" | Verschlusssache");
+            }
+            else if (row.Secrecy == DocumentClassification.Fap)
+            {
+                sb.Append(" | FAP (nur FIB-intern)");
             }
             sb.Append(" | id=").Append(row.Id).AppendLine();
         }
@@ -415,7 +419,7 @@ public sealed class FilterRecordsTool(
                 && (ScoreMin is not { } min || row.Score >= min)
                 && (ScoreMax is not { } max || row.Score <= max)
                 && (ChangedWithinDays is not { } days || row.TouchedAt >= DateTime.UtcNow.AddDays(-days))
-                && (!ClassifiedOnly || row.Secrecy != DocumentClassification.None)
+                && (!ClassifiedOnly || DocumentClassificationRules.IsRestricted(row.Secrecy))
                 && (!WantedOnly || row.IsWanted)
                 // same rule the Fahndung page uses, via the shared helper, so the two never diverge
                 && (!OnWantedBoard || WantedBoard.IsOnBoard(row.IsWanted, row.Score, BoardThreshold))

@@ -17,7 +17,9 @@ public class InventoryStatisticsService(
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 
     public async Task<ChartGrid> GetGrowthAsync(StatisticsScope scope, CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:inventory:growth:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:inventory:growth:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -61,6 +63,7 @@ public class InventoryStatisticsService(
 
             return new ChartGrid(buckets.Select(b => StatisticsBuckets.Label(b, scope)).ToList(), series);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<ChartGrid> GetClassificationAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
@@ -125,7 +128,9 @@ public class InventoryStatisticsService(
 
     public async Task<ChartGrid> GetMeasureOutcomeTrendAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:inventory:outcomes:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:inventory:outcomes:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -148,6 +153,7 @@ public class InventoryStatisticsService(
 
             return new ChartGrid(buckets.Select(b => StatisticsBuckets.Label(b, scope)).ToList(), series);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<ChartGrid> GetCaseFunnelAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)

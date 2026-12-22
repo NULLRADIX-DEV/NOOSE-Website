@@ -154,6 +154,10 @@ public sealed class NooseiChatService(
             .OrderBy(m => m.Sequence)
             .ToListAsync(cancellationToken);
 
+        var gate = conversation.Mode == NooseiChatMode.Legal ? null
+            : await StoredAnswerGate.LoadAsync(db, ViewerScope.From(actor),
+                rows.Where(m => m.Role == "assistant").Select(m => NooseiSources.Parse(m.SourcesJson)).ToList(), cancellationToken);
+
         var rendered = new List<NooseiChatMessage>(rows.Count);
         var pending = new List<string>();
         foreach (var row in rows)
@@ -166,11 +170,19 @@ public sealed class NooseiChatService(
                 }
                 continue;
             }
-            rendered.Add(Render(row, Collapse(pending)));
+            var closed = row.Role == "assistant" && gate?.Closed(NooseiSources.Parse(row.SourcesJson), [row.Content]) == true;
+            rendered.Add(closed ? Withheld(row) : Render(row, Collapse(pending)));
             pending.Clear();
         }
         return rendered;
     }
+
+    /// <summary>What stands in place of an answer that rests on a record its reader may no longer open.</summary>
+    internal const string WithheldAnswer = "Diese Antwort ist nicht mehr verfügbar.";
+
+    /// <summary>The neutral line for a closed answer; the stored row stays as it is.</summary>
+    private static NooseiChatMessage Withheld(NooseiMessage row)
+        => Render(new NooseiMessage { Id = row.Id, Role = row.Role, Content = WithheldAnswer, CreatedAt = row.CreatedAt, QuotaTokens = row.QuotaTokens });
 
     /// <summary>Tool names in call order, repeats folded into a count.</summary>
     private static List<NooseiToolUse> Collapse(IReadOnlyList<string> names)
@@ -226,9 +238,14 @@ public sealed class NooseiChatService(
 
         var history = new List<LlmMessage>();
         var scopeChanged = false;
+        // everything the answer can draw on, the replayed turns included
+        using var named = NamedRecords.Collect();
+        var complete = true;
         if (conversationId is not null)
         {
-            (history, scopeChanged) = await ReplayAsync(db, conversation, stamp, context.Scope, cancellationToken);
+            (history, scopeChanged, var replayed) = await ReplayAsync(db, conversation, stamp, context.Scope, cancellationToken);
+            complete = replayed.All(a => a.Complete);
+            NamedRecords.Note(replayed.SelectMany(a => a.Records()));
         }
 
         var messages = new List<LlmMessage>(history.Count + 4)
@@ -258,13 +275,18 @@ public sealed class NooseiChatService(
                 messages,
                 LoggedPrompt: trimmed,
                 Tools: tools.DefinitionsFor(mode),
-                ToolExecutor: (call, ct) => RunToolAsync(call, context, mode, proposals, progress, ct),
+                ToolExecutor: (call, ct) => RunToolAsync(call, context, mode, proposals, named, progress, ct),
                 ConversationId: conversation.Id,
                 EntityType: conversation.AnchorEntityType,
                 EntityId: conversation.AnchorEntityId),
             actor,
             cancellationToken);
 
+        // the tools' own references, beside the names noted on the way
+        foreach (var reference in answer.Refs ?? [])
+        {
+            named.Add(reference.Kind, reference.Id);
+        }
         if (!answer.Charge.Persisted)
         {
             // quota was spent but left no row: it is missing from the week, the log and the anomaly rules
@@ -287,7 +309,7 @@ public sealed class NooseiChatService(
             answer.Transcript.Skip(sent).ToList(),
             answer.BarrenTools ?? [],
             answer.Charge.QuotaTokens,
-            Sources(answer.Refs),
+            new NooseiSources(Sources(answer.Refs), mode == NooseiChatMode.Legal ? [] : named.ToList(), complete),
             answer.Truncated,
             answer.Degraded,
             NooseiCitations.Notice(unsupported),
@@ -321,8 +343,10 @@ public sealed class NooseiChatService(
     // ---- tools ----
 
     private async Task<NooseiToolOutcome> RunToolAsync(LlmToolCall call, NooseiToolContext context, NooseiChatMode mode,
-        NooseiProposalTray proposals, IProgress<string>? progress, CancellationToken cancellationToken)
+        NooseiProposalTray proposals, NamedRecords named, IProgress<string>? progress, CancellationToken cancellationToken)
     {
+        // the gateway may run its tools in a flow of its own
+        named.Resume();
         var tool = tools.Find(call.Name, mode);
         if (tool is null)
         {
@@ -473,8 +497,8 @@ public sealed class NooseiChatService(
 
     /// <summary>Replays the recent history. Tool results are dropped when the owner's scope changed since:
     /// their text was authorised under rights that may since have been taken away.</summary>
-    /// <returns>The wire history, and whether that rights change cost it its tool results.</returns>
-    private async Task<(List<LlmMessage> Messages, bool ScopeChanged)> ReplayAsync(
+    /// <returns>The wire history, whether that rights change cost it its tool results, and the sources behind it.</returns>
+    private async Task<(List<LlmMessage> Messages, bool ScopeChanged, IReadOnlyList<NooseiSources> Sources)> ReplayAsync(
         AppDbContext db, NooseiConversation conversation, string stamp, ViewerScope scope, CancellationToken cancellationToken)
     {
         var sameScope = string.Equals(conversation.ScopeStamp, stamp, StringComparison.Ordinal);
@@ -483,30 +507,33 @@ public sealed class NooseiChatService(
             .OrderByDescending(m => m.Sequence)
             .Take(MaxReplayRows)
             .Select(m => new NooseiHistoryRow(
-                m.Role, m.Content, m.ToolName, m.ToolCallId, m.ToolCallsJson, m.IsError))
+                m.Role, m.Content, m.ToolName, m.ToolCallId, m.ToolCallsJson, m.IsError, m.SourcesJson))
             .ToListAsync(cancellationToken);
         rows.Reverse();
         // the law chat never read a record
         var replayed = conversation.Mode == NooseiChatMode.Legal ? rows
-            : WithoutHiddenTurns(rows, await HiddenNames.LoadAsync(db, scope, cancellationToken));
+            : WithoutHiddenTurns(rows, await StoredAnswerGate.LoadAsync(db, scope,
+                rows.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList(), cancellationToken));
 
         var window = NooseiHistoryWindow.Build(replayed, sameScope, _o.HistoryTokenBudget, _o.HistoryTurns);
         // only worth reporting when the change actually took evidence away
         var lost = !sameScope && rows.Any(r => r.Role is "tool" or NooseiHistoryWindow.ToolCallRole);
-        return (window, lost);
+        return (window, lost, conversation.Mode == NooseiChatMode.Legal ? []
+            : replayed.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList());
     }
 
-    /// <summary>Leaves out every turn whose answer or evidence names a record the owner may no longer open.</summary>
+    /// <summary>Leaves out every turn that rests on a record the owner may no longer open.</summary>
     /// <remarks>The stamp only notices a change of the owner's rights. A record that was restricted since, or a SAP list
-    /// the owner has left, changes no right of theirs, and the answer itself would survive a changed stamp. Nothing
-    /// tells the owner: a notice would confirm any name they care to type.</remarks>
-    internal static List<NooseiHistoryRow> WithoutHiddenTurns(List<NooseiHistoryRow> rows, HiddenNames hidden)
+    /// the owner has left, changes no right of theirs, and the answer itself would survive a changed stamp.</remarks>
+    internal static List<NooseiHistoryRow> WithoutHiddenTurns(List<NooseiHistoryRow> rows, StoredAnswerGate gate)
     {
         var kept = new List<NooseiHistoryRow>(rows.Count);
         var turn = new List<NooseiHistoryRow>();
         void Close()
         {
-            if (!turn.Any(r => r.Role != "user" && (hidden.In(r.Content) || hidden.In(r.ToolCallsJson))))
+            // the answer carries the sources of its turn
+            var sources = NooseiSources.Parse(turn.LastOrDefault(r => r.Role == "assistant")?.SourcesJson);
+            if (!gate.Closed(sources, turn.Where(r => r.Role != "user").SelectMany(r => new[] { r.Content, r.ToolCallsJson })))
             {
                 kept.AddRange(turn);
             }
@@ -534,7 +561,7 @@ public sealed class NooseiChatService(
         IReadOnlyList<LlmMessage> NewMessages,
         IReadOnlyList<string> Barren,
         long QuotaTokens,
-        IReadOnlyList<NooseiSource> Sources,
+        NooseiSources Sources,
         bool Truncated,
         bool Degraded,
         string? Unsupported,
@@ -650,7 +677,7 @@ public sealed class NooseiChatService(
             Role = "assistant",
             Content = turn.Answer,
             QuotaTokens = turn.QuotaTokens,
-            SourcesJson = turn.Sources.Count > 0 ? JsonSerializer.Serialize(turn.Sources) : null,
+            SourcesJson = turn.Sources.ToJson(),
             Truncated = turn.Truncated,
             Degraded = turn.Degraded,
             UnsupportedCitations = turn.Unsupported is { Length: > 0 } note ? Shorten(note, 300) : null,
@@ -697,25 +724,8 @@ public sealed class NooseiChatService(
         // the model answers in Markdown; MarkdownRenderer drops raw HTML and sanitizes what it produces
         var html = fromUser || string.IsNullOrWhiteSpace(text) ? null : MarkdownRenderer.ToSafeHtml(text);
         return new NooseiChatMessage(row.Id, fromUser, text, html, row.CreatedAt, row.IsError, row.QuotaTokens,
-            ReadSources(row.SourcesJson), fromUser ? [] : tools ?? [],
+            fromUser ? [] : NooseiSources.Parse(row.SourcesJson).Chips, fromUser ? [] : tools ?? [],
             row.Truncated, row.Degraded, row.UnsupportedCitations, NooseiProposalJson.Read(row.ProposalsJson));
-    }
-
-    /// <summary>Answers stored before sources existed, and a row corrupted by hand, both render without chips.</summary>
-    private static IReadOnlyList<NooseiSource> ReadSources(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-        try
-        {
-            return JsonSerializer.Deserialize<List<NooseiSource>>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
     }
 
     private static string OwnerId(ClaimsPrincipal actor)

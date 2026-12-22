@@ -18,7 +18,9 @@ public class ThroughputStatisticsService(
 
     public async Task<ChartGrid> GetCaptureVersusMeasuresAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:throughput:capture:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:throughput:capture:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -46,10 +48,13 @@ public class ThroughputStatisticsService(
                     new ChartSeriesData("Erfasste Maßnahmen", StatisticsBuckets.Count(measures, buckets)),
                 ]);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<IReadOnlyList<ChartBucket>> GetCaseCycleTimeAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:throughput:cycle:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:throughput:cycle:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -83,10 +88,13 @@ public class ThroughputStatisticsService(
             list.Add(new ChartBucket($"> {CycleEdges[^1]} T", from, double.PositiveInfinity, counts[^1]));
             return (IReadOnlyList<ChartBucket>)list;
         }) ?? [];
+    }
 
     public async Task<ChartGrid> GetOpenedVersusClosedAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:throughput:flow:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:throughput:flow:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -114,6 +122,7 @@ public class ThroughputStatisticsService(
                     new ChartSeriesData("Abgeschlossen", StatisticsBuckets.Count(closed, buckets)),
                 ]);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<IReadOnlyList<ChartRatio>> GetFollowupPunctualityAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)

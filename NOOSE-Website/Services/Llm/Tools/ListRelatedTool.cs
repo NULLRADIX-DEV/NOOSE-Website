@@ -66,6 +66,7 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
             return NooseiToolResult.NotFound();
         }
 
+        NamedRecords.Note(type, id);
         var rows = new List<Related>();
         if (type == nameof(Person))
         {

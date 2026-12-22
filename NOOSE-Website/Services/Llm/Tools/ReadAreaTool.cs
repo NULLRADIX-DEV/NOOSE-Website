@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Notifications;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
@@ -456,6 +458,7 @@ public sealed class ReadAreaTool(
         sb.Append("— Personen (").Append(Math.Min(max, board.Count)).Append(" von ").Append(board.Count).AppendLine(") —");
         foreach (var p in board.Take(max))
         {
+            NamedRecords.Note(nameof(Data.Entities.People.Person), p.Id);
             sb.Append("• ").Append(Free(p.Name))
                 .Append(" | Aktenzeichen: ").Append(string.IsNullOrWhiteSpace(p.CaseNumber) ? "—" : p.CaseNumber)
                 .Append(" | Einstufung: ").Append(ClassificationDisplay.Name(p.Classification))
@@ -551,8 +554,13 @@ public sealed class ReadAreaTool(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         // an old title outlives the right to its record
         var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
+        bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
+            => (RecordBehind(n.Href) is { } record && gone.Contains(record)) || hidden.In(n.Title);
         var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
-        var rows = page.Where(n => !hidden.In(n.Title)).ToList();
+        var linked = page.Select(n => RecordBehind(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
+        var closed = context.Scope.Clearance.SeesAll ? [] : await RecordVisibility.HiddenRefsAsync(db, linked, context.Scope, ct);
+        NamedRecords.Note(linked.Where(r => !closed.Contains(r)));
+        var rows = page.Where(n => !Closed(n, closed)).ToList();
         if (rows.Count == 0)
         {
             return;
@@ -560,7 +568,7 @@ public sealed class ReadAreaTool(
         // GetOwnAsync returns only the most-recent page, so its count is not the grand total; take the exact unread
         // figure from the counter instead of deriving it from the page
         var unread = Math.Max(0, await notifications.GetUnreadCountAsync(actor, ct)
-            - page.Count(n => n.ReadAt is null && hidden.In(n.Title)));
+            - page.Count(n => n.ReadAt is null && Closed(n, closed)));
         sb.AppendLine("Benachrichtigungen");
         sb.Append("Ungelesen: ").Append(unread).AppendLine();
         sb.Append("— Neueste (").Append(Math.Min(max, rows.Count)).AppendLine(") —");
@@ -570,6 +578,27 @@ public sealed class ReadAreaTool(
                 .Append(NotificationTypeDisplay.Name(n.Type)).Append(": ").AppendLine(Free(n.Title));
         }
     }
+
+    /// <summary>The classified record a notification links to; null for any other target.</summary>
+    internal static (string Type, string Id)? RecordBehind(string? href)
+    {
+        var path = (href ?? string.Empty).Split('?', '#')[0];
+        var id = path[(path.LastIndexOf('/') + 1)..];
+        if (id.Length == 0)
+        {
+            return null;
+        }
+        foreach (var type in LinkedTypes)
+        {
+            if (string.Equals(SearchNavigation.For(type, id), path, StringComparison.Ordinal))
+            {
+                return (type, id);
+            }
+        }
+        return null;
+    }
+
+    private static readonly string[] LinkedTypes = ["Person", "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "Document"];
 
     /// <summary>One capped subsection with its "n von m" count; skipped entirely when the source is empty.</summary>
     private static void Section(StringBuilder sb, string heading, int max, int total, IEnumerable<string> rows)

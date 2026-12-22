@@ -239,7 +239,8 @@ public record StatisticsScope(ViewerScope Viewer, StatisticsRange Range)
 {
     /// <summary>The viewer's own figures, or those every agent reads when the restricted records are switched off.</summary>
     public static StatisticsScope For(ViewerScope viewer, StatisticsRange range, bool includeRestricted = true)
-        => new(includeRestricted ? viewer : viewer with { Clearance = ClearanceScope.Everyone }, range);
+        => new(includeRestricted || !(viewer.Clearance.IsInternal || viewer.Clearance.SeesAll)
+            ? viewer : viewer with { Clearance = ClearanceScope.Everyone }, range);
 
     /// <summary>What the records behind the figures are filtered by.</summary>
     public ClearanceScope Clearance => Viewer.Clearance;

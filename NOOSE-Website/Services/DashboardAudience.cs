@@ -8,11 +8,7 @@ public readonly record struct DashboardAudience(bool LeadershipRead, ClearanceSc
 {
     /// <summary>The audience of a viewer; the agent id stays in only for someone on a SAP list.</summary>
     public static DashboardAudience From(ViewerScope scope, bool onSapList)
-    {
-        var c = scope.Clearance;
-        return new(scope.MayClassifiedRead, new ClearanceScope(c.SeesAll, c.IsInternal, c.HasRap, c.HasAap, c.Department,
-            MayAssignEap: false, MaySetSap: false, MeId: onSapList && c.IsInternal && !c.SeesAll ? c.MeId : null));
-    }
+        => new(scope.MayClassifiedRead, scope.Clearance.Shared(onSapList));
 
     /// <summary>Cache-key part.</summary>
     public string Key => $"{(LeadershipRead ? "l" : "-")}|{Clearance.CacheKey}";

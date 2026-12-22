@@ -32,8 +32,8 @@ public class NooseiMessage
     [Column("WerkzeugName")]
     public string? ToolName { get; set; }
 
-    /// <summary>Records the tools read for this answer, as the chat renders them under it. Only on assistant
-    /// rows, and only records the asker was allowed to see — a tool cannot return anything else.</summary>
+    /// <summary>The chips under this answer and every record its evidence named, see NooseiSources. Only on assistant
+    /// rows; older ones hold the chips alone.</summary>
     [Column("Quellen")]
     public string? SourcesJson { get; set; }
 

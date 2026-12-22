@@ -238,6 +238,7 @@ public static partial class DossierContextBuilder
         if (h.WantedCaseNumber is { Length: > 0 } notice
             && (await RecordVisibility.HiddenRefsAsync(db, subjects, view, ct)).Count == 0)
         {
+            NamedRecords.Note(subjects);
             Line(sb, "Bezug", notice + " · " + h.WantedDisplayName);
         }
         Line(sb, "Meldung", h.Text);
@@ -429,7 +430,7 @@ public static partial class DossierContextBuilder
 
         if (b.LinkedPersonId is { Length: > 0 } personId)
         {
-            Line(sb, "Verknüpfte Personenakte", await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
+            LinkedLine(sb, "Verknüpfte Personenakte", nameof(Person), personId, await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
                 .Select(p => p.Name + " (" + p.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
 
@@ -481,12 +482,12 @@ public static partial class DossierContextBuilder
 
         if (i.PersonId is { Length: > 0 } personId)
         {
-            Line(sb, "Personenakte", await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
+            LinkedLine(sb, "Personenakte", nameof(Person), personId, await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
                 .Select(p => p.Name + " (" + p.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
         if (i.FactionId is { Length: > 0 } factionId)
         {
-            Line(sb, "Fraktion", await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance).Where(f => f.Id == factionId)
+            LinkedLine(sb, "Fraktion", nameof(Faction), factionId, await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance).Where(f => f.Id == factionId)
                 .Select(f => f.Name + " (" + f.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
 
@@ -966,6 +967,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Betrifft", $"{SearchCatalog.German(r.TargetType)}: {target}");
         if (!closed)
         {
+            NamedRecords.Note(r.TargetType, r.TargetId);
             Line(sb, "Einstufung der Zielakte", ClassificationDisplay.Name(r.TargetClassification));
         }
         Line(sb, "Antragsteller", r.RequesterName);
