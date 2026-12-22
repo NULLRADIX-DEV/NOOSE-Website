@@ -3321,6 +3321,16 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     border-color: var(--mud-palette-error);
 }
 
+/* narrow cards on desktop */
+.noose-karte .noose-kopf-umbruch {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+.noose-karte .noose-kopf-umbruch .mud-button-root {
+    white-space: nowrap;
+}
+
 .noose-karte > .noose-kopf-umbruch:first-child {
     margin-bottom: 10px;
 }
