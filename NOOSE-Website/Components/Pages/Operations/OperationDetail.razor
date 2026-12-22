@@ -422,9 +422,7 @@ else
         {
             return;
         }
-        var onSapList = operation.SecrecyLevel == DocumentClassification.Sap
-            && (await SapGrants.GetAsync(nameof(Operation), operation.Id, _user)).Any(m => m.AgentId == _user.GetAgentId());
-        _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, operation.SecrecyLevel, onSapList);
+        _mayInline = await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Operation), operation.Id, operation.SecrecyLevel);
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -499,7 +497,7 @@ else
         var result = await OperationService.PatchFieldAsync(_operation.Id,
             new FieldPatch<OperationField>(field, expected, value), null, _user);
         await NewLoadAsync();
-        return result.Saved ? InlineSaveOutcome.Ok : new InlineSaveOutcome(false, result.Conflicts[0].Current);
+        return InlineRecord.Outcome(result);
     }
 
     private async Task EditClearanceAsync()
@@ -508,21 +506,10 @@ else
         {
             return;
         }
-        var draft = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), shown.Id, shown.SecrecyLevel, _user);
-        if (await ClearanceDialog.ShowAsync(DialogService, draft) is not { } choice)
+        if (!await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Operation), shown.Id, shown.SecrecyLevel,
+                OperationField.SecrecyLevel, _user, (patch, reason, list) => OperationService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
         {
             return;
-        }
-        try
-        {
-            var result = await OperationService.PatchFieldAsync(shown.Id, new FieldPatch<OperationField>(OperationField.SecrecyLevel,
-                draft.Stored.ToString(), choice.Level.ToString()), choice.Reason, _user, choice.SapAgentIds);
-            Snackbar.Add(result.Saved ? "Freigabestufe gespeichert." : "Die Stufe wurde inzwischen von jemand anderem geändert.",
-                result.Saved ? Severity.Success : Severity.Warning);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
         }
         _sapVersion++;
         await NewLoadAsync();

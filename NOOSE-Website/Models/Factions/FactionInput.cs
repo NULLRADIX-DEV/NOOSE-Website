@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.People;
 
@@ -39,6 +40,28 @@ public class FactionInput
 
     /// <summary>Members captured at creation time; further maintained on the detail page.</summary>
     public List<MemberInput> Members { get; set; } = new();
+
+    /// <summary>Form model of a stored record.</summary>
+    public static FactionInput From(Faction f) => new()
+    {
+        Name = f.Name,
+        Kind = f.Kind,
+        Radio = f.Radio,
+        Darkchat = f.Darkchat,
+        IssuingTimes = f.IssuingTimes,
+        Estate = f.Estate,
+        RecognitionColor = f.RecognitionColor,
+        Targets = f.Targets,
+        Description = f.Description,
+        Classification = f.Classification,
+        SecrecyLevel = f.SecrecyLevel,
+        IsStateFaction = f.IsStateFaction,
+        IsBadFaction = f.IsBadFaction,
+        EstimatedMemberCount = f.EstimatedMemberCount,
+        Ranks = f.Ranks.OrderBy(r => r.Order).Select(r => new RankInput { Id = r.Id, Designation = r.Designation }).ToList(),
+        WeaponStock = f.WeaponStock.Select(w => new StockInput { Designation = w.Designation, Quantity = w.Quantity }).ToList(),
+        Inventory = f.Inventory.Select(l => new StockInput { Designation = l.Designation, Quantity = l.Quantity }).ToList(),
+    };
 }
 
 public class RankInput

@@ -1,0 +1,148 @@
+@* A list tile that opens its editor on click and saves on demand; leaving it saves nothing. *@
+@inject ISnackbar Snackbar
+
+@if (_editing)
+{
+    <section class="noose-profilfeld noose-inline-offen">
+        @Editor
+        @if (_error is not null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_error</MudText>
+        }
+        @if (_conflict)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Inzwischen von jemand anderem geändert. Aktuell steht dort: <strong>@(Show(_expected) ?? "(leer)")</strong>.
+                Deine Eingabe ist noch da; speichern überschreibt.
+            </MudAlert>
+        }
+        <MudStack Row="true" Spacing="2">
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving"
+                       OnClick="CommitAsync">@(_conflict ? "Trotzdem speichern" : "Speichern")</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_saving" OnClick="Cancel">Abbrechen</MudButton>
+        </MudStack>
+    </section>
+}
+else if (Editable)
+{
+    <section class="noose-profilfeld noose-inline-aktiv" tabindex="0" role="button" aria-label="@($"{Title} bearbeiten")"
+             title="Zum Bearbeiten klicken" @onclick="Open" @onkeydown="OnKeyDown">
+        <span class="noose-aktenkopf-label">
+            @if (!string.IsNullOrEmpty(Icon))
+            {
+                <MudIcon Icon="@Icon" Size="Size.Small" />
+            }
+            @Title
+            @if (Values.Count > 0)
+            {
+                <span class="noose-pille">@Values.Count</span>
+            }
+            <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="noose-inline-stift" />
+        </span>
+        @if (Values.Count == 0)
+        {
+            <span class="noose-inline-leer">+ @Title hinzufügen</span>
+        }
+        else
+        {
+            <div class="noose-profilfeld-werte">
+                @foreach (var value in Values)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Class="ma-0">@value</MudChip>
+                }
+            </div>
+        }
+    </section>
+}
+else
+{
+    <ProfileList Title="@Title" Icon="@Icon" Values="Values" />
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>Rows as shown.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Values { get; set; } = [];
+
+    /// <summary>The list as one canonical value.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment Editor { get; set; } = default!;
+
+    /// <summary>Fills the editor from the canonical value.</summary>
+    [Parameter, EditorRequired] public Action<string?> Load { get; set; } = default!;
+
+    /// <summary>Reads the edited list as canonical value.</summary>
+    [Parameter, EditorRequired] public Func<string?> Read { get; set; } = default!;
+
+    /// <summary>Called with the value the agent saw and the new one.</summary>
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    /// <summary>Readable form of a canonical value.</summary>
+    [Parameter] public Func<string?, string?>? Text { get; set; }
+
+    private bool _editing;
+    private bool _saving;
+    private bool _conflict;
+    private string? _expected;
+    private string? _error;
+
+    private string? Show(string? value) => (Text ?? FieldList.Text)(value);
+
+    private void Open()
+    {
+        _expected = InlineEditingRules.Normalize(Value);
+        Load(_expected);
+        _conflict = false;
+        _error = null;
+        _editing = true;
+    }
+
+    private void Cancel() => _editing = false;
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            Open();
+        }
+    }
+
+    private async Task CommitAsync()
+    {
+        var value = Read();
+        if (value == _expected && !_conflict)
+        {
+            Cancel();
+            return;
+        }
+        _saving = true;
+        _error = null;
+        try
+        {
+            var outcome = await Save(_expected, value);
+            if (outcome.Saved || outcome.Cancelled)
+            {
+                _editing = false;
+                if (outcome.Saved)
+                {
+                    Snackbar.Add($"{Title} gespeichert.", Severity.Success);
+                }
+                return;
+            }
+            _conflict = true;
+            _expected = InlineEditingRules.Normalize(outcome.Current);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

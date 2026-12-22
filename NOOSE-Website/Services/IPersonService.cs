@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
@@ -47,6 +48,15 @@ public interface IPersonService
 
     Task<Person> CreateAsync(PersonInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, PersonInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves fields changed since load; refuses all if one changed meanwhile.</summary>
+    Task<FieldPatchResult<PersonField>> RefreshAsync(string id, PersonInput input, PersonInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Saves one field; reports the current value when someone else changed it.</summary>
+    Task<FieldPatchResult<PersonField>> PatchFieldAsync(string id, FieldPatch<PersonField> patch, string? secrecyReason, ClaimsPrincipal actor,
+        IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
+
     /// <summary>Moves the record to the trash; the reason is required and lands on its timeline.</summary>
     Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

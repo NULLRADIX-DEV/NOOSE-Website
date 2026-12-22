@@ -6,26 +6,7 @@
         <MudIcon Icon="@Icons.Material.Filled.Radar" />
     </Picture>
     <TitleMarkers>
-        @if (Inline)
-        {
-            @* dialog needs input *@
-            <button type="button" class="noose-inline-aktiv noose-inline-kurz noose-inline-knopf" title="Zum Bearbeiten klicken"
-                    aria-label="Freigabestufe bearbeiten" @onclick="EditClearance">
-                @if (Operation.SecrecyLevel == DocumentClassification.Fap)
-                {
-                    <span class="noose-inline-leer">@DocumentClassificationDisplay.Label(DocumentClassification.Fap)</span>
-                }
-                else
-                {
-                    <ClearanceChip Level="Operation.SecrecyLevel" Class="ma-0" />
-                }
-                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="noose-inline-stift" />
-            </button>
-        }
-        else
-        {
-            <ClearanceChip Level="Operation.SecrecyLevel" Class="ma-0" />
-        }
+        <InlineClearance Level="Operation.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
     </TitleMarkers>
     <Markers>
         @if (Inline)

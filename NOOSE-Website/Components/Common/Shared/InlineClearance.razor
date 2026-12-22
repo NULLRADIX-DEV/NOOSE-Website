@@ -1,0 +1,28 @@
+@* Clearance chip of a record head that opens the clearance dialog. *@
+@if (Editable)
+{
+    <button type="button" class="noose-inline-aktiv noose-inline-kurz noose-inline-knopf" title="Zum Bearbeiten klicken"
+            aria-label="Freigabestufe bearbeiten" @onclick="Edit">
+        @if (Level == DocumentClassification.Fap)
+        {
+            <span class="noose-inline-leer">@DocumentClassificationDisplay.Label(DocumentClassification.Fap)</span>
+        }
+        else
+        {
+            <ClearanceChip Level="Level" Class="ma-0" />
+        }
+        <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="noose-inline-stift" />
+    </button>
+}
+else
+{
+    <ClearanceChip Level="Level" Class="ma-0" />
+}
+
+@code {
+    [Parameter, EditorRequired] public DocumentClassification Level { get; set; }
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback Edit { get; set; }
+}
