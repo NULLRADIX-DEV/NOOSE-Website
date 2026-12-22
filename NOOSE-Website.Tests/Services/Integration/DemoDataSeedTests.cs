@@ -86,7 +86,7 @@ public sealed class DemoDataSeedTests
         Assert.All(activeInternal.Where(u => !DepartmentRules.MayHold(u.Rank)), u => Assert.Null(u.Department));
         Assert.DoesNotContain(activeInternal, u => DepartmentRules.IsPending(u));
         Assert.Equal(3, activeInternal.Select(u => u.Department).Where(d => d is not null).Distinct().Count());
-        Assert.Equal(9, await db.Cases.CountAsync());
+        Assert.Equal(10, await db.Cases.CountAsync());
         Assert.Equal(7, await db.Operations.CountAsync());
         Assert.Equal(4, await db.Taskforces.CountAsync());
         Assert.True(await db.Jobs.AnyAsync());
@@ -103,6 +103,16 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.ClassificationHistory.AnyAsync());
         Assert.True(await db.MeetingMeasures.AnyAsync());
         Assert.True(await db.AgentRankHistories.AnyAsync(h => h.AgentId == "demo-agent-wolf"));
+
+        // every level once
+        var levels = await db.People.Select(p => p.SecrecyLevel).Distinct().ToListAsync();
+        Assert.Equal(Enum.GetValues<DocumentClassification>().Order(), levels.Order());
+        var sapCase = await db.Cases.SingleAsync(c => c.SecrecyLevel == DocumentClassification.Sap);
+        Assert.Equal(2, await db.SapGrants.CountAsync(g => g.EntityType == "Case" && g.EntityId == sapCase.Id));
+        Assert.True(await db.SapGrants.AnyAsync(g => g.EntityType == "Person"));
+        var grant = await db.AgentClearanceGrants.SingleAsync();
+        Assert.Equal(ClearanceProgram.Rap, grant.Program);
+        Assert.InRange(grant.ValidUntil!.Value, DateTime.UtcNow.AddDays(6), DateTime.UtcNow.AddDays(8));
 
         // colleague as author
         var comment = await db.Comments.SingleAsync(c => c.Text.StartsWith("Lage ist ruhig"));
