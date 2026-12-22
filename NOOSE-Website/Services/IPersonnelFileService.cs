@@ -32,6 +32,9 @@ public interface IPersonnelFileService
     Task<IReadOnlyDictionary<string, string>> GetPromotionBlocksAsync(IReadOnlyCollection<string> agentIds, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
     /// <summary>Count of <see cref="GetOpenPromotionRequestsAsync"/>; the badge and the dashboard read this, so they never disagree with the list.</summary>
+    /// <summary>Asks for the evaluation a promotion waits for; refused when nothing blocks it.</summary>
+    Task RequestEvaluationAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     Task<int> CountOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     /// <summary>Request a promotion - leadership only; one open request per agent.</summary>
     Task<AgentPromotionRequest> PromotionRequestAsync(string agentId, Rank targetRank, string? justification, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

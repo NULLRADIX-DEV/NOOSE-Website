@@ -99,6 +99,7 @@ public static class NotificationMutes
             NotificationType.TransferRequested,
             NotificationType.TransferDecided,
             NotificationType.DecorationProposed,
+            NotificationType.EvaluationRequested,
             NotificationType.ParliamentInquiryReceived,
             NotificationType.ParliamentInquiryAnswered,
         ]),

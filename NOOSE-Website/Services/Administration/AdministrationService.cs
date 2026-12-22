@@ -161,6 +161,15 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
                 .ToListAsync(cancellationToken))
             .GroupBy(e => e.AgentId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.CreatedAt).First());
+        // raises only
+        var ranks = agents.ToDictionary(a => a.Id, a => a.Rank);
+        var requested = (await db.AgentPromotionRequests.AsNoTracking()
+                .Where(p => p.Status == PromotionStatus.Requested)
+                .Select(p => new { p.AgentId, p.TargetRank })
+                .ToListAsync(cancellationToken))
+            .Where(p => ranks.TryGetValue(p.AgentId, out var rank) && rank is { } current && p.TargetRank > current)
+            .Select(p => p.AgentId)
+            .ToHashSet(StringComparer.Ordinal);
         var now = DateTime.Now;
         return agents
             .Select(a =>
@@ -168,9 +177,11 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
                 var last = latest.GetValueOrDefault(a.Id);
                 return new EvaluationOverviewRow(a.Id, a.Codename, a.Rank, last?.EntryDate, last?.Grade,
                     EvaluationRules.IsStale(last?.EntryDate, now),
-                    last is not null && EvaluationRules.IsNegative(last.Grade));
+                    last is not null && EvaluationRules.IsNegative(last.Grade),
+                    requested.Contains(a.Id) && EvaluationRules.PromotionBlock(last?.EntryDate, last?.Grade, now) is not null);
             })
-            .OrderByDescending(r => r.Negative)
+            .OrderByDescending(r => r.PromotionWaits)
+            .ThenByDescending(r => r.Negative)
             .ThenBy(r => r.LastDate ?? DateTime.MinValue)
             .ThenBy(r => r.Codename, StringComparer.OrdinalIgnoreCase)
             .ToList();

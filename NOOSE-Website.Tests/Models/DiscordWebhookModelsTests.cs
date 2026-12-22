@@ -88,6 +88,7 @@ public class DiscordWebhookModelsTests
         NotificationType.ParliamentInquiryReceived,
         NotificationType.ParliamentInquiryAnswered,
         NotificationType.DecorationProposed,
+        NotificationType.EvaluationRequested,
     };
 
     // ----- IsRoutable: true branch -----

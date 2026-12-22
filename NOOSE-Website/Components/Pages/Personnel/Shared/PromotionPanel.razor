@@ -21,6 +21,10 @@
     {
         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
             Eine Beförderung ist gerade gesperrt. @_block Beantragen kannst du sie trotzdem.
+            <AuthorizeView Policy="@Policies.PersonnelWrite" Context="evaluation">
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="@_asking"
+                           OnClick="RequestEvaluationAsync">Beurteilung anfordern</MudButton>
+            </AuthorizeView>
         </MudAlert>
     }
 
@@ -93,6 +97,7 @@
     private List<AgentPromotionRequest> _requests = new();
     private List<AgentRankHistory> _history = new();
     private string? _block;
+    private bool _asking;
 
     // a NOOSE rank cannot be granted to a partner account or to someone who left
     private bool _mayRequest => AgentSelection.IsSelectable(Agent);
@@ -117,9 +122,28 @@
     private bool IsDemotion(AgentPromotionRequest a)
         => PromotionRules.IsDemotion(PromotionRules.RankBefore(_history, a.DecidedAt, Agent.Rank), a.TargetRank);
 
+    private async Task RequestEvaluationAsync()
+    {
+        _asking = true;
+        try
+        {
+            await PersonnelFileService.RequestEvaluationAsync(Agent.Id, _user);
+            Snackbar.Add("Beurteilung angefordert.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Beurteilung nicht angefordert: {ex.Message}", Severity.Warning);
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
     private async Task RequestAsync()
     {
-        var choice = await PromotionDialog.ShowAsync(DialogService, Agent.Id, Agent.Codename, Agent.Rank ?? Rank.Trainee, MayDecideOwn);
+        var choice = await PromotionDialog.ShowAsync(DialogService, Agent.Id, Agent.Codename, Agent.Rank ?? Rank.Trainee, MayDecideOwn,
+            _block is not null);
         if (choice is null)
         {
             return;
@@ -146,6 +170,10 @@
         {
             Snackbar.Add(ex.Message, Severity.Error);
             return;
+        }
+        if (choice.RequestEvaluation)
+        {
+            await RequestEvaluationAsync();
         }
         if (!direct)
         {
