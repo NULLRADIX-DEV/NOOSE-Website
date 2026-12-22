@@ -1,19 +1,16 @@
+using System.Globalization;
+
 namespace NOOSE_Website.Services;
 
-/// <summary>Allowed Roman-numeral badge numbers.</summary>
+/// <summary>Allowed badge numbers, 1 to 40.</summary>
 public static class BadgeNumbers
 {
     public static IReadOnlyList<string> All { get; } =
-    [
-        "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
-        "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
-        "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII", "XXVIII", "XXIX", "XXX",
-        "XXXI", "XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII", "XXXVIII", "XXXIX", "XL",
-    ];
+        Enumerable.Range(1, 40).Select(n => n.ToString(CultureInfo.InvariantCulture)).ToList();
 
     public static bool IsAllowed(string? value)
         => string.IsNullOrWhiteSpace(value)
-            || All.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase);
+            || All.Contains(value.Trim(), StringComparer.Ordinal);
 
     public static string? Normalize(string? value)
     {
@@ -22,7 +19,6 @@ public static class BadgeNumbers
             return null;
         }
 
-        var trimmed = value.Trim();
-        return All.FirstOrDefault(x => string.Equals(x, trimmed, StringComparison.OrdinalIgnoreCase)) ?? trimmed;
+        return value.Trim();
     }
 }

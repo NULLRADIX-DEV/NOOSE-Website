@@ -26,7 +26,7 @@
                 </MudAlert>
                 <MudSimpleTable Dense="true" Style="max-width:520px;">
                     <tbody>
-                        <tr><th>Ausweis</th><td>@Number.Trim().ToUpperInvariant()</td></tr>
+                        <tr><th>Ausweis</th><td>@Number.Trim()</td></tr>
                         <tr><th>Name</th><td>@check.Alias</td></tr>
                         <tr><th>Rang</th><td>@check.Title</td></tr>
                     </tbody>

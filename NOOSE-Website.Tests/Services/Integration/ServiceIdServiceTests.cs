@@ -18,7 +18,7 @@ public sealed class ServiceIdServiceTests
     private static Agent Holder(string id, Action<Agent>? configure = null)
         => Seed.Agent(id, Rank.SpecialAgent, configure: a =>
         {
-            a.BadgeNumber = "IV";
+            a.BadgeNumber = "4";
             a.Codename = "Falke";
             a.RealName = "Klara Klarname";
             configure?.Invoke(a);
@@ -63,9 +63,9 @@ public sealed class ServiceIdServiceTests
         Assert.Equal(ServiceIdAccess.Allowed, result.Access);
         var card = result.Card!;
         Assert.Equal("Falke", card.DisplayName);
-        Assert.Equal("IV", card.Number);
+        Assert.Equal("4", card.Number);
         Assert.Equal(RankDisplay.Name(Rank.SpecialAgent), card.RankName);
-        Assert.Equal("fibhq.com/ausweis/IV", card.VerifyAddress);
+        Assert.Equal("fibhq.com/ausweis/4", card.VerifyAddress);
         Assert.Contains("<svg", card.QrSvg, StringComparison.Ordinal);
         Assert.Equal("/dateien/agenten/profilbild/bild.jpg", card.PhotoUrl);
         Assert.True(card.CheckOnline);
@@ -99,7 +99,7 @@ public sealed class ServiceIdServiceTests
     [Fact]
     public async Task Another_agent_gets_no_card_and_no_trace()
     {
-        using var ctx = await SeededAsync(true, Holder("holder"), Holder("other", a => a.BadgeNumber = "V"));
+        using var ctx = await SeededAsync(true, Holder("holder"), Holder("other", a => a.BadgeNumber = "5"));
         var host = NewHost(ctx);
 
         var result = await host.Service.GetAsync("holder", Self("other"));
