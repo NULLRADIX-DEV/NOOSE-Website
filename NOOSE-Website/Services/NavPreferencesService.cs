@@ -426,6 +426,14 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         return MutateAsync(agentId, p => p.MobileColumns[listKey] = kept, cancellationToken, notify: false);
     }
 
+    public Task SetPersonnelViewAsync(string agentId, bool asList, PersonnelBoardGrouping grouping,
+        CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p =>
+        {
+            p.PersonnelView = asList ? NavPreferences.PersonnelListView : null;
+            p.PersonnelGrouping = grouping.ToString();
+        }, cancellationToken, notify: false);
+
     // inside the writer lock: the stamp reads and moves the visit in one step
     public async Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc,
         CancellationToken cancellationToken = default)

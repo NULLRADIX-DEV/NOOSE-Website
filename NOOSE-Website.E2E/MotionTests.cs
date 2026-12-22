@@ -193,7 +193,7 @@ public sealed class MotionTests(E2EFixture fixture)
             Assert.Equal(0, rest.GetProperty("animations").GetInt32());
             Assert.Equal(0, rest.GetProperty("pills").GetInt32());
             Assert.NotEqual("rgba(0, 0, 0, 0)", rest.GetProperty("background").GetString());
-            Assert.NotEqual("none", rest.GetProperty("shadow").GetString());
+            Assert.Equal("none", rest.GetProperty("shadow").GetString());
         }
         finally
         {

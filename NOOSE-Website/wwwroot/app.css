@@ -3,6 +3,15 @@ html, body {
     background-color: #1C1C1C;
 }
 
+.mud-tab {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.noose-umschalter .mud-toggle-item {
+    padding-inline: 12px !important;
+}
+
 /* Bronze (#71614A) is only 2.85:1 as text on the dark background; text and outline uses take the light tone (7.0:1) */
 .mud-primary-text,
 .mud-button-text.mud-button-text-primary,
@@ -242,24 +251,24 @@ html, body {
 
 /* Callout, divider and table of contents look the same while editing. */
 .ql-editor .noose-kasten {
-    border-left: 3px solid var(--mud-palette-lines-default);
-    border-radius: 0 6px 6px 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
     padding: .35rem .6rem;
     background-color: rgba(var(--mud-palette-text-primary-rgb), .04);
 }
 
 .ql-editor .noose-kasten-hinweis {
-    border-left-color: var(--mud-palette-info);
+    border-color: var(--mud-palette-info);
     background-color: rgba(var(--mud-palette-info-rgb), .10);
 }
 
 .ql-editor .noose-kasten-warnung {
-    border-left-color: var(--mud-palette-warning);
+    border-color: var(--mud-palette-warning);
     background-color: rgba(var(--mud-palette-warning-rgb), .10);
 }
 
 .ql-editor .noose-kasten-info {
-    border-left-color: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
     background-color: rgba(var(--mud-palette-primary-rgb), .08);
 }
 
@@ -651,7 +660,6 @@ html, body {
 /* ---- NOOSEI-Kurzbrief ---- */
 .ki-brief-tldr {
     background: rgba(113, 97, 74, .1);
-    border-left: 3px solid var(--mud-palette-primary);
     border-radius: 8px;
 }
 
@@ -918,24 +926,24 @@ html, body {
 
     /* Callout paragraphs: a class on the paragraph, so the sanitizer needs no entry for them. */
     .dokument-html .noose-kasten {
-        border-left: 3px solid var(--mud-palette-lines-default);
-        border-radius: 0 6px 6px 0;
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 6px;
         padding: .5rem .75rem;
         background-color: rgba(var(--mud-palette-text-primary-rgb), .04);
     }
 
     .dokument-html .noose-kasten-hinweis {
-        border-left-color: var(--mud-palette-info);
+        border-color: var(--mud-palette-info);
         background-color: rgba(var(--mud-palette-info-rgb), .10);
     }
 
     .dokument-html .noose-kasten-warnung {
-        border-left-color: var(--mud-palette-warning);
+        border-color: var(--mud-palette-warning);
         background-color: rgba(var(--mud-palette-warning-rgb), .10);
     }
 
     .dokument-html .noose-kasten-info {
-        border-left-color: var(--mud-palette-primary);
+        border-color: var(--mud-palette-primary);
         background-color: rgba(var(--mud-palette-primary-rgb), .08);
     }
 
@@ -1492,9 +1500,7 @@ html, body {
     overflow: hidden;
     border: 1px solid #333333;
     border-radius: 10px;
-    background:
-        radial-gradient(1200px 500px at 50% -10%, rgba(113, 97, 74, 0.08), transparent 60%),
-        linear-gradient(180deg, #181818 0%, #121212 100%);
+    background: #151515;
 }
 
 /* vis-network rendert in einen Canvas; das umgebende div bekommt einen feinen Innenschatten. */
@@ -1866,8 +1872,6 @@ div.vis-tooltip {
     margin: 0.75rem 0;
     color: var(--mud-palette-warning);
     font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
 }
 
 .chronik-neu::before,
@@ -1896,8 +1900,6 @@ div.vis-tooltip {
     padding: 0.75rem 0.625rem 0.25rem;
     font-size: 0.6875rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -1932,7 +1934,6 @@ div.vis-tooltip {
 .record-rail .record-rail-aktiv:hover {
     background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
     color: var(--mud-palette-text-primary);
-    box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
 }
 
     .record-rail .record-rail-aktiv .mud-button-icon-start {
@@ -2106,8 +2107,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     color: var(--mud-palette-text-primary);
     font-size: .8125rem;
     font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
 }
 
 /* an open header carries a faint band, so the eye finds where a group starts */
@@ -2221,7 +2220,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 
 .noose-nav-rail-active {
     background-color: var(--mud-palette-primary-hover);
-    box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
 }
 
 .noose-nav-panel {
@@ -2346,12 +2344,11 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     padding: 10px;
     border: 1px solid var(--mud-palette-lines-default);
     cursor: pointer;
-    transition: border-color var(--noose-dauer) ease, transform var(--noose-dauer) ease;
+    transition: border-color var(--noose-dauer) ease;
 }
 
     .asservat-kachel:hover {
         border-color: var(--mud-palette-primary);
-        transform: translateY(-1px);
     }
 
 .asservat-kachel:focus-visible {
@@ -2370,7 +2367,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     justify-content: center;
     aspect-ratio: 4 / 3;
     border-radius: 6px;
-    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--mud-palette-primary) 14%, transparent), transparent 70%), var(--mud-palette-background-gray);
+    background: var(--mud-palette-background-gray);
     overflow: hidden;
 }
 
@@ -2629,7 +2626,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 .noose-law-book-card:hover > .mud-paper,
 .noose-law-book-card:focus-visible > .mud-paper {
     box-shadow: none;
-    transform: translateY(-1px);
 }
 
 /* ---- Decorations: plaque and landscape certificate; the certificate keeps its colours in print ---- */
@@ -2981,6 +2977,12 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     z-index: 2001 !important;
 }
 
+/* MudBlazor copies a picker's Style onto its popup paper too; a max-width meant for the field would cut the calendar */
+.mud-picker-popover-paper {
+    width: auto !important;
+    max-width: none !important;
+}
+
 /* evidence pictures of an investigation: thumbnails in the log, a bigger tile with a remove button in the form */
 .noose-beweisbild {
     width: 48px;
@@ -3033,7 +3035,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 .noose-tq-karte,
 .noose-tg-frage {
     border: 1px solid var(--mud-palette-lines-default);
-    border-left: 4px solid var(--mud-palette-lines-default);
     border-radius: 6px;
     padding: 10px 14px 12px;
     background: var(--mud-palette-surface);
@@ -3050,7 +3051,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     }
 
 .noose-tq-warnung {
-    border-left-color: var(--mud-palette-warning);
+    border-color: var(--mud-palette-warning);
 }
 
 .noose-tq-kopf {
@@ -3227,16 +3228,16 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-tg-richtig {
-    border-left-color: var(--mud-palette-success);
+    border-color: var(--mud-palette-success);
 }
 
 .noose-tg-teilweise,
 .noose-tg-offen {
-    border-left-color: var(--mud-palette-warning);
+    border-color: var(--mud-palette-warning);
 }
 
 .noose-tg-falsch {
-    border-left-color: var(--mud-palette-error);
+    border-color: var(--mud-palette-error);
 }
 
 .noose-tg-optionen li.noose-tg-treffer {
@@ -3255,17 +3256,14 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 .noose-tg-marke {
     flex: none;
     font-size: .75rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
     opacity: .8;
 }
 
 .noose-tg-antwort {
     white-space: pre-wrap;
     padding: 8px 12px;
-    border-left: 3px solid var(--mud-palette-lines-default);
     background: var(--mud-palette-action-default-hover);
-    border-radius: 0 4px 4px 0;
+    border-radius: 4px;
 }
 
 .noose-tg-wertung {
@@ -3301,7 +3299,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 /* outlined card */
 .noose-karte {
     border: 1px solid var(--mud-palette-lines-default);
-    border-left: 4px solid var(--mud-palette-lines-default);
     border-radius: 8px;
     padding: 14px 16px 16px;
     background: var(--mud-palette-surface);
@@ -3309,19 +3306,29 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 }
 
 .noose-karte-akzent {
-    border-left-color: var(--mud-palette-primary-lighten);
+    border-color: var(--mud-palette-primary-lighten);
 }
 
 .noose-karte-erfolg {
-    border-left-color: var(--mud-palette-success);
+    border-color: var(--mud-palette-success);
 }
 
 .noose-karte-warnung {
-    border-left-color: var(--mud-palette-warning);
+    border-color: var(--mud-palette-warning);
 }
 
 .noose-karte-fehler {
-    border-left-color: var(--mud-palette-error);
+    border-color: var(--mud-palette-error);
+}
+
+/* narrow cards on desktop */
+.noose-karte .noose-kopf-umbruch {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+.noose-karte .noose-kopf-umbruch .mud-button-root {
+    white-space: nowrap;
 }
 
 .noose-karte > .noose-kopf-umbruch:first-child {
@@ -3342,8 +3349,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     margin: 18px 0 8px;
     font-size: .75rem;
     font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -3680,7 +3685,7 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     border-radius: 10px;
     overflow: hidden;
     color: var(--mud-palette-primary-lighten);
-    background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--mud-palette-primary) 28%, transparent), transparent 72%), var(--mud-palette-background-gray);
+    background: var(--mud-palette-background-gray);
 }
 
     .noose-aktenkopf-bild img {
@@ -3736,8 +3741,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
 .noose-aktenkopf-art {
     font-size: .75rem;
     font-weight: 600;
-    letter-spacing: .08em;
-    text-transform: uppercase;
     color: var(--mud-palette-primary-lighten);
 }
 
@@ -3815,8 +3818,6 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     gap: 6px;
     font-size: .7rem;
     font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -4110,8 +4111,6 @@ details.noose-erklaerung > summary:focus-visible {
     gap: 8px;
     font-size: .75rem;
     font-weight: 600;
-    letter-spacing: .04em;
-    text-transform: uppercase;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -4301,7 +4300,6 @@ button.noose-zeile {
 
     .ist-aktuell .noose-verfahren-punkt {
         border-color: var(--mud-palette-primary-lighten);
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--mud-palette-primary-lighten) 22%, transparent);
         color: var(--mud-palette-primary-lighten);
     }
 
@@ -4503,7 +4501,6 @@ button.noose-zeile {
 
 .noose-pruefung-frage {
     border: 1px solid var(--mud-palette-lines-default);
-    border-left: 4px solid var(--mud-palette-lines-default);
     border-radius: 8px;
     padding: 12px 16px 14px;
     background: var(--mud-palette-surface);
@@ -4512,7 +4509,7 @@ button.noose-zeile {
 }
 
     .noose-pruefung-frage.ist-beantwortet {
-        border-left-color: var(--mud-palette-primary-lighten);
+        border-color: var(--mud-palette-primary-lighten);
     }
 
 .noose-pruefung-fragekopf {
@@ -4661,7 +4658,6 @@ button.noose-zeile {
     .noose-gleiter[data-art="rail"] {
         border-radius: 8px;
         background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
-        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
     }
 
     .noose-gleiter[data-art="nav"] {
@@ -4672,7 +4668,6 @@ button.noose-zeile {
     .noose-gleiter[data-art="klassik-rail"] {
         border-radius: 8px;
         background-color: var(--mud-palette-primary-hover);
-        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
     }
 
     .record-rail .gleitet .record-rail-aktiv,
@@ -4783,11 +4778,6 @@ button.noose-zeile {
         transition: background-color var(--noose-dauer) var(--noose-kurve), transform 200ms var(--noose-feder-ruhig);
     }
 
-    .noose-kachel.cursor-pointer:hover,
-    a.noose-karte:hover {
-        transform: translateY(-3px);
-    }
-
     .mud-chip {
         transition: color 200ms var(--noose-kurve), background-color 200ms var(--noose-kurve), border-color 200ms var(--noose-kurve);
     }
@@ -4858,7 +4848,6 @@ button.noose-zeile {
 
     .gleitet > .noose-gleiter[data-art="rail"]::before {
         background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);
-        box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);
     }
 
     .gleitet > .noose-gleiter[data-art="nav"]::before {
@@ -4868,7 +4857,6 @@ button.noose-zeile {
 
     .gleitet > .noose-gleiter[data-art="klassik-rail"]::before {
         background-color: var(--mud-palette-primary-hover);
-        box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);
     }
 
     @keyframes noose-gleiter-dehnen {

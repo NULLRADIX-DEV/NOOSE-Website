@@ -1,0 +1,210 @@
+@* The FIB agents as a card board; dragging or the card menu changes rank, department or division. *@
+@inject IAgentManagementService AgentService
+@inject IDecorationService Decorations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_visible.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Keine Agenten gefunden.</MudText>
+}
+else
+{
+    @* below 960px one column at a time *@
+    <MudSelect T="string" Value="_openColumn" ValueChanged="@(v => _openColumn = v)" Label="Spalte" Dense="true"
+               Margin="Margin.Dense" Variant="Variant.Outlined" Class="noose-nur-schmal mb-3" ToStringFunc="ColumnLabel">
+        @foreach (var column in _visible)
+        {
+            <MudSelectItem T="string" Value="@column.Key">@ColumnLabel(column.Key)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudDropContainer @key="Grouping" @ref="_container" T="Agent" Items="_cards"
+                      ItemsSelector="@((agent, zone) => PersonnelBoard.ColumnOf(agent, Grouping) == zone)"
+                      ItemDropped="DroppedAsync" CanDrop="MayMove" ItemDisabled="@(agent => _busy || TargetsOf(agent).Count == 0)"
+                      ApplyDropClassesOnDragStarted="true" CanDropClass="personal-zone-offen">
+        <ChildContent>
+            <div class="personal-board">
+                @foreach (var column in _visible)
+                {
+                    <section @key="column.Key" class="@(column.Key == _openColumn ? "personal-spalte" : "personal-spalte personal-spalte-zu")" aria-label="@column.Title">
+                        <header class="personal-spalte-kopf">
+                            <span class="personal-spalte-titel">@column.Title</span>
+                            <span class="@(column.OverLimit ? "personal-zahl personal-zahl-voll" : "personal-zahl")">@CountText(column)</span>
+                        </header>
+                        <MudDropZone T="Agent" Identifier="@column.Key" Class="personal-zone" />
+                    </section>
+                }
+            </div>
+        </ChildContent>
+        <ItemRenderer>
+            <PersonnelBoardCard @key="context.Id" Agent="context" RealNames="RealNames" ShowRank="@(Grouping != PersonnelBoardGrouping.Rank)"
+                                Plaques="@_plaques.GetValueOrDefault(context.Id)" Targets="TargetsOf(context)"
+                                OnMove="@(key => MoveAsync(context, key))" />
+        </ItemRenderer>
+    </MudDropContainer>
+}
+
+@code {
+    /// <summary>Every FIB agent; column counts and seats come from here.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    /// <summary>The agents the search leaves over.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Shown { get; set; } = [];
+
+    [Parameter] public PersonnelBoardGrouping Grouping { get; set; }
+    [Parameter] public RealNameScope RealNames { get; set; }
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after a move, so the page reloads the agents.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private MudDropContainer<Agent>? _container;
+    private IReadOnlyList<PersonnelBoardColumn> _columns = [];
+    private IReadOnlyList<PersonnelBoardColumn> _visible = [];
+    private IReadOnlyList<Agent> _cards = [];
+    private Dictionary<string, int> _shownCounts = [];
+    private IReadOnlyDictionary<string, IReadOnlyList<DecorationPlaqueView>> _plaques
+        = new Dictionary<string, IReadOnlyList<DecorationPlaqueView>>();
+    private string? _openColumn;
+    private bool _refresh;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        _cards = PersonnelBoard.Sort(Shown);
+        _shownCounts = Shown.CountBy(a => PersonnelBoard.ColumnOf(a, Grouping)).ToDictionary();
+        _columns = PersonnelBoard.Columns(Agents, Grouping, User);
+        // hits stay in view
+        _visible = Searching ? _columns.Where(c => _shownCounts.ContainsKey(c.Key)).ToList() : _columns;
+        if (_visible.All(c => c.Key != _openColumn))
+        {
+            _openColumn = (_visible.FirstOrDefault(c => c.Count > 0) ?? _visible.FirstOrDefault())?.Key;
+        }
+        _refresh = true;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _plaques = await Decorations.GetPlaquesAsync(Agents.Select(a => a.Id).ToList(), User);
+            _refresh = true;
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_refresh)
+        {
+            _refresh = false;
+            _container?.Refresh();
+        }
+    }
+
+    private bool Searching => Shown.Count != Agents.Count;
+
+    private bool MayMove(Agent agent, string key) => PersonnelBoard.MayMove(agent, key, Grouping, User);
+
+    private List<PersonnelBoardColumn> TargetsOf(Agent agent) => _columns.Where(c => MayMove(agent, c.Key)).ToList();
+
+    private string ColumnLabel(string? key)
+        => _columns.FirstOrDefault(c => c.Key == key) is { } column ? $"{column.Title} ({CountText(column)})" : string.Empty;
+
+    private string CountText(PersonnelBoardColumn column)
+    {
+        if (Searching)
+        {
+            return $"{_shownCounts.GetValueOrDefault(column.Key)} von {column.Count}";
+        }
+        return column.Limit is { } limit ? $"{column.Count} / {limit}" : column.Count.ToString();
+    }
+
+    private Task DroppedAsync(MudItemDropInfo<Agent> info)
+        => info.Item is { } agent ? MoveAsync(agent, info.DropzoneIdentifier) : Task.CompletedTask;
+
+    private async Task MoveAsync(Agent agent, string key)
+    {
+        if (_busy || !MayMove(agent, key))
+        {
+            _container?.Refresh();
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await WriteAsync(agent, key))
+            {
+                await Changed.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+            _container?.Refresh();
+        }
+    }
+
+    /// <summary>Asks, then writes; false when the operator backs out.</summary>
+    private async Task<bool> WriteAsync(Agent agent, string key)
+    {
+        var name = string.IsNullOrWhiteSpace(agent.Codename) ? "Unbenannter Agent" : agent.Codename;
+        if (PersonnelBoard.RankOf(key) is { } rank)
+        {
+            var demotion = PromotionRules.IsDemotion(agent.Rank, rank);
+            if (!await AskAsync($"{name}: Dienstgrad ändern?",
+                    $"Von {RankDisplay.Name(agent.Rank)} zu {RankDisplay.Name(rank)}.", demotion ? "Degradieren" : "Befördern", demotion))
+            {
+                return false;
+            }
+            var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, rank, User);
+            if (!proceed || !await DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.RankChangeAsync(agent.Id, rank, confirm, User, department)))
+            {
+                return false;
+            }
+            Snackbar.Add($"{name}: Dienstgrad auf {RankDisplay.Name(rank)} gesetzt.", Severity.Success);
+            return true;
+        }
+        if (PersonnelBoard.DepartmentOf(key) is { } target)
+        {
+            var change = agent.Department is { } held
+                ? $"Von {DepartmentDisplay.Short(held)} zu {DepartmentDisplay.Short(target)}."
+                : $"Neu in {DepartmentDisplay.Short(target)}.";
+            if (!await AskAsync($"{name}: Department ändern?", change, "Zuordnen", false))
+            {
+                return false;
+            }
+            await AgentService.DepartmentSetAsync(agent.Id, target, User);
+            Snackbar.Add($"{name}: Department {DepartmentDisplay.Short(target)} gesetzt.", Severity.Success);
+            return true;
+        }
+        if (PersonnelBoard.DivisionOf(key) is { } division)
+        {
+            if (!await AskAsync($"{name}: Abteilung ändern?",
+                    $"Von {DivisionRules.Label(DivisionRules.Of(agent))} zu {DivisionDisplay.Short(division)}.", "Versetzen", false))
+            {
+                return false;
+            }
+            if (!await DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.DivisionSetAsync(agent.Id, division, confirm, User)))
+            {
+                return false;
+            }
+            Snackbar.Add($"{name}: Abteilung {DivisionDisplay.Short(division)} gesetzt.", Severity.Success);
+            return true;
+        }
+        return false;
+    }
+
+    private Task<bool> AskAsync(string title, string change, string verb, bool warn)
+        => ConfirmDialog.ShowAsync(DialogService, title,
+            change + " Der Agent wird dabei abgemeldet und muss sich neu anmelden.", verb, warn ? Color.Warning : Color.Primary);
+}

@@ -1111,6 +1111,7 @@ public static class ChangelogContent
                 + "Antrag, ohne ihn danach noch zu genehmigen.", "Personal"),
             Besser("3.2.42-degradierung", "Eine Herabstufung über einen Antrag heißt im Dienstgrad-Verlauf und am Antrag "
                 + "jetzt Degradierung, mit Pfeil nach unten.", "Personal"),
+            Besser("3.2.43-ui-verbessert", "Die Oberfläche wurde verbessert.", "Bedienung"),
         ]),
     ];
 }

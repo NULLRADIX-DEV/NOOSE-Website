@@ -13,7 +13,7 @@
     gap: 2cqw;
     padding: 5cqw 6cqw;
     border-radius: 0.6cqw;
-    background: linear-gradient(160deg, #262626 0%, #161616 100%);
+    background: #1E1E1E;
     color: #ECE8E1;
     font-size: 2.3cqw;
     line-height: 1.35;
@@ -85,7 +85,7 @@
 }
 
 .slide--section {
-    background: linear-gradient(160deg, #3A3226 0%, #1B1812 100%);
+    background: #2A251C;
 }
 
 .slide--section .slide-center {

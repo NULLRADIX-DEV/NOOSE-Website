@@ -1,0 +1,76 @@
+.personal-karte {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    padding: .7rem .75rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
+    background-color: var(--mud-palette-background);
+    cursor: pointer;
+}
+
+.personal-karte-ziehbar {
+    cursor: grab;
+}
+
+.personal-karte-ziehbar:active {
+    cursor: grabbing;
+}
+
+.personal-karte-kopf {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+.personal-karte-bild {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    background-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font-weight: 600;
+}
+
+.personal-karte-namen {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.personal-karte-name {
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.personal-karte-name:hover {
+    text-decoration: underline;
+}
+
+.personal-karte-unter {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+
+.personal-karte-angaben {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8rem;
+}
+
+.personal-karte-hinweis {
+    color: var(--mud-palette-warning);
+    font-size: .8rem;
+}
+
+@media screen and (hover: hover) {
+    .personal-karte:hover {
+        border-color: var(--mud-palette-text-secondary);
+    }
+}

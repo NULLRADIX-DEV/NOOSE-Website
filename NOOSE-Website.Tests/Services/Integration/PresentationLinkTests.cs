@@ -355,7 +355,10 @@ public sealed class PresentationLinkTests
         var user = PresentationServiceTests.Viewers[viewer]();
 
         var palette = await search.QuickSearchAsync("Lagebild", user, 8);
-        var mentions = await new MentionService(ctx.Factory, search, DbFanOutGate.Unbounded).CandidatesAsync("Lagebild", user);
+        // one shared connection
+        var replay = Substitute.For<ISearchService>();
+        replay.QuickSearchAsync("Lagebild", user, 8, Arg.Any<CancellationToken>()).Returns(palette);
+        var mentions = await new MentionService(ctx.Factory, replay, new DbFanOutGate(1)).CandidatesAsync("Lagebild", user);
 
         Assert.Equal(expected, Sorted(palette.Where(h => h.Category == nameof(Presentation)).Select(h => h.TargetId)));
         // the mention resolver knows neither groups nor invites, so a token would never resolve

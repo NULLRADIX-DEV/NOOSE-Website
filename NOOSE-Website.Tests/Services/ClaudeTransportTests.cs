@@ -9,7 +9,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>The wire shape Opus 5.5 accepts, and the cost read back from its usage.</summary>
+/// <summary>The wire shape Opus 5.6 accepts, and the cost read back from its usage.</summary>
 public sealed class ClaudeTransportTests
 {
     private static readonly LlmClaudeOptions O = new() { ApiKey = "c" };
@@ -27,7 +27,7 @@ public sealed class ClaudeTransportTests
     {
         var body = Json(ClaudeTransport.Body(
             Request([LlmMessage.System("sys"), LlmMessage.User("Frage")], tools: true, LlmToolChoice.Required),
-            "claude-opus-5-5", O));
+            "claude-opus-5-6", O));
 
         Assert.Equal("xhigh", body.GetProperty("output_config").GetProperty("effort").GetString());
         Assert.Equal("default", body.GetProperty("fallbacks").GetString());
@@ -42,7 +42,7 @@ public sealed class ClaudeTransportTests
     {
         var body = Json(ClaudeTransport.Body(
             Request([LlmMessage.System("sys"), LlmMessage.User("Frage"), LlmMessage.System("Werkzeuge aus")]),
-            "claude-opus-5-5", O));
+            "claude-opus-5-6", O));
 
         var messages = body.GetProperty("messages");
         Assert.Equal("system", messages[1].GetProperty("role").GetString());
@@ -54,7 +54,7 @@ public sealed class ClaudeTransportTests
     {
         var body = Json(ClaudeTransport.Body(
             Request([LlmMessage.User("Frage"), LlmMessage.Assistant("Teil"), LlmMessage.System("Weiter")]),
-            "claude-opus-5-5", O));
+            "claude-opus-5-6", O));
 
         var last = body.GetProperty("messages")[2];
         Assert.Equal("user", last.GetProperty("role").GetString());
@@ -67,7 +67,7 @@ public sealed class ClaudeTransportTests
         var call = new LlmToolCall("call:1", "suche_akten", """{"q":"Ballas"}""");
         var body = Json(ClaudeTransport.Body(Request(
             [LlmMessage.User("Frage"), LlmMessage.Assistant(null, [call]), LlmMessage.Tool("call:1", "suche_akten", "Treffer")],
-            tools: true), "claude-opus-5-5", O));
+            tools: true), "claude-opus-5-6", O));
 
         var messages = body.GetProperty("messages");
         var use = messages[1].GetProperty("content")[0];
@@ -85,7 +85,7 @@ public sealed class ClaudeTransportTests
         const string blocks = """[{"type":"thinking","thinking":"","signature":"sig"},{"type":"tool_use","id":"t1","name":"suche_akten","input":{}}]""";
         var body = Json(ClaudeTransport.Body(Request(
             [LlmMessage.User("Frage"), LlmMessage.Assistant(null, [new LlmToolCall("t1", "suche_akten", "{}")], blocks),
-                LlmMessage.Tool("t1", "suche_akten", "Treffer")], tools: true), "claude-opus-5-5", O));
+                LlmMessage.Tool("t1", "suche_akten", "Treffer")], tools: true), "claude-opus-5-6", O));
 
         var content = body.GetProperty("messages")[1].GetProperty("content");
         Assert.Equal("thinking", content[0].GetProperty("type").GetString());
@@ -96,13 +96,13 @@ public sealed class ClaudeTransportTests
     public void Parse_ReadsTextToolsAndCost()
     {
         var message = JsonDocument.Parse("""
-            {"id":"msg_1","model":"claude-opus-5-5","stop_reason":"tool_use",
+            {"id":"msg_1","model":"claude-opus-5-6","stop_reason":"tool_use",
              "content":[{"type":"thinking","thinking":"","signature":"s"},{"type":"text","text":"Ich suche."},
                         {"type":"tool_use","id":"t1","name":"suche_akten","input":{"q":"x"}}],
              "usage":{"input_tokens":1000,"cache_read_input_tokens":2000,"cache_creation_input_tokens":0,"output_tokens":500}}
             """).RootElement;
 
-        var result = ClaudeTransport.Parse(message, "claude-opus-5-5", O, 10);
+        var result = ClaudeTransport.Parse(message, "claude-opus-5-6", O, 10);
 
         Assert.Equal("Ich suche.", result.Text);
         Assert.Equal("tool_calls", result.FinishReason);
@@ -131,7 +131,7 @@ public sealed class ClaudeTransportTests
     public async Task Complete_SendsTheBetaHeader_AndTheBuiltBody()
     {
         var handler = new Capture("""
-            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn",
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-6","stop_reason":"end_turn",
              "stop_sequence":null,"content":[{"type":"text","text":"Hallo"}],
              "usage":{"input_tokens":10,"output_tokens":5}}
             """);
@@ -139,14 +139,14 @@ public sealed class ClaudeTransportTests
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler));
         var transport = new ClaudeTransport(factory, new LlmOptions { Claude = O, Retries = 0 }, NullLogger.Instance);
 
-        var result = await transport.CompleteAsync(Request([LlmMessage.User("Frage")]), "claude-opus-5-5", CancellationToken.None);
+        var result = await transport.CompleteAsync(Request([LlmMessage.User("Frage")]), "claude-opus-5-6", CancellationToken.None);
 
         Assert.Equal("Hallo", result.Text);
         Assert.Contains(ClaudeTransport.FallbackBeta, handler.Headers["anthropic-beta"]);
         Assert.Equal("Bearer c", Assert.Single(handler.Headers["Authorization"]));
         using var sent = JsonDocument.Parse(handler.Body!);
         Assert.Equal("xhigh", sent.RootElement.GetProperty("output_config").GetProperty("effort").GetString());
-        Assert.Equal("claude-opus-5-5", sent.RootElement.GetProperty("model").GetString());
+        Assert.Equal("claude-opus-5-6", sent.RootElement.GetProperty("model").GetString());
         Assert.EndsWith("/v1/messages", handler.Uri!.AbsolutePath);
     }
 
@@ -154,16 +154,35 @@ public sealed class ClaudeTransportTests
     public async Task Complete_ARefusalIsAnswered_SoItsCostIsBooked()
     {
         var handler = new Capture("""
-            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","stop_reason":"refusal",
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-6","stop_reason":"refusal",
              "stop_sequence":null,"content":[],"usage":{"input_tokens":1000,"output_tokens":100}}
             """);
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler));
         var transport = new ClaudeTransport(factory, new LlmOptions { Claude = O, Retries = 0 }, NullLogger.Instance);
 
-        var result = await transport.CompleteAsync(Request([LlmMessage.User("Frage")]), "claude-opus-5-5", CancellationToken.None);
+        var result = await transport.CompleteAsync(Request([LlmMessage.User("Frage")]), "claude-opus-5-6", CancellationToken.None);
 
         Assert.Equal(ClaudeTransport.Refused, result.Text);
+        Assert.True(result.Usage.CostUsd > 0m);
+    }
+
+    [Fact]
+    public async Task Complete_OffSchemaOutput_IsDiscardedButBilled()
+    {
+        var handler = new Capture("""
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-6","stop_reason":"schema_enforcement_failed",
+             "stop_sequence":null,"content":[{"type":"text","text":"{\"tldr\":\"halb\"}"}],
+             "usage":{"input_tokens":1000,"output_tokens":100}}
+            """);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler));
+        var transport = new ClaudeTransport(factory, new LlmOptions { Claude = O, Retries = 0 }, NullLogger.Instance);
+
+        var result = await transport.CompleteAsync(Request([LlmMessage.User("Frage")]), "claude-opus-5-6", CancellationToken.None);
+
+        Assert.Null(result.Text);
+        Assert.False(result.HasToolCalls);
         Assert.True(result.Usage.CostUsd > 0m);
     }
 

@@ -182,7 +182,7 @@ public sealed class ClaudeGiftTests
 
     private static LlmResult Result(string provider, decimal cost = 0.5m, string? content = null, params LlmToolCall[] calls)
         => new("Antwort", calls, new LlmUsage(100, 20, 120, 0, 0, cost), provider,
-            provider == "Claude" ? "claude-opus-5-5" : "vendor/model", calls.Length > 0 ? "tool_calls" : "stop",
+            provider == "Claude" ? "claude-opus-5-6" : "vendor/model", calls.Length > 0 ? "tool_calls" : "stop",
             "gen-1", 1, 42, content);
 
     private static async Task<(NooseiGateway Gateway, ILlmService Llm)> GatewayAsync(

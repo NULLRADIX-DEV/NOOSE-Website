@@ -83,6 +83,11 @@ public sealed partial class ClaudeTransport(IHttpClientFactory httpFactory, LlmO
         {
             return result with { Text = Refused };
         }
+        // off-schema: discard, still billed
+        if (result.FinishReason == "schema_enforcement_failed")
+        {
+            return result with { Text = null, ToolCalls = [], ProviderContent = null };
+        }
         return result;
     }
 
