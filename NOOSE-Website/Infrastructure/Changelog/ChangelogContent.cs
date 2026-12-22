@@ -1135,6 +1135,16 @@ public static class ChangelogContent
                 + "Freigabestufen.", "Akten"),
             Besser("3.2.53-alarm-operation", "Eine Operation aus einem Einsatzalarm unter Verschluss bekommt die Stufe RAP. "
                 + "Wer sie daraus anlegt, muss selbst RAP lesen dürfen.", "Dienstbetrieb"),
+            Fix("3.2.54-ticket-bearbeiter", "Wer als Bearbeiter eines Tickets eingetragen ist, kann es jetzt auch ohne "
+                + "Führungsrang öffnen und findet es unter Meine Tickets.", "Tickets"),
+            Fix("3.2.55-vorgang-aus-ticket", "Ein Vorgang aus einem Ticket trägt jetzt das Aktenzeichen des Tickets im "
+                + "Titel statt der Worte des Bürgers und beginnt auf der Stufe FAP.", "Tickets"),
+            Besser("3.2.56-anhang-neutral", "Bilder, die du einem Bürger im Ticket schickst, kommen mit neutralem Namen "
+                + "und ohne versteckte Angaben wie den Aufnahmeort an. Animierte Bilder gehen nicht mehr raus.",
+                "Tickets"),
+            Fix("3.2.57-archiv-suche", "Doks archivierter Personen erscheinen in der Suche nur noch, wenn du das Archiv "
+                + "einschließt. Archivierte Akten fehlen jetzt auch bei den größten Bewegungen im Bedrohungs-Score.",
+                "Suche"),
         ]),
     ];
 }

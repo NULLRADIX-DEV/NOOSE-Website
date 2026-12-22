@@ -10,7 +10,7 @@ namespace NOOSE_Website.Services.Public;
 /// Modelled on <c>TaskforceVisibility</c>. Two different questions on purpose:
 /// <list type="bullet">
 /// <item>the desk (leadership) sees every ticket and every internal note — it is their correspondence;</item>
-/// <item>an agent attached to a single ticket sees that one, and nothing else.</item>
+/// <item>its handler or an agent attached to a single ticket sees that one, and nothing else.</item>
 /// </list>
 /// The read-only supervision reads along, like everywhere else in the house; a ticket is not a classified record.
 /// </remarks>
@@ -22,8 +22,8 @@ public static class TicketVisibility
     /// <summary>Reads every ticket: the desk plus the Administration Division, which does not move the desk's read mark.</summary>
     public static bool ReadsDesk(ClaimsPrincipal actor) => actor.MayTicketRead();
 
-    /// <summary>True when the actor is attached to this ticket.</summary>
-    public static async Task<bool> IsParticipantAsync(AppDbContext db, string ticketId, ClaimsPrincipal actor,
+    /// <summary>True when the actor handles this ticket or is attached to it.</summary>
+    public static async Task<bool> IsOnTicketAsync(AppDbContext db, string ticketId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
         var agentId = actor.GetAgentId();
@@ -32,13 +32,15 @@ public static class TicketVisibility
             return false;
         }
         return await db.TicketBeteiligte.AsNoTracking()
-            .AnyAsync(p => p.TicketId == ticketId && p.AgentId == agentId, cancellationToken);
+            .AnyAsync(p => p.TicketId == ticketId && p.AgentId == agentId, cancellationToken)
+            || await db.Tickets.AsNoTracking()
+                .AnyAsync(t => t.Id == ticketId && t.HandlerId == agentId, cancellationToken);
     }
 
     /// <summary>True when the actor may open this one ticket at all.</summary>
     public static async Task<bool> MayReadAsync(AppDbContext db, string ticketId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
-        => ReadsDesk(actor) || await IsParticipantAsync(db, ticketId, actor, cancellationToken);
+        => ReadsDesk(actor) || await IsOnTicketAsync(db, ticketId, actor, cancellationToken);
 
     /// <summary>True when the actor may read and write the internal thread of this ticket.</summary>
     /// <remarks>Same set as <see cref="MayReadAsync"/> today; separate, because the citizen thread may narrow later.</remarks>
@@ -69,16 +71,17 @@ public static class TicketVisibility
             // the scope side of Permission.RequireTicketRead
             return existing.ToHashSet();
         }
-        // empty and null alike, as in IsParticipantAsync: an agent id of "" would match a malformed row
+        // blank matches nobody
         var agentId = scope.MeId;
         if (string.IsNullOrEmpty(agentId) || existing.Count == 0)
         {
             return new();
         }
 
-        var attached = await db.TicketBeteiligte.AsNoTracking()
-            .Where(p => existing.Contains(p.TicketId) && p.AgentId == agentId)
-            .Select(p => p.TicketId)
+        var attached = await db.Tickets.AsNoTracking()
+            .Where(t => existing.Contains(t.Id) && (t.HandlerId == agentId
+                || db.TicketBeteiligte.Any(p => p.TicketId == t.Id && p.AgentId == agentId)))
+            .Select(t => t.Id)
             .ToListAsync(cancellationToken);
         return attached.ToHashSet();
     }

@@ -59,6 +59,7 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
 
         var factions = await db.Factions
             .OnlyVisible(db, clearance)
+            .OnlyActive()
             .Select(f => new { f.Id, f.Name, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
         if (factions.Count == 0)
@@ -105,10 +106,10 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var windowStart = DateTime.UtcNow.AddDays(-windowDays);
 
-        var factionMeta = (await db.Factions.OnlyVisible(db, clearance)
+        var factionMeta = (await db.Factions.OnlyVisible(db, clearance).OnlyActive()
             .Select(f => new { f.Id, f.Name, f.SecrecyLevel }).ToListAsync(cancellationToken))
             .ToDictionary(f => f.Id, f => (f.Name, DocumentClassificationRules.IsRestricted(f.SecrecyLevel)));
-        var personMeta = (await db.People.OnlyVisible(db, clearance)
+        var personMeta = (await db.People.OnlyVisible(db, clearance).OnlyActive()
             .Select(p => new { p.Id, p.Name, p.SecrecyLevel }).ToListAsync(cancellationToken))
             .ToDictionary(p => p.Id, p => (p.Name, DocumentClassificationRules.IsRestricted(p.SecrecyLevel)));
 

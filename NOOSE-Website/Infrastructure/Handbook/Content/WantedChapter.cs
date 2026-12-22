@@ -190,13 +190,16 @@ internal static class WantedChapter
                 im Änderungsprotokoll auf; wer nicht beteiligt ist, sieht sie nicht. Mitlesen darf die
                 Administration Division, in ihrem eigenen Bereich unter <em>Tickets</em>. Antworten und
                 abschließen bleibt bei der Führung.</p>
-                <p>Bist du an einem Ticket beteiligt, findest du es unter <em>Meine Tickets</em> im Menü hinter
+                <p>Bist du an einem Ticket beteiligt oder als sein Bearbeiter eingetragen, findest du es unter <em>Meine Tickets</em> im Menü hinter
                 deinem Namen oben rechts - auch ohne Führungsrang.</p>
                 <p>Die <em>Antwort an den Bürger</em> schreibst du in einem Textfeld mit Formatierung: fett,
                 kursiv, Listen und Links kommen beim Bürger genau so an. Eine <em>Vorlage</em> oder der
                 <em>FIBI-Entwurf</em> füllt das Feld, gesendet wird erst mit deinem Klick. Bilder hängst du
-                darunter als Anhang an, im Text selbst nimmt das Feld keine. Dieselbe Formatierung hat die
-                Nachricht an einen Hinweisgeber.</p>
+                darunter als Anhang an, im Text selbst nimmt das Feld keine. Der Bürger sieht den Anhang unter
+                einem neutralen Namen und ohne versteckte Angaben wie den Aufnahmeort; animierte Bilder lehnt das
+                Feld ab. Dieselbe Formatierung hat die Nachricht an einen Hinweisgeber.</p>
+                <p><em>Vorgang anlegen</em> macht aus einem Ticket einen Vorgang. Im Titel steht nur das Aktenzeichen
+                des Tickets, der Schriftwechsel kommt in die Beschreibung, und der Vorgang beginnt auf der Stufe FAP.</p>
                 """,
                 NavKey: "tickets"),
 

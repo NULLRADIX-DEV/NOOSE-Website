@@ -1213,6 +1213,7 @@ public class AgentManagementService(
     public async Task DeleteAccountAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         // Bulk SQL bypasses the interceptors, so guard explicitly and first.
+        Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
 
         if (actor.GetAgentId() == agentId)

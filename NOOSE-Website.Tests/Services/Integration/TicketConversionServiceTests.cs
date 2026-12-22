@@ -77,7 +77,7 @@ public sealed class TicketConversionServiceTests
     }
 
     [Fact]
-    public async Task TheCaseTakesTheSubjectAndTheCitizenThread()
+    public async Task TheCaseTakesTheCitizenThreadButNeverTheSubject()
     {
         using var ctx = await SeededAsync();
         var (service, cases, _) = Build(ctx);
@@ -87,7 +87,9 @@ public sealed class TicketConversionServiceTests
         Assert.Equal("FIB-V-2026-0007", created.CaseNumber);
         await cases.Received(1).CreateAsync(
             Arg.Is<CaseInput>(i =>
-                i.Title == "Beschädigtes Fahrzeug"
+                i.Title == "Übernahme aus Ticket FIB-T-2026-0001"
+                && i.SecrecyLevel == DocumentClassification.Fap
+                && !i.Description!.Contains("Beschädigtes Fahrzeug")
                 && i.Description!.Contains("FIB-T-2026-0001")
                 && i.Description!.Contains("Mein Fahrzeug wurde beschädigt")
                 // the internal thread is the desk's own and does not travel into a record stock

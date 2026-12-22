@@ -41,6 +41,27 @@ public sealed class ArchiveSearchTests
     }
 
     [Fact]
+    public async Task Docs_of_an_archived_person_follow_the_facet()
+    {
+        using var ctx = Stock();
+        using (var db = ctx.NewContext())
+        {
+            db.PersonDocs.Add(new PersonDoc { PersonId = "aktiv", Reason = "Lagerhalle", Timestamp = DateTime.UtcNow });
+            db.PersonDocs.Add(new PersonDoc { PersonId = "archiv", Reason = "Lagerhalle", Timestamp = DateTime.UtcNow });
+            db.SaveChanges();
+        }
+
+        var hidden = Docs(await Svc(ctx).SearchAsync(Query("Lagerhalle"), Leader()));
+        Assert.Equal("aktiv", Assert.Single(hidden).TargetId);
+
+        var shown = Docs(await Svc(ctx).SearchAsync(Query("Lagerhalle", includeArchived: true), Leader()));
+        Assert.Equal(2, shown.Count);
+    }
+
+    private static IReadOnlyList<SearchHit> Docs(SearchResults results)
+        => results.Groups.FirstOrDefault(g => g.Category == nameof(PersonDoc))?.Hit ?? [];
+
+    [Fact]
     public async Task The_facet_brings_the_archive_back()
     {
         using var ctx = Stock();
