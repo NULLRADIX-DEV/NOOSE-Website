@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NOOSE_Website.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class Phase151_Sicherheitsfreigaben : Migration
+    public partial class Phase153_Sicherheitsfreigaben : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -175,9 +175,10 @@ namespace NOOSE_Website.Data.Migrations
                 column: "AgentId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SapFreigaben_EntitaetTyp_EntitaetId",
+                name: "IX_SapFreigaben_EntitaetTyp_EntitaetId_AgentId",
                 table: "SapFreigaben",
-                columns: new[] { "EntitaetTyp", "EntitaetId" });
+                columns: new[] { "EntitaetTyp", "EntitaetId", "AgentId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_SapFreigaben_ErteiltVonId",
