@@ -38,12 +38,46 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         {
             return [];
         }
-        return await db.SapGrants.AsNoTracking()
+        return await MembersQuery(db, entityType, entityId).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The list by codename without any check on the reader.</summary>
+    public static IQueryable<SapMemberView> MembersQuery(AppDbContext db, string entityType, string entityId)
+    {
+        var selectable = db.Users.OnlySelectable();
+        return db.SapGrants.AsNoTracking()
             .Where(g => g.EntityType == entityType && g.EntityId == entityId)
-            .Join(db.Users.OnlySelectable(), g => g.AgentId, u => u.Id, (g, u) => new { u.Id, u.Codename, g.GrantedAt })
-            .OrderBy(m => m.Codename)
-            .Select(m => new SapMemberView(m.Id, m.Codename, m.GrantedAt))
-            .ToListAsync(cancellationToken);
+            // supervision never shown
+            .Join(db.Users.Where(u => !u.IsTeamLead), g => g.AgentId, u => u.Id,
+                (g, u) => new { u.Id, u.Codename, g.GrantedAt, Selectable = selectable.Any(s => s.Id == u.Id) })
+            .OrderBy(m => m.Codename).ThenBy(m => m.Id)
+            .Select(m => new SapMemberView(m.Id, m.Codename, m.GrantedAt, m.Selectable));
+    }
+
+    public async Task UpdateAsync(string entityType, string entityId, IReadOnlyList<string> before,
+        IReadOnlyList<string> after, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, entityType, entityId, cancellationToken);
+        if (await RecordVisibility.LiveLevelAsync(db, entityType, entityId, cancellationToken) != DocumentClassification.Sap)
+        {
+            throw new InvalidOperationException("Die Akte hat keine SAP-Liste mehr. Lade die Seite neu.");
+        }
+
+        var held = AgentIds(await RowsAsync(db, entityType, entityId, cancellationToken));
+        var wanted = held.Except(before.Except(after, StringComparer.Ordinal), StringComparer.Ordinal)
+            .Union(after.Except(before, StringComparer.Ordinal), StringComparer.Ordinal).ToList();
+        await SetInSaveAsync(db, entityType, entityId, DocumentClassification.Sap, wanted, actor, cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // same member twice
+            throw new InvalidOperationException("Die SAP-Liste wurde gerade geändert. Öffne sie noch einmal.");
+        }
     }
 
     public async Task SetInSaveAsync(AppDbContext db, string entityType, string entityId, DocumentClassification newLevel,

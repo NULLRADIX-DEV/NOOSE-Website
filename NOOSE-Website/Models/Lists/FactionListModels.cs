@@ -5,7 +5,8 @@ namespace NOOSE_Website.Models.Lists;
 
 /// <summary>Filters and paging of the faction list.</summary>
 public sealed record FactionListQuery(ListRequest Request, ArchiveFilter Archive, Classification? Classification,
-    RecencyLevel? Recency, bool BadFactionsOnly);
+    RecencyLevel? Recency, bool BadFactionsOnly,
+    DocumentClassification? Secrecy = null);
 
 /// <summary>One faction list row.</summary>
 public sealed record FactionListRow(string Id, string CaseNumber, string Name, string Kind, bool IsBadFaction,

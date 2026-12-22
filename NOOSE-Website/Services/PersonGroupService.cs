@@ -82,6 +82,10 @@ public class PersonGroupService(
             .Add("zuletzt", g => g.ModifiedAt ?? g.CreatedAt);
 
         var groups = VisiblePersonGroups(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            groups = groups.Where(g => g.SecrecyLevel == secrecy);
+        }
         if (q.Kind is { } kind)
         {
             groups = groups.Where(g => g.Kind == kind);

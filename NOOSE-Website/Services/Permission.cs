@@ -201,7 +201,7 @@ public static class Permission
     public static void RequireSapListEdit(ClaimsPrincipal actor, bool onSapList)
     {
         RequireWriteAccess(actor);
-        if (!ClearanceScope.From(actor).CanSee(DocumentClassification.Sap, onSapList))
+        if (!actor.MaySapListEdit(onSapList))
         {
             throw new UnauthorizedAccessException(
                 "Die SAP-Liste ändern nur Agenten, die auf ihr stehen, das Board und Admins.");

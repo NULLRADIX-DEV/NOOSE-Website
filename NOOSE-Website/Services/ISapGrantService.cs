@@ -8,7 +8,7 @@ namespace NOOSE_Website.Services;
 /// <summary>SAP list of a record: the agents who may open it besides the Board.</summary>
 public interface ISapGrantService
 {
-    /// <summary>The list by codename; empty for a viewer who may not see the record.</summary>
+    /// <summary>The list by codename, members who left marked; empty for a viewer who may not see the record.</summary>
     Task<IReadOnlyList<SapMemberView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default);
 
@@ -19,6 +19,11 @@ public interface ISapGrantService
     /// </remarks>
     Task SetInSaveAsync(AppDbContext db, string entityType, string entityId, DocumentClassification newLevel,
         IReadOnlyList<string>? agentIds, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves a changed list on its own; the record itself stays untouched.</summary>
+    /// <remarks>Only the difference between the two lists is applied, so a change made meanwhile survives.</remarks>
+    Task UpdateAsync(string entityType, string entityId, IReadOnlyList<string> before, IReadOnlyList<string> after,
+        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Stages the lists of two merged records: united on SAP, dropped on every other level.</summary>
     /// <remarks>Only a record stored as SAP brings its list; rows on any other are leftovers and are removed.</remarks>

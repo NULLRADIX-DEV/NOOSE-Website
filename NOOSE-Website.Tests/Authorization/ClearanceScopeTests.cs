@@ -72,6 +72,29 @@ public class ClearanceScopeTests
         }
     }
 
+    [Theory]
+    [InlineData("Trainee", "None,Fap,Sap")]
+    [InlineData("SA GIU", "None,Fap,Sap,DepartmentGiu")]
+    [InlineData("HRT", "None,Fap,Tru,Sap")]
+    [InlineData("Administration", "None,Fap,Hrb,Sap")]
+    [InlineData("SC", "None,Fap,Sap")]
+    [InlineData("AD", "None,Fap,Leadership,Tru,Hrb,Sap,DepartmentDoa,DepartmentGiu,DepartmentCiu")]
+    [InlineData("Supervision", "None,Fap,Leadership,Tru,Hrb,Sap,DepartmentDoa,DepartmentGiu,DepartmentCiu")]
+    [InlineData("Partner", "None")]
+    [InlineData("Inactive", "None")]
+    public void A_list_filter_offers_only_levels_the_viewer_can_see(string viewer, string expected)
+        => Assert.Equal(expected, string.Join(",", Scope(viewer).ReadableOptions()));
+
+    [Fact]
+    public void The_stored_level_joins_the_options_in_picker_order_once()
+    {
+        var own = Scope("Trainee").AssignableOptions();
+
+        Assert.Equal([DocumentClassification.None, DocumentClassification.Fap, DocumentClassification.Sap],
+            ClearanceScope.WithStored(own, DocumentClassification.Sap));
+        Assert.Equal(own, ClearanceScope.WithStored(own, DocumentClassification.Fap));
+    }
+
     [Fact]
     public void An_undefined_level_is_hidden_even_from_a_viewer_who_sees_all()
         => Assert.False(Scope("Admin").CanSee((DocumentClassification)99));

@@ -75,6 +75,10 @@ public class CaseService(
             .Add("zuletzt", c => c.ModifiedAt ?? c.CreatedAt);
 
         var cases = VisibleCases(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            cases = cases.Where(c => c.SecrecyLevel == secrecy);
+        }
         if (q.Status is { } status)
         {
             cases = cases.Where(c => c.Status == status);

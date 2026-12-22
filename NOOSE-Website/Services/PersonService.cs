@@ -85,6 +85,10 @@ public class PersonService(
             .Add("zuletzt", p => p.ModifiedAt ?? p.CreatedAt);
 
         var people = VisiblePeople(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            people = people.Where(p => p.SecrecyLevel == secrecy);
+        }
         if (q.Classification is { } classification)
         {
             people = people.Where(p => p.Classification == classification);

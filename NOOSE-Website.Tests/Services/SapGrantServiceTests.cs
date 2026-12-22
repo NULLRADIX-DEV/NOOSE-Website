@@ -287,16 +287,119 @@ public sealed class SapGrantServiceTests : IDisposable
     [Fact]
     public async Task Members_are_shown_only_to_those_who_see_the_record()
     {
-        SeedPerson(DocumentClassification.Sap, "a2", "a1", "blocked");
+        SeedPerson(DocumentClassification.Sap, "a2", "a1");
 
         Assert.Empty(await Grants().GetAsync(nameof(Person), Id, Dsc()));
         Assert.Empty(await Grants().GetAsync(nameof(Person), "missing", Board()));
 
         var members = await Grants().GetAsync(nameof(Person), Id, A1());
-        // selectable, by codename
+        // by codename
         Assert.Equal(["a1", "a2"], members.Select(m => m.AgentId));
         Assert.Equal("Codename-a1", members[0].Codename);
         Assert.Equal(2, (await Grants().GetAsync(nameof(Person), Id, Board())).Count);
+    }
+
+    [Fact]
+    public async Task A_member_who_left_stays_visible_as_such_and_supervision_never_appears()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1", "blocked", "tl");
+
+        var members = await Grants().GetAsync(nameof(Person), Id, Board());
+
+        Assert.Equal([("a1", true), ("blocked", false)], members.Select(m => (m.AgentId, m.Selectable)));
+    }
+
+    // ---------- the list on its own ----------
+
+    [Fact]
+    public async Task A_listed_agent_changes_the_list_without_touching_the_record()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1");
+
+        await Grants().UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "a2"], A1());
+
+        Assert.Equal(["a1", "a2"], Listed());
+        Assert.Equal(DocumentClassification.Sap, Level());
+        Assert.Single(SapRows());
+    }
+
+    [Fact]
+    public async Task A_change_made_meanwhile_survives()
+    {
+        // changed after loading
+        SeedPerson(DocumentClassification.Sap, "a1", "ssa");
+
+        await Grants().UpdateAsync(nameof(Person), Id, ["a1", "a2"], ["a1", "a2", "dsc"], Board());
+
+        Assert.Equal(["a1", "dsc", "ssa"], Listed());
+    }
+
+    [Fact]
+    public async Task Listed_agent_may_leave_the_list()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1", "a2");
+
+        await Grants().UpdateAsync(nameof(Person), Id, ["a1", "a2"], ["a2"], A1());
+
+        Assert.Equal(["a2"], Listed());
+        Assert.Empty(await Grants().GetAsync(nameof(Person), Id, A1()));
+    }
+
+    [Theory]
+    [InlineData("a1")]
+    [InlineData("a1", "blocked")]
+    public async Task The_last_active_member_cannot_be_taken_off(params string[] listed)
+    {
+        SeedPerson(DocumentClassification.Sap, listed);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Grants().UpdateAsync(nameof(Person), Id, listed, listed.Except(["a1"]).ToList(), Board()));
+
+        Assert.Equal(SapGrantService.EmptyList, ex.Message);
+        Assert.Equal(listed, Listed());
+    }
+
+    [Fact]
+    public async Task Only_listed_writers_board_and_admins_change_the_list()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1", "a2");
+        Task Update(ClaimsPrincipal actor) => Grants().UpdateAsync(nameof(Person), Id, ["a1", "a2"], ["a1"], actor);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Update(Dsc()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Update(ClaimsPrincipalBuilder.Agent("tl").WithRank(Rank.Director).AsTeamLead()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => Update(ClaimsPrincipalBuilder.Agent("a1").WithRank(Rank.SpecialAgent).AsDemo()));
+        Assert.Equal(["a1", "a2"], Listed());
+
+        await Update(ClaimsPrincipalBuilder.Agent("x").WithRank(Rank.Trainee).AsAdmin());
+        Assert.Equal(["a1"], Listed());
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.None)]
+    [InlineData(DocumentClassification.Leadership)]
+    public async Task A_record_off_sap_takes_no_list(DocumentClassification level)
+    {
+        SeedPerson(level);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Grants().UpdateAsync(nameof(Person), Id, [], ["a1"], Board()));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Grants().UpdateAsync(nameof(Person), "missing", [], ["a1"], Board()));
+
+        Assert.Empty(Listed());
+    }
+
+    [Fact]
+    public async Task A_new_member_must_be_selectable()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Grants().UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "tl"], Board()));
+
+        Assert.Equal(["a1"], Listed());
     }
 
     [Theory]

@@ -1544,6 +1544,16 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_sap_list_of_a_record_translates()
+    {
+        var sql = SapGrantService.MembersQuery(_db, nameof(Person), "p1").ToQueryString();
+
+        Assert.Contains("EXISTS", sql, StringComparison.Ordinal);
+        Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("APPLY", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Person_list_page_translates()
     {
         var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(
@@ -1557,7 +1567,8 @@ public sealed class MySqlTranslationTests : IDisposable
             var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                 [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
             var q = new NOOSE_Website.Models.Lists.PersonListQuery(request, ArchiveFilter.Active,
-                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me");
+                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me",
+                DocumentClassification.Sap);
             var sql = PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25).ToQueryString();
 
             Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
@@ -1595,7 +1606,8 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality);
+                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality,
+                    DocumentClassification.Sap);
                 var ordered = PersonGroupService.ListQuery(_db, q, scope, cutoffs);
                 var page = ordered.Skip(50).Take(25);
 
@@ -1634,7 +1646,7 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active);
+                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active, DocumentClassification.Sap);
                 var ordered = PartyService.ListQuery(_db, q, scope, cutoffs);
                 var page = ordered.Skip(50).Take(25);
 
@@ -1675,7 +1687,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.FactionListQuery(request, ArchiveFilter.Active,
-                    Classification.ReviewCase, RecencyLevel.Stale, true);
+                    Classification.ReviewCase, RecencyLevel.Stale, true, DocumentClassification.Sap);
                 var page = FactionService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1714,7 +1726,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.CaseListQuery(request, ArchiveFilter.Active, CaseStatus.Open,
-                    Classification.ReviewCase, RecencyLevel.Stale);
+                    Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
                 var page = CaseService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1748,7 +1760,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
-                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale);
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
                 var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1782,7 +1794,7 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.DrugRouteListQuery(request, ArchiveFilter.Active);
+                var q = new NOOSE_Website.Models.Lists.DrugRouteListQuery(request, ArchiveFilter.Active, DocumentClassification.Sap);
                 var ordered = DrugRouteService.ListQuery(_db, q, scope, PartnerContent.None);
                 var page = ordered.Skip(50).Take(25);
 

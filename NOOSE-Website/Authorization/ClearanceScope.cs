@@ -133,4 +133,16 @@ public readonly record struct ClearanceScope(
         }
         return options;
     }
+
+    /// <summary>Levels a list filter may offer; SAP for every internal agent, since only the records know the lists.</summary>
+    public IReadOnlyList<DocumentClassification> ReadableOptions()
+    {
+        var scope = this;
+        return PickerOrder.Where(level => scope.CanSee(level, onSapList: true)).ToList();
+    }
+
+    /// <summary>The options plus the stored level of a record, in picker order.</summary>
+    public static IReadOnlyList<DocumentClassification> WithStored(IReadOnlyList<DocumentClassification> options,
+        DocumentClassification stored)
+        => PickerOrder.Where(level => level == stored || options.Contains(level)).ToList();
 }

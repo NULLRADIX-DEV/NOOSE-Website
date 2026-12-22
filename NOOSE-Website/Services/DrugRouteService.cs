@@ -105,6 +105,10 @@ public class DrugRouteService(
             .Add("zuletzt", r => r.ModifiedAt ?? r.CreatedAt);
 
         var routes = VisibleRoutes(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            routes = routes.Where(r => r.SecrecyLevel == secrecy);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
             routes = routes.Where(r => EF.Functions.Like(r.Designation, pattern, ListSearch.Escape)

@@ -185,6 +185,10 @@ public static class AgentPrincipalExtensions
     /// <summary>May contribute content (post taskforce chat, author documents) = internal writers plus partner contributors, never read-only supervision or demo.</summary>
     public static bool MayContribute(this ClaimsPrincipal user) => user.MayWrite() || user.IsPartner();
 
+    /// <summary>May change the SAP list of a record = a writer who may read it: a listed agent, Board or admin.</summary>
+    public static bool MaySapListEdit(this ClaimsPrincipal user, bool onSapList)
+        => user.MayWrite() && ClearanceScope.From(user).CanSee(DocumentClassification.Sap, onSapList);
+
     /// <summary>May share a record into a Discord channel = internal writers. Sole source of this rule.</summary>
     public static bool MayShareToChannel(this ClaimsPrincipal user) => user.MayWrite() && user.IsInternalAgent();
 

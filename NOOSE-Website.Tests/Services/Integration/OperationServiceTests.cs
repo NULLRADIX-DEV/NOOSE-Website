@@ -629,6 +629,36 @@ public sealed class OperationServiceTests
     }
 
     [Fact]
+    public async Task PatchField_ToSap_TakesTheChosenAgents()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx);
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.None), nameof(DocumentClassification.Sap)), null, Leader(),
+            ["a2"]);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a2", "lead"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task PatchField_SameLevel_ChangesOnlyTheList()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.Sap), nameof(DocumentClassification.Sap)), null, Leader(),
+            ["a1", "a2"]);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+    }
+
+    [Fact]
     public async Task PatchField_OnSap_LeavesTheListAlone()
     {
         using var ctx = new SqliteTestContext();

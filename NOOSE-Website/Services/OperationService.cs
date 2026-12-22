@@ -134,6 +134,10 @@ public class OperationService(
             .Add("zuletzt", o => o.ModifiedAt ?? o.CreatedAt);
 
         var operations = VisibleOperations(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            operations = operations.Where(o => o.SecrecyLevel == secrecy);
+        }
         if (q.Status is { } status)
         {
             operations = operations.Where(o => o.Status == status);
@@ -360,8 +364,9 @@ public class OperationService(
     }
 
     public Task<FieldPatchResult<OperationField>> PatchFieldAsync(string id, FieldPatch<OperationField> patch,
-        string? secrecyReason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => ApplyChangesAsync(id, [patch], secrecyReason, null, actor, cancellationToken);
+        string? secrecyReason, ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null,
+        CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
 
     public async Task<FieldPatchResult<OperationField>> RefreshAsync(string id, OperationInput input, OperationInput loaded,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default)

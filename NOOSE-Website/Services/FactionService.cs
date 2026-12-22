@@ -86,6 +86,10 @@ public class FactionService(
             .Add("aeltesterstand", reference);
 
         var factions = VisibleFactions(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            factions = factions.Where(f => f.SecrecyLevel == secrecy);
+        }
         if (q.BadFactionsOnly)
         {
             factions = factions.Where(f => f.IsBadFaction);

@@ -81,6 +81,10 @@ public class PartyService(
             .Add("zuletzt", pt => pt.ModifiedAt ?? pt.CreatedAt);
 
         var parties = VisibleParties(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            parties = parties.Where(pt => pt.SecrecyLevel == secrecy);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
             parties = parties.Where(pt => EF.Functions.Like(pt.Name, pattern, ListSearch.Escape)
