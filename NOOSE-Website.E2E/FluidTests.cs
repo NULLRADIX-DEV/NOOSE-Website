@@ -97,13 +97,19 @@ public sealed class FluidTests(E2EFixture fixture)
                   const rows = [...document.querySelectorAll('.mud-table-body tr')];
                   if (!rows.length || rows[0].innerText === first) return null;
                   const fresh = rows.filter(r => !r.hasAttribute('data-e2e-alt') && r.parentElement.hasAttribute('data-e2e-alt'));
-                  return { fresh: fresh.length, running: fresh.some(r => r.getAnimations().length > 0) };
+                  const ends = fresh.flatMap(r => r.getAnimations()).map(a => a.effect.getComputedTiming().endTime);
+                  return { fresh: fresh.length, running: ends.length > 0, end: Math.max(0, ...ends) };
                 }
                 """, first, new PageWaitForFunctionOptions { Timeout = 15_000 });
             var seen = await change.JsonValueAsync<System.Text.Json.JsonElement>();
             if (seen.GetProperty("fresh").GetInt32() > 0)
                 Assert.True(seen.GetProperty("running").GetBoolean(), "neue Zeilen kommen ohne Bewegung");
-            await page.WaitForTimeoutAsync(300);
+            Assert.InRange(seen.GetProperty("end").GetDouble(), 0, 300);
+            // slow frames lag
+            await page.EvaluateAsync("""
+                () => Promise.allSettled([...document.querySelectorAll('.mud-table-body tr')]
+                  .flatMap(r => r.getAnimations()).map(a => a.finished))
+                """);
 
             var unsettled = await page.EvaluateAsync<int>("""
                 () => [...document.querySelectorAll('.mud-table-body tr')].filter(r => {
