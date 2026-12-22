@@ -119,8 +119,8 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
         var features = oversight
             ? Enum.GetValues<LlmFeature>().Where(f => LlmFeatureDisplay.Name(f).Contains(s, StringComparison.OrdinalIgnoreCase)).ToList()
             : [];
-        // an own answer the chat withholds is no hit either
-        var own = await RequestLogText.MatchesAsync(db, db.LlmRequests.AsNoTracking().Where(r => r.AgentId == meId), s,
+        // an own answer the chat withholds is no hit either; a channel gets no prompt at all
+        var own = query.Scope.Clearance.ChannelOnly ? [] : await RequestLogText.MatchesAsync(db, db.LlmRequests.AsNoTracking().Where(r => r.AgentId == meId), s,
             query.Scope, cancellationToken);
         var q = db.LlmRequests.Where(r => own.Contains(r.Id) || (oversight && features.Contains(r.Feature)));
 

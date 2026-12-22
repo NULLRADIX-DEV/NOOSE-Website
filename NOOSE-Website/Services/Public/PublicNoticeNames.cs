@@ -31,9 +31,16 @@ public static class PublicNoticeNames
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>File numbers of every notice about a restricted file, for texts that quote one.</summary>
-    public static Task<List<string>> ClosedNumbersAsync(AppDbContext db, CancellationToken cancellationToken = default)
-        => Closed(db, Outside).Where(f => f.CaseNumber != null).Select(f => f.CaseNumber!).ToListAsync(cancellationToken);
+    /// <summary>File numbers of every notice about a file this reader may not see, for texts that quote one.</summary>
+    public static async Task<List<string>> ClosedNumbersAsync(AppDbContext db, ClearanceScope reader,
+        CancellationToken cancellationToken = default)
+        => reader.SeesAll
+            ? []
+            : await Closed(db, reader).Where(f => f.CaseNumber != null).Select(f => f.CaseNumber!).ToListAsync(cancellationToken);
+
+    /// <summary>True if one of these texts quotes one of these numbers.</summary>
+    public static bool Quotes(IReadOnlyList<string> numbers, params string?[] texts)
+        => numbers.Any(n => texts.Any(t => t is not null && t.Contains(n, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Notices about a file this reader may not see; the lifted filter covers the whole statement.</summary>
     internal static IQueryable<OeffentlicheFahndung> Closed(AppDbContext db, ClearanceScope reader)

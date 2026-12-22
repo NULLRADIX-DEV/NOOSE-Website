@@ -195,6 +195,7 @@ public sealed class PartnerShareServiceTests
     public async Task SetParentAsync_CreatesShare_WhenReleased()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
         var service = CreateService(ctx);
 
         await service.SetParentAsync(nameof(Person), "p1", PartnerAgency.LSPD,
@@ -239,6 +240,12 @@ public sealed class PartnerShareServiceTests
     public async Task SetChildAsync_CreatesShellShare_WhenReleased()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
+        using (var db = ctx.NewContext())
+        {
+            db.PersonDocs.Add(new PersonDoc { Id = "doc-1", PersonId = "p1" });
+            db.SaveChanges();
+        }
         var service = CreateService(ctx);
 
         await service.SetChildAsync("PersonDoc", "doc-1", PartnerAgency.DoJ, released: true, Leader());
@@ -267,6 +274,7 @@ public sealed class PartnerShareServiceTests
     public async Task SetIndividualParentAsync_CreatesShare_DerivingAgencyFromAccount()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("partner-1", configure: a => a.PartnerAgency = PartnerAgency.LSMD));
@@ -526,6 +534,7 @@ public sealed class PartnerShareServiceTests
     public async Task ApprovePartnerShareRequestAsync_CreatesShare_AndMarksApproved()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
         var request = SeedRequest(ctx, RequestType.PartnerFreigabe, RequestStatus.Requested, nameof(Person), "p1",
             agency: PartnerAgency.LSPD, partnerAgentId: null, includesChildren: true);
         var service = CreateService(ctx);

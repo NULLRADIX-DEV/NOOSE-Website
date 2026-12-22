@@ -106,13 +106,21 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         return upgradeCount + partner.Count;
     }
 
-    public async Task<List<Request>> GetMyAsync(string agentId, CancellationToken cancellationToken = default)
+    public async Task<List<Request>> GetMyAsync(string agentId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Requests
+        var mine = await db.Requests.AsNoTracking()
             .Where(a => a.CreatedById == agentId)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync(cancellationToken);
+        // the stored name outlives the right; an inquiry carries the asker's own words
+        var named = mine.Where(a => a.Type != RequestType.PartnerAnfrage).ToList();
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, named.Select(a => (a.TargetType, a.TargetId)).ToList(), scope, cancellationToken);
+        foreach (var request in named.Where(a => hidden.Contains((a.TargetType, a.TargetId))))
+        {
+            request.TargetDesignation = SourceVisibility.HiddenTarget;
+        }
+        return mine;
     }
 
     public async Task DecideAsync(string requestId, bool approved, string? note, ClaimsPrincipal actor,

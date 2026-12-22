@@ -88,7 +88,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.PartnerUnitId == partnerUnitId, cancellationToken);
         if (released)
         {
-            await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
+            await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
             if (row is null)
             {
                 db.PartnerUnitShares.Add(new PartnerUnitShare
@@ -192,10 +192,10 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         var now = DateTime.UtcNow;
         var end = PartnerShareExpiry.Require(validUntil, now);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
         var row = await PartnerVisibility.ActiveShares(db)
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken)
             ?? throw new InvalidOperationException("Diese Freigabe gibt es nicht (mehr).");
-        await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
         if (row.ValidUntil != end)
         {
             var before = PartnerShareExpiry.Until(row.ValidUntil);
@@ -300,11 +300,12 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             _ => null,
         };
 
-    /// <summary>The one refusal for a restricted record; it says nothing about which level.</summary>
+    /// <summary>The one refusal for a restricted, hidden or missing record, so none tells them apart.</summary>
     public const string NotReleasable = "Diese Akte lässt sich nicht an Partner freigeben: Eingestufte Akten bleiben im Haus.";
 
     /// <summary>Partners read open records only, so nothing on a level is released, nor an entry of such a record.</summary>
-    private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, CancellationToken cancellationToken)
+    private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
     {
         var (type, id) = (entityType, entityId);
         // comment, entry, person
@@ -312,7 +313,10 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         {
             (type, id) = parent;
         }
-        if ((await RecordVisibility.StoredLevelAsync(db, type, id, cancellationToken) ?? DocumentClassification.None) != DocumentClassification.None)
+        // sight first
+        if (!PartnerVisibility.IsReleasableType(type)
+            || !await Visibility.IsRecordVisibleAsync(db, type, id, ViewerScope.From(actor), cancellationToken)
+            || await RecordVisibility.StoredLevelAsync(db, type, id, cancellationToken) is not (null or DocumentClassification.None))
         {
             throw new InvalidOperationException(NotReleasable);
         }
@@ -360,7 +364,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken);
         if (released)
         {
-            await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
+            await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
             if (row is null)
             {
                 db.PartnerShares.Add(new PartnerShare
@@ -448,12 +452,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        // hidden and closed answer alike
-        if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(actor), cancellationToken))
-        {
-            throw new InvalidOperationException(NotReleasable);
-        }
-        await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
+        await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
 
         // block if already released agency-wide (also covers an individual target)
         if (await PartnerVisibility.ActiveShares(db).AnyAsync(s =>
@@ -673,7 +672,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         var designation = await GetDesignationAsync(db, entityType, entityId, cancellationToken);
         if (designation == entityId)
         {
-            throw new InvalidOperationException("Die gewählte Akte gibt es nicht.");
+            throw new InvalidOperationException(NotReleasable);
         }
         var target = toAccountOnly ? request.FreigabePartnerAgentId : null;
         // never narrows an existing release

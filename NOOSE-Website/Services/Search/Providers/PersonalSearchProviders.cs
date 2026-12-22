@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services.Search.Providers;
 
@@ -14,6 +15,7 @@ namespace NOOSE_Website.Services.Search.Providers;
 /// the owner's current scope (that is what the conversation's rights stamp exists for), so replaying one through
 /// the search would hand back something the owner may no longer see. There is no AI-owner arm either — reading a
 /// specific conversation on a concrete suspicion is a targeted power, and a dragnet is not.
+/// Never in a Discord channel: the title is the first question, and it may name any record.
 /// </remarks>
 public sealed class NooseiConversationSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
@@ -21,7 +23,8 @@ public sealed class NooseiConversationSearchProvider(IDbContextFactory<AppDbCont
 
     public PartnerAccess Partner => PartnerAccess.Never;
 
-    public bool AppliesTo(SearchViewer viewer) => !viewer.IsPartner && viewer.MeId is { Length: > 0 };
+    public bool AppliesTo(SearchViewer viewer) => !viewer.IsPartner && viewer.MeId is { Length: > 0 }
+        && !viewer.Scope.Clearance.ChannelOnly;
 
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {
@@ -43,7 +46,8 @@ public sealed class NooseiConversationSearchProvider(IDbContextFactory<AppDbCont
     }
 }
 
-/// <summary>The viewer's own notifications.</summary>
+/// <summary>The viewer's own notifications, without those about a record they may not see here and now.</summary>
+/// <remarks>A title outlives the right to its record, and in a Discord channel fewer records may be named at all.</remarks>
 public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Notification);
@@ -62,26 +66,35 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
             var s = query.Text;
             q = q.Where(n => n.Title.Contains(s));
         }
-        return await q.OrderByDescending(n => n.CreatedAt).Take(query.PerCategory)
-            // the stored Href was produced when the notification was written, by a path that had already decided
-            // the recipient may follow it
+        // over-fetched: hidden ones drop out below
+        var rows = await q.OrderByDescending(n => n.CreatedAt).Take(query.PerCategory * 4)
+            .Select(n => new { n.Id, n.Title, n.CreatedAt, n.Href })
+            .ToListAsync(cancellationToken);
+        var hidden = await RecordVisibility.HiddenRefsAsync(db,
+            rows.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().ToList(), query.Scope, cancellationToken);
+        // an expired notice is named without a link to its file
+        var closed = rows.Count == 0 ? [] : await PublicNoticeNames.ClosedNumbersAsync(db, query.Scope.Clearance, cancellationToken);
+        return rows
+            .Where(n => LinkedRecords.Of(n.Href) is not { } record || !hidden.Contains(record))
+            .Where(n => !PublicNoticeNames.Quotes(closed, n.Title))
+            .Take(query.PerCategory)
             .Select(n => new SearchHit(nameof(Notification), n.Id, n.Title, string.Empty, string.Empty)
             {
                 Timestamp = n.CreatedAt,
                 Href = n.Href,
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
     }
 }
 
-/// <summary>The viewer's own saved searches, by name. The stored criteria are not a match field.</summary>
+/// <summary>The viewer's own saved searches, by name; never in a Discord channel. The stored criteria are not a match field.</summary>
 public sealed class SavedSearchSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(SavedSearch);
 
     public PartnerAccess Partner => PartnerAccess.Never;
 
-    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 };
+    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 } && !viewer.Scope.Clearance.ChannelOnly;
 
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {
@@ -102,14 +115,14 @@ public sealed class SavedSearchSearchProvider(IDbContextFactory<AppDbContext> db
     }
 }
 
-/// <summary>The viewer's own graph layouts, by name. The layout JSON holds record ids and is not a match field.</summary>
+/// <summary>The viewer's own graph layouts, by name; never in a Discord channel. The layout JSON holds record ids and is not a match field.</summary>
 public sealed class GraphCanvasLayoutSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(GraphCanvasLayout);
 
     public PartnerAccess Partner => PartnerAccess.Never;
 
-    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 };
+    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 } && !viewer.Scope.Clearance.ChannelOnly;
 
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {
@@ -190,7 +203,7 @@ public sealed class WatchlistEntrySearchProvider(IDbContextFactory<AppDbContext>
 /// <remarks>
 /// Unlike the saved search's stored criteria, the text IS a match field: it is what the agent typed, and it is the
 /// only way back to a snippet whose name they have forgotten. The preview is clipped after the query rather than
-/// inside it, so the row stays a plain projection no provider has to translate.
+/// inside it, so the row stays a plain projection no provider has to translate. Never in a Discord channel.
 /// </remarks>
 public sealed class TextSnippetSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
@@ -201,7 +214,7 @@ public sealed class TextSnippetSearchProvider(IDbContextFactory<AppDbContext> db
 
     public PartnerAccess Partner => PartnerAccess.Never;
 
-    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 };
+    public bool AppliesTo(SearchViewer viewer) => viewer.MeId is { Length: > 0 } && !viewer.Scope.Clearance.ChannelOnly;
 
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {

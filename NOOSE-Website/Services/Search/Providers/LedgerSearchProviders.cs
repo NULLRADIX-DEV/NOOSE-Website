@@ -30,11 +30,12 @@ public sealed class AbductionSearchProvider(IDbContextFactory<AppDbContext> dbFa
                 || (a.Location != null && a.Location.Contains(s))
                 || (a.Notes != null && a.Notes.Contains(s)));
         }
-        return await q.OrderByDescending(a => a.Timestamp).Take(query.PerCategory)
+        var hits = await q.OrderByDescending(a => a.Timestamp).Take(SearchEntryGate.Take(query))
             .Select(a => new SearchHit(nameof(AgentAbduction), a.Id,
                 db.Users.Where(u => u.Id == a.VictimAgentId).Select(u => u.Codename).FirstOrDefault() ?? "Entführung",
                 a.Location ?? string.Empty, a.CaseNumber))
             .ToListAsync(cancellationToken);
+        return await SearchEntryGate.KeepAsync(db, query, nameof(AgentAbduction), hits, h => h.TargetId, cancellationToken);
     }
 }
 
@@ -102,7 +103,9 @@ public sealed class EvidenceEntrySearchProvider(IDbContextFactory<AppDbContext> 
             var s = query.Text;
             q = q.Where(e => e.CaseNumber.Contains(s) || (e.Notes != null && e.Notes.Contains(s)));
         }
-        var rows = await q.OrderByDescending(e => e.Timestamp).Take(query.PerCategory).ToListAsync(cancellationToken);
+        var rows = await SearchEntryGate.KeepAsync(db, query, nameof(EvidenceEntry),
+            await q.OrderByDescending(e => e.Timestamp).Take(SearchEntryGate.Take(query)).ToListAsync(cancellationToken),
+            e => e.Id, cancellationToken);
         return rows.Select(e => new SearchHit(nameof(EvidenceEntry), e.Id,
                 EvidenceEntryTypeDisplay.Name(e.Type), e.Notes ?? string.Empty, e.CaseNumber))
             .ToList();

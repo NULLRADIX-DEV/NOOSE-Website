@@ -342,6 +342,11 @@ public static class InvestigationAccess
         return items;
     }
 
+    /// <summary>Ids of every such suspect in all investigations, for a picker that has to leave them out before its cut.</summary>
+    internal static async Task<List<string>> ClosedSuspectIdsAsync(AppDbContext db, ClearanceScope clearance,
+        CancellationToken cancellationToken = default)
+        => clearance.SeesAll ? [] : await ClosedSuspects(db, clearance).Select(e => e.Id).ToListAsync(cancellationToken);
+
     /// <summary>Suspects whose person file exists and is above this clearance.</summary>
     internal static IQueryable<InvestigationPerson> ClosedSuspects(AppDbContext db, ClearanceScope clearance)
     {

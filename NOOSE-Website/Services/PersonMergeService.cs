@@ -359,6 +359,9 @@ public class PersonMergeService(
             .Where(p => p.LinkedPersonId == sourceId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.LinkedPersonId, targetId), cancellationToken);
 
+        // notices, tips and press still point at it
+        source.SecrecyLevel = mergedLevel;
+
         // ---- send source record to the trash (interceptor soft-deletes) ----
         db.People.Remove(source);
         // merge is the reason

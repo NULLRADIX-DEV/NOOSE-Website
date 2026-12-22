@@ -122,6 +122,25 @@ public sealed class CustomFieldValueSearchProvider(IDbContextFactory<AppDbContex
     }
 }
 
+/// <summary>Entries that hang on a record: the site shows them with the counterpart masked, a Discord channel not at all.</summary>
+internal static class SearchEntryGate
+{
+    /// <summary>Rows to load for one page of hits; more where some drop out.</summary>
+    internal static int Take(SearchQuery query) => query.Scope.Clearance.ChannelOnly ? query.PerCategory * 4 : query.PerCategory;
+
+    /// <summary>These rows without the ones on a record the channel may not read; unchanged outside a channel.</summary>
+    internal static async Task<List<T>> KeepAsync<T>(AppDbContext db, SearchQuery query, string type, List<T> rows,
+        Func<T, string> id, CancellationToken cancellationToken)
+    {
+        if (!query.Scope.Clearance.ChannelOnly || rows.Count == 0)
+        {
+            return rows;
+        }
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, rows.Select(r => (type, id(r))).ToList(), query.Scope, cancellationToken);
+        return rows.Where(r => !hidden.Contains((type, id(r)))).Take(query.PerCategory).ToList();
+    }
+}
+
 /// <summary>Shared tail of the polymorphic child providers: resolve the parent, apply the partner child release.</summary>
 internal static class SearchChildResolver
 {

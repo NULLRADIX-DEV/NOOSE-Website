@@ -59,14 +59,12 @@ public class PressReleaseService(
             .Select(p => new PublicPressView(p.CaseNumber!, p.ContentTitle ?? string.Empty,
                 p.ContentTeaser ?? string.Empty, p.ContentHtml ?? string.Empty, p.PublishedAt))
             .FirstOrDefaultAsync(cancellationToken);
-        return release is null || QuotesAny(release, await PublicNoticeNames.ClosedNumbersAsync(db, cancellationToken)) ? null : release;
+        return release is null || QuotesAny(release, await PublicNoticeNames.ClosedNumbersAsync(db, PublicNoticeNames.Outside, cancellationToken)) ? null : release;
     }
 
     /// <summary>True if the release quotes one of these notices; the capture draft always carries its file number.</summary>
     private static bool QuotesAny(PublicPressView release, IReadOnlyList<string> closedNumbers)
-        => closedNumbers.Any(n => release.Title.Contains(n, StringComparison.OrdinalIgnoreCase)
-            || release.Teaser.Contains(n, StringComparison.OrdinalIgnoreCase)
-            || release.Html.Contains(n, StringComparison.OrdinalIgnoreCase));
+        => PublicNoticeNames.Quotes(closedNumbers, release.Title, release.Teaser, release.Html);
 
     /// <summary>Drops the snapshot, so a release about a file that was just restricted is gone at once.</summary>
     internal static void Forget(IMemoryCache cache) => cache.Remove(CacheKey);
@@ -376,7 +374,7 @@ public class PressReleaseService(
                 .Select(p => new PublicPressView(p.CaseNumber!, p.ContentTitle ?? string.Empty,
                     p.ContentTeaser ?? string.Empty, p.ContentHtml ?? string.Empty, p.PublishedAt))
                 .ToListAsync(cancellationToken);
-            var closed = await PublicNoticeNames.ClosedNumbersAsync(db, cancellationToken);
+            var closed = await PublicNoticeNames.ClosedNumbersAsync(db, PublicNoticeNames.Outside, cancellationToken);
             rows.RemoveAll(p => QuotesAny(p, closed));
 
             snapshot = new PublicPressSnapshot(

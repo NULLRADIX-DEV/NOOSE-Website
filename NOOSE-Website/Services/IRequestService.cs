@@ -21,7 +21,7 @@ public interface IRequestService
     Task<int> GetOpenCountAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>An agent's own requests (open + decided) for the profile view.</summary>
-    Task<List<Request>> GetMyAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<List<Request>> GetMyAsync(string agentId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Decides a request; on approval sets the target's classification and logs it with the request reference.</summary>
     Task DecideAsync(string requestId, bool approved, string? note, ClaimsPrincipal actor,

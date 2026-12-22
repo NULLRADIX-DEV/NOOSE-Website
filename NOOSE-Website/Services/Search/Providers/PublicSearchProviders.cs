@@ -250,6 +250,7 @@ public sealed class ObjectionSearchProvider(IDbContextFactory<AppDbContext> dbFa
 }
 
 /// <summary>Press releases, drafts included — an internal search over the agency's own voice.</summary>
+/// <remarks>One that quotes a notice about a file above the reader's clearance is left out, as it is withheld outside.</remarks>
 public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Pressemitteilung);
@@ -270,7 +271,15 @@ public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> d
         var s = query.Text;
 
         // both bodies match, neither is projected: they carry base64 images, and fifty of them is megabytes a render
-        var raw = await db.Pressemitteilungen.AsNoTracking()
+        var closed = await PublicNoticeNames.ClosedNumbersAsync(db, query.Scope.Clearance, cancellationToken);
+        var releases = db.Pressemitteilungen.AsNoTracking();
+        foreach (var number in closed)
+        {
+            releases = releases.Where(m => !(m.Title.Contains(number) || m.Teaser.Contains(number)
+                || (m.DraftHtml != null && m.DraftHtml.Contains(number))
+                || (m.ContentHtml != null && m.ContentHtml.Contains(number))));
+        }
+        var raw = await releases
             .Where(m => m.Title.Contains(s) || m.Teaser.Contains(s)
                 || (m.CaseNumber != null && m.CaseNumber.Contains(s))
                 || (m.DraftHtml != null && m.DraftHtml.Contains(s))

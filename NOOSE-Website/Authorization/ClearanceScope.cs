@@ -61,7 +61,8 @@ public readonly record struct ClearanceScope(
         {
             return Everyone with
             {
-                IsInternal = user.IsInternalAgent() && user.GetRank() is not null,
+                // whoever sees all keeps FAP, rank or not
+                IsInternal = (user.IsInternalAgent() && user.GetRank() is not null) || user.IsAdmin() || user.IsOnlyReader(),
                 MeId = meId,
                 MayWrite = user.MayWrite(),
                 ChannelOnly = true,

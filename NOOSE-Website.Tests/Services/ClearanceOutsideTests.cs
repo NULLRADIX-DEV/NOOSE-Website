@@ -3,14 +3,24 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NetCord.Rest;
 using NOOSE_Website.Authorization;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Data.Entities.Factions;
+using NOOSE_Website.Data.Entities.Informants;
 using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Requests;
+using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure;
+using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Infrastructure.Chat;
+using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Notifications;
 using NOOSE_Website.Infrastructure.Storage;
@@ -285,7 +295,212 @@ public sealed class ClearanceOutsideTests : IDisposable
         Assert.Equal(2, (await service.GetAsync("inv", Field()))!.People.Count);
     }
 
+    [Fact]
+    public async Task Releasing_a_hidden_record_and_a_missing_one_is_refused_alike()
+    {
+        AddPerson("eap", DocumentClassification.Leadership);
+        using (var db = _ctx.NewContext())
+        {
+            db.PersonDocs.Add(new PersonDoc { Id = "doc", PersonId = "eap" });
+            db.SaveChanges();
+        }
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+        var service = Shares();
+
+        foreach (var release in new Func<Task>[]
+                 {
+                     () => service.SetParentAsync(nameof(Person), "eap", Agency, true, false, chief),
+                     () => service.SetParentAsync(nameof(Person), "gibt-es-nicht", Agency, true, false, chief),
+                     () => service.SetChildAsync(nameof(PersonDoc), "doc", Agency, true, chief),
+                     () => service.SetChildAsync(nameof(PersonDoc), "gibt-es-nicht", Agency, true, chief),
+                     () => service.SetValidUntilAsync(nameof(Person), "eap", Agency, null, null, chief),
+                     () => service.SetValidUntilAsync(nameof(Person), "gibt-es-nicht", Agency, null, null, chief),
+                 })
+        {
+            Assert.Equal(PartnerShareService.NotReleasable, (await Assert.ThrowsAsync<InvalidOperationException>(release)).Message);
+        }
+        await using var check = _ctx.NewContext();
+        Assert.Empty(await check.PartnerShares.ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_partners_bell_asks_once_per_type_however_many_records_it_names()
+    {
+        using (var db = _ctx.NewContext())
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                db.People.Add(Seed.Person($"p{i}"));
+                db.Notifications.Add(new Notification
+                {
+                    RecipientId = "partner", Type = NotificationType.RequestDecided, Title = $"Akte {i}", Href = $"/personen/p{i}",
+                });
+            }
+            db.SaveChanges();
+        }
+        Share("p0");
+        var counter = new CountingCommandInterceptor();
+        var bell = Bell(out _, out _, new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_ctx.Connection).AddInterceptors(counter).Options));
+
+        var lines = await bell.GetOwnAsync(ClaimsPrincipalBuilder.Agent("partner").AsPartner(Agency, PartnerRank.Member).Build());
+
+        Assert.Equal("/personen/p0", Assert.Single(lines, l => l.Href is not null).Href);
+        // the list and the people
+        Assert.Equal(2, counter.Commands.Count);
+    }
+
+    [Fact]
+    public async Task Closed_suspects_take_no_slot_in_the_investigation_picker()
+    {
+        AddPerson("eap", DocumentClassification.Leadership);
+        using (var db = _ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("sc", Rank.SectionChief));
+            db.Investigations.Add(new Investigation { Id = "inv", Title = "Akte", CaseNumber = "FIB-ER-2026-0001" });
+            var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            db.InvestigationPeople.Add(new InvestigationPerson { Id = "s-open", InvestigationId = "inv", Name = "Muster offen", CreatedAt = start });
+            db.InvestigationInterrogations.Add(new InvestigationInterrogation
+            {
+                Id = "v-open", InvestigationId = "inv", Name = "Muster offen", InvestigationPersonId = "s-open", CreatedAt = start,
+            });
+            // newer, and more than one page
+            for (var i = 1; i <= 15; i++)
+            {
+                db.InvestigationPeople.Add(new InvestigationPerson
+                {
+                    Id = $"s{i}", InvestigationId = "inv", Name = "Muster zu", PersonId = "eap", CreatedAt = start.AddDays(i),
+                });
+                db.InvestigationInterrogations.Add(new InvestigationInterrogation
+                {
+                    Id = $"v{i}", InvestigationId = "inv", Name = "Muster zu", InvestigationPersonId = $"s{i}", CreatedAt = start.AddDays(i),
+                });
+            }
+            db.SaveChanges();
+        }
+        await using var read = _ctx.NewContext();
+        var chief = ViewerScope.From(ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build());
+
+        var hits = await InvestigationReferences.CandidatesAsync(read, "Muster", chief, "inv");
+
+        Assert.Equal(["s-open", "v-open"], hits.Select(h => h.Id).Order());
+    }
+
+    [Fact]
+    public async Task An_own_request_keeps_its_row_but_not_the_name_of_a_record_raised_later()
+    {
+        AddPerson("p", DocumentClassification.None, "Max Muster");
+        using (var db = _ctx.NewContext())
+        {
+            db.Requests.AddRange(
+                new Request
+                {
+                    Id = "r", Type = RequestType.Upgrade, Status = RequestStatus.Requested, TargetType = nameof(Person), TargetId = "p",
+                    TargetDesignation = "Max Muster (FIB-P-1)", Justification = "Grund", CreatedById = "field",
+                },
+                new Request
+                {
+                    Id = "own-words", Type = RequestType.PartnerAnfrage, Status = RequestStatus.Approved, TargetType = nameof(Person),
+                    TargetId = "p", TargetDesignation = "Wer ist Max?", Justification = "Grund", CreatedById = "field",
+                });
+            db.SaveChanges();
+        }
+        var requests = new RequestService(_ctx.Factory, Substitute.For<INotificationService>());
+        async Task<string?> Name(string id, ViewerScope scope) => (await requests.GetMyAsync("field", scope)).Single(r => r.Id == id).TargetDesignation;
+        Assert.Equal("Max Muster (FIB-P-1)", await Name("r", TestScopes.Field("field")));
+
+        Raise("p", DocumentClassification.Leadership);
+
+        Assert.Equal(SourceVisibility.HiddenTarget, await Name("r", TestScopes.Field("field")));
+        Assert.Equal("Wer ist Max?", await Name("own-words", TestScopes.Field("field")));
+        Assert.Equal("Max Muster (FIB-P-1)", await Name("r", TestScopes.Leader));
+    }
+
     // ---- public ----
+
+    private PressReleaseService Press(IMemoryCache cache) => new(_ctx.Factory, new PublicModuleService(_ctx.Factory, cache),
+        Substitute.For<ICaseNumberService>(), Substitute.For<IDiscordWebhookService>(), cache);
+
+    /// <summary>A captured notice of this person, the release that quotes it, and a citizen's tip and objection to it.</summary>
+    private async Task SeedNoticeTrailAsync(string personId)
+    {
+        await using var db = _ctx.NewContext();
+        await PublicModuleSeeder.SeedAsync(db);
+        (await db.OeffentlicheModule.SingleAsync(m => m.Key == PublicModules.Press)).IsEnabled = true;
+        db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+        {
+            Id = "w", PersonId = personId, CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+        });
+        db.Pressemitteilungen.Add(new Pressemitteilung
+        {
+            Id = "pm", CaseNumber = "FIB-PM-2026-0001", Status = PressReleaseStatus.Veroeffentlicht, PublishedAt = DateTime.UtcNow,
+            Title = "Gefasst: Max Muster", ContentTitle = "Gefasst: Max Muster", ContentTeaser = "Zur Ausschreibung FIB-FA-2026-0007.",
+        });
+        db.BuergerProfile.Add(new BuergerProfil { Id = "cit-p", UserId = "cit", FirstName = "Max", LastName = "Muster" });
+        db.Hinweise.Add(new Hinweis { Id = "h", CaseNumber = "FIB-H-2026-0001", CitizenProfileId = "cit-p", WantedId = "w", Text = "Gesehen." });
+        db.FahndungEinsprueche.Add(new FahndungEinspruch
+        {
+            Id = "e", CaseNumber = "FIB-EI-2026-0001", CitizenProfileId = "cit-p", WantedId = "w", Text = "Das bin ich nicht.",
+        });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task A_merge_into_a_restricted_file_closes_what_still_points_at_the_source()
+    {
+        AddPerson("src", DocumentClassification.None, "Max Muster");
+        AddPerson("dst", DocumentClassification.Leadership, "Moritz Muster");
+        await SeedNoticeTrailAsync("src");
+        var user = Substitute.For<ICurrentUserService>();
+        var info = new CurrentUserInfo("board", "Warden", false, false, false);
+        user.Get().Returns(info);
+        user.GetAsync().Returns(info);
+        // the trash instead of a hard delete
+        var factory = new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_ctx.Connection)
+            .ConfigureWarnings(w => w.Ignore(RelationalEventId.AmbientTransactionWarning))
+            .AddInterceptors(new AuditSaveChangesInterceptor(user)).Options);
+        var (wanted, cache) = Wanted(_ctx);
+        var press = Press(cache);
+        var citizen = ClaimsPrincipalBuilder.Agent("cit").WithStatus(AgentStatus.Civilian).Build();
+        var modules = new PublicModuleService(_ctx.Factory, cache);
+        var tips = new TipService(_ctx.Factory, modules, new BuergerService(_ctx.Factory), wanted, Substitute.For<ICaseNumberService>(),
+            Substitute.For<ITipAttachmentStorageService>(), Substitute.For<INotificationService>(), new TipPriorityService(_ctx.Factory),
+            new PublicTemplateService(_ctx.Factory), Substitute.For<IDiscordWebhookService>(), new TipsBroadcaster());
+        var objections = new ObjectionService(_ctx.Factory, modules, new BuergerService(_ctx.Factory), Substitute.For<ICaseNumberService>(),
+            Substitute.For<INotificationService>(), wanted, Substitute.For<ICaseService>());
+        Assert.Single((await press.GetPublishedAsync()).Cards);
+        Assert.Equal("Max Muster", Assert.Single(await tips.GetOwnAsync(citizen)).WantedDisplayName);
+        Assert.Equal("Max Muster", Assert.Single(await objections.GetOwnAsync(citizen)).WantedDisplayName);
+
+        await new PersonMergeService(factory, wanted, new SapGrantService(factory)).MergeAsync("src", "dst", Board());
+
+        await using (var db = _ctx.NewContext())
+        {
+            var source = await db.People.IgnoreQueryFilters().SingleAsync(p => p.Id == "src");
+            Assert.Equal((true, DocumentClassification.Leadership), (source.IsDeleted, source.SecrecyLevel));
+        }
+        Assert.Empty((await press.GetPublishedAsync()).Cards);
+        Assert.Null(await press.GetByCaseNumberAsync("FIB-PM-2026-0001"));
+        Assert.Equal(PublicNoticeNames.ForCitizen, Assert.Single(await tips.GetOwnAsync(citizen)).WantedDisplayName);
+        Assert.Equal(PublicNoticeNames.ForCitizen, Assert.Single(await objections.GetOwnAsync(citizen)).WantedDisplayName);
+    }
+
+    [Fact]
+    public async Task Retracting_for_a_record_drops_the_press_snapshot_too()
+    {
+        AddPerson("p", DocumentClassification.None, "Max Muster");
+        await SeedNoticeTrailAsync("p");
+        var (wanted, cache) = Wanted(_ctx);
+        var press = Press(cache);
+        Assert.Single((await press.GetPublishedAsync()).Cards);
+
+        Raise("p", DocumentClassification.Fap);
+        // still the snapshot
+        Assert.Single((await press.GetPublishedAsync()).Cards);
+        await wanted.RetractForRecordAsync("p", "Akte eingestuft.", Board());
+
+        Assert.Empty((await press.GetPublishedAsync()).Cards);
+    }
 
     private static (PublicWantedService Service, IMemoryCache Cache) Wanted(SqliteTestContext ctx)
     {
@@ -309,16 +524,22 @@ public sealed class ClearanceOutsideTests : IDisposable
             db.People.Add(Seed.Person("p", "Max Muster", p => (p.WantedReason, p.ThreatScore) = ("Verdacht auf Waffenhandel", 80)));
             await db.SaveChangesAsync();
         }
-        var (service, _) = Wanted(_ctx);
+        var (service, cache) = Wanted(_ctx);
         var id = await service.CreateDraftFromPersonAsync("p", Board());
         await service.PublishAsync(id, null, Board());
         // the board is cached now
         Assert.Single((await service.GetBoardAsync()).Cards);
 
         Raise("p", DocumentClassification.Fap);
-        await service.RetractForRecordAsync("p", "Akte eingestuft.", Board());
+        // only the snapshot expires: the notice row is untouched
+        cache.Remove("OeffentlicheFahndungen");
 
         Assert.Empty((await service.GetBoardAsync()).Cards);
+        await using (var db = _ctx.NewContext())
+        {
+            Assert.Equal(PublicWantedStatus.Veroeffentlicht, (await db.OeffentlicheFahndungen.SingleAsync()).Status);
+        }
+        await service.RetractAsync(id, "Test", Board());
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.PublishAsync(id, null, Board()));
     }
 
@@ -372,6 +593,117 @@ public sealed class ClearanceOutsideTests : IDisposable
         var expected = level is DocumentClassification.None or DocumentClassification.Fap;
         Assert.Equal(expected, await Visibility.IsRecordVisibleAsync(db, nameof(Person), "p", ViewerScope.From(guild.Principal)));
         Assert.True(await Visibility.IsRecordVisibleAsync(db, nameof(Person), "p", ViewerScope.From(direct.Principal)));
+    }
+
+    [Fact]
+    public async Task On_a_server_an_admin_without_a_rank_keeps_fap()
+    {
+        AddPerson("fap", DocumentClassification.Fap);
+        AddPerson("eap", DocumentClassification.Leadership);
+        await using var db = _ctx.NewContext();
+        var guild = ViewerScope.From(Actor(ClaimsPrincipalBuilder.Agent("admin").AsAdmin().Build(), Guild).Principal);
+
+        Assert.Equal(["fap"], await db.People.OnlyVisible(db, guild).Select(p => p.Id).ToListAsync());
+    }
+
+    /// <summary>One restricted person, and their name in everything the viewer or the house has written about them.</summary>
+    private async Task SeedTextsAboutAsync(string name)
+    {
+        AddPerson("eap", DocumentClassification.Leadership, name);
+        await SeedNoticeTrailAsync("eap");
+        var now = DateTime.UtcNow;
+        await using var db = _ctx.NewContext();
+        db.Users.Add(Seed.Agent("board", Rank.Director));
+        db.Notifications.AddRange(
+            new Notification { RecipientId = "board", Type = NotificationType.RecordModified, Title = $"{name} geändert", Href = "/personen/eap" },
+            new Notification
+            {
+                RecipientId = "board", Type = NotificationType.PublicWantedExpired,
+                Title = $"Ausschreibung abgelaufen: {name} (FIB-FA-2026-0007)", Href = "/fahndung?tab=oeffentlich",
+            });
+        (await db.Pressemitteilungen.SingleAsync()).Title = $"Gefasst: {name}";
+        (await db.Pressemitteilungen.SingleAsync()).Teaser = "Zur Ausschreibung FIB-FA-2026-0007.";
+        db.NooseiConversations.Add(new NooseiConversation { AgentId = "board", Title = $"Wer ist {name}?", LastMessageAt = now });
+        db.LlmRequests.Add(new LlmRequestLog { AgentId = "board", CreatedAt = now, Feature = LlmFeature.Chat, Prompt = $"Wer ist {name}?", Success = true });
+        db.SavedSearch.Add(new SavedSearch { AgentId = "board", Name = name, SearchParameterJson = "{}" });
+        db.GraphCanvasLayouts.Add(new GraphCanvasLayout { AgentId = "board", Name = name, LayoutJson = "{}" });
+        db.Textbausteine.Add(new TextSnippet { AgentId = "board", Name = name, Text = name });
+        db.Watchlists.Add(new WatchlistEntry { AgentId = "board", EntityType = nameof(Person), EntityId = "eap" });
+        db.Comments.Add(new Comment { EntityType = nameof(Person), EntityId = "eap", Text = name });
+        db.Followups.Add(new Followup { EntityType = nameof(Person), EntityId = "eap", Note = name, DueAt = now });
+        db.Requests.Add(new Request
+        {
+            Type = RequestType.Upgrade, Status = RequestStatus.Requested, TargetType = nameof(Person), TargetId = "eap",
+            TargetDesignation = name, Justification = name, CreatedById = "board",
+        });
+        db.Informants.Add(new Informant { Id = "i", CaseNumber = "FIB-VP-1", PersonId = "eap", Description = name });
+        db.InformantMeetings.Add(new InformantMeeting { InformantId = "i", Content = name, MeetingDate = now });
+        db.EvidenceEntries.Add(new EvidenceEntry { CaseNumber = "FIB-AS-1", OwnerType = nameof(Person), OwnerId = "eap", Notes = name, Timestamp = now });
+        db.AgentAbductions.Add(new AgentAbduction
+        {
+            CaseNumber = "FIB-E-1", PerpetratorType = nameof(Person), PerpetratorId = "eap", Location = "bei " + name, Timestamp = now,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task A_search_in_a_channel_finds_no_stored_text_about_a_restricted_record()
+    {
+        await SeedTextsAboutAsync("Emil Eapwald");
+        var search = SearchTestHost.NewService(_ctx);
+        var criteria = new SearchCriteria { Text = "Eapwald", Fuzzy = true };
+
+        var inDm = await search.SearchAsync(criteria, Actor(Board(), null).Principal);
+        var inChannel = await search.SearchAsync(criteria, Actor(Board(), Guild).Principal);
+
+        // each of them does hold the name
+        foreach (var category in new[]
+                 {
+                     nameof(Person), nameof(Notification), nameof(Pressemitteilung), nameof(NooseiConversation), nameof(LlmRequestLog),
+                     nameof(SavedSearch), nameof(GraphCanvasLayout), nameof(TextSnippet), nameof(WatchlistEntry), nameof(Comment),
+                     nameof(Followup), nameof(Request), nameof(Informant), nameof(InformantMeeting), nameof(EvidenceEntry), nameof(AgentAbduction),
+                 })
+        {
+            Assert.Contains(inDm.Groups, g => g.Category == category && g.Hit.Count > 0);
+        }
+        Assert.Empty(inChannel.Groups.SelectMany(g => g.Hit).Select(h => $"{h.Category}: {h.Title}"));
+
+        // and the page the bot prints
+        var scratch = new BotScratch(new MemoryCache(new MemoryCacheOptions()));
+        var call = Call(Board(), Guild);
+        var page = await Commands(Substitute.For<IPersonService>(), search, scratch)
+            .SearchPageAsync(scratch.Put(new RecordCommands.SearchState(call.AgentId, "Eapwald")), 0, null, call);
+        Assert.DoesNotContain("Emil", TextOf(page));
+    }
+
+    [Fact]
+    public async Task A_notice_of_a_record_raised_later_is_no_hit_on_the_site_either()
+    {
+        AddPerson("p", DocumentClassification.None, "Max Muster");
+        using (var db = _ctx.NewContext())
+        {
+            // more hidden lines than one page holds
+            AddLines(db, "/personen/p", "Max Muster geändert", 120, DateTime.UtcNow);
+            AddLines(db, "/aufgaben/1", "Aufgabe Muster", 1, DateTime.UtcNow.AddDays(-1));
+            db.SaveChanges();
+        }
+        Raise("p", DocumentClassification.Leadership);
+
+        var hits = (await SearchTestHost.NewService(_ctx).SearchAsync(new SearchCriteria { Text = "Muster" }, Field()))
+            .Groups.Where(g => g.Category == nameof(Notification)).SelectMany(g => g.Hit);
+
+        Assert.Equal("Aufgabe Muster", Assert.Single(hits).Title);
+
+        static void AddLines(AppDbContext db, string href, string title, int count, DateTime at)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                db.Notifications.Add(new Notification
+                {
+                    RecipientId = "field", Type = NotificationType.RecordModified, Title = title, Href = href, CreatedAt = at.AddSeconds(-i),
+                });
+            }
+        }
     }
 
     [Fact]
@@ -532,7 +864,7 @@ public sealed class ClearanceOutsideTests : IDisposable
             Substitute.For<IFileStorageService>());
     }
 
-    private NotificationService Bell(out IDiscordDmQueue direct, out IDiscordWebhookService discord)
+    private NotificationService Bell(out IDiscordDmQueue direct, out IDiscordWebhookService discord, TestDbContextFactory? factory = null)
     {
         direct = Substitute.For<IDiscordDmQueue>();
         discord = Substitute.For<IDiscordWebhookService>();
@@ -540,7 +872,7 @@ public sealed class ClearanceOutsideTests : IDisposable
             new Dictionary<NotificationType, string?>(), new Dictionary<NotificationType, string?>(), IncludeHeadline: true));
         var dm = Substitute.For<IDiscordDmService>();
         dm.PersonalActiveAsync(Arg.Any<CancellationToken>()).Returns(true);
-        return new NotificationService(_ctx.Factory, new NotificationBroadcaster(), discord, dm, direct, Substitute.For<IWebPushQueue>(),
+        return new NotificationService(factory ?? _ctx.Factory, new NotificationBroadcaster(), discord, dm, direct, Substitute.For<IWebPushQueue>(),
             DbFanOutGate.Unbounded);
     }
 

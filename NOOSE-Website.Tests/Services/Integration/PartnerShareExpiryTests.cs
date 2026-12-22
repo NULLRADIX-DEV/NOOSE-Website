@@ -210,6 +210,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task SetParent_WithAnEndDate_StoresIt_AndLogsOnTheRecord()
     {
+        SeedPeople("p1");
         var end = Future;
 
         await Service().SetParentAsync(nameof(Person), "p1", Agency, true, true, end, Leader());
@@ -236,6 +237,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task SetParent_WithoutAnEndDate_KeepsTheExistingOne()
     {
+        SeedPeople("p1");
         var end = Future;
         Share("p1", end);
 
@@ -248,6 +250,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task SetValidUntil_ExtendsShortensAndClears()
     {
+        SeedPeople("p1");
         Share("p1", Future);
         var service = Service();
 
@@ -302,6 +305,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task ReleasingAgain_BringsBackAnExpiredRowThatWasNotSweptYet_Unlimited()
     {
+        SeedPeople("p1");
         Share("p1", Past);
 
         await Service().SetParentAsync(nameof(Person), "p1", Agency, true, false, Leader());
@@ -350,6 +354,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task Approve_AppliesTheRequestedEndDateToTheShare()
     {
+        SeedPeople("p1");
         var end = Future;
         var request = SeedRequest(end);
 

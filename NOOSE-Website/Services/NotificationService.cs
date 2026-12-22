@@ -12,6 +12,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Notifications;
 using NOOSE_Website.Services.Discord.Bot;
+using NOOSE_Website.Services.Search;
 using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
@@ -570,26 +571,23 @@ public class NotificationService(
             .ToListAsync(cancellationToken);
         if (actor.IsPartner())
         {
-            await BlankWithdrawnAsync(db, own, ViewerScope.From(actor), cancellationToken);
+            await BlankWithdrawnAsync(db, own, actor, cancellationToken);
         }
         return own;
     }
 
     /// <summary>A partner's line about a record that is no longer released keeps neither its name nor its link.</summary>
-    private static async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ViewerScope scope,
+    private static async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ClaimsPrincipal partner,
         CancellationToken cancellationToken)
     {
-        foreach (var lines in own.Where(n => LinkedRecords.Of(n.Href) is not null).GroupBy(n => LinkedRecords.Of(n.Href)!.Value))
+        var refs = own.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
+        // one query per type
+        var released = await SearchParentResolver.ResolveVisibleAsync(db, refs,
+            new SearchViewer(partner, ViewerScope.From(partner), null, DateTime.UtcNow), null, cancellationToken, includeArchived: true);
+        foreach (var line in own.Where(n => LinkedRecords.Of(n.Href) is { } record && !released.ContainsKey(record)))
         {
-            if (await Visibility.IsRecordVisibleAsync(db, lines.Key.Type, lines.Key.Id, scope, cancellationToken))
-            {
-                continue;
-            }
-            foreach (var line in lines)
-            {
-                line.Title = "Diese Akte ist für dich nicht mehr freigegeben.";
-                line.Href = null;
-            }
+            line.Title = "Diese Akte ist für dich nicht mehr freigegeben.";
+            line.Href = null;
         }
     }
 

@@ -246,7 +246,7 @@ public sealed class RequestServiceTests
             createdById: "someone-else");
         var service = CreateService(ctx);
 
-        var mine = await service.GetMyAsync("me");
+        var mine = await service.GetMyAsync("me", TestScopes.Junior);
 
         Assert.Equal(2, mine.Count);
         Assert.Equal("p2", mine[0].TargetId); // newest first
