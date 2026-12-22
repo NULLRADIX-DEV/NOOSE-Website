@@ -58,7 +58,8 @@ public sealed class DossierContextBuilderTests
 
         Assert.Contains("Tim Tru", text);
         Assert.DoesNotContain("Lena Leitung", text);
-        Assert.DoesNotContain("(Verschlusssache)", text);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, text);
+        Assert.Contains("— Mitglieder (2) —", text);
     }
 
     [Fact]
@@ -213,8 +214,10 @@ public sealed class DossierContextBuilderTests
         var full = await BuildPersonAsync(ctx, Scope(classifiedRead: true));
 
         Assert.DoesNotContain("Geheimbund", masked);
-        Assert.DoesNotContain("(Verschlusssache)", masked);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, masked);
+        Assert.Contains("— Zugehörigkeiten (1) —", masked);
         Assert.Contains("Geheimbund", full);
+        Assert.Contains("— Zugehörigkeiten (2) —", full);
     }
 
     // ---- the model reads German, so the context must be German ----

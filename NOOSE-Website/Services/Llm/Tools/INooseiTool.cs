@@ -380,8 +380,8 @@ public static class NooseiRecordTypes
 
     /// <summary>CLR name only when the type also carries <paramref name="required" />.</summary>
     /// <remarks>Every tool that takes a type argument goes through this overload. A schema enum is a hint, not a
-    /// guarantee — and a type that slips past it reaches a service that never gated it:
-    /// <see cref="Visibility.IsRecordVisibleAsync" /> answers "visible" for every type it does not know.</remarks>
+    /// guarantee. <see cref="Visibility.IsRecordVisibleAsync" /> answers "not visible" for a type it does not know,
+    /// but the tool should name the wrong type instead of finding nothing.</remarks>
     public static string? Clr(string? german, NooseiUse required)
         => Find(german) is { } type && type.Use.HasFlag(required) ? type.Clr : null;
 

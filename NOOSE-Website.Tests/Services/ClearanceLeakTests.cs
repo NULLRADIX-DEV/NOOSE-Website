@@ -145,7 +145,19 @@ public sealed class ClearanceLeakTests
             Assert.All(closed, r => Assert.DoesNotContain(r.Name, text));
             Assert.All(open, id => Assert.Contains(Restricted.Single(r => r.Id == id).Name, text));
             // no hint
-            Assert.DoesNotContain("(Verschlusssache)", text);
+            Assert.DoesNotContain(SourceVisibility.HiddenTarget, text);
+            Assert.DoesNotContain("(unbekannt)", text);
+            Assert.DoesNotContain("(nicht auflösbar)", text);
+        }
+        // no hidden count
+        Assert.Contains($"— Mitglieder ({visible}) —", dossier);
+        if (open.Length == 0)
+        {
+            Assert.DoesNotContain("— Verknüpfungen", related.Text);
+        }
+        else
+        {
+            Assert.Contains($"— Verknüpfungen ({open.Length}) —", related.Text);
         }
         Assert.Contains(FapName, dossier);
     }

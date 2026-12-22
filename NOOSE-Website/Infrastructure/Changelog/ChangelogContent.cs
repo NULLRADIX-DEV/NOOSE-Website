@@ -1123,16 +1123,16 @@ public static class ChangelogContent
             Neu("3.2.47-einzelvergabe", "AAP und RAP lassen sich einzelnen Agenten geben, auch befristet. AAP vergibt die "
                 + "Führung der Administration Division, RAP die Leitung des HRT, das Board beides. In der Personalakte "
                 + "steht es unter Sicherheitsfreigaben.", "Personal"),
-            Besser("3.2.48-discord-stufen", "In Discord-Kanälen stehen nur noch offene Akten und FAP. Alles andere zeigt "
-                + "dir der Bot nur in der Direktnachricht, soweit du es lesen darfst.", "Discord"),
+            Besser("3.2.48-discord-stufen", "In Discord-Kanäle gehören offene Akten und FAP. Akten auf anderen Stufen "
+                + "zeigt dir der Bot in der Direktnachricht, soweit du sie lesen darfst.", "Discord"),
             Neu("3.2.49-filter-freigabe", "Alle Aktenlisten, die Dokumente und die Dateien der Bibliothek lassen sich nach "
                 + "Freigabestufe filtern.", "Akten"),
             Besser("3.2.50-lockern-dokumente", "Wer die Freigabestufe eines Dokuments oder einer Datei der Bibliothek "
                 + "lockert, gibt jetzt auch dort einen Grund an.", "Dokumente"),
             Besser("3.2.51-stufen-ueberall", "FIBI, Statistik und die Protokolle unter Nachweis richten sich nach den neuen "
-                + "Stufen und zeigen nur, was du selbst öffnen darfst.", "Akten"),
+                + "Freigabestufen.", "Akten"),
             Besser("3.2.52-alarm-operation", "Eine Operation aus einem Einsatzalarm unter Verschluss bekommt die Stufe RAP. "
-                + "Anlegen können sie das HRT, Agenten mit RAP-Freigabe und das Board.", "Dienstbetrieb"),
+                + "Wer sie daraus anlegt, muss selbst RAP lesen dürfen.", "Dienstbetrieb"),
         ]),
     ];
 }

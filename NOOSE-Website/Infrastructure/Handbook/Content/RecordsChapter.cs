@@ -46,8 +46,8 @@ internal static class RecordsChapter
                 Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Kommentare,
                 Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
                 bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
-                nicht. Bei der Freigabestufe gilt die strengere der beiden; aus zwei verschiedenen eingestuften
-                Akten wird EAP, bis das Board die Stufe neu setzt.</p>
+                nicht. Bei der Freigabestufe gilt die strengere der beiden. Sind beide eingestuft, aber auf
+                verschiedenen Stufen, wird daraus EAP, bis das Board die Stufe neu setzt.</p>
                 """,
                 DiagramKey: "personenakte",
                 NavKey: "personen",

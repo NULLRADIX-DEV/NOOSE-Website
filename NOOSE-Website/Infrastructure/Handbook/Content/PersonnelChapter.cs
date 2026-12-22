@@ -37,7 +37,10 @@ internal static class PersonnelChapter
                 <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Kommentare</em>. Oben auf der Akte
                 stehen die Knöpfe für Dienstausweis, Druckansicht und - wenn jemand geht - <em>Arbeit
                 übergeben</em>.</p>
-                <p>Sie ist der Führung vorbehalten. Deinen eigenen Stand siehst du in deinem Profil.</p>
+                <p>Öffnen kann eine Personalakte jeder interne Agent, aber nicht jeder sieht alle Reiter. Dienstaufsicht
+                und Kommentare lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche Reiter
+                wie Beurteilungen, Finanzierung oder Sicherheitsfreigaben siehst du bei dir selbst, bei Kollegen nur mit
+                dem passenden Recht.</p>
                 """,
                 NavKey: "personal"),
 

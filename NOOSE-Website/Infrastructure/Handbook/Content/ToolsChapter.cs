@@ -145,7 +145,7 @@ internal static class ToolsChapter
                 dasselbe für genau diese Akte zeigt.</p>
                 <p>Die Chronik liest <strong>jeder interne Agent</strong>, die beiden Protokolle die Führung und die
                 Aufsicht. Einträge zu Akten, die du selbst nicht lesen darfst, fehlen dort. Einzelne besonders
-                heikle Inhalte - Ticket-Texte, Hinweise - erscheinen deshalb dort bewusst nicht im Wortlaut:
+                heikle Inhalte - Ticket-Texte, Hinweise - erscheinen dort bewusst nicht im Wortlaut:
                 wer etwas geändert hat, steht drin, was drinstand nicht.</p>
                 """,
                 NavKey: "chronik"),
