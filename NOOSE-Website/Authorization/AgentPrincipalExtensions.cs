@@ -189,6 +189,10 @@ public static class AgentPrincipalExtensions
     public static bool MaySapListEdit(this ClaimsPrincipal user, bool onSapList)
         => user.MayWrite() && ClearanceScope.From(user).CanSee(DocumentClassification.Sap, onSapList);
 
+    /// <summary>May grant and revoke this program for single agents; the service rereads the row.</summary>
+    public static bool MayClearanceGrant(this ClaimsPrincipal user, ClearanceProgram program)
+        => user.MayWrite() && ClearanceGrantRules.MayManage(ClearanceGrantStanding.Of(user), program);
+
     /// <summary>May share a record into a Discord channel = internal writers. Sole source of this rule.</summary>
     public static bool MayShareToChannel(this ClaimsPrincipal user) => user.MayWrite() && user.IsInternalAgent();
 

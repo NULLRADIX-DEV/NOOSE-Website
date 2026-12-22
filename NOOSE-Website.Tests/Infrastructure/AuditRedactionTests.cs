@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Personnel;
@@ -52,6 +53,12 @@ public class AuditRedactionTests
     public void The_reason_a_promotion_was_turned_down_stays_out_of_the_protocol()
     {
         Assert.True(AuditRedaction.Hides(nameof(AgentPromotionRequest), nameof(AgentPromotionRequest.DecisionNote)));
+    }
+
+    [Fact]
+    public void The_reason_of_a_clearance_grant_stays_out_of_the_protocol()
+    {
+        Assert.True(AuditRedaction.Hides(nameof(AgentClearanceGrant), nameof(AgentClearanceGrant.Reason)));
     }
 
     [Fact]

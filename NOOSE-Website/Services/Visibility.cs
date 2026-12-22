@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Activities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Announcements;
 using NOOSE_Website.Data.Entities.CounterIntel;
 using NOOSE_Website.Data.Entities.Regulation;
@@ -216,9 +217,11 @@ public static class Visibility
             case nameof(AdministrationChatRead):
                 return false;
             // access rows, never addressed
-            case nameof(Data.Entities.Agents.AgentClearanceGrant):
             case nameof(SapGrant):
                 return false;
+            case nameof(AgentClearanceGrant):
+                return await db.AgentClearanceGrants.OnlyReadable(ClearanceGrantAudience.Of(scope))
+                    .AnyAsync(g => g.Id == entityId, cancellationToken);
             // leadership-only material
             case nameof(SituationReport):
                 return scope.MayClassifiedRead

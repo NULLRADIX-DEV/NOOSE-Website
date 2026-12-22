@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Infrastructure.Discord;
@@ -2340,6 +2341,60 @@ public class AgentManagementServiceTests
         Assert.Equal("Dienstvergehen", a.TerminationReason);
         Assert.Equal(Rank.SpecialAgent, a.Rank); // last rank is kept for the roster column
         Assert.NotEqual(before, a.SecurityStamp);
+    }
+
+    private static void SeedGrants(Fixture f, string agentId)
+    {
+        using var db = f.Ctx.NewContext();
+        db.AgentClearanceGrants.AddRange(
+            new AgentClearanceGrant { Id = "open", AgentId = agentId, Program = ClearanceProgram.Rap, GrantedAt = DateTime.UtcNow },
+            new AgentClearanceGrant { Id = "dated", AgentId = agentId, Program = ClearanceProgram.Aap, GrantedAt = DateTime.UtcNow, ValidUntil = DateTime.UtcNow.AddDays(3) },
+            new AgentClearanceGrant { Id = "ended", AgentId = agentId, Program = ClearanceProgram.Aap, GrantedAt = DateTime.UtcNow.AddDays(-9), ValidUntil = DateTime.UtcNow.AddDays(-1) });
+        db.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Leaving_the_house_ends_the_running_clearance_grants_for_good(bool terminated)
+    {
+        using var f = Make();
+        Persist(f.Ctx,
+            NewAgent("t", AgentStatus.Active, Rank.SpecialAgent, a => a.Codename = "Falcon"),
+            NewAgent("keepadmin", AgentStatus.Active, cfg: a => a.IsAdmin = true));
+        SeedGrants(f, "t");
+
+        if (terminated)
+        {
+            await f.Svc.TerminateAsync("t", "Dienstvergehen", createNote: false, postDiscord: false, Admin("keepadmin"));
+            await f.Svc.TerminationRevokeAsync("t", Admin("keepadmin"));
+        }
+        else
+        {
+            await f.Svc.ConvertToPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSMD, PartnerRank.Member), false, Admin("keepadmin"));
+            await f.Svc.ConvertToInternalAsync("t", Rank.SpecialAgent, false, Admin("keepadmin"), department: Department.Ciu);
+        }
+
+        using var db = f.Ctx.NewContext();
+        Assert.Equal(AgentStatus.Active, Reload(f, "t").Status);
+        // history stays
+        Assert.Equal("ended", Assert.Single(db.AgentClearanceGrants.ToList()).Id);
+        var log = db.AuditLogs.Where(l => l.EntityType == nameof(AgentClearanceGrant)).ToList();
+        Assert.Equal(["dated", "open"], log.Select(l => l.EntityId).Order());
+        Assert.All(log, l => Assert.Equal(AuditAction.Deleted, l.Action));
+    }
+
+    [Fact]
+    public async Task A_block_keeps_clearance_grants_like_rank_and_flags()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active, Rank.SpecialAgent));
+        SeedGrants(f, "t");
+
+        await f.Svc.BlockAsync("t", "Prüfung", Admin());
+
+        using var db = f.Ctx.NewContext();
+        Assert.Equal(3, db.AgentClearanceGrants.Count());
     }
 
     [Fact]

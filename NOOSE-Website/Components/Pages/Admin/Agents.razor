@@ -4,7 +4,9 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IPartnerUnitService Units
+@inject IClearanceGrantService Clearances
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Models.Personnel
 
 <PageTitle>Agenten-Verwaltung · FIB</PageTitle>
 
@@ -87,6 +89,10 @@ else
             <MudTh Class="@Col("abteilung")"><MudTableSortLabel T="Agent" SortBy="@(x => DivisionRules.Of(x).Home)">Abteilung</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("department")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Department)">Department</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("hrb")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsHRB)">@AdministrationMembershipRules.ColumnLabel</MudTableSortLabel></MudTh>
+            @if (_readsClearances)
+            {
+                <MudTh Class="@Col("freigaben")">Freigaben</MudTh>
+            }
             <MudTh Class="@Col("teamleitung")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsTeamLead)">Teamleitung</MudTableSortLabel></MudTh>
             <MudTh Class="@Col("admin")"><MudTableSortLabel T="Agent" SortBy="@(x => x.IsAdmin)">Admin</MudTableSortLabel></MudTh>
             <MudTh Style="text-align:right;" Class="@Col("aktion")">Aktion</MudTh>
@@ -222,6 +228,21 @@ else
                                Disabled="@(context.PartnerAgency != null || (!AdministrationOpen(context) && !context.IsHRB))" />
                 </MudTooltip>
             </MudTd>
+            @if (_readsClearances)
+            {
+                <MudTd DataLabel="Freigaben" Class="@Col("freigaben")">
+                    @foreach (var held in ProgramsOf(context))
+                    {
+                        <div>
+                            <ClearanceChip Level="held.Level" />
+                            @if (held.Granted is not null)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@(held.ValidUntil is { } end ? $"bis {MeetingTime.Text(end)}" : "einzeln vergeben")</MudText>
+                            }
+                        </div>
+                    }
+                </MudTd>
+            }
             <MudTd DataLabel="Teamleitung" Class="@Col("teamleitung")">
                 <MudSwitch T="bool" Value="context.IsTeamLead" ValueChanged="@(v => TeamLeadSet(context, v))" Color="Color.Tertiary"
                            Disabled="@(context.PartnerAgency != null)" />
@@ -242,6 +263,13 @@ else
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
                                        OnClick="() => Edit(context)" aria-label="Stammdaten bearbeiten" />
                     </MudTooltip>
+                    @if (ClearanceGrantDialog.Offers(_user, context))
+                    {
+                        <MudTooltip Text="Freigabe vergeben">
+                            <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Default"
+                                           OnClick="() => GrantClearance(context)" aria-label="Freigabe vergeben" />
+                        </MudTooltip>
+                    }
                     @if (context.Status == AgentStatus.Active && MayChangeAffiliation(context))
                     {
                         <MudTooltip Text="Zugehörigkeit ändern (intern FIB ↔ Partnerbehörde)">
@@ -289,6 +317,10 @@ else
                          AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                     <MudMenuItem Icon="@Icons.Material.Filled.Badge" Href="@($"/personal/{context.Id}")">Personalakte</MudMenuItem>
                     <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(context)">Stammdaten bearbeiten</MudMenuItem>
+                    @if (ClearanceGrantDialog.Offers(_user, context))
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.Lock" OnClick="() => GrantClearance(context)">Freigabe vergeben</MudMenuItem>
+                    }
                     @if (context.Status == AgentStatus.Active && MayChangeAffiliation(context))
                     {
                         <MudMenuItem Icon="@Icons.Material.Filled.SwapHoriz" Disabled="@(context.Id == _myId)"
@@ -338,6 +370,9 @@ else
     private string? _myId;
     private bool _amAdmin;
     private PromotionStanding _standing;
+    private ClaimsPrincipal _user = new();
+    private bool _readsClearances;
+    private IReadOnlyDictionary<string, IReadOnlyList<ClearanceHoldingView>> _clearances = new Dictionary<string, IReadOnlyList<ClearanceHoldingView>>();
     
     // Tabs: 0 active internal, 1 blocked, 2 team-lead, 3 partner. Partners show only in the partner tab.
     private int _tab;
@@ -357,17 +392,21 @@ else
     private string FilterClass => _filtersOpen ? "noose-filter-feld" : "noose-filter-feld noose-filter-zu";
 
     /// <summary>The table's columns for the phone column picker, in table order.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
+    private static readonly IReadOnlyList<(string Key, string Label)> AllColumns =
     [
         ("agent", "Agent"), ("dienstgrad", "Dienstgrad"), ("status", "Status"), ("abteilung", "Abteilung"),
-        ("department", "Department"), ("hrb", AdministrationMembershipRules.ColumnLabel), ("teamleitung", "Teamleitung"), ("admin", "Admin"), ("aktion", "Aktion"),
+        ("department", "Department"), ("hrb", AdministrationMembershipRules.ColumnLabel), ("freigaben", "Freigaben"), ("teamleitung", "Teamleitung"), ("admin", "Admin"), ("aktion", "Aktion"),
     ];
+
+    // no hidden columns
+    private IReadOnlyList<(string Key, string Label)> PhoneColumns
+        => _readsClearances ? AllColumns : AllColumns.Where(c => c.Key != "freigaben").ToList();
 
     /// <summary>What a phone shows until the agent chooses: who, their rank, and the row's actions.</summary>
     private static readonly IReadOnlyList<string> PhoneDefaults = ["agent", "dienstgrad", "aktion"];
 
     // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
+    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(AllColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
 
     // below 600px only; from 600px up every column shows, as before
     private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
@@ -417,6 +456,8 @@ else
         _myId = user.GetAgentId();
         _amAdmin = user.IsAdmin();
         _standing = PromotionStanding.Of(user);
+        _user = user;
+        _readsClearances = ClearanceGrantAudience.Of(user).ReadsOthers;
         await LoadAsync();
     }
 
@@ -425,6 +466,10 @@ else
         _load = true;
         _units = await Units.GetAllAsync();
         _agents = await AgentService.GetAllAsync();
+        if (_readsClearances)
+        {
+            _clearances = await Clearances.GetForAgentsAsync(_agents.Select(a => a.Id).ToList(), _user);
+        }
         _blacklisted = await AgentService.GetBlacklistedAgentIdsAsync((await AuthStateTask).User);
         _load = false;
     }
@@ -447,6 +492,20 @@ else
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private IReadOnlyList<ClearanceHoldingView> HeldBy(Agent agent) => _clearances.GetValueOrDefault(agent.Id) ?? [];
+
+    /// <summary>EAP, RAP and AAP only: everyone holds FAP, and the department has its own column.</summary>
+    private IEnumerable<ClearanceHoldingView> ProgramsOf(Agent agent) => HeldBy(agent)
+        .Where(h => h.Level is DocumentClassification.Leadership or DocumentClassification.Tru or DocumentClassification.Hrb);
+
+    private async Task GrantClearance(Agent agent)
+    {
+        if (await ClearanceGrantDialog.ShowAsync(DialogService, agent, HeldBy(agent), _user))
+        {
+            await LoadAsync();
         }
     }
 

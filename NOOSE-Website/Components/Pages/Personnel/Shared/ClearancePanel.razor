@@ -1,0 +1,156 @@
+@* Clearances of one agent with their source, plus ended single grants; the service decides who reads which. *@
+@inject IClearanceGrantService Clearances
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@using NOOSE_Website.Models.Personnel
+
+<SectionHeader Title="Sicherheitsfreigaben" Class="mb-2">
+    <Actions>
+        @if (!_load && !_failed && ClearanceGrantDialog.Offers(User, Agent))
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="GrantAsync" Disabled="_busy">Freigabe vergeben</MudButton>
+        }
+    </Actions>
+</SectionHeader>
+
+@if (_load)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_failed)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Die Freigaben lassen sich gerade nicht laden.</MudText>
+}
+else if (_holdings.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Freigaben.</MudText>
+}
+else
+{
+    <MudTable Items="_holdings" Breakpoint="Breakpoint.None" Elevation="0" Dense="true">
+        <HeaderContent>
+            <MudTh>Freigabe</MudTh>
+            <MudTh>Herkunft</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Freigabe">
+                @if (context.Ended)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.Program</MudText>
+                }
+                else
+                {
+                    <ClearanceChip Level="context.Level" />
+                }
+            </MudTd>
+            <MudTd DataLabel="Herkunft">
+                <MudText Typo="Typo.body2" Class="@(context.Ended ? "mud-text-secondary" : null)">@context.Source</MudText>
+                @if (context.GrantedAt is { } grantedAt)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                        vergeben am @MeetingTime.Text(grantedAt)@(context.GrantedBy is { } granter ? $" von {granter}" : "")
+                    </MudText>
+                }
+                @if (context.Reason is { } reason)
+                {
+                    <MudText Typo="Typo.caption" Class="d-block" Style="white-space:pre-wrap;overflow-wrap:anywhere;">@reason</MudText>
+                }
+            </MudTd>
+            <MudTd Style="text-align:right;">
+                @if (context is { GrantId: not null, Ended: false, Granted: { } program } && User.MayClearanceGrant(program))
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="@(() => RevokeAsync(context))"
+                               Disabled="_busy">Entziehen</MudButton>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<ClearanceHoldingView> _holdings = [];
+    private Agent? _loadedFor;
+    private bool _load = true;
+    private bool _failed;
+    private bool _busy;
+
+    // new row after reload
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_loadedFor, Agent))
+        {
+            return;
+        }
+        _loadedFor = Agent;
+        _load = true;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var agent = Agent;
+        IReadOnlyList<ClearanceHoldingView> fresh = [];
+        var failed = false;
+        try
+        {
+            fresh = await Clearances.GetForAgentAsync(agent.Id, User);
+        }
+        catch (Exception)
+        {
+            failed = true;
+        }
+        // another agent meanwhile
+        if (!ReferenceEquals(_loadedFor, agent))
+        {
+            return;
+        }
+        _holdings = fresh;
+        _failed = failed;
+        _load = false;
+    }
+
+    private async Task GrantAsync()
+    {
+        _busy = true;
+        try
+        {
+            if (await ClearanceGrantDialog.ShowAsync(DialogService, Agent, _holdings, User))
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RevokeAsync(ClearanceHoldingView held)
+    {
+        if (held.GrantId is not { } id || !await ConfirmDialog.ShowAsync(DialogService, $"{held.Program} entziehen?",
+                $"{Agent.Codename} verliert die Einzelvergabe sofort.", "Entziehen"))
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Clearances.RevokeAsync(id, User);
+            Snackbar.Add($"{held.Program} entzogen.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await LoadAsync();
+    }
+}

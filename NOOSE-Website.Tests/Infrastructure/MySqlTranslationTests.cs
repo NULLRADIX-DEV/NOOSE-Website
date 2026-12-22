@@ -1554,6 +1554,24 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_clearance_grants_of_a_roster_translate()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var lead = new ClearanceGrantAudience(All: false, Rap: true, MeId: "me");
+
+        var sql = ClearanceGrantService.GrantsQuery(_db, ["a1", "a2"], lead, now).ToQueryString();
+
+        Assert.Contains("`Programm` = 2", sql, StringComparison.Ordinal);
+        Assert.Contains("`GueltigBis`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("APPLY", sql, StringComparison.OrdinalIgnoreCase);
+
+        var log = _db.AuditLogs.OnlyReadable(_db, HiddenRecords.Of([], lead)).ToQueryString();
+        Assert.Contains("`AgentSicherheitsfreigaben`", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("`AgentSicherheitsfreigaben`",
+            _db.AuditLogs.OnlyReadable(_db, HiddenRecords.Of([])).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Person_list_page_translates()
     {
         var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(

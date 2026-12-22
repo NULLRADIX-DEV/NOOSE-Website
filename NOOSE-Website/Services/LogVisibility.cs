@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Abductions;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
@@ -49,9 +50,15 @@ public static class LogVisibility
     public static IQueryable<AuditLog> WithoutSapLists(this IQueryable<AuditLog> rows, ClearanceScope scope)
         => scope.SeesAll ? rows : rows.Where(a => a.EntityType != nameof(SapGrant));
 
+    /// <summary>Audit rows without the clearance grants, unless the viewer reads those of others.</summary>
+    public static IQueryable<AuditLog> WithoutClearanceGrants(this IQueryable<AuditLog> rows, ClearanceGrantAudience audience)
+        => audience.ReadsOthers ? rows : rows.Where(a => a.EntityType != nameof(AgentClearanceGrant));
+
     /// <summary>What this viewer may not read, trash included, in one round trip; none for who sees every level.</summary>
     public static async Task<HiddenRecords> HiddenAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken = default)
-        => scope.Clearance.SeesAll ? HiddenRecords.None : HiddenRecords.Of(await HiddenQuery(db, scope).ToListAsync(cancellationToken));
+        => scope.Clearance.SeesAll
+            ? HiddenRecords.None
+            : HiddenRecords.Of(await HiddenQuery(db, scope).ToListAsync(cancellationToken), ClearanceGrantAudience.Of(scope));
 
     /// <summary>The query behind <see cref="HiddenAsync"/>: one UNION ALL branch per type.</summary>
     public static IQueryable<HiddenRecords.Reference> HiddenQuery(AppDbContext db, ViewerScope scope)
@@ -255,6 +262,17 @@ public static class LogVisibility
         var documents = hidden.Ids(nameof(Document));
         var informants = hidden.Ids(nameof(Informant));
         var abductions = hidden.Ids(nameof(AgentAbduction));
+
+        // ---- clearance grants ----
+        if (hidden.Grants == default)
+        {
+            rows = rows.Where(a => a.EntityType != nameof(AgentClearanceGrant));
+        }
+        else if (!hidden.Grants.All)
+        {
+            rows = rows.Follow(nameof(AgentClearanceGrant),
+                db.AgentClearanceGrants.IgnoreQueryFilters().OnlyReadable(hidden.Grants).Select(g => g.Id));
+        }
 
         // ---- the records and entries themselves; one that is gone for good stays hidden ----
         foreach (var (type, ids) in Tables(db))

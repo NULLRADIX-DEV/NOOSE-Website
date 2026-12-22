@@ -1,5 +1,6 @@
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Administration;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Personnel;
@@ -67,6 +68,8 @@ public static class AuditRedaction
         $"{nameof(NooseiConversation)}.{nameof(NooseiConversation.ScopeStamp)}",
         // why a promotion was turned down
         $"{nameof(AgentPromotionRequest)}.{nameof(AgentPromotionRequest.DecisionNote)}",
+        // operational reasons
+        $"{nameof(AgentClearanceGrant)}.{nameof(AgentClearanceGrant.Reason)}",
         // ratings stay blind
         $"{nameof(Bewertungsbogen)}.{nameof(Bewertungsbogen.ScoresJson)}",
     };

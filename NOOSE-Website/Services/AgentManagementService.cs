@@ -625,6 +625,7 @@ public class AgentManagementService(
         agent.IsHRB = false;
         agent.IsTeamLead = false;
         agent.IsAdmin = false;
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
 
         Audit(agent, AuditAction.Modified, actor, $"Zugehörigkeit → Partner ({UnitLabel(unit, isUnitLead)})");
         await Save(agent, newStamp: true);
@@ -1045,6 +1046,8 @@ public class AgentManagementService(
         agent.TerminationReason = trimmed;
         // a dead account must not keep propping up the last-admin guard
         agent.IsAdmin = false;
+        // grants end too
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor, cancellationToken);
 
         if (createNote)
         {
