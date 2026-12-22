@@ -26,6 +26,9 @@ public class PressReleaseService(
 
     private const string NotFound = "Diese Pressemitteilung existiert nicht mehr.";
 
+    /// <summary>What the panel reads in place of a title that quotes a file above the reader's clearance.</summary>
+    public const string WithheldTitle = "Mitteilung zu einer eingestuften Akte";
+
     public async Task<PublicPressSnapshot> GetPublishedAsync(CancellationToken cancellationToken = default)
     {
         // the module switch is checked outside the content cache: caching "module is off" as an empty snapshot would
@@ -103,12 +106,13 @@ public class PressReleaseService(
             })
             .ToListAsync(cancellationToken);
 
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(db, rows.Select(p => p.Id).ToList(), ClearanceScope.From(actor), cancellationToken);
         return rows
             .Select(p => new PressEdit(
                 p.Id,
                 p.CaseNumber,
-                p.Title,
-                p.Teaser,
+                closed.Contains(p.Id) ? WithheldTitle : p.Title,
+                closed.Contains(p.Id) ? string.Empty : p.Teaser,
                 p.Status,
                 p.BodyDiffers
                     || !string.Equals(p.Title, p.ContentTitle, StringComparison.Ordinal)
@@ -116,7 +120,8 @@ public class PressReleaseService(
                 p.PublishedAt,
                 p.PublishedByName,
                 p.DiscordPushedAt,
-                p.Touched))
+                p.Touched,
+                closed.Contains(p.Id)))
             .ToList();
     }
 
@@ -125,6 +130,7 @@ public class PressReleaseService(
         Permission.RequirePressRead(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await RequireOpenAsync(db, id, actor, cancellationToken);
         return await db.Pressemitteilungen
             .AsNoTracking()
             .Where(p => p.Id == id)
@@ -156,6 +162,7 @@ public class PressReleaseService(
             var id = input.Id;
             row = await db.Pressemitteilungen.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
                   ?? throw new InvalidOperationException(NotFound);
+            await RequireOpenAsync(db, id, actor, cancellationToken);
         }
 
         row.Title = Cut(title, PressRules.MaxTitle);
@@ -179,6 +186,13 @@ public class PressReleaseService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.Pressemitteilungen.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
                   ?? throw new InvalidOperationException(NotFound);
+
+        await RequireOpenAsync(db, id, actor, cancellationToken);
+        // the pages would withhold it
+        if ((await PublicNoticeNames.ClosedReleasesAsync(db, [id], PublicNoticeNames.Outside, cancellationToken)).Count > 0)
+        {
+            throw new InvalidOperationException("Diese Mitteilung nennt eine Ausschreibung zu einer eingestuften Akte und kann nicht veröffentlicht werden.");
+        }
 
         if (row.Teaser.Length == 0)
         {
@@ -320,15 +334,30 @@ public class PressReleaseService(
         await SaveAndInvalidateAsync(db, cancellationToken);
     }
 
-    public async Task<List<Pressemitteilung>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Pressemitteilung>> GetTrashAsync(ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Pressemitteilungen
+        var rows = await db.Pressemitteilungen
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.IsDeleted)
             .OrderByDescending(p => p.DeletedAt)
             .ToListAsync(cancellationToken);
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(db, rows.Select(p => p.Id).ToList(), viewer.Clearance, cancellationToken);
+        foreach (var row in rows.Where(p => closed.Contains(p.Id)))
+        {
+            row.Title = WithheldTitle;
+        }
+        return rows;
+    }
+
+    /// <summary>Refuses a release whose text quotes a notice about a file above the actor's clearance.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if ((await PublicNoticeNames.ClosedReleasesAsync(db, [id], ClearanceScope.From(actor), cancellationToken)).Count > 0)
+        {
+            throw new UnauthorizedAccessException("Diese Mitteilung nennt eine Akte, die du nicht sehen darfst.");
+        }
     }
 
     public async Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

@@ -271,25 +271,21 @@ public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> d
         var s = query.Text;
 
         // both bodies match, neither is projected: they carry base64 images, and fifty of them is megabytes a render
-        var closed = await PublicNoticeNames.ClosedNumbersAsync(db, query.Scope.Clearance, cancellationToken);
-        var releases = db.Pressemitteilungen.AsNoTracking();
-        foreach (var number in closed)
-        {
-            releases = releases.Where(m => !(m.Title.Contains(number) || m.Teaser.Contains(number)
-                || (m.DraftHtml != null && m.DraftHtml.Contains(number))
-                || (m.ContentHtml != null && m.ContentHtml.Contains(number))));
-        }
-        var raw = await releases
+        // over-fetched: withheld ones drop out below
+        var raw = await db.Pressemitteilungen.AsNoTracking()
             .Where(m => m.Title.Contains(s) || m.Teaser.Contains(s)
                 || (m.CaseNumber != null && m.CaseNumber.Contains(s))
                 || (m.DraftHtml != null && m.DraftHtml.Contains(s))
                 || (m.ContentHtml != null && m.ContentHtml.Contains(s)))
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new { m.Id, m.CaseNumber, m.Title, m.Teaser, m.Status, m.CreatedAt })
-            .Take(query.PerCategory)
+            .Take(query.PerCategory * 4)
             .ToListAsync(cancellationToken);
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(db, raw.Select(m => m.Id).ToList(), query.Scope.Clearance, cancellationToken);
 
         return raw
+            .Where(m => !closed.Contains(m.Id))
+            .Take(query.PerCategory)
             .Select(m => new SearchHit(nameof(Pressemitteilung), m.Id, m.Title,
                 $"{PressReleaseStatusDisplay.Name(m.Status)} · {m.Teaser}", m.CaseNumber ?? string.Empty)
             {

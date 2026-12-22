@@ -38,6 +38,7 @@ public sealed record PublicPressSnapshot(
 /// asks for the one draft it is about to show.
 /// </remarks>
 /// <param name="DraftDiffers">Draft and published copy differ, so publishing would change what visitors read.</param>
+/// <param name="Withheld">Quotes a notice about a file above the reader's clearance: no text, no editor.</param>
 public sealed record PressEdit(
     string Id,
     string? CaseNumber,
@@ -48,7 +49,8 @@ public sealed record PressEdit(
     DateTime? PublishedAt,
     string? PublishedByName,
     DateTime? DiscordPushedAt,
-    DateTime? ModifiedAt);
+    DateTime? ModifiedAt,
+    bool Withheld = false);
 
 /// <summary>The one draft the editor is about to show.</summary>
 /// <remarks>

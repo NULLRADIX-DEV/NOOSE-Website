@@ -42,6 +42,36 @@ public static class PublicNoticeNames
     public static bool Quotes(IReadOnlyList<string> numbers, params string?[] texts)
         => numbers.Any(n => texts.Any(t => t is not null && t.Contains(n, StringComparison.OrdinalIgnoreCase)));
 
+    /// <summary>Of these press releases, the ones whose draft or published text quotes a notice closed to the reader.</summary>
+    /// <remarks>Only bodies that carry some notice number are loaded; the numbers are compared in memory.</remarks>
+    public static async Task<HashSet<string>> ClosedReleasesAsync(AppDbContext db, IReadOnlyCollection<string> releaseIds,
+        ClearanceScope reader, CancellationToken cancellationToken = default)
+    {
+        if (releaseIds.Count == 0 || await ClosedNumbersAsync(db, reader, cancellationToken) is not { Count: > 0 } numbers)
+        {
+            return [];
+        }
+        var texts = await QuotingANotice(db, releaseIds.ToList())
+            .Select(m => new { m.Id, m.Title, m.Teaser, m.DraftHtml, m.ContentTitle, m.ContentTeaser, m.ContentHtml })
+            .ToListAsync(cancellationToken);
+        return texts.Where(m => Quotes(numbers, m.Title, m.Teaser, m.DraftHtml, m.ContentTitle, m.ContentTeaser, m.ContentHtml))
+            .Select(m => m.Id)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Of these releases, trash included, the ones with some notice number in any of their texts.</summary>
+    internal static IQueryable<Pressemitteilung> QuotingANotice(AppDbContext db, List<string> ids)
+    {
+        const string marker = PublicWantedService.CaseNumberPrefix + "-";
+        return db.Pressemitteilungen.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => ids.Contains(m.Id))
+            .Where(m => m.Title.Contains(marker) || m.Teaser.Contains(marker)
+                || (m.DraftHtml != null && m.DraftHtml.Contains(marker))
+                || (m.ContentTitle != null && m.ContentTitle.Contains(marker))
+                || (m.ContentTeaser != null && m.ContentTeaser.Contains(marker))
+                || (m.ContentHtml != null && m.ContentHtml.Contains(marker)));
+    }
+
     /// <summary>Notices about a file this reader may not see; the lifted filter covers the whole statement.</summary>
     internal static IQueryable<OeffentlicheFahndung> Closed(AppDbContext db, ClearanceScope reader)
     {
