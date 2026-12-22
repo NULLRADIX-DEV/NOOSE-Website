@@ -82,15 +82,16 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
         if (wvs.Count > 0)
         {
             var refs = wvs.Select(w => (w.EntityType, w.EntityId)).Distinct().ToList();
-            var map = await RecordsReference.ResolveAsync(db, refs, ct, scope.MayAllTaskforces, meId, scope.AsDocumentScope());
+            var map = await RecordsReference.ResolveAsync(db, refs, ct, scope.MayAllTaskforces, meId, scope);
+            var hidden = await RecordVisibility.HiddenRefsAsync(db, refs.Where(r => !map.ContainsKey(r)).ToList(), scope, ct);
             foreach (var w in wvs)
             {
                 map.TryGetValue((w.EntityType, w.EntityId), out var parents);
                 // always show; never name a hidden parent
                 var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
                 var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
-                // the note was written about the record
-                var title = !mayName || string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
+                // the note was written about the hidden record
+                var title = hidden.Contains((w.EntityType, w.EntityId)) || string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
                 entries.Add(new CalendarEntry($"wv:{w.Id}", title, Local(w.DueAt), null,
                     false, CalendarSource.Followup, mayName ? parents.Href : null,
                     // same gate as the title and the link: a classified parent is not named, not linked, not referenced

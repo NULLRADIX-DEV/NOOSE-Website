@@ -2314,25 +2314,50 @@ public sealed class MySqlTranslationTests : IDisposable
         }
     }
 
+    /// <summary>A hidden list with rows of the given types, as the database would return them.</summary>
+    private static HiddenRecords Hidden(params string[] types)
+        => HiddenRecords.Of(types.SelectMany(type => new[] { "hidden-1", "hidden-2" }
+            .Select(id => new HiddenRecords.Reference { Type = type, Id = $"{type}-{id}" })));
+
     [Fact]
-    public void TheLogGate_TranslatesWithItsChildAndRecordSubqueries()
+    public void TheHiddenList_TranslatesAsOneUnion()
     {
         var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.DeputySectionChief)
             .WithDepartment(Department.Giu).Build());
 
+        var sql = LogVisibility.HiddenQuery(_db, scope).ToQueryString();
+
+        Assert.Equal(12, Occurrences(sql, "UNION ALL"));
+        Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        Assert.InRange(Occurrences(sql, "SELECT"), 13, 90);
+    }
+
+    [Fact]
+    public void TheLogGate_StaysSmallAndWritesTheHiddenIdsOut()
+    {
+        var everything = Hidden(nameof(Person), "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "LibraryFile",
+            "Document", "Warrant", "Informant", "EvidenceEntry", "AgentAbduction");
+
         foreach (var sql in new[]
         {
-            _db.AuditLogs.OnlyReadable(_db, scope).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
-            _db.AccessLogs.OnlyReadable(_db, scope).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AuditLogs.OnlyReadable(_db, everything).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AccessLogs.OnlyReadable(_db, everything).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AuditLogs.OnlyReadableHistory(_db, everything).ToQueryString(),
         })
         {
-            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
-            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
-            // well below the statement limit
-            Assert.InRange(sql.Length, 1, 1_000_000);
+            Assert.Contains("'Person-hidden-1'", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
+            // the clearance rule ran before
+            Assert.DoesNotContain("`Freigabe`", sql, StringComparison.Ordinal);
+            Assert.InRange(Occurrences(sql, "SELECT"), 1, 125);
         }
         // an export is logged as type:id
-        Assert.Contains("SUBSTRING", _db.AccessLogs.OnlyReadable(_db, scope).ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("SUBSTRING", _db.AccessLogs.OnlyReadable(_db, everything).ToQueryString(), StringComparison.Ordinal);
+
+        // fewer hidden types, shorter statement
+        Assert.InRange(Occurrences(_db.AuditLogs.OnlyReadable(_db, Hidden()).ToQueryString(), "SELECT"), 1, 80);
+        Assert.Equal(1, Occurrences(_db.AuditLogs.OnlyReadable(_db, HiddenRecords.None).ToQueryString(), "SELECT"));
     }
 
     [Fact]

@@ -210,7 +210,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var isLeadership = actor.MayClassifiedRead();
         var refs = rows.Select(r => (r.EntityType, r.EntityId)).Distinct().ToList();
         var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken,
-            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId, viewer: DocumentViewerScope.From(actor));
+            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId, viewer: ViewerScope.From(actor));
 
         var result = new List<FollowupDashboardItem>();
         foreach (var r in rows)

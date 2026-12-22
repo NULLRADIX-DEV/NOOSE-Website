@@ -29,7 +29,8 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AuditLogs.OnlyReadable(db, query.Scope)
+        var hidden = await LogVisibility.HiddenAsync(db, query.Scope, cancellationToken);
+        var rows = await db.AuditLogs.OnlyReadable(db, hidden)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s))
                 || l.EntityType.Contains(s)
                 || (l.ChangesJson != null && l.ChangesJson.Contains(s)))
@@ -66,7 +67,8 @@ public sealed class AccessLogSearchProvider(IDbContextFactory<AppDbContext> dbFa
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AccessLogs.OnlyReadable(db, query.Scope)
+        var hidden = await LogVisibility.HiddenAsync(db, query.Scope, cancellationToken);
+        var rows = await db.AccessLogs.OnlyReadable(db, hidden)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s)) || l.EntityType.Contains(s))
             .OrderByDescending(l => l.Timestamp)
             .Take(query.PerCategory)

@@ -38,7 +38,7 @@ public static class RecordsReference
     /// and so do the sources and pictures hanging on them.</param>
     public static async Task<Dictionary<(string Type, string Id), Resolution>> ResolveAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs, CancellationToken ct = default,
-        bool mayAllTaskforces = true, string? meId = null, DocumentViewerScope? viewer = null)
+        bool mayAllTaskforces = true, string? meId = null, ViewerScope? viewer = null)
     {
         var map = new Dictionary<(string, string), Resolution>();
         if (refs.Count == 0)
@@ -56,13 +56,10 @@ public static class RecordsReference
                 .ToListAsync(ct);
             var parentsRefs = sources.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
             await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, viewer, ct);
-            // apart from the map: nobody asked for the targets
-            var targets = new Dictionary<(string, string), Resolution>();
-            if (viewer is not null)
-            {
-                await ResolveRecordsAsync(db, sources.Where(q => q.TargetType != null && q.TargetId != null)
-                    .Select(q => (q.TargetType!, q.TargetId!)).Distinct().ToList(), targets, mayAllTaskforces, meId, viewer, ct);
-            }
+            // the title mostly repeats the target's name
+            HashSet<(string Type, string Id)> hiddenTargets = viewer is { } reader
+                ? await SourceVisibility.HiddenTargetsAsync(db, sources.Select(q => (q.TargetType, q.TargetId)), reader, ct)
+                : [];
             foreach (var q in sources)
             {
                 // hidden parent hides it
@@ -76,11 +73,9 @@ public static class RecordsReference
                     SourceType.Link => string.IsNullOrWhiteSpace(q.Url) ? null : q.Url,
                     _ => parents.Href is { } h ? $"{h}?tab=quellen" : null,
                 };
-                // the title mostly repeats the target's name
-                var targetHidden = viewer is not null && q.TargetType is { } type && q.TargetId is { } id
-                    && RecordVisibility.CarriesLevel(type) && !targets.ContainsKey((type, id));
                 map[(nameof(Source), q.Id)] = new Resolution(
-                    targetHidden ? SourceVisibility.HiddenTarget : string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,
+                    hiddenTargets.Points(q.TargetType, q.TargetId) ? SourceVisibility.HiddenTarget
+                        : string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,
                     parents.Classified, href, parents.Level);
             }
         }
@@ -111,7 +106,7 @@ public static class RecordsReference
 
     private static async Task ResolveRecordsAsync(
         AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs,
-        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, DocumentViewerScope? viewer,
+        Dictionary<(string, string), Resolution> map, bool mayAllTaskforces, string? meId, ViewerScope? viewer,
         CancellationToken ct)
     {
         IQueryable<T> Gate<T>(IQueryable<T> query) where T : class, IClassifiableRecord

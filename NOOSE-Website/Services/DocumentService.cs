@@ -173,7 +173,7 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
 
         var refs = sources.Select(q => (q.EntityType, q.EntityId)).ToList();
         var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTaskforces: scope.MayAllTaskforces,
-            meId: scope.MeId, viewer: scope.AsDocumentScope());
+            meId: scope.MeId, viewer: scope);
 
         var result = new List<DocumentAttachment>();
         foreach (var q in sources)

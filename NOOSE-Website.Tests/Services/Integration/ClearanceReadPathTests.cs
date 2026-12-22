@@ -16,6 +16,7 @@ using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure;
@@ -319,7 +320,57 @@ public sealed class ClearanceReadPathTests
         Assert.Contains("Falke anrufen", shown);
     }
 
+    [Fact]
+    public async Task A_followup_keeps_its_note_while_the_record_is_only_unnamed()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            // a ticket is named to nobody here, a trashed record to nobody at all
+            db.Tickets.Add(new Ticket { Id = "t1", CaseNumber = "FIB-T-1", Subject = "Streifenkontrolle" });
+            db.People.Add(Seed.Person("bin-sap", "Weg", p => { p.IsDeleted = true; p.SecrecyLevel = DocumentClassification.Sap; }));
+            db.SapGrants.Add(new SapGrant { EntityType = nameof(Person), EntityId = "bin-sap", AgentId = OnList });
+            foreach (var viewer in new[] { "sa-giu", OnList })
+            {
+                db.Followups.Add(new Followup { Id = $"t-{viewer}", EntityType = nameof(Ticket), EntityId = "t1", ResponsibleAgentId = viewer, DueAt = Now, Note = "Rückruf Bürger" });
+                db.Followups.Add(new Followup { Id = $"p-{viewer}", EntityType = nameof(Person), EntityId = "bin-sap", ResponsibleAgentId = viewer, DueAt = Now, Note = "Falke anrufen" });
+            }
+        });
+        async Task<string[]> For(string viewer) => Sorted(
+            (await new CalendarService(ctx.Factory).GetEntriesAsync(Now.AddDays(-1), Now.AddDays(1), Viewer(viewer), CalendarMode.My))
+            .Where(e => e.Source == CalendarSource.Followup).Select(e => e.Title));
+
+        Assert.Equal(["Wiedervorlage fällig · Falke anrufen", "Wiedervorlage fällig · Rückruf Bürger"], await For(OnList));
+        Assert.Equal(["Wiedervorlage fällig", "Wiedervorlage fällig · Rückruf Bürger"], await For("sa-giu"));
+    }
+
     // ---- sources ----
+
+    [Fact]
+    public async Task A_source_keeps_its_title_when_the_target_is_only_in_the_trash()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            foreach (var (id, level) in new[] { ("open", DocumentClassification.None), ("sap", DocumentClassification.Sap) })
+            {
+                db.People.Add(Seed.Person($"bin-{id}", id, p => { p.IsDeleted = true; p.SecrecyLevel = level; }));
+                db.Sources.Add(new Source { Id = $"s-{id}", EntityType = nameof(Case), EntityId = "c0", Type = SourceType.Internal, TargetType = nameof(Person), TargetId = $"bin-{id}", Title = $"Titel {id}" });
+            }
+            db.SapGrants.Add(new SapGrant { EntityType = nameof(Person), EntityId = "bin-sap", AgentId = OnList });
+        });
+        var sources = new SourceService(ctx.Factory, Substitute.For<ISourcesStorageService>(), Substitute.For<INotificationService>());
+
+        foreach (var (viewer, expected) in new[] { ("dsc", "nicht sichtbare Akte"), (OnList, "Titel sap") })
+        {
+            var scope = ViewerScope.From(Viewer(viewer));
+            await using var db = ctx.NewContext();
+            var map = await RecordsReference.ResolveAsync(db, [(nameof(Source), "s-open"), (nameof(Source), "s-sap")], viewer: scope);
+            var listed = (await sources.GetForRecordAsync(nameof(Case), "c0", scope)).ToDictionary(s => s.Id, s => s.Title);
+
+            // both readers agree
+            Assert.Equal(("Titel open", expected), (map[(nameof(Source), "s-open")].Display, map[(nameof(Source), "s-sap")].Display));
+            Assert.Equal(("Titel open", expected), (listed["s-open"], listed["s-sap"]));
+        }
+    }
 
     [Theory]
     [InlineData(SourceType.Internal, nameof(Person), "p5", "Nadel Person L5")]
@@ -356,7 +407,7 @@ public sealed class ClearanceReadPathTests
 
             await using (var db = ctx.NewContext())
             {
-                var map = await RecordsReference.ResolveAsync(db, [(nameof(Source), "s1")], viewer: DocumentViewerScope.From(user));
+                var map = await RecordsReference.ResolveAsync(db, [(nameof(Source), "s1")], viewer: ViewerScope.From(user));
                 Assert.Equal(sees ? title : "nicht sichtbare Akte", map[(nameof(Source), "s1")].Display);
             }
 
@@ -630,6 +681,36 @@ public sealed class ClearanceReadPathTests
         Assert.Equal(Sorted(types.Select(t => $"{t}-open")), Sorted(views));
         // the Board reads them all
         Assert.Equal((types.Length * 2) + 6, (await log.QueryChangesAsync(new AuditLogFilter(), Viewer("ad"))).TotalCount);
+    }
+
+    [Fact]
+    public async Task What_is_gone_for_good_stays_out_of_the_log_and_the_hidden_list_costs_one_query()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            // a cancelled food issue removes its entry; the comment and the rows stay behind
+            Log(db, nameof(EvidenceEntry), "cancelled");
+            db.Comments.Add(new Comment { Id = "on-cancelled", EntityType = nameof(EvidenceEntry), EntityId = "cancelled", Text = "x" });
+            Log(db, nameof(Comment), "on-cancelled");
+            Read(db, "Export", $"{nameof(EvidenceEntry)}:cancelled");
+            Log(db, nameof(Person), "never-stored");
+            Log(db, nameof(Person), "p0");
+            Read(db, nameof(Person), "p0");
+        });
+        var counter = new QueryCounter();
+        var log = new AuditLogQueryService(counter.FactoryFor(ctx));
+
+        counter.Reset();
+        var changes = await log.QueryChangesAsync(new AuditLogFilter(), Viewer("dsc"));
+        // hidden ids, count, page
+        Assert.Equal(3, counter.Commands);
+        Assert.Equal("p0", Assert.Single(changes.Rows).EntityId);
+        Assert.Equal("p0", Assert.Single((await log.QueryAccessAsync(new AuditLogFilter(), Viewer("dsc"))).Rows).EntityId);
+
+        counter.Reset();
+        Assert.Equal(4, (await log.QueryChangesAsync(new AuditLogFilter(), Viewer("ad"))).TotalCount);
+        // nothing to load
+        Assert.Equal(2, counter.Commands);
     }
 
     [Fact]

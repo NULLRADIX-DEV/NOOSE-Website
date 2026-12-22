@@ -458,12 +458,10 @@ public class ClearanceVisibilityMatrixTests
             await db.SaveChangesAsync();
         }
         var principals = await PrincipalsAsync(ctx);
-        var ciuLead = ClearanceScope.From(principals["ciu-dsc"]);
-        var giuAgent = ClearanceScope.From(principals["sa-giu"]);
 
         await using var read = ctx.NewContext();
-        var forCiu = await RecordsReference.ResolveAsync(read, [(nameof(TextImage), "img1")], viewer: new DocumentViewerScope(ciuLead, true, false, "ciu-dsc"));
-        var forGiu = await RecordsReference.ResolveAsync(read, [(nameof(TextImage), "img1")], viewer: new DocumentViewerScope(giuAgent, false, false, "sa-giu"));
+        var forCiu = await RecordsReference.ResolveAsync(read, [(nameof(TextImage), "img1")], viewer: ViewerScope.From(principals["ciu-dsc"]));
+        var forGiu = await RecordsReference.ResolveAsync(read, [(nameof(TextImage), "img1")], viewer: ViewerScope.From(principals["sa-giu"]));
 
         Assert.False(forCiu.ContainsKey((nameof(TextImage), "img1")));
         Assert.False(forCiu.ContainsKey((nameof(Faction), "giu-faction")));

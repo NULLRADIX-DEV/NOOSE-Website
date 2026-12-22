@@ -114,7 +114,7 @@ public class TextImageService(
         }
 
         var map = await RecordsReference.ResolveAsync(db, [(entityType, entityId)], cancellationToken,
-            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), viewer: DocumentViewerScope.From(user));
+            mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), viewer: ViewerScope.From(user));
         // a level passed the clearance
         return map.TryGetValue((entityType, entityId), out var owner)
             && (!owner.IsCovert || user.MayClassifiedRead());

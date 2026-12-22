@@ -681,7 +681,8 @@ public class PartyService(
         var types = new[] { nameof(Party), nameof(PartyMember), nameof(PartyAgent), nameof(Link), nameof(SapGrant) };
 
         // a member, an entry or a link may name a record above the reader
-        return await db.AuditLogs.OnlyReadableHistory(db, scope)
+        var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
+        return await db.AuditLogs.OnlyReadableHistory(db, hidden)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);

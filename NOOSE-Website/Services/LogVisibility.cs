@@ -30,6 +30,8 @@ namespace NOOSE_Website.Services;
 /// a change are the record's content. A row of a child follows its record; the child's own table says which.</para>
 /// <para>A child that carries record content and is gone from its table resolves to nothing and stays hidden. A plain
 /// agent assignment carries none, so its rows stay once it is gone. Types that follow no record are left alone.</para>
+/// <para>What is hidden is loaded first and written into the statement: asking the rule per child type made it grow
+/// to hundreds of subqueries.</para>
 /// </remarks>
 public static class LogVisibility
 {
@@ -45,29 +47,57 @@ public static class LogVisibility
     public static IQueryable<AuditLog> WithoutSapLists(this IQueryable<AuditLog> rows, ClearanceScope scope)
         => scope.SeesAll ? rows : rows.Where(a => a.EntityType != nameof(SapGrant));
 
+    /// <summary>What this viewer may not read, trash included, in one round trip; none for who sees every level.</summary>
+    public static async Task<HiddenRecords> HiddenAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken = default)
+        => scope.Clearance.SeesAll ? HiddenRecords.None : HiddenRecords.Of(await HiddenQuery(db, scope).ToListAsync(cancellationToken));
+
+    /// <summary>The query behind <see cref="HiddenAsync"/>: one UNION ALL branch per type.</summary>
+    public static IQueryable<HiddenRecords.Reference> HiddenQuery(AppDbContext db, ViewerScope scope)
+    {
+        var parents = Parents(db, scope);
+        IQueryable<HiddenRecords.Reference>? all = null;
+        foreach (var (type, ids) in Tables(db))
+        {
+            var readable = parents[type];
+            var hidden = ids.Where(id => !readable.Contains(id)).Select(id => new HiddenRecords.Reference { Type = type, Id = id });
+            all = all is null ? hidden : all.Concat(hidden);
+        }
+        return all!;
+    }
+
     /// <summary>Change-log rows of records the viewer may open; SAP list rows only for who sees every level.</summary>
-    public static IQueryable<AuditLog> OnlyReadable(this IQueryable<AuditLog> rows, AppDbContext db, ViewerScope scope)
-        => scope.Clearance.SeesAll ? rows : Filter(rows.WithoutSapLists(scope.Clearance), db, scope);
+    public static IQueryable<AuditLog> OnlyReadable(this IQueryable<AuditLog> rows, AppDbContext db, HiddenRecords hidden)
+        => hidden.SeesAll ? rows : Filter(rows.Where(a => a.EntityType != nameof(SapGrant)), db, hidden);
 
     /// <summary>The same for the history of one record the viewer already sees; its own SAP list rows stay.</summary>
-    public static IQueryable<AuditLog> OnlyReadableHistory(this IQueryable<AuditLog> rows, AppDbContext db, ViewerScope scope)
-        => scope.Clearance.SeesAll ? rows : Filter(rows, db, scope);
+    public static IQueryable<AuditLog> OnlyReadableHistory(this IQueryable<AuditLog> rows, AppDbContext db, HiddenRecords hidden)
+        => hidden.SeesAll ? rows : Filter(rows, db, hidden);
 
     /// <summary>Access-log rows of records the viewer may open, exports and shares of a record included.</summary>
-    public static IQueryable<AccessLog> OnlyReadable(this IQueryable<AccessLog> rows, AppDbContext db, ViewerScope scope)
+    public static IQueryable<AccessLog> OnlyReadable(this IQueryable<AccessLog> rows, AppDbContext db, HiddenRecords hidden)
     {
-        if (scope.Clearance.SeesAll)
+        if (hidden.SeesAll)
         {
             return rows;
         }
-        foreach (var (type, readable) in Parents(db, scope))
+        // logged as type:id
+        foreach (var type in Tables(db).Keys)
         {
-            // logged as type:id
+            var gone = hidden.Ids(type);
+            if (gone.Count > 0)
+            {
+                var prefix = type + ":";
+                var start = prefix.Length;
+                rows = rows.Where(a => !a.EntityId.StartsWith(prefix) || !gone.Contains(a.EntityId.Substring(start)));
+            }
+        }
+        foreach (var (type, left) in Entries(db, hidden))
+        {
             var prefix = type + ":";
             var start = prefix.Length;
-            rows = rows.Where(a => !a.EntityId.StartsWith(prefix) || readable.Contains(a.EntityId.Substring(start)));
+            rows = rows.Where(a => !a.EntityId.StartsWith(prefix) || left.Contains(a.EntityId.Substring(start)));
         }
-        return Filter(rows, db, scope);
+        return Filter(rows, db, hidden);
     }
 
     /// <summary>Ids of one type the viewer may read, trashed ones included; null for a type that follows no record.</summary>
@@ -130,70 +160,111 @@ public static class LogVisibility
         };
     }
 
-    private static IQueryable<T> Filter<T>(IQueryable<T> rows, AppDbContext db, ViewerScope scope)
+    /// <summary>Every stored id of the types a hidden list is loaded for, trash included.</summary>
+    private static Dictionary<string, IQueryable<string>> Tables(AppDbContext db) => new(StringComparer.Ordinal)
+    {
+        [nameof(Person)] = db.People.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Faction)] = db.Factions.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(PersonGroup)] = db.PersonGroups.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Party)] = db.Parties.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(DrugRoute)] = db.DrugRoutes.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Operation)] = db.Operations.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Case)] = db.Cases.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(LibraryFile)] = db.LibraryFiles.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Document)] = db.Documents.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Warrant)] = db.Warrants.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(Informant)] = db.Informants.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(EvidenceEntry)] = db.EvidenceEntries.IgnoreQueryFilters().Select(x => x.Id),
+        [nameof(AgentAbduction)] = db.AgentAbductions.IgnoreQueryFilters().Select(x => x.Id),
+    };
+
+    /// <summary>The entries a reference is looked up for in their table: many per person, or deletable for good.</summary>
+    /// <remarks>Everything else is only ever soft-deleted, so an id that is not hidden is a readable one.</remarks>
+    private static Dictionary<string, IQueryable<string>> Entries(AppDbContext db, HiddenRecords hidden)
+    {
+        var evidence = hidden.Ids(nameof(EvidenceEntry));
+        var left = new Dictionary<string, IQueryable<string>>(StringComparer.Ordinal)
+        {
+            // a cancelled food issue removes its entry
+            [nameof(EvidenceEntry)] = db.EvidenceEntries.IgnoreQueryFilters().Where(x => !evidence.Contains(x.Id)).Select(x => x.Id),
+        };
+        var people = hidden.Ids(nameof(Person));
+        if (people.Count > 0)
+        {
+            left[nameof(PersonDoc)] = db.PersonDocs.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id);
+            left[nameof(Observation)] = db.Observations.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id);
+        }
+        return left;
+    }
+
+    private static IQueryable<T> Filter<T>(IQueryable<T> rows, AppDbContext db, HiddenRecords hidden)
         where T : class, IRecordLogRow
     {
-        var parents = Parents(db, scope);
-        foreach (var (type, readable) in parents)
-        {
-            rows = rows.Follow(type, readable);
-        }
+        var people = hidden.Ids(nameof(Person));
+        var factions = hidden.Ids(nameof(Faction));
+        var groups = hidden.Ids(nameof(PersonGroup));
+        var parties = hidden.Ids(nameof(Party));
+        var routes = hidden.Ids(nameof(DrugRoute));
+        var operations = hidden.Ids(nameof(Operation));
+        var cases = hidden.Ids(nameof(Case));
+        var documents = hidden.Ids(nameof(Document));
+        var informants = hidden.Ids(nameof(Informant));
+        var abductions = hidden.Ids(nameof(AgentAbduction));
 
-        var people = parents[nameof(Person)];
-        var factions = parents[nameof(Faction)];
-        var groups = parents[nameof(PersonGroup)];
-        var parties = parents[nameof(Party)];
-        var routes = parents[nameof(DrugRoute)];
-        var operations = parents[nameof(Operation)];
-        var cases = parents[nameof(Case)];
-        var documents = parents[nameof(Document)];
+        // ---- the records and entries themselves; one that is gone for good stays hidden ----
+        foreach (var (type, ids) in Tables(db))
+        {
+            var gone = hidden.Ids(type);
+            rows = rows.Follow(type, gone.Count == 0 ? ids : ids.Where(id => !gone.Contains(id)));
+        }
+        rows = rows
+            .Follow(nameof(PersonDoc), db.PersonDocs.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id))
+            .Follow(nameof(Observation), db.Observations.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id));
 
         // ---- fixed parent; a membership names two records ----
         rows = rows
-            .Follow(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(x => people.Contains(x.PersonId)).Select(x => x.Id))
+            .Follow(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(PersonRelation), db.PersonRelations.IgnoreQueryFilters()
-                .Where(x => people.Contains(x.PersonAId) && people.Contains(x.PersonBId)).Select(x => x.Id))
+                .Where(x => !people.Contains(x.PersonAId) && !people.Contains(x.PersonBId)).Select(x => x.Id))
             .Follow(nameof(FactionMember), db.FactionMembers.IgnoreQueryFilters()
-                .Where(x => factions.Contains(x.FactionId) && people.Contains(x.PersonId)).Select(x => x.Id))
-            .Follow(nameof(FactionPhoto), db.FactionPhotos.IgnoreQueryFilters().Where(x => factions.Contains(x.FactionId)).Select(x => x.Id))
+                .Where(x => !factions.Contains(x.FactionId) && !people.Contains(x.PersonId)).Select(x => x.Id))
+            .Follow(nameof(FactionPhoto), db.FactionPhotos.IgnoreQueryFilters().Where(x => !factions.Contains(x.FactionId)).Select(x => x.Id))
             .Follow(nameof(OeffentlichesFraktionsprofil), db.OeffentlicheFraktionsprofile.IgnoreQueryFilters()
-                .Where(x => factions.Contains(x.FactionId)).Select(x => x.Id))
+                .Where(x => !factions.Contains(x.FactionId)).Select(x => x.Id))
             .Follow(nameof(PersonGroupMember), db.PersonGroupMembers.IgnoreQueryFilters()
-                .Where(x => groups.Contains(x.PersonGroupId) && people.Contains(x.PersonId)).Select(x => x.Id))
+                .Where(x => !groups.Contains(x.PersonGroupId) && !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(PersonGroupPhoto), db.PersonGroupPhotos.IgnoreQueryFilters()
-                .Where(x => groups.Contains(x.PersonGroupId)).Select(x => x.Id))
+                .Where(x => !groups.Contains(x.PersonGroupId)).Select(x => x.Id))
             .Follow(nameof(PartyMember), db.PartyMembers.IgnoreQueryFilters()
-                .Where(x => parties.Contains(x.PartyId) && people.Contains(x.PersonId)).Select(x => x.Id))
-            .Follow(nameof(PartyPhoto), db.PartyPhotos.IgnoreQueryFilters().Where(x => parties.Contains(x.PartyId)).Select(x => x.Id))
+                .Where(x => !parties.Contains(x.PartyId) && !people.Contains(x.PersonId)).Select(x => x.Id))
+            .Follow(nameof(PartyPhoto), db.PartyPhotos.IgnoreQueryFilters().Where(x => !parties.Contains(x.PartyId)).Select(x => x.Id))
             .Follow(nameof(DrugRouteStation), db.DrugRouteStations.IgnoreQueryFilters()
-                .Where(x => routes.Contains(x.DrugRouteId)).Select(x => x.Id))
+                .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(DrugRoutePerson), db.DrugRoutePeople.IgnoreQueryFilters()
-                .Where(x => routes.Contains(x.DrugRouteId) && people.Contains(x.PersonId)).Select(x => x.Id))
+                .Where(x => !routes.Contains(x.DrugRouteId) && !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters()
-                .Where(x => routes.Contains(x.DrugRouteId)).Select(x => x.Id))
+                .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(OperationLogEntry), db.OperationLogEntries.IgnoreQueryFilters()
-                .Where(x => operations.Contains(x.OperationId)).Select(x => x.Id))
+                .Where(x => !operations.Contains(x.OperationId)).Select(x => x.Id))
             // its text became the operation's title
             .Follow(nameof(EmergencyAlarm), db.EmergencyAlarms
-                .Where(x => x.OperationId == null || operations.Contains(x.OperationId)).Select(x => x.Id));
+                .Where(x => x.OperationId == null || !operations.Contains(x.OperationId)).Select(x => x.Id));
 
         // ---- entries of an entry ----
-        var informants = parents[nameof(Informant)];
-        var abductions = parents[nameof(AgentAbduction)];
         var suspects = db.InvestigationPeople.IgnoreQueryFilters()
-            .Where(x => x.PersonId == null || people.Contains(x.PersonId)).Select(x => x.Id);
+            .Where(x => x.PersonId == null || !people.Contains(x.PersonId)).Select(x => x.Id);
         rows = rows
             .Follow(nameof(InformantMeeting), db.InformantMeetings.IgnoreQueryFilters()
-                .Where(x => informants.Contains(x.InformantId)).Select(x => x.Id))
+                .Where(x => !informants.Contains(x.InformantId)).Select(x => x.Id))
             .Follow(nameof(AbductionCompromise), db.AbductionCompromises
-                .Where(x => abductions.Contains(x.AbductionId)).Select(x => x.Id))
+                .Where(x => !abductions.Contains(x.AbductionId)).Select(x => x.Id))
             .Follow(nameof(InvestigationPerson), suspects)
             .Follow(nameof(InvestigationInterrogation), db.InvestigationInterrogations.IgnoreQueryFilters()
                 .Where(x => x.InvestigationPersonId == null || suspects.Contains(x.InvestigationPersonId)).Select(x => x.Id));
 
         // ---- public notices and what hangs on them ----
         var notices = db.OeffentlicheFahndungen.IgnoreQueryFilters()
-            .Where(x => (x.PersonId == null || people.Contains(x.PersonId)) && (x.FactionId == null || factions.Contains(x.FactionId)))
+            .Where(x => (x.PersonId == null || !people.Contains(x.PersonId)) && (x.FactionId == null || !factions.Contains(x.FactionId)))
             .Select(x => x.Id);
         rows = rows
             .Follow(nameof(OeffentlicheFahndung), notices)
@@ -202,25 +273,37 @@ public static class LogVisibility
                 .Where(x => x.WantedId == null || notices.Contains(x.WantedId)).Select(x => x.Id));
 
         // ---- carry no content: hidden only while the hidden record is known ----
+        var hiddenNotices = db.OeffentlicheFahndungen.IgnoreQueryFilters()
+            .Where(x => people.Contains(x.PersonId!) || factions.Contains(x.FactionId!)).Select(x => x.Id);
+        var anyNotice = people.Count > 0 || factions.Count > 0;
         rows = rows
-            .Except(nameof(FactionAgent), db.FactionAgents.Where(x => !factions.Contains(x.FactionId)).Select(x => x.Id))
-            .Except(nameof(PersonGroupAgent), db.PersonGroupAgents.Where(x => !groups.Contains(x.PersonGroupId)).Select(x => x.Id))
-            .Except(nameof(PartyAgent), db.PartyAgents.Where(x => !parties.Contains(x.PartyId)).Select(x => x.Id))
-            .Except(nameof(OperationAgent), db.OperationAgents.Where(x => !operations.Contains(x.OperationId)).Select(x => x.Id))
-            .Except(nameof(CaseAgent), db.CaseAgents.Where(x => !cases.Contains(x.CaseId)).Select(x => x.Id))
-            .Except(nameof(DocumentAccessExclusion), db.DocumentAccessExclusions.IgnoreQueryFilters()
-                .Where(x => !documents.Contains(x.DocumentId)).Select(x => x.Id))
-            .Except(nameof(TrainingModuleDocument), db.TrainingModuleDocuments.IgnoreQueryFilters()
-                .Where(x => !documents.Contains(x.DocumentId)).Select(x => x.Id))
-            .Except(nameof(FahndungKopfgeldAnteil), db.FahndungKopfgeldAnteile.Where(x => !notices.Contains(x.WantedId)).Select(x => x.Id))
-            .Except(nameof(HinweisBelohnung), db.HinweisBelohnungen.Where(x => !notices.Contains(x.Share!.WantedId)).Select(x => x.Id));
+            .Except(factions.Count > 0, nameof(FactionAgent), db.FactionAgents.Where(x => factions.Contains(x.FactionId)).Select(x => x.Id))
+            .Except(groups.Count > 0, nameof(PersonGroupAgent), db.PersonGroupAgents.Where(x => groups.Contains(x.PersonGroupId)).Select(x => x.Id))
+            .Except(parties.Count > 0, nameof(PartyAgent), db.PartyAgents.Where(x => parties.Contains(x.PartyId)).Select(x => x.Id))
+            .Except(operations.Count > 0, nameof(OperationAgent), db.OperationAgents.Where(x => operations.Contains(x.OperationId)).Select(x => x.Id))
+            .Except(cases.Count > 0, nameof(CaseAgent), db.CaseAgents.Where(x => cases.Contains(x.CaseId)).Select(x => x.Id))
+            .Except(documents.Count > 0, nameof(DocumentAccessExclusion), db.DocumentAccessExclusions.IgnoreQueryFilters()
+                .Where(x => documents.Contains(x.DocumentId)).Select(x => x.Id))
+            .Except(documents.Count > 0, nameof(TrainingModuleDocument), db.TrainingModuleDocuments.IgnoreQueryFilters()
+                .Where(x => documents.Contains(x.DocumentId)).Select(x => x.Id))
+            .Except(anyNotice, nameof(FahndungKopfgeldAnteil), db.FahndungKopfgeldAnteile
+                .Where(x => hiddenNotices.Contains(x.WantedId)).Select(x => x.Id))
+            .Except(anyNotice, nameof(HinweisBelohnung), db.HinweisBelohnungen
+                .Where(x => hiddenNotices.Contains(x.Share!.WantedId)).Select(x => x.Id));
 
         // ---- polymorphic; a link and a source may name two records ----
+        var entries = Entries(db, hidden);
+        var listed = Tables(db).Keys.Where(type => !entries.ContainsKey(type) && hidden.Ids(type).Count > 0).ToList();
         IQueryable<string> Open(IQueryable<ChildRef> refs)
         {
-            foreach (var (type, readable) in parents)
+            foreach (var type in listed)
             {
-                refs = refs.Where(r => r.RecordType != type || readable.Contains(r.RecordId!));
+                var gone = hidden.Ids(type);
+                refs = refs.Where(r => r.RecordType != type || !gone.Contains(r.RecordId!));
+            }
+            foreach (var (type, left) in entries)
+            {
+                refs = refs.Where(r => r.RecordType != type || left.Contains(r.RecordId!));
             }
             return refs.Select(r => r.Id);
         }
@@ -263,7 +346,7 @@ public static class LogVisibility
         => rows.Where(a => a.EntityType != type || readable.Contains(a.EntityId));
 
     /// <summary>Rows of one type except the ids known to be hidden.</summary>
-    private static IQueryable<T> Except<T>(this IQueryable<T> rows, string type, IQueryable<string> hidden)
+    private static IQueryable<T> Except<T>(this IQueryable<T> rows, bool any, string type, IQueryable<string> hidden)
         where T : class, IRecordLogRow
-        => rows.Where(a => a.EntityType != type || !hidden.Contains(a.EntityId));
+        => !any ? rows : rows.Where(a => a.EntityType != type || !hidden.Contains(a.EntityId));
 }

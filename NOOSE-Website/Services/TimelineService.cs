@@ -249,7 +249,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 => sourceType == entityType && sourceId == entityId ? (targetType, targetId) : (sourceType, sourceId);
 
             var refs = link.Select(v => Counterpart(v.SourceType, v.SourceId, v.TargetType, v.TargetId)).Distinct().ToList();
-            var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope.AsDocumentScope());
+            var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope);
             var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, cancellationToken);
             // groups and invites decide; a hidden one is left out like on the link list, label and all
             var presentationIds = refs.Where(r => r.Item1 == nameof(Presentation)).Select(r => r.Item2).ToList();
@@ -329,7 +329,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 var refs = bez.Select(b => (nameof(Person), b.PersonAId == entityId ? b.PersonBId : b.PersonAId))
                     .Distinct().ToList();
-                var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope.AsDocumentScope());
+                var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope);
                 var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, cancellationToken);
                 foreach (var b in bez)
                 {
@@ -572,7 +572,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         if (people.Count > 0)
         {
             var refs = people.Select(m => (nameof(Person), m.PersonId)).Distinct().ToList();
-            var map = await RecordsReference.ResolveAsync(db, refs, ct, viewer: scope.AsDocumentScope());
+            var map = await RecordsReference.ResolveAsync(db, refs, ct, viewer: scope);
             var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, ct);
             foreach (var m in people)
             {
