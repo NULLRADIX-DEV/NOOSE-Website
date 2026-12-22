@@ -82,7 +82,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
     private static NotificationService NewService(IDbContextFactory<AppDbContext> factory, NotificationBroadcaster broadcaster,
         IDiscordWebhookService discord)
         => new(factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(),
-            Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static string Id(int n) => $"{n:x8}-0000-0000-0000-000000000000";
 

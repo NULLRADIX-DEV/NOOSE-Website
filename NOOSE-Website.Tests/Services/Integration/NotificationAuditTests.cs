@@ -50,7 +50,7 @@ public sealed class NotificationAuditTests
     private static NotificationService NewService(Factory factory)
         => new(factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(),
             Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(),
-            DbFanOutGate.Unbounded);
+            DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static ClaimsPrincipal Principal(string id = Me) => ClaimsPrincipalBuilder.Agent(id).Build();
 

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Notifications;
@@ -52,9 +54,9 @@ public sealed class RecipientClearanceTests : IDisposable
 
     public void Dispose() => _ctx.Dispose();
 
-    private static NotificationService Bell(IDbContextFactory<AppDbContext> factory)
+    private static NotificationService Bell(IDbContextFactory<AppDbContext> factory, IMemoryCache? cache = null)
         => new(factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(), Substitute.For<IDiscordDmService>(),
-            Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, cache ?? TestCache.Empty());
 
     private void AddPerson(string id, DocumentClassification level, string name = "Max Muster")
     {
@@ -309,5 +311,84 @@ public sealed class RecipientClearanceTests : IDisposable
         Assert.Contains("1 neuer Treffer", line.Title);
         Assert.Equal(SavedSearchRules.Href("s"), line.Href);
         Assert.Contains("Max Muster", Assert.Single(await LinesAsync(Board())).Title);
+    }
+
+    [Fact]
+    public async Task A_saved_search_line_is_found_only_by_what_it_still_says()
+    {
+        AddPerson("p", DocumentClassification.None);
+        var title = SavedSearchRules.Title("Kuriere", 1, [new SearchHit(nameof(Person), "p", "Max Muster", string.Empty, "FIB-P-1")]);
+        foreach (var id in new[] { Giu, Chief })
+        {
+            AddLine(id, NotificationType.SavedSearchHit, title, SavedSearchRules.Href("s"));
+        }
+        async Task<List<string>> FoundAsync(string text, ClaimsPrincipal reader)
+            => (await SearchTestHost.NewService(_ctx).SearchAsync(new SearchCriteria { Text = text }, reader))
+                .Groups.Where(g => g.Category == nameof(Notification)).SelectMany(g => g.Hit).Select(h => h.Title).ToList();
+        Assert.Equal([title], await FoundAsync("Muster", GiuAgent()));
+
+        Raise("p", DocumentClassification.Leadership);
+
+        Assert.Empty(await FoundAsync("Muster", GiuAgent()));
+        var cut = Assert.Single(await FoundAsync("Kuriere", GiuAgent()));
+        // the same line as in the bell
+        Assert.Equal(Assert.Single(await LinesAsync(GiuAgent())).Title, cut);
+        Assert.Equal([title], await FoundAsync("Muster", Board()));
+    }
+
+    [Fact]
+    public async Task A_channel_finds_no_saved_search_line_at_all()
+    {
+        // one word, which no list of names catches
+        AddPerson("p", DocumentClassification.Leadership, "Nachtfalke");
+        var title = SavedSearchRules.Title("Kuriere", 1, [new SearchHit(nameof(Person), "p", "Nachtfalke", string.Empty, "FIB-P-1")]);
+        AddLine(Chief, NotificationType.SavedSearchHit, title, SavedSearchRules.Href("s"));
+        AddLine(Chief, NotificationType.JobAssigned, "Aufgabe Kuriere", "/aufgaben/1");
+        async Task<List<string>> FoundAsync(string text, ClaimsPrincipal reader)
+            => (await SearchTestHost.NewService(_ctx).SearchAsync(new SearchCriteria { Text = text }, reader))
+                .Groups.Where(g => g.Category == nameof(Notification)).SelectMany(g => g.Hit).Select(h => h.Title).ToList();
+
+        Assert.Equal([title], await FoundAsync("Nachtfalke", Board()));
+        Assert.Empty(await FoundAsync("Nachtfalke", Board().ForChannel()));
+        Assert.Equal(["Aufgabe Kuriere"], await FoundAsync("Kuriere", Board().ForChannel()));
+    }
+
+    [Fact]
+    public async Task The_closed_names_are_loaded_once_per_reader_for_a_moment()
+    {
+        AddPerson("p", DocumentClassification.DepartmentGiu);
+        var title = SavedSearchRules.Title("Kuriere", 1, [new SearchHit(nameof(Person), "p", "Max Muster", string.Empty, "FIB-P-1")]);
+        foreach (var id in new[] { Giu, Ciu })
+        {
+            AddLine(id, NotificationType.SavedSearchHit, title, SavedSearchRules.Href("s"));
+        }
+        var counter = new CountingCommandInterceptor();
+        var bell = Bell(new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_ctx.Connection).AddInterceptors(counter).Options), TestCache.Empty());
+        var ciu = ClaimsPrincipalBuilder.Agent(Ciu).WithRank(Rank.SpecialAgent).WithDepartment(Department.Ciu).Build();
+
+        Assert.DoesNotContain("Muster", Assert.Single(await bell.GetOwnAsync(ciu)).Title);
+        Assert.Contains(counter.Commands, c => c.Contains("\"Personen\"", StringComparison.Ordinal));
+
+        counter.Commands.Clear();
+        Assert.DoesNotContain("Muster", Assert.Single(await bell.GetOwnAsync(ciu)).Title);
+        Assert.DoesNotContain(counter.Commands, c => c.Contains("\"Personen\"", StringComparison.Ordinal));
+
+        // never another reader's list
+        Assert.Contains("Max Muster", Assert.Single(await bell.GetOwnAsync(GiuAgent())).Title);
+    }
+
+    [Fact]
+    public async Task A_line_about_a_deleted_record_reads_like_one_about_a_closed_record()
+    {
+        AddPerson("closed", DocumentClassification.Leadership);
+        AddLine(Giu, NotificationType.RecordModified, "Max Muster geändert", "/personen/closed");
+        AddLine(Giu, NotificationType.RecordModified, "Erika Weg geändert", "/personen/purged");
+
+        var lines = await LinesAsync(GiuAgent());
+
+        Assert.Equal(2, lines.Count);
+        Assert.Single(lines.Distinct());
+        Assert.DoesNotContain("freigegeben", lines[0].Title);
     }
 }

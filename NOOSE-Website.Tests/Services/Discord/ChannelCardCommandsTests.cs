@@ -127,6 +127,19 @@ public sealed class ChannelCardCommandsTests
         Assert.Null(host.Row(id).ReadAt);
     }
 
+    [Theory]
+    [InlineData(NotificationType.SavedSearchHit, "/suche?gespeichert=s", "suche")]
+    [InlineData(NotificationType.PublicWantedExpired, "/fahndung?tab=oeffentlich", "fahndung")]
+    public async Task Details_on_a_server_never_print_a_line_that_names_records_without_a_link(NotificationType type, string href, string id)
+    {
+        using var host = new Host();
+        host.AddNotice("a1", type, "Max Muster", href);
+
+        var reply = await host.Router.ComponentAsync("nd", [((int)type).ToString(), id], [], Call("a1"));
+
+        Assert.DoesNotContain("Muster", TextOf(reply));
+    }
+
     [Fact]
     public async Task Job_done_from_channel_card_replies_privately()
     {
@@ -248,7 +261,7 @@ public sealed class ChannelCardCommandsTests
             var records = new BotRecords(Substitute.For<ISearchService>(), webhook, Substitute.For<IAccessLogService>(), Ctx.Factory);
             var jobs = new JobService(Ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<INotificationService>());
             var notifications = new NotificationService(Ctx.Factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(),
-                Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+                Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
             var cards = new ChannelCardCommands(records, jobs, Announcements, Tips, Tickets, Applications, notifications);
             var personal = new PersonalCommands(records, jobs, Substitute.For<IFollowupService>(), Announcements,
                 Substitute.For<IRegulationService>(), Calendar, Substitute.For<IAbsenceService>(), Substitute.For<IEmergencyAlarmService>(),

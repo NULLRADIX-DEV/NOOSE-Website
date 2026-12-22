@@ -60,6 +60,11 @@ public sealed class ChannelCardCommands(
         {
             return Nothing();
         }
+        // names without a link
+        if (!call.Context.IsDm && wanted is (NotificationType.SavedSearchHit or NotificationType.PublicWantedExpired))
+        {
+            return BotReply.Info(BotRecords.NotShown(call));
+        }
         // title outlives the right
         if (LinkedRecords.Of(row.Href) is { } record && !await records.MayShowAsync(record.Type, record.Id, call))
         {

@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services.Search.Providers;
@@ -47,7 +48,9 @@ public sealed class NooseiConversationSearchProvider(IDbContextFactory<AppDbCont
 }
 
 /// <summary>The viewer's own notifications, without those about a record they may not see here and now.</summary>
-/// <remarks>A title outlives the right to its record, and in a Discord channel fewer records may be named at all.</remarks>
+/// <remarks>A title outlives the right to its record, and in a Discord channel fewer records may be named at all. A
+/// saved-search report names its hits without a link: on the site the closed names are cut as in the bell, a channel
+/// leaves the report out, because <see cref="HiddenNames"/> misses one-word and cut-off names.</remarks>
 public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Notification);
@@ -61,6 +64,10 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var meId = query.Scope.MeId;
         var q = db.Notifications.Where(n => n.RecipientId == meId);
+        if (query.Scope.Clearance.ChannelOnly)
+        {
+            q = q.Where(n => n.Type != NotificationType.SavedSearchHit);
+        }
         if (query.HasText)
         {
             var s = query.Text;
@@ -68,20 +75,28 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
         }
         // over-fetched: hidden ones drop out below
         var rows = await q.OrderByDescending(n => n.CreatedAt).Take(query.PerCategory * 4)
-            .Select(n => new { n.Id, n.Title, n.CreatedAt, n.Href })
+            .Select(n => new { n.Id, n.Type, n.Title, n.CreatedAt, n.Href })
             .ToListAsync(cancellationToken);
         var hidden = await RecordVisibility.HiddenRefsAsync(db,
             rows.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().ToList(), query.Scope, cancellationToken);
         // an expired notice is named without a link to its file
         var closed = rows.Count == 0 ? [] : await PublicNoticeNames.ClosedNumbersAsync(db, query.Scope.Clearance, cancellationToken);
+        var names = rows.Any(n => n.Type == NotificationType.SavedSearchHit)
+            ? await HiddenNames.LoadAsync(db, query.Scope, cancellationToken)
+            : null;
         return rows
             .Where(n => LinkedRecords.Of(n.Href) is not { } record || !hidden.Contains(record))
             .Where(n => !PublicNoticeNames.Quotes(closed, n.Title))
+            .Select(n => (Row: n, Shown: names is not null && n.Type == NotificationType.SavedSearchHit
+                ? SavedSearchRules.WithoutHits(n.Title, names)
+                : n.Title))
+            // matched only the cut names
+            .Where(n => n.Shown == n.Row.Title || !query.HasText || n.Shown.Contains(query.Text, StringComparison.OrdinalIgnoreCase))
             .Take(query.PerCategory)
-            .Select(n => new SearchHit(nameof(Notification), n.Id, n.Title, string.Empty, string.Empty)
+            .Select(n => new SearchHit(nameof(Notification), n.Row.Id, n.Shown, string.Empty, string.Empty)
             {
-                Timestamp = n.CreatedAt,
-                Href = n.Href,
+                Timestamp = n.Row.CreatedAt,
+                Href = n.Row.Href,
             })
             .ToList();
     }

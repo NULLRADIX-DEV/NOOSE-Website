@@ -873,7 +873,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var dm = Substitute.For<IDiscordDmService>();
         dm.PersonalActiveAsync(Arg.Any<CancellationToken>()).Returns(true);
         return new NotificationService(factory ?? _ctx.Factory, new NotificationBroadcaster(), discord, dm, direct, Substitute.For<IWebPushQueue>(),
-            DbFanOutGate.Unbounded);
+            DbFanOutGate.Unbounded, TestCache.Empty());
     }
 
     private static string TextOf(BotReply reply)

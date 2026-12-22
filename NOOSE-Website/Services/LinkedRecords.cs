@@ -16,8 +16,9 @@ namespace NOOSE_Website.Services;
 /// <summary>The classified record behind an in-app link, for notices that outlive the right to it or leave the site.</summary>
 public static class LinkedRecords
 {
-    /// <summary>What a stored line reads once its record is closed to the reader.</summary>
-    public const string Withdrawn = "Diese Akte ist für dich nicht mehr freigegeben.";
+    /// <summary>What a stored line reads once its record is closed to the reader or gone for good.</summary>
+    /// <remarks>One wording for both: telling them apart would say that a restricted record still exists.</remarks>
+    public const string Withdrawn = "Diese Akte ist für dich nicht mehr verfügbar.";
 
     private static readonly string[] Types =
     [

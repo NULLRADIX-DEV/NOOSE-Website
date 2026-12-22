@@ -25,7 +25,7 @@ public class NotificationServiceTests
 
     private static NotificationService NewService(
         SqliteTestContext ctx, NotificationBroadcaster broadcaster, IDiscordWebhookService discord)
-        => new(ctx.Factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+        => new(ctx.Factory, broadcaster, discord, Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static string MentionToken(string agentId) => $"@{{Agent:{agentId}}}";
 

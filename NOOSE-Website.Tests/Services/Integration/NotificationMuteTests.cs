@@ -17,7 +17,7 @@ public sealed class NotificationMuteTests
 {
     private static NotificationService NewService(SqliteTestContext ctx)
         => new(ctx.Factory, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>(),
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static void SeedAgent(SqliteTestContext ctx, string id, Action<NavPreferences>? prefs = null)
     {

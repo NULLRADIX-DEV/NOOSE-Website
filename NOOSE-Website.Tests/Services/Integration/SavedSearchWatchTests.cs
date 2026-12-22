@@ -37,7 +37,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     public SavedSearchWatchTests()
     {
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
         _watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         _saved = new SavedSearchService(_ctx.Factory);
@@ -160,7 +160,7 @@ public sealed class SavedSearchWatchTests : IDisposable
             .Options;
         var auditedFactory = new TestDbContextFactory(audited);
         var notifications = new NotificationService(auditedFactory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
         var watch = new SavedSearchWatchService(auditedFactory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();

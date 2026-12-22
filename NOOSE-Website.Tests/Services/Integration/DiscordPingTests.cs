@@ -49,7 +49,7 @@ public sealed class DiscordPingTests
     private static NotificationService NewService(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)
         => new(ctx.Factory, new NotificationBroadcaster(), discord, Dm(direct), queue ?? new RecordingQueue(),
-            new RecordingPushQueue(configured: false), DbFanOutGate.Unbounded);
+            new RecordingPushQueue(configured: false), DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static PingDigestService NewDigest(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)

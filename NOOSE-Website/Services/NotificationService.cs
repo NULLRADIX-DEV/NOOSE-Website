@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
@@ -23,9 +24,12 @@ namespace NOOSE_Website.Services;
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
     IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes,
-    DbFanOutGate gate)
+    DbFanOutGate gate, IMemoryCache cache)
     : INotificationService
 {
+    /// <summary>How long the closed names of one reader are reused; a record raised meanwhile shows that much later.</summary>
+    private static readonly TimeSpan HiddenNamesLifetime = TimeSpan.FromSeconds(10);
+
     private readonly DbFanOutGate _gate = gate;
 
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
@@ -631,7 +635,7 @@ public class NotificationService(
 
     /// <summary>A line about a record its reader may no longer open keeps neither the name nor the link.</summary>
     /// <remarks>The stored row stays as it is, so the line comes back once the record may be read again.</remarks>
-    private static async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ClaimsPrincipal actor,
+    private async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
     {
         var refs = own.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
@@ -678,7 +682,12 @@ public class NotificationService(
         }
         if (own.Any(n => n.Type == NotificationType.SavedSearchHit))
         {
-            var hidden = await HiddenNames.LoadAsync(db, scope, cancellationToken);
+            // nine queries otherwise
+            var hidden = (await cache.GetOrCreateAsync("bell-hidden-names|" + scope.RecordKey, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = HiddenNamesLifetime;
+                return HiddenNames.LoadAsync(db, scope, cancellationToken);
+            }))!;
             foreach (var line in own.Where(n => n.Type == NotificationType.SavedSearchHit))
             {
                 line.Title = SavedSearchRules.WithoutHits(line.Title, hidden);
