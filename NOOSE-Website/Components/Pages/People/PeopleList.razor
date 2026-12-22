@@ -35,7 +35,7 @@
 }
     <MudDataGrid @ref="_grid" T="PersonListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
                  Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
+                 Breakpoint="Breakpoint.None" Class="noose-filterleiste noose-filterleiste-voll">
         <ToolBarContent>
             <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen, Alias)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />

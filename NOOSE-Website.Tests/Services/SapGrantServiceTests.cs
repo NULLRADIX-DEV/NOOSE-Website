@@ -1,5 +1,9 @@
+using System.Reflection;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
+using MySqlConnector;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
@@ -389,6 +393,60 @@ public sealed class SapGrantServiceTests : IDisposable
             () => Grants().UpdateAsync(nameof(Person), "missing", [], ["a1"], Board()));
 
         Assert.Empty(Listed());
+    }
+
+    [Fact]
+    public async Task The_same_member_added_twice_at_once_reads_as_a_change_meanwhile()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1");
+        var log = new RecordingLogger();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Failing(DuplicateKey(), log).UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "a2"], Board()));
+
+        Assert.StartsWith("Die SAP-Liste wurde gerade geändert.", ex.Message);
+        Assert.Equal(0, log.Errors);
+    }
+
+    [Fact]
+    public async Task Any_other_database_error_is_logged_and_thrown_as_it_is()
+    {
+        SeedPerson(DocumentClassification.Sap, "a1");
+        var log = new RecordingLogger();
+        var cause = new TimeoutException("db");
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(
+            () => Failing(cause, log).UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "a2"], Board()));
+
+        Assert.Same(cause, ex.InnerException);
+        Assert.Equal(1, log.Errors);
+    }
+
+    private SapGrantService Failing(Exception cause, ILogger<SapGrantService> log)
+        => new(new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_ctx.Connection).AddInterceptors(new FailingSave(cause)).Options), log);
+
+    // no public constructor
+    private static Exception DuplicateKey() => (Exception)Activator.CreateInstance(typeof(MySqlException),
+        BindingFlags.Instance | BindingFlags.NonPublic, null, [MySqlErrorCode.DuplicateKeyEntry, "Duplicate entry"], null)!;
+
+    private sealed class FailingSave(Exception cause) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => throw new DbUpdateException("save failed", cause);
+    }
+
+    private sealed class RecordingLogger : ILogger<SapGrantService>
+    {
+        public int Errors { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Errors += logLevel == LogLevel.Error ? 1 : 0;
     }
 
     [Fact]

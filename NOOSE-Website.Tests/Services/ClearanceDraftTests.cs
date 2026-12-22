@@ -100,6 +100,25 @@ public sealed class ClearanceDraftTests
     }
 
     [Fact]
+    public async Task A_new_list_names_a_selectable_editor_too()
+    {
+        var draft = ClearanceDraft.ForNew(Dsc());
+        draft.EditorSelectable = true;
+
+        // nobody picked
+        Assert.Null(draft.ListToSend(Sap));
+
+        draft.AgentIds = ["a1"];
+        Assert.Equal(["a1", "dsc"], draft.ListToSend(Sap));
+
+        // stored lists stay
+        var stored = await StoredAsync(Board(), Sap, Member("a1"));
+        stored.EditorSelectable = true;
+        stored.AgentIds = ["a1", "a2"];
+        Assert.Equal(["a1", "a2"], stored.ListToSend(Sap));
+    }
+
+    [Fact]
     public async Task An_emptied_list_is_stopped_and_never_sent()
     {
         var draft = await StoredAsync(Board(), Sap, Member("a1"), Member("gone", selectable: false));

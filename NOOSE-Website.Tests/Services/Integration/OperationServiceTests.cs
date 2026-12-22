@@ -692,6 +692,30 @@ public sealed class OperationServiceTests
     }
 
     [Fact]
+    public async Task RefreshWithLoaded_ListChangedButLevelLeftSap_IsAConflict()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1", "a2"];
+        input.Result = "erledigt";
+        await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.Sap), nameof(DocumentClassification.Leadership)), null, Leader());
+
+        var result = await svc.RefreshAsync("op1", input, loaded, Leader());
+
+        Assert.False(result.Saved);
+        Assert.Equal(OperationField.SecrecyLevel, Assert.Single(result.Conflicts).Field);
+        var stored = await Stored(ctx);
+        Assert.Equal(DocumentClassification.Leadership, stored.SecrecyLevel);
+        Assert.Null(stored.Result);
+        Assert.Empty(Listed(ctx));
+    }
+
+    [Fact]
     public async Task RefreshWithLoaded_UntouchedList_KeepsForeignChange()
     {
         using var ctx = new SqliteTestContext();

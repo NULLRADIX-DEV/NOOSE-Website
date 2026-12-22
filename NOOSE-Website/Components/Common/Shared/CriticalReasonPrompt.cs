@@ -24,7 +24,7 @@ public static class CriticalReasonPrompt
         }
         return await ReasonDialog.ShowAsync(dialog, "Freigabestufe lockern?",
             $"Die Stufe ändert sich von „{DocumentClassificationDisplay.Label(old)}“ auf "
-            + $"„{DocumentClassificationDisplay.Label(@new)}“; die Akte wird damit für mehr Agenten lesbar." + Trail,
+            + $"„{DocumentClassificationDisplay.Label(@new)}“; damit kann jemand die Akte lesen, der es bisher nicht durfte." + Trail,
             confirmText: "Speichern", label: "Grund", mandatoryReason: true, colour: Color.Warning,
             maxLength: CriticalChange.MaxReasonLength);
     }

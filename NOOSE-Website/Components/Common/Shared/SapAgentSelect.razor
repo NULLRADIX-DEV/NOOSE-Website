@@ -76,7 +76,8 @@ else
             return;
         }
         // joins new lists
-        _joins = Draft.Stored != DocumentClassification.Sap && _agents.Any(a => a.Id == _meId);
+        Draft.EditorSelectable = _agents.Any(a => a.Id == _meId);
+        _joins = Draft.Stored != DocumentClassification.Sap && Draft.EditorSelectable;
         _options = SapAgentOptions.Build(_agents, Draft.Members ?? [], _joins ? _meId : null);
     }
 

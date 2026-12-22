@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
@@ -11,7 +12,7 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="ISapGrantService" />
-public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGrantService
+public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<SapGrantService>? logger = null) : ISapGrantService
 {
     /// <summary>Change-log field naming the agents who joined; printed verbatim.</summary>
     public const string AddedField = "SAP-Liste aufgenommen";
@@ -73,12 +74,20 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory) : ISapGr
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsDuplicateMember(ex))
         {
-            // same member twice
-            throw new InvalidOperationException("Die SAP-Liste wurde gerade geändert. Öffne sie noch einmal.");
+            throw new InvalidOperationException("Die SAP-Liste wurde gerade geändert. Öffne sie noch einmal.", ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            logger?.LogError(ex, "Saving the SAP list of {EntityType} {EntityId} failed.", entityType, entityId);
+            throw;
         }
     }
+
+    /// <summary>Two people added the same agent at once; the unique index refused the second row.</summary>
+    private static bool IsDuplicateMember(DbUpdateException ex)
+        => ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry };
 
     public async Task SetInSaveAsync(AppDbContext db, string entityType, string entityId, DocumentClassification newLevel,
         IReadOnlyList<string>? agentIds, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

@@ -31,6 +31,9 @@ public sealed class ClearanceDraft
     /// <summary>Agents picked in the form.</summary>
     public IReadOnlyList<string> AgentIds { get; set; }
 
+    /// <summary>The editor may stand on a list; set by the agent picker, which knows who is selectable.</summary>
+    public bool EditorSelectable { get; set; }
+
     /// <summary>Levels the picker offers: what the editor may assign, plus the stored one.</summary>
     public IReadOnlyList<DocumentClassification> Options
         => ClearanceScope.WithStored(_scope.AssignableOptions(), Stored);
@@ -62,10 +65,21 @@ public sealed class ClearanceDraft
     }
 
     /// <summary>SAP list for the service: null leaves the stored one alone, never an empty list.</summary>
+    /// <remarks>A new list names the editor too: if the record became SAP meanwhile, the service would not add them.</remarks>
     public IReadOnlyList<string>? ListToSend(DocumentClassification level)
-        => level != DocumentClassification.Sap || AgentIds.Count == 0 || (Stored == DocumentClassification.Sap && !ListChanged)
-            ? null
+    {
+        if (level != DocumentClassification.Sap || AgentIds.Count == 0)
+        {
+            return null;
+        }
+        if (Stored == DocumentClassification.Sap)
+        {
+            return ListChanged ? AgentIds : null;
+        }
+        return EditorSelectable && _scope.MeId is { } me && !AgentIds.Contains(me, StringComparer.Ordinal)
+            ? [.. AgentIds, me]
             : AgentIds;
+    }
 
     /// <summary>What keeps this level and list from being saved, null when nothing does.</summary>
     public string? Problem(DocumentClassification level)

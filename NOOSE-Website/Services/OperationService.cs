@@ -382,7 +382,13 @@ public class OperationService(
             && wanted.ToHashSet(StringComparer.Ordinal).SetEquals(before)
                 ? null
                 : input.SapAgentIds;
-        return patches.Count == 0 && sapAgentIds is null
+        if (sapAgentIds is not null && patches.All(p => p.Field != OperationField.SecrecyLevel))
+        {
+            // list needs SAP
+            var level = OperationFieldFormat.Of(OperationField.SecrecyLevel, input);
+            patches.Add(new FieldPatch<OperationField>(OperationField.SecrecyLevel, level, level));
+        }
+        return patches.Count == 0
             ? FieldPatchResult<OperationField>.Ok
             : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
     }

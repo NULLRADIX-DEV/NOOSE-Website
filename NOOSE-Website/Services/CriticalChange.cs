@@ -25,9 +25,11 @@ public static class CriticalChange
     public static bool IsDowngrade(Classification old, Classification @new) => @new < old;
 
     /// <summary>Someone who could not read the record before may read it afterwards.</summary>
-    /// <remarks>Every move off a non-open level counts, except onto EAP.</remarks>
+    /// <remarks>Open below FAP below the rest; between two restricted levels every move counts, except onto EAP.</remarks>
     public static bool LoosensSecrecy(DocumentClassification old, DocumentClassification @new)
-        => old != DocumentClassification.None && @new != old && @new != DocumentClassification.Leadership;
+        => @new != old && @new != DocumentClassification.Leadership
+           && (DocumentClassificationRules.IsRestricted(old)
+               || (old == DocumentClassification.Fap && @new == DocumentClassification.None));
 
     /// <summary>Secrecy level of a taskforce, whose single flag means leadership only.</summary>
     public static DocumentClassification TaskforceLevel(bool isClassified)

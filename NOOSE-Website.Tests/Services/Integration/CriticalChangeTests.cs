@@ -95,6 +95,11 @@ public sealed class CriticalChangeTests
     [InlineData(DocumentClassification.Hrb, DocumentClassification.Leadership, false)]
     [InlineData(DocumentClassification.None, DocumentClassification.Tru, false)]
     [InlineData(DocumentClassification.Tru, DocumentClassification.Tru, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.None, true)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Tru, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Sap, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.DepartmentGiu, false)]
+    [InlineData(DocumentClassification.Tru, DocumentClassification.Fap, true)]
     public void Loosening_is_every_move_that_lets_someone_new_read(
         DocumentClassification old, DocumentClassification @new, bool expected)
         => Assert.Equal(expected, CriticalChange.LoosensSecrecy(old, @new));

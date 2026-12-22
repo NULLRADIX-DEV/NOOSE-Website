@@ -207,6 +207,10 @@ public class ClearanceScopeTests
     [InlineData(DocumentClassification.Leadership, DocumentClassification.Sap, true)]
     [InlineData(DocumentClassification.Sap, DocumentClassification.Leadership, false)]
     [InlineData(DocumentClassification.Fap, DocumentClassification.None, true)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Tru, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Sap, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.DepartmentGiu, false)]
+    [InlineData(DocumentClassification.Tru, DocumentClassification.Fap, true)]
     [InlineData(DocumentClassification.None, DocumentClassification.Fap, false)]
     public void Loosening(DocumentClassification old, DocumentClassification @new, bool expected)
         => Assert.Equal(expected, CriticalChange.LoosensSecrecy(old, @new));
