@@ -4,6 +4,7 @@ using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Personnel;
+using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Public;
 
@@ -70,6 +71,8 @@ public static class AuditRedaction
         $"{nameof(AgentPromotionRequest)}.{nameof(AgentPromotionRequest.DecisionNote)}",
         // operational reasons
         $"{nameof(AgentClearanceGrant)}.{nameof(AgentClearanceGrant.Reason)}",
+        // presenter's own notes
+        $"{nameof(PresentationSlide)}.{nameof(PresentationSlide.Notes)}",
         // ratings stay blind
         $"{nameof(Bewertungsbogen)}.{nameof(Bewertungsbogen.ScoresJson)}",
     };

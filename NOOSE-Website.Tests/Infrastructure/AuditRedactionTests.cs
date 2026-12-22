@@ -4,6 +4,7 @@ using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Personnel;
+using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
@@ -59,6 +60,13 @@ public class AuditRedactionTests
     public void The_reason_of_a_clearance_grant_stays_out_of_the_protocol()
     {
         Assert.True(AuditRedaction.Hides(nameof(AgentClearanceGrant), nameof(AgentClearanceGrant.Reason)));
+    }
+
+    [Fact]
+    public void Speaker_notes_stay_out_of_the_protocol()
+    {
+        Assert.True(AuditRedaction.Hides(nameof(PresentationSlide), nameof(PresentationSlide.Notes)));
+        Assert.False(AuditRedaction.Hides(nameof(PresentationSlide), nameof(PresentationSlide.BodyHtml)));
     }
 
     [Fact]

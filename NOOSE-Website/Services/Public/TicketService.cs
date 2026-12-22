@@ -8,6 +8,7 @@ using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
+using NOOSE_Website.Services.Images;
 
 namespace NOOSE_Website.Services.Public;
 
@@ -233,6 +234,17 @@ public class TicketService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // desk filters itself
+        var handled = TicketVisibility.ReadsDesk(actor)
+            ? []
+            : await db.Tickets.AsNoTracking()
+                .Where(t => t.HandlerId == me
+                    && !db.TicketBeteiligte.Any(p => p.TicketId == t.Id && p.AgentId == me))
+                .OrderByDescending(t => t.LastActivityAt)
+                .Take(ListCap)
+                .Select(t => new TicketParticipationRow(t.Id, t.CaseNumber, t.Subject, t.Status, t.Kind,
+                    t.LastActivityAt, 0))
+                .ToListAsync(cancellationToken);
         var rows = await db.TicketBeteiligte.AsNoTracking()
             .Where(p => p.AgentId == me)
             .Select(p => new
@@ -257,6 +269,9 @@ public class TicketService(
         return rows
             .Select(r => new TicketParticipationRow(r.Id, r.CaseNumber, r.Subject, r.Status, r.Kind,
                 r.LastActivityAt, r.Unread))
+            .Concat(handled)
+            .OrderByDescending(r => r.LastActivityAt)
+            .Take(ListCap)
             .ToList();
     }
 
@@ -427,16 +442,27 @@ public class TicketService(
             return null;
         }
 
-        var messages = await db.TicketNachrichten.AsNoTracking()
+        var lines = await db.TicketNachrichten.AsNoTracking()
             .Where(m => m.TicketId == row.Id && m.Audience == TicketMessageAudience.Buerger)
             // the id decides ties, and there are ties: the opening message and the automatic confirmation are
             // written in one SaveChanges, so the interceptor stamps them with the same timestamp. Without it the
             // position rendered here and the one the attachment route resolves are two different rows
             .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
             // no author is projected because none exists outside; every agency line is the constant sender
-            .Select(m => new CitizenTicketMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt,
-                m.AttachmentFileName != null, m.AttachmentOriginalName, m.IsHtml))
+            .Select(m => new
+            {
+                m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt, m.IsHtml,
+                m.AttachmentFileName, m.AttachmentOriginalName, m.AttachmentContentType,
+            })
             .ToListAsync(cancellationToken);
+        var messages = lines
+            .Select((m, index) => new CitizenTicketMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt,
+                m.AttachmentFileName != null,
+                m.AttachmentFileName is null
+                    ? null
+                    : OutwardName(m.AuthorIsCitizen, m.AttachmentOriginalName, m.AttachmentContentType, index),
+                m.IsHtml))
+            .ToList();
 
         return new CitizenTicketDetail(row.CaseNumber, row.Subject, row.Status, row.CreatedAt,
             TicketRules.IsOpen(row.Status) && !profile.IsBlocked, profile.IsBlocked, messages);
@@ -932,7 +958,7 @@ public class TicketService(
     /// fails closed — a bound a caller skips by omitting the number is no bound.
     /// </remarks>
     private async Task<(string? FileName, string? OriginalName, string? ContentType)> StoreAttachmentAsync(
-        AppDbContext db, string? ticketId, TicketAttachmentUpload? upload, CancellationToken ct)
+        AppDbContext db, string? ticketId, TicketAttachmentUpload? upload, CancellationToken ct, bool outgoing = false)
     {
         if (upload is null)
         {
@@ -962,6 +988,14 @@ public class TicketService(
                 throw new InvalidOperationException(
                     $"Dieses Ticket trägt bereits {TicketRules.MaxAttachments} Anhänge.");
             }
+        }
+
+        if (outgoing)
+        {
+            var clean = await OutgoingImage.CleanAsync(upload.Content, ct);
+            await using var content = clean.Content;
+            var saved = await storage.SaveAsync(content, clean.ContentType, ct);
+            return (saved, CleanFileName(upload.OriginalName), clean.ContentType);
         }
 
         var fileName = await storage.SaveAsync(upload.Content, upload.ContentType, ct);
@@ -1073,7 +1107,7 @@ public class TicketService(
             throw new InvalidOperationException("Dieses Ticket ist geschlossen. Bitte öffne es zuerst wieder.");
         }
 
-        var file = await StoreAttachmentAsync(db, row.Id, attachment, cancellationToken);
+        var file = await StoreAttachmentAsync(db, row.Id, attachment, cancellationToken, outgoing: true);
         db.TicketNachrichten.Add(new TicketNachricht
         {
             TicketId = row.Id,
@@ -1273,11 +1307,33 @@ public class TicketService(
             // exactly the order of GetOwnDetailAsync; index n here must be the n-th line rendered there
             .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
             .Skip(index)
-            .Select(m => new { m.AttachmentFileName, m.AttachmentContentType, m.AttachmentOriginalName })
+            .Select(m => new
+            {
+                m.AuthorIsCitizen, m.AttachmentFileName, m.AttachmentContentType, m.AttachmentOriginalName,
+            })
             .FirstOrDefaultAsync(cancellationToken);
         return row?.AttachmentFileName is null
             ? null
-            : new TicketAttachmentAccess(row.AttachmentFileName, row.AttachmentContentType, row.AttachmentOriginalName);
+            : new TicketAttachmentAccess(row.AttachmentFileName, row.AttachmentContentType,
+                OutwardName(row.AuthorIsCitizen, row.AttachmentOriginalName, row.AttachmentContentType, index));
+    }
+
+    /// <summary>File name a citizen reads; an agency file never shows the name it had on an agent's machine.</summary>
+    private static string? OutwardName(bool fromCitizen, string? originalName, string? contentType, int index)
+    {
+        if (fromCitizen)
+        {
+            return originalName;
+        }
+        var extension = contentType?.ToLowerInvariant() switch
+        {
+            "image/jpeg" => ".jpg",
+            "image/png" => ".png",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            _ => string.Empty,
+        };
+        return $"Anhang-{index + 1}{extension}";
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

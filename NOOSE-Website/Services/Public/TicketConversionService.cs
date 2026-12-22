@@ -44,7 +44,7 @@ public sealed class TicketConversionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var ticket = await db.Tickets.AsNoTracking()
             .Where(t => t.Id == ticketId)
-            .Select(t => new { t.Id, t.CaseNumber, t.Subject, t.Kind, t.Category })
+            .Select(t => new { t.Id, t.CaseNumber, t.Kind, t.Category })
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Ticket nicht gefunden.");
         if (!await TicketVisibility.MayReadAsync(db, ticketId, actor, cancellationToken))
@@ -80,7 +80,10 @@ public sealed class TicketConversionService(
         var created = await cases.CreateAsync(
             new CaseInput
             {
-                Title = ticket.Subject,
+                // citizen text stays out
+                Title = $"Übernahme aus Ticket {ticket.CaseNumber}",
+                // no partner rule
+                SecrecyLevel = DocumentClassification.Fap,
                 Type = TicketKategorieDisplay.Name(ticket.Category),
                 Status = CaseStatus.Open,
                 Description = body.ToString().TrimEnd(),

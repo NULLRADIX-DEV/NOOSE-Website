@@ -618,6 +618,44 @@ public sealed class TicketServiceTests
     }
 
     [Fact]
+    public async Task TheHandlerBelowTheDeskOpensTheirTicketAndNoOther()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var mine = await IdAsync(host, await OpenAsync(host));
+        var other = await IdAsync(host, await OpenAsync(host, "Anderes Anliegen"));
+        await host.Service.PostInternalNoteAsync(mine, "Bitte prüfen, ob das stimmt.", Leader());
+
+        Assert.Null(await host.Service.GetAsync(mine, Junior()));
+
+        await host.Service.AssignAsync(mine, "junior", Leader());
+
+        Assert.NotNull(await host.Service.GetAsync(mine, Junior()));
+        Assert.Single(await host.Service.GetMessagesAsync(mine, TicketMessageAudience.Intern, Junior()));
+        Assert.Equal(mine, Assert.Single(await host.Service.GetMyParticipationsAsync(Junior())).Id);
+        Assert.Null(await host.Service.GetAsync(other, Junior()));
+
+        await using var db = ctx.NewContext();
+        var readable = await TicketVisibility.ReadableIdsAsync(db, [mine, other], ViewerScope.From(Junior()));
+        Assert.Equal(mine, Assert.Single(readable));
+
+        await host.Service.AssignAsync(mine, "lead", Leader());
+        Assert.Null(await host.Service.GetAsync(mine, Junior()));
+    }
+
+    [Fact]
+    public async Task AHandlerWhoIsAlsoAttachedIsListedOnce()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.AddParticipantAsync(id, "junior", Leader());
+        await host.Service.AssignAsync(id, "junior", Leader());
+
+        Assert.Single(await host.Service.GetMyParticipationsAsync(Junior()));
+    }
+
+    [Fact]
     public async Task AnUnselectableAgentCannotBecomeHandler()
     {
         using var ctx = await SeededAsync();
@@ -844,6 +882,60 @@ public sealed class TicketServiceTests
         // a position without a file, and a stranger's ticket, answer the same way
         Assert.Null(await host.Service.GetOwnAttachmentAsync(caseNumber, 5, Citizen()));
         Assert.Null(await host.Service.GetOwnAttachmentAsync(caseNumber, 0, Citizen(OtherUserId)));
+    }
+
+    [Fact]
+    public async Task AnAgencyFileReachesTheCitizenWithoutItsNameOrMetadata()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        host.Attachments.MaxBytes = 100_000;
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+        var picture = WithExif(TestImages.Jpeg(8, 4), "Falcon");
+        Assert.Contains("Falcon", System.Text.Encoding.ASCII.GetString(picture));
+
+        await host.Service.ReplyToCitizenAsync(id, "<p>Hier ist das Bild dazu.</p>", Leader(),
+            new TicketAttachmentUpload(new MemoryStream(picture), "image/jpeg", "Screenshot_Falcon.jpg", picture.Length));
+
+        var own = await host.Service.GetOwnDetailAsync(caseNumber, Citizen());
+        var index = own!.Messages.ToList().FindIndex(m => m.HasAttachment);
+        var access = await host.Service.GetOwnAttachmentAsync(caseNumber, index, Citizen());
+        Assert.Equal($"Anhang-{index + 1}.jpg", own.Messages[index].AttachmentName);
+        Assert.Equal(own.Messages[index].AttachmentName, access!.OriginalName);
+        var stored = Assert.Single(host.Attachments.Saved).Value;
+        Assert.DoesNotContain("Falcon", System.Text.Encoding.ASCII.GetString(stored));
+        // desk keeps it
+        var line = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader())).Single(m => m.HasAttachment);
+        Assert.Equal("Screenshot_Falcon.jpg", (await host.Service.GetAttachmentAsync(line.Id, Leader()))!.OriginalName);
+    }
+
+    [Fact]
+    public async Task AnUnreadableOrAnimatedAgencyFileIsRefusedAndNothingIsSent()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        host.Attachments.MaxBytes = 100_000;
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+        var animated = TestImages.AnimatedGif();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyToCitizenAsync(
+            id, "<p>Hier ist das Bild dazu.</p>", Leader(), Upload()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyToCitizenAsync(
+            id, "<p>Hier ist das Bild dazu.</p>", Leader(),
+            new TicketAttachmentUpload(new MemoryStream(animated), "image/gif", "a.gif", animated.Length)));
+
+        Assert.Empty(host.Attachments.Saved);
+        Assert.DoesNotContain((await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages, m => m.HasAttachment);
+    }
+
+    /// <summary>Puts a comment segment right behind the JPEG header.</summary>
+    private static byte[] WithExif(byte[] jpeg, string text)
+    {
+        var body = System.Text.Encoding.ASCII.GetBytes(text);
+        var length = body.Length + 2;
+        return [.. jpeg[..2], 0xFF, 0xFE, (byte)(length >> 8), (byte)length, .. body, .. jpeg[2..]];
     }
 
     [Fact]

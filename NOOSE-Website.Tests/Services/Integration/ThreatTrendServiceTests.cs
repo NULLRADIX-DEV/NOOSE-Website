@@ -292,4 +292,30 @@ public sealed class ThreatTrendServiceTests
         var lowMovers = await svc.GetTopMoversAsync(LowRank(), windowDays: 30);
         Assert.DoesNotContain(lowMovers, m => m.EntityId == "fx");
     }
+
+    [Fact]
+    public async Task ArchivedRecordsLeaveRaceAndMovers()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
+            db.Factions.Add(Seed.Faction(id: "fa", name: "Alt", configure: f => f.IsArchived = true));
+            db.People.Add(Seed.Person(id: "pa", configure: p => p.IsArchived = true));
+            db.SaveChanges();
+        }
+        var now = DateTime.UtcNow;
+        foreach (var (type, id) in new[] { (nameof(Faction), "f1"), (nameof(Faction), "fa"), (nameof(Person), "pa") })
+        {
+            await AddSnapshotAsync(ctx, type, id, 20, now.AddDays(-40));
+            await AddSnapshotAsync(ctx, type, id, 65, now.AddDays(-1));
+        }
+        var svc = new ThreatTrendService(ctx.Factory);
+
+        var race = await svc.GetFactionRaceAsync(Leader(), months: 1);
+        var movers = await svc.GetTopMoversAsync(Leader(), windowDays: 30);
+
+        Assert.Equal("f1", Assert.Single(race[^1].Entries).EntityId);
+        Assert.Equal("f1", Assert.Single(movers).EntityId);
+    }
 }

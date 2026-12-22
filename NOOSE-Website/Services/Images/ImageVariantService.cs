@@ -316,7 +316,8 @@ public sealed class ImageVariantService : IImageVariantService
         }
     }
 
-    private static SKBitmap? Orient(SKBitmap source, SKEncodedOrigin origin)
+    /// <summary>Upright copy, or null when the picture already stands.</summary>
+    internal static SKBitmap? Orient(SKBitmap source, SKEncodedOrigin origin)
     {
         if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
         {
