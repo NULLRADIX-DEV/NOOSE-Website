@@ -51,7 +51,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task An_active_holder_is_valid_with_codename_and_rank_title()
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4", a => a.Rank = Rank.SeniorSpecialAgent));
+        using var ctx = await SeededAsync(true, Holder("a", "04", a => a.Rank = Rank.SeniorSpecialAgent));
 
         var check = await NewService(ctx).CheckAsync("4");
 
@@ -63,10 +63,11 @@ public sealed class PublicServiceIdServiceTests
 
     [Theory]
     [InlineData("4")]
+    [InlineData("04")]
     [InlineData(" 4 ")]
     public async Task The_number_is_read_space_tolerant(string typed)
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4"));
+        using var ctx = await SeededAsync(true, Holder("a", "04"));
 
         Assert.True((await NewService(ctx).CheckAsync(typed))!.Valid);
     }
@@ -74,7 +75,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task The_module_off_answers_like_an_unknown_number()
     {
-        using var ctx = await SeededAsync(false, Holder("a", "4"));
+        using var ctx = await SeededAsync(false, Holder("a", "04"));
 
         Assert.Null(await NewService(ctx).CheckAsync("4"));
     }
@@ -82,7 +83,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task The_kill_switch_beats_the_module()
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4"));
+        using var ctx = await SeededAsync(true, Holder("a", "04"));
         await using (var db = ctx.NewContext())
         {
             db.SystemSettings.Add(new SystemSetting { Key = SystemSettingKeys.PublicAreaKillSwitch, Value = "true" });
@@ -103,7 +104,7 @@ public sealed class PublicServiceIdServiceTests
     [InlineData("IVIVIVIVIVIVIVIVIV")]
     public async Task A_malformed_number_is_a_miss(string? typed)
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4"));
+        using var ctx = await SeededAsync(true, Holder("a", "04"));
 
         Assert.Null(await NewService(ctx).CheckAsync(typed));
     }
@@ -111,7 +112,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task An_unassigned_number_is_a_miss_like_every_other_miss()
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4"));
+        using var ctx = await SeededAsync(true, Holder("a", "04"));
 
         Assert.Null(await NewService(ctx).CheckAsync("5"));
     }
@@ -119,7 +120,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task A_terminated_agent_reads_as_invalid_without_name_or_rank()
     {
-        using var ctx = await SeededAsync(true, Holder("gone", "4", a => a.Status = AgentStatus.Terminated));
+        using var ctx = await SeededAsync(true, Holder("gone", "04", a => a.Status = AgentStatus.Terminated));
 
         var check = await NewService(ctx).CheckAsync("4");
 
@@ -133,8 +134,8 @@ public sealed class PublicServiceIdServiceTests
     public async Task A_freed_number_belongs_to_its_new_active_holder()
     {
         using var ctx = await SeededAsync(true,
-            Holder("gone", "4", a => { a.Status = AgentStatus.Terminated; a.Codename = "Alt"; }),
-            Holder("new", "4", a => a.Codename = "Neu"));
+            Holder("gone", "04", a => { a.Status = AgentStatus.Terminated; a.Codename = "Alt"; }),
+            Holder("new", "04", a => a.Codename = "Neu"));
 
         var check = await NewService(ctx).CheckAsync("4");
 
@@ -145,7 +146,7 @@ public sealed class PublicServiceIdServiceTests
     [Fact]
     public async Task Two_active_holders_of_one_legacy_number_are_a_miss()
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4"), Holder("b", "4"));
+        using var ctx = await SeededAsync(true, Holder("a", "04"), Holder("b", "04"));
 
         Assert.Null(await NewService(ctx).CheckAsync("4"));
     }
@@ -154,8 +155,8 @@ public sealed class PublicServiceIdServiceTests
     public async Task Only_agents_on_the_public_roster_answer()
     {
         using var ctx = await SeededAsync(true,
-            Holder("hidden", "4", a => a.HiddenFromPublicRoster = true),
-            Holder("hiddenGone", "5", a => { a.HiddenFromPublicRoster = true; a.Status = AgentStatus.Terminated; }));
+            Holder("hidden", "04", a => a.HiddenFromPublicRoster = true),
+            Holder("hiddenGone", "05", a => { a.HiddenFromPublicRoster = true; a.Status = AgentStatus.Terminated; }));
         var service = NewService(ctx);
 
         Assert.Null(await service.CheckAsync("4"));
@@ -169,7 +170,7 @@ public sealed class PublicServiceIdServiceTests
     [InlineData(AgentStatus.Civilian)]
     public async Task A_suspended_or_not_yet_released_account_is_a_miss(AgentStatus status)
     {
-        using var ctx = await SeededAsync(true, Holder("a", "4", a => a.Status = status));
+        using var ctx = await SeededAsync(true, Holder("a", "04", a => a.Status = status));
 
         Assert.Null(await NewService(ctx).CheckAsync("4"));
     }
@@ -178,9 +179,9 @@ public sealed class PublicServiceIdServiceTests
     public async Task Supervision_and_partners_are_a_miss_even_when_terminated()
     {
         using var ctx = await SeededAsync(true,
-            Holder("tl", "4", a => a.IsTeamLead = true),
-            Holder("tlGone", "5", a => { a.IsTeamLead = true; a.Status = AgentStatus.Terminated; }),
-            Holder("partner", "6", a => a.PartnerAgency = PartnerAgency.LSPD));
+            Holder("tl", "04", a => a.IsTeamLead = true),
+            Holder("tlGone", "05", a => { a.IsTeamLead = true; a.Status = AgentStatus.Terminated; }),
+            Holder("partner", "06", a => a.PartnerAgency = PartnerAgency.LSPD));
         var service = NewService(ctx);
 
         Assert.Null(await service.CheckAsync("4"));
@@ -192,8 +193,8 @@ public sealed class PublicServiceIdServiceTests
     public async Task An_active_account_without_rank_or_codename_is_a_miss()
     {
         using var ctx = await SeededAsync(true,
-            Holder("norank", "4", a => a.Rank = null),
-            Holder("noname", "5", a => a.Codename = " "));
+            Holder("norank", "04", a => a.Rank = null),
+            Holder("noname", "05", a => a.Codename = " "));
         var service = NewService(ctx);
 
         Assert.Null(await service.CheckAsync("4"));
@@ -207,7 +208,7 @@ public sealed class PublicServiceIdServiceTests
         Assert.Equal(["Valid", "Alias", "Title"],
             typeof(PublicServiceIdCheck).GetProperties().Select(p => p.Name).ToArray());
 
-        using var ctx = await SeededAsync(true, Holder("a", "4", a => a.PendingRealName = "Noch Nicht"));
+        using var ctx = await SeededAsync(true, Holder("a", "04", a => a.PendingRealName = "Noch Nicht"));
         var check = await NewService(ctx).CheckAsync("4");
 
         var everything = string.Join('|', typeof(PublicServiceIdCheck).GetProperties().Select(p => p.GetValue(check)));

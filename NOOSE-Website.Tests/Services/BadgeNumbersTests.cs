@@ -5,18 +5,19 @@ namespace NOOSE_Website.Tests.Services;
 public class BadgeNumbersTests
 {
     [Fact]
-    public void All_ContainsTheNumbersFromOneToForty()
+    public void All_ContainsTheNumbersFromOneToNinetyNine()
     {
-        Assert.Equal(40, BadgeNumbers.All.Count);
-        Assert.Equal("1", BadgeNumbers.All[0]);
-        Assert.Equal("40", BadgeNumbers.All[39]);
-        Assert.Equal(Enumerable.Range(1, 40), BadgeNumbers.All.Select(int.Parse));
+        Assert.Equal(99, BadgeNumbers.All.Count);
+        Assert.Equal("01", BadgeNumbers.All[0]);
+        Assert.Equal("99", BadgeNumbers.All[98]);
+        Assert.Equal(Enumerable.Range(1, 99), BadgeNumbers.All.Select(int.Parse));
     }
 
     [Theory]
     [InlineData("1")]
     [InlineData(" 14 ")]
-    [InlineData("40")]
+    [InlineData("07")]
+    [InlineData("99")]
     [InlineData("")]
     [InlineData(null)]
     public void IsAllowed_AcceptsNumbersAndEmpty(string? value)
@@ -24,8 +25,9 @@ public class BadgeNumbersTests
 
     [Theory]
     [InlineData("0")]
-    [InlineData("41")]
-    [InlineData("07")]
+    [InlineData("00")]
+    [InlineData("100")]
+    [InlineData("007")]
     [InlineData("XIV")]
     [InlineData("NOOSE-1")]
     public void IsAllowed_RejectsOtherValues(string value)
@@ -33,9 +35,12 @@ public class BadgeNumbersTests
 
     [Theory]
     [InlineData(" 14 ", "14")]
+    [InlineData(" 4 ", "04")]
+    [InlineData("04", "04")]
+    [InlineData("0", "0")]
     [InlineData(" legacy ", "legacy")]
     [InlineData(" ", null)]
-    public void Normalize_Trims(string value, string? expected)
+    public void Normalize_TrimsAndPads(string value, string? expected)
         => Assert.Equal(expected, BadgeNumbers.Normalize(value));
 
     [Fact]

@@ -2,11 +2,11 @@ using System.Globalization;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Allowed badge numbers, 1 to 40.</summary>
+/// <summary>Allowed badge numbers, 01 to 99.</summary>
 public static class BadgeNumbers
 {
     public static IReadOnlyList<string> All { get; } =
-        Enumerable.Range(1, 40).Select(n => n.ToString(CultureInfo.InvariantCulture)).ToList();
+        Enumerable.Range(1, 99).Select(n => n.ToString("00", CultureInfo.InvariantCulture)).ToList();
 
     /// <summary>Numeric order, with missing and legacy values last.</summary>
     public static int SortKey(string? value)
@@ -14,8 +14,9 @@ public static class BadgeNumbers
 
     public static bool IsAllowed(string? value)
         => string.IsNullOrWhiteSpace(value)
-            || All.Contains(value.Trim(), StringComparer.Ordinal);
+            || All.Contains(Normalize(value), StringComparer.Ordinal);
 
+    /// <summary>Trims and pads 4 to 04.</summary>
     public static string? Normalize(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -23,6 +24,7 @@ public static class BadgeNumbers
             return null;
         }
 
-        return value.Trim();
+        var trimmed = value.Trim();
+        return trimmed is [>= '1' and <= '9'] ? "0" + trimmed : trimmed;
     }
 }
