@@ -71,17 +71,19 @@
             return;
         }
 
-        // stamped on close, whichever way: a window torn down by a reload was never read and comes back
+        if (openAll)
+        {
+            // page stamps itself
+            Nav.NavigateTo("/neuerungen");
+            return;
+        }
+
+        // reload keeps unread
         try
         {
             await NavPreferences.SetNeuerungenLastSeenAsync(agentId, readAt);
         }
         catch { /* best effort */ }
-
-        if (openAll)
-        {
-            Nav.NavigateTo("/neuerungen");
-        }
     }
 
     private bool OnChangelogPage()

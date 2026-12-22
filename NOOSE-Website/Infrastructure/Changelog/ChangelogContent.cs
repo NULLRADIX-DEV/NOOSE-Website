@@ -1145,13 +1145,15 @@ public static class ChangelogContent
             Fix("3.2.57-archiv-suche", "Doks archivierter Personen erscheinen in der Suche nur noch, wenn du das Archiv "
                 + "einschließt. Archivierte Akten fehlen jetzt auch bei den größten Bewegungen im Bedrohungs-Score.",
                 "Suche"),
-            Besser("3.2.58-fap-vorgabe", "Neue Akten, Dokumente und Dateien stehen von Anfang an auf FAP. Nur was eine "
+            Besser("3.2.58-neuerungen-nach-updates", "Die Neuerungen sind nach Updates sortiert: das neueste steht "
+                + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
+            Besser("3.2.59-fap-vorgabe", "Neue Akten, Dokumente und Dateien stehen von Anfang an auf FAP. Nur was eine "
                 + "automatische Freigabe für Partnerbehörden trifft, startet offen. Bestehende offene Akten ohne "
                 + "Freigabe nach außen sind ebenfalls auf FAP gestellt.", "Akten"),
-            Neu("3.2.59-freigabe-oeffnet", "Gibst du eine Akte auf FAP für Partner frei oder schreibst sie öffentlich "
+            Neu("3.2.60-freigabe-oeffnet", "Gibst du eine Akte auf FAP für Partner frei oder schreibst sie öffentlich "
                 + "aus, fragt die Seite nach und stuft sie auf Offen. Dasselbe gilt für eine Anordnung aus einer "
                 + "Ermittlung.", "Akten"),
-            Besser("3.2.60-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
+            Besser("3.2.61-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
                 + "außen dürfen. FAP ist der Normalfall und hat kein Zeichen mehr.", "Akten"),
         ]),
     ];

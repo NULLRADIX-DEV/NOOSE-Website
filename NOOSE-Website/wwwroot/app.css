@@ -4610,6 +4610,39 @@ button.noose-zeile {
     }
 }
 
+/* changelog lines: area beside the text, above it on phones */
+.noose-neuerung-art {
+    margin: 20px 0 4px;
+}
+
+.noose-neuerung-art:first-child {
+    margin-top: 0;
+}
+
+.noose-neuerung {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 72ch);
+    column-gap: 16px;
+    padding: 6px 0;
+}
+
+.noose-neuerung-ungelesen {
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+}
+
+@media screen and (min-width: 600px) {
+    .noose-neuerung-filter > .mud-select {
+        flex: 0 0 240px;
+    }
+}
+
+@media screen and (max-width: 599.98px) {
+    .noose-neuerung {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* === Bewegung === */
 @media screen {
     :root {

@@ -1,4 +1,4 @@
-@* What changed on this site, in the reader's language, grouped by release. *@
+@* What changed on this site, in the reader's language, grouped by update. *@
 @page "/neuerungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using System.Reflection
@@ -17,7 +17,7 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else if (_releases.Count == 0)
+else if (_updates.Count == 0)
 {
     <EmptyState Icon="@Icons.Material.Filled.NewReleases"
                 Title="Noch keine Einträge"
@@ -25,25 +25,22 @@ else if (_releases.Count == 0)
 }
 else
 {
-    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-6 noose-filterleiste">
-        <MudChipSet T="string" SelectedValue="@_kindFilter" SelectedValueChanged="SetKindAsync"
-                    SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
-            <MudChip T="string" Value="@AllKinds" Variant="Variant.Outlined">Alle</MudChip>
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4 noose-filterleiste noose-neuerung-filter">
+        <MudSelect T="string" Value="@_kindFilter" ValueChanged="SetKindAsync" Dense="true"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px;" Class="noose-filter-feld"
+                   Label="Art">
+            <MudSelectItem T="string" Value="@AllKinds">Alle Arten</MudSelectItem>
             @foreach (var k in ChangelogKindDisplay.All)
             {
-                <MudChip T="string" Value="@k.ToString()" Variant="Variant.Outlined"
-                         Color="@ChangelogKindDisplay.Colour(k)"
-                         Icon="@ChangelogKindDisplay.Icon(k)">@ChangelogKindDisplay.Name(k)</MudChip>
+                <MudSelectItem T="string" Value="@k.ToString()">@ChangelogKindDisplay.Name(k)</MudSelectItem>
             }
-        </MudChipSet>
-
-        <MudSpacer />
+        </MudSelect>
 
         @if (_areas.Count > 0)
         {
             <MudSelect T="string" Value="@_areaFilter" ValueChanged="SetAreaAsync" Dense="true"
                        Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px;" Class="noose-filter-feld"
-                       Label="Bereich" Clearable="true">
+                       Label="Bereich">
                 <MudSelectItem T="string" Value="@AllAreas">Alle Bereiche</MudSelectItem>
                 @foreach (var a in _areas)
                 {
@@ -53,6 +50,11 @@ else
         }
     </MudStack>
 
+    @if (_unread > 0)
+    {
+        <MudText Typo="Typo.body2" Class="mb-4">@UnreadLine(_unread)</MudText>
+    }
+
     @if (_visible.Count == 0)
     {
         <EmptyState Icon="@Icons.Material.Filled.FilterAltOff"
@@ -61,38 +63,48 @@ else
     }
     else
     {
-        foreach (var release in _visible)
-        {
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1" Wrap="Wrap.Wrap">
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">
-                        Fassung @release.Version
-                    </MudChip>
-                    <MudText Typo="Typo.subtitle1">@release.Title</MudText>
-                    <MudSpacer />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @release.Date.ToString("dd.MM.yyyy")@(release.BuildNumber is null ? "" : $" · Build {release.BuildNumber}")
-                    </MudText>
-                </MudStack>
-
-                <MudDivider Class="mb-3" />
-
-                @foreach (var entry in release.Entries)
-                {
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start" Class="mb-2">
-                        <MudIcon Icon="@ChangelogKindDisplay.Icon(entry.Kind)"
-                                 Color="@ChangelogKindDisplay.Colour(entry.Kind)" Size="Size.Small" Class="mt-1" />
-                        <div>
-                            <MudText Typo="Typo.body2">@entry.Title</MudText>
-                            @if (!string.IsNullOrWhiteSpace(entry.Area))
+        <MudExpansionPanels MultiExpansion="true">
+            @foreach (var update in _visible)
+            {
+                <MudExpansionPanel @key="update.Key" Expanded="@_open.Contains(update.Key)"
+                                   ExpandedChanged="@(open => Toggle(update.Key, open))">
+                    <TitleContent>
+                        <MudText Typo="Typo.subtitle1">
+                            @(update.Key == _newestKey ? "Neuestes Update" : "Update") vom @update.Date.ToString("dd.MM.yyyy")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            @Count(update.Entries.Count) · Fassung @update.Versions
+                            @if (update.Unread > 0)
                             {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@entry.Area</MudText>
+                                <span class="noose-neuerung-ungelesen"> · @UnreadMark(update)</span>
                             }
-                        </div>
-                    </MudStack>
-                }
-            </MudPaper>
-        }
+                        </MudText>
+                    </TitleContent>
+                    <ChildContent>
+                        @if (_open.Contains(update.Key))
+                        {
+                            @foreach (var kind in ChangelogKindDisplay.All)
+                            {
+                                var lines = update.Entries.Where(e => e.Kind == kind).ToList();
+                                if (lines.Count == 0)
+                                {
+                                    continue;
+                                }
+                                <MudText @key="kind" Typo="Typo.subtitle2" HtmlTag="h3" Color="@ChangelogKindDisplay.Colour(kind)"
+                                         Class="noose-neuerung-art">@ChangelogKindDisplay.Name(kind)</MudText>
+                                @foreach (var entry in lines)
+                                {
+                                    <div @key="entry.Id" class="noose-neuerung">
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@entry.Area</MudText>
+                                        <MudText Typo="Typo.body2">@entry.Title</MudText>
+                                    </div>
+                                }
+                            }
+                        }
+                    </ChildContent>
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
     }
 }
 
@@ -101,8 +113,15 @@ else
     private const string AllAreas = "alle";
 
     private bool _load = true;
-    private List<ChangelogReleaseView> _releases = [];
-    private List<ChangelogReleaseView> _visible = [];
+    private bool _stamped;
+    private DateTime _readAt;
+    private DateTime? _lastSeen;
+    private string? _agentId;
+    private IReadOnlyList<ChangelogUpdateView> _updates = [];
+    private List<ChangelogUpdateView> _visible = [];
+    private HashSet<string> _open = [];
+    private string? _newestKey;
+    private int _unread;
     private List<string> _areas = [];
 
     private string _kindFilter = AllKinds;
@@ -116,8 +135,14 @@ else
         _kindFilter = QueryState.Read(Nav, "art") ?? AllKinds;
         _areaFilter = QueryState.Read(Nav, "bereich") ?? AllAreas;
 
-        _releases = await ChangelogService.GetTimelineAsync();
-        _areas = _releases
+        _agentId = AuthState is null ? null : (await AuthState).User.GetAgentId();
+        _lastSeen = await LastSeenAsync();
+        _readAt = DateTime.UtcNow;
+        var releases = await ChangelogService.GetTimelineAsync();
+        _updates = ChangelogUpdates.From(releases, _lastSeen);
+        _newestKey = _updates.Count > 0 ? _updates[0].Key : null;
+        _unread = _updates.Sum(u => u.Unread);
+        _areas = releases
             .SelectMany(r => r.Entries)
             .Select(e => e.Area)
             .Where(a => !string.IsNullOrWhiteSpace(a))
@@ -126,12 +151,59 @@ else
             .OrderBy(a => a, StringComparer.CurrentCulture)
             .ToList();
 
-        _subtitle = Subtitle(_releases.FirstOrDefault());
+        _subtitle = Subtitle(releases.FirstOrDefault());
         Apply();
         _load = false;
+    }
 
-        // opening the page is the acknowledgement; the update window must not greet the same lines twice
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // never while prerendering
+        if (_load || _stamped)
+        {
+            return;
+        }
+        _stamped = true;
         await StampSeenAsync();
+    }
+
+    private static string Count(int lines) => lines == 1 ? "1 Änderung" : $"{lines} Änderungen";
+
+    private static string UnreadLine(int unread) => unread == 1
+        ? "Seit deinem letzten Besuch ist 1 Änderung dazugekommen."
+        : $"Seit deinem letzten Besuch sind {unread} Änderungen dazugekommen.";
+
+    private static string UnreadMark(ChangelogUpdateView update) => update.Unread == update.Entries.Count
+        ? "noch nicht gelesen"
+        : $"{update.Unread} noch nicht gelesen";
+
+    private void Toggle(string key, bool open)
+    {
+        if (open)
+        {
+            _open.Add(key);
+        }
+        else
+        {
+            _open.Remove(key);
+        }
+    }
+
+    private async Task<DateTime?> LastSeenAsync()
+    {
+        if (string.IsNullOrEmpty(_agentId))
+        {
+            return null;
+        }
+        try
+        {
+            return (await NavPreferences.GetAsync(_agentId)).NeuerungenLastSeenUtc;
+        }
+        catch
+        {
+            /* best effort */
+            return null;
+        }
     }
 
     private static string Subtitle(ChangelogReleaseView? newest)
@@ -167,18 +239,22 @@ else
     {
         var kind = Enum.TryParse<ChangelogKind>(_kindFilter, out var k) ? k : (ChangelogKind?)null;
 
-        _visible = _releases
-            .Select(r => r with
+        _visible = _updates
+            .Select(u =>
             {
-                Entries = r.Entries
+                var lines = u.Entries
                     .Where(e => kind is null || e.Kind == kind)
                     .Where(e => _areaFilter == AllAreas
                         || string.Equals(e.Area, _areaFilter, StringComparison.OrdinalIgnoreCase))
-                    .ToList(),
+                    .ToList();
+                return u with { Entries = lines, Unread = lines.Count(e => e.ArrivedAt > _lastSeen) };
             })
-            // a release whose every line was filtered away is an empty heading, not a result
-            .Where(r => r.Entries.Count > 0)
+            .Where(u => u.Entries.Count > 0)
             .ToList();
+
+        // filtered hits stay visible
+        var filtered = kind is not null || _areaFilter != AllAreas;
+        _open = _visible.Where(u => filtered || u.Unread > 0 || u.Key == _newestKey).Select(u => u.Key).ToHashSet();
     }
 
     private async Task SetKindAsync(string? value)
@@ -202,19 +278,13 @@ else
 
     private async Task StampSeenAsync()
     {
-        if (AuthState is null)
-        {
-            return;
-        }
-        var user = (await AuthState).User;
-        var id = user.GetAgentId();
-        if (string.IsNullOrEmpty(id))
+        if (string.IsNullOrEmpty(_agentId))
         {
             return;
         }
         try
         {
-            await NavPreferences.SetNeuerungenLastSeenAsync(id, DateTime.UtcNow);
+            await NavPreferences.SetNeuerungenLastSeenAsync(_agentId, _readAt);
         }
         catch { /* best effort */ }
     }
