@@ -3,6 +3,7 @@
 @inject IDrugRouteService RouteService
 @inject IFactionService FactionService
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -101,7 +102,7 @@ else
 
         if (!IsEdit)
         {
-            _clearance = ClearanceDraft.ForNew(_user);
+            _clearance = await ClearanceDefaults.ForNewAsync(nameof(DrugRoute), _user);
             _input = new DrugRouteInput();
             await PreselectFactionAsync(_input);
             _load = false;
@@ -127,7 +128,7 @@ else
         }
         if (_input is not null)
         {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, _input.SecrecyLevel, _user);
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
         }
         _loadedFactionId = _input?.FactionId;
         _loadedFactionName = _input?.FactionName;

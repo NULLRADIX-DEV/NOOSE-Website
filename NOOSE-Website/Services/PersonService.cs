@@ -410,7 +410,8 @@ public class PersonService(
             LifeStatus = input.LifeStatus,
             DeadUntil = input.LifeStatus == LifeStatus.Dead ? LifeStatusLogic.DeadUntilFrom(DateTime.UtcNow) : null,
             Classification = input.Classification,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Person), actor, cancellationToken: cancellationToken),
         };
         ChildrenMap(person, input);
         await SuggestionsStageAsync(db, person, cancellationToken);
@@ -455,9 +456,10 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        person.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? person.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, level, input.SecrecyReason, actor);
+        person.SecrecyLevel = level;
         person.LifeStatus = input.LifeStatus;
         if (input.LifeStatus == LifeStatus.Dead)
         {
@@ -480,7 +482,7 @@ public class PersonService(
         ChildrenMap(person, input);
         await SuggestionsStageAsync(db, person, cancellationToken);
 
-        await sapGrants.SetInSaveAsync(db, nameof(Person), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Person), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
         scoreQueue.Enqueue(id);
@@ -1034,7 +1036,7 @@ public class PersonService(
     /// <summary>Stage profile values (weapons/vehicles/locations) for the shared suggestion catalog; classified records excluded. Caller persists it.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Person person, CancellationToken cancellationToken)
     {
-        if (person.IsRestricted)
+        if (DocumentClassificationRules.IsRestricted(person.SecrecyLevel))
         {
             return;
         }

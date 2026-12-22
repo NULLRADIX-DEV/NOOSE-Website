@@ -1,6 +1,7 @@
 @using Microsoft.Extensions.Options
 @using NOOSE_Website.Services.Import
 @inject IGoogleImportService GoogleImport
+@inject IClearanceDefaults ClearanceDefaults
 @inject IOptions<GoogleDriveOptions> DriveOptions
 @inject ISnackbar Snackbar
 @inject ILogger<GoogleImportDialog> Logger
@@ -58,7 +59,7 @@
 
             <MudTextField @bind-Value="_title" Label="Titel (leer = Titel aus Google)" Variant="Variant.Outlined" MaxLength="300" />
             <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined" MaxLength="120" />
-            @if (_clearance.HasChoice)
+            @if (_clearance is { HasChoice: true })
             {
                 <ClearancePicker @bind-Value="_classification" Draft="_clearance" Disabled="_busy" HelperText="Bestimmt, wer das Dokument sehen darf." />
             }
@@ -87,8 +88,8 @@
     private GoogleImportMode _mode = GoogleImportMode.Original;
     private string? _title;
     private string? _category;
-    private DocumentClassification _classification;
-    private ClearanceDraft _clearance = default!;
+    private DocumentClassification? _classification;
+    private ClearanceDraft? _clearance;
     private bool _busy;
 
     // the sign-in tab sits between link and upload only when it is configured
@@ -106,7 +107,7 @@
         _ => _upload is not null,
     };
 
-    protected override void OnInitialized() => _clearance = ClearanceDraft.ForNew(User);
+    protected override async Task OnInitializedAsync() => _clearance = await ClearanceDefaults.ForNewAsync(nameof(Document), User);
 
     private void Picked(GoogleDriveChoice choice) => _drive = choice;
 
@@ -159,7 +160,7 @@
                 Title = _title,
                 Category = _category,
                 Classification = _classification,
-                SapAgentIds = _clearance.ListToSend(_classification),
+                SapAgentIds = _clearance?.ListToSend(_classification),
             }, User);
             MudDialog.Close(DialogResult.Ok(document.Id));
         }

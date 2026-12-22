@@ -1149,6 +1149,14 @@ public static class ChangelogContent
                 + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
             Besser("3.2.59-dienstnummern-99", "Dienstnummern gehen jetzt von 01 bis 99. Aus einer einstelligen Nummer wie "
                 + "4 wird 04, gedruckte Ausweise bleiben gültig.", "Personal"),
+            Besser("3.2.60-fap-vorgabe", "Neue Akten, Dokumente und Dateien stehen von Anfang an auf FAP. Nur was eine "
+                + "automatische Freigabe für Partnerbehörden trifft, startet offen. Bestehende offene Akten ohne "
+                + "Freigabe nach außen sind ebenfalls auf FAP gestellt.", "Akten"),
+            Neu("3.2.61-freigabe-oeffnet", "Gibst du eine Akte auf FAP für Partner frei oder schreibst sie öffentlich "
+                + "aus, fragt die Seite nach und stuft sie auf Offen. Dasselbe gilt für eine Anordnung aus einer "
+                + "Ermittlung.", "Akten"),
+            Besser("3.2.62-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
+                + "außen dürfen. FAP ist der Normalfall und hat kein Zeichen mehr.", "Akten"),
         ]),
     ];
 }

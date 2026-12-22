@@ -26,7 +26,7 @@ public interface IPartnerUnitService
     Task<IReadOnlyList<PartnerRuleView>> GetRulesAsync(string unitId, CancellationToken cancellationToken = default);
 
     /// <summary>Replaces the release rules of one unit. Admin only.</summary>
-    Task SaveRulesAsync(string unitId, IReadOnlyList<PartnerRuleView> rules, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task SaveRulesAsync(string unitId, IReadOnlyList<PartnerRuleView> rules, ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default);
 
     /// <summary>Saves (or, when null, clears) a unit's record-type and tab allowlist. Admin only.</summary>
     Task SaveVisibilityAsync(string id, PartnerUnitVisibility? visibility, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

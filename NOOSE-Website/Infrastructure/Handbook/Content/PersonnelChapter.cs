@@ -550,7 +550,8 @@ internal static class PersonnelChapter
                 <p>Jedes Partnerkonto gehört zu einer <strong>Einheit</strong> seiner Behörde, bei der DoJ etwa SID,
                 State Attorney Office oder Chief. Beide Freigaben gehen an eine Behörde, eine Einheit oder ein einzelnes
                 Konto. Die <strong>Typ-Erlaubnis</strong> je Einheit schränkt danach nur noch ein; sie gibt nichts
-                frei. Ein Partner sieht nur Akten der Freigabestufe <em>Offen</em>, auch FAP bleibt im FIB. Bekommt eine
+                frei. Ein Partner sieht nur Akten der Freigabestufe <em>Offen</em>, auch FAP bleibt im FIB. Gibst du eine
+                Akte auf FAP frei, wird sie nach einer Rückfrage auf <em>Offen</em> gestuft. Bekommt eine
                 freigegebene Akte eine andere Stufe, verschwindet sie sofort für den Partner. Ein Konto kann als <strong>Leitung</strong> seiner Einheit
                 markiert sein; ob eine Leitung alle Ermittlungen der beteiligten Taskforces sieht, stellt die Einheit
                 ein.</p>

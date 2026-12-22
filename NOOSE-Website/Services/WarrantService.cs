@@ -240,7 +240,7 @@ public class WarrantService(
 
     // ---- writes ----
 
-    public async Task<Warrant> CreateAsync(WarrantInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task<Warrant> CreateAsync(WarrantInput input, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         var investigationId = input.InvestigationId.TrimToNull();
         if (investigationId is null)
@@ -311,6 +311,13 @@ public class WarrantService(
         {
             throw new InvalidOperationException("Die Person wurde nicht gefunden.");
         }
+        // prosecutors are partners
+        var opens = investigationId is not null
+            && await RecordVisibility.StoredLevelAsync(db, nameof(Person), personId, cancellationToken) == DocumentClassification.Fap;
+        if (opens && !openRecord)
+        {
+            throw new ReleaseOpeningRequiredException();
+        }
         // a warrant of an investigation names no case: its partners would read a case nobody released to them
         var caseId = scope.IsPartner || investigationId is not null ? null : input.CaseId.TrimToNull();
         if (caseId is not null && !await db.Cases.OnlyVisible(db, scope).AnyAsync(c => c.Id == caseId, cancellationToken))
@@ -343,6 +350,10 @@ public class WarrantService(
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         warrant.CaseNumber = await caseNumber.NextAsync(db, WarrantRules.CaseNumberPrefix, cancellationToken);
         db.Warrants.Add(warrant);
+        if (opens)
+        {
+            await ReleaseOpening.StageAsync(db, nameof(Person), personId, $"Anordnung {warrant.CaseNumber} für die Staatsanwaltschaft", actor, cancellationToken);
+        }
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 

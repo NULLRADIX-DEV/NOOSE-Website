@@ -338,6 +338,25 @@ public static class PartnerVisibility
         => db.PartnerReleaseRules.Where(r => r.Agency == agency && r.EntityType == entityType).Select(r => r.Scope)
             .Concat(UnitRules(db, partnerAgentId, entityType).Select(r => r.Scope));
 
+    /// <summary>Rule scopes of one type any agency or unit has.</summary>
+    private static IQueryable<PartnerRuleScope> AnyRuleScopes(AppDbContext db, string entityType)
+        => db.PartnerReleaseRules.Where(r => r.EntityType == entityType).Select(r => r.Scope)
+            .Concat(db.PartnerUnitReleaseRules.Where(r => r.EntityType == entityType).Select(r => r.Scope));
+
+    /// <summary>True when a rule releases members of bad factions; those need an open faction.</summary>
+    public static Task<bool> HasMemberRuleAsync(AppDbContext db, CancellationToken cancellationToken = default)
+        => AnyRuleScopes(db, nameof(Person)).AnyAsync(s => s == PartnerRuleScope.BadFactionMembers, cancellationToken);
+
+    /// <summary>True when a rule would reach a new record of this type as soon as it is open.</summary>
+    public static async Task<bool> RulesCoverNewAsync(AppDbContext db, string entityType, bool isBadFaction,
+        CancellationToken cancellationToken = default)
+    {
+        var scopes = await AnyRuleScopes(db, entityType).Distinct().ToListAsync(cancellationToken);
+        return scopes.Contains(PartnerRuleScope.All)
+            || (entityType == nameof(Faction) && isBadFaction
+                && (scopes.Contains(PartnerRuleScope.BadFactions) || await HasMemberRuleAsync(db, cancellationToken)));
+    }
+
     /// <summary>Parent ids of one type released whole by a share.</summary>
     public static IQueryable<string> WholeSharedIds(AppDbContext db, PartnerAgency agency, string? partnerAgentId, string entityType)
         => ActiveShares(db)

@@ -1023,7 +1023,7 @@ public static partial class DossierContextBuilder
         // the file itself is a binary the assistant never reads; only what the library knows about it
         sb.AppendLine("Der Dateiinhalt selbst steht nicht als Text zur Verfügung.");
 
-        return new DossierContext(f.Title, sb.ToString(), f.IsRestricted, Level: f.SecrecyLevel);
+        return new DossierContext(f.Title, sb.ToString(), DocumentClassificationRules.IsRestricted(f.SecrecyLevel), Level: f.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildTrainingModuleAsync(AppDbContext db, string id, CancellationToken ct)

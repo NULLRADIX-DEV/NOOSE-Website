@@ -17,7 +17,7 @@
                     {
                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Archiviert</MudChip>
                     }
-                    @if (r.IsRestricted)
+                    @if (DocumentClassificationRules.IsRestricted(r.SecrecyLevel))
                     {
                         <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Warning" />
                     }

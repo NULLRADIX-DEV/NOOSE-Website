@@ -1,6 +1,7 @@
 @* Release dialog; leadership sees full release UI, others see a request form. *@
 @inject IPartnerShareService ShareService
 @inject IPartnerUnitService Units
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -15,6 +16,7 @@
                 Geben Sie diese Akte gezielt für einzelne Partnerbehörden frei. „Ganze Akte" schließt alle
                 Inhalte ein, verknüpfte Akten nur mit der Freigabestufe „Offen“; ohne diesen Haken ist nur die Akte selbst sichtbar.
                 Mit einer Gültigkeit endet der Zugriff von selbst; sie lässt sich später verlängern oder verkürzen.
+                Eine Akte auf FAP wird mit der Freigabe auf „Offen“ gestuft.
             </MudText>
             @foreach (var st in _states)
             {
@@ -126,6 +128,7 @@
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
                 Beantragen Sie, dass diese Akte für eine Partnerbehörde oder einen einzelnen Partner freigegeben
                 wird. Die Führung entscheidet über den Antrag; bei Genehmigung wird die Freigabe automatisch gesetzt.
+                Eine Akte auf FAP wird dabei auf „Offen“ gestuft.
             </MudText>
             <MudRadioGroup T="bool" @bind-Value="_reqIndividual" Class="mb-3">
                 <MudRadio T="bool" Value="false" Color="Color.Primary">Behörde</MudRadio>
@@ -236,8 +239,9 @@
         try
         {
             var isNew = _unitShares.All(s => s.UnitId != unitId);
-            await ShareService.SetUnitAsync(EntityType, EntityId, unitId, released, includesChildren, setExpiry, validUntil, _user);
-            if (isNew)
+            var done = await OpeningPrompt.RunAsync(DialogService, open =>
+                ShareService.SetUnitAsync(EntityType, EntityId, unitId, released, includesChildren, setExpiry, validUntil, _user, open));
+            if (isNew && done)
             {
                 _newUnitExpiry = null;
             }
@@ -268,14 +272,9 @@
     {
         try
         {
-            if (withExpiry)
-            {
-                await ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, validUntil, _user);
-            }
-            else
-            {
-                await ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, _user);
-            }
+            await OpeningPrompt.RunAsync(DialogService, open => withExpiry
+                ? ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, validUntil, _user, open)
+                : ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, _user, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -311,7 +310,8 @@
     {
         try
         {
-            await ShareService.SetValidUntilAsync(EntityType, EntityId, agency, partnerAgentId, validUntil, _user);
+            await OpeningPrompt.RunAsync(DialogService, open =>
+                ShareService.SetValidUntilAsync(EntityType, EntityId, agency, partnerAgentId, validUntil, _user, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -331,14 +331,9 @@
     {
         try
         {
-            if (withExpiry)
-            {
-                await ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, validUntil, _user);
-            }
-            else
-            {
-                await ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, _user);
-            }
+            await OpeningPrompt.RunAsync(DialogService, open => withExpiry
+                ? ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, validUntil, _user, open)
+                : ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, _user, open));
             await ReloadAsync();
         }
         catch (Exception ex)

@@ -45,7 +45,7 @@ public class PartnerAgencyProfileService(IDbContextFactory<AppDbContext> dbFacto
         => (await GetFeaturesAsync(user, cancellationToken)).HasFlag(feature);
 
     public async Task SaveAsync(PartnerAgency agency, PartnerFeature features, PartnerContent blocked, IReadOnlyList<PartnerRuleView> rules,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireAdmin(actor);
         foreach (var rule in rules)
@@ -68,6 +68,11 @@ public class PartnerAgencyProfileService(IDbContextFactory<AppDbContext> dbFacto
         profile.BlockedContent = blocked;
 
         var existing = await db.PartnerReleaseRules.Where(r => r.Agency == agency).ToListAsync(cancellationToken);
+        var wider = rules.Where(r => existing.All(e => e.EntityType != r.EntityType || e.Scope != r.Scope)).ToList();
+        if (!openRecords)
+        {
+            await ReleaseOpening.RequireNoneOnFapAsync(db, wider, cancellationToken);
+        }
         foreach (var rule in rules)
         {
             var row = existing.FirstOrDefault(r => r.EntityType == rule.EntityType);
@@ -84,7 +89,13 @@ public class PartnerAgencyProfileService(IDbContextFactory<AppDbContext> dbFacto
         }
         db.PartnerReleaseRules.RemoveRange(existing.Where(r => rules.All(n => n.EntityType != r.EntityType)));
 
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var rule in wider)
+        {
+            await ReleaseOpening.ForRuleAsync(db, rule.EntityType, rule.Scope, actor, cancellationToken);
+        }
+        await tx.CommitAsync(cancellationToken);
         cache.Remove(CacheKey(agency));
     }
 

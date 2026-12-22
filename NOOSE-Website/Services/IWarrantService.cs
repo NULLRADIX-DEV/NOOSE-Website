@@ -41,7 +41,7 @@ public interface IWarrantService
     /// <summary>A person or case a new warrant may concern, if the viewer may see it.</summary>
     Task<WarrantTarget?> GetTargetAsync(string type, string id, ClaimsPrincipal viewer, CancellationToken cancellationToken = default);
 
-    Task<Warrant> CreateAsync(WarrantInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task<Warrant> CreateAsync(WarrantInput input, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Signs a request; it is valid from now for <paramref name="validityDays"/> days.</summary>
     Task SignAsync(string id, int validityDays, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

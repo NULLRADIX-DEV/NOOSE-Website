@@ -235,7 +235,8 @@ public class PartyService(
             Targets = input.Targets.TrimToNull(),
             Remarks = input.Remarks.TrimToNull(),
             Classification = input.Classification,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Party), actor, cancellationToken: cancellationToken),
         };
 
         if (input.Classification != Classification.Unknown)
@@ -292,7 +293,7 @@ public class PartyService(
             }
             if (added.Count > 0)
             {
-                await SuggestionsStageAsync(db, party.IsRestricted, input.Members.Select(m => m.Role), cancellationToken);
+                await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(party.SecrecyLevel), input.Members.Select(m => m.Role), cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 foreach (var pid in added)
                 {
@@ -336,11 +337,12 @@ public class PartyService(
         party.Description = input.Description.TrimToNull();
         party.Targets = input.Targets.TrimToNull();
         party.Remarks = input.Remarks.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, party.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(Party), id, party.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        party.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? party.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, party.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(Party), id, party.SecrecyLevel, level, input.SecrecyReason, actor);
+        party.SecrecyLevel = level;
 
-        await sapGrants.SetInSaveAsync(db, nameof(Party), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Party), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(party), "einer Parteiakte",
@@ -492,7 +494,7 @@ public class PartyService(
             Role = input.Role.TrimToNull(),
             IsLead = input.IsLead,
         });
-        await SuggestionsStageAsync(db, party.IsRestricted, new[] { input.Role }, cancellationToken);
+        await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(party.SecrecyLevel), new[] { input.Role }, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await PartyColleaguesSyncAsync(db, personId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
@@ -514,7 +516,7 @@ public class PartyService(
         }
         member.Role = role.TrimToNull();
         member.IsLead = isLead;
-        await SuggestionsStageAsync(db, member.Party?.IsRestricted != false, new[] { role }, cancellationToken);
+        await SuggestionsStageAsync(db, member.Party is not { } party || DocumentClassificationRules.IsRestricted(party.SecrecyLevel), new[] { role }, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await threat.NewCalculatePersonScoreAsync(member.PersonId, cancellationToken);
     }

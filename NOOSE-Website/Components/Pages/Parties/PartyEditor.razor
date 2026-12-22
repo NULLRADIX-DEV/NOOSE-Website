@@ -2,6 +2,7 @@
 @page "/parteien/{Id}/bearbeiten"
 @inject IPartyService PartyService
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -89,7 +90,7 @@ else
 
         if (!IsEdit)
         {
-            _clearance = ClearanceDraft.ForNew(_user);
+            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Party), _user);
             _input = new PartyInput();
             _load = false;
             return;
@@ -110,7 +111,7 @@ else
         }
         if (_input is not null)
         {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Party), Id!, _input.SecrecyLevel, _user);
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Party), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
         }
         _load = false;
     }

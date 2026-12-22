@@ -2,6 +2,7 @@
 @inject ILibraryService LibraryService
 @inject ILibraryStorageService Storage
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -127,7 +128,7 @@ else
 
     private async Task UploadAsync()
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", ClearanceDraft.ForNew(_user));
+        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", await ClearanceDefaults.ForNewAsync(nameof(LibraryFile), _user));
         if (result is null || result.Files.Count == 0)
         {
             return;

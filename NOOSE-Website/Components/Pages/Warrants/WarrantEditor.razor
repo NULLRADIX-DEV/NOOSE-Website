@@ -5,6 +5,7 @@
 @inject IInvestigationService InvestigationService
 @inject ILawService LawService
 @inject NavigationManager Nav
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject SharesBroadcaster SharesBroadcaster
@@ -235,10 +236,15 @@ else
             _input.PersonId = _person.TargetId;
             _input.CaseId = _case?.TargetId;
             _input.LawIds = _laws.Select(l => l.Id).ToList();
-            var created = await WarrantService.CreateAsync(_input, _user);
+            Warrant? created = null;
+            if (!await OpeningPrompt.RunAsync(DialogService, async open => created = await WarrantService.CreateAsync(_input, _user, open)))
+            {
+                _saving = false;
+                return;
+            }
             await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
             SharesBroadcaster.Report();
-            Snackbar.Add($"Anordnung {created.CaseNumber} beantragt.", Severity.Success);
+            Snackbar.Add($"Anordnung {created!.CaseNumber} beantragt.", Severity.Success);
             Nav.NavigateTo($"/anordnungen/{created.Id}");
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)

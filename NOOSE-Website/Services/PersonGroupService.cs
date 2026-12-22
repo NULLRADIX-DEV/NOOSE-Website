@@ -243,7 +243,8 @@ public class PersonGroupService(
             Kind = input.Kind,
             Classification = input.Classification,
             EstimatedMemberCount = input.EstimatedMemberCount,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(PersonGroup), actor, cancellationToken: cancellationToken),
         };
 
         if (input.Classification != Classification.Unknown)
@@ -344,11 +345,12 @@ public class PersonGroupService(
         group.Targets = input.Targets.TrimToNull();
         group.Kind = input.Kind;
         group.EstimatedMemberCount = input.EstimatedMemberCount;
-        Permission.RequireMayAssignClassification(actor, group.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(PersonGroup), id, group.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        group.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? group.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, group.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(PersonGroup), id, group.SecrecyLevel, level, input.SecrecyReason, actor);
+        group.SecrecyLevel = level;
 
-        await sapGrants.SetInSaveAsync(db, nameof(PersonGroup), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(PersonGroup), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(group), "einer Gruppenakte",

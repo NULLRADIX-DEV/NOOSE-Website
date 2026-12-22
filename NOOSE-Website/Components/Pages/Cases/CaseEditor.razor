@@ -2,6 +2,7 @@
 @page "/vorgaenge/{Id}/bearbeiten"
 @inject ICaseService CaseService
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -87,7 +88,7 @@ else
 
         if (!IsEdit)
         {
-            _clearance = ClearanceDraft.ForNew(_user);
+            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Case), _user);
             _input = new CaseInput();
             _load = false;
             return;
@@ -110,7 +111,7 @@ else
         }
         if (_input is not null)
         {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, _input.SecrecyLevel, _user);
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
         }
         _load = false;
     }

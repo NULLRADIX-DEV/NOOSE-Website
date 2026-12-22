@@ -40,7 +40,7 @@ public class PersonMergeService(
         // before bulk writes
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), source.Id, source.SecrecyLevel, cancellationToken);
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), target.Id, target.SecrecyLevel, cancellationToken);
-        var mergedLevel = DocumentClassificationRules.Stricter(source.SecrecyLevel, target.SecrecyLevel);
+        var mergedLevel = MergedLevel(source.SecrecyLevel, target.SecrecyLevel);
         Permission.RequireMayAssignClassification(actor, target.SecrecyLevel, mergedLevel);
 
         // content and level
@@ -326,6 +326,7 @@ public class PersonMergeService(
             target.Description = source.Description;
         }
         var targetBecomesRestricted = !target.IsRestricted && mergedLevel != DocumentClassification.None;
+        CriticalChange.NoteSecrecy(db, type, targetId, target.SecrecyLevel, mergedLevel, "Zusammenführung mit einer offenen Akte", actor);
         target.SecrecyLevel = mergedLevel;
         await sapGrants.MergeInSaveAsync(db, type, sourceId, targetId, mergedLevel, actor, cancellationToken);
         // wanted flag survives, else the merge lifts it with no reason
@@ -379,9 +380,15 @@ public class PersonMergeService(
         }
     }
 
+    /// <summary>The stricter level, but Open wins over FAP: that record may already be outside.</summary>
+    private static DocumentClassification MergedLevel(DocumentClassification source, DocumentClassification target)
+        => (source, target) is (DocumentClassification.None, DocumentClassification.Fap) or (DocumentClassification.Fap, DocumentClassification.None)
+            ? DocumentClassification.None
+            : DocumentClassificationRules.Stricter(source, target);
+
     /// <summary>Deletion reason on the source; names the target only when every agent may read it.</summary>
     private static string MergeReason(Person target)
-        => target.IsRestricted
+        => DocumentClassificationRules.IsRestricted(target.SecrecyLevel)
             ? "Zusammengeführt in eine andere Akte (Duplikat)."
             : $"Zusammengeführt in „{target.Name}“ ({target.CaseNumber}).";
 }

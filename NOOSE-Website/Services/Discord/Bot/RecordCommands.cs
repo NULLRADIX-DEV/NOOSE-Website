@@ -91,7 +91,7 @@ public sealed class RecordCommands(
         {
             status.Add($"{DiscordCards.HazardEmoji(hazard)} Gefahr {HazardLevelLogic.Name(hazard)} ({score})");
         }
-        if (person.SecrecyLevel != DocumentClassification.None)
+        if (DocumentClassificationRules.IsRestricted(person.SecrecyLevel))
         {
             status.Add("🔒 " + DocumentClassificationDisplay.ChipLabel(person.SecrecyLevel));
         }
@@ -202,7 +202,7 @@ public sealed class RecordCommands(
         {
             status.Add("🏛️ staatlich");
         }
-        if (faction.SecrecyLevel != DocumentClassification.None)
+        if (DocumentClassificationRules.IsRestricted(faction.SecrecyLevel))
         {
             status.Add("🔒 " + DocumentClassificationDisplay.ChipLabel(faction.SecrecyLevel));
         }

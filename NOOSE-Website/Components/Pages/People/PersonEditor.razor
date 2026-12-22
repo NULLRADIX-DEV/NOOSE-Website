@@ -2,6 +2,7 @@
 @page "/personen/{Id}/bearbeiten"
 @inject IPersonService PersonService
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -133,7 +134,7 @@ else
 
         if (!IsEdit)
         {
-            _clearance = ClearanceDraft.ForNew(_user);
+            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Person), _user);
             _input = new PersonInput();
             _load = false;
             return;
@@ -159,7 +160,7 @@ else
         }
         if (_input is not null)
         {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, _input.SecrecyLevel, _user);
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
         }
         _load = false;
     }

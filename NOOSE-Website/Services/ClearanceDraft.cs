@@ -10,6 +10,8 @@ namespace NOOSE_Website.Services;
 public sealed class ClearanceDraft
 {
     private readonly ClearanceScope _scope;
+    private DocumentClassification _badFactionLevel;
+    private bool _isBadFaction;
 
     private ClearanceDraft(ClearanceScope scope, DocumentClassification stored, IReadOnlyList<SapMemberView>? members)
     {
@@ -19,7 +21,10 @@ public sealed class ClearanceDraft
         AgentIds = StoredIds ?? [];
     }
 
-    /// <summary>Level the record holds in the database; Open for a new one.</summary>
+    /// <summary>Nothing is stored yet, so no change of level needs a reason.</summary>
+    public bool IsNew { get; private init; }
+
+    /// <summary>Level the record holds in the database; the starting level for a new one.</summary>
     public DocumentClassification Stored { get; private set; }
 
     /// <summary>Stored SAP list; null when it could not be loaded, then it stays untouched.</summary>
@@ -42,7 +47,19 @@ public sealed class ClearanceDraft
     public bool HasChoice => Options.Count > 1;
 
     /// <summary>Draft of a record that does not exist yet.</summary>
-    public static ClearanceDraft ForNew(ClaimsPrincipal user) => new(ClearanceScope.From(user), DocumentClassification.None, []);
+    public static ClearanceDraft ForNew(ClaimsPrincipal user, DocumentClassification level = DocumentClassification.None,
+        DocumentClassification? badFactionLevel = null)
+        => new(ClearanceScope.From(user), level, []) { IsNew = true, _badFactionLevel = badFactionLevel ?? level };
+
+    /// <summary>A bad faction may start on another level; swaps the two for a new record.</summary>
+    public void SetBadFaction(bool isBadFaction)
+    {
+        if (IsNew && isBadFaction != _isBadFaction)
+        {
+            (Stored, _badFactionLevel) = (_badFactionLevel, Stored);
+            _isBadFaction = isBadFaction;
+        }
+    }
 
     /// <summary>Draft of a stored record; loads its SAP list only on SAP.</summary>
     public static async Task<ClearanceDraft> ForRecordAsync(ISapGrantService grants, string entityType, string entityId,
@@ -66,8 +83,9 @@ public sealed class ClearanceDraft
 
     /// <summary>SAP list for the service: null leaves the stored one alone, never an empty list.</summary>
     /// <remarks>A new list names the editor too: if the record became SAP meanwhile, the service would not add them.</remarks>
-    public IReadOnlyList<string>? ListToSend(DocumentClassification level)
+    public IReadOnlyList<string>? ListToSend(DocumentClassification? chosen)
     {
+        var level = chosen ?? Stored;
         if (level != DocumentClassification.Sap || AgentIds.Count == 0)
         {
             return null;
@@ -82,8 +100,9 @@ public sealed class ClearanceDraft
     }
 
     /// <summary>What keeps this level and list from being saved, null when nothing does.</summary>
-    public string? Problem(DocumentClassification level)
+    public string? Problem(DocumentClassification? chosen)
     {
+        var level = chosen ?? Stored;
         if (level != DocumentClassification.Sap || Stored != DocumentClassification.Sap || !ListChanged)
         {
             return null;
@@ -93,8 +112,9 @@ public sealed class ClearanceDraft
     }
 
     /// <summary>The editor takes their own access away with this save.</summary>
-    public bool LosesAccess(DocumentClassification level)
+    public bool LosesAccess(DocumentClassification? chosen)
     {
+        var level = chosen ?? Stored;
         if (level != DocumentClassification.Sap)
         {
             return level != Stored && !_scope.CanSee(level);
@@ -107,7 +127,7 @@ public sealed class ClearanceDraft
 
     /// <summary>The editor could not put the stored level back after leaving it.</summary>
     public bool IsOneWay(DocumentClassification level)
-        => level != Stored && Stored != DocumentClassification.None && !_scope.AssignableOptions().Contains(Stored);
+        => !IsNew && level != Stored && Stored != DocumentClassification.None && !_scope.AssignableOptions().Contains(Stored);
 
     /// <summary>Takes over a newer state of the record; own picks stay.</summary>
     public void Rebase(ClearanceDraft fresh)

@@ -688,10 +688,15 @@ public sealed class WarrantServiceTests : IDisposable
                 a.PartnerAgency = PartnerAgency.DoJ;
                 a.PartnerRank = PartnerRank.Chief;
             }));
+            db.Users.Add(Seed.Agent("lead"));
             db.Investigations.Add(new Investigation { Id = "inv", Title = "Akte", CaseNumber = "FIB-ER-2026-0001" });
             db.InvestigationParticipants.Add(new InvestigationParticipant
             {
                 InvestigationId = "inv", AgentId = "partner", Role = InvestigationRole.Lead,
+            });
+            db.InvestigationParticipants.Add(new InvestigationParticipant
+            {
+                InvestigationId = "inv", AgentId = "lead", Role = InvestigationRole.Lead,
             });
             db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Otto", PersonId = "p-open" });
             db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Fritz", PersonId = "p-fap" });
@@ -705,5 +710,11 @@ public sealed class WarrantServiceTests : IDisposable
         input.InvestigationId = "inv";
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.CreateAsync(input, As(Partner())));
         Assert.Equal("Die Person steht nicht mit Personenakte in dieser Ermittlung.", ex.Message);
+
+        // agent opens it
+        await Assert.ThrowsAsync<ReleaseOpeningRequiredException>(() => _svc.CreateAsync(input, As(Leader())));
+        await _svc.CreateAsync(input, As(Leader()), openRecord: true);
+        using var read = _ctx.NewContext();
+        Assert.Equal(DocumentClassification.None, read.People.Single(p => p.Id == "p-fap").SecrecyLevel);
     }
 }

@@ -224,7 +224,8 @@ public class CaseService(
             ClosingNote = input.ClosingNote.TrimToNull(),
             CompletedAt = isCompleted ? DateTime.UtcNow : null,
             Classification = input.Classification,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Case), actor, cancellationToken: cancellationToken),
         };
 
         if (input.Classification != Classification.Unknown)
@@ -232,7 +233,7 @@ public class CaseService(
             db.ClassificationHistory.Add(ClassificationHelper.Entry(nameof(Case), @case.Id, input.Classification, input.ClassificationJustification, actor));
         }
 
-        await SuggestionsStageAsync(db, @case.IsRestricted, input.Type, cancellationToken);
+        await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(@case.SecrecyLevel), input.Type, cancellationToken);
 
         db.Cases.Add(@case);
         await sapGrants.SetInSaveAsync(db, nameof(Case), @case.Id, @case.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
@@ -279,9 +280,10 @@ public class CaseService(
         @case.Description = input.Description.TrimToNull();
         @case.Summary = input.Summary.TrimToNull();
         @case.ClosingNote = input.ClosingNote.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, @case.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(Case), id, @case.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        @case.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? @case.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, @case.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(Case), id, @case.SecrecyLevel, level, input.SecrecyReason, actor);
+        @case.SecrecyLevel = level;
 
         if (isCompleted && !wasCompleted)
         {
@@ -292,8 +294,8 @@ public class CaseService(
             @case.CompletedAt = null;
         }
 
-        await SuggestionsStageAsync(db, @case.IsRestricted, input.Type, cancellationToken);
-        await sapGrants.SetInSaveAsync(db, nameof(Case), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(@case.SecrecyLevel), input.Type, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Case), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         await MentionNotify.DeltaAsync(notifications, oldMentions, MentionScope(@case), "einem Vorgang",
