@@ -20,15 +20,19 @@
             {
                 <MudText Typo="Typo.body2">Der Agent hat @standing.Program schon: @standing.Source.</MudText>
             }
-            <MudGrid Spacing="2">
-                <MudItem xs="12" sm="7">
-                    <MudDatePicker @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true" Clearable="true"
-                                   DateFormat="dd.MM.yyyy" MinDate="DateTime.Today" HelperText="Ohne Datum gilt sie, bis sie entzogen wird." />
-                </MudItem>
-                <MudItem xs="12" sm="5">
-                    <MudTimePicker @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" Disabled="@(_date is null)" />
-                </MudItem>
-            </MudGrid>
+            <MudSwitch T="bool" @bind-Value="_unlimited" Color="Color.Primary" Label="Unbefristet, bis sie entzogen wird" />
+            @if (!_unlimited)
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="7">
+                        <MudDatePicker @ref="_datePicker" @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true"
+                                       DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" MinDate="DateTime.Today" />
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudTimePicker @ref="_timePicker" @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" />
+                    </MudItem>
+                </MudGrid>
+            }
             <MudTextField @bind-Value="_reason" Label="Begründung (optional)" Variant="Variant.Outlined" Lines="2" Immediate="true"
                           MaxLength="@ClearanceGrantRules.MaxReasonLength" Counter="@ClearanceGrantRules.MaxReasonLength"
                           HelperText="Der Agent liest sie in seiner Personalakte." />
@@ -41,8 +45,6 @@
 </MudDialog>
 
 @code {
-    private static readonly TimeSpan EndOfDay = new(23, 59, 0);
-
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter, EditorRequired] public string AgentId { get; set; } = default!;
@@ -53,8 +55,11 @@
 
     private IReadOnlyList<ClearanceProgram> _programs = [];
     private ClearanceProgram _program;
+    private bool _unlimited;
     private DateTime? _date;
-    private TimeSpan? _time = EndOfDay;
+    private TimeSpan? _time;
+    private MudDatePicker? _datePicker;
+    private MudTimePicker? _timePicker;
     private string? _reason;
     private bool _saves;
 
@@ -75,11 +80,8 @@
     private void Pick(ClearanceProgram program)
     {
         _program = program;
-        var running = Running;
-        var end = running?.ValidUntil is { } until ? MeetingTime.Local(until) : (DateTime?)null;
-        _date = end?.Date;
-        _time = end?.TimeOfDay ?? EndOfDay;
-        _reason = running?.Reason;
+        (_unlimited, _date, _time, _) = ClearanceEndInput.From(Running);
+        _reason = Running?.Reason;
     }
 
     private async Task SaveAsync()
@@ -88,12 +90,18 @@
         {
             return;
         }
+        var end = new ClearanceEndInput(_unlimited, _date, _time,
+            _datePicker?.ConversionError == true || _timePicker?.ConversionError == true);
+        if (end.Problem(DateTime.UtcNow) is { } problem)
+        {
+            Snackbar.Add(problem, Severity.Warning);
+            return;
+        }
         _saves = true;
         try
         {
-            DateTime? end = _date is { } day ? MeetingTime.ToUtc(day.Date + (_time ?? EndOfDay)) : null;
-            await Clearances.GrantAsync(AgentId, _program, end, _reason, User);
-            Snackbar.Add($"{ClearanceGrantRules.Name(_program)} gespeichert.", Severity.Success);
+            await Clearances.GrantAsync(AgentId, _program, end.EndUtc, _reason, User);
+            Snackbar.Add(end.Saved(_program), Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (Exception ex)

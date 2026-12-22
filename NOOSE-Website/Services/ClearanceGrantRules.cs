@@ -69,6 +69,9 @@ public static class ClearanceGrantRules
     /// <summary>Refusal of a grant to oneself.</summary>
     public const string SelfDenied = "Eine Freigabe vergibst du nicht dir selbst.";
 
+    /// <summary>Refusal of an end that has passed.</summary>
+    public const string PastEnd = "Das Ende der Freigabe muss in der Zukunft liegen.";
+
     /// <summary>Programs that exist as a single grant, in picker order.</summary>
     public static readonly IReadOnlyList<ClearanceProgram> Programs = [ClearanceProgram.Rap, ClearanceProgram.Aap];
 
@@ -119,7 +122,7 @@ public static class ClearanceGrantRules
             return null;
         }
         var utc = end.Kind == DateTimeKind.Local ? end.ToUniversalTime() : DateTime.SpecifyKind(end, DateTimeKind.Utc);
-        return utc > utcNow ? utc : throw new InvalidOperationException("Das Ende der Freigabe muss in der Zukunft liegen.");
+        return utc > utcNow ? utc : throw new InvalidOperationException(PastEnd);
     }
 
     /// <summary>Trimmed reason, null when empty; an oversized one is refused.</summary>

@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Audit;
@@ -198,6 +199,28 @@ public sealed class BuergerServiceTests
         await using var db = ctx.NewContext();
         Assert.Equal(AgentStatus.Civilian, (await db.Users.SingleAsync(u => u.Id == "buerger-1")).Status);
         Assert.False((await db.BuergerProfile.SingleAsync(p => p.Id == id)).IsBlocked);
+    }
+
+    [Fact]
+    public async Task ABlockedAgentWhoBecomesACitizenKeepsNoRunningClearanceGrant()
+    {
+        using var ctx = await SeededAsync();
+        var service = NewService(ctx);
+        await service.SaveOwnAsync("Max", "Mustermann", Citizen("agent-1"));
+        string id;
+        await using (var db = ctx.NewContext())
+        {
+            id = (await db.BuergerProfile.SingleAsync(p => p.UserId == "agent-1")).Id;
+            (await db.Users.SingleAsync(u => u.Id == "agent-1")).Status = AgentStatus.Blocked;
+            db.AgentClearanceGrants.Add(new AgentClearanceGrant { AgentId = "agent-1", Program = ClearanceProgram.Rap, GrantedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        await service.UnblockAccountAsync(id, Leader());
+
+        await using var check = ctx.NewContext();
+        Assert.Equal(AgentStatus.Civilian, (await check.Users.SingleAsync(u => u.Id == "agent-1")).Status);
+        Assert.False(await check.AgentClearanceGrants.AnyAsync());
     }
 
     [Fact]

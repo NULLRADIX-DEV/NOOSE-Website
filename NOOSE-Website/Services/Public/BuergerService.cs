@@ -320,6 +320,8 @@ public class BuergerService(IDbContextFactory<AppDbContext> dbFactory) : IBuerge
         user.Status = AgentStatus.Civilian;
         user.BlockedReason = null;
         user.SecurityStamp = Guid.NewGuid().ToString();
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, user, actor, cancellationToken);
 
         profile.IsBlocked = false;
         profile.BlockedReason = null;

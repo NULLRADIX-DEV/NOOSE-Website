@@ -2384,6 +2384,29 @@ public class AgentManagementServiceTests
         Assert.All(log, l => Assert.Equal(AuditAction.Deleted, l.Action));
     }
 
+    [Theory]
+    [InlineData("release")]
+    [InlineData("partner")]
+    [InlineData("applicant")]
+    public async Task A_new_account_starts_without_an_old_clearance_grant(string way)
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", way == "applicant" ? AgentStatus.Applicant : AgentStatus.Pending));
+        SeedGrants(f, "t");
+
+        await (way switch
+        {
+            "release" => f.Svc.ReleaseAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(), department: Department.Ciu),
+            "partner" => f.Svc.ReleaseAsPartnerAsync("t", PartnerUnits.ForLegacy(PartnerAgency.LSMD, PartnerRank.Member), false, Admin()),
+            _ => f.Svc.PromoteApplicantToAgentAsync("t", Rank.SpecialAgent, Division.Id, false, false, Admin(), department: Department.Ciu),
+        });
+
+        using var db = f.Ctx.NewContext();
+        Assert.Equal(AgentStatus.Active, Reload(f, "t").Status);
+        Assert.Equal("ended", Assert.Single(db.AgentClearanceGrants.ToList()).Id);
+        Assert.Equal(2, db.AuditLogs.Count(l => l.EntityType == nameof(AgentClearanceGrant) && l.Action == AuditAction.Deleted));
+    }
+
     [Fact]
     public async Task A_block_keeps_clearance_grants_like_rank_and_flags()
     {

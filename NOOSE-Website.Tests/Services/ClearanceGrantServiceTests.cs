@@ -1,5 +1,8 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
@@ -7,6 +10,7 @@ using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
+using NOOSE_Website.Infrastructure.Notifications;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Personnel;
@@ -319,6 +323,45 @@ public sealed class ClearanceGrantServiceTests : IDisposable
         Assert.Empty(Rows());
         Assert.Empty(Log());
         Assert.Equal(security, Stamps("agent").Security);
+    }
+
+    /// <summary>Notes which followed records each save would report.</summary>
+    private sealed class FollowerProbe : SaveChangesInterceptor
+    {
+        private readonly WatchlistChangeInterceptor _watch = new(
+            new AuditChain.FixedUser(CurrentUserInfo.System),
+            new WatchlistDispatcher(Substitute.For<IServiceScopeFactory>(), NullLogger<WatchlistDispatcher>.Instance),
+            NullLogger<WatchlistChangeInterceptor>.Instance);
+
+        public List<(string Type, string Id)> Reported { get; } = [];
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Reported.AddRange(_watch.Collect(eventData.Context!));
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task Followers_of_the_file_hear_of_changes_but_not_of_a_grant()
+    {
+        var probe = new FollowerProbe();
+        var factory = new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_ctx.Connection)
+            .AddInterceptors(probe).Options);
+        var service = new ClearanceGrantService(factory);
+
+        await service.GrantAsync("agent", ClearanceProgram.Rap, null, null, Login("ad"));
+        await service.RevokeAsync(Assert.Single(Rows()).Id, Login("ad"));
+        Assert.Empty(probe.Reported);
+
+        // same stamps, real change
+        await using var db = factory.CreateDbContext();
+        var row = await db.Users.SingleAsync(u => u.Id == "agent");
+        row.SecurityStamp = "new";
+        row.Codename = "Falke";
+        await db.SaveChangesAsync();
+        Assert.Equal([(nameof(Agent), "agent")], probe.Reported);
     }
 
     // ---- the revocation ----

@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
 
@@ -87,14 +89,21 @@ public sealed class WatchlistChangeInterceptor(
         dispatcher.Distribute(pending.ActorId, pending.Records);
     }
 
-    private HashSet<(string, string)> Collect(DbContext context)
+    /// <summary>Only the login stamps changed: whoever follows the file has nothing to look at.</summary>
+    private static bool IsStampOnly(EntityEntry entry)
+        => entry is { Entity: Agent, State: EntityState.Modified }
+           && entry.Properties.All(p => !p.IsModified
+               || p.Metadata.Name is nameof(Agent.SecurityStamp) or nameof(Agent.ConcurrencyStamp));
+
+    /// <summary>The watchable records this save touches.</summary>
+    internal HashSet<(string, string)> Collect(DbContext context)
     {
         context.ChangeTracker.DetectChanges();
         var records = new HashSet<(string, string)>();
         foreach (var entry in context.ChangeTracker.Entries())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
-                || entry.Entity is AuditLog)
+                || entry.Entity is AuditLog || IsStampOnly(entry))
             {
                 continue;
             }

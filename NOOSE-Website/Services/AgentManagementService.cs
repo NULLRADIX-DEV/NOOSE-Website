@@ -132,6 +132,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Erstmalige Freigabe");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
@@ -162,6 +164,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         Audit(agent, AuditAction.Modified, actor, $"Als Partner freigegeben ({UnitLabel(unit, isUnitLead)})");
         await Save(agent, newStamp: true);
 
@@ -221,6 +225,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Aus Bewerbung hochgestuft");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
