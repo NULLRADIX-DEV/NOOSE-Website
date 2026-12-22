@@ -11,6 +11,12 @@ public static class InlineEditingRules
     /// <summary>Same normalisation the save paths apply.</summary>
     public static string? Normalize(string? value) => value.TrimToNull();
 
+    /// <summary>An enum value by name; throws on anything unknown.</summary>
+    public static T ParseEnum<T>(string? text) where T : struct, Enum
+        => Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)
+            ? value
+            : throw new ArgumentException($"„{text}“ ist kein gültiger Wert.");
+
     /// <summary>Mirrors the write and clearance guards, gated by the switch; SAP needs the list membership.</summary>
     public static bool MayInline(InlineEditingMode mode, ClaimsPrincipal user, DocumentClassification secrecy,
         bool onSapList = false)

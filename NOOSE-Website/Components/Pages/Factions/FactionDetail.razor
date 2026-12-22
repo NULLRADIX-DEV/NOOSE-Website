@@ -12,6 +12,8 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @inject NOOSE_Website.Services.Public.IPublicFactionProfileService PublicProfiles
 @implements IDisposable
 
@@ -64,6 +66,7 @@ else
                         Settled="Settled" RankCount="_body.Ranks.Count"
                         StockCount="@(_body.WeaponStock.Count + _body.Inventory.Count)" TitleImagePhotoId="@RecordAvatar.ProfileId(_faction.Photos)"
                         User="_user" Changed="NewLoadAsync"
+                        Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                      Footer="@(_isPartner ? null : Tags)">
             <Actions>
             @if (_header is not null)
@@ -109,7 +112,7 @@ else
 
     @if (_faction.SecrecyLevel == DocumentClassification.Sap)
     {
-        <SapMembersPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Changed="NewLoadAsync" />
+        <SapMembersPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
     }
 
     @if (_renderTabs.Count == 0)
@@ -130,11 +133,32 @@ else
         <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
             <div class="noose-karte-stapel">
                 <dl class="noose-angaben">
-                    @foreach (var (label, value) in MasterData())
+                    @foreach (var field in MasterData)
                     {
                         <div>
-                            <dt>@label</dt>
-                            <dd>@value</dd>
+                            <dt>@FactionFieldDisplay.Label(field)</dt>
+                            <dd>
+                                @if (_mayInline)
+                                {
+                                    <InlineField Bare="true" Editable="true" Label="@FactionFieldDisplay.Label(field)" Kind="InlineFieldKind.Text"
+                                                 Value="@Of(field)" Save="@(SaveOf(field))" />
+                                }
+                                else
+                                {
+                                    @(Of(field) ?? "—")
+                                }
+                            </dd>
+                        </div>
+                    }
+                    @if (_mayInline)
+                    {
+                        <div>
+                            <dt>@FactionFieldDisplay.Label(FactionField.EstimatedMemberCount)</dt>
+                            <dd>
+                                <InlineField Bare="true" Editable="true" Label="@FactionFieldDisplay.Label(FactionField.EstimatedMemberCount)"
+                                             Kind="InlineFieldKind.Text" Value="@Of(FactionField.EstimatedMemberCount)"
+                                             Save="@(SaveOf(FactionField.EstimatedMemberCount))" />
+                            </dd>
                         </div>
                     }
                     <div>
@@ -155,12 +179,14 @@ else
                 }
                 else
                 {
-                    @foreach (var (label, icon, text) in Texts())
+                    @foreach (var (field, icon) in Texts)
                     {
-                        <RecordTextBlock Label="@label" Icon="@icon" Text="@text" />
+                        <InlineField @key="field" Label="@FactionFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
+                                     DraftKey="@(DraftKeys.In($"fraktion:{_faction.Id}", field.ToString().ToLowerInvariant()))"
+                                     ImageOwnerType="@nameof(Faction)" ImageOwnerId="@_faction.Id" Save="@(SaveOf(field))" />
                     }
                     <div class="noose-profilraster">
-                        <ProfileList Title="Ränge" Icon="@Icons.Material.Filled.MilitaryTech" Values="@_ranks" />
+                        <InlineRankList Editable="_mayInline" Value="@Of(FactionField.Ranks)" Save="@(SaveOf(FactionField.Ranks))" />
                         @if (TabOn("bestaende"))
                         {
                             <ProfileList Title="Routen" Icon="@Icons.Material.Filled.Route" Values="@_routes.Where(r => !r.IsArchived).Select(r => r.Designation)" />
@@ -218,8 +244,10 @@ else
             {
                 <MudStack Spacing="3">
                     <div class="noose-profilraster">
-                        <ProfileList Title="Waffenbestand" Icon="@Icons.Material.Filled.GpsFixed" Values="StockTexts(_body.WeaponStock.Select(w => (w.Designation, w.Quantity)))" />
-                        <ProfileList Title="Inventar" Icon="@Icons.Material.Filled.Inventory2" Values="StockTexts(_body.Inventory.Select(l => (l.Designation, l.Quantity)))" />
+                        <InlineProfileList Title="Waffenbestand" Icon="@Icons.Material.Filled.GpsFixed" Editable="_mayInline" Value="@Of(FactionField.WeaponStock)"
+                                           Save="@(SaveOf(FactionField.WeaponStock))" Type="SuggestionType.Weapon" MainPlaceholder="Waffe" ExtraPlaceholder="Menge (optional)" />
+                        <InlineProfileList Title="Inventar" Icon="@Icons.Material.Filled.Inventory2" Editable="_mayInline" Value="@Of(FactionField.Inventory)"
+                                           Save="@(SaveOf(FactionField.Inventory))" Type="SuggestionType.Inventory" MainPlaceholder="Gegenstand" ExtraPlaceholder="Menge (optional)" />
                     </div>
                     <FactionDrugRoutesPanel FactionId="@_faction.Id" Routes="_routes" MayCreate="@(!_isPartner && _user.MayWrite() && !_faction.IsArchived)" />
                 </MudStack>
@@ -345,6 +373,9 @@ else
     private Faction? _faction;
     private FactionBody _body = EmptyBody;
     private bool _bodyLoaded;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
     private List<FactionMember> _members = new();
     private bool _membersLoaded;
     private List<string> _investigationLead = new();
@@ -436,9 +467,10 @@ else
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Faction), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels);
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -455,6 +487,7 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _faction is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
         RebuildRenderTabs();
         if (_faction is not null)
         {
@@ -494,9 +527,10 @@ else
         var scope = ViewerScope.From(_user);
         var head = FactionService.GetHeadAsync(id, scope, run);
         var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(head, tabs);
+            await Task.WhenAll(head, tabs, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -509,6 +543,7 @@ else
         var fresh = await head;
         _faction = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -519,6 +554,48 @@ else
         // reload when shown
         _threatLoaded = _threatOpen && _threatLoaded;
         await _phases.RunAsync(run, _isPartner ? Parts(id, scope) : [.. Parts(id, scope), BannerPart(id).Keyed("banner")]);
+    }
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _faction is { } faction
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Faction), faction.Id, faction.SecrecyLevel);
+
+    // body loads later
+    private string? Of(FactionField field)
+    {
+        var input = FactionInput.From(_faction!);
+        input.Estate = _body.Estate;
+        input.Targets = _body.Targets;
+        input.Description = _body.Description;
+        input.Ranks = _body.Ranks.OrderBy(r => r.Order).Select(r => new RankInput { Id = r.Id, Designation = r.Designation }).ToList();
+        input.WeaponStock = _body.WeaponStock.Select(w => new StockInput { Designation = w.Designation, Quantity = w.Quantity }).ToList();
+        input.Inventory = _body.Inventory.Select(l => new StockInput { Designation = l.Designation, Quantity = l.Quantity }).ToList();
+        return FactionFieldFormat.Of(field, input);
+    }
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(FactionField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(FactionField field, string? expected, string? value)
+    {
+        if (_faction is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await FactionService.PatchFieldAsync(_faction.Id, new FieldPatch<FactionField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_faction is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Faction), shown.Id,
+                shown.SecrecyLevel, FactionField.SecrecyLevel, _user, (patch, reason, list) => FactionService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -715,29 +792,15 @@ else
         Nav.NavigateTo("/fraktionen");
     }
 
-    private IEnumerable<(string Label, string Value)> MasterData()
-    {
-        yield return ("Art", _faction!.Kind ?? "—");
-        yield return ("Funk", _faction.Radio ?? "—");
-        yield return ("Darkchat", _faction.Darkchat ?? "—");
-        yield return ("Aufstellungszeiten", _faction.IssuingTimes ?? "—");
-    }
+    private static readonly FactionField[] MasterData =
+        [FactionField.Kind, FactionField.Radio, FactionField.Darkchat, FactionField.IssuingTimes];
 
-    private IEnumerable<(string Label, string Icon, string Text)> Texts()
-    {
-        if (!string.IsNullOrWhiteSpace(_body.Estate))
-        {
-            yield return ("Anwesen", Icons.Material.Filled.Home, _body.Estate);
-        }
-        if (!string.IsNullOrWhiteSpace(_body.Targets))
-        {
-            yield return ("Ziele", Icons.Material.Filled.TrackChanges, _body.Targets);
-        }
-        if (!string.IsNullOrWhiteSpace(_body.Description))
-        {
-            yield return ("Beschreibung", Icons.Material.Filled.Notes, _body.Description);
-        }
-    }
+    private static readonly (FactionField Field, string Icon)[] Texts =
+    [
+        (FactionField.Estate, Icons.Material.Filled.Home),
+        (FactionField.Targets, Icons.Material.Filled.TrackChanges),
+        (FactionField.Description, Icons.Material.Filled.Notes),
+    ];
 
     private static IEnumerable<string> StockTexts(IEnumerable<(string Designation, string? Quantity)> items)
         => items.Select(i => string.IsNullOrWhiteSpace(i.Quantity) ? i.Designation : $"{i.Designation} · {i.Quantity}");

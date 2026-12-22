@@ -4,7 +4,8 @@
     var photo = Person.Photos.OrderByDescending(f => f.CreatedAt).FirstOrDefault();
 }
 <RecordHead Kind="Personenakte" Title="@Person.Name" CaseNumber="@Person.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Person.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Person.Classification)" Metrics="Metrics()" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? NameField : null)">
     <Picture>
         @if (photo is not null)
         {
@@ -18,7 +19,7 @@
         }
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Person.SecrecyLevel" Class="ma-0" />
+        <InlineClearance Level="Person.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
         @if (_informant is not null)
         {
             <MudTooltip Text="@($"Als Informant geführt · {InformantEnumDisplay.Status(_informant.Status)} · {_informant.CaseNumber}")">
@@ -29,9 +30,15 @@
         }
     </TitleMarkers>
     <Markers>
-        <DeathCountdown Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Visible="true" Context="now">
-            <LifeStatusBadge Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Now="now" />
-        </DeathCountdown>
+        @if (Inline)
+        {
+            <InlineField Bare="true" Editable="true" Label="Lebensstatus" Kind="InlineFieldKind.Select" Options="StatusOptions"
+                         Value="@Of(PersonField.LifeStatus)" Save="@(SaveOf(PersonField.LifeStatus))" Display="LifeBadge" />
+        }
+        else
+        {
+            @LifeBadge
+        }
         <ClassificationBadge Value="Person.Classification" />
     </Markers>
     <Facts>
@@ -67,6 +74,16 @@
     [Parameter] public IReadOnlyList<PersonAffiliation> Affiliations { get; set; } = [];
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
     [Parameter] public EventCallback Changed { get; set; }
 
     /// <summary>Record toolbar, passed to the head.</summary>
@@ -79,6 +96,21 @@
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IInformantService Informants { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Value, string Label)> StatusOptions =
+        LifeStatusDisplay.All.Select(s => (s.ToString(), LifeStatusDisplay.Name(s))).ToList();
+
+    private RenderFragment LifeBadge => @<DeathCountdown Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Visible="true" Context="now">
+        <LifeStatusBadge Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Now="now" />
+    </DeathCountdown>;
+
+    private RenderFragment NameField => @<InlineField Bare="true" Editable="true" Required="true" Label="Name" Kind="InlineFieldKind.Text"
+                                                      Value="@Of(PersonField.Name)" Save="@(SaveOf(PersonField.Name))" />;
+
+    private string? Of(PersonField field) => PersonFieldFormat.Of(field, PersonInput.From(Person));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
 
     private InformantPersonMarker? _informant;
 

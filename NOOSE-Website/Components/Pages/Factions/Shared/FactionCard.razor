@@ -1,6 +1,7 @@
 @* Faction record head: banner, name, markers, lead and freshness. *@
 <RecordHead Kind="Fraktionsakte" Title="@Faction.Name" CaseNumber="@Faction.CaseNumber" Subline="@Faction.Kind"
-            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Faction.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? NameField : null)">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -15,24 +16,27 @@
         }
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Faction.SecrecyLevel" Class="ma-0" />
-        @if (Faction.IsStateFaction)
+        <InlineClearance Level="Faction.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
+        @if (Inline)
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.AccountBalance">Staatsfraktion</MudChip>
+            <InlineField Bare="true" Editable="true" Label="Kennzeichen" Kind="InlineFieldKind.Select" Options="StandingOptions"
+                         Value="@Of(FactionField.Standing)" Save="@(SaveOf(FactionField.Standing))" Display="Standing" />
         }
-        @if (Faction.IsBadFaction)
+        else
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Dangerous">Badfrak</MudChip>
+            @Standing
         }
     </TitleMarkers>
     <Markers>
         <ClassificationBadge Value="Faction.Classification" />
-        @if (!string.IsNullOrWhiteSpace(Faction.RecognitionColor))
+        @if (Inline)
         {
-            <span class="noose-aktenkopf-zeile mud-text-secondary">
-                <span class="noose-farbfeld" style="@($"background:{Faction.RecognitionColor};")"></span>
-                @Faction.RecognitionColor
-            </span>
+            <InlineField Bare="true" Editable="true" Label="Erkennungsfarbe" Kind="InlineFieldKind.Text"
+                         Value="@Of(FactionField.RecognitionColor)" Save="@(SaveOf(FactionField.RecognitionColor))" Display="Colour" />
+        }
+        else if (!string.IsNullOrWhiteSpace(Faction.RecognitionColor))
+        {
+            @Colour
         }
     </Markers>
     <Facts>
@@ -73,6 +77,16 @@
     [Parameter] public bool LeadLoading { get; set; }
 
     [Parameter] public ClaimsPrincipal? User { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<FactionField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
     [Parameter] public EventCallback Changed { get; set; }
 
     /// <summary>Record toolbar, passed to the head.</summary>
@@ -80,6 +94,38 @@
 
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    private static readonly IReadOnlyList<(string Value, string Label)> StandingOptions =
+        Enum.GetValues<FactionStanding>().Select(s => (s.ToString(), FactionFieldDisplay.Label(s))).ToList();
+
+    private RenderFragment Standing => __builder =>
+    {
+        if (Faction.IsStateFaction)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.AccountBalance">Staatsfraktion</MudChip>
+        }
+        if (Faction.IsBadFaction)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Dangerous">Badfrak</MudChip>
+        }
+        if (Inline && !Faction.IsStateFaction && !Faction.IsBadFaction)
+        {
+            <span class="noose-inline-leer">@FactionFieldDisplay.Label(FactionStanding.Neutral)</span>
+        }
+    };
+
+    private RenderFragment Colour => @<span class="noose-aktenkopf-zeile mud-text-secondary">
+        <span class="noose-farbfeld" style="@($"background:{Faction.RecognitionColor};")"></span>
+        @Faction.RecognitionColor
+    </span>;
+
+    private RenderFragment NameField => @<InlineField Bare="true" Editable="true" Required="true" Label="Name" Kind="InlineFieldKind.Text"
+                                                      Value="@Of(FactionField.Name)" Save="@(SaveOf(FactionField.Name))" />;
+
+    private string? Of(FactionField field) => FactionFieldFormat.Of(field, FactionInput.From(Faction));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(FactionField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
 

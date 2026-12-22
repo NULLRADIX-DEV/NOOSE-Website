@@ -11,6 +11,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Infrastructure.Threat;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
@@ -413,7 +414,10 @@ public class PersonService(
             SecrecyLevel = input.SecrecyLevel
                 ?? await DefaultClearance.ForNewAsync(db, nameof(Person), actor, cancellationToken: cancellationToken),
         };
-        ChildrenMap(person, input);
+        foreach (var list in ProfileLists)
+        {
+            ChildrenMap(person, input, list);
+        }
         await SuggestionsStageAsync(db, person, cancellationToken);
 
         if (input.Classification != Classification.Unknown)
@@ -437,6 +441,53 @@ public class PersonService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<PersonField>> RefreshAsync(string id, PersonInput input, PersonInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(PersonFieldFormat.All, f => PersonFieldFormat.Of(f, loaded), f => PersonFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, PersonField.SecrecyLevel, PersonFieldFormat.Of(PersonField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<PersonField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<PersonField>> PatchFieldAsync(string id, FieldPatch<PersonField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<PersonField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<PersonField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var person = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = PersonInput.From(person);
+        var conflicts = FieldPatches.Conflicts(patches, f => PersonFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<PersonField>(conflicts);
+        }
+        foreach (var patch in patches)
+        {
+            PersonFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, person, input, actor, cancellationToken);
+        return FieldPatchResult<PersonField>.Ok;
+    }
+
+    private static async Task<Person> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
         var person = await db.People
             .Include(p => p.Aliases)
             .Include(p => p.PhoneNumbers)
@@ -448,9 +499,18 @@ public class PersonService(
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
+        return person;
+    }
 
-        var altStatus = person.LifeStatus;
-        var altDeadUntil = person.DeadUntil;
+    private async Task ApplyAsync(AppDbContext db, Person person, PersonInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            throw new ArgumentException("Der Name darf nicht leer sein.");
+        }
+
+        var id = person.Id;
+        var stored = PersonInput.From(person);
         var oldMentions = person.Description;
         var wasRestricted = person.IsRestricted;
 
@@ -460,26 +520,19 @@ public class PersonService(
         Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, level);
         CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, level, input.SecrecyReason, actor);
         person.SecrecyLevel = level;
-        person.LifeStatus = input.LifeStatus;
-        if (input.LifeStatus == LifeStatus.Dead)
+        // running window stays
+        if (input.LifeStatus != stored.LifeStatus)
         {
-            // start a fresh death window only on a real transition into dead; never restart an existing one
-            person.DeadUntil = altStatus != LifeStatus.Dead
-                ? LifeStatusLogic.DeadUntilFrom(DateTime.UtcNow)
-                : altDeadUntil;
-        }
-        else
-        {
-            person.DeadUntil = null;
+            person.LifeStatus = input.LifeStatus;
+            person.DeadUntil = input.LifeStatus == LifeStatus.Dead ? LifeStatusLogic.DeadUntilFrom(DateTime.UtcNow) : null;
         }
 
-        // fully replace profile children
-        db.PersonAliases.RemoveRange(person.Aliases);
-        db.PersonPhones.RemoveRange(person.PhoneNumbers);
-        db.PersonVehicles.RemoveRange(person.Vehicles);
-        db.PersonLocations.RemoveRange(person.Locations);
-        db.PersonWeapons.RemoveRange(person.Weapons);
-        ChildrenMap(person, input);
+        // untouched rows stay
+        foreach (var list in ProfileLists.Where(f => PersonFieldFormat.Of(f, input) != PersonFieldFormat.Of(f, stored)))
+        {
+            db.RemoveRange(RowsOf(person, list));
+            ChildrenMap(person, input, list);
+        }
         await SuggestionsStageAsync(db, person, cancellationToken);
 
         await sapGrants.SetInSaveAsync(db, nameof(Person), id, level, input.SapAgentIds, actor, cancellationToken);
@@ -1009,28 +1062,55 @@ public class PersonService(
             .ToListAsync(cancellationToken);
     }
 
-    private static void ChildrenMap(Person person, PersonInput input)
+    private static readonly PersonField[] ProfileLists =
+        [PersonField.Aliases, PersonField.PhoneNumbers, PersonField.Vehicles, PersonField.Locations, PersonField.Weapons];
+
+    private static IReadOnlyList<object> RowsOf(Person person, PersonField list) => list switch
     {
-        person.Aliases = input.Aliases
-            .Where(a => !string.IsNullOrWhiteSpace(a.AliasName))
-            .Select(a => new PersonAlias { PersonId = person.Id, AliasName = a.AliasName.Trim() })
-            .ToList();
-        person.PhoneNumbers = input.PhoneNumbers
-            .Where(t => !string.IsNullOrWhiteSpace(t.Number))
-            .Select(t => new PersonPhone { PersonId = person.Id, Number = t.Number.Trim(), Designation = t.Designation.TrimToNull() })
-            .ToList();
-        person.Vehicles = input.Vehicles
-            .Where(f => !string.IsNullOrWhiteSpace(f.Designation) || !string.IsNullOrWhiteSpace(f.LicensePlate))
-            .Select(f => new PersonVehicle { PersonId = person.Id, Designation = (f.Designation ?? string.Empty).Trim(), LicensePlate = f.LicensePlate.TrimToNull() })
-            .ToList();
-        person.Locations = input.Locations
-            .Where(o => !string.IsNullOrWhiteSpace(o.Text))
-            .Select(o => new PersonLocation { PersonId = person.Id, Text = o.Text.Trim(), Note = o.Note.TrimToNull() })
-            .ToList();
-        person.Weapons = input.Weapons
-            .Where(w => !string.IsNullOrWhiteSpace(w.Text))
-            .Select(w => new PersonWeapon { PersonId = person.Id, Text = w.Text.Trim() })
-            .ToList();
+        PersonField.Aliases => [.. person.Aliases],
+        PersonField.PhoneNumbers => [.. person.PhoneNumbers],
+        PersonField.Vehicles => [.. person.Vehicles],
+        PersonField.Locations => [.. person.Locations],
+        PersonField.Weapons => [.. person.Weapons],
+        _ => [],
+    };
+
+    /// <summary>Fills one profile list from the form.</summary>
+    private static void ChildrenMap(Person person, PersonInput input, PersonField list)
+    {
+        switch (list)
+        {
+            case PersonField.Aliases:
+                person.Aliases = input.Aliases
+                    .Where(a => !string.IsNullOrWhiteSpace(a.AliasName))
+                    .Select(a => new PersonAlias { PersonId = person.Id, AliasName = a.AliasName.Trim() })
+                    .ToList();
+                break;
+            case PersonField.PhoneNumbers:
+                person.PhoneNumbers = input.PhoneNumbers
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Number))
+                    .Select(t => new PersonPhone { PersonId = person.Id, Number = t.Number.Trim(), Designation = t.Designation.TrimToNull() })
+                    .ToList();
+                break;
+            case PersonField.Vehicles:
+                person.Vehicles = input.Vehicles
+                    .Where(f => !string.IsNullOrWhiteSpace(f.Designation) || !string.IsNullOrWhiteSpace(f.LicensePlate))
+                    .Select(f => new PersonVehicle { PersonId = person.Id, Designation = (f.Designation ?? string.Empty).Trim(), LicensePlate = f.LicensePlate.TrimToNull() })
+                    .ToList();
+                break;
+            case PersonField.Locations:
+                person.Locations = input.Locations
+                    .Where(o => !string.IsNullOrWhiteSpace(o.Text))
+                    .Select(o => new PersonLocation { PersonId = person.Id, Text = o.Text.Trim(), Note = o.Note.TrimToNull() })
+                    .ToList();
+                break;
+            case PersonField.Weapons:
+                person.Weapons = input.Weapons
+                    .Where(w => !string.IsNullOrWhiteSpace(w.Text))
+                    .Select(w => new PersonWeapon { PersonId = person.Id, Text = w.Text.Trim() })
+                    .ToList();
+                break;
+        }
     }
 
     /// <summary>Stage profile values (weapons/vehicles/locations) for the shared suggestion catalog; classified records excluded. Caller persists it.</summary>

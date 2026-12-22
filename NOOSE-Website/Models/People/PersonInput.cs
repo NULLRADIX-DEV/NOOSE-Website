@@ -1,4 +1,6 @@
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.People;
 
@@ -23,6 +25,21 @@ public class PersonInput
     public List<VehicleInput> Vehicles { get; set; } = new();
     public List<LocationInput> Locations { get; set; } = new();
     public List<WeaponInput> Weapons { get; set; } = new();
+
+    /// <summary>Form model of a stored record; an expired death counts as alive.</summary>
+    public static PersonInput From(Person p) => new()
+    {
+        Name = p.Name,
+        Description = p.Description,
+        LifeStatus = LifeStatusLogic.Effective(p.LifeStatus, p.DeadUntil, DateTime.UtcNow),
+        Classification = p.Classification,
+        SecrecyLevel = p.SecrecyLevel,
+        Aliases = p.Aliases.Select(a => new AliasInput { AliasName = a.AliasName }).ToList(),
+        PhoneNumbers = p.PhoneNumbers.Select(t => new PhoneInput { Number = t.Number, Designation = t.Designation }).ToList(),
+        Vehicles = p.Vehicles.Select(f => new VehicleInput { Designation = f.Designation, LicensePlate = f.LicensePlate }).ToList(),
+        Locations = p.Locations.Select(o => new LocationInput { Text = o.Text, Note = o.Note }).ToList(),
+        Weapons = p.Weapons.Select(w => new WeaponInput { Text = w.Text }).ToList(),
+    };
 }
 
 /// <summary>Uniform view over a profile multi-field so the generic chip input can target differently-named fields; implemented explicitly to keep the original fields intact.</summary>

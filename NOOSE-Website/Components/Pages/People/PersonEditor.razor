@@ -76,6 +76,10 @@ else
         <ProfileForm @key="_loadedId" Input="_input" />
     </MudForm>
 
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         @if (IsEdit)
         {
@@ -101,6 +105,9 @@ else
 
     private MudForm _form = default!;
     private PersonInput? _input;
+    // state at load
+    private PersonInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the page; dropped once the save went through
@@ -131,6 +138,8 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = null;
+        _conflict = null;
 
         if (!IsEdit)
         {
@@ -143,24 +152,13 @@ else
         var p = await PersonService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (p is not null)
         {
-            _input = new PersonInput
-            {
-                Name = p.Name,
-                Description = p.Description,
-                // Prefill effective status so a harmless edit doesn't start a new death window.
-                LifeStatus = LifeStatusLogic.Effective(p.LifeStatus, p.DeadUntil, DateTime.UtcNow),
-                Classification = p.Classification,
-                SecrecyLevel = p.SecrecyLevel,
-                Aliases = p.Aliases.Select(a => new AliasInput { AliasName = a.AliasName }).ToList(),
-                PhoneNumbers = p.PhoneNumbers.Select(t => new PhoneInput { Number = t.Number, Designation = t.Designation }).ToList(),
-                Vehicles = p.Vehicles.Select(f => new VehicleInput { Designation = f.Designation, LicensePlate = f.LicensePlate }).ToList(),
-                Locations = p.Locations.Select(o => new LocationInput { Text = o.Text, Note = o.Note }).ToList(),
-                Weapons = p.Weapons.Select(w => new WeaponInput { Text = w.Text }).ToList(),
-            };
+            _input = PersonInput.From(p);
+            _loaded = PersonInput.From(p);
         }
         if (_input is not null)
         {
             _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _load = false;
     }
@@ -190,7 +188,12 @@ else
         {
             if (IsEdit)
             {
-                await PersonService.RefreshAsync(Id!, _input, _user);
+                var result = await PersonService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/personen" : $"/personen/{Id}");
@@ -220,5 +223,22 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<PersonField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => PersonFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await PersonService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = PersonInput.From(fresh);
+            PersonFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
     }
 }

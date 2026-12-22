@@ -38,7 +38,8 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter, EditorRequired] public List<TItem> Items { get; set; } = new();
-    [Parameter, EditorRequired] public SuggestionType Type { get; set; }
+    /// <summary>Catalog of suggestions; none for free text.</summary>
+    [Parameter] public SuggestionType? Type { get; set; }
     [Parameter] public bool ShowExtra { get; set; }
     [Parameter] public string? MainPlaceholder { get; set; }
     [Parameter] public string? ExtraPlaceholder { get; set; }
@@ -49,7 +50,7 @@
     private IReadOnlyList<string> _suggestions = Array.Empty<string>();
 
     protected override async Task OnInitializedAsync()
-        => _suggestions = await SuggestionService.GetAsync(Type);
+        => _suggestions = Type is { } type ? await SuggestionService.GetAsync(type) : [];
 
     private Task<IEnumerable<string>> Search(string value, CancellationToken token)
     {
@@ -64,7 +65,8 @@
     private static string ChipText(TItem item)
         => string.IsNullOrWhiteSpace(item.Extra) ? item.MainValue : $"{item.MainValue} · {item.Extra}";
 
-    private void Add()
+    /// <summary>Takes over what is typed; nothing typed changes nothing.</summary>
+    public void Add()
     {
         // Visible text covers both suggestion pick and free entry.
         var main = _newMainText?.Trim();

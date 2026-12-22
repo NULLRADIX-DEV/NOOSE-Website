@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Factions;
 using NOOSE_Website.Models.Lists;
@@ -321,7 +322,9 @@ public class FactionService(
             IsBadFaction = input.IsBadFaction && !input.IsStateFaction,
             EstimatedMemberCount = input.EstimatedMemberCount,
         };
-        ChildrenMap(faction, input);
+        RanksApply(db, faction, input);
+        WeaponStockMap(faction, input);
+        InventoryMap(faction, input);
         await SuggestionsStageAsync(db, faction, cancellationToken);
 
         if (input.Classification != Classification.Unknown)
@@ -413,6 +416,53 @@ public class FactionService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<FactionField>> RefreshAsync(string id, FactionInput input, FactionInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(FactionFieldFormat.All, f => FactionFieldFormat.Of(f, loaded), f => FactionFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, FactionField.SecrecyLevel, FactionFieldFormat.Of(FactionField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<FactionField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<FactionField>> PatchFieldAsync(string id, FieldPatch<FactionField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<FactionField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<FactionField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var faction = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = FactionInput.From(faction);
+        var conflicts = FieldPatches.Conflicts(patches, f => FactionFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<FactionField>(conflicts);
+        }
+        foreach (var patch in patches)
+        {
+            FactionFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, faction, input, actor, cancellationToken);
+        return FieldPatchResult<FactionField>.Ok;
+    }
+
+    private static async Task<Faction> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
         var faction = await db.Factions
             .Include(f => f.Ranks)
             .Include(f => f.WeaponStock)
@@ -422,7 +472,22 @@ public class FactionService(
             ?? throw new InvalidOperationException($"Fraktion '{id}' nicht gefunden.");
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Faction), faction.Id, faction.SecrecyLevel, cancellationToken);
+        return faction;
+    }
 
+    private async Task ApplyAsync(AppDbContext db, Faction faction, FactionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            throw new ArgumentException("Der Name darf nicht leer sein.");
+        }
+
+        var id = faction.Id;
+        var stored = FactionInput.From(faction);
+        if (Changed(FactionField.RecognitionColor) && !FactionFieldFormat.IsColour(input.RecognitionColor))
+        {
+            throw new ArgumentException("Die Erkennungsfarbe braucht die Form #RRGGBB, zum Beispiel #B22222.");
+        }
         var oldMentions = MentionScope(faction);
         var wasRestricted = faction.IsRestricted;
         var wasBadFaction = faction.IsBadFaction;
@@ -449,11 +514,18 @@ public class FactionService(
         // Snapshot the stocks before they are replaced: only a real stock change refreshes the freshness light.
         var stockBefore = StockSnapshot(faction);
 
-        // Replace the structured lists wholesale; members are untouched (own endpoints).
-        db.FactionRanks.RemoveRange(faction.Ranks);
-        db.FactionWeaponStocks.RemoveRange(faction.WeaponStock);
-        db.FactionInventories.RemoveRange(faction.Inventory);
-        ChildrenMap(faction, input);
+        // untouched rows stay
+        RanksApply(db, faction, input);
+        if (Changed(FactionField.WeaponStock))
+        {
+            db.FactionWeaponStocks.RemoveRange(faction.WeaponStock);
+            WeaponStockMap(faction, input);
+        }
+        if (Changed(FactionField.Inventory))
+        {
+            db.FactionInventories.RemoveRange(faction.Inventory);
+            InventoryMap(faction, input);
+        }
         await SuggestionsStageAsync(db, faction, cancellationToken);
 
         // Carry renamed ranks over to the member list (rank is a denormalized copy there).
@@ -492,6 +564,8 @@ public class FactionService(
         {
             await publicProfiles.RetractForRecordAsync(id, "Die Akte hat nicht mehr die Freigabestufe „Offen“.", actor, cancellationToken);
         }
+
+        bool Changed(FactionField field) => FactionFieldFormat.Of(field, input) != FactionFieldFormat.Of(field, stored);
     }
 
     public async Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -1196,21 +1270,57 @@ public class FactionService(
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToList();
 
-    private static void ChildrenMap(Faction faction, FactionInput input)
+    /// <summary>Brings the ranks in line with the form; a rank matched by id or name keeps its row.</summary>
+    private static void RanksApply(AppDbContext db, Faction faction, FactionInput input)
     {
-        faction.Ranks = input.Ranks
-            .Where(r => !string.IsNullOrWhiteSpace(r.Designation))
-            .Select((r, i) => new FactionRank { FactionId = faction.Id, Designation = r.Designation.Trim(), Order = i })
-            .ToList();
-        faction.WeaponStock = input.WeaponStock
+        var open = faction.Ranks.ToList();
+        var wanted = input.Ranks.Where(r => !string.IsNullOrWhiteSpace(r.Designation)).ToList();
+        var matches = wanted.ToDictionary(r => r, r => Take(o => o.Id == r.Id));
+        foreach (var rank in wanted)
+        {
+            matches[rank] ??= Take(o => o.Designation == rank.Designation.Trim());
+        }
+        foreach (var gone in open)
+        {
+            faction.Ranks.Remove(gone);
+            db.FactionRanks.Remove(gone);
+        }
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var name = wanted[i].Designation.Trim();
+            if (matches[wanted[i]] is { } row)
+            {
+                row.Designation = name;
+                row.Order = i;
+            }
+            else
+            {
+                faction.Ranks.Add(new FactionRank { FactionId = faction.Id, Designation = name, Order = i });
+            }
+        }
+
+        FactionRank? Take(Func<FactionRank, bool> match)
+        {
+            var row = open.FirstOrDefault(match);
+            if (row is not null)
+            {
+                open.Remove(row);
+            }
+            return row;
+        }
+    }
+
+    private static void WeaponStockMap(Faction faction, FactionInput input)
+        => faction.WeaponStock = input.WeaponStock
             .Where(w => !string.IsNullOrWhiteSpace(w.Designation))
             .Select(w => new FactionWeaponStock { FactionId = faction.Id, Designation = w.Designation.Trim(), Quantity = w.Quantity.TrimToNull() })
             .ToList();
-        faction.Inventory = input.Inventory
+
+    private static void InventoryMap(Faction faction, FactionInput input)
+        => faction.Inventory = input.Inventory
             .Where(l => !string.IsNullOrWhiteSpace(l.Designation))
             .Select(l => new FactionInventory { FactionId = faction.Id, Designation = l.Designation.Trim(), Quantity = l.Quantity.TrimToNull() })
             .ToList();
-    }
 
     /// <summary>Stages stock designations into the shared suggestion catalog; classified factions are excluded, staged within the caller's SaveChanges.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Faction faction, CancellationToken cancellationToken)

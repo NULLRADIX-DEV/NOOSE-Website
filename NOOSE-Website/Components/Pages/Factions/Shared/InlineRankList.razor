@@ -1,0 +1,22 @@
+@* In-place editing of the ranks; the order counts and a renamed rank follows its members. *@
+<InlineListField Title="Ränge" Icon="@Icons.Material.Filled.MilitaryTech" Editable="Editable" Value="@Value" Values="@Names(Value)"
+                 Load="Load" Read="Read" Text="@(v => string.Join(", ", Names(v)))" Save="Save">
+    <Editor>
+        <RankListEditor Items="_items" />
+    </Editor>
+</InlineListField>
+
+@code {
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private List<RankInput> _items = [];
+
+    private static List<string> Names(string? value) => FieldList.Unpack(value).Select(r => r.Main).ToList();
+
+    private void Load(string? value)
+        => _items = FieldList.Unpack(value).Select(r => new RankInput { Designation = r.Main, Id = r.Extra }).ToList();
+
+    private string? Read() => FactionFieldFormat.Of(FactionField.Ranks, new FactionInput { Ranks = _items });
+}

@@ -38,6 +38,10 @@ else
     }
 
     @* pinned to the bottom of the screen below 960px; from 960px up the left-aligned row as before *@
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
@@ -55,6 +59,9 @@ else
 
     private MudForm _form = default!;
     private FactionInput? _input;
+    // state at load
+    private FactionInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -87,6 +94,8 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = null;
+        _conflict = null;
 
         if (!IsEdit)
         {
@@ -99,31 +108,13 @@ else
         var f = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (f is not null)
         {
-            _input = new FactionInput
-            {
-                Name = f.Name,
-                Kind = f.Kind,
-                Radio = f.Radio,
-                Darkchat = f.Darkchat,
-                IssuingTimes = f.IssuingTimes,
-                Estate = f.Estate,
-                RecognitionColor = f.RecognitionColor,
-                Targets = f.Targets,
-                Description = f.Description,
-                Classification = f.Classification,
-                SecrecyLevel = f.SecrecyLevel,
-                IsStateFaction = f.IsStateFaction,
-                IsBadFaction = f.IsBadFaction,
-                EstimatedMemberCount = f.EstimatedMemberCount,
-                Ranks = f.Ranks.OrderBy(r => r.Order).Select(r => new RankInput { Id = r.Id, Designation = r.Designation }).ToList(),
-                WeaponStock = f.WeaponStock.Select(w => new StockInput { Designation = w.Designation, Quantity = w.Quantity }).ToList(),
-                Inventory = f.Inventory.Select(l => new StockInput { Designation = l.Designation, Quantity = l.Quantity }).ToList(),
-                // Quantity field carries the note for drug routes
-            };
+            _input = FactionInput.From(f);
+            _loaded = FactionInput.From(f);
         }
         if (_input is not null)
         {
             _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _load = false;
     }
@@ -153,7 +144,12 @@ else
         {
             if (IsEdit)
             {
-                await FactionService.RefreshAsync(Id!, _input, _user);
+                var result = await FactionService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/fraktionen" : $"/fraktionen/{Id}");
@@ -171,5 +167,22 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<FactionField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => FactionFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await FactionService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = FactionInput.From(fresh);
+            FactionFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Faction), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
     }
 }

@@ -1,0 +1,33 @@
+@* Ordered rank names with move and remove. *@
+<MudStack Spacing="1">
+    <MudText Typo="Typo.subtitle2">Ränge</MudText>
+    @for (var i = 0; i < Items.Count; i++)
+    {
+        var index = i;
+        var r = Items[index];
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudTextField @bind-Value="r.Designation" Placeholder="Rang-Bezeichnung" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(index == 0)"
+                           OnClick="@(() => RankMove(index, -1))" aria-label="Nach oben" />
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(index == Items.Count - 1)"
+                           OnClick="@(() => RankMove(index, 1))" aria-label="Nach unten" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                           OnClick="@(() => Items.Remove(r))" aria-label="Entfernen" />
+        </MudStack>
+    }
+    <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="@(() => Items.Add(new()))">Rang hinzufügen</MudButton>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public List<RankInput> Items { get; set; } = default!;
+
+    private void RankMove(int index, int delta)
+    {
+        var target = index + delta;
+        if (target < 0 || target >= Items.Count)
+        {
+            return;
+        }
+        (Items[index], Items[target]) = (Items[target], Items[index]);
+    }
+}

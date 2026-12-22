@@ -76,8 +76,19 @@ public sealed partial class ClearancePickerScanTests
     [Fact]
     public void Inline_editing_opens_the_same_picker()
     {
-        Assert.DoesNotContain("OperationField.SecrecyLevel", Page("Operations/Shared/OperationCard.razor"), StringComparison.Ordinal);
-        Assert.Contains("ClearanceDialog.ShowAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
+        foreach (var (card, page) in new[]
+                 {
+                     ("Operations/Shared/OperationCard.razor", "Operations/OperationDetail.razor"),
+                     ("People/Shared/IdentityCard.razor", "People/PersonDetail.razor"),
+                     ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
+                 })
+        {
+            Assert.DoesNotContain("Field.SecrecyLevel", Page(card), StringComparison.Ordinal);
+            Assert.Contains("<InlineClearance ", Page(card), StringComparison.Ordinal);
+            Assert.Contains("InlineRecord.EditClearanceAsync(", Page(page), StringComparison.Ordinal);
+        }
+        Assert.Contains("ClearanceDialog.ShowAsync(", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "InlineRecord.cs")),
+            StringComparison.Ordinal);
         Assert.Contains("<ClearancePicker ", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "ClearanceDialog.razor")),
             StringComparison.Ordinal);
     }

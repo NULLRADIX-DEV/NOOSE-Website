@@ -13,6 +13,8 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @inject NOOSE_Website.Services.Public.IPublicWantedService PublicWanted
 @implements IAsyncDisposable
 
@@ -68,6 +70,7 @@ else
     }
 
     <IdentityCard Person="_person" Affiliations="_affiliations" User="_user" Changed="NewLoadAsync"
+                  Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                   Footer="@(_isPartner ? null : Tags)">
         <Actions>
             @if (_header is not null)
@@ -113,7 +116,7 @@ else
 
     @if (_person.SecrecyLevel == DocumentClassification.Sap)
     {
-        <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" />
+        <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
     }
 
     @if (_renderTabs.Count == 0)
@@ -133,7 +136,7 @@ else
         {
         <RecordSection Group="Akte" Slug="steckbrief" Label="Steckbrief" Icon="@Icons.Material.Filled.ContactPage">
             @{
-                var hasProfile = !string.IsNullOrWhiteSpace(_person.Description)
+                var hasProfile = _mayInline || !string.IsNullOrWhiteSpace(_person.Description)
                     || _person.Aliases.Count > 0 || _person.PhoneNumbers.Count > 0
                     || _person.Vehicles.Count > 0 || _person.Weapons.Count > 0 || _person.Locations.Count > 0;
             }
@@ -148,16 +151,15 @@ else
             else
             {
                 <div class="noose-karte-stapel noose-eintritt">
-                    @if (!string.IsNullOrWhiteSpace(_person.Description))
-                    {
-                        <RecordTextBlock Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_person.Description" />
-                    }
+                    <InlineField Label="Beschreibung" Icon="@Icons.Material.Filled.Notes" Editable="_mayInline" Value="@_person.Description"
+                                 DraftKey="@(DraftKeys.In($"person:{_person.Id}", "beschreibung"))" ImageOwnerType="@nameof(Person)" ImageOwnerId="@_person.Id"
+                                 Save="@(SaveOf(PersonField.Description))" />
                     <div class="noose-profilraster">
-                        <ProfileList Title="Aliasse" Icon="@Icons.Material.Filled.Badge" Values="AliasTexts()" />
-                        <ProfileList Title="Telefonnummern" Icon="@Icons.Material.Filled.Phone" Values="PhoneTexts()" />
-                        <ProfileList Title="Fahrzeuge" Icon="@Icons.Material.Filled.DirectionsCar" Values="VehicleTexts()" />
-                        <ProfileList Title="Waffen" Icon="@Icons.Material.Filled.GpsFixed" Values="WeaponsTexts()" />
-                        <ProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Values="LocationTexts()" />
+                        <InlineProfileList Title="Aliasse" Icon="@Icons.Material.Filled.Badge" Editable="_mayInline" Value="@Of(PersonField.Aliases)" Save="@(SaveOf(PersonField.Aliases))" MainPlaceholder="Aliasname" />
+                        <InlineProfileList Title="Telefonnummern" Icon="@Icons.Material.Filled.Phone" Editable="_mayInline" Value="@Of(PersonField.PhoneNumbers)" Save="@(SaveOf(PersonField.PhoneNumbers))" MainPlaceholder="Nummer" ExtraPlaceholder="Bezeichnung (optional)" />
+                        <InlineProfileList Title="Fahrzeuge" Icon="@Icons.Material.Filled.DirectionsCar" Editable="_mayInline" Value="@Of(PersonField.Vehicles)" Save="@(SaveOf(PersonField.Vehicles))" Type="SuggestionType.Vehicle" MainPlaceholder="Fahrzeug" ExtraPlaceholder="Kennzeichen (optional)" />
+                        <InlineProfileList Title="Waffen" Icon="@Icons.Material.Filled.GpsFixed" Editable="_mayInline" Value="@Of(PersonField.Weapons)" Save="@(SaveOf(PersonField.Weapons))" Type="SuggestionType.Weapon" MainPlaceholder="Waffe" />
+                        <InlineProfileList Title="Bekannte Orte" Icon="@Icons.Material.Filled.Place" Editable="_mayInline" Value="@Of(PersonField.Locations)" Save="@(SaveOf(PersonField.Locations))" Type="SuggestionType.Location" MainPlaceholder="Ort" ExtraPlaceholder="Notiz (optional)" />
                     </div>
                 </div>
             }
@@ -326,6 +328,9 @@ else
     private DateTime? _since;
     private IReadOnlyList<TimelineEntry>? _sinceEntries;
     private PublicWantedBanner? _publicBanner;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
 
     private RenderFragment Tags => __builder =>
     {
@@ -402,9 +407,10 @@ else
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Person), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels);
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -421,6 +427,7 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _person is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
         RebuildRenderTabs();
         if (_person is not null)
         {
@@ -460,9 +467,10 @@ else
         var scope = ViewerScope.From(_user);
         var head = PersonService.GetHeadAsync(id, scope, run);
         var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(head, tabs);
+            await Task.WhenAll(head, tabs, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -484,6 +492,7 @@ else
         }
         _person = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -494,6 +503,37 @@ else
         // reload when shown
         _threatLoaded = _threatOpen && _threatLoaded;
         await _phases.RunAsync(run, [.. Parts(id, scope), RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner)]);
+    }
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _person is { } person
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Person), person.Id, person.SecrecyLevel);
+
+    private string? Of(PersonField field) => PersonFieldFormat.Of(field, PersonInput.From(_person!));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(PersonField field, string? expected, string? value)
+    {
+        if (_person is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await PersonService.PatchFieldAsync(_person.Id, new FieldPatch<PersonField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_person is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Person), shown.Id,
+                shown.SecrecyLevel, PersonField.SecrecyLevel, _user, (patch, reason, list) => PersonService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -635,14 +675,6 @@ else
         await NewLoadAsync();
     }
 
-    private IEnumerable<string> AliasTexts() => _person!.Aliases.Select(a => a.AliasName);
-    private IEnumerable<string> WeaponsTexts() => _person!.Weapons.Select(w => w.Text);
-    private IEnumerable<string> PhoneTexts()
-        => _person!.PhoneNumbers.Select(t => t.Designation is null ? t.Number : $"{t.Number} ({t.Designation})");
-    private IEnumerable<string> VehicleTexts()
-        => _person!.Vehicles.Select(f => f.LicensePlate is null ? f.Designation : $"{f.Designation} – {f.LicensePlate}");
-    private IEnumerable<string> LocationTexts()
-        => _person!.Locations.Select(o => o.Note is null ? o.Text : $"{o.Text} ({o.Note})");
 
     private async Task ArchiveAsync()
     {

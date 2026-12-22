@@ -1,0 +1,40 @@
+@* In-place editing of a profile list: a main value and an optional extra per row. *@
+<InlineListField Title="@Title" Icon="@Icon" Editable="Editable" Value="@Value" Values="Shown" Load="Load" Read="Read" Save="Save">
+    <Editor>
+        <ProfileMultipleField @ref="_field" TItem="ListEntry" Title="@Title" Items="_items" Type="Type" ShowExtra="@(ExtraPlaceholder is not null)"
+                              MainPlaceholder="@MainPlaceholder" ExtraPlaceholder="@ExtraPlaceholder" />
+    </Editor>
+</InlineListField>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Catalog of suggestions; none for free text.</summary>
+    [Parameter] public SuggestionType? Type { get; set; }
+
+    [Parameter] public string? MainPlaceholder { get; set; }
+
+    /// <summary>Shows the second input when set.</summary>
+    [Parameter] public string? ExtraPlaceholder { get; set; }
+
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private ProfileMultipleField<ListEntry>? _field;
+    private List<ListEntry> _items = [];
+
+    private List<string> Shown => FieldList.Unpack(Value)
+        .Select(r => r.Extra is null ? r.Main : r.Main.Length == 0 ? r.Extra : $"{r.Main} · {r.Extra}").ToList();
+
+    private void Load(string? value)
+        => _items = FieldList.Unpack(value).Select(r => new ListEntry { MainValue = r.Main, Extra = r.Extra }).ToList();
+
+    private string? Read()
+    {
+        // typed but not added
+        _field?.Add();
+        return FieldList.Pack(_items.Select(i => ((string?)i.MainValue, i.Extra)));
+    }
+}

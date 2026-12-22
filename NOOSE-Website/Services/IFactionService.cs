@@ -3,6 +3,7 @@ using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Factions;
 using NOOSE_Website.Models.Lists;
@@ -37,6 +38,15 @@ public interface IFactionService
 
     Task<Faction> CreateAsync(FactionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, FactionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves fields changed since load; refuses all if one changed meanwhile.</summary>
+    Task<FieldPatchResult<FactionField>> RefreshAsync(string id, FactionInput input, FactionInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Saves one field; reports the current value when someone else changed it.</summary>
+    Task<FieldPatchResult<FactionField>> PatchFieldAsync(string id, FieldPatch<FactionField> patch, string? secrecyReason, ClaimsPrincipal actor,
+        IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
+
 
     /// <summary>Moves the record to the trash; the reason is required and lands on its timeline.</summary>
     Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

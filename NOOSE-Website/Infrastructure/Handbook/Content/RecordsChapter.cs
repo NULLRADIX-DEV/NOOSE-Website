@@ -76,6 +76,11 @@ internal static class RecordsChapter
                 niemand den echten Namen kennt.</p>
                 <p>Trag ein, was du <strong>belegen</strong> kannst, und hänge den Beleg als Quelle an. Eine
                 Vermutung gehört in einen Kommentar, nicht in den Steckbrief.</p>
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Personen-
+                oder Fraktionsakte auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
+                Aliasse, Fahrzeuge, Ränge oder Bestände haben dafür die Knöpfe <em>Speichern</em> und
+                <em>Abbrechen</em>. Hat ein Kollege dasselbe Feld inzwischen geändert, wird nichts überschrieben: du
+                siehst seinen Stand und entscheidest.</p>
                 """),
 
             new Article("art-aktenzeichen", "aktenzeichen", "Aktenzeichen",

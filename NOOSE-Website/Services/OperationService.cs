@@ -374,21 +374,10 @@ public class OperationService(
     {
         Permission.RequireWriteAccess(actor);
 
-        var patches = OperationFieldFormat.All
-            .Where(f => OperationFieldFormat.Of(f, input) != OperationFieldFormat.Of(f, loaded))
-            .Select(f => new FieldPatch<OperationField>(f, OperationFieldFormat.Of(f, loaded), OperationFieldFormat.Of(f, input)))
-            .ToList();
+        var patches = FieldPatches.Diff(OperationFieldFormat.All, f => OperationFieldFormat.Of(f, loaded), f => OperationFieldFormat.Of(f, input));
         // untouched list stays
-        var sapAgentIds = input.SapAgentIds is { } wanted && loaded.SapAgentIds is { } before
-            && wanted.ToHashSet(StringComparer.Ordinal).SetEquals(before)
-                ? null
-                : input.SapAgentIds;
-        if (sapAgentIds is not null && patches.All(p => p.Field != OperationField.SecrecyLevel))
-        {
-            // list needs SAP
-            var level = OperationFieldFormat.Of(OperationField.SecrecyLevel, input);
-            patches.Add(new FieldPatch<OperationField>(OperationField.SecrecyLevel, level, level));
-        }
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, OperationField.SecrecyLevel, OperationFieldFormat.Of(OperationField.SecrecyLevel, input), sapAgentIds);
         return patches.Count == 0
             ? FieldPatchResult<OperationField>.Ok
             : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
@@ -404,12 +393,7 @@ public class OperationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var operation = await LoadWritableAsync(db, id, actor, cancellationToken);
 
-        var conflicts = patches
-            .Select(p => (Patch: p, Current: OperationFieldFormat.Of(p.Field, operation)))
-            .Where(x => x.Current != InlineEditingRules.Normalize(x.Patch.Expected)
-                        && x.Current != InlineEditingRules.Normalize(x.Patch.Value))
-            .Select(x => new FieldConflict<OperationField>(x.Patch.Field, x.Current))
-            .ToList();
+        var conflicts = FieldPatches.Conflicts(patches, f => OperationFieldFormat.Of(f, operation));
         if (conflicts.Count > 0)
         {
             return new FieldPatchResult<OperationField>(conflicts);

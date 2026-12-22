@@ -1158,6 +1158,12 @@ public static class ChangelogContent
             Neu("3.2.62-befoerderungssperre", "Befördern geht nur noch mit einer Beurteilung, die höchstens 14 Tage alt und "
                 + "nicht mangelhaft oder ungenügend ist. Das Board und Admins können mit Begründung eine Ausnahme machen.",
                 "Personal"),
+            Neu("3.2.63-person-fraktion-direkt", "Personen- und Fraktionsakten lassen sich Feld für Feld direkt in der "
+                + "Akte bearbeiten, auch Aliasse, Fahrzeuge, Ränge und Bestände, sobald die Leitung das einschaltet.",
+                "Bedienung"),
+            Fix("3.2.64-person-fraktion-ohne-ueberschreiben", "Wer eine Person oder Fraktion über Bearbeiten speichert, "
+                + "überschreibt nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden "
+                + "genannt, deine Eingaben bleiben stehen.", "Bedienung"),
         ]),
     ];
 }

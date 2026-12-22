@@ -96,7 +96,7 @@ public static class OperationFieldFormat
         {
             case OperationField.Title: i.Title = text ?? string.Empty; break;
             case OperationField.Type: i.Type = text; break;
-            case OperationField.Status: i.Status = ParseEnum<OperationStatus>(text); break;
+            case OperationField.Status: i.Status = InlineEditingRules.ParseEnum<OperationStatus>(text); break;
             case OperationField.Location: i.Location = text; break;
             case OperationField.Start: i.Start = ParseLocal(text); break;
             case OperationField.End: i.End = ParseLocal(text); break;
@@ -106,7 +106,7 @@ public static class OperationFieldFormat
             case OperationField.Legitimation: i.Legitimation = text; break;
             case OperationField.InvolvedAgencies: i.InvolvedAgencies = text; break;
             case OperationField.Evidence: i.Evidence = text; break;
-            case OperationField.SecrecyLevel: i.SecrecyLevel = text is null ? null : ParseEnum<DocumentClassification>(text); break;
+            case OperationField.SecrecyLevel: i.SecrecyLevel = text is null ? null : InlineEditingRules.ParseEnum<DocumentClassification>(text); break;
             default: throw new ArgumentOutOfRangeException(nameof(field));
         }
     }
@@ -133,9 +133,4 @@ public static class OperationFieldFormat
             : DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
                 ? DateTime.SpecifyKind(parsed.ToUniversalTime(), DateTimeKind.Utc).ToLocalTime()
                 : throw new ArgumentException($"„{text}“ ist kein gültiges Datum.");
-
-    private static T ParseEnum<T>(string? text) where T : struct, Enum
-        => Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)
-            ? value
-            : throw new ArgumentException($"„{text}“ ist kein gültiger Wert.");
 }
