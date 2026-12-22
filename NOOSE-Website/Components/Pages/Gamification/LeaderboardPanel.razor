@@ -188,11 +188,5 @@ else
         await LoadAsync();
     }
 
-    private static string RankBadge(int position) => position switch
-    {
-        1 => "🥇",
-        2 => "🥈",
-        3 => "🥉",
-        _ => position.ToString(),
-    };
+    private static string RankBadge(int position) => position.ToString();
 }

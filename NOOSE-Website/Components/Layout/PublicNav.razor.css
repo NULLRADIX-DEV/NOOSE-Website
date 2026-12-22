@@ -84,10 +84,8 @@
 
 .oeffentlich-gruppe-titel {
     padding: 0 6px;
-    font-size: .65rem;
+    font-size: .75rem;
     font-weight: 600;
-    letter-spacing: .08em;
-    text-transform: uppercase;
     color: var(--mud-palette-text-secondary);
 }
 

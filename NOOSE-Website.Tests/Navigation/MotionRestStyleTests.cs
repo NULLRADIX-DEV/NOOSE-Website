@@ -32,8 +32,8 @@ public sealed class MotionRestStyleTests
         var css = Css();
 
         Assert.Contains(".record-rail .record-rail-aktiv,\n.record-rail .record-rail-aktiv:hover {\n    background-color: color-mix(in srgb, var(--mud-palette-primary) 26%, transparent);", css.Replace("\r\n", "\n"));
-        Assert.Contains("box-shadow: inset 3px 0 0 var(--mud-palette-primary-lighten);", css);
-        Assert.Contains(".noose-nav-rail-active {\n    background-color: var(--mud-palette-primary-hover);\n    box-shadow: inset 3px 0 0 0 var(--mud-palette-primary);", css.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("inset 3px 0 0", css);
+        Assert.Contains(".noose-nav-rail-active {\n    background-color: var(--mud-palette-primary-hover);\n}", css.Replace("\r\n", "\n"));
         Assert.Contains(".mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled),", css);
 
         var motion = MotionSection();

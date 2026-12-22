@@ -1,0 +1,81 @@
+@* One agent on the personnel board. *@
+@inject NavigationManager Nav
+
+<div class="@(Targets.Count > 0 ? "personal-karte personal-karte-ziehbar" : "personal-karte")" @onclick="Open">
+    <div class="personal-karte-kopf">
+        @if (AgentAvatar.ThumbUrl(Agent.AvatarFileName) is { } picture)
+        {
+            <img class="personal-karte-bild" src="@picture" alt="" draggable="false" loading="lazy" decoding="async" />
+        }
+        else
+        {
+            <span class="personal-karte-bild" aria-hidden="true">@AgentAvatar.Initials(Agent.Codename)</span>
+        }
+        <div class="personal-karte-namen">
+            @* the card handles the click, the link stays for keyboard and new tabs *@
+            <a class="personal-karte-name" href="@Href" draggable="false" @onclick:preventDefault="true">@Name</a>
+            @if (Subtitle.Length > 0)
+            {
+                <span class="personal-karte-unter">@Subtitle</span>
+            }
+        </div>
+        @if (Targets.Count > 0)
+        {
+            <div @onclick:stopPropagation="true">
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="@($"Aktionen für {Name}")"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    <MudMenuItem Href="@Href">Akte öffnen</MudMenuItem>
+                    @foreach (var target in Targets)
+                    {
+                        <MudMenuItem OnClick="@(() => OnMove.InvokeAsync(target.Key))">Nach „@target.Title“</MudMenuItem>
+                    }
+                </MudMenu>
+            </div>
+        }
+    </div>
+    @if (Facts.Length > 0)
+    {
+        <span class="personal-karte-angaben">@Facts</span>
+    }
+    @if (Hint is { } hint)
+    {
+        <span class="personal-karte-hinweis">@hint</span>
+    }
+    <DecorationStrip Plaques="Plaques" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter] public RealNameScope RealNames { get; set; }
+    [Parameter] public bool ShowRank { get; set; }
+    [Parameter] public IReadOnlyList<DecorationPlaqueView>? Plaques { get; set; }
+
+    /// <summary>Columns this card may move to; empty hides the menu.</summary>
+    [Parameter] public IReadOnlyList<PersonnelBoardColumn> Targets { get; set; } = [];
+
+    /// <summary>Raised with the key of the chosen column.</summary>
+    [Parameter] public EventCallback<string> OnMove { get; set; }
+
+    private OrgUnit Unit => DivisionRules.Of(Agent);
+    private string Href => $"/personal/{Agent.Id}";
+    private string Name => string.IsNullOrWhiteSpace(Agent.Codename) ? "Unbenannter Agent" : Agent.Codename;
+
+    private string Subtitle => string.Join(" · ", new[]
+    {
+        string.IsNullOrWhiteSpace(Agent.BadgeNumber) ? null : $"Nr. {Agent.BadgeNumber}",
+        RealNames.Of(Agent),
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    private string Facts => string.Join(" · ", new[]
+    {
+        ShowRank && Agent.Rank is not null ? DivisionRules.RankName(Agent) : null,
+        Unit.IsNone ? null : DivisionRules.Label(Unit),
+        Agent.Department is { } department ? DepartmentDisplay.Short(department) : null,
+        Agent.IsHRB ? AdministrationMembershipRules.ColumnLabel : null,
+    }.Where(s => s is not null));
+
+    private string? Hint => Agent.Status != AgentStatus.Active ? AgentStatusDisplay.Name(Agent.Status)
+        : DepartmentRules.IsPending(Agent) ? DepartmentRules.PendingLabel : null;
+
+    private void Open() => Nav.NavigateTo(Href);
+}

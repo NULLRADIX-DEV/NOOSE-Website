@@ -74,7 +74,7 @@
                             <MudChip T="string" Size="Size.Small" Color="@EvaluationGradeDisplay.ChipColor(e.Grade)"
                                      Variant="Variant.Text" Icon="@Icons.Material.Filled.Grading">@EvaluationGradeDisplay.Name(e.Grade)</MudChip>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                📅 @e.EntryDate.ToString("dd.MM.yyyy HH:mm")
+                                @e.EntryDate.ToString("dd.MM.yyyy HH:mm")
                             </MudText>
                         </MudStack>
                         <RichHtml Html="@e.Text" />

@@ -264,7 +264,7 @@ else
         string? jumpSlug = null) => __builder =>
     {
         <MudPaper Outlined="true" id="@(jumpSlug is null ? AnchorOf(p.Id) : null)" tabindex="@(jumpSlug is null ? "-1" : null)" Class="@(p.MustAcknowledge ? "pa-4 dvo-absatz dvo-absatz-offen" : "pa-4 dvo-absatz")"
-                  Style="@(p.MustAcknowledge ? "border-left: 4px solid var(--mud-palette-warning);" : null)">
+                  Style="@(p.MustAcknowledge ? "border-color: var(--mud-palette-warning);" : null)">
             <MudStack Spacing="2">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap" Spacing="2">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
