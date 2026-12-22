@@ -123,7 +123,7 @@ else
                       OnRowClick="@((TableRowClickEventArgs<Agent> e) => Open(e.Item))" T="Agent">
                 <HeaderContent>
                     <MudTh Class="@Col("codename")"><MudTableSortLabel T="Agent" SortBy="@(x => x.Codename)">Codename</MudTableSortLabel></MudTh>
-                    <MudTh Class="@Col("dienstnummer")"><MudTableSortLabel T="Agent" SortBy="@(x => x.BadgeNumber)">Dienstnummer</MudTableSortLabel></MudTh>
+                    <MudTh Class="@Col("dienstnummer")"><MudTableSortLabel T="Agent" SortBy="@(x => BadgeNumbers.SortKey(x.BadgeNumber))">Dienstnummer</MudTableSortLabel></MudTh>
                     @if (_realNames.Regular)
                     {
                         <MudTh Class="@Col("klarname")"><MudTableSortLabel T="Agent" SortBy="@(x => _realNames.Of(x))">Klarname</MudTableSortLabel></MudTh>
