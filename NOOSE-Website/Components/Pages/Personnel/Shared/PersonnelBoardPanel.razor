@@ -165,8 +165,8 @@ else
                 return false;
             }
             var (proceed, department) = await DepartmentPickDialog.AskIfNeededAsync(DialogService, agent, rank, User);
-            if (!proceed || !await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.RankChangeAsync(agent.Id, rank, confirm, User, department)))
+            if (!proceed || !await EvaluationOverridePrompt.RunAsync(DialogService, PromotionStanding.Of(User), lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.RankChangeAsync(agent.Id, rank, confirm, User, department, lift))))
             {
                 return false;
             }

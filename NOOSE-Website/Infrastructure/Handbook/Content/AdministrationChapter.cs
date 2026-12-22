@@ -64,7 +64,7 @@ internal static class AdministrationChapter
                 "Beurteilungen, Beförderungen, Versetzungen, Auszeichnungen und Dienstzeugnisse.",
                 """
                 <p><em>Beurteilungen</em> zeigt je Agent die letzte Note. Markiert ist, wer seit mehr als zwei Wochen
-                keine Beurteilung hat oder zuletzt mangelhaft oder ungenügend beurteilt wurde.</p>
+                keine Beurteilung hat oder zuletzt mangelhaft oder ungenügend beurteilt wurde. Beides sperrt eine Beförderung.</p>
                 <p><em>Beförderungen</em> listet alle offenen Anträge. Stellen kann die Administration einen Antrag in
                 der Personalakte, entscheiden bleibt bei Section Chief, Deputy Section Chief und Board. Läuft gegen den Agenten ein
                 Disziplinarverfahren, ist die Zeile markiert.</p>

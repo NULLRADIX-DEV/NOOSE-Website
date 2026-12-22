@@ -526,7 +526,8 @@ public class AgentManagementService(
             .FirstOrDefaultAsync(a => a.AvatarFileName == fileName || a.PendingAvatarFileName == fileName, cancellationToken);
     }
 
-    public async Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null)
+    public async Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null,
+        string? evaluationOverride = null)
     {
         Permission.RequireWriteAccess(actor);
         Permission.RequireLeadership(actor);
@@ -539,6 +540,7 @@ public class AgentManagementService(
         await RequireMayAssignAsync(actor, home, alt, rank);
         await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id);
         await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, alt, rank);
+        var lifted = await RequireEvaluatedAsync(actor, agent.Id, alt, rank, evaluationOverride);
         var departmentBefore = agent.Department;
         var departmentAfter = DepartmentAfter(agent, rank, department, actor);
         await RequireRankSeatAsync(agent, before, rank, confirmOverLimit);
@@ -553,9 +555,12 @@ public class AgentManagementService(
             HistoryEntryAdd(agent.Id, alt, rank, actor, "Rangänderung");
         }
         Audit(agent, AuditAction.Modified, actor,
-            $"Dienstgrad {alt?.ToString() ?? "—"} → {rank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
+            $"Dienstgrad {alt?.ToString() ?? "—"} → {rank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}{lifted}");
         await Save(agent, newStamp: true);
     }
+
+    private async Task<string?> RequireEvaluatedAsync(ClaimsPrincipal actor, string agentId, Rank? from, Rank to, string? overrideReason)
+        => await EvaluationRules.RequirePromotableAsync(db, await PromotionStanding.ReadAsync(db.Users, actor), agentId, from, to, overrideReason);
 
     public async Task SetPartnerUnitAsync(string agentId, string partnerUnitId, bool isUnitLead, ClaimsPrincipal actor)
     {
@@ -686,7 +691,7 @@ public class AgentManagementService(
     }
 
     public async Task PromotionDecideAsync(string requestId, bool approved, string? note, bool confirmOverLimit, ClaimsPrincipal actor,
-        Department? department = null)
+        Department? department = null, string? evaluationOverride = null)
     {
         Permission.RequirePromotionDecide(actor);
         var reason = note.TrimToNull();
@@ -709,9 +714,11 @@ public class AgentManagementService(
         await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agent.Id);
         var departmentBefore = agent.Department;
         Department? departmentAfter = null;
+        string? lifted = null;
         if (approved)
         {
             await DisciplinaryRules.RequireNoOpenProceedingAsync(db, agent.Id, agent.Rank, request.TargetRank);
+            lifted = await RequireEvaluatedAsync(actor, agent.Id, agent.Rank, request.TargetRank, evaluationOverride);
             departmentAfter = DepartmentAfter(agent, request.TargetRank, department, actor);
             await RequireRankSeatAsync(agent, before, request.TargetRank, confirmOverLimit);
         }
@@ -735,7 +742,7 @@ public class AgentManagementService(
             var lost = UnitsFollowRank(agent, home, departmentBefore);
             TransferEntryAdd(agent.Id, home, agent.Division, actor, null);
             Audit(agent, AuditAction.Modified, actor,
-                $"{PromotionRules.HistoryLabel(alt, request.TargetRank)} genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}");
+                $"{PromotionRules.HistoryLabel(alt, request.TargetRank)} genehmigt: {alt?.ToString() ?? "—"} → {request.TargetRank}{DepartmentAssigned(departmentBefore, departmentAfter)}{lost}{lifted}");
             await Save(agent, newStamp: true);
 
             // a request may also lower the rank, and that is no news for a channel

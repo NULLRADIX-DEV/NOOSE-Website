@@ -475,7 +475,13 @@ else
                         }
                     </MudText>
                 </MudTd>
-                <MudTd DataLabel="Begründung"><MudText Typo="Typo.caption" Class="mud-text-secondary">@if (string.IsNullOrWhiteSpace(context.Justification)) { <text>—</text> } else { <MentionDisplay Text="@context.Justification" /> }</MudText></MudTd>
+                <MudTd DataLabel="Begründung">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@if (string.IsNullOrWhiteSpace(context.Justification)) { <text>—</text> } else { <MentionDisplay Text="@context.Justification" /> }</MudText>
+                    @if (!IsDemotion(context) && _promotionBlocks.TryGetValue(context.AgentId, out var block))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">Gesperrt: @block</MudText>
+                    }
+                </MudTd>
                 <MudTd DataLabel="Beantragt">
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@(context.RequesterName ?? "—") · @context.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudText>
                 </MudTd>
@@ -628,6 +634,7 @@ else
     private List<Agent> _avatars = new();
     private List<Taskforce> _requestedTaskforces = new();
     private List<AgentPromotionRequest> _openPromotions = new();
+    private IReadOnlyDictionary<string, string> _promotionBlocks = new Dictionary<string, string>();
     private Dictionary<string, string> _agentNames = new();
     private Dictionary<string, Agent> _agents = new();
     private ClaimsPrincipal _user = default!;
@@ -746,6 +753,7 @@ else
             _avatars = await AgentService.GetPendingAvatarsAsync();
             _requestedTaskforces = await TaskforceService.GetRequestedAsync();
             _openPromotions = await PersonnelFileService.GetOpenPromotionRequestsAsync(_user);
+            _promotionBlocks = await PersonnelFileService.GetPromotionBlocksAsync(_openPromotions.Select(p => p.AgentId).ToList(), _user);
             var everyone = await AgentService.GetAllAsync();
             _agents = everyone.ToDictionary(a => a.Id);
             _mentors = everyone.Where(AgentSelection.IsSelectable).OrderBy(a => a.Codename).ToList();
@@ -1053,8 +1061,8 @@ else
         }
         try
         {
-            if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.PromotionDecideAsync(request.Id, approved, reason, confirm, _user, department)))
+            if (await EvaluationOverridePrompt.RunAsync(DialogService, _standing, lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.PromotionDecideAsync(request.Id, approved, reason, confirm, _user, department, lift))))
             {
                 Snackbar.Add(approved
                     ? $"{PromotionRules.HistoryLabel(_agents.GetValueOrDefault(request.AgentId)?.Rank, request.TargetRank)} von {AgentName(request.AgentId)} genehmigt."

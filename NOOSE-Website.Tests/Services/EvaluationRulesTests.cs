@@ -69,4 +69,20 @@ public class EvaluationRulesTests
             EvaluationGradeDisplay.All.Select(EvaluationGradeDisplay.Word));
         Assert.Equal("2 – gut", EvaluationGradeDisplay.Name(EvaluationGrade.Good));
     }
+
+    [Theory]
+    [InlineData(EvaluationGrade.VeryGood, 0, null)]
+    [InlineData(EvaluationGrade.Satisfactory, 14, null)]
+    [InlineData(EvaluationGrade.Good, 15, "Die letzte Beurteilung vom 07.12.2026 ist älter als 14 Tage.")]
+    [InlineData(EvaluationGrade.Poor, 0, "Die letzte Beurteilung vom 22.12.2026 ist mangelhaft.")]
+    [InlineData(EvaluationGrade.Insufficient, 20, "Die letzte Beurteilung vom 02.12.2026 ist ungenügend.")]
+    public void PromotionBlock_WantsARecentPositiveGrade(EvaluationGrade grade, int daysAgo, string? expected)
+    {
+        var now = new DateTime(2026, 12, 22, 12, 0, 0);
+        Assert.Equal(expected, EvaluationRules.PromotionBlock(now.AddDays(-daysAgo), grade, now));
+    }
+
+    [Fact]
+    public void PromotionBlock_WithoutAnEvaluation()
+        => Assert.Equal("Es gibt noch keine Beurteilung.", EvaluationRules.PromotionBlock(null, null, DateTime.Now));
 }

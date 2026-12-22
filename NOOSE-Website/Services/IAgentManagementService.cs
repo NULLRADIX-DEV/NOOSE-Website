@@ -75,8 +75,9 @@ public interface IAgentManagementService
     Task<Agent?> FindByAvatarFileAsync(string fileName, CancellationToken cancellationToken = default);
 
     /// <summary>Set the rank of an agent; which rank for whom is the fine gate of <see cref="PromotionRules"/>. Rotates the SecurityStamp.</summary>
-    /// <remarks>Moving up from below Special Agent needs a <paramref name="department"/>.</remarks>
-    Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null);
+    /// <remarks>Entering Special Agent needs a department, a blocked promotion an override reason.</remarks>
+    Task RankChangeAsync(string agentId, Rank rank, bool confirmOverLimit, ClaimsPrincipal actor, Department? department = null,
+        string? evaluationOverride = null);
 
     /// <summary>Move a partner account to another unit of its agency and set its lead flag; refreshes the claims.</summary>
     Task SetPartnerUnitAsync(string agentId, string partnerUnitId, bool isUnitLead, ClaimsPrincipal actor);
@@ -92,7 +93,7 @@ public interface IAgentManagementService
     /// <summary>Decide a promotion request, setting the rank on approval.</summary>
     /// <remarks>Lifting from below Special Agent needs a <paramref name="department"/>.</remarks>
     Task PromotionDecideAsync(string requestId, bool approved, string? note, bool confirmOverLimit, ClaimsPrincipal actor,
-        Department? department = null);
+        Department? department = null, string? evaluationOverride = null);
 
     /// <summary>Move an agent to a division; Board or admin only. Writes the TRU flag with it and ends the agent's sessions.</summary>
     /// <remarks>A full division needs <paramref name="confirmOverLimit"/>, else a <see cref="DivisionLimitExceededException"/> asks for it.</remarks>

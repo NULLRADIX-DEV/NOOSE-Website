@@ -28,6 +28,9 @@ public interface IPersonnelFileService
     Task<List<AgentPromotionRequest>> GetPromotionRequestsAsync(string agentId, CancellationToken cancellationToken = default);
     /// <summary>Open promotion requests the actor may decide, for the inbox.</summary>
     Task<List<AgentPromotionRequest>> GetOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Why the latest evaluation blocks a promotion, per agent; only for files the viewer may read.</summary>
+    Task<IReadOnlyDictionary<string, string>> GetPromotionBlocksAsync(IReadOnlyCollection<string> agentIds, ClaimsPrincipal viewer,
+        CancellationToken cancellationToken = default);
     /// <summary>Count of <see cref="GetOpenPromotionRequestsAsync"/>; the badge and the dashboard read this, so they never disagree with the list.</summary>
     Task<int> CountOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     /// <summary>Request a promotion - leadership only; one open request per agent.</summary>

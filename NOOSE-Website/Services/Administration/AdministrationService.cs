@@ -52,9 +52,6 @@ public interface IAdministrationService
 public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, IDecorationService decorations,
     INotificationService notifications, ILogger<AdministrationService> logger) : IAdministrationService
 {
-    /// <summary>The regulation wants an evaluation at least this often before a promotion.</summary>
-    public static readonly TimeSpan EvaluationStaleAfter = TimeSpan.FromDays(14);
-
     private const string Href = "/administration";
 
     public async Task EnsureWorkspaceAsync(CancellationToken cancellationToken = default)
@@ -164,14 +161,14 @@ public class AdministrationService(IDbContextFactory<AppDbContext> dbFactory, ID
                 .ToListAsync(cancellationToken))
             .GroupBy(e => e.AgentId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.CreatedAt).First());
-        var staleBefore = DateTime.UtcNow - EvaluationStaleAfter;
+        var now = DateTime.Now;
         return agents
             .Select(a =>
             {
                 var last = latest.GetValueOrDefault(a.Id);
                 return new EvaluationOverviewRow(a.Id, a.Codename, a.Rank, last?.EntryDate, last?.Grade,
-                    last is null || last.EntryDate < staleBefore,
-                    last is not null && last.Grade >= EvaluationGrade.Poor);
+                    EvaluationRules.IsStale(last?.EntryDate, now),
+                    last is not null && EvaluationRules.IsNegative(last.Grade));
             })
             .OrderByDescending(r => r.Negative)
             .ThenBy(r => r.LastDate ?? DateTime.MinValue)

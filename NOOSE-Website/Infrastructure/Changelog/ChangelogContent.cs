@@ -1155,6 +1155,9 @@ public static class ChangelogContent
                 + "Ermittlung.", "Akten"),
             Besser("3.2.61-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
                 + "außen dürfen. FAP ist der Normalfall und hat kein Zeichen mehr.", "Akten"),
+            Neu("3.2.62-befoerderungssperre", "Befördern geht nur noch mit einer Beurteilung, die höchstens 14 Tage alt und "
+                + "nicht mangelhaft oder ungenügend ist. Das Board und Admins können mit Begründung eine Ausnahme machen.",
+                "Personal"),
         ]),
     ];
 }
