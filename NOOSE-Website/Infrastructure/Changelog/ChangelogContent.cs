@@ -1135,6 +1135,8 @@ public static class ChangelogContent
                 + "Freigabestufen.", "Akten"),
             Besser("3.2.53-alarm-operation", "Eine Operation aus einem Einsatzalarm unter Verschluss bekommt die Stufe RAP. "
                 + "Wer sie daraus anlegt, muss selbst RAP lesen dürfen.", "Dienstbetrieb"),
+            Besser("3.2.54-neuerungen-nach-updates", "Die Neuerungen sind nach Updates sortiert: das neueste steht "
+                + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
         ]),
     ];
 }

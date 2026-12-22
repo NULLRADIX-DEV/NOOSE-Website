@@ -12,7 +12,16 @@ public sealed record ChangelogReleaseView(
     IReadOnlyList<ChangelogEntryView> Entries);
 
 /// <summary>One line of a release.</summary>
-public sealed record ChangelogEntryView(string Id, ChangelogKind Kind, string Title, string? Area);
+public sealed record ChangelogEntryView(
+    string Id, ChangelogKind Kind, string Title, string? Area, DateTime ArrivedAt = default);
+
+/// <summary>The lines of one update, across the releases they belong to.</summary>
+public sealed record ChangelogUpdateView(
+    string Key,
+    DateTime Date,
+    string Versions,
+    int Unread,
+    IReadOnlyList<ChangelogEntryView> Entries);
 
 /// <summary>Editable fields of a release.</summary>
 public sealed record ChangelogReleaseInput(

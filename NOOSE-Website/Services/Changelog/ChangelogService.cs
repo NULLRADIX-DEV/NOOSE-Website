@@ -44,7 +44,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
                 continue;
             }
             result.Add(new ChangelogReleaseView(r.Id, r.Version, r.Date, r.Title, r.BuildNumber,
-                lines.Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area)).ToList()));
+                lines.Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt)).ToList()));
         }
         return result;
     }
@@ -83,7 +83,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         var byRelease = lines.GroupBy(e => e.ReleaseId).ToDictionary(g => g.Key, g => g.ToList());
         var views = releases
             .Select(r => new ChangelogReleaseView(r.Id, r.Version, r.Date, r.Title, r.BuildNumber,
-                byRelease[r.Id].Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area)).ToList()))
+                byRelease[r.Id].Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt)).ToList()))
             .ToList();
         if (views.Count == 0)
         {

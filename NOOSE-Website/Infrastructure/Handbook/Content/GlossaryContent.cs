@@ -546,7 +546,7 @@ internal static class GlossaryContent
             "Die alphabetische Begriffsliste am Ende des Handbuchs.",
             ArticleKey: "art-handbuch-pflegen"),
         new("beg-neuerungen", "Neuerungen",
-            "Die Liste der Änderungen an dieser Seite, nach Fassungen gegliedert.",
+            "Die Liste der Änderungen an dieser Seite, nach Updates gegliedert.",
             Synonyms: "Changelog", ArticleKey: "art-neuerungen"),
         new("beg-fassung", "Fassung",
             "Ein Stand: bei dieser Seite mehrere Änderungen unter einer Nummer, bei einem Absatz der Dienstverordnung sein Wortlaut ab einer Änderung.",

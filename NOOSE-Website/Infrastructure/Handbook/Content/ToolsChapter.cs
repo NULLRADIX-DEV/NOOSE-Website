@@ -261,9 +261,11 @@ internal static class ToolsChapter
             new Article("art-neuerungen", "neuerungen", "Neuerungen",
                 "Was sich zuletzt geändert hat - in Alltagssprache.",
                 """
-                <p>Unter <em>Neuerungen</em> steht, was an dieser Seite gemacht wurde: nach Fassungen
-                gegliedert, jede Zeile ein Satz, jede Art farbig gekennzeichnet - <em>Neu</em>,
-                <em>Verbessert</em>, <em>Behoben</em>.</p>
+                <p>Unter <em>Neuerungen</em> steht, was an dieser Seite gemacht wurde, nach Updates
+                gegliedert. Das neueste Update steht aufgeklappt oben, ältere öffnest du mit einem Klick. Jede
+                Zeile ist ein Satz, sortiert nach <em>Neu</em>, <em>Verbessert</em> und <em>Behoben</em>.</p>
+                <p>Updates seit deinem letzten Besuch sind ebenfalls aufgeklappt und tragen den Hinweis
+                <em>noch nicht gelesen</em>.</p>
                 <p>Oben steht die Fassung, mit der du gerade arbeitest. Nenn sie, wenn du einen Fehler
                 meldest.</p>
                 <p>Ist seit deinem letzten Besuch etwas dazugekommen, öffnet sich beim ersten Aufruf danach
