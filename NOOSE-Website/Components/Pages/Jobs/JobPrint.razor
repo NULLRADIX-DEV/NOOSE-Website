@@ -101,7 +101,7 @@ else
         {
             _assignments = await JobService.GetAssignmentsAsync(Id);
             _links = await LinkService.GetForRecordAsync(nameof(Job), Id, ViewerScope.From(user));
-            _comments = await CommentService.GetForRecordAsync(nameof(Job), Id, user.IsLeadership());
+            _comments = await CommentService.GetForRecordAsync(nameof(Job), Id, ViewerScope.From(user));
             await AccessLog.LogViewAsync(nameof(Job), Id);
         }
         _load = false;

@@ -154,7 +154,7 @@ public class DocumentVisibilityTests
     }
 
     [Fact]
-    public async Task The_bool_shim_fails_closed_on_the_exclusion_layer()
+    public async Task An_excluded_board_member_without_admin_rights_does_not_read_the_document()
     {
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
@@ -165,8 +165,7 @@ public class DocumentVisibilityTests
         }
 
         await using var read = ctx.NewContext();
-        // the shim carries no admin flag, so the exclusion applies — narrowing, which is the safe direction
-        Assert.False(await Visibility.IsRecordVisibleAsync(read, nameof(Document), "open", isLeadership: true, meId: "me"));
+        Assert.False(await Visibility.IsRecordVisibleAsync(read, nameof(Document), "open", TestScopes.Board("me")));
     }
 
     // ---- batch twin agrees with the point-check ----

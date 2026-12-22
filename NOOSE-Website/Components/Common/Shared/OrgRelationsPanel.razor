@@ -101,7 +101,7 @@
     {
         // exclude already-linked targets and self
         var all = _lists.Values.SelectMany(l => l).ToList();
-        var choice = await LinkDialog.ShowAsync(DialogService, User.IsLeadership(),
+        var choice = await LinkDialog.ShowAsync(DialogService,
             allowedTypes: OrgTypes,
             excluded: LinkDialog.Exclusions(all, EntityType, EntityId),
             designation: s.Designation,

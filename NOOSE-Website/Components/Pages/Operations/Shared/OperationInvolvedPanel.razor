@@ -90,7 +90,7 @@
     private async Task AddAsync()
     {
         // Exclude already-involved targets and self.
-        var choice = await LinkDialog.ShowAsync(DialogService, User.IsLeadership(), sourceType: nameof(Operation),
+        var choice = await LinkDialog.ShowAsync(DialogService, sourceType: nameof(Operation),
             allowedTypes: OrgTypes,
             excluded: LinkDialog.Exclusions(_list, nameof(Operation), OperationId),
             designation: "Beteiligten",

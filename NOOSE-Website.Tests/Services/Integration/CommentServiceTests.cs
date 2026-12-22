@@ -140,10 +140,10 @@ public sealed class CommentServiceTests
         Assert.Empty(result);
     }
 
-    // ---------- GetForRecordAsync (bool overload) ----------
+    // ---------- GetForRecordAsync on a record with a level ----------
 
     [Fact]
-    public async Task GetForRecordAsync_Bool_ReturnsComments_WhenLeadershipSeesClassified()
+    public async Task GetForRecordAsync_ReturnsComments_WhenTheBoardReadsTheLevel()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -154,14 +154,14 @@ public sealed class CommentServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetForRecordAsync("Person", "p5", isLeadership: true);
+        var result = await svc.GetForRecordAsync("Person", "p5", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("vs", result[0].Text);
     }
 
     [Fact]
-    public async Task GetForRecordAsync_Bool_ReturnsEmpty_WhenNonLeadershipOnClassified()
+    public async Task GetForRecordAsync_ReturnsEmpty_WithoutTheLevel()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -172,7 +172,7 @@ public sealed class CommentServiceTests
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetForRecordAsync("Person", "p6", isLeadership: false);
+        var result = await svc.GetForRecordAsync("Person", "p6", TestScopes.Junior);
 
         Assert.Empty(result);
     }

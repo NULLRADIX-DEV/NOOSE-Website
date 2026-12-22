@@ -72,10 +72,7 @@ public sealed record NooseiAnchor(string EntityType, string EntityId)
     }
 
     /// <summary>An anchor must be a record NOOSEI can open, because the system line tells it to do exactly that.</summary>
-    /// <remarks>Accepts the CLR name too, so a caller can pass <c>nameof(Person)</c> without translating. The
-    /// capability gate is the point: a type outside it would reach <see cref="Visibility.IsRecordVisibleAsync" />,
-    /// which treats an unknown type as visible to everyone — and a hand-typed query string is the one input that
-    /// arrives here from outside.</remarks>
+    /// <remarks>Accepts the CLR name too, so a caller can pass <c>nameof(Person)</c> without translating.</remarks>
     private static string? Readable(string candidate)
         => NooseiRecordTypes.Clr(candidate, NooseiUse.Read)
             ?? NooseiRecordTypes.Clr(NooseiRecordTypes.German(candidate), NooseiUse.Read);

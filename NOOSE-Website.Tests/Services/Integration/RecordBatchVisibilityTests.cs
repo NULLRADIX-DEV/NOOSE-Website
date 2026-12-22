@@ -4,8 +4,8 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Tests.Services.Integration;
 
 /// <summary>Every type a batch may write to has a real gate: a record that is not there is never "visible".</summary>
-/// <remarks><see cref="Visibility.IsRecordVisibleAsync"/> answers an unknown type as visible and a personnel file by
-/// rank alone; a type in one of the batch sets that lands in either gap would let a forged id through.</remarks>
+/// <remarks><see cref="Visibility.IsRecordVisibleAsync"/> answers a personnel file by rank alone, so the batch adds
+/// the existence check.</remarks>
 public sealed class RecordBatchVisibilityTests
 {
     public static TheoryData<string> BatchTypes()

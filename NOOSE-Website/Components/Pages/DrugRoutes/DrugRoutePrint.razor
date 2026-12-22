@@ -129,7 +129,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();
 
         var scope = ViewerScope.From(user);
@@ -158,7 +157,7 @@ else
             if (!user.IsPartner())
             {
                 _links = await LinkService.GetForRecordAsync(nameof(DrugRoute), Id, scope);
-                _comments = await CommentService.GetForRecordAsync(nameof(DrugRoute), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(DrugRoute), Id, scope);
             }
             await AccessLog.LogViewAsync(nameof(DrugRoute), Id);
         }

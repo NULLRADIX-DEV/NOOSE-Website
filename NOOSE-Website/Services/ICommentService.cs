@@ -8,9 +8,6 @@ public interface ICommentService
 {
     Task<List<Comment>> GetForRecordAsync(string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Internal-agent overload (print pages); not partner-aware.</summary>
-    Task<List<Comment>> GetForRecordAsync(string entityType, string entityId, bool isLeadership, CancellationToken cancellationToken = default);
-
     Task<Comment> CreateAsync(string entityType, string entityId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Rewrite an own comment. Author only — leadership may delete a foreign comment but never restate it.</summary>

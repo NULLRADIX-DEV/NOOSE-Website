@@ -4,7 +4,7 @@ using NOOSE_Website.Models.Common;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Mention fan-out for record fields. Always pass the HOST record as entityType/entityId — Visibility treats an unknown type as visible, so a child type would silently drop the classification gate.</summary>
+/// <summary>Mention fan-out for record fields. Always pass the HOST record as entityType/entityId; it decides who may be reached.</summary>
 public static class MentionNotify
 {
     /// <summary>Joins several free-text fields of one record into a single scan target.</summary>

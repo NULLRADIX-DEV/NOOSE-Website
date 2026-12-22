@@ -161,7 +161,7 @@ public sealed class FollowupServiceTests
 
         await svc.CreateAsync("Person", "p9", new FollowupInput(due, "Notiz", null), Junior("me"));
 
-        // host record, never the Followup itself: Visibility treats an unknown type as visible
+        // host record, never the Followup itself
         await notifications.Received(1).NotifyMentionedDeltaAsync(
             Arg.Is<string?>(s => s == null), Arg.Is<string?>(s => s == "Notiz"),
             Arg.Any<string>(), Arg.Any<string?>(),

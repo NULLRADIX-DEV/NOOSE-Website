@@ -167,7 +167,7 @@ else
 
     private async Task ReferenceAddAsync()
     {
-        var choice = await LinkDialog.ShowAsync(DialogService, _user.IsLeadership());
+        var choice = await LinkDialog.ShowAsync(DialogService);
         if (choice is null)
         {
             return;

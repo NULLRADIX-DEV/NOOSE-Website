@@ -125,7 +125,7 @@
     private async Task AddAsync()
     {
         // neither the record itself nor what is already linked
-        var choice = await LinkDialog.ShowAsync(DialogService, User.IsLeadership(),
+        var choice = await LinkDialog.ShowAsync(DialogService,
             excluded: LinkDialog.Exclusions(_list, EntityType, EntityId));
         if (choice is null)
         {

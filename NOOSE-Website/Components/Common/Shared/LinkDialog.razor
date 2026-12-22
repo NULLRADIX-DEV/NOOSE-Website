@@ -188,7 +188,7 @@
                             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
                                 <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
                                 <MudText Typo="Typo.body2">@a.Codename</MudText>
-                                @if (IsLeadership && !string.IsNullOrWhiteSpace(a.RealName))
+                                @if (_leads && !string.IsNullOrWhiteSpace(a.RealName))
                                 {
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">(@a.RealName)</MudText>
                                 }
@@ -416,7 +416,6 @@
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 
-    [Parameter] public bool IsLeadership { get; set; }
     /// <summary>Calling record type; Case + target Person switches the label to role suggestions.</summary>
     [Parameter] public string? SourceType { get; set; }
     /// <summary>Restricts the offered types; null offers every type the viewer may link.</summary>
@@ -433,6 +432,7 @@
     // viewer context for search visibility
     private ClaimsPrincipal? _user;
     private string? _meId;
+    private bool _leads;
     private bool _mayAllTf;
     private bool _mayClassified;
     private bool _mayBewerbung;
@@ -451,6 +451,7 @@
             var user = (await AuthStateTask).User;
             _user = user;
             _meId = user.GetAgentId();
+            _leads = user.IsLeadership();
             _mayAllTf = user.MayAllTaskforcesSee();
             _mayClassified = user.MayClassifiedRead();
             _mayBewerbung = user.MayStaffing();
@@ -754,7 +755,7 @@
         if (!string.IsNullOrWhiteSpace(s))
         {
             all = all.Where(a => a.Codename.Contains(s, StringComparison.OrdinalIgnoreCase)
-                                || (IsLeadership && (a.RealName ?? string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase)));
+                                || (_leads && (a.RealName ?? string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase)));
         }
         return Task.FromResult(Allowed(nameof(Agent), all, a => a.Id));
     }
@@ -829,14 +830,13 @@
     private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
-    public static async Task<LinkInput?> ShowAsync(IDialogService dialog, bool isLeadership, string? sourceType = null,
+    public static async Task<LinkInput?> ShowAsync(IDialogService dialog, string? sourceType = null,
         IReadOnlyList<string>? allowedTypes = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? excluded = null,
         string designation = "Verknüpfung", string labelCaption = "Bezeichnung (optional)",
         string labelPlaceholder = "z. B. siehe auch / Quelle für", string? initialType = null)
     {
         var parameters = new DialogParameters<LinkDialog>
         {
-            { x => x.IsLeadership, isLeadership },
             { x => x.SourceType, sourceType },
             { x => x.AllowedTypes, allowedTypes },
             { x => x.Excluded, excluded },

@@ -95,7 +95,7 @@
 
     private async Task AddAsync()
     {
-        var choice = await LinkDialog.ShowAsync(DialogService, User.IsLeadership());
+        var choice = await LinkDialog.ShowAsync(DialogService);
         if (choice is null)
         {
             return;

@@ -282,7 +282,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _isPartner = user.IsPartner();
         _printBy = user.GetCodename();
 
@@ -311,7 +310,7 @@ else
                 _activities = await ActivityService.GetLinkedFullAsync(nameof(Faction), Id);
                 _operations = await OperationService.GetLinkedAsync(nameof(Faction), Id, scope);
                 _links = await LinkService.GetForRecordAsync(nameof(Faction), Id, scope);
-                _comments = await CommentService.GetForRecordAsync(nameof(Faction), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(Faction), Id, scope);
             }
             await AccessLog.LogViewAsync(nameof(Faction), Id);
         }

@@ -83,7 +83,7 @@
         var excluded = Picked
             .GroupBy(h => h.Category, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(h => h.TargetId).ToList(), StringComparer.Ordinal);
-        var anchor = await LinkDialog.ShowAsync(DialogService, User.IsLeadership(),
+        var anchor = await LinkDialog.ShowAsync(DialogService,
             allowedTypes: RecordBatch.LinkAnchors.ToList(), excluded: excluded,
             designation: "Gemeinsame Verknüpfung", labelCaption: "Bezeichnung für alle (optional)",
             initialType: nameof(Case));

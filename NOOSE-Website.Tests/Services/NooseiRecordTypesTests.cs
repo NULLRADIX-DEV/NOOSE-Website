@@ -118,8 +118,7 @@ public class NooseiRecordTypesTests
     [Fact]
     public void Clr_WithACapability_RefusesATypeTheToolCannotHandle()
     {
-        // the gate that matters: Visibility.IsRecordVisibleAsync treats an unknown type as visible to everyone,
-        // so a type reaching lies_akte or an anchor without a Read flag would answer past its own helper
+        // a type without a Read flag has no dossier behind it
         Assert.Equal("Taskforce", NooseiRecordTypes.Clr("Taskforce", NooseiUse.Read));
         Assert.Equal("Job", NooseiRecordTypes.Clr("Aufgabe", NooseiUse.Read));
 
@@ -211,8 +210,7 @@ public class NooseiRecordTypesTests
         Assert.Empty(missing);
     }
 
-    /// <summary>Drift guard: a readable type without an arm in the central gate falls through its `_ => true` tail
-    /// and is answered as visible to everyone who asks for it by id.</summary>
+    /// <summary>Drift guard: a readable type without an arm in the central gate is refused to everyone.</summary>
     /// <remarks>The most load-bearing of these scans. Two types were already only apparently gated — Job and
     /// Appointment were existence checks while their real rules sat in JobVisibility/AppointmentVisibility — and
     /// that stayed harmless only because neither was readable.</remarks>
