@@ -17,6 +17,13 @@
         }
     </MudStack>
 
+    @if (_block is not null && _mayRequest)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+            Eine Beförderung ist gerade gesperrt. @_block Beantragen kannst du sie trotzdem.
+        </MudAlert>
+    }
+
     @if (_load)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -85,6 +92,7 @@
     private PromotionStanding _standing;
     private List<AgentPromotionRequest> _requests = new();
     private List<AgentRankHistory> _history = new();
+    private string? _block;
 
     // a NOOSE rank cannot be granted to a partner account or to someone who left
     private bool _mayRequest => AgentSelection.IsSelectable(Agent);
@@ -101,6 +109,7 @@
         _load = true;
         _requests = await PersonnelFileService.GetPromotionRequestsAsync(Agent.Id);
         _history = await PersonnelFileService.GetRankHistoryAsync(Agent.Id);
+        _block = (await PersonnelFileService.GetPromotionBlocksAsync([Agent.Id], _user)).GetValueOrDefault(Agent.Id);
         _load = false;
     }
 
@@ -147,8 +156,8 @@
         try
         {
             var reason = DirectReason(choice.Justification);
-            if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.PromotionDecideAsync(request.Id, true, reason, confirm, _user, department)))
+            if (await EvaluationOverridePrompt.RunAsync(DialogService, _standing, lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.PromotionDecideAsync(request.Id, true, reason, confirm, _user, department, lift))))
             {
                 Snackbar.Add($"{Agent.Codename} ist jetzt {RankDisplay.Name(choice.TargetRank)}.", Severity.Success);
                 await Changed.InvokeAsync();
@@ -195,8 +204,8 @@
         }
         try
         {
-            if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.PromotionDecideAsync(a.Id, approved, reason, confirm, _user, department)))
+            if (await EvaluationOverridePrompt.RunAsync(DialogService, _standing, lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.PromotionDecideAsync(a.Id, approved, reason, confirm, _user, department, lift))))
             {
                 Snackbar.Add(approved ? $"{PromotionRules.HistoryLabel(Agent.Rank, a.TargetRank)} genehmigt." : "Antrag abgelehnt.", Severity.Success);
                 await LoadAsync();

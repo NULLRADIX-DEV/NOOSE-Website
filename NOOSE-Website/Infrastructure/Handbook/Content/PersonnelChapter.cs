@@ -188,6 +188,10 @@ internal static class PersonnelChapter
                 Chief) oder aus der Administration Division schlägt einen Agenten für den nächsten Dienstgrad vor
                 und begründet es. Der Antrag steht dann zur Entscheidung. Solange gegen den Agenten ein
                 Disziplinarverfahren läuft, lässt sich die Beförderung nicht genehmigen.</p>
+                <p>Gesperrt ist sie auch ohne passende <strong>Beurteilung</strong>: Die letzte darf höchstens 14 Tage
+                alt und nicht mangelhaft oder ungenügend sein. Der Grund steht am Antrag, beantragen kannst du
+                trotzdem. Das Board und Admins können die Sperre mit einer Begründung aufheben, sie landet im
+                Protokoll. Erstfreigabe und Degradierung sind davon nicht betroffen.</p>
                 <p>Darfst du den Zieldienstgrad selbst vergeben, entfällt der Umweg über die Genehmigung: Der
                 Knopf im Antrag heißt dann <em>Befördern</em>, die Begründung ist Pflicht und wird zum
                 Beförderungsgrund, und die Beförderung gilt sofort. Scheitert sie, etwa an einem laufenden

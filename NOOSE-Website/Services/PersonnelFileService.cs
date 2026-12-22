@@ -190,6 +190,19 @@ public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDi
         return await PromotionRules.OpenRequestsAsync(db, standing, cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, string>> GetPromotionBlocksAsync(IReadOnlyCollection<string> agentIds, ClaimsPrincipal viewer,
+        CancellationToken cancellationToken = default)
+    {
+        // block names grade
+        var readable = agentIds.Where(id => EvaluationRules.MayRead(viewer, id)).ToList();
+        if (readable.Count == 0)
+        {
+            return new Dictionary<string, string>();
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await EvaluationRules.PromotionBlocksAsync(db, readable, cancellationToken);
+    }
+
     public async Task<int> CountOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

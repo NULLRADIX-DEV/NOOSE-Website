@@ -557,8 +557,8 @@ else
         }
         try
         {
-            if (await DivisionLimitConfirm.RunAsync(DialogService,
-                    confirm => AgentService.RankChangeAsync(agent.Id, degree, confirm, user, department)))
+            if (await EvaluationOverridePrompt.RunAsync(DialogService, _standing, lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.RankChangeAsync(agent.Id, degree, confirm, user, department, lift))))
             {
                 Snackbar.Add($"{DisplayName(agent)}: Dienstgrad auf {RankDisplay.Name(degree)} gesetzt.", Severity.Success);
             }

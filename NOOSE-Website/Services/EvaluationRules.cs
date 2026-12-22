@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
@@ -12,6 +14,12 @@ public static class EvaluationRules
 
     /// <summary>Usual interval between two evaluations per the service regulation.</summary>
     public static readonly TimeSpan UsualInterval = TimeSpan.FromDays(28);
+
+    /// <summary>Older than this, an evaluation no longer carries a promotion.</summary>
+    public static readonly TimeSpan PromotionValidity = TimeSpan.FromDays(14);
+
+    /// <summary>Longest reason for lifting the block.</summary>
+    public const int MaxOverrideLength = 500;
 
     /// <summary>One's own file always, anybody else's with leadership, supervision or the Administration Division.</summary>
     public static bool MayRead(ClaimsPrincipal viewer, string agentId)
@@ -39,6 +47,71 @@ public static class EvaluationRules
             throw new InvalidOperationException($"Der Titel darf höchstens {MaxTitleLength} Zeichen lang sein.");
         }
         return text;
+    }
+
+    /// <summary>Grades that count as a negative evaluation.</summary>
+    public static bool IsNegative(EvaluationGrade grade) => grade >= EvaluationGrade.Poor;
+
+    /// <summary>True without an evaluation or with one older than the validity; both dates are local.</summary>
+    public static bool IsStale(DateTime? lastEntry, DateTime now) => lastEntry is not { } last || now - last > PromotionValidity;
+
+    /// <summary>Why the latest evaluation blocks a promotion; null when it does not.</summary>
+    public static string? PromotionBlock(DateTime? lastEntry, EvaluationGrade? lastGrade, DateTime now)
+    {
+        if (lastEntry is not { } last || lastGrade is not { } grade)
+        {
+            return "Es gibt noch keine Beurteilung.";
+        }
+        if (IsNegative(grade))
+        {
+            return $"Die letzte Beurteilung vom {last:dd.MM.yyyy} ist {EvaluationGradeDisplay.Word(grade)}.";
+        }
+        return IsStale(last, now)
+            ? $"Die letzte Beurteilung vom {last:dd.MM.yyyy} ist älter als {PromotionValidity.Days} Tage."
+            : null;
+    }
+
+    /// <summary>The block per agent, only for those that have one.</summary>
+    public static async Task<Dictionary<string, string>> PromotionBlocksAsync(AppDbContext db, IReadOnlyCollection<string> agentIds,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = (await db.AgentEvaluations.AsNoTracking()
+                .Where(e => agentIds.Contains(e.AgentId))
+                .Select(e => new { e.AgentId, e.EntryDate, e.CreatedAt, e.Grade })
+                .ToListAsync(cancellationToken))
+            .ToLookup(e => e.AgentId, StringComparer.Ordinal);
+        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var id in agentIds.Distinct(StringComparer.Ordinal))
+        {
+            var last = rows[id].OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.CreatedAt).FirstOrDefault();
+            if (PromotionBlock(last?.EntryDate, last?.Grade, DateTime.Now) is { } block)
+            {
+                blocks[id] = block;
+            }
+        }
+        return blocks;
+    }
+
+    /// <summary>Guards a rank write; returns the note for the log when the block was lifted.</summary>
+    public static async Task<string?> RequirePromotableAsync(AppDbContext db, PromotionStanding actor, string agentId,
+        Rank? fromRank, Rank toRank, string? overrideReason, CancellationToken cancellationToken = default)
+    {
+        // raises only
+        if (fromRank is not { } from || toRank <= from
+            || !(await PromotionBlocksAsync(db, [agentId], cancellationToken)).TryGetValue(agentId, out var block))
+        {
+            return null;
+        }
+        var reason = overrideReason.TrimToNull();
+        if (reason is null || !actor.SeesAll)
+        {
+            throw new EvaluationBlockException(block);
+        }
+        if (reason.Length > MaxOverrideLength)
+        {
+            throw new InvalidOperationException($"Die Begründung darf höchstens {MaxOverrideLength} Zeichen lang sein.");
+        }
+        return $", trotz Beurteilungssperre: {reason}";
     }
 
     /// <summary>Refuses a grade outside the five steps.</summary>

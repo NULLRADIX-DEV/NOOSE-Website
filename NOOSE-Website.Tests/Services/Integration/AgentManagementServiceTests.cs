@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -112,6 +113,19 @@ public class AgentManagementServiceTests
     {
         using var db = ctx.NewContext();
         db.Users.AddRange(agents);
+        // promotions need it
+        db.AgentEvaluations.AddRange(agents.Where(a => a.Rank is not null).Select(a => Evaluation(a.Id, 0, EvaluationGrade.Good)));
+        db.SaveChanges();
+    }
+
+    private static NOOSE_Website.Data.Entities.Personnel.AgentEvaluation Evaluation(string agentId, int daysAgo, EvaluationGrade grade)
+        => new() { AgentId = agentId, Title = "Beurteilung", Text = "x", Grade = grade, EntryDate = DateTime.Now.AddDays(-daysAgo) };
+
+    private static void Evaluate(Fixture f, string agentId, params (int DaysAgo, EvaluationGrade Grade)[] rows)
+    {
+        using var db = f.Ctx.NewContext();
+        db.AgentEvaluations.IgnoreQueryFilters().Where(e => e.AgentId == agentId).ExecuteDelete();
+        db.AgentEvaluations.AddRange(rows.Select(r => Evaluation(agentId, r.DaysAgo, r.Grade)));
         db.SaveChanges();
     }
 
@@ -4079,5 +4093,70 @@ public class AgentManagementServiceTests
         var a = Reload(f, "t");
         Assert.Equal(PartnerAgency.LSPD, a.PartnerAgency);
         Assert.Null(a.Department);
+    }
+
+    // -- evaluation block --
+
+    [Fact]
+    public async Task A_raise_without_a_recent_good_evaluation_is_blocked_on_both_ways()
+    {
+        using var f = Make();
+        PersistHolder(f, "sc", Rank.SectionChief, Division.Id);
+        PersistHolder(f, "board", Rank.AssistantDirector);
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent, Department.Giu, a => a.Division = Division.Id));
+        PersistRequest(f.Ctx, "t", Rank.SeniorSpecialAgent);
+        (int, EvaluationGrade)[][] blocked = [[], [(15, EvaluationGrade.Good)], [(1, EvaluationGrade.Poor), (3, EvaluationGrade.VeryGood)]];
+
+        foreach (var rows in blocked)
+        {
+            Evaluate(f, "t", rows);
+            await Assert.ThrowsAsync<EvaluationBlockException>(
+                () => f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, Holder("board", Rank.AssistantDirector)));
+            await Assert.ThrowsAsync<EvaluationBlockException>(
+                () => f.Svc.PromotionDecideAsync("req", true, "Grund", false, Holder("board", Rank.AssistantDirector)));
+            // reason is ignored
+            await Assert.ThrowsAsync<EvaluationBlockException>(
+                () => f.Svc.PromotionDecideAsync("req", true, "Grund", false, Holder("sc", Rank.SectionChief), evaluationOverride: "Eilt"));
+        }
+
+        Assert.Equal(Rank.SpecialAgent, Reload(f, "t").Rank);
+        Assert.Equal(PromotionStatus.Requested, RequestStatus(f));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Board_and_admin_lift_the_block_with_a_reason_that_is_logged(bool admin)
+    {
+        using var f = Make();
+        PersistHolder(f, "board", Rank.AssistantDirector);
+        Persist(f.Ctx, ActiveAgent("t", Rank.SpecialAgent, Department.Giu));
+        Evaluate(f, "t", (1, EvaluationGrade.Poor));
+        var actor = admin ? Admin() : Holder("board", Rank.AssistantDirector);
+
+        await Assert.ThrowsAsync<EvaluationBlockException>(
+            () => f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, actor, evaluationOverride: "  "));
+        await f.Svc.RankChangeAsync("t", Rank.SeniorSpecialAgent, false, actor, evaluationOverride: "Einsatz am Hafen");
+
+        Assert.Equal(Rank.SeniorSpecialAgent, Reload(f, "t").Rank);
+        using var db = f.Ctx.NewContext();
+        var line = db.AuditLogs.Where(a => a.EntityId == "t").Select(a => a.ChangesJson).ToList().Single(j => j!.Contains("trotz Beurteilungssperre"));
+        Assert.Contains("Einsatz am Hafen", line);
+        Assert.DoesNotContain("mangelhaft", line);
+    }
+
+    [Fact]
+    public async Task Demoting_and_rejecting_need_no_evaluation()
+    {
+        using var f = Make();
+        PersistHolder(f, "board", Rank.AssistantDirector);
+        Persist(f.Ctx, ActiveAgent("t", Rank.SeniorSpecialAgent, Department.Giu));
+        PersistRequest(f.Ctx, "t", Rank.SpecialAgentInCharge);
+        Evaluate(f, "t");
+
+        await f.Svc.PromotionDecideAsync("req", false, null, false, Holder("board", Rank.AssistantDirector));
+        await f.Svc.RankChangeAsync("t", Rank.SpecialAgent, false, Holder("board", Rank.AssistantDirector));
+
+        Assert.Equal(Rank.SpecialAgent, Reload(f, "t").Rank);
     }
 }

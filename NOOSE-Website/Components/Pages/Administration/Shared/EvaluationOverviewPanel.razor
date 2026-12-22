@@ -5,8 +5,8 @@
 
 <MudStack Spacing="3">
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-        Markiert ist, wer seit mehr als @NOOSE_Website.Services.Administration.AdministrationService.EvaluationStaleAfter.Days Tagen keine Beurteilung hat oder
-        zuletzt mangelhaft oder ungenügend beurteilt wurde. Beurteilt wird in der Personalakte.
+        Markiert ist, wer seit mehr als @EvaluationRules.PromotionValidity.Days Tagen keine Beurteilung hat oder
+        zuletzt mangelhaft oder ungenügend beurteilt wurde. Beides sperrt eine Beförderung. Beurteilt wird in der Personalakte.
     </MudAlert>
 
     @if (_rows is null)
