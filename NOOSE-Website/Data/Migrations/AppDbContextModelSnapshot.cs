@@ -4474,6 +4474,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Stufe");
 
+                    b.Property<bool>("IdentityWithheld")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IdentitaetVerborgen");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(64)

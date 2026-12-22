@@ -166,6 +166,7 @@ internal static class ToolsChapter
                 die Zahl, nie einen Namen - wen es betrifft, steht unter <em>Auffälligkeiten</em>, wo neue Funde
                 die Marke <em>Neu</em> tragen. Gemeldet wird nur, was passiert, seit eine Regel eingeschaltet
                 oder ihre Bedingungen zuletzt geändert wurden, und niemand bekommt eine Meldung über sich selbst.
+                Nur Funde zu anonymen Hinweisen gehen immer an alle, damit kein Hinweisgeber erkennbar wird.
                 Schlägt eine Regel zu oft an, schaltest du im Editor <em>Meldet sich in der Glocke</em> aus - dann
                 meldet sie sich bei niemandem mehr, bleibt aber im Cockpit sichtbar.</p>
                 """),

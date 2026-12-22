@@ -690,7 +690,7 @@ else
             "Diese Akte verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
             + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann sie jeder mit Schreibrecht."
             + warning,
-            confirmText: "Archivieren", label: "Grund (optional)");
+            confirmText: "Archivieren", label: "Grund (optional)", maxLength: RecordArchive.MaxReasonLength);
         if (reason is null)
         {
             return;

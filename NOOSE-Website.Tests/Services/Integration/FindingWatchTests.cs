@@ -100,6 +100,33 @@ public sealed class FindingWatchTests : IDisposable
     }
 
     [Fact]
+    public async Task An_anonymous_sender_is_not_given_away_by_a_missing_notice()
+    {
+        SeedRule("Massen");
+        Reads("lead1", 3, entityType: nameof(NOOSE_Website.Data.Entities.Public.Hinweis));
+
+        await _watch.RunAsync(DateTime.UtcNow);
+
+        Assert.Single(Notices("admin"));
+        Assert.Single(Notices("lead1"));
+        Assert.True(Ledger().Single().IdentityWithheld);
+        Assert.Single((await _watch.GetUnseenAsync(Leader("lead1"), FindingSource.Rule)).Slots);
+    }
+
+    [Fact]
+    public async Task A_named_finding_after_an_anonymous_one_drops_the_mark()
+    {
+        SeedRule("Massen", bucket: CounterIntelBucket.Day);
+        Reads("lead1", 3, minutesAgo: 20, entityType: nameof(NOOSE_Website.Data.Entities.Public.Hinweis));
+        await _watch.RunAsync(DateTime.UtcNow);
+
+        Reads("lead1", 3, prefix: "late");
+        await _watch.RunAsync(DateTime.UtcNow);
+
+        Assert.False(Ledger().Single().IdentityWithheld);
+    }
+
+    [Fact]
     public async Task The_same_events_never_ring_twice()
     {
         SeedRule("Massen", bucket: CounterIntelBucket.Day);
@@ -467,20 +494,20 @@ public sealed class FindingWatchTests : IDisposable
 
     // missing: not shared
     private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10,
-        DocumentClassification level = DocumentClassification.None)
+        DocumentClassification level = DocumentClassification.None, string entityType = "Person")
     {
         using var db = _ctx.NewContext();
         for (var i = 0; i < count; i++)
         {
             var id = $"{prefix}{i}";
-            if (!db.People.Any(p => p.Id == id))
+            if (entityType == "Person" && !db.People.Any(p => p.Id == id))
             {
                 db.People.Add(Seed.Person(id, configure: p => p.SecrecyLevel = level));
             }
             db.AccessLogs.Add(new AccessLog
             {
                 AgentId = agent, AgentName = agent, Timestamp = DateTime.UtcNow.AddMinutes(-minutesAgo).AddSeconds(i),
-                EntityType = "Person", EntityId = id,
+                EntityType = entityType, EntityId = id,
             });
         }
         db.SaveChanges();

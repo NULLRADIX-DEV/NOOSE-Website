@@ -50,6 +50,21 @@ public sealed class RecordArchiveTests
         Assert.Equal(expected, await db.People.Apply(filter).CountAsync());
     }
 
+    [Theory]
+    [InlineData(300, true)]
+    [InlineData(301, false)]
+    public async Task A_reason_has_to_fit_the_column(int length, bool fits)
+    {
+        using var ctx = await TwoPeopleAsync();
+        await using var db = ctx.NewContext();
+        var reason = new string('x', length) + " ";
+
+        var error = await Record.ExceptionAsync(() => RecordArchive.SetArchivedAsync<Person>(db, "aktiv", true, reason, Actor));
+
+        Assert.Equal(fits, error is null);
+        Assert.Equal(fits, await db.People.AsNoTracking().AnyAsync(p => p.Id == "aktiv" && p.IsArchived));
+    }
+
     [Fact]
     public async Task SetArchivedAsync_writes_the_four_columns()
     {

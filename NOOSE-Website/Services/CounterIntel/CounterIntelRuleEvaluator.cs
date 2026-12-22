@@ -71,6 +71,9 @@ public static class CounterIntelRuleEvaluator
     public static int WindowDays(CounterIntelRuleDefinition definition)
         => Math.Clamp(definition.WindowDays, 1, CounterIntelRuleDefinition.MaxWindowDays);
 
+    /// <summary>True when every counted event is a tip whose anonymity still holds.</summary>
+    public static bool IsWithheld(IEnumerable<CounterIntelEvent> rows) => rows.All(e => e.ActorIdentityWithheld);
+
     /// <summary>Names the flagged account — unless every counted event is a tip whose anonymity still holds.</summary>
     /// <remarks>
     /// The cockpit must not become the back door around the audited leadership resolution: it reports the pattern, and
@@ -78,7 +81,7 @@ public static class CounterIntelRuleEvaluator
     /// </remarks>
     private static string Subject(List<CounterIntelEvent> rows)
     {
-        if (rows.All(e => e.ActorIdentityWithheld))
+        if (IsWithheld(rows))
         {
             return "Anonymer Hinweisgeber";
         }
@@ -88,7 +91,7 @@ public static class CounterIntelRuleEvaluator
     // neither a citizen nor an applicant has a personnel file; withheld identity gets no link at all
     private static string? Href(List<CounterIntelEvent> rows, string agentId)
     {
-        if (rows.All(e => e.ActorIdentityWithheld))
+        if (IsWithheld(rows))
         {
             return null;
         }

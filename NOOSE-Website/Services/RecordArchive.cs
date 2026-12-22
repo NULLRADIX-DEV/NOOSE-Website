@@ -15,6 +15,9 @@ namespace NOOSE_Website.Services;
 /// </remarks>
 public static class RecordArchive
 {
+    /// <summary>Longest archive reason the column holds.</summary>
+    public const int MaxReasonLength = 300;
+
     /// <summary>Active stock: everything not filed away.</summary>
     public static IQueryable<T> OnlyActive<T>(this IQueryable<T> query) where T : class, IArchivable
         => query.Where(x => !x.IsArchived);
@@ -47,6 +50,10 @@ public static class RecordArchive
         var stamp = archived ? DateTime.UtcNow : (DateTime?)null;
         var meId = archived ? actor.GetAgentId() : null;
         var note = archived && !string.IsNullOrWhiteSpace(reason) ? reason.Trim() : null;
+        if (note?.Length > MaxReasonLength)
+        {
+            throw new InvalidOperationException($"Der Grund darf höchstens {MaxReasonLength} Zeichen lang sein.");
+        }
 
         // IArchivable carries no key, so the id goes through EF's property accessor
         var changed = await db.Set<T>()

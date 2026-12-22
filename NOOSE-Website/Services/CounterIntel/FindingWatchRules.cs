@@ -22,7 +22,8 @@ public static class FindingWatchRules
     public static readonly TimeSpan RuleRetention = TimeSpan.FromDays(CounterIntelRuleDefinition.MaxWindowDays + 1);
 
     /// <summary>One new rule finding: whose, how far it consumed the log, at which level.</summary>
-    public sealed record RuleIncident(string RuleId, string AgentId, DateTime ConsumedUntilUtc, CounterIntelSeverity Grade);
+    public sealed record RuleIncident(string RuleId, string AgentId, DateTime ConsumedUntilUtc, CounterIntelSeverity Grade,
+        bool IdentityWithheld = false);
 
     /// <summary>Ledger lookup key of one source key and flagged account.</summary>
     public static string Slot(string key, string agentId) => $"{key}\n{agentId}";
@@ -74,7 +75,8 @@ public static class FindingWatchRules
                 var matching = fresh
                     .Where(e => e.LocalTimestamp >= windowStart && CounterIntelRuleEvaluator.Matches(definition, e))
                     .ToList();
-                result.Add(new RuleIncident(rule.Id, agent.Key, ConsumedUntil(definition, matching), rule.Severity));
+                result.Add(new RuleIncident(rule.Id, agent.Key, ConsumedUntil(definition, matching), rule.Severity,
+                    CounterIntelRuleEvaluator.IsWithheld(matching)));
             }
         }
         return result;
@@ -178,9 +180,12 @@ public static class FindingWatchRules
            && IsForeignAndAfter(row, viewerId, seenUtc, at)
            && row.CoveredUntil == weekStartUtc;
 
-    // nobody hears about their own finding
+    /// <summary>Nobody hears about their own finding, unless the gap would unmask an anonymous sender.</summary>
+    public static bool Concerns(string viewerId, string flaggedId, bool identityWithheld)
+        => identityWithheld || !string.Equals(flaggedId, viewerId, StringComparison.Ordinal);
+
     private static bool IsForeignAndAfter(FindingReport row, string viewerId, DateTime? seenUtc, DateTime at)
-        => !string.Equals(row.AgentId, viewerId, StringComparison.Ordinal)
+        => Concerns(viewerId, row.AgentId, row.IdentityWithheld)
            && (seenUtc is not { } seen || at > seen);
 
     /// <summary>The bell line: source, count and the first few rule or kind names, never an agent.</summary>
