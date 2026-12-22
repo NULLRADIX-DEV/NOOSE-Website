@@ -236,6 +236,7 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
         int perType, CancellationToken ct)
     {
         var result = new List<RecordOption>();
+        var wanted = ids?.ToList();
 
         async Task Collect(string type, IQueryable<Named> rows)
         {
@@ -243,8 +244,8 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
             {
                 return;
             }
-            var filtered = ids is not null
-                ? rows.Where(r => ids.Contains(r.Id))
+            var filtered = wanted is not null
+                ? rows.Where(r => wanted.Contains(r.Id))
                 : rows.Where(r => r.Name.Contains(query!) || r.CaseNumber.Contains(query!));
             foreach (var r in await filtered.OrderBy(r => r.Name).Take(perType).ToListAsync(ct))
             {
@@ -252,13 +253,13 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
             }
         }
 
-        await Collect(nameof(Person), db.People.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Faction), db.Factions.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(PersonGroup), db.PersonGroups.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Party), db.Parties.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Operation), db.Operations.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
-        await Collect(nameof(Case), db.Cases.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
-        await Collect(nameof(Taskforce), db.Taskforces.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
+        await Collect(nameof(Person), db.People.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Name, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(Faction), db.Factions.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Name, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(PersonGroup), db.PersonGroups.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Name, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(Party), db.Parties.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Name, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(Operation), db.Operations.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Title, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(Case), db.Cases.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named { Id = x.Id, Name = x.Title, CaseNumber = x.CaseNumber }));
+        await Collect(nameof(Taskforce), db.Taskforces.AsNoTracking().Select(x => new Named { Id = x.Id, Name = x.Name, CaseNumber = x.CaseNumber }));
         return result;
     }
 
@@ -271,6 +272,11 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
 
     private static string Shorten(string name) => name.Length <= 150 ? name : name[..150];
 
-    // EF needs a named projection type; the record-picker only ever shows these three columns
-    private sealed record Named(string Id, string Name, string CaseNumber);
+    // object initializer keeps filters translatable
+    private sealed class Named
+    {
+        public string Id { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public string CaseNumber { get; init; } = string.Empty;
+    }
 }
