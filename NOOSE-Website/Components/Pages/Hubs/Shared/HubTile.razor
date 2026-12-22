@@ -6,7 +6,7 @@
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
             <MudIcon Icon="@Entry.Icon" Color="Color.Primary" />
             <MudText Typo="Typo.subtitle1" Class="noose-hub-kachel-titel">@Entry.Label</MudText>
-            <NOOSE_Website.Components.Layout.NavBadgeChip BadgeKey="@Entry.BadgeKey" Count="Count" />
+            <NOOSE_Website.Components.Layout.NavBadgeChip BadgeKey="@BadgeKey" Count="Count" />
         </MudStack>
         @if (!string.IsNullOrWhiteSpace(Entry.Description))
         {
@@ -17,6 +17,9 @@
 
 @code {
     [Parameter, EditorRequired] public NavEntry Entry { get; set; } = default!;
+
+    /// <summary>Colours the count; a bundle takes its most urgent page.</summary>
+    [Parameter] public string? BadgeKey { get; set; }
 
     /// <summary>Open items behind the entry's badge; 0 shows nothing.</summary>
     [Parameter] public int Count { get; set; }

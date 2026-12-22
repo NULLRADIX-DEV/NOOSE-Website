@@ -678,6 +678,14 @@ public class TicketService(
 
     /// <inheritdoc />
     /// <remarks>No guard: the number sits in a badge on a nav entry only leadership renders at all.</remarks>
+    public async Task<int> GetNewCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireTicketRead(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Tickets.CountAsync(TicketRules.ScopeFilter(TicketInboxScope.Offen), cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<int> GetOpenCountAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

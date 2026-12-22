@@ -645,6 +645,9 @@ public sealed class HandbookTests
             "tickets.beteiligt",
             // the drawer's one door to the faction, group and party lists, each explained on its own
             "organisationen",
+            // bundled pages
+            "termine",
+            "eingang",
             // sections of the Administration workspace, explained by the article of their group
             .. NOOSE_Website.Navigation.AdministrationSections.SecondaryKeys,
             // the group overviews, explained with the menu in "Aufbau der Oberfläche"

@@ -88,6 +88,28 @@ public static class NavAreaCatalog
     public static IEnumerable<NavEntry> ListedEntries(NavArea area)
         => Entries(area).Where(e => e.InDrawer);
 
+    /// <summary>What a viewer's drawer lists of one area; a bundle with one open page becomes that page.</summary>
+    public static IReadOnlyList<NavEntry> DrawerEntries(NavArea area, Func<NavEntry, bool> allowed)
+        => WithoutTwins(ListedEntries(area).SelectMany(e => Unbundle(e, allowed)), allowed).ToList();
+
+    private static IEnumerable<NavEntry> Unbundle(NavEntry entry, Func<NavEntry, bool> allowed)
+    {
+        if (entry.Bundle is null)
+        {
+            return allowed(entry) ? [entry] : [];
+        }
+        var open = Members(entry, allowed);
+        return open.Count > 1 ? [entry] : open;
+    }
+
+    /// <summary>The pages behind a bundle the viewer may open; empty for a plain entry.</summary>
+    public static IReadOnlyList<NavEntry> Members(NavEntry entry, Func<NavEntry, bool> allowed)
+        => (entry.Bundle ?? []).Select(NavCatalog.ByKey).OfType<NavEntry>().Where(allowed).ToList();
+
+    /// <summary>The bundle a page belongs to, or null.</summary>
+    public static NavEntry? BundleOf(string key)
+        => NavCatalog.Internal.FirstOrDefault(e => e.Bundle?.Contains(key, StringComparer.Ordinal) == true);
+
     /// <summary>Every policy the catalog gates on; the drawer evaluates each exactly once.</summary>
     // lazy: the catalog builds its hub entries from this class, so an eager field would read it half-built
     public static IReadOnlyList<string> DistinctPolicies => _distinctPolicies ??=

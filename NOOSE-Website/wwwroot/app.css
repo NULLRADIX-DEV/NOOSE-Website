@@ -2175,6 +2175,20 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     min-width: 0;
 }
 
+.noose-nav-palette {
+    padding: 4px 2px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.noose-nav-palette:hover { color: var(--mud-palette-text-primary); }
+
+.noose-nav-palette:focus-visible { outline: 2px solid var(--mud-palette-primary); }
+
 .noose-nav-footer {
     margin-top: auto;
     padding: .75rem 1rem 0;

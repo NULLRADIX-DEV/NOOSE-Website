@@ -1,6 +1,7 @@
 @inject IAbsenceService AbsenceService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject QuickActions Actions
 
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4 noose-kopf-umbruch">
@@ -224,16 +225,10 @@ else
 
     private async Task CreateAsync()
     {
-        var input = await AbsenceDialog.ShowAsync(DialogService);
-        if (input is null)
+        if (await Actions.FileAbsenceAsync(_user))
         {
-            return;
+            await RunAsync(() => Task.CompletedTask);
         }
-        await RunAsync(async () =>
-        {
-            await AbsenceService.CreateAsync(input, _user);
-            Snackbar.Add("Abmeldung eingetragen.", Severity.Success);
-        });
     }
 
     private async Task EditAsync(AbsenceRow row)

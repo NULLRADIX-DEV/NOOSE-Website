@@ -119,4 +119,57 @@ public class NavCatalogPlacementTests
         var leadershipOnly = NavAreaCatalog.WithoutTwins([firearm], e => e.Section != NavSection.Administration);
         Assert.Single(leadershipOnly);
     }
+
+    private static Func<NavEntry, bool> With(params string[] policies)
+        => e => policies.Contains(NavSectionPolicy.For(e.Section), StringComparer.Ordinal);
+
+    private static List<string> Drawer(NavArea area, Func<NavEntry, bool> allowed)
+        => NavAreaCatalog.DrawerEntries(area, allowed).Select(e => e.Key).ToList();
+
+    [Fact]
+    public void Every_bundle_names_hidden_pages_and_opens_its_first()
+    {
+        foreach (var bundle in NavCatalog.Internal.Where(e => e.Bundle is not null))
+        {
+            var members = NavAreaCatalog.Members(bundle, _ => true);
+            Assert.Equal(bundle.Bundle!.Count, members.Count);
+            Assert.All(members, m => Assert.False(m.InDrawer));
+            Assert.All(members, m => Assert.Equal(bundle.Area, m.Area));
+            Assert.All(members, m => Assert.Same(bundle, NavAreaCatalog.BundleOf(m.Key)));
+            Assert.Equal(members[0].Route, bundle.Route);
+        }
+    }
+
+    [Fact]
+    public void Leadership_gets_one_inbox()
+    {
+        var drawer = Drawer(NavArea.Leitung, With(Policies.HighestClassificationPage, Policies.Staffing, Policies.LeadershipPage));
+
+        Assert.Contains("eingang", drawer);
+        Assert.DoesNotContain("admin.freigaben", drawer);
+        Assert.DoesNotContain("bewerbungen", drawer);
+        Assert.DoesNotContain("tickets", drawer);
+    }
+
+    [Theory]
+    [InlineData(Policies.HighestClassificationPage, "admin.freigaben")]
+    [InlineData(Policies.Staffing, "bewerbungen")]
+    public void A_single_right_leads_straight_to_its_page(string policy, string expected)
+    {
+        var drawer = Drawer(NavArea.Leitung, With(policy));
+
+        Assert.Contains(expected, drawer);
+        Assert.DoesNotContain("eingang", drawer);
+    }
+
+    [Fact]
+    public void A_plain_agent_sees_no_inbox_but_the_appointments()
+    {
+        Assert.Empty(Drawer(NavArea.Leitung, With(Policies.InternalAgent)));
+        var station = Drawer(NavArea.Dienststelle, With(Policies.InternalAgent));
+        Assert.Contains("termine", station);
+        Assert.DoesNotContain("brett", station);
+        Assert.Equal("kalender", NavCatalog.ByRoute("/kalender/neu")!.Key);
+        Assert.Equal("brett", NavCatalog.ByRoute("/brett")!.Key);
+    }
 }

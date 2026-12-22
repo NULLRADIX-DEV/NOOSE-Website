@@ -35,7 +35,7 @@ else
         @foreach (var entry in _entries)
         {
             <MudItem xs="12" sm="6" lg="4">
-                <HubTile Entry="entry" Count="@Badges.Count(entry.BadgeKey)" />
+                <HubTile Entry="entry" BadgeKey="@Badges.KeyOf(entry, _allowed)" Count="@Badges.Count(entry, _allowed)" />
             </MudItem>
         }
     </MudGrid>
@@ -47,6 +47,7 @@ else
     private NavArea _area;
     private IReadOnlyList<NavEntry>? _entries;
     private string? _loadedPath;
+    private Func<NavEntry, bool> _allowed = _ => false;
 
     // the five routes share this instance, so the area follows the address
     protected override async Task OnParametersSetAsync()
@@ -72,7 +73,8 @@ else
 
         // hidden entries stay hidden here too, so the overview matches the agent's own drawer
         _entries = NavPersonalization.Apply(
-            NavAreaCatalog.WithoutTwins(NavAreaCatalog.ListedEntries(_area).Where(Allowed), Allowed), prefs);
+            NavAreaCatalog.DrawerEntries(_area, Allowed), prefs);
+        _allowed = Allowed;
 
         await Badges.InitializeAsync(user, RendererInfo.IsInteractive);
     }

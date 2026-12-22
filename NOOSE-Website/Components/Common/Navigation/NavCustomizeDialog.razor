@@ -255,7 +255,7 @@
 
     // only what drawer and menus actually list can be hidden or moved there
     private IEnumerable<NavEntry> Permitted(NavArea area)
-        => NavAreaCatalog.ListedEntries(area).Where(e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
+        => NavAreaCatalog.DrawerEntries(area, e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
 
     private RenderFragment MenuZone(NavArea area) =>@<div class="mb-2">
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@NavAreaCatalog.Name(area)</MudText>

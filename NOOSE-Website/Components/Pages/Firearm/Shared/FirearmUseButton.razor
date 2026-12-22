@@ -1,9 +1,6 @@
 @* Top-bar button that opens the firearm-use report; shown to in-house accounts that may write.
    AsMenuItem renders the same action as a menu entry (the phone's avatar menu), behind the same policy. *@
-@inject IDialogService DialogService
-@inject IFirearmUseService FirearmUses
-@inject ISnackbar Snackbar
-@inject IJSRuntime JS
+@inject QuickActions Actions
 
 <AuthorizeView Policy="@Policies.FirearmUseReport" Context="melden">
     @if (AsMenuItem)
@@ -30,32 +27,9 @@
 
     private async Task ReportAsync()
     {
-        if (AuthStateTask is null)
+        if (AuthStateTask is not null)
         {
-            return;
-        }
-        var user = (await AuthStateTask).User;
-        var input = await FirearmUseDialog.ShowAsync(DialogService, user);
-        if (input is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await FirearmUses.ReportAsync(input.Reason, user, input.CoAgentIds);
-            // the dialog closed before the save, so the draft is dropped here, and only once it went through
-            await TextDraft.DiscardScopeAsync(JS, user.GetAgentId(), FirearmUseDialog.DraftScope);
-            Snackbar.Add(input.CoAgentIds.Count == 0
-                ? "Schusswaffengebrauch gemeldet."
-                : input.CoAgentIds.Count == 1
-                    ? "Schusswaffengebrauch für dich und einen weiteren Agenten gemeldet."
-                    : $"Schusswaffengebrauch für dich und {input.CoAgentIds.Count} weitere Agenten gemeldet.",
-                Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await Actions.ReportFirearmUseAsync((await AuthStateTask).User);
         }
     }
 }

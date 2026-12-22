@@ -93,7 +93,10 @@ public interface ITicketService
     Task<IReadOnlyList<TicketPickRow>> SearchForLinkAsync(string? term, ClaimsPrincipal actor, int take = 20,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Running tickets for the navigation badge.</summary>
+    /// <summary>Tickets nobody took yet, the "Offen" tab, for the navigation badge.</summary>
+    Task<int> GetNewCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>All tickets that are not closed.</summary>
     Task<int> GetOpenCountAsync(CancellationToken cancellationToken = default);
 
     Task<TicketDetail?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

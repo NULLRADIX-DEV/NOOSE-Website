@@ -1164,6 +1164,13 @@ public static class ChangelogContent
             Fix("3.2.64-person-fraktion-ohne-ueberschreiben", "Wer eine Person oder Fraktion über Bearbeiten speichert, "
                 + "überschreibt nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden "
                 + "genannt, deine Eingaben bleiben stehen.", "Bedienung"),
+            Neu("3.2.65-schnellzugriff-aktionen", "Mit Strg+K meldest du jetzt auch einen Schusswaffengebrauch, trägst eine "
+                + "Abmeldung ein, forderst Verpflegung an oder löst einen Einsatzalarm aus. Im Menü steht ein Hinweis darauf.",
+                "Bedienung"),
+            Besser("3.2.66-termine-aushaenge", "Schwarzes Brett, Kalender, Besprechungen und Präsentationen stehen im Menü "
+                + "als ein Eintrag Termine & Aushänge. Auf der Seite wechselst du mit einem Klick.", "Bedienung"),
+            Besser("3.2.67-eingang-leitung", "Freigaben, Bewerbungen und Tickets stehen im Menü als ein Eingang mit einer "
+                + "gemeinsamen Zahl. Neue Bewerbungen und offene Tickets zählen jetzt mit.", "Bedienung"),
         ]),
     ];
 }

@@ -45,6 +45,11 @@ internal static class GettingStartedChapter
                 daneben klappt den Bereich nur auf oder zu. Der Bereich der Seite, auf der du gerade bist, steht immer
                 offen, und ein zugeklappter Bereich zeigt, wie viel darin offen ist. Über der Seite führt die
                 Pfadzeile ebenfalls zur Übersicht zurück.</p>
+                <p>Einige Einträge fassen mehrere Seiten zusammen: <em>Organisationen</em>, <em>Termine &amp;
+                Aushänge</em> (Schwarzes Brett, Kalender, Besprechungen, Präsentationen) und in der Leitung der
+                <em>Eingang</em> (Freigaben, Bewerbungen, Tickets). Oben auf der Seite wechselst du mit einem Klick
+                zwischen ihnen. Die Zahl am Eintrag zählt alles zusammen, die Knöpfe zeigen, wo es liegt. Darfst du
+                nur eine dieser Seiten öffnen, steht sie direkt im Menü.</p>
                 <p>Lieber die <strong>klassische Symbolleiste</strong>? Unter <em>Navigation anpassen</em> stellst du
                 die Darstellung um: links eine schmale Leiste mit einem Symbol je Bereich, daneben die Seiten des
                 gewählten Bereichs. Bereiche, Seiten, Favoriten und deine Reihenfolge sind in beiden Darstellungen
@@ -103,7 +108,9 @@ internal static class GettingStartedChapter
                 Dokumente, Gesetze und mehr. Sie verzeiht Tippfehler und findet auch klangähnliche Namen -
                 „Meier“ findet also auch „Mayer“.</p>
                 <p>Für den schnellen Sprung brauchst du die Seite gar nicht: <strong>Strg+K</strong> öffnet
-                überall ein Suchfeld. Tippen, mit den Pfeiltasten auswählen, Enter.</p>
+                überall ein Suchfeld. Tippen, mit den Pfeiltasten auswählen, Enter. Dort legst du auch Akten an, meldest
+                einen Schusswaffengebrauch, trägst eine Abmeldung ein, forderst Verpflegung an oder löst einen
+                Einsatzalarm aus, soweit deine Rechte reichen.</p>
                 <p>Findest du nichts, liegt es oft nicht am Suchbegriff, sondern an den Rechten: Akten, die du
                 nicht sehen darfst, tauchen in den Treffern gar nicht erst auf.</p>
                 <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>: <em>Auswählen</em> setzt

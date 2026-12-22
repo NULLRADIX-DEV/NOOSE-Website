@@ -194,6 +194,13 @@ public class BewerbungService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int> GetNewCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireStaffing(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Bewerbungen.CountAsync(b => b.Status == BewerbungStatus.Eingereicht, cancellationToken);
+    }
+
     public async Task<Bewerbung?> GetForHrbAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireStaffing(actor);
