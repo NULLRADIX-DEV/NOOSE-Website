@@ -52,7 +52,7 @@ public sealed class DeploymentReportTests
             Type = type,
             Status = status,
             Start = T0,
-            IsClassified = classified,
+            SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None,
             CreatedAt = T0,
         };
 

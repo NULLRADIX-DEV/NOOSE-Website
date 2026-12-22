@@ -148,7 +148,7 @@ public sealed class CommentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p5", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p5", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(MakeComment("Person", "p5", "vs", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
             db.SaveChanges();
         }

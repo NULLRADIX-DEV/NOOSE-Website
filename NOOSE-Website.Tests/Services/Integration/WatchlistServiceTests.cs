@@ -121,7 +121,7 @@ public sealed class WatchlistServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("agent-1", rank: Rank.Trainee));
-            db.People.Add(Seed.Person("person-x", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("person-x", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -274,7 +274,7 @@ public sealed class WatchlistServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("agent-1", rank: Rank.Trainee));
-            db.People.Add(Seed.Person("person-c", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("person-c", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Watchlists.Add(Entry("agent-1", PersonType, "person-c", new DateTime(2026, 1, 1)));
             db.SaveChanges();
         }

@@ -11,7 +11,7 @@
             <InlineField Bare="true" Editable="true" Label="VS-Stufe" Kind="InlineFieldKind.Select" Options="SecrecyOptions"
                          Value="@Of(OperationField.SecrecyLevel)" Save="@(SaveOf(OperationField.SecrecyLevel))">
                 <Display>
-                    @if (Operation.IsClassified)
+                    @if (Operation.IsRestricted)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
                                  Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)</MudChip>
@@ -23,7 +23,7 @@
                 </Display>
             </InlineField>
         }
-        else if (Operation.IsClassified)
+        else if (Operation.IsRestricted)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
                      Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Operation.SecrecyLevel)">

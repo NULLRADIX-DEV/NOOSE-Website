@@ -44,9 +44,9 @@ else
                 {
                     <text> · von @_printBy</text>
                 }
-                @if (_person.IsClassified)
+                @if (_person.IsRestricted)
                 {
-                    <span class="druck-vs">VERSCHLUSSSACHE – NUR FÜR DIE FÜHRUNG</span>
+                    <span class="druck-vs">@DocumentClassificationDisplay.Label(_person.SecrecyLevel)</span>
                 }
             </div>
         </header>

@@ -13,11 +13,9 @@ namespace NOOSE_Website.Infrastructure;
 /// </remarks>
 public static class ClearanceLegacyReconciler
 {
-#pragma warning disable CS0618 // legacy mirror
-    private const string Classified = nameof(Person.IsClassified);
-    private const string Tru = nameof(Person.IsTRUClassified);
-    private const string Hrb = nameof(Person.IsHRBClassified);
-#pragma warning restore CS0618
+    private const string Classified = nameof(Person.LegacyClassified);
+    private const string Tru = nameof(Person.LegacyTruClassified);
+    private const string Hrb = nameof(Person.LegacyHrbClassified);
     private const string Level = nameof(Person.SecrecyLevel);
     private const string Key = nameof(Person.Id);
     private const int ChunkSize = 500;

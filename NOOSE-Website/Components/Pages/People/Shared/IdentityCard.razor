@@ -18,7 +18,7 @@
         }
     </Picture>
     <TitleMarkers>
-        @if (Person.IsClassified)
+        @if (Person.IsRestricted)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
                      Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Person.SecrecyLevel)">

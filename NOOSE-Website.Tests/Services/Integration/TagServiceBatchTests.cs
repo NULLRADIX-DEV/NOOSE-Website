@@ -101,7 +101,7 @@ public sealed class TagServiceBatchTests
             db.Documents.Add(new Document { Id = "doc1", Title = "Bericht" });
             db.Appointments.Add(new Appointment { Id = "a1", Title = "Treffen" });
             db.Laws.Add(new Law { Id = "l1", Title = "Paragraf 1" });
-            db.People.Add(Seed.Person("secret", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("secret", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());

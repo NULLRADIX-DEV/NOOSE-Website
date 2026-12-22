@@ -68,10 +68,10 @@ public class SecrecyMirrorTests
     [Fact]
     public void Only_the_nine_types_count_as_legacy_flags()
     {
-        Assert.True(SecrecyMirror.IsLegacyFlag(new Person(), "IsClassified"));
-        Assert.True(SecrecyMirror.IsLegacyFlag(new Case(), "IsHRBClassified"));
-        Assert.True(SecrecyMirror.IsLegacyFlag(new Document(), "IsTRUClassified"));
-        Assert.True(SecrecyMirror.IsLegacyFlag(new LibraryFile(), "IsClassified"));
+        Assert.True(SecrecyMirror.IsLegacyFlag(new Person(), "LegacyClassified"));
+        Assert.True(SecrecyMirror.IsLegacyFlag(new Case(), "LegacyHrbClassified"));
+        Assert.True(SecrecyMirror.IsLegacyFlag(new Document(), "LegacyTruClassified"));
+        Assert.True(SecrecyMirror.IsLegacyFlag(new LibraryFile(), "LegacyClassified"));
         Assert.False(SecrecyMirror.IsLegacyFlag(new Person(), nameof(Person.SecrecyLevel)));
 
         // keeps its own meaning
@@ -140,9 +140,9 @@ public class SecrecyMirrorTests
         var row = await read.AuditLogs.SingleAsync(a => a.EntityType == nameof(Person) && a.Action == AuditAction.Modified);
         Assert.NotNull(row.ChangesJson);
         Assert.Contains(nameof(Person.SecrecyLevel), row.ChangesJson);
-        Assert.DoesNotContain("IsClassified", row.ChangesJson);
-        Assert.DoesNotContain("IsTRUClassified", row.ChangesJson);
-        Assert.DoesNotContain("IsHRBClassified", row.ChangesJson);
+        Assert.DoesNotContain("LegacyClassified", row.ChangesJson);
+        Assert.DoesNotContain("LegacyTruClassified", row.ChangesJson);
+        Assert.DoesNotContain("LegacyHrbClassified", row.ChangesJson);
     }
 
     private static (long Classified, long Tru, long Hrb, long Level) Columns(SqliteTestContext ctx, string table, string id)

@@ -202,7 +202,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id) && !p.IsDeleted
-                && !p.IsClassified && !p.IsTRUClassified && !p.IsHRBClassified)
+                && p.SecrecyLevel == DocumentClassification.None)
             .Select(p => p.Id)
             .ToQueryString();
 
@@ -765,7 +765,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(f => ids.Contains(f.Id) && !f.IsDeleted
-                && !f.IsClassified && !f.IsTRUClassified && !f.IsHRBClassified)
+                && f.SecrecyLevel == DocumentClassification.None)
             .Select(f => f.Id)
             .ToQueryString();
 
@@ -1318,7 +1318,7 @@ public sealed class MySqlTranslationTests : IDisposable
         var ids = new List<string> { "p1" };
         var people = _db.People.IgnoreQueryFilters().AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
+            .Select(p => new { p.Id, p.SecrecyLevel })
             .ToQueryString();
 
         Assert.Contains("AufrufZaehler", notices, StringComparison.Ordinal);

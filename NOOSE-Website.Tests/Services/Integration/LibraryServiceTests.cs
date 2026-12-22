@@ -58,7 +58,7 @@ public sealed class LibraryServiceTests
             FileNameSaved = id + "-saved.pdf",
             ContentType = "application/pdf",
             SizeBytes = 1024,
-            Classification = classification,
+            SecrecyLevel = classification,
             CreatedAt = Ts,
         };
         configure?.Invoke(f);
@@ -144,7 +144,7 @@ public sealed class LibraryServiceTests
         Assert.Equal("My Doc", file.Title);
         Assert.Equal("Reports", file.Category);
         Assert.Equal("saved-file.bin", file.FileNameSaved);
-        Assert.Equal(DocumentClassification.None, file.Classification);
+        Assert.Equal(DocumentClassification.None, file.SecrecyLevel);
         await storage.Received(1).SaveAsync(Arg.Any<Stream>(), "report.pdf", Arg.Any<CancellationToken>());
 
         using var check = ctx.NewContext();
@@ -245,7 +245,7 @@ public sealed class LibraryServiceTests
         var row = await check.LibraryFiles.SingleAsync(f => f.Id == "f1");
         Assert.Equal("New Title", row.Title);
         Assert.Equal("Cat", row.Category);
-        Assert.Equal(DocumentClassification.None, row.Classification);
+        Assert.Equal(DocumentClassification.None, row.SecrecyLevel);
     }
 
     [Fact]

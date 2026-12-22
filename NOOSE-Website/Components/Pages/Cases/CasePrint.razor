@@ -20,7 +20,7 @@ else if (_case is null)
 else
 {
     <PrintFrame Title="@($"Vorgangsakte {_case.CaseNumber}")" BackHref="@($"/vorgaenge/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_case.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_case.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">

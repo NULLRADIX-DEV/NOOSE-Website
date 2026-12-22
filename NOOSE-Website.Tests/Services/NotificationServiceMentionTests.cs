@@ -111,7 +111,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
                 Seed.Agent(Partner, configure: a => { a.Rank = null; a.PartnerAgency = PartnerAgency.Parlament; }),
                 Seed.Agent(Hrb, Rank.Trainee, configure: a => a.IsHRB = true),
                 Seed.Agent(Gone, Rank.Director, AgentStatus.Pending));
-            seed.People.Add(Seed.Person(PersonId, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonId, "Ziel"));
             seed.PartnerShares.Add(new() { EntityType = "Person", EntityId = PersonId, Agency = PartnerAgency.Parlament });
             seed.SaveChanges();
         }
@@ -143,8 +143,8 @@ public sealed class NotificationServiceMentionTests : IDisposable
                 Seed.Agent(Lead, Rank.Director),
                 Seed.Agent(Plain, Rank.Trainee),
                 Seed.Agent(Supervisor, configure: a => { a.Rank = null; a.IsAdmin = true; }));
-            seed.People.Add(Seed.Person(PersonId, "Geheim", p => p.IsClassified = true));
-            seed.People.Add(Seed.Person(ArchivedId, "Alt", p => { p.IsClassified = false; p.IsArchived = true; }));
+            seed.People.Add(Seed.Person(PersonId, "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            seed.People.Add(Seed.Person(ArchivedId, "Alt", p => { p.IsArchived = true; }));
             seed.SaveChanges();
         }
         var svc = NewService(_db, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
@@ -172,7 +172,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
                 Seed.Agent(Lead, Rank.Director),
                 Seed.Agent(Plain, Rank.Trainee),
                 Seed.Agent(Partner, configure: a => { a.Rank = null; a.PartnerAgency = PartnerAgency.Parlament; }));
-            seed.People.Add(Seed.Person(PersonId, "Geheim", p => p.IsClassified = true));
+            seed.People.Add(Seed.Person(PersonId, "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.SaveChanges();
         }
         var broadcasts = new List<string>();
@@ -193,7 +193,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         using (var seed = _db.CreateDbContext())
         {
             seed.Users.AddRange(ids.Select(id => Seed.Agent(id, Rank.Trainee)));
-            seed.People.Add(Seed.Person(PersonId, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonId, "Ziel"));
             seed.SaveChanges();
         }
         var broadcasts = new List<string>();
@@ -218,7 +218,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         using (var seed = _db.CreateDbContext())
         {
             seed.Users.AddRange(ids.Select(id => Seed.Agent(id, Rank.Trainee)));
-            seed.People.Add(Seed.Person(PersonId, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonId, "Ziel"));
             seed.SaveChanges();
         }
         var gated = new GatedFactory(_db);
@@ -238,7 +238,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         using (var seed = _db.CreateDbContext())
         {
             seed.Users.Add(Seed.Agent(Lead, Rank.Director));
-            seed.People.Add(Seed.Person(PersonId, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonId, "Ziel"));
             seed.SystemSettings.Add(new SystemSetting { Key = SystemSettingKeys.DiscordEnabled, Value = "true" });
             seed.SystemSettings.Add(new SystemSetting
             {

@@ -19,7 +19,7 @@ else if (_party is null)
 else
 {
     <PrintFrame Title="@($"Parteiakte {_party.CaseNumber}")" BackHref="@($"/parteien/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_party.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_party.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">

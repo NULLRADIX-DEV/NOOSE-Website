@@ -17,7 +17,7 @@ else if (_document is null)
 else
 {
     <PrintFrame Title="@_document.Title" BackHref="@($"/dokumente/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_document.IsRestricted"
+                 PrintedBy="@_printBy" SecrecyLevel="_document.SecrecyLevel"
                  Footer="FIB-internes Dokument · Weitergabe nur nach Freigabe durch die Führung.">
         <section>
             <h2>Dokumentdaten</h2>

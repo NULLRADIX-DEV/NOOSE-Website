@@ -178,7 +178,7 @@ public sealed class DiscordPingTests
             prefs.MutedPings.Add(nameof(NotificationType.Mention));
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee,
                 configure: a => a.NavPreferencesJson = JsonSerializer.Serialize(prefs)));
-            seed.People.Add(Seed.Person(PersonGuid, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonGuid, "Ziel"));
             seed.SaveChanges();
         }
         var discord = Substitute.For<IDiscordWebhookService>();

@@ -67,9 +67,9 @@ else
                         <MudStack Spacing="2">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
                                 <MudText Typo="Typo.subtitle1" Style="font-weight:600;">@r.Name</MudText>
-                                @if (r.IsClassified)
+                                @if (r.SecrecyLevel != DocumentClassification.None)
                                 {
-                                    <MudTooltip Text="Verschlusssache">
+                                    <MudTooltip Text="@DocumentClassificationDisplay.Label(r.SecrecyLevel)">
                                         <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" />
                                     </MudTooltip>
                                 }
@@ -144,7 +144,7 @@ else
                 ThreatScore = p.ThreatScore,
                 ThreatConfidence = p.ThreatConfidence,
                 Hazard = HazardLevelLogic.From(p.ThreatScore),
-                IsClassified = p.IsClassified,
+                SecrecyLevel = p.SecrecyLevel,
                 IsWanted = p.IsWanted,
                 WantedReason = p.WantedReason,
             })
@@ -210,7 +210,7 @@ else
         public int? ThreatScore { get; set; }
         public int? ThreatConfidence { get; set; }
         public HazardLevel Hazard { get; set; }
-        public bool IsClassified { get; set; }
+        public DocumentClassification SecrecyLevel { get; set; }
         public bool IsWanted { get; set; }
         public string? WantedReason { get; set; }
     }

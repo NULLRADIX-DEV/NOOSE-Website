@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Search;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Tests.Infrastructure;
 
@@ -246,9 +247,7 @@ public sealed class SearchIndexInterceptorTests : IDisposable
         using (var db = New())
         {
             var p = db.People.Single(x => x.Id == "p1");
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-            p.IsHRBClassified = true;
+            p.SecrecyLevel = DocumentClassification.Hrb;
             p.IsArchived = true;
             p.IsDeleted = true;
             p.DeletedAt = DateTime.UtcNow;

@@ -25,7 +25,7 @@ else
         <MudText Typo="Typo.h4">@_document.Title</MudText>
         @if (_document.IsRestricted)
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Lock" Variant="Variant.Outlined">@DocumentClassificationDisplay.Label(_document.Classification)</MudChip>
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Lock" Variant="Variant.Outlined">@DocumentClassificationDisplay.Label(_document.SecrecyLevel)</MudChip>
         }
         @if (_document.Pinned)
         {

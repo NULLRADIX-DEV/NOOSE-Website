@@ -45,12 +45,10 @@ public static class SecrecyMirror
             : hrb ? DocumentClassification.Hrb
             : DocumentClassification.None;
 
-#pragma warning disable CS0618 // legacy mirror
     private static readonly HashSet<string> LegacyFlags = new(StringComparer.Ordinal)
     {
-        nameof(Person.IsClassified), nameof(Person.IsTRUClassified), nameof(Person.IsHRBClassified),
+        nameof(Person.LegacyClassified), nameof(Person.LegacyTruClassified), nameof(Person.LegacyHrbClassified),
     };
-#pragma warning restore CS0618
 
     /// <summary>A legacy flag of one of the nine record types; the change log records the level instead.</summary>
     /// <remarks>Taskforce, radio channel and alarm keep their own <c>IsClassified</c>, which is still logged.</remarks>

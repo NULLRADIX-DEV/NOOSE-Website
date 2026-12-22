@@ -19,7 +19,7 @@ else if (_route is null)
 else
 {
     <PrintFrame Title="@($"Routenakte {_route.CaseNumber}")" BackHref="@($"/drogenrouten/{Id}")"
-                PrintedBy="@_printBy" IsClassified="_route.IsClassified">
+                PrintedBy="@_printBy" SecrecyLevel="_route.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">

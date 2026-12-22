@@ -42,19 +42,16 @@ public class DrugRoute : IAuditable, ISoftDelete, IClassifiableRecord, IArchivab
     public Classification Classification { get; set; } = Classification.Unknown;
 
     /// <summary>Legacy flag (any restriction), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
-    [Obsolete("Read SecrecyLevel; legacy mirror only.")]
     [Column("IstVerschlusssache")]
-    public bool IsClassified { get; set; }
+    public bool LegacyClassified { get; private set; }
 
     /// <summary>Legacy flag (RAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
-    [Obsolete("Read SecrecyLevel; legacy mirror only.")]
     [Column("IstVerschlusssacheTRU")]
-    public bool IsTRUClassified { get; set; }
+    public bool LegacyTruClassified { get; private set; }
 
     /// <summary>Legacy flag (AAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
-    [Obsolete("Read SecrecyLevel; legacy mirror only.")]
     [Column("IstVerschlusssacheHRB")]
-    public bool IsHRBClassified { get; set; }
+    public bool LegacyHrbClassified { get; private set; }
 
     private DocumentClassification _secrecyLevel;
 
@@ -66,9 +63,7 @@ public class DrugRoute : IAuditable, ISoftDelete, IClassifiableRecord, IArchivab
         set
         {
             _secrecyLevel = value;
-#pragma warning disable CS0618 // legacy mirror
-            (IsClassified, IsTRUClassified, IsHRBClassified) = SecrecyMirror.ForRecord(value);
-#pragma warning restore CS0618
+            (LegacyClassified, LegacyTruClassified, LegacyHrbClassified) = SecrecyMirror.ForRecord(value);
         }
     }
 

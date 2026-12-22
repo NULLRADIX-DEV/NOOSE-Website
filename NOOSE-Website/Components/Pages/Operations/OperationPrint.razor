@@ -20,7 +20,7 @@ else if (_operation is null)
 else
 {
     <PrintFrame Title="@($"Einsatzbericht {_operation.CaseNumber}")" BackHref="@($"/operationen/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_operation.IsRestricted">
+                 PrintedBy="@_printBy" SecrecyLevel="_operation.SecrecyLevel">
         <section>
             <h2>@_operation.Title</h2>
             <table class="druck-felder">

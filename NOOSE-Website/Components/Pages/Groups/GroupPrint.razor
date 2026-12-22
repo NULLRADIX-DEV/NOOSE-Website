@@ -19,7 +19,7 @@ else if (_group is null)
 else
 {
     <PrintFrame Title="@($"Gruppenakte {_group.CaseNumber}")" BackHref="@($"/personengruppen/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_group.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_group.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">

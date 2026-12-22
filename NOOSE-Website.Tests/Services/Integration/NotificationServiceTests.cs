@@ -78,7 +78,7 @@ public class NotificationServiceTests
         using (var seed = ctx.NewContext())
         {
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee, status: AgentStatus.Active));
-            seed.People.Add(Seed.Person(PersonGuid, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonGuid, "Ziel"));
             seed.SaveChanges();
         }
         var discord = Substitute.For<IDiscordWebhookService>();
@@ -157,7 +157,7 @@ public class NotificationServiceTests
         using (var seed = ctx.NewContext())
         {
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee, status: AgentStatus.Active));
-            seed.People.Add(Seed.Person(PersonGuid, "Geheim", p => p.IsClassified = true));
+            seed.People.Add(Seed.Person(PersonGuid, "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.SaveChanges();
         }
         var discord = Substitute.For<IDiscordWebhookService>();
@@ -181,7 +181,7 @@ public class NotificationServiceTests
         using (var seed = ctx.NewContext())
         {
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee, status: AgentStatus.Pending));
-            seed.People.Add(Seed.Person(PersonGuid, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonGuid, "Ziel"));
             seed.SaveChanges();
         }
         var svc = NewService(ctx, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
@@ -218,7 +218,7 @@ public class NotificationServiceTests
     {
         using var seed = ctx.NewContext();
         seed.Users.Add(Seed.Agent(recipientId, rank: Rank.Trainee, status: AgentStatus.Active));
-        seed.People.Add(Seed.Person(PersonGuid, "Ziel", p => p.IsClassified = false));
+        seed.People.Add(Seed.Person(PersonGuid, "Ziel"));
         seed.SaveChanges();
     }
 
@@ -318,7 +318,7 @@ public class NotificationServiceTests
         using (var seed = ctx.NewContext())
         {
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee, status: AgentStatus.Active));
-            seed.People.Add(Seed.Person(PersonGuid, "Geheim", p => p.IsClassified = true));
+            seed.People.Add(Seed.Person(PersonGuid, "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.SaveChanges();
         }
         var svc = NewService(ctx, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());

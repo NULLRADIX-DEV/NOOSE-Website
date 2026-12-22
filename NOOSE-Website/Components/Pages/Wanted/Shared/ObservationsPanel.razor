@@ -31,9 +31,9 @@ else
             <MudTd DataLabel="Person">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                     <MudText Typo="Typo.body2">@context.Obs.Person?.Name</MudText>
-                    @if (context.Obs.Person?.IsClassified == true)
+                    @if (context.Obs.Person is { IsRestricted: true } restricted)
                     {
-                        <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="Verschlusssache" />
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(restricted.SecrecyLevel)" />
                     }
                 </MudStack>
             </MudTd>

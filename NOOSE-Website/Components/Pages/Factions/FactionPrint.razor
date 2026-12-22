@@ -22,7 +22,7 @@ else if (_faction is null)
 else
 {
     <PrintFrame Title="@($"Fraktionsakte {_faction.CaseNumber}")" BackHref="@($"/fraktionen/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_faction.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_faction.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">

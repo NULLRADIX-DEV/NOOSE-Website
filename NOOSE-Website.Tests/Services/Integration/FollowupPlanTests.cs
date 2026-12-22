@@ -98,7 +98,7 @@ public sealed class FollowupPlanTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("open", "Offene Akte"));
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Taskforces.Add(new Taskforce { Id = "tf", Name = "Sonderkommando", CaseNumber = "FIB-TF-2026-0001" });
             db.Followups.AddRange(
                 Due("visible", "open", "me", Now),
@@ -122,7 +122,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("secret", "vs", "lead", Now));
             db.SaveChanges();
         }
@@ -251,7 +251,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("vs", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("f", "vs", "me", Now));
             db.SaveChanges();
         }
@@ -497,7 +497,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         SeedReassign(ctx, db =>
         {
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("secret", "vs", "lead", Now.AddDays(-8)));
         });
 
@@ -580,7 +580,7 @@ public sealed class FollowupPlanTests
         using (var db = ctx.NewContext())
         {
             SeedLeadership(db);
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("rotten", "vs", "junior", Now.AddDays(-20)));
             db.SaveChanges();
         }

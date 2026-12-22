@@ -27,7 +27,7 @@ else
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.Category)">Kategorie</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.SizeBytes)">Größe</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.ModifiedAt ?? x.CreatedAt)" InitialDirection="SortDirection.Descending">Zuletzt</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.Classification)">Verschluss</MudTableSortLabel></MudTh>
+            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.SecrecyLevel)">Verschluss</MudTableSortLabel></MudTh>
             <MudTh Style="text-align:right;">Aktion</MudTh>
         </HeaderContent>
         <RowTemplate>
@@ -58,7 +58,7 @@ else
                 @if (context.IsRestricted)
                 {
                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                             Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Classification)</MudChip>
+                             Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.SecrecyLevel)</MudChip>
                 }
             </MudTd>
             <MudTd DataLabel="Aktion" Style="text-align:right;">
