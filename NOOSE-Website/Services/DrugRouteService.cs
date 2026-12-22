@@ -727,6 +727,132 @@ public class DrugRouteService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<List<DrugRouteSightingRow>> GetSightingsAsync(string routeId, DateTime sinceUtc, ViewerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (scope.IsPartner || !await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, scope, cancellationToken))
+        {
+            return [];
+        }
+        var sightings = await db.DrugRouteSightings.AsNoTracking()
+            .Where(s => s.DrugRouteId == routeId && s.SeenAt >= sinceUtc)
+            .OrderByDescending(s => s.SeenAt).ThenByDescending(s => s.CreatedAt)
+            .ToListAsync(cancellationToken);
+        if (sightings.Count == 0)
+        {
+            return [];
+        }
+        var stations = await db.DrugRouteStations.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.DrugRouteId == routeId)
+            .ToDictionaryAsync(s => s.Id, s => DrugRouteRules.StationLabel(s.Location, s.IsDeleted), cancellationToken);
+        var authorIds = sightings.Where(s => s.CreatedById is not null).Select(s => s.CreatedById!).Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(u => authorIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.Codename })
+            .ToDictionaryAsync(u => u.Id, u => u.Codename, cancellationToken);
+        return sightings.Select(s => new DrugRouteSightingRow(s.Id, s.SeenAt, s.PersonCount, s.StationId,
+            s.StationId is { } sid && stations.TryGetValue(sid, out var label) ? label : DrugRouteRules.WholeRoute,
+            s.Note, s.CreatedById, s.CreatedById is { } aid ? names.GetValueOrDefault(aid) : null)).ToList();
+    }
+
+    public async Task<DrugRouteSighting> SightingAddAsync(string routeId, DrugRouteSightingInput input, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        var note = RequireSighting(input);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await RequireWritableRouteAsync(db, routeId, actor, cancellationToken);
+        var stationId = await RequireStationAsync(db, routeId, input.StationId, cancellationToken);
+        var sighting = new DrugRouteSighting
+        {
+            DrugRouteId = routeId,
+            StationId = stationId,
+            SeenAt = input.SeenAt,
+            PersonCount = input.PersonCount,
+            Note = note,
+            CreatedAt = DateTime.UtcNow,
+            CreatedById = actor.GetAgentId(),
+        };
+        db.DrugRouteSightings.Add(sighting);
+        await db.SaveChangesAsync(cancellationToken);
+        return sighting;
+    }
+
+    public async Task SightingChangeAsync(string sightingId, DrugRouteSightingInput input, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        var note = RequireSighting(input);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var sighting = await db.DrugRouteSightings.FirstOrDefaultAsync(s => s.Id == sightingId, cancellationToken)
+            ?? throw new InvalidOperationException("Sichtung nicht gefunden.");
+        await RequireWritableRouteAsync(db, sighting.DrugRouteId, actor, cancellationToken);
+        RequireOwnSighting(sighting, actor);
+        var stationId = input.StationId.TrimToNull();
+        // removed station stays
+        if (stationId != sighting.StationId)
+        {
+            sighting.StationId = await RequireStationAsync(db, sighting.DrugRouteId, stationId, cancellationToken);
+        }
+        sighting.SeenAt = input.SeenAt;
+        sighting.PersonCount = input.PersonCount;
+        sighting.Note = note;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SightingRemoveAsync(string sightingId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var sighting = await db.DrugRouteSightings.FirstOrDefaultAsync(s => s.Id == sightingId, cancellationToken);
+        if (sighting is null)
+        {
+            return;
+        }
+        await RequireWritableRouteAsync(db, sighting.DrugRouteId, actor, cancellationToken);
+        RequireOwnSighting(sighting, actor);
+        db.DrugRouteSightings.Remove(sighting);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Checks count, time and note; returns the trimmed note.</summary>
+    private static string? RequireSighting(DrugRouteSightingInput input)
+    {
+        if (input.PersonCount is < 0 or > DrugRouteRules.MaxSighted)
+        {
+            throw new InvalidOperationException($"Die Personenzahl liegt zwischen 0 und {DrugRouteRules.MaxSighted}.");
+        }
+        // tolerate clock drift
+        if (input.SeenAt > DateTime.UtcNow.AddMinutes(5))
+        {
+            throw new InvalidOperationException("Der Zeitpunkt darf nicht in der Zukunft liegen.");
+        }
+        var note = input.Note.TrimToNull();
+        return note is not { Length: > DrugRouteRules.MaxSightingNote }
+            ? note
+            : throw new InvalidOperationException($"Die Notiz hat höchstens {DrugRouteRules.MaxSightingNote} Zeichen.");
+    }
+
+    private static void RequireOwnSighting(DrugRouteSighting sighting, ClaimsPrincipal actor)
+    {
+        if (!DrugRouteRules.MayChangeSighting(sighting.CreatedById, actor))
+        {
+            throw new UnauthorizedAccessException("Eine Sichtung ändert nur, wer sie eingetragen hat, oder die Führung.");
+        }
+    }
+
+    /// <summary>Null stays null; a station must belong to the route.</summary>
+    private static async Task<string?> RequireStationAsync(AppDbContext db, string routeId, string? stationId, CancellationToken cancellationToken)
+    {
+        if (stationId.TrimToNull() is not { } id)
+        {
+            return null;
+        }
+        return await db.DrugRouteStations.AnyAsync(s => s.Id == id && s.DrugRouteId == routeId, cancellationToken)
+            ? id
+            : throw new InvalidOperationException("Die Station gehört nicht zu dieser Route.");
+    }
+
     public async Task<List<DrugRoutePerson>> GetPeopleAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -808,6 +934,8 @@ public class DrugRouteService(
             .Where(s => s.DrugRouteId == routeId).Select(s => s.Id).ToListAsync(cancellationToken);
         var personIds = await db.DrugRoutePeople.IgnoreQueryFilters()
             .Where(p => p.DrugRouteId == routeId).Select(p => p.Id).ToListAsync(cancellationToken);
+        var sightingIds = await db.DrugRouteSightings.IgnoreQueryFilters()
+            .Where(s => s.DrugRouteId == routeId).Select(s => s.Id).ToListAsync(cancellationToken);
         var relationIds = await db.Links
             .IgnoreQueryFilters()
             .Where(v => !v.Automatic
@@ -818,8 +946,9 @@ public class DrugRouteService(
 
         var ids = new HashSet<string>(stationIds) { routeId };
         ids.UnionWith(personIds);
+        ids.UnionWith(sightingIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(DrugRoute), nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(Link), nameof(SapGrant) };
+        var types = new[] { nameof(DrugRoute), nameof(DrugRouteStation), nameof(DrugRouteSighting), nameof(DrugRoutePerson), nameof(Link), nameof(SapGrant) };
 
         // links may leak
         var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);

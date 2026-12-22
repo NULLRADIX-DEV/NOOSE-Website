@@ -70,6 +70,14 @@ public interface IDrugRouteService
     /// <summary>Swaps the station with its neighbour (-1 up, +1 down).</summary>
     Task StationMoveAsync(string stationId, int direction, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>Sightings since the given UTC time, newest first; never for partners.</summary>
+    Task<List<DrugRouteSightingRow>> GetSightingsAsync(string routeId, DateTime sinceUtc, ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<DrugRouteSighting> SightingAddAsync(string routeId, DrugRouteSightingInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Changes a sighting; only its author or leadership.</summary>
+    Task SightingChangeAsync(string sightingId, DrugRouteSightingInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Removes a sighting; only its author or leadership.</summary>
+    Task SightingRemoveAsync(string sightingId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
     /// <summary>Involved people incl. person; hidden people filtered by scope.</summary>
     Task<List<DrugRoutePerson>> GetPeopleAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default);
     Task PersonAddAsync(string routeId, DrugRoutePersonInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

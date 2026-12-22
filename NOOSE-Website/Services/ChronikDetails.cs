@@ -110,6 +110,16 @@ public static class ChronikDetails
             }
         }
 
+        var sightingIds = Ids(nameof(DrugRouteSighting));
+        if (sightingIds.Count > 0)
+        {
+            foreach (var x in await db.DrugRouteSightings.IgnoreQueryFilters().Where(s => sightingIds.Contains(s.Id))
+                .Select(s => new { s.Id, s.PersonCount }).ToListAsync(cancellationToken))
+            {
+                map[(nameof(DrugRouteSighting), x.Id)] = new Detail(x.PersonCount == 1 ? "1 Person" : $"{x.PersonCount} Personen");
+            }
+        }
+
         // ---- details that name another record; the caller must run them through its visibility gate ----
 
         var relationIds = Ids(nameof(PersonRelation));

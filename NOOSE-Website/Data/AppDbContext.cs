@@ -120,6 +120,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     // drug routes
     public DbSet<DrugRoute> DrugRoutes => Set<DrugRoute>();
     public DbSet<DrugRouteStation> DrugRouteStations => Set<DrugRouteStation>();
+    public DbSet<DrugRouteSighting> DrugRouteSightings => Set<DrugRouteSighting>();
     public DbSet<DrugRoutePerson> DrugRoutePeople => Set<DrugRoutePerson>();
     public DbSet<DrugRoutePhoto> DrugRoutePhotos => Set<DrugRoutePhoto>();
 
@@ -1115,6 +1116,17 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(s => s.Location).HasMaxLength(200).IsRequired();
             b.Property(s => s.Description).HasMaxLength(4000);
             b.HasIndex(s => new { s.DrugRouteId, s.SortOrder });
+        });
+
+        modelBuilder.Entity<DrugRouteSighting>(b =>
+        {
+            b.Property(s => s.Note).HasMaxLength(1000);
+            b.HasOne(s => s.DrugRoute).WithMany()
+                .HasForeignKey(s => s.DrugRouteId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<DrugRouteStation>().WithMany()
+                .HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.SetNull);
+            b.HasIndex(s => new { s.DrugRouteId, s.SeenAt });
+            b.HasIndex(s => s.StationId);
         });
 
         modelBuilder.Entity<DrugRoutePerson>(b =>

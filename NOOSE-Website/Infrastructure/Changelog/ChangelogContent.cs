@@ -1184,6 +1184,8 @@ public static class ChangelogContent
             Fix("3.2.73-weitere-akten-ohne-ueberschreiben", "Wer einen Vorgang, eine Personengruppe, eine Partei oder eine "
                 + "Route über Bearbeiten speichert, überschreibt nicht mehr still, was ein Kollege inzwischen geändert hat.",
                 "Bedienung"),
+            Neu("3.2.74-routen-aktivitaet", "In einer Route trägst du jetzt ein, wie viele Personen gerade dort oder an einer "
+                + "Station sind. Die Akte zeigt Verlauf und Stoßzeiten, die Statistik vergleicht alle Routen.", "Akten"),
         ]),
     ];
 }

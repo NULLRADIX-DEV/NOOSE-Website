@@ -1,0 +1,94 @@
+@inject IDrugRouteStatisticsService Stats
+
+<div class="dashboard-seite">
+    @if (_first)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Visibility" Label="Sichtungen" Value="@_data.Total.Sightings.ToString()" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Group" Label="Ø Personen" Value="@DrugRouteActivityCalculator.Average(_data.Total)"
+                          Hint="Durchschnitt je Sichtung" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.VerticalAlignTop" Label="Höchstwert" Value="@DrugRouteActivityCalculator.Peak(_data.Total)"
+                          Hint="Meiste Personen in einer Sichtung" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Route" Label="Beobachtete Routen" Value="@_data.Routes.Count.ToString()"
+                          Href="/drogenrouten" />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex">
+                <CategoryBarChart Title="Meistbesuchte Routen" Subtitle="Personen je Sichtung im Durchschnitt, höchstens zehn Routen"
+                                  Grid="@_data.Busiest" YAxisTitle="Personen" Height="320px" Stale="@_stale" />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex">
+                <MatrixHeatmap Title="Stoßzeiten auf allen Routen" Subtitle="Durchschnittliche Personenzahl nach Wochentag und Stunde"
+                               Matrix="@_data.Busy" Unit="Personen" Height="260px" Stale="@_stale" />
+            </MudItem>
+            <MudItem xs="12">
+                @if (_data.Routes.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Keine Sichtung in diesem Zeitraum. Sichtungen trägst du in der Routenakte unter Aktivität ein.
+                    </MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Hover="true">
+                        <thead>
+                            <tr>
+                                <th>Route</th>
+                                <th>Ware</th>
+                                <th style="text-align:right;">Sichtungen</th>
+                                <th style="text-align:right;">Ø Personen</th>
+                                <th style="text-align:right;">Höchstwert</th>
+                                <th>Zuletzt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in _data.Routes)
+                            {
+                                <tr @key="r.RouteId">
+                                    <td><MudLink Href="@($"/drogenrouten/{r.RouteId}?tab=aktivitaet")" Typo="Typo.body2">@r.Designation</MudLink></td>
+                                    <td>@(string.IsNullOrWhiteSpace(r.Substance) ? "—" : r.Substance)</td>
+                                    <td style="text-align:right;">@r.Figures.Sightings</td>
+                                    <td style="text-align:right;">@DrugRouteActivityCalculator.Average(r.Figures)</td>
+                                    <td style="text-align:right;">@DrugRouteActivityCalculator.Peak(r.Figures)</td>
+                                    <td style="white-space:nowrap;">@DrugRouteActivityCalculator.Last(r.Figures)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudItem>
+        </MudGrid>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(default, StatisticsRange.Months12);
+
+    private bool _first = true;
+    private bool _stale;
+    private string _loaded = string.Empty;
+    private DrugRouteComparison _data = DrugRouteComparison.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == Scope.CacheToken)
+        {
+            return;
+        }
+        _loaded = Scope.CacheToken;
+        _stale = !_first;
+        _data = await Stats.GetAsync(Scope);
+        _first = false;
+        _stale = false;
+    }
+}

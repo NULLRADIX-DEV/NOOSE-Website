@@ -1,0 +1,102 @@
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3" Style="min-width:360px;" Class="noose-min-breite-frei">
+            <MudNumericField T="int?" @bind-Value="_count" Label="Personen vor Ort" Variant="Variant.Outlined" Immediate="true"
+                             AutoFocus="true" Min="0" Max="DrugRouteRules.MaxSighted" Required="true"
+                             RequiredError="Die Personenzahl ist erforderlich" HelperText="0, wenn niemand da war." />
+            <MudSelect T="string" @bind-Value="_station" Label="Wo" Variant="Variant.Outlined">
+                <MudSelectItem T="string" Value="@Whole">@DrugRouteRules.WholeRoute</MudSelectItem>
+                @foreach (var s in Stations)
+                {
+                    <MudSelectItem T="string" Value="@s.Id">@s.Label</MudSelectItem>
+                }
+            </MudSelect>
+            <MudStack Row="true" Spacing="2" Class="noose-kopf-umbruch">
+                <MudDatePicker @bind-Date="_date" Class="noose-breite-frei" Label="Datum" Editable="true" Variant="Variant.Outlined"
+                               DateFormat="dd.MM.yyyy" MaxDate="DateTime.Today" />
+                <MudTimePicker @bind-Time="_time" Class="noose-breite-frei" Label="Uhrzeit" Editable="true" Variant="Variant.Outlined"
+                               AmPm="false" />
+            </MudStack>
+            <MudTextField @bind-Value="_note" Label="Notiz (optional)" Variant="Variant.Outlined" Lines="2"
+                          Sizing="InputSizing.Auto" MaxLines="6" MaxLength="DrugRouteRules.MaxSightingNote" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_count is null || _date is null || _time is null)">
+            @(Initial is null ? "Eintragen" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>One selectable station.</summary>
+    public sealed record StationOption(string Id, string Label);
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The sighting being edited; null adds a new one.</summary>
+    [Parameter] public DrugRouteSightingRow? Initial { get; set; }
+
+    [Parameter] public IReadOnlyList<StationOption> Stations { get; set; } = [];
+
+    /// <summary>Station a new sighting starts with.</summary>
+    [Parameter] public string? StationId { get; set; }
+
+    // empty reads as unset
+    private const string Whole = "route";
+
+    private int? _count;
+    private string _station = Whole;
+    private DateTime? _date;
+    private TimeSpan? _time;
+    private string? _note;
+
+    protected override void OnInitialized()
+    {
+        var at = Initial is null ? DateTime.Now : DrugRouteActivityCalculator.Local(Initial.SeenAt);
+        _date = at.Date;
+        _time = new TimeSpan(at.Hour, at.Minute, 0);
+        _count = Initial?.PersonCount;
+        _station = Initial?.StationId ?? StationId ?? Whole;
+        _note = Initial?.Note;
+    }
+
+    private void Save()
+    {
+        if (_count is not { } count || _date is not { } date || _time is not { } time)
+        {
+            return;
+        }
+        MudDialog.Close(DialogResult.Ok(new DrugRouteSightingInput
+        {
+            StationId = _station == Whole ? null : _station,
+            SeenAt = DateTime.SpecifyKind(date.Date + time, DateTimeKind.Local).ToUniversalTime(),
+            PersonCount = count,
+            Note = _note,
+        }));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    public static async Task<DrugRouteSightingInput?> ShowAsync(IDialogService dialog, IReadOnlyList<DrugRouteStation> stations,
+        string? stationId = null, DrugRouteSightingRow? initial = null)
+    {
+        var options = stations.Select(s => new StationOption(s.Id, s.Location)).ToList();
+        // removed station selectable
+        if (initial?.StationId is { } old && options.All(o => o.Id != old))
+        {
+            options.Add(new StationOption(old, initial.Station));
+        }
+        var parameters = new DialogParameters<DrugRouteSightingDialog>
+        {
+            { x => x.Stations, options },
+            { x => x.StationId, stationId },
+            { x => x.Initial, initial },
+        };
+        var reference = await dialog.ShowAsync<DrugRouteSightingDialog>(
+            initial is null ? "Sichtung eintragen" : "Sichtung bearbeiten", parameters);
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: DrugRouteSightingInput e } ? e : null;
+    }
+}

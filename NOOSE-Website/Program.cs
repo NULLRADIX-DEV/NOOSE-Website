@@ -482,6 +482,7 @@ builder.Services.AddScoped<IAbductionStatisticsService, AbductionStatisticsServi
 builder.Services.AddScoped<IKasseStatisticsService, KasseStatisticsService>();
 builder.Services.AddScoped<IFinancingStatisticsService, FinancingStatisticsService>();
 builder.Services.AddScoped<IFoodStatisticsService, FoodStatisticsService>();
+builder.Services.AddScoped<IDrugRouteStatisticsService, DrugRouteStatisticsService>();
 builder.Services.AddScoped<IUsageStatisticsService, UsageStatisticsService>();
 builder.Services.AddSingleton<NOOSE_Website.Services.Usage.UsageCollector>();
 builder.Services.AddScoped<NOOSE_Website.Services.Usage.IUsageStore, NOOSE_Website.Services.Usage.UsageStore>();

@@ -23,6 +23,7 @@ public static class AuditEntityDisplay
         "DrugRoute" => "Route",
         // no route for these: the audit row carries the child id, not the route it hangs on
         "DrugRouteStation" => "Route: Station",
+        "DrugRouteSighting" => "Route: Sichtung",
         "DrugRoutePerson" => "Route: Beteiligte Person",
         "DrugRoutePhoto" => "Routen-Foto",
         "Operation" => "Operation",

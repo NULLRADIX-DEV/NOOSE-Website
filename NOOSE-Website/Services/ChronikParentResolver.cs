@@ -44,6 +44,7 @@ public static class ChronikParentResolver
         [nameof(PartyAgent)] = nameof(Party),
         [nameof(PartyPhoto)] = nameof(Party),
         [nameof(DrugRouteStation)] = nameof(DrugRoute),
+        [nameof(DrugRouteSighting)] = nameof(DrugRoute),
         [nameof(DrugRoutePerson)] = nameof(DrugRoute),
         [nameof(DrugRoutePhoto)] = nameof(DrugRoute),
         [nameof(OperationAgent)] = nameof(Operation),
@@ -171,6 +172,8 @@ public static class ChronikParentResolver
         await FanInAsync(nameof(PartyPhoto), nameof(Party), i => db.PartyPhotos.IgnoreQueryFilters()
             .Where(f => i.Contains(f.Id)).Select(f => new Pair(f.Id, f.PartyId)));
         await FanInAsync(nameof(DrugRouteStation), nameof(DrugRoute), i => db.DrugRouteStations.IgnoreQueryFilters()
+            .Where(s => i.Contains(s.Id)).Select(s => new Pair(s.Id, s.DrugRouteId)));
+        await FanInAsync(nameof(DrugRouteSighting), nameof(DrugRoute), i => db.DrugRouteSightings.IgnoreQueryFilters()
             .Where(s => i.Contains(s.Id)).Select(s => new Pair(s.Id, s.DrugRouteId)));
         await FanInAsync(nameof(DrugRoutePerson), nameof(DrugRoute), i => db.DrugRoutePeople.IgnoreQueryFilters()
             .Where(p => i.Contains(p.Id)).Select(p => new Pair(p.Id, p.DrugRouteId)));

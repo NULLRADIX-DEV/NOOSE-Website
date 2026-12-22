@@ -292,6 +292,8 @@ public static class LogVisibility
             .Follow(nameof(PartyPhoto), db.PartyPhotos.IgnoreQueryFilters().Where(x => !parties.Contains(x.PartyId)).Select(x => x.Id))
             .Follow(nameof(DrugRouteStation), db.DrugRouteStations.IgnoreQueryFilters()
                 .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
+            .Follow(nameof(DrugRouteSighting), db.DrugRouteSightings.IgnoreQueryFilters()
+                .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(DrugRoutePerson), db.DrugRoutePeople.IgnoreQueryFilters()
                 .Where(x => !routes.Contains(x.DrugRouteId) && !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters()

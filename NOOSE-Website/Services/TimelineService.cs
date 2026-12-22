@@ -478,6 +478,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 break;
             case nameof(DrugRoute):
                 Child(nameof(DrugRouteStation), db.DrugRouteStations.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id));
+                Child(nameof(DrugRouteSighting), db.DrugRouteSightings.IgnoreQueryFilters().Where(s => s.DrugRouteId == id).Select(s => s.Id));
                 Child(nameof(DrugRoutePerson), db.DrugRoutePeople.IgnoreQueryFilters().Where(p => p.DrugRouteId == id).Select(p => p.Id));
                 Child(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters().Where(f => f.DrugRouteId == id).Select(f => f.Id));
                 break;

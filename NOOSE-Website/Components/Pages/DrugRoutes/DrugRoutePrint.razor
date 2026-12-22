@@ -95,6 +95,34 @@ else
             </section>
         }
 
+        @if (_sightings.Count > 0)
+        {
+            <section>
+                <h2>Aktivität der letzten 12 Monate</h2>
+                <table class="druck-felder">
+                    <tbody>
+                        <tr><th>Sichtungen</th><td>@_figures.Sightings</td></tr>
+                        <tr><th>Ø Personen</th><td>@DrugRouteActivityCalculator.Average(_figures)</td></tr>
+                        <tr><th>Höchstwert</th><td>@DrugRouteActivityCalculator.Peak(_figures)</td></tr>
+                    </tbody>
+                </table>
+                <table class="druck-tabelle">
+                    <thead><tr><th>Zeit</th><th>Station</th><th>Personen</th><th>Notiz</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in _sightings.Take(20))
+                        {
+                            <tr>
+                                <td>@DrugRouteActivityCalculator.Local(s.SeenAt).ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>@s.Station</td>
+                                <td>@s.PersonCount</td>
+                                <td class="druck-mehrzeilig">@(string.IsNullOrWhiteSpace(s.Note) ? "—" : s.Note)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+
         <PrintClassificationHistory Entries="_classificationHistory" />
         <PrintLinks Entries="_links" />
         <PrintComments Entries="_comments" />
@@ -112,6 +140,8 @@ else
     private List<DrugRoutePerson> _people = new();
     private List<DrugRoutePhoto> _photos = new();
     private int _photoCount;
+    private List<DrugRouteSightingRow> _sightings = new();
+    private SightingFigures _figures = SightingFigures.Empty;
     private List<ClassificationHistory> _classificationHistory = new();
     private List<LinkDisplay> _links = new();
     private List<Comment> _comments = new();
@@ -156,6 +186,9 @@ else
             // partners: core only
             if (!user.IsPartner())
             {
+                _sightings = await RouteService.GetSightingsAsync(Id, DateTime.UtcNow.AddMonths(-12), scope);
+                _figures = DrugRouteActivityCalculator.Figures(
+                    _sightings.Select(s => new SightingPoint(s.SeenAt, s.PersonCount, s.StationId, s.Station)));
                 _links = await LinkService.GetForRecordAsync(nameof(DrugRoute), Id, scope);
                 _comments = await CommentService.GetForRecordAsync(nameof(DrugRoute), Id, scope);
             }

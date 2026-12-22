@@ -54,6 +54,7 @@ public static class WatchlistRecordRollup
             case PartyMember pm: return One(nameof(Party), pm.PartyId);
             case PartyAgent paa: return One(nameof(Party), paa.PartyId);
             case DrugRouteStation drs: return One(nameof(DrugRoute), drs.DrugRouteId);
+            case DrugRouteSighting dsi: return One(nameof(DrugRoute), dsi.DrugRouteId);
             case DrugRoutePerson drp: return One(nameof(DrugRoute), drp.DrugRouteId);
             case OperationAgent oa: return One(nameof(Operation), oa.OperationId);
             case OperationLogEntry ol: return One(nameof(Operation), ol.OperationId);
