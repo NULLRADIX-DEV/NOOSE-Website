@@ -611,7 +611,7 @@ public sealed class BuergerServiceTests
         db.People.Add(Seed.Person("p2", "Verschluss", p =>
         {
             p.CaseNumber = "FIB-P-2026-0002";
-            p.IsClassified = true;
+            p.SecrecyLevel = DocumentClassification.Leadership;
         }));
         await db.SaveChangesAsync();
     }

@@ -42,7 +42,7 @@ public sealed class ChannelCardCommands(
             ? DetailsAsync(call, number, recordId)
             : Task.FromResult(Nothing());
 
-    /// <summary>The clicker's own newest notice for the record; nothing the clicker's bell does not show.</summary>
+    /// <summary>The clicker's own newest notice for the record, as far as this place may show the record.</summary>
     public async Task<BotReply> DetailsAsync(BotCall call, int type, string recordId)
     {
         if (!Enum.IsDefined(typeof(NotificationType), type) || string.IsNullOrWhiteSpace(recordId))
@@ -58,6 +58,11 @@ public sealed class ChannelCardCommands(
         if (row is null)
         {
             return Nothing();
+        }
+        // title outlives the right
+        if (LinkedRecords.Of(row.Href) is { } record && !await records.MayShowAsync(record.Type, record.Id, call))
+        {
+            return BotReply.Info(BotRecords.NotShown(call));
         }
         if (row.ReadAt is null)
         {

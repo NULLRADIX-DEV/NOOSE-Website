@@ -100,10 +100,10 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         var upgradeCount = (await GetOpenAsync(scope, cancellationToken)).Count;
         if (!scope.IsLeadership) return upgradeCount;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var partnerCount = await db.Requests
-            .CountAsync(r => (r.Type == RequestType.PartnerFreigabe || r.Type == RequestType.PartnerAnfrage)
-                && r.Status == RequestStatus.Requested, cancellationToken);
-        return upgradeCount + partnerCount;
+        var partner = await RequestInbox.VisibleIdsAsync(db, db.Requests
+            .Where(r => (r.Type == RequestType.PartnerFreigabe || r.Type == RequestType.PartnerAnfrage)
+                && r.Status == RequestStatus.Requested), scope, cancellationToken);
+        return upgradeCount + partner.Count;
     }
 
     public async Task<List<Request>> GetMyAsync(string agentId, CancellationToken cancellationToken = default)

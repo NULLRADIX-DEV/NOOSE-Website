@@ -555,9 +555,9 @@ public sealed class ReadAreaTool(
         // an old title outlives the right to its record
         var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
         bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
-            => (RecordBehind(n.Href) is { } record && gone.Contains(record)) || hidden.In(n.Title);
+            => (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record)) || hidden.In(n.Title);
         var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
-        var linked = page.Select(n => RecordBehind(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
+        var linked = page.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
         var closed = context.Scope.Clearance.SeesAll ? [] : await RecordVisibility.HiddenRefsAsync(db, linked, context.Scope, ct);
         NamedRecords.Note(linked.Where(r => !closed.Contains(r)));
         var rows = page.Where(n => !Closed(n, closed)).ToList();
@@ -578,27 +578,6 @@ public sealed class ReadAreaTool(
                 .Append(NotificationTypeDisplay.Name(n.Type)).Append(": ").AppendLine(Free(n.Title));
         }
     }
-
-    /// <summary>The classified record a notification links to; null for any other target.</summary>
-    internal static (string Type, string Id)? RecordBehind(string? href)
-    {
-        var path = (href ?? string.Empty).Split('?', '#')[0];
-        var id = path[(path.LastIndexOf('/') + 1)..];
-        if (id.Length == 0)
-        {
-            return null;
-        }
-        foreach (var type in LinkedTypes)
-        {
-            if (string.Equals(SearchNavigation.For(type, id), path, StringComparison.Ordinal))
-            {
-                return (type, id);
-            }
-        }
-        return null;
-    }
-
-    private static readonly string[] LinkedTypes = ["Person", "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "Document"];
 
     /// <summary>One capped subsection with its "n von m" count; skipped entirely when the source is empty.</summary>
     private static void Section(StringBuilder sb, string heading, int max, int total, IEnumerable<string> rows)

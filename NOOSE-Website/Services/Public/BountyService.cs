@@ -341,10 +341,12 @@ public class BountyService(
 
     // ---- requests ----
 
-    public async Task<IReadOnlyList<BountyRequestRow>> GetPendingRequestsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<BountyRequestRow>> GetPendingRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var visible = await RequestInbox.VisibleIdsAsync(db, PendingRequests(db), scope, cancellationToken);
         return await PendingRequests(db)
+            .Where(a => visible.Contains(a.Id))
             .AsNoTracking()
             .OrderBy(a => a.CreatedAt)
             .Join(db.FahndungKopfgeldAnteile, a => a.BountyShareId, k => k.Id, (a, k) => new { Request = a, Share = k })
@@ -361,11 +363,11 @@ public class BountyService(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> GetPendingRequestCountAsync(CancellationToken cancellationToken = default)
+    public async Task<int> GetPendingRequestCountAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         // the same query as the list, so the badge cannot count a request the inbox no longer shows
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await PendingRequests(db).CountAsync(cancellationToken);
+        return (await RequestInbox.VisibleIdsAsync(db, PendingRequests(db), scope, cancellationToken)).Count;
     }
 
     public async Task ApproveRequestAsync(string requestId, string? note, ClaimsPrincipal actor,

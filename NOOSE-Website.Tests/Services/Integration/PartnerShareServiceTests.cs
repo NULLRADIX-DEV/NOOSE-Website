@@ -56,6 +56,13 @@ public sealed class PartnerShareServiceTests
         return request;
     }
 
+    private static void SeedPerson(SqliteTestContext ctx, string id)
+    {
+        using var db = ctx.NewContext();
+        db.People.Add(Seed.Person(id));
+        db.SaveChanges();
+    }
+
     private static ClaimsPrincipalBuilder Leader()
         => ClaimsPrincipalBuilder.Agent("leader").AsAdmin().WithRank(Rank.Director).WithCodename("Warden");
 
@@ -450,6 +457,7 @@ public sealed class PartnerShareServiceTests
     public async Task RequestPartnerShareAsync_Throws_WhenAlreadyReleasedAgencyWide()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
         SeedShare(ctx, nameof(Person), "p1", PartnerAgency.LSPD);
         var service = CreateService(ctx);
         var actor = ClaimsPrincipalBuilder.Agent("a1").Build();
@@ -462,6 +470,7 @@ public sealed class PartnerShareServiceTests
     public async Task RequestPartnerShareAsync_Throws_WhenPendingRequestExists()
     {
         using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1");
         SeedRequest(ctx, RequestType.PartnerFreigabe, RequestStatus.Requested, nameof(Person), "p1",
             agency: PartnerAgency.LSPD, partnerAgentId: null);
         var service = CreateService(ctx);
@@ -497,9 +506,14 @@ public sealed class PartnerShareServiceTests
         SeedRequest(ctx, RequestType.Upgrade, RequestStatus.Requested, nameof(Person), "upgrade");
         SeedRequest(ctx, RequestType.PartnerFreigabe, RequestStatus.Approved, nameof(Person), "decided",
             agency: PartnerAgency.LSPD);
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Seed.Person("later"), Seed.Person("earlier"));
+            db.SaveChanges();
+        }
         var service = CreateService(ctx);
 
-        var pending = await service.GetPendingPartnerShareRequestsAsync();
+        var pending = await service.GetPendingPartnerShareRequestsAsync(TestScopes.Leader);
 
         Assert.Equal(2, pending.Count);
         Assert.Equal("earlier", pending[0].TargetId);

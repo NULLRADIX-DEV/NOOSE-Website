@@ -327,10 +327,10 @@ public static class PartnerVisibility
         return matched;
     }
 
-    /// <summary>People currently in an active, unclassified Badfrak.</summary>
+    /// <summary>People currently in an active, open Badfrak.</summary>
     private static IQueryable<string> BadFactionMemberIds(AppDbContext db)
         => db.FactionMembers
-            .Where(m => db.Factions.Any(f => f.Id == m.FactionId && f.IsBadFaction && !f.IsClassified && !f.IsArchived))
+            .Where(m => db.Factions.Any(f => f.Id == m.FactionId && f.IsBadFaction && f.SecrecyLevel == DocumentClassification.None && !f.IsArchived))
             .Select(m => m.PersonId);
 
     /// <summary>Rule scopes of one type reaching the viewer: the agency's rules plus those of the viewer's unit.</summary>
@@ -358,14 +358,14 @@ public static class PartnerVisibility
             .Select(s => s.EntityId)
             .Concat(ActiveUnitShares(db, partnerAgentId).Where(s => s.EntityType == entityType).Select(s => s.EntityId));
 
-    // ---- list predicates: released (share or rule; agency, unit or account) and not classified ----
+    // ---- list predicates: released (share or rule; agency, unit or account) and on no level ----
 
     public static IQueryable<Person> OnlyPartnerVisible(this IQueryable<Person> query, AppDbContext db, PartnerAgency agency, string? partnerAgentId)
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Person));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Person));
         var badMembers = BadFactionMemberIds(db);
-        return query.Where(p => !p.IsClassified
+        return query.Where(p => p.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(p.Id)
                 || rules.Any(r => r == PartnerRuleScope.All)
                 || (rules.Any(r => r == PartnerRuleScope.BadFactionMembers) && badMembers.Contains(p.Id))));
@@ -375,7 +375,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Faction));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Faction));
-        return query.Where(f => !f.IsClassified
+        return query.Where(f => f.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(f.Id)
                 || rules.Any(r => r == PartnerRuleScope.All)
                 || (f.IsBadFaction && !f.IsArchived && rules.Any(r => r == PartnerRuleScope.BadFactions))));
@@ -385,7 +385,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(PersonGroup));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(PersonGroup));
-        return query.Where(g => !g.IsClassified
+        return query.Where(g => g.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(g.Id) || rules.Any(r => r == PartnerRuleScope.All)));
     }
 
@@ -393,7 +393,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Party));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Party));
-        return query.Where(p => !p.IsClassified
+        return query.Where(p => p.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(p.Id) || rules.Any(r => r == PartnerRuleScope.All)));
     }
 
@@ -401,7 +401,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(DrugRoute));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(DrugRoute));
-        return query.Where(r => !r.IsClassified
+        return query.Where(r => r.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(r.Id) || rules.Any(x => x == PartnerRuleScope.All)));
     }
 
@@ -409,7 +409,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Operation));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Operation));
-        return query.Where(o => !o.IsClassified
+        return query.Where(o => o.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(o.Id) || rules.Any(r => r == PartnerRuleScope.All)));
     }
 
@@ -417,7 +417,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Case));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Case));
-        return query.Where(v => !v.IsClassified
+        return query.Where(v => v.SecrecyLevel == DocumentClassification.None
             && (shared.Contains(v.Id) || rules.Any(r => r == PartnerRuleScope.All)));
     }
 
@@ -425,7 +425,7 @@ public static class PartnerVisibility
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Document));
         var shared = SharedIds(db, agency, partnerAgentId, nameof(Document));
-        return query.Where(d => !(d.IsClassified || d.IsTRUClassified || d.IsHRBClassified)
+        return query.Where(d => d.SecrecyLevel == DocumentClassification.None
             && ((partnerAgentId != null && d.CreatedById == partnerAgentId)
                 || shared.Contains(d.Id)
                 || rules.Any(r => r == PartnerRuleScope.All)));

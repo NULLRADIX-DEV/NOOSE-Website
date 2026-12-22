@@ -6,7 +6,7 @@
 {
     @if (Restricted)
     {
-        <MudMenuItem Icon="@Icons.Material.Filled.Send" Disabled="true">Teilen gesperrt (Verschlusssache)</MudMenuItem>
+        <MudMenuItem Icon="@Icons.Material.Filled.Send" Disabled="true">Teilen gesperrt (eingestufte Akte)</MudMenuItem>
     }
     else
     {
@@ -17,7 +17,7 @@ else if (_channels.Count > 0 && AsDrop)
 {
     @if (Restricted)
     {
-        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="Teilen gesperrt (Verschlusssache)" Disabled="true" />
+        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="Teilen gesperrt (eingestufte Akte)" Disabled="true" />
     }
     else
     {
@@ -28,9 +28,9 @@ else if (_channels.Count > 0)
 {
     @if (Restricted)
     {
-        <MudTooltip Text="Verschlusssachen werden nicht in Discord geteilt.">
+        <MudTooltip Text="Eingestufte Akten werden nicht in Discord geteilt.">
             <MudIconButton Icon="@Icons.Material.Filled.Send" Color="Color.Default" Disabled="true"
-                           aria-label="Teilen gesperrt (Verschlusssache)" />
+                           aria-label="Teilen gesperrt (eingestufte Akte)" />
         </MudTooltip>
     }
     else

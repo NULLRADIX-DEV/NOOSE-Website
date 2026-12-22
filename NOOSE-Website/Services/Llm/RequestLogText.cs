@@ -71,13 +71,18 @@ internal static class RequestLogText
     /// <summary>True if the logged prompt is the asker's own words; a brief is logged under the name of its record.</summary>
     public static bool OwnWords(LlmFeature feature) => feature != LlmFeature.Brief;
 
-    /// <summary>Ids of the rows whose readable text contains this one.</summary>
+    /// <summary>Most hits one search weighs; the answers behind them are loaded in full.</summary>
+    internal const int MaxMatches = 300;
+
+    /// <summary>Ids of the newest rows whose readable text contains this one, <see cref="MaxMatches"/> at most.</summary>
     /// <remarks>A closed answer does not count: the hit would confirm the word just as well as the text.</remarks>
     public static async Task<List<string>> MatchesAsync(AppDbContext db, IQueryable<LlmRequestLog> ownRows, string text,
         ViewerScope scope, CancellationToken cancellationToken = default)
     {
         var rows = await ownRows
             .Where(x => (x.Prompt != null && x.Prompt.Contains(text)) || (x.Answer != null && x.Answer.Contains(text)))
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Take(MaxMatches)
             .Select(x => new { x.Id, x.Feature, InPrompt = x.Prompt != null && x.Prompt.Contains(text), x.Answer, x.ContextRefsJson })
             .ToListAsync(cancellationToken);
         var gated = rows.Where(r => r.Feature != LlmFeature.LegalChat).Select(r => (Row: r, Sources: Sources(r.ContextRefsJson))).ToList();

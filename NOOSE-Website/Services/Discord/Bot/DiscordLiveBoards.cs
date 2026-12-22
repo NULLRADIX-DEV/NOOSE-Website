@@ -149,13 +149,14 @@ public sealed class DiscordLiveBoards(
 
     // ---------------------------------------------------------------- wanted board
 
-    /// <summary>The wanted board as every internal agent sees it: no VS, no archive.</summary>
+    /// <summary>The wanted board as every internal agent sees it: Open and FAP, no archive.</summary>
     public async Task<BoardCard> RenderWantedAsync(CancellationToken ct)
     {
         var threshold = (await systemSettings.GetAsync(ct)).WantedBoardMinHazard;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var people = (await db.People.AsNoTracking()
-                .Where(p => !p.IsArchived && !p.IsClassified && !p.IsTRUClassified && !p.IsHRBClassified)
+                .OnlyActive()
+                .OnlyChannelSafe()
                 .Where(p => p.IsWanted || p.ThreatScore != null)
                 .Select(p => new { p.Name, p.CaseNumber, p.IsWanted, p.ThreatScore, p.WantedReason })
                 .ToListAsync(ct))
@@ -211,7 +212,7 @@ public sealed class DiscordLiveBoards(
     /// <summary>Factions listed behind the most dangerous one.</summary>
     public const int FactionRunnersUp = 5;
 
-    /// <summary>Factions above the threat threshold, without VS, state or archived ones.</summary>
+    /// <summary>Factions above the threat threshold that a channel may show, without state or archived ones.</summary>
     public async Task<BoardCard> RenderFactionsAsync(CancellationToken ct)
     {
         var config = await webhook.GetConfigAsync(ct);
@@ -220,15 +221,15 @@ public sealed class DiscordLiveBoards(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var top = await db.Factions.AsNoTracking()
             .OnlyActive()
-            .OnlyUnrestricted()
+            .OnlyChannelSafe()
             .Where(f => !f.IsStateFaction && f.ThreatScore != null && f.ThreatScore > threshold)
             .OrderByDescending(f => f.ThreatScore).ThenBy(f => f.Name).ThenBy(f => f.Id)
             .Take(FactionRunnersUp + 1)
             .Select(f => new
             {
                 f.Id, f.Name, f.CaseNumber, Score = f.ThreatScore!.Value, f.Kind, f.EstimatedMemberCount,
-                // the board is read by everyone in the channel: open routes only
-                Routes = db.DrugRoutes.OnlyActive().OnlyUnrestricted().Where(r => r.FactionId == f.Id)
+                // channel levels only
+                Routes = db.DrugRoutes.OnlyActive().OnlyChannelSafe().Where(r => r.FactionId == f.Id)
                     .OrderBy(r => r.Designation).Select(r => r.Designation).Take(6).ToList(),
             })
             .ToListAsync(ct);
@@ -241,7 +242,7 @@ public sealed class DiscordLiveBoards(
     {
         var parts = new List<IComponentContainerComponentProperties?>
         {
-            DiscordCards.Text($"# ☠️ Gefährlichste Fraktion\n-# nach Bedrohungs-Score über {threshold}, ohne Verschlusssachen · aktualisiert {DiscordCards.When(now)}"),
+            DiscordCards.Text($"# ☠️ Gefährlichste Fraktion\n-# nach Bedrohungs-Score über {threshold}, ohne eingestufte Akten · aktualisiert {DiscordCards.When(now)}"),
             DiscordCards.Line(),
         };
         string? leadUrl = null;

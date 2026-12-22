@@ -122,8 +122,8 @@ public sealed class NavBadgeState(
             parts.Add(requestService.GetOpenCountAsync(ViewerScope.From(user)));
             // added here rather than inside GetOpenCountAsync: the dashboard reads that one unconditionally for
             // every agent and labels the number "Hochstufung"
-            parts.Add(publicWanted.GetPendingRequestCountAsync());
-            parts.Add(bounty.GetPendingRequestCountAsync());
+            parts.Add(publicWanted.GetPendingRequestCountAsync(ViewerScope.From(user)));
+            parts.Add(bounty.GetPendingRequestCountAsync(ViewerScope.From(user)));
         }
 
         // registrations, name changes, profile pictures, taskforce and promotion requests are leadership-only

@@ -267,6 +267,7 @@ public class TipService(
                 h.CreatedAt,
                 h.Text,
                 h.CitizenLastReadAt,
+                h.WantedId,
                 h.Kind,
                 h.Handover,
                 WantedCaseNumber = h.Wanted!.CaseNumber,
@@ -277,10 +278,12 @@ public class TipService(
 
         var ids = rows.Select(r => r.Id).ToList();
         var unread = await UnreadByTipAsync(db, ids, cancellationToken);
+        var closed = await PublicNoticeNames.ClosedAsync(db, rows.Select(r => r.WantedId), PublicNoticeNames.Outside, cancellationToken);
 
         return rows
             .Select(r => new CitizenTipRow(r.CaseNumber, r.Status, r.CreatedAt, Excerpt(r.Text),
-                r.WantedCaseNumber, r.WantedDisplayName, r.HasAttachment,
+                r.WantedCaseNumber,
+                r.WantedId is not null && closed.Contains(r.WantedId) ? PublicNoticeNames.ForCitizen : r.WantedDisplayName, r.HasAttachment,
                 UnreadFor(unread, r.Id, r.CitizenLastReadAt), r.Kind, r.Handover))
             .ToList();
     }
@@ -312,6 +315,7 @@ public class TipService(
                 h.Kind,
                 h.Handover,
                 h.HandoverLocation,
+                h.WantedId,
                 WantedCaseNumber = h.Wanted!.CaseNumber,
                 WantedDisplayName = h.Wanted!.DisplayName,
             })
@@ -321,6 +325,7 @@ public class TipService(
             return null;
         }
 
+        var closed = await PublicNoticeNames.ClosedAsync(db, [row.WantedId], PublicNoticeNames.Outside, cancellationToken);
         var messages = await db.HinweisNachrichten.AsNoTracking()
             .Where(m => m.HinweisId == row.Id && m.Audience == TipMessageAudience.Buerger)
             .OrderBy(m => m.CreatedAt)
@@ -329,7 +334,7 @@ public class TipService(
             .ToListAsync(cancellationToken);
 
         return new CitizenTipDetail(row.CaseNumber, row.Status, row.CreatedAt, row.Text, row.WantsAnonymity,
-            row.AnonymityResolvedAt is not null, row.WantedCaseNumber, row.WantedDisplayName,
+            row.AnonymityResolvedAt is not null, row.WantedCaseNumber, closed.Count > 0 ? PublicNoticeNames.ForCitizen : row.WantedDisplayName,
             row.AttachmentFileName is not null, row.AttachmentOriginalName,
             !TipRules.IsClosed(row.Status) && !profile.IsBlocked, profile.IsBlocked, messages,
             row.Kind, row.Handover, row.HandoverLocation);
@@ -448,6 +453,7 @@ public class TipService(
                 h.AnonymityResolvedAt,
                 CitizenFirstName = h.CitizenProfile!.FirstName,
                 CitizenLastName = h.CitizenProfile!.LastName,
+                h.WantedId,
                 WantedCaseNumber = h.Wanted!.CaseNumber,
                 WantedDisplayName = h.Wanted!.DisplayName,
                 HasAttachment = h.AttachmentFileName != null,
@@ -463,6 +469,7 @@ public class TipService(
         var last = await LastCitizenMessageAsync(db, rows.Select(r => r.Id).ToList(), cancellationToken);
         var duplicates = await DuplicateCountsAsync(db,
             rows.Select(r => r.DuplicateGroupId).OfType<string>().Distinct().ToList(), cancellationToken);
+        var closed = await PublicNoticeNames.ClosedAsync(db, rows.Select(r => r.WantedId), ClearanceScope.From(actor), cancellationToken);
 
         return rows
             .Select(r => new TipRow(r.Id, r.CaseNumber, r.Status, r.CreatedAt, Excerpt(r.Text),
@@ -470,7 +477,9 @@ public class TipService(
                 IsHidden(r.WantsAnonymity, r.AnonymityResolvedAt)
                     ? null
                     : Name(r.CitizenFirstName, r.CitizenLastName),
-                r.WantedCaseNumber, r.WantedDisplayName, r.HasAttachment, r.HandlerCodename,
+                r.WantedCaseNumber,
+                r.WantedId is not null && closed.Contains(r.WantedId) ? PublicNoticeNames.ForDesk : r.WantedDisplayName,
+                r.HasAttachment, r.HandlerCodename,
                 last.TryGetValue(r.Id, out var m) ? m.At : (DateTime?)null,
                 last.TryGetValue(r.Id, out var m2) && m2.FromCitizen,
                 r.Priority, TipTrust.Tier(r.ConfirmedTips), r.DuplicateGroupId,
@@ -600,6 +609,7 @@ public class TipService(
                 CitizenFirstName = h.CitizenProfile!.FirstName,
                 CitizenLastName = h.CitizenProfile!.LastName,
                 CitizenConfirmedTips = (int?)h.CitizenProfile!.ConfirmedTips,
+                h.WantedId,
                 WantedCaseNumber = h.Wanted!.CaseNumber,
                 WantedDisplayName = h.Wanted!.DisplayName,
                 h.AttachmentFileName,
@@ -620,6 +630,7 @@ public class TipService(
             return null;
         }
 
+        var closed = await PublicNoticeNames.ClosedAsync(db, [row.WantedId], ClearanceScope.From(actor), cancellationToken);
         var hidden = IsHidden(row.WantsAnonymity, row.AnonymityResolvedAt);
         string? resolvedBy = null;
         if (row.AnonymityResolvedById is not null)
@@ -634,7 +645,7 @@ public class TipService(
             row.AnonymityResolvedAt is not null, row.AnonymityResolvedAt, resolvedBy,
             hidden ? null : Name(row.CitizenFirstName, row.CitizenLastName),
             hidden ? null : row.CitizenConfirmedTips,
-            row.WantedCaseNumber, row.WantedDisplayName,
+            row.WantedCaseNumber, closed.Count > 0 ? PublicNoticeNames.ForDesk : row.WantedDisplayName,
             row.AttachmentFileName is not null, row.AttachmentOriginalName,
             row.HandlerId, row.HandlerCodename,
             row.Priority, row.PriorityOverride, row.PriorityOverrideReason,

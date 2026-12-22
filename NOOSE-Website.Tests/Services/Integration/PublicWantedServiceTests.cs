@@ -155,7 +155,7 @@ public sealed class PublicWantedServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         var builder = ClaimsPrincipalBuilder.Agent("actor").WithRank(rank).WithCodename("X");
         var actor = admin ? builder.AsAdmin().Build() : builder.Build();
@@ -165,18 +165,17 @@ public sealed class PublicWantedServiceTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task Publishing_WithATruOrHrbFlagOnly_IsRefused(bool tru, bool hrb)
+    [InlineData(DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Tru)]
+    [InlineData(DocumentClassification.Hrb)]
+    [InlineData(DocumentClassification.Sap)]
+    [InlineData(DocumentClassification.DepartmentGiu)]
+    public async Task Publishing_AFileOnAnyLevel_IsRefusedEvenForTheBoard(DocumentClassification level)
     {
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, p =>
-        {
-            p.IsTRUClassified = tru;
-            p.IsHRBClassified = hrb;
-        });
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = level);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, null, Leader()));
     }
@@ -198,15 +197,15 @@ public sealed class PublicWantedServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         var seen = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.PublishAsync(id, "Grund", Junior()));
         var known = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.PublishAsync(id, null, Leader()));
 
-        Assert.DoesNotContain("Verschlusssache", seen.Message);
-        Assert.Contains("Verschlusssache", known.Message);
+        Assert.Equal("Akte nicht gefunden.", seen.Message);
+        Assert.Contains("eingestufte Akte", known.Message);
     }
 
     [Fact]
@@ -409,7 +408,7 @@ public sealed class PublicWantedServiceTests
     [Fact]
     public async Task CreateDraft_ForAClassifiedFile_IsRefused()
     {
-        using var ctx = await SeededAsync(person: p => p.IsClassified = true);
+        using var ctx = await SeededAsync(person: p => p.SecrecyLevel = DocumentClassification.Leadership);
         var host = NewHost(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -419,12 +418,12 @@ public sealed class PublicWantedServiceTests
     [Fact]
     public async Task CreateDraft_ForAFileTheActorCannotSee_ReadsAsNotFound()
     {
-        using var ctx = await SeededAsync(person: p => p.IsClassified = true);
+        using var ctx = await SeededAsync(person: p => p.SecrecyLevel = DocumentClassification.Leadership);
         var host = NewHost(ctx);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.CreateDraftFromPersonAsync(PersonId, Junior()));
-        Assert.DoesNotContain("Verschlusssache", ex.Message);
+        Assert.Equal("Akte nicht gefunden.", ex.Message);
     }
 
     [Fact]
@@ -458,7 +457,7 @@ public sealed class PublicWantedServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         // straight through the context: proves the read-side belt on its own, without the retract hook
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
         DropCache(host);
 
         Assert.Empty((await host.Service.GetBoardAsync()).Cards);
@@ -556,11 +555,7 @@ public sealed class PublicWantedServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         await DraftAsync(host);
-        await ClassifyAsync(ctx, p =>
-        {
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-        });
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Tru);
 
         Assert.Empty(await host.Service.GetAllAsync(Senior()));
         Assert.Single(await host.Service.GetAllAsync(Leader()));
@@ -577,11 +572,7 @@ public sealed class PublicWantedServiceTests
         }
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, p =>
-        {
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-        });
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Tru);
 
         // these are live rows of the file, not snapshot fields
         Assert.Null(await host.Service.GetDraftAsync(id, Senior()));
@@ -597,11 +588,7 @@ public sealed class PublicWantedServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         await DraftAsync(host);
-        await ClassifyAsync(ctx, p =>
-        {
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-        });
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Tru);
 
         Assert.Null(await host.Service.GetForPersonAsync(PersonId, Senior()));
         Assert.NotNull(await host.Service.GetForPersonAsync(PersonId, Leader()));
@@ -855,7 +842,7 @@ public sealed class PublicWantedServiceTests
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
         await host.Service.DeleteAsync(id, Leader());
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.RestoreAsync(id, Leader()));
     }
@@ -1075,7 +1062,7 @@ public sealed class PublicWantedServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var (wantedId, requestId) = await RequestedAsync(host, ctx);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.ApprovePublicationRequestAsync(requestId, null, Leader()));
@@ -1167,8 +1154,8 @@ public sealed class PublicWantedServiceTests
 
         await host.Service.DeleteAsync(wantedId, Leader());
 
-        Assert.Equal(0, await host.Service.GetPendingRequestCountAsync());
-        Assert.Empty(await host.Service.GetPendingRequestsAsync());
+        Assert.Equal(0, await host.Service.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
+        Assert.Empty(await host.Service.GetPendingRequestsAsync(ViewerScope.From(Leader())));
         await using var db = ctx.NewContext();
         Assert.Equal(RequestStatus.Rejected, (await db.Requests.SingleAsync(a => a.Id == requestId)).Status);
     }
@@ -1187,8 +1174,8 @@ public sealed class PublicWantedServiceTests
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal((await host.Service.GetPendingRequestsAsync()).Count,
-            await host.Service.GetPendingRequestCountAsync());
+        Assert.Equal((await host.Service.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Count,
+            await host.Service.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
     }
 
     [Fact]
@@ -1198,13 +1185,13 @@ public sealed class PublicWantedServiceTests
         var host = NewHost(ctx);
         var (_, requestId) = await RequestedAsync(host, ctx);
 
-        Assert.Equal(1, await host.Service.GetPendingRequestCountAsync());
-        var row = Assert.Single(await host.Service.GetPendingRequestsAsync());
+        Assert.Equal(1, await host.Service.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
+        var row = Assert.Single(await host.Service.GetPendingRequestsAsync(ViewerScope.From(Leader())));
         Assert.Equal(requestId, row.RequestId);
         Assert.Equal("Max Mustermann", row.DisplayName);
 
         await host.Service.RejectPublicationRequestAsync(requestId, null, Leader());
-        Assert.Equal(0, await host.Service.GetPendingRequestCountAsync());
+        Assert.Equal(0, await host.Service.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
     }
 
     // ---- audit ----
@@ -1501,10 +1488,11 @@ public sealed class PublicWantedServiceTests
     }
 
     [Theory]
-    [InlineData("vs")]
-    [InlineData("tru")]
-    [InlineData("hrb")]
-    public async Task TheArchive_HidesACapturedNoticeWhoseRecordBecameClassified(string flag)
+    [InlineData(DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Leadership)]
+    [InlineData(DocumentClassification.Tru)]
+    [InlineData(DocumentClassification.Hrb)]
+    public async Task TheArchive_HidesACapturedNoticeWhoseRecordBecameClassified(DocumentClassification level)
     {
         // the belt, not the hook: this test never touches the notice row
         using var ctx = await SeededAsync();
@@ -1514,15 +1502,7 @@ public sealed class PublicWantedServiceTests
         await host.Service.CapturedAsync(id, Leader());
         Assert.Single(await host.Service.GetArchiveAsync());
 
-        await ClassifyAsync(ctx, p =>
-        {
-            switch (flag)
-            {
-                case "vs": p.IsClassified = true; break;
-                case "tru": p.IsTRUClassified = true; break;
-                default: p.IsHRBClassified = true; break;
-            }
-        });
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = level);
         DropCache(host);
 
         Assert.Empty(await host.Service.GetArchiveAsync());
@@ -1635,7 +1615,7 @@ public sealed class PublicWantedServiceTests
         var id = await PublishedWithPhotoAsync(host);
         await host.Service.CapturedAsync(id, Leader());
 
-        await ClassifyAsync(ctx, p => p.IsTRUClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Tru);
         DropCache(host);
 
         Assert.Null(await host.Service.GetPublishedPhotoAsync("FIB-FA-2026-0001"));
@@ -1888,7 +1868,7 @@ public sealed class PublicWantedServiceTests
         var host = NewHost(ctx);
         var hint = await HintAsync(ctx, "bewaffnet", "Error");
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.SetHintsAsync(id, [hint], Junior()));
@@ -1905,7 +1885,7 @@ public sealed class PublicWantedServiceTests
         var host = NewHost(ctx);
         var hint = await HintAsync(ctx, "bewaffnet", "Error");
         var id = await PublishedAsync(host);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.SetHintsAsync(id, [hint], Leader()));
@@ -1931,7 +1911,7 @@ public sealed class PublicWantedServiceTests
         var hint = await HintAsync(ctx, "bewaffnet", "Error");
         var id = await DraftAsync(host);
         await host.Service.SetHintsAsync(id, [hint], Leader());
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         Assert.Empty(await host.Service.GetHintIdsAsync(id, Junior()));
         Assert.Single(await host.Service.GetHintIdsAsync(id, Leader()));

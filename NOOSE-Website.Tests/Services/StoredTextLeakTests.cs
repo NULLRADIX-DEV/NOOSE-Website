@@ -393,7 +393,7 @@ public sealed class StoredTextLeakTests
     [InlineData("/lageberichte/x", null, null)]
     [InlineData(null, null, null)]
     public void A_notification_is_matched_by_the_record_it_links_to(string? href, string? type, string? id)
-        => Assert.Equal(type is null ? null : (type, id!), ReadAreaTool.RecordBehind(href));
+        => Assert.Equal(type is null ? null : (type, id!), LinkedRecords.Of(href));
 
     // ---- threat alarm ----
 

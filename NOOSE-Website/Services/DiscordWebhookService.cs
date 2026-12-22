@@ -68,6 +68,11 @@ public partial class DiscordWebhookService(
             {
                 return;
             }
+            if (href is not null && await ChannelHrefAsync(href, cancellationToken) is null)
+            {
+                // the headline may name it
+                (href, headline) = (null, null);
+            }
             var (shown, pings, payloads) = await TextPostAsync(type, config, href, recipientAgentIds, headline, cancellationToken);
             // alarm without card
             if (type != NotificationType.EmergencyAlarm && await BotChannelAsync(url, cancellationToken) is { } channel)
@@ -87,6 +92,13 @@ public partial class DiscordWebhookService(
             /* best effort */
             logger.LogWarning(ex, "Discord webhook push for {Type} failed.", type);
         }
+    }
+
+    /// <summary>The link without its target when that is a record above FAP; the post then leads to the category page.</summary>
+    private async Task<string?> ChannelHrefAsync(string? href, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await LinkedRecords.ForChannelAsync(db, href, cancellationToken);
     }
 
     /// <summary>Today's text post: headline, pings, payloads.</summary>

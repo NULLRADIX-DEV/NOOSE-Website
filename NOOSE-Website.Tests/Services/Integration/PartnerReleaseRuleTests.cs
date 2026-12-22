@@ -92,7 +92,7 @@ public sealed class PartnerReleaseRuleTests : IDisposable
     public async Task BadFactionRule_NeverReleasesAClassifiedFaction()
     {
         Rule(nameof(Faction), PartnerRuleScope.BadFactions);
-        Add(Seed.Faction("vs", configure: f => { f.IsBadFaction = true; f.IsClassified = true; }));
+        Add(Seed.Faction("vs", configure: f => { f.IsBadFaction = true; f.SecrecyLevel = DocumentClassification.Leadership; }));
 
         Assert.False(await VisibleAsync(nameof(Faction), "vs"));
         Assert.Empty(await VisibleFactionIdsAsync());
@@ -104,7 +104,7 @@ public sealed class PartnerReleaseRuleTests : IDisposable
         Rule(nameof(Person), PartnerRuleScope.BadFactionMembers);
         Add(Seed.Faction("bad", configure: f => f.IsBadFaction = true),
             Seed.Faction("neutral"),
-            Seed.Faction("bad-vs", configure: f => { f.IsBadFaction = true; f.IsClassified = true; }),
+            Seed.Faction("bad-vs", configure: f => { f.IsBadFaction = true; f.SecrecyLevel = DocumentClassification.Leadership; }),
             Seed.Faction("bad-archived", configure: f => { f.IsBadFaction = true; f.IsArchived = true; }),
             Seed.Person("in-bad"), Seed.Person("in-neutral"), Seed.Person("in-vs"), Seed.Person("in-archived"),
             Seed.Person("left"), Seed.Person("nobody"));
@@ -122,7 +122,7 @@ public sealed class PartnerReleaseRuleTests : IDisposable
     {
         Rule(nameof(Person), PartnerRuleScope.BadFactionMembers);
         Add(Seed.Faction("bad", configure: f => f.IsBadFaction = true),
-            Seed.Person("vs", configure: p => p.IsClassified = true));
+            Seed.Person("vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         Add(Member("bad", "vs"));
 
         Assert.False(await VisibleAsync(nameof(Person), "vs"));
@@ -135,7 +135,7 @@ public sealed class PartnerReleaseRuleTests : IDisposable
         Rule(nameof(Party), PartnerRuleScope.All);
         Rule(nameof(Law), PartnerRuleScope.All);
         Add(new PersonGroup { Id = "g1", Name = "G", CaseNumber = "FIB-G-2026-9001" },
-            new PersonGroup { Id = "g-vs", Name = "G2", CaseNumber = "FIB-G-2026-9002", IsClassified = true },
+            new PersonGroup { Id = "g-vs", Name = "G2", CaseNumber = "FIB-G-2026-9002", SecrecyLevel = DocumentClassification.Leadership },
             new Party { Id = "pa1", Name = "P", CaseNumber = "FIB-PA-2026-9001" },
             new Law { Id = "l1", LawBook = "StGB", Paragraph = "§ 1", Title = "Mord" });
 
@@ -185,7 +185,7 @@ public sealed class PartnerReleaseRuleTests : IDisposable
     {
         Rule(nameof(Person), PartnerRuleScope.BadFactionMembers);
         Add(Seed.Faction("bad", configure: f => f.IsBadFaction = true),
-            Seed.Person("a"), Seed.Person("b"), Seed.Person("c", configure: p => p.IsClassified = true));
+            Seed.Person("a"), Seed.Person("b"), Seed.Person("c", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         Add(Member("bad", "a"), Member("bad", "c"));
         using (var db = _ctx.NewContext())
         {

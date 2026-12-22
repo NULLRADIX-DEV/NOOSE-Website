@@ -167,7 +167,7 @@ public sealed class PublicFactionProfileServiceTests
         await PublishedAsync(host);
 
         // the belt alone, without the retraction hook the faction service calls
-        await ClassifyAsync(ctx, f => f.IsClassified = true);
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = DocumentClassification.Leadership);
         DropCache(host);
 
         Assert.Empty((await host.Service.GetBoardAsync()).Cards);
@@ -219,21 +219,17 @@ public sealed class PublicFactionProfileServiceTests
     // ---- the classification gate ----
 
     [Theory]
-    [InlineData(nameof(Faction.IsClassified))]
-    [InlineData(nameof(Faction.IsTRUClassified))]
-    [InlineData(nameof(Faction.IsHRBClassified))]
-    public async Task EverySecrecyFlag_BlocksPublication(string flag)
+    [InlineData(DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Leadership)]
+    [InlineData(DocumentClassification.Tru)]
+    [InlineData(DocumentClassification.Hrb)]
+    public async Task EveryLevel_BlocksPublication(DocumentClassification level)
     {
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
 
-        await ClassifyAsync(ctx, f =>
-        {
-            if (flag == nameof(Faction.IsClassified)) { f.IsClassified = true; }
-            if (flag == nameof(Faction.IsTRUClassified)) { f.IsTRUClassified = true; }
-            if (flag == nameof(Faction.IsHRBClassified)) { f.IsHRBClassified = true; }
-        });
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = level);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, Leader()));
     }
@@ -244,7 +240,7 @@ public sealed class PublicFactionProfileServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
-        await ClassifyAsync(ctx, f => f.IsClassified = true);
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = DocumentClassification.Leadership);
 
         var forLeader = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Service.PublishAsync(id, Leader()));
@@ -252,7 +248,7 @@ public sealed class PublicFactionProfileServiceTests
             () => host.Service.PublishAsync(id, Senior()));
 
         // the senior may publish but not read classified files; telling him it is one would leak the classification
-        Assert.Contains("Verschlusssache", forLeader.Message, StringComparison.Ordinal);
+        Assert.Contains("eingestufte Akte", forLeader.Message, StringComparison.Ordinal);
         Assert.Equal("Akte nicht gefunden.", forSenior.Message);
     }
 
@@ -262,7 +258,7 @@ public sealed class PublicFactionProfileServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         await DraftAsync(host);
-        await ClassifyAsync(ctx, f => f.IsClassified = true);
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = DocumentClassification.Leadership);
 
         Assert.Empty(await host.Service.GetAllAsync(Senior()));
         Assert.Single(await host.Service.GetAllAsync(Leader()));
@@ -469,7 +465,7 @@ public sealed class PublicFactionProfileServiceTests
         var id = await DraftAsync(host);
         await host.Service.DeleteAsync(id, Leader());
 
-        await ClassifyAsync(ctx, f => f.IsClassified = true);
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.RestoreAsync(id, Leader()));
     }

@@ -132,6 +132,18 @@ public static class AgentPrincipalExtensions
             : null;
     }
 
+    /// <summary>Asks from a Discord server channel, where only Open and FAP may be shown.</summary>
+    public static bool ReadsForChannel(this ClaimsPrincipal user)
+        => user.HasClaim(AgentClaimTypes.ReadsForChannel, "true");
+
+    /// <summary>The same agent asking from a server channel; reads Open and FAP, every other right is kept.</summary>
+    public static ClaimsPrincipal ForChannel(this ClaimsPrincipal user)
+    {
+        var copy = user.Clone();
+        copy.AddIdentity(new ClaimsIdentity([new Claim(AgentClaimTypes.ReadsForChannel, "true")]));
+        return copy;
+    }
+
     /// <summary>Board of Directors = by rank alone; the admin flag does not make a Board member.</summary>
     public static bool IsBoard(this ClaimsPrincipal user) => DivisionRules.IsBoard(user.GetRank());
 

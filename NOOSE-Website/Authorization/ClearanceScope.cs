@@ -13,9 +13,10 @@ namespace NOOSE_Website.Authorization;
 /// <param name="MaySetSap">May put a record on SAP.</param>
 /// <param name="MeId">Agent id of the viewer.</param>
 /// <param name="MayWrite">May write at all; trailing and false by default, so a bare scope offers only Open.</param>
+/// <param name="ChannelOnly">Reads on behalf of a Discord channel: a SAP list the agent is on counts for nothing.</param>
 public readonly record struct ClearanceScope(
     bool SeesAll, bool IsInternal, bool HasRap, bool HasAap, Department? Department,
-    bool MayAssignEap, bool MaySetSap, string? MeId, bool MayWrite = false)
+    bool MayAssignEap, bool MaySetSap, string? MeId, bool MayWrite = false, bool ChannelOnly = false)
 {
     // open levels first
     private static readonly DocumentClassification[] PickerOrder =
@@ -41,11 +42,11 @@ public readonly record struct ClearanceScope(
     /// <summary>What decides the readable levels, for cache keys; the agent id stands for the SAP lists.</summary>
     public string CacheKey => SeesAll ? "all"
         : !IsInternal ? "open"
-        : $"{(HasRap ? "r" : "-")}{(HasAap ? "a" : "-")}{(Department is { } d ? ((int)d).ToString() : "-")}:{MeId}";
+        : $"{(ChannelOnly ? "c" : "")}{(HasRap ? "r" : "-")}{(HasAap ? "a" : "-")}{(Department is { } d ? ((int)d).ToString() : "-")}:{MeId}";
 
     /// <summary>The same levels for a shared figure; the agent id stays only for someone on a SAP list.</summary>
     public ClearanceScope Shared(bool onSapList) => new(SeesAll, IsInternal, HasRap, HasAap, Department,
-        MayAssignEap: false, MaySetSap: false, MeId: onSapList && IsInternal && !SeesAll ? MeId : null);
+        MayAssignEap: false, MaySetSap: false, MeId: onSapList && IsInternal && !SeesAll ? MeId : null, ChannelOnly: ChannelOnly);
 
     /// <summary>Derives the scope from the signed-in agent's claims.</summary>
     public static ClearanceScope From(ClaimsPrincipal user, DateTime utcNow)
@@ -55,6 +56,16 @@ public readonly record struct ClearanceScope(
         {
             // fail closed
             return new ClearanceScope(false, false, false, false, null, false, false, meId);
+        }
+        if (user.ReadsForChannel())
+        {
+            return Everyone with
+            {
+                IsInternal = user.IsInternalAgent() && user.GetRank() is not null,
+                MeId = meId,
+                MayWrite = user.MayWrite(),
+                ChannelOnly = true,
+            };
         }
         return new ClearanceScope(
             SeesAll: user.IsBoard() || user.IsAdmin() || user.IsOnlyReader(),
@@ -80,7 +91,7 @@ public readonly record struct ClearanceScope(
         DocumentClassification.Leadership => SeesAll,
         DocumentClassification.Tru => SeesAll || (IsInternal && HasRap),
         DocumentClassification.Hrb => SeesAll || (IsInternal && HasAap),
-        DocumentClassification.Sap => SeesAll || (IsInternal && onSapList),
+        DocumentClassification.Sap => SeesAll || (IsInternal && onSapList && !ChannelOnly),
         DocumentClassification.DepartmentDoa or DocumentClassification.DepartmentGiu or DocumentClassification.DepartmentCiu
             => SeesAll || (IsInternal && Department is not null && Department == DocumentClassificationRules.DepartmentOf(level)),
         _ => false,

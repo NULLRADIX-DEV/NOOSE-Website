@@ -42,9 +42,9 @@ public interface IBountyService
 
     // ---- requests ----
 
-    Task<IReadOnlyList<BountyRequestRow>> GetPendingRequestsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<BountyRequestRow>> GetPendingRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
-    Task<int> GetPendingRequestCountAsync(CancellationToken cancellationToken = default);
+    Task<int> GetPendingRequestCountAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     Task ApproveRequestAsync(string requestId, string? note, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);

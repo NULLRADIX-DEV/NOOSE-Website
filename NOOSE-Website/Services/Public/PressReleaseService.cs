@@ -53,13 +53,23 @@ public class PressReleaseService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Pressemitteilungen
+        var release = await db.Pressemitteilungen
             .AsNoTracking()
             .Where(p => p.Status == PressReleaseStatus.Veroeffentlicht && p.CaseNumber == caseNumber)
             .Select(p => new PublicPressView(p.CaseNumber!, p.ContentTitle ?? string.Empty,
                 p.ContentTeaser ?? string.Empty, p.ContentHtml ?? string.Empty, p.PublishedAt))
             .FirstOrDefaultAsync(cancellationToken);
+        return release is null || QuotesAny(release, await PublicNoticeNames.ClosedNumbersAsync(db, cancellationToken)) ? null : release;
     }
+
+    /// <summary>True if the release quotes one of these notices; the capture draft always carries its file number.</summary>
+    private static bool QuotesAny(PublicPressView release, IReadOnlyList<string> closedNumbers)
+        => closedNumbers.Any(n => release.Title.Contains(n, StringComparison.OrdinalIgnoreCase)
+            || release.Teaser.Contains(n, StringComparison.OrdinalIgnoreCase)
+            || release.Html.Contains(n, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Drops the snapshot, so a release about a file that was just restricted is gone at once.</summary>
+    internal static void Forget(IMemoryCache cache) => cache.Remove(CacheKey);
 
     public async Task<IReadOnlyList<PressEdit>> GetAllAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -366,6 +376,8 @@ public class PressReleaseService(
                 .Select(p => new PublicPressView(p.CaseNumber!, p.ContentTitle ?? string.Empty,
                     p.ContentTeaser ?? string.Empty, p.ContentHtml ?? string.Empty, p.PublishedAt))
                 .ToListAsync(cancellationToken);
+            var closed = await PublicNoticeNames.ClosedNumbersAsync(db, cancellationToken);
+            rows.RemoveAll(p => QuotesAny(p, closed));
 
             snapshot = new PublicPressSnapshot(
                 Cards: rows.Select(p => new PublicPressCard(p.CaseNumber, p.Title, p.Teaser, p.PublishedAt)).ToList(),
@@ -406,7 +418,7 @@ public class PressReleaseService(
         {
             await transaction.CommitAsync(cancellationToken);
         }
-        cache.Remove(CacheKey);
+        Forget(cache);
     }
 
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];

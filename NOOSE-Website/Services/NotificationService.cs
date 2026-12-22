@@ -384,6 +384,8 @@ public class NotificationService(
         IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
         bool toChannel = true)
     {
+        // recipient's own clearance
+        recipientIds = await LinkedRecords.MayBeToldAsync(db, href, recipientIds, DateTime.UtcNow, cancellationToken);
         var personalChannel = toChannel && DiscordPings.HasChannel(type);
         // role, fixed categories
         if (toChannel && !personalChannel)
@@ -561,11 +563,34 @@ public class NotificationService(
             return new();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Notifications
+        var own = await db.Notifications.AsNoTracking()
             .Where(n => n.RecipientId == agentId)
             .OrderByDescending(n => n.CreatedAt)
             .Take(Math.Clamp(max, 1, 100))
             .ToListAsync(cancellationToken);
+        if (actor.IsPartner())
+        {
+            await BlankWithdrawnAsync(db, own, ViewerScope.From(actor), cancellationToken);
+        }
+        return own;
+    }
+
+    /// <summary>A partner's line about a record that is no longer released keeps neither its name nor its link.</summary>
+    private static async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ViewerScope scope,
+        CancellationToken cancellationToken)
+    {
+        foreach (var lines in own.Where(n => LinkedRecords.Of(n.Href) is not null).GroupBy(n => LinkedRecords.Of(n.Href)!.Value))
+        {
+            if (await Visibility.IsRecordVisibleAsync(db, lines.Key.Type, lines.Key.Id, scope, cancellationToken))
+            {
+                continue;
+            }
+            foreach (var line in lines)
+            {
+                line.Title = "Diese Akte ist für dich nicht mehr freigegeben.";
+                line.Href = null;
+            }
+        }
     }
 
     public async Task<int> GetUnreadCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)

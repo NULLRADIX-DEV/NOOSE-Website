@@ -129,8 +129,8 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     public async Task Leadership_loads_all()
     {
         _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(1);
-        _wanted.GetPendingRequestCountAsync(Arg.Any<CancellationToken>()).Returns(2);
-        _bounty.GetPendingRequestCountAsync(Arg.Any<CancellationToken>()).Returns(3);
+        _wanted.GetPendingRequestCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(2);
+        _bounty.GetPendingRequestCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(3);
         _personnel.CountOpenPromotionRequestsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(4);
         _warrants.GetOpenCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(5);
         _board.GetOpenAcknowledgmentsCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(6);

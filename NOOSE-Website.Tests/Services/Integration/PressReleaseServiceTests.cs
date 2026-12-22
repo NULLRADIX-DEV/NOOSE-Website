@@ -627,4 +627,40 @@ public sealed class PressReleaseServiceTests
         await db.SaveChangesAsync();
         host.Cache.Remove("Pressemitteilungen");
     }
+
+    // ---- a release about a restricted file ----
+
+    [Theory]
+    [InlineData(DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Leadership)]
+    public async Task ARelease_QuotingANoticeWhoseFileWasRestricted_IsWithheldAtOnce(DocumentClassification level)
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster"));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            await db.SaveChangesAsync();
+        }
+        var capture = await host.Service.SaveDraftAsync(Draft("Fahndung abgeschlossen: Max Muster",
+            "Die öffentliche Ausschreibung FIB-FA-2026-0007 ist abgeschlossen."), Leader());
+        await host.Service.PublishAsync(capture, Leader());
+        await PublishedAsync(host);
+        var number = (await host.Service.GetPublishedAsync()).Cards.Single(c => c.Title.Contains("Muster")).CaseNumber;
+        Assert.NotNull(await host.Service.GetByCaseNumberAsync(number));
+
+        await using (var db = ctx.NewContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == "p")).SecrecyLevel = level;
+            await db.SaveChangesAsync();
+        }
+        PressReleaseService.Forget(host.Cache);
+
+        Assert.Null(await host.Service.GetByCaseNumberAsync(number));
+        Assert.Equal("Festnahme", Assert.Single((await host.Service.GetPublishedAsync()).Cards).Title);
+    }
 }

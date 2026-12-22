@@ -87,7 +87,7 @@ public static class InvestigationReferences
 
         // Narrow each entry type to the files whose tab the viewer reads and leave out entries limited to others, before
         // the Take: otherwise the newest hits from unreadable tabs fill every slot and a readable older one is never fetched.
-        // Leadership and supervision read every tab and every entry, so for them the visible files are the whole gate.
+        // Leadership and supervision read every tab, so only the clearance gate is left, and that runs after.
         Dictionary<string, List<string>>? readableByType = null;
         HashSet<string> hiddenEntries = new(StringComparer.Ordinal);
         if (viewer.PartnerAgency is not null || !viewer.MayAllTaskforces)

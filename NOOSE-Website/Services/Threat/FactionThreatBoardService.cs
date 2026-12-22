@@ -163,13 +163,13 @@ public sealed class FactionThreatBoardService(
         return true;
     }
 
-    /// <summary>Active, unclassified factions above the threshold; the channel's readers are unknown to the app.</summary>
+    /// <summary>Active factions above the threshold on a level a channel may show.</summary>
     private async Task<List<ThreatBoardEntry>> LoadEntriesAsync(int threshold, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Factions
             .OnlyActive()
-            .OnlyUnrestricted()
+            .OnlyChannelSafe()
             .Where(f => !f.IsStateFaction && f.ThreatScore != null && f.ThreatScore > threshold)
             .Select(f => new ThreatBoardEntry(f.Id, f.Name, f.ThreatScore!.Value))
             .ToListAsync(cancellationToken);

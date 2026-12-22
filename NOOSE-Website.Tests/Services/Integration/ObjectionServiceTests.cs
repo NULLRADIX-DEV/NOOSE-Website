@@ -679,4 +679,25 @@ public sealed class ObjectionServiceTests
 
         Assert.Equal(2, (await host.Service.GetOwnAsync(Citizen())).Count);
     }
+
+    // ---- the notice behind an objection was restricted ----
+
+    [Fact]
+    public async Task AnObjectionLosesTheNameOfItsNotice_OnceTheFileIsRestricted()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await FiledAsync(ctx, host);
+        await using (var db = ctx.NewContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == PersonId)).SecrecyLevel = DocumentClassification.Sap;
+            await db.SaveChangesAsync();
+        }
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+
+        Assert.Equal(PublicNoticeNames.ForCitizen, Assert.Single(await host.Service.GetOwnAsync(Citizen())).WantedDisplayName);
+        Assert.Equal(PublicNoticeNames.ForDesk, Assert.Single(await host.Service.GetListAsync(true, chief)).WantedDisplayName);
+        Assert.Equal(PublicNoticeNames.ForDesk, (await host.Service.GetAsync(id, chief))!.WantedDisplayName);
+        Assert.Equal("Max Mustermann", (await host.Service.GetAsync(id, Leader()))!.WantedDisplayName);
+    }
 }

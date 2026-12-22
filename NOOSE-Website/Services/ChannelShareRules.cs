@@ -29,9 +29,9 @@ public static class ChannelShareRules
     private const int MaxPostedNameChars = 120;
     private const int MaxPostedNoteChars = 650;
 
-    /// <summary>The one refusal for a record that is missing, out of sight or classified, so none tells them apart.</summary>
+    /// <summary>The one refusal for a record that is missing, out of sight or restricted, so none tells them apart.</summary>
     public const string Refused =
-        "Diese Akte lässt sich nicht teilen: Verschlusssachen und Akten außerhalb deiner Sicht bleiben im Haus.";
+        "Diese Akte lässt sich nicht teilen: In Kanäle gehen nur offene Akten und FAP, eingestufte und Akten außerhalb deiner Sicht bleiben im Haus.";
 
     /// <summary>Refusal of a save made from an out-of-date list, so it cannot drop a newer channel or webhook.</summary>
     public const string StaleList = "Die Liste wurde inzwischen geändert, lade die Seite neu.";
@@ -56,9 +56,9 @@ public static class ChannelShareRules
     /// <summary>Access-log id of one share, in the shape the export uses.</summary>
     public static string LogEntry(string recordType, string recordId) => $"{recordType}:{recordId}";
 
-    /// <summary>Whether the record carries any secrecy level; such a record is never shared.</summary>
+    /// <summary>Whether the record is on a level no channel may show, so it is never shared.</summary>
     public static bool IsRestricted(IClassifiableRecord record)
-        => record.SecrecyLevel != DocumentClassification.None;
+        => !DocumentClassificationRules.IsChannelSafe(record.SecrecyLevel);
 
     /// <summary>Version of the stored list; a save must hand back the one it was loaded with. A hash, never the content.</summary>
     public static string Version(string? storedJson)

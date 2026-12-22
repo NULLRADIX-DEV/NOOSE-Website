@@ -733,13 +733,13 @@ else
 
         // Senior Special Agent+ sees upgrade requests (broader than leadership).
         _openUpgrades = await RequestService.GetOpenAsync(ViewerScope.From(_user));
-        _openPublications = await PublicWanted.GetPendingRequestsAsync();
-        _openBounties = await Bounty.GetPendingRequestsAsync();
+        _openPublications = await PublicWanted.GetPendingRequestsAsync(ViewerScope.From(_user));
+        _openBounties = await Bounty.GetPendingRequestsAsync(ViewerScope.From(_user));
 
         // Remaining four sections are leadership-only.
         if (_isLeadership)
         {
-            _openPartnerRequests = await PartnerShareService.GetPendingPartnerShareRequestsAsync();
+            _openPartnerRequests = await PartnerShareService.GetPendingPartnerShareRequestsAsync(ViewerScope.From(_user));
             _openInquiries = await PartnerShareService.GetPendingPartnerInquiriesAsync(_user);
             _pending = await AgentService.GetPendingAsync();
             _nameChanges = await AgentService.GetPendingNameChangesAsync();

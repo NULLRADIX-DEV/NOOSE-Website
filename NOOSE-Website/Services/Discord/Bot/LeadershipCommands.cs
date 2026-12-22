@@ -185,8 +185,7 @@ public sealed class LeadershipCommands(
         {
             await Add("🎖️", "Beförderungsanträge", "/admin/freigaben", () => personnel.CountOpenPromotionRequestsAsync(user, call.Ct));
             await Add("🧾", "Anträge", "/anfragen",
-                // the channel reads along
-                () => requests.GetOpenCountAsync(ViewerScope.SharedLeadership, call.Ct));
+                () => requests.GetOpenCountAsync(call.Scope, call.Ct));
             await Add("📜", "Anordnungen", "/admin/freigaben", () => warrants.GetOpenCountAsync(user, call.Ct));
             await Add("🛡️", "Taskforce-Anträge", "/admin/freigaben", async () => (await taskforces.GetRequestedAsync(call.Ct)).Count);
             await Add("🆕", "Freigaben neuer Konten", "/admin/freigaben", async () => (await agentManagement.GetPendingAsync(call.Ct)).Count);
@@ -204,8 +203,8 @@ public sealed class LeadershipCommands(
         }
         if (user.MayHighestClassification())
         {
-            await Add("📢", "Ausschreibungs-Anträge", "/fahndung?tab=oeffentlich", () => publicWanted.GetPendingRequestCountAsync(call.Ct));
-            await Add("💰", "Kopfgeld-Anträge", "/fahndung?tab=oeffentlich", () => bounties.GetPendingRequestCountAsync(call.Ct));
+            await Add("📢", "Ausschreibungs-Anträge", "/fahndung?tab=oeffentlich", () => publicWanted.GetPendingRequestCountAsync(call.Scope, call.Ct));
+            await Add("💰", "Kopfgeld-Anträge", "/fahndung?tab=oeffentlich", () => bounties.GetPendingRequestCountAsync(call.Scope, call.Ct));
         }
         return BotReply.Of(DiscordCards.Card(DiscordCards.Bronze,
             DiscordCards.Header("📥", "Offen bei der Führung", DiscordCards.When(clock.GetUtcNow().UtcDateTime)),

@@ -138,7 +138,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             }
             // rank and role belong to the hidden person
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
-                href, window is null && !member.Hidden ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType) : null,
+                href, window is null && !member.Hidden ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType, withoutLevel: isPartner) : null,
                 ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 

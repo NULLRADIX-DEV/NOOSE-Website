@@ -55,7 +55,7 @@ public sealed class DiscordActorResolver(
         {
             return (null, new BotRefusal(NotAllowed));
         }
-        return (new DiscordActor(agent, principal), null);
+        return (DiscordActor.For(agent, principal, context), null);
     }
 }
 

@@ -565,6 +565,10 @@ public partial class InvestigationService(
         {
             throw new InvalidOperationException("Diese Person steht nicht in der Ermittlung.");
         }
+        if (input.InvestigationPersonId is { } suspect)
+        {
+            await RequireNotHiddenAsync(db, id, nameof(InvestigationPerson), suspect, access, cancellationToken);
+        }
         ApplyInterrogation(row, input);
         await db.SaveChangesAsync(cancellationToken);
         return row.Id;

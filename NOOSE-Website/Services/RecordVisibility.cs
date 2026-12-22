@@ -48,7 +48,7 @@ public static class RecordVisibility
         var hasDept = deptLevel is not null;
         var dept = deptLevel ?? DocumentClassification.None;
         var meId = scope.IsInternal ? scope.MeId : null;
-        var sap = meId is not null;
+        var sap = meId is not null && !scope.ChannelOnly;
         var typeName = typeof(T).Name;
         // undefined level: nobody
         return query.Where(x => x.SecrecyLevel == DocumentClassification.None

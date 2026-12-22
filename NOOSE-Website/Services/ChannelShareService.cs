@@ -160,7 +160,7 @@ public sealed class ChannelShareService(
         return channel.Name;
     }
 
-    /// <summary>Name and case number of a record without any secrecy level that the actor sees; null otherwise.</summary>
+    /// <summary>Name and case number of a record a channel may show and the actor sees; null otherwise.</summary>
     private static async Task<Shareable?> LoadShareableAsync(AppDbContext db, string recordType, string recordId,
         ViewerScope scope, CancellationToken cancellationToken)
     {
@@ -170,19 +170,19 @@ public sealed class ChannelShareService(
         }
         var row = recordType switch
         {
-            nameof(Person) => await db.People.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(Person) => await db.People.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Name, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(Faction) => await db.Factions.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(Faction) => await db.Factions.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Name, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(PersonGroup) => await db.PersonGroups.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(PersonGroup) => await db.PersonGroups.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Name, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(Party) => await db.Parties.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(Party) => await db.Parties.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Name, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(DrugRoute) => await db.DrugRoutes.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(DrugRoute) => await db.DrugRoutes.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Designation, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(Case) => await db.Cases.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(Case) => await db.Cases.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Title, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
-            nameof(Operation) => await db.Operations.AsNoTracking().OnlyUnrestricted().Where(x => x.Id == recordId)
+            nameof(Operation) => await db.Operations.AsNoTracking().OnlyChannelSafe().Where(x => x.Id == recordId)
                 .Select(x => new Shareable(x.Title, x.CaseNumber)).FirstOrDefaultAsync(cancellationToken),
             _ => null,
         };

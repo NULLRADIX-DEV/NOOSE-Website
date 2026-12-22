@@ -88,6 +88,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.PartnerUnitId == partnerUnitId, cancellationToken);
         if (released)
         {
+            await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
             if (row is null)
             {
                 db.PartnerUnitShares.Add(new PartnerUnitShare
@@ -194,6 +195,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         var row = await PartnerVisibility.ActiveShares(db)
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken)
             ?? throw new InvalidOperationException("Diese Freigabe gibt es nicht (mehr).");
+        await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
         if (row.ValidUntil != end)
         {
             var before = PartnerShareExpiry.Until(row.ValidUntil);
@@ -209,18 +211,16 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         // agency-wide shares only; one active row per (type, record, agency) so a row count = record count
-        var sharedCounts = (await PartnerVisibility.ActiveShares(db)
-            .Where(s => s.Agency == agency && s.PartnerAgentId == null)
-            .GroupBy(s => s.EntityType)
-            .Select(g => new { Type = g.Key, Count = g.Count() })
-            .ToListAsync(cancellationToken))
-            .ToDictionary(x => x.Type, x => x.Count);
-
+        var shares = PartnerVisibility.ActiveShares(db).Where(s => s.Agency == agency && s.PartnerAgentId == null);
         var result = new List<PartnerTypeShareSummary>();
         foreach (var type in PartnerTabCatalog.All)
         {
-            var total = await CountRecordsAsync(db, type.TypeKey, cancellationToken);
-            result.Add(new PartnerTypeShareSummary(type.TypeKey, type.DisplayName, total, sharedCounts.GetValueOrDefault(type.TypeKey)));
+            var open = OpenIds(db, type.TypeKey);
+            var total = open is null ? 0 : await open.CountAsync(cancellationToken);
+            var shared = open is null
+                ? 0
+                : await shares.CountAsync(s => s.EntityType == type.TypeKey && open.Contains(s.EntityId), cancellationToken);
+            result.Add(new PartnerTypeShareSummary(type.TypeKey, type.DisplayName, total, shared));
         }
         return result;
     }
@@ -247,7 +247,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             return rows.Count;
         }
 
-        var allIds = await RecordIdsAsync(db, entityType, cancellationToken);
+        var allIds = OpenIds(db, entityType) is { } open ? await open.ToListAsync(cancellationToken) : [];
         var existing = await db.PartnerShares
             .Where(s => s.EntityType == entityType && s.Agency == agency && s.PartnerAgentId == null)
             .ToListAsync(cancellationToken);
@@ -283,37 +283,66 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         return added;
     }
 
-    // live record ids per type (soft-deleted rows excluded by the global query filter)
-    private static async Task<List<string>> RecordIdsAsync(AppDbContext db, string entityType, CancellationToken cancellationToken)
+    /// <summary>Live records of a type a release can cover: open ones only, and no taskforce-internal document.</summary>
+    private static IQueryable<string>? OpenIds(AppDbContext db, string entityType)
         => entityType switch
         {
-            nameof(Person) => await db.People.Select(p => p.Id).ToListAsync(cancellationToken),
-            nameof(Faction) => await db.Factions.Select(f => f.Id).ToListAsync(cancellationToken),
-            nameof(PersonGroup) => await db.PersonGroups.Select(g => g.Id).ToListAsync(cancellationToken),
-            nameof(Party) => await db.Parties.Select(p => p.Id).ToListAsync(cancellationToken),
-            nameof(DrugRoute) => await db.DrugRoutes.Select(r => r.Id).ToListAsync(cancellationToken),
-            nameof(Operation) => await db.Operations.Select(o => o.Id).ToListAsync(cancellationToken),
-            nameof(Case) => await db.Cases.Select(c => c.Id).ToListAsync(cancellationToken),
+            nameof(Person) => db.People.OnlyUnrestricted().Select(p => p.Id),
+            nameof(Faction) => db.Factions.OnlyUnrestricted().Select(f => f.Id),
+            nameof(PersonGroup) => db.PersonGroups.OnlyUnrestricted().Select(g => g.Id),
+            nameof(Party) => db.Parties.OnlyUnrestricted().Select(p => p.Id),
+            nameof(DrugRoute) => db.DrugRoutes.OnlyUnrestricted().Select(r => r.Id),
+            nameof(Operation) => db.Operations.OnlyUnrestricted().Select(o => o.Id),
+            nameof(Case) => db.Cases.OnlyUnrestricted().Select(c => c.Id),
             // taskforce-internal docs are shared per-document only, never via bulk type-release
-            nameof(Document) => await db.Documents.Where(d => d.OwnerTaskforceId == null).Select(d => d.Id).ToListAsync(cancellationToken),
-            nameof(Law) => await db.Laws.Select(l => l.Id).ToListAsync(cancellationToken),
-            _ => new List<string>(),
+            nameof(Document) => db.Documents.OnlyUnrestricted().Where(d => d.OwnerTaskforceId == null).Select(d => d.Id),
+            nameof(Law) => db.Laws.Select(l => l.Id),
+            _ => null,
         };
 
-    private static async Task<int> CountRecordsAsync(AppDbContext db, string entityType, CancellationToken cancellationToken)
-        => entityType switch
+    /// <summary>The one refusal for a restricted record; it says nothing about which level.</summary>
+    public const string NotReleasable = "Diese Akte lässt sich nicht an Partner freigeben: Eingestufte Akten bleiben im Haus.";
+
+    /// <summary>Partners read open records only, so nothing on a level is released, nor an entry of such a record.</summary>
+    private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, CancellationToken cancellationToken)
+    {
+        var (type, id) = (entityType, entityId);
+        // comment, entry, person
+        for (var depth = 0; depth < 3 && await ParentAsync(db, type, id, cancellationToken) is { } parent; depth++)
         {
-            nameof(Person) => await db.People.CountAsync(cancellationToken),
-            nameof(Faction) => await db.Factions.CountAsync(cancellationToken),
-            nameof(PersonGroup) => await db.PersonGroups.CountAsync(cancellationToken),
-            nameof(Party) => await db.Parties.CountAsync(cancellationToken),
-            nameof(DrugRoute) => await db.DrugRoutes.CountAsync(cancellationToken),
-            nameof(Operation) => await db.Operations.CountAsync(cancellationToken),
-            nameof(Case) => await db.Cases.CountAsync(cancellationToken),
-            nameof(Document) => await db.Documents.CountAsync(d => d.OwnerTaskforceId == null, cancellationToken),
-            nameof(Law) => await db.Laws.CountAsync(cancellationToken),
-            _ => 0,
+            (type, id) = parent;
+        }
+        if ((await RecordVisibility.StoredLevelAsync(db, type, id, cancellationToken) ?? DocumentClassification.None) != DocumentClassification.None)
+        {
+            throw new InvalidOperationException(NotReleasable);
+        }
+    }
+
+    /// <summary>What a single entry hangs on; null for a record itself.</summary>
+    private static async Task<(string Type, string Id)?> ParentAsync(AppDbContext db, string type, string id, CancellationToken cancellationToken)
+    {
+        async Task<(string, string)?> On(string parentType, IQueryable<string> parentIds)
+            => await parentIds.FirstOrDefaultAsync(cancellationToken) is { } parentId ? (parentType, parentId) : null;
+
+        async Task<(string, string)?> OnAny(IQueryable<KeyValuePair<string, string>> parents)
+            => (await parents.ToListAsync(cancellationToken)) is [var parent, ..] ? (parent.Key, parent.Value) : null;
+
+        return type switch
+        {
+            nameof(PersonDoc) => await On(nameof(Person), db.PersonDocs.Where(x => x.Id == id).Select(x => x.PersonId)),
+            nameof(Observation) => await On(nameof(Person), db.Observations.Where(x => x.Id == id).Select(x => x.PersonId)),
+            nameof(PersonPhoto) => await On(nameof(Person), db.PersonPhotos.Where(x => x.Id == id).Select(x => x.PersonId)),
+            nameof(FactionPhoto) => await On(nameof(Faction), db.FactionPhotos.Where(x => x.Id == id).Select(x => x.FactionId)),
+            nameof(PersonGroupPhoto) => await On(nameof(PersonGroup), db.PersonGroupPhotos.Where(x => x.Id == id).Select(x => x.PersonGroupId)),
+            nameof(PartyPhoto) => await On(nameof(Party), db.PartyPhotos.Where(x => x.Id == id).Select(x => x.PartyId)),
+            nameof(DrugRoutePhoto) => await On(nameof(DrugRoute), db.DrugRoutePhotos.Where(x => x.Id == id).Select(x => x.DrugRouteId)),
+            nameof(DrugRouteStation) => await On(nameof(DrugRoute), db.DrugRouteStations.Where(x => x.Id == id).Select(x => x.DrugRouteId)),
+            nameof(Comment) => await OnAny(db.Comments.Where(x => x.Id == id).Select(x => new KeyValuePair<string, string>(x.EntityType, x.EntityId))),
+            nameof(Followup) => await OnAny(db.Followups.Where(x => x.Id == id).Select(x => new KeyValuePair<string, string>(x.EntityType, x.EntityId))),
+            nameof(Source) => await OnAny(db.Sources.Where(x => x.Id == id).Select(x => new KeyValuePair<string, string>(x.EntityType, x.EntityId))),
+            _ => null,
         };
+    }
 
     /// <summary>What a write does to the end date: leave it, or set it (null = unlimited).</summary>
     private readonly record struct ExpiryChange(bool Set, DateTime? Value)
@@ -331,6 +360,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken);
         if (released)
         {
+            await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
             if (row is null)
             {
                 db.PartnerShares.Add(new PartnerShare
@@ -418,6 +448,13 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        // hidden and closed answer alike
+        if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(actor), cancellationToken))
+        {
+            throw new InvalidOperationException(NotReleasable);
+        }
+        await RequireOpenRecordAsync(db, entityType, entityId, cancellationToken);
+
         // block if already released agency-wide (also covers an individual target)
         if (await PartnerVisibility.ActiveShares(db).AnyAsync(s =>
             s.EntityType == entityType && s.EntityId == entityId &&
@@ -466,11 +503,12 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         await NotifyMentionsAsync(justification, "Begründung", entityType, entityId, actor, cancellationToken);
     }
 
-    public async Task<List<Request>> GetPendingPartnerShareRequestsAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Request>> GetPendingPartnerShareRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Requests
-            .Where(r => r.Type == RequestType.PartnerFreigabe && r.Status == RequestStatus.Requested)
+        var open = db.Requests.Where(r => r.Type == RequestType.PartnerFreigabe && r.Status == RequestStatus.Requested);
+        var visible = await RequestInbox.VisibleIdsAsync(db, open, scope, cancellationToken);
+        return await open.Where(r => visible.Contains(r.Id))
             .OrderBy(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -654,7 +692,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         try
         {
             await notifications.NotifyAsync(request.CreatedById, NotificationType.RequestDecided,
-                $"Deine Anfrage „{Clip(request.TargetDesignation)}“ wurde beantwortet: {Clip(designation)} ist freigegeben.",
+                $"Deine Anfrage „{Clip(request.TargetDesignation)}“ wurde beantwortet: Eine Akte ist für dich freigegeben.",
                 SearchNavigation.For(entityType, entityId), cancellationToken);
         }
         catch { /* best effort */ }

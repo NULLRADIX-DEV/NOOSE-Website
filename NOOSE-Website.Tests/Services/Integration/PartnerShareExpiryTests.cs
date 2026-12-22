@@ -338,6 +338,7 @@ public sealed class PartnerShareExpiryTests : IDisposable
     [Fact]
     public async Task Request_AnExpiredShare_DoesNotBlockANewRequest()
     {
+        SeedPeople("p1");
         Share("p1", Past);
 
         await Service().RequestPartnerShareAsync(Writer(), nameof(Person), "p1", Agency, null, false, "Grund", Future);

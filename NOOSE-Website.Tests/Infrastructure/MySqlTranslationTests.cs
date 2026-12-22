@@ -2452,4 +2452,28 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void WhatLeavesTheHouse_TranslatesThroughTheLevel()
+    {
+        var outside = default(ClearanceScope);
+        var ids = new List<string> { "a", "b" };
+        var open = _db.People.OnlyUnrestricted().Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.People.OnlyPartnerVisible(_db, PartnerAgency.LSPD, "partner").ToQueryString(),
+            _db.Documents.OnlyPartnerVisible(_db, PartnerAgency.LSPD, "partner").ToQueryString(),
+            PartnerVisibility.ActiveShares(_db).Where(s => s.EntityType == nameof(Person) && open.Contains(s.EntityId)).ToQueryString(),
+            PublicNoticeNames.Closed(_db, outside).Where(f => ids.Contains(f.Id)).Select(f => f.Id).ToQueryString(),
+            InvestigationAccess.ClosedSuspects(_db, outside).Where(e => ids.Contains(e.InvestigationId)).ToQueryString(),
+            _db.People.OnlyActive().OnlyChannelSafe().Where(p => p.IsWanted || p.ThreatScore != null).ToQueryString(),
+        })
+        {
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        }
+        // the notice and its file, trash included
+        Assert.DoesNotContain("`IstGeloescht`",
+            PublicNoticeNames.Closed(_db, outside).Select(f => f.Id).ToQueryString(), StringComparison.Ordinal);
+    }
 }

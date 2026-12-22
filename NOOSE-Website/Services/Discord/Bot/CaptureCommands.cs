@@ -54,6 +54,10 @@ public sealed class CaptureCommands(
         {
             return BotReply.Error("Bitte einen Text angeben.");
         }
+        if (!await records.MayShowAsync(type, id, call))
+        {
+            return BotReply.Error(BotRecords.NotShown(call));
+        }
         await comments.CreateAsync(type, id, DiscordCards.Clip(text.Trim(), MaxCommentChars), call.User, call.Ct);
         return await ConfirmOnRecordAsync(call, type, id, "📝", "Notiz angehängt");
     }
@@ -86,6 +90,10 @@ public sealed class CaptureCommands(
         {
             return BotReply.Error("Den Zeitpunkt verstehe ich nicht. Beispiele: morgen, +7, 20.11. 18:00.");
         }
+        if (!await records.MayShowAsync(type, id, call))
+        {
+            return BotReply.Error(BotRecords.NotShown(call));
+        }
         await followups.CreateAsync(type, id, new FollowupInput(due.Value, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), null), call.User, call.Ct);
         return await ConfirmOnRecordAsync(call, type, id, "⏰", $"Wiedervorlage {DiscordCards.When(due.Value, 'f')} gesetzt");
     }
@@ -101,6 +109,10 @@ public sealed class CaptureCommands(
 
     public async Task<BotReply> WatchAsync(BotCall call, string type, string id)
     {
+        if (!AttachTypes.Contains(type) || !await records.MayShowAsync(type, id, call))
+        {
+            return BotReply.Error(BotRecords.NotShown(call));
+        }
         await watchlist.FollowAsync(type, id, call.User, call.Ct);
         return BotReply.Done("Du beobachtest diese Akte jetzt und bekommst Änderungen in die Glocke.");
     }
@@ -286,6 +298,10 @@ public sealed class CaptureCommands(
         if (!AttachTypes.Contains(type))
         {
             return BotReply.Error("An diese Akte lässt sich aus Discord nichts hängen.");
+        }
+        if (!await records.MayShowAsync(type, id, call))
+        {
+            return BotReply.Error(BotRecords.NotShown(call));
         }
         var tokens = new List<string>();
         foreach (var image in state.Images.Take(6))

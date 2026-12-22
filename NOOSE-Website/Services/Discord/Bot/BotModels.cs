@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using NetCord;
 using NetCord.Rest;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities;
 
 namespace NOOSE_Website.Services.Discord.Bot;
@@ -13,7 +14,14 @@ public sealed record BotContext(ulong UserId, string UserName, ulong? GuildId, u
 }
 
 /// <summary>A resolved FIB agent with the principal built fresh for this interaction.</summary>
-public sealed record DiscordActor(Agent Agent, ClaimsPrincipal Principal);
+/// <param name="Principal">What the agent may read in this place: on a server only Open and FAP.</param>
+/// <param name="Own">The agent's own view, only to tell a restricted record from a missing one.</param>
+public sealed record DiscordActor(Agent Agent, ClaimsPrincipal Principal, ViewerScope Own = default)
+{
+    /// <summary>The actor as the place allows; a private answer on a server counts as the channel too.</summary>
+    public static DiscordActor For(Agent agent, ClaimsPrincipal principal, BotContext context)
+        => new(agent, context.IsDm ? principal : principal.ForChannel(), ViewerScope.From(principal));
+}
 
 /// <summary>Why the bot refused before running anything; the text is all the user gets.</summary>
 public sealed record BotRefusal(string Text);
