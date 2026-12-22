@@ -50,6 +50,25 @@ public class CurrentLocationTests
     }
 
     [Fact]
+    public async Task A_later_path_is_resolved_with_what_the_viewer_may_see_then()
+    {
+        var nav = new FakeNav("personen/abc");
+        var labels = Labels(_ => Record("Max"));
+        using var location = new CurrentLocation(nav, labels);
+        var later = Scope with { MayClassifiedRead = !Scope.MayClassifiedRead };
+        var now = Scope;
+        await location.InitializeAsync(Scope, () => now);
+
+        now = later;
+        nav.Go("personen/def");
+        // old scope
+        await location.InitializeAsync(Scope);
+
+        await labels.Received(1).ResolveAsync("personen/abc", Scope, Arg.Any<CancellationToken>());
+        await labels.Received(1).ResolveAsync("personen/def", later, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Path_drops_query_and_fragment()
     {
         using var location = new CurrentLocation(new FakeNav("/personen/abc/?tab=x#a"), Labels(_ => Record("Max")));

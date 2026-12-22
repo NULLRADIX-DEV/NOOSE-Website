@@ -7,6 +7,7 @@ namespace NOOSE_Website.Services;
 public sealed class CurrentLocation(NavigationManager nav, INavLabelService labels) : ICurrentLocation, IDisposable
 {
     private ViewerScope _scope;
+    private Func<ViewerScope>? _renew;
     private bool _hasScope;
     private bool _subscribed;
     private string? _resolvedPath;
@@ -22,8 +23,11 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
 
     public event Action? Changed;
 
-    public async Task InitializeAsync(ViewerScope scope)
+    public async Task InitializeAsync(ViewerScope scope, Func<ViewerScope>? renew = null)
     {
+        _renew = renew ?? _renew;
+        // older callers lag
+        scope = _renew?.Invoke() ?? scope;
         if (!_hasScope || _scope != scope)
         {
             // drop other scope
@@ -79,6 +83,8 @@ public sealed class CurrentLocation(NavigationManager nav, INavLabelService labe
         }
         _resolvedPath = path;
         var token = Supersede();
+        // grants may expire
+        _scope = _renew?.Invoke() ?? _scope;
         return _pending = ResolveAsync(path, _scope, _generation, token);
     }
 

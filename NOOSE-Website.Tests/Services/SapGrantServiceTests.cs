@@ -391,16 +391,19 @@ public sealed class SapGrantServiceTests : IDisposable
         Assert.Empty(Listed());
     }
 
-    [Fact]
-    public async Task The_same_member_added_twice_at_once_reads_as_a_change_meanwhile()
+    [Theory]
+    [InlineData(MySqlErrorCode.DuplicateKeyEntry)]
+    [InlineData(MySqlErrorCode.LockDeadlock)]
+    public async Task Two_saves_of_one_list_at_once_read_as_a_change_meanwhile(MySqlErrorCode code)
     {
         SeedPerson(DocumentClassification.Sap, "a1");
         var log = new RecordingLogger();
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Failing(DuplicateKey(), log).UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "a2"], Board()));
+            () => Failing(Refused(code), log).UpdateAsync(nameof(Person), Id, ["a1"], ["a1", "a2"], Board()));
 
         Assert.StartsWith("Die SAP-Liste wurde gerade geändert.", ex.Message);
+        Assert.Equal(["a1"], Listed());
         Assert.Equal(0, log.Errors);
     }
 
@@ -423,8 +426,8 @@ public sealed class SapGrantServiceTests : IDisposable
             .UseSqlite(_ctx.Connection).AddInterceptors(new FailingSave(cause)).Options), log);
 
     // no public constructor
-    private static Exception DuplicateKey() => (Exception)Activator.CreateInstance(typeof(MySqlException),
-        BindingFlags.Instance | BindingFlags.NonPublic, null, [MySqlErrorCode.DuplicateKeyEntry, "Duplicate entry"], null)!;
+    private static Exception Refused(MySqlErrorCode code) => (Exception)Activator.CreateInstance(typeof(MySqlException),
+        BindingFlags.Instance | BindingFlags.NonPublic, null, [code, "refused"], null)!;
 
     private sealed class FailingSave(Exception cause) : SaveChangesInterceptor
     {

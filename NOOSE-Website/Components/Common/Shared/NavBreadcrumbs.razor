@@ -33,14 +33,16 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Func<ViewerScope>? renew = null;
         if (AuthStateTask is not null)
         {
             var user = (await AuthStateTask).User;
             _agentId = user.GetAgentId();
             _scope = ViewerScope.From(user);
+            renew = () => ViewerScope.From(user);
             _isPartner = user.IsPartner();
         }
-        await Location.InitializeAsync(_scope);
+        await Location.InitializeAsync(_scope, renew);
         Location.Changed += OnLocationChanged;
         await BuildAsync();
     }

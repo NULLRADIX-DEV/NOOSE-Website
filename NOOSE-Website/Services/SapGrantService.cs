@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
@@ -66,6 +67,8 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<
             throw new InvalidOperationException("Die Akte hat keine SAP-Liste mehr. Lade die Seite neu.");
         }
 
+        // locks the list
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var held = AgentIds(await RowsAsync(db, entityType, entityId, cancellationToken));
         var wanted = held.Except(before.Except(after, StringComparer.Ordinal), StringComparer.Ordinal)
             .Union(after.Except(before, StringComparer.Ordinal), StringComparer.Ordinal).ToList();
@@ -73,8 +76,9 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (IsDuplicateMember(ex))
+        catch (DbUpdateException ex) when (IsParallelChange(ex))
         {
             throw new InvalidOperationException("Die SAP-Liste wurde gerade geändert. Öffne sie noch einmal.", ex);
         }
@@ -85,9 +89,9 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<
         }
     }
 
-    /// <summary>Two people added the same agent at once; the unique index refused the second row.</summary>
-    private static bool IsDuplicateMember(DbUpdateException ex)
-        => ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry };
+    /// <summary>Someone else saved the same list at once and won.</summary>
+    private static bool IsParallelChange(DbUpdateException ex)
+        => ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry or MySqlErrorCode.LockDeadlock };
 
     public async Task SetInSaveAsync(AppDbContext db, string entityType, string entityId, DocumentClassification newLevel,
         IReadOnlyList<string>? agentIds, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
