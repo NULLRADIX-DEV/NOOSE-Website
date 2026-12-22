@@ -38,6 +38,14 @@ public readonly record struct ViewerScope(
                user.GetRank(), user.MayRealNameSee(), user.IsInternalAgent(),
                user.MayAdministrationRead(), user.IsAdministrationMember(), ClearanceScope.From(user));
 
+    /// <summary>A figure every leader reads alike: all taskforces, but no record above FAP.</summary>
+    public static ViewerScope SharedLeadership { get; } = new(MayClassifiedRead: true, MayAllTaskforces: true, MeId: null,
+        PartnerAgency: null, IsLeadership: true, IsInternalAgent: true, Clearance: ClearanceScope.Everyone);
+
+    /// <summary>Everything that decides which of the nine record types are readable, for cache keys.</summary>
+    public string RecordKey => Clearance.SeesAll ? Clearance.CacheKey
+        : $"{Clearance.CacheKey}|{(IsLeadership ? "l" : "-")}{(IsAdmin ? "a" : "-")}{(MayAllTaskforces ? "t" : "-")}|{MeId}";
+
     /// <summary>The same viewer as the document library sees them, with the taskforce and exclusion layers.</summary>
     public DocumentViewerScope AsDocumentScope()
         => new(Clearance, IsLeadership, IsAdmin, MeId);

@@ -7,14 +7,14 @@ using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
-using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Llm;
 
 namespace NOOSE_Website.Services.Llm.Tools;
 
-/// <summary>Lists everything one record is connected to, masked to the asking agent's scope.</summary>
+/// <summary>Lists everything one record is connected to, as far as the asking agent may open the other end.</summary>
 /// <remarks>
+/// A hidden counterpart is left out entirely, count included: a masked line would still say that it exists.
 /// Connections live in three separate places, and only the third is a link row: memberships
 /// (person ↔ faction/group/party), typed person-to-person relations, and hand-made links between any two
 /// records. Reading only the link table made NOOSEI blind to exactly the connection agents ask about most.
@@ -47,7 +47,7 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
     /// <summary>One connected record with the wording of the connection.</summary>
     private sealed record Related(
         string Section, string Relation, string Type, string Id,
-        string? Name, string? CaseNumber, bool Classified, bool Tru, bool Hrb,
+        string? Name, string? CaseNumber,
         string? RoleLabel = null, string? Role = null, bool IsLead = false);
 
     public async Task<NooseiToolResult> InvokeAsync(JsonElement arguments, NooseiToolContext context, CancellationToken cancellationToken = default)
@@ -69,17 +69,17 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
         var rows = new List<Related>();
         if (type == nameof(Person))
         {
-            rows.AddRange(await AffiliationsAsync(db, id, max, cancellationToken));
-            rows.AddRange(await RelationsAsync(db, id, max, cancellationToken));
+            rows.AddRange(await AffiliationsAsync(db, id, max, context.Scope, cancellationToken));
+            rows.AddRange(await RelationsAsync(db, id, max, context.Scope, cancellationToken));
         }
         else
         {
-            rows.AddRange(await MembersAsync(db, type, id, max, cancellationToken));
+            rows.AddRange(await MembersAsync(db, type, id, max, context.Scope, cancellationToken));
         }
 
         var sb = new StringBuilder();
         var refs = new List<LlmContextRef>();
-        var written = Render(sb, rows, context.Scope, refs);
+        var written = Render(sb, rows, refs);
         written += await AppendLinksAsync(sb, db, type, id, max, context.Scope, refs, cancellationToken);
 
         return written == 0
@@ -90,145 +90,111 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
     // ---- sources ----
 
     /// <summary>Person → the organisations they belong to.</summary>
-    private static async Task<List<Related>> AffiliationsAsync(AppDbContext db, string personId, int max, CancellationToken ct)
+    private static async Task<List<Related>> AffiliationsAsync(AppDbContext db, string personId, int max, ViewerScope scope, CancellationToken ct)
     {
+        var factions = db.Factions.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
+        var groups = db.PersonGroups.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
+        var parties = db.Parties.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
+        var routes = db.DrugRoutes.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
         var rows = new List<Related>();
-        rows.AddRange(await db.FactionMembers.AsNoTracking().Where(m => m.PersonId == personId)
+        rows.AddRange(await db.FactionMembers.AsNoTracking().Where(m => m.PersonId == personId && factions.Contains(m.FactionId))
             .Select(m => new Related(
                 "Zugehörigkeiten", m.IsLead ? "Leitung" : "Mitglied", nameof(Faction), m.FactionId,
-                m.Faction != null ? m.Faction.Name : null,
-                m.Faction != null ? m.Faction.CaseNumber : null,
-                m.Faction != null && m.Faction.IsClassified,
-                m.Faction != null && m.Faction.IsTRUClassified,
-                m.Faction != null && m.Faction.IsHRBClassified,
+                m.Faction!.Name,
+                m.Faction!.CaseNumber,
                 "Rang", m.Rank, m.IsLead))
             .Take(max).ToListAsync(ct));
-        rows.AddRange(await db.PersonGroupMembers.AsNoTracking().Where(m => m.PersonId == personId)
+        rows.AddRange(await db.PersonGroupMembers.AsNoTracking().Where(m => m.PersonId == personId && groups.Contains(m.PersonGroupId))
             .Select(m => new Related(
                 "Zugehörigkeiten", m.IsLead ? "Leitung" : "Mitglied", nameof(PersonGroup), m.PersonGroupId,
-                m.PersonGroup != null ? m.PersonGroup.Name : null,
-                m.PersonGroup != null ? m.PersonGroup.CaseNumber : null,
-                m.PersonGroup != null && m.PersonGroup.IsClassified,
-                m.PersonGroup != null && m.PersonGroup.IsTRUClassified,
-                m.PersonGroup != null && m.PersonGroup.IsHRBClassified,
+                m.PersonGroup!.Name,
+                m.PersonGroup!.CaseNumber,
                 "Rolle", m.Role, m.IsLead))
             .Take(max).ToListAsync(ct));
-        rows.AddRange(await db.PartyMembers.AsNoTracking().Where(m => m.PersonId == personId)
+        rows.AddRange(await db.PartyMembers.AsNoTracking().Where(m => m.PersonId == personId && parties.Contains(m.PartyId))
             .Select(m => new Related(
                 "Zugehörigkeiten", m.IsLead ? "Leitung" : "Mitglied", nameof(Party), m.PartyId,
-                m.Party != null ? m.Party.Name : null,
-                m.Party != null ? m.Party.CaseNumber : null,
-                m.Party != null && m.Party.IsClassified,
-                m.Party != null && m.Party.IsTRUClassified,
-                m.Party != null && m.Party.IsHRBClassified,
+                m.Party!.Name,
+                m.Party!.CaseNumber,
                 "Rolle", m.Role, m.IsLead))
             .Take(max).ToListAsync(ct));
-        rows.AddRange(await db.DrugRoutePeople.AsNoTracking().Where(m => m.PersonId == personId)
+        rows.AddRange(await db.DrugRoutePeople.AsNoTracking().Where(m => m.PersonId == personId && routes.Contains(m.DrugRouteId))
             .Select(m => new Related(
                 "Zugehörigkeiten", "Beteiligt", nameof(DrugRoute), m.DrugRouteId,
-                m.DrugRoute != null ? m.DrugRoute.Designation : null,
-                m.DrugRoute != null ? m.DrugRoute.CaseNumber : null,
-                m.DrugRoute != null && m.DrugRoute.IsClassified,
-                m.DrugRoute != null && m.DrugRoute.IsTRUClassified,
-                m.DrugRoute != null && m.DrugRoute.IsHRBClassified,
+                m.DrugRoute!.Designation,
+                m.DrugRoute!.CaseNumber,
                 "Rolle", m.Role))
             .Take(max).ToListAsync(ct));
         return rows;
     }
 
     /// <summary>Organisation → its members.</summary>
-    private static async Task<List<Related>> MembersAsync(AppDbContext db, string type, string id, int max, CancellationToken ct)
-        => type switch
+    private static async Task<List<Related>> MembersAsync(AppDbContext db, string type, string id, int max, ViewerScope scope, CancellationToken ct)
+    {
+        var people = db.People.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
+        return type switch
         {
             // ordering happens on the entity: a projected record's property has no SQL translation
-            nameof(Faction) => await db.FactionMembers.AsNoTracking().Where(m => m.FactionId == id)
+            nameof(Faction) => await db.FactionMembers.AsNoTracking().Where(m => m.FactionId == id && people.Contains(m.PersonId))
                 .OrderByDescending(m => m.IsLead)
                 .Select(m => new Related(
                     "Mitglieder", m.IsLead ? "Leitung" : "Mitglied", nameof(Person), m.PersonId,
-                    m.Person != null ? m.Person.Name : null,
-                    m.Person != null ? m.Person.CaseNumber : null,
-                    m.Person != null && m.Person.IsClassified,
-                    m.Person != null && m.Person.IsTRUClassified,
-                    m.Person != null && m.Person.IsHRBClassified,
+                    m.Person!.Name,
+                    m.Person!.CaseNumber,
                     "Rang", m.Rank, m.IsLead))
                 .Take(max).ToListAsync(ct),
-            nameof(PersonGroup) => await db.PersonGroupMembers.AsNoTracking().Where(m => m.PersonGroupId == id)
+            nameof(PersonGroup) => await db.PersonGroupMembers.AsNoTracking().Where(m => m.PersonGroupId == id && people.Contains(m.PersonId))
                 .OrderByDescending(m => m.IsLead)
                 .Select(m => new Related(
                     "Mitglieder", m.IsLead ? "Leitung" : "Mitglied", nameof(Person), m.PersonId,
-                    m.Person != null ? m.Person.Name : null,
-                    m.Person != null ? m.Person.CaseNumber : null,
-                    m.Person != null && m.Person.IsClassified,
-                    m.Person != null && m.Person.IsTRUClassified,
-                    m.Person != null && m.Person.IsHRBClassified,
+                    m.Person!.Name,
+                    m.Person!.CaseNumber,
                     "Rolle", m.Role, m.IsLead))
                 .Take(max).ToListAsync(ct),
-            nameof(Party) => await db.PartyMembers.AsNoTracking().Where(m => m.PartyId == id)
+            nameof(Party) => await db.PartyMembers.AsNoTracking().Where(m => m.PartyId == id && people.Contains(m.PersonId))
                 .OrderByDescending(m => m.IsLead)
                 .Select(m => new Related(
                     "Mitglieder", m.IsLead ? "Leitung" : "Mitglied", nameof(Person), m.PersonId,
-                    m.Person != null ? m.Person.Name : null,
-                    m.Person != null ? m.Person.CaseNumber : null,
-                    m.Person != null && m.Person.IsClassified,
-                    m.Person != null && m.Person.IsTRUClassified,
-                    m.Person != null && m.Person.IsHRBClassified,
+                    m.Person!.Name,
+                    m.Person!.CaseNumber,
                     "Rolle", m.Role, m.IsLead))
                 .Take(max).ToListAsync(ct),
-            nameof(DrugRoute) => await db.DrugRoutePeople.AsNoTracking().Where(m => m.DrugRouteId == id)
+            nameof(DrugRoute) => await db.DrugRoutePeople.AsNoTracking().Where(m => m.DrugRouteId == id && people.Contains(m.PersonId))
                 .Select(m => new Related(
                     "Beteiligte", "Beteiligt", nameof(Person), m.PersonId,
-                    m.Person != null ? m.Person.Name : null,
-                    m.Person != null ? m.Person.CaseNumber : null,
-                    m.Person != null && m.Person.IsClassified,
-                    m.Person != null && m.Person.IsTRUClassified,
-                    m.Person != null && m.Person.IsHRBClassified,
+                    m.Person!.Name,
+                    m.Person!.CaseNumber,
                     "Rolle", m.Role))
                 .Take(max).ToListAsync(ct),
             _ => [],
         };
+    }
 
     /// <summary>Typed person-to-person relations, in whichever column this person sits.</summary>
-    private static async Task<List<Related>> RelationsAsync(AppDbContext db, string personId, int max, CancellationToken ct)
+    private static async Task<List<Related>> RelationsAsync(AppDbContext db, string personId, int max, ViewerScope scope, CancellationToken ct)
     {
+        var people = db.People.OnlyVisible(db, scope.Clearance).Select(x => x.Id);
         var raw = await db.PersonRelations.AsNoTracking()
-            .Where(r => r.PersonAId == personId || r.PersonBId == personId)
+            .Where(r => (r.PersonAId == personId && people.Contains(r.PersonBId))
+                || (r.PersonBId == personId && people.Contains(r.PersonAId)))
             .Select(r => new
             {
-                r.PersonAId,
-                r.PersonBId,
                 r.Type,
                 r.Note,
-                AName = r.PersonA != null ? r.PersonA.Name : null,
-                ACase = r.PersonA != null ? r.PersonA.CaseNumber : null,
-                AClassified = r.PersonA != null && r.PersonA.IsClassified,
-                ATru = r.PersonA != null && r.PersonA.IsTRUClassified,
-                AHrb = r.PersonA != null && r.PersonA.IsHRBClassified,
-                BName = r.PersonB != null ? r.PersonB.Name : null,
-                BCase = r.PersonB != null ? r.PersonB.CaseNumber : null,
-                BClassified = r.PersonB != null && r.PersonB.IsClassified,
-                BTru = r.PersonB != null && r.PersonB.IsTRUClassified,
-                BHrb = r.PersonB != null && r.PersonB.IsHRBClassified,
+                OtherId = r.PersonAId == personId ? r.PersonBId : r.PersonAId,
+                Name = r.PersonAId == personId ? r.PersonB!.Name : r.PersonA!.Name,
+                CaseNumber = r.PersonAId == personId ? r.PersonB!.CaseNumber : r.PersonA!.CaseNumber,
             })
             .Take(max).ToListAsync(ct);
 
-        return raw.Select(r =>
-        {
-            var mine = r.PersonAId == personId;
-            return new Related(
-                "Beziehungen", RelationTypeDisplay.Name(r.Type), nameof(Person),
-                mine ? r.PersonBId : r.PersonAId,
-                mine ? r.BName : r.AName,
-                mine ? r.BCase : r.ACase,
-                mine ? r.BClassified : r.AClassified,
-                mine ? r.BTru : r.ATru,
-                mine ? r.BHrb : r.AHrb,
-                "Notiz", MentionParser.Strip(r.Note ?? string.Empty).Trim());
-        }).ToList();
+        return raw.Select(r => new Related(
+            "Beziehungen", RelationTypeDisplay.Name(r.Type), nameof(Person), r.OtherId, r.Name, r.CaseNumber,
+            "Notiz", MentionParser.Strip(r.Note ?? string.Empty).Trim())).ToList();
     }
 
     // ---- rendering ----
 
-    private static int Render(StringBuilder sb, List<Related> rows, ViewerScope scope, List<LlmContextRef> refs)
+    private static int Render(StringBuilder sb, List<Related> rows, List<LlmContextRef> refs)
     {
         var written = 0;
         foreach (var group in rows.GroupBy(r => r.Section))
@@ -242,12 +208,6 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
                 if (string.IsNullOrWhiteSpace(r.Name))
                 {
                     sb.AppendLine("(unbekannt)");
-                    continue;
-                }
-                // masked at the connected record's own level, never at the root record's
-                if (!scope.CanSee(DossierScope.LevelOf(r.Classified, r.Tru, r.Hrb)))
-                {
-                    sb.AppendLine("(Verschlusssache)");
                     continue;
                 }
                 sb.Append(r.Name);
@@ -270,66 +230,34 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
         StringBuilder sb, AppDbContext db, string type, string id, int max,
         ViewerScope scope, List<LlmContextRef> refs, CancellationToken ct)
     {
-        var links = await db.Links.AsNoTracking()
-            .Where(l => (l.SourceType == type && l.SourceId == id) || (l.TargetType == type && l.TargetId == id))
-            .OrderByDescending(l => l.CreatedAt)
-            .Take(max)
-            .Select(l => new { l.SourceType, l.SourceId, l.TargetType, l.TargetId, l.Label })
-            .ToListAsync(ct);
-        if (links.Count == 0)
-        {
-            return 0;
-        }
-
-        var others = links
-            .Select(l => l.SourceType == type && l.SourceId == id ? (l.TargetType, l.TargetId) : (l.SourceType, l.SourceId))
-            .Distinct()
+        // counted after the gate: the total would give a hidden one away
+        var links = (await db.Links.AsNoTracking()
+                .Where(l => (l.SourceType == type && l.SourceId == id) || (l.TargetType == type && l.TargetId == id))
+                .OrderByDescending(l => l.CreatedAt)
+                .Select(l => new { l.SourceType, l.SourceId, l.TargetType, l.TargetId, l.Label })
+                .ToListAsync(ct))
+            .Select(l => (Other: l.SourceType == type && l.SourceId == id
+                ? (Type: l.TargetType, Id: l.TargetId) : (Type: l.SourceType, Id: l.SourceId), l.Label))
             .ToList();
-
-        // taskforce membership is this viewer's, and the classified flag is post-filtered below:
-        // the resolver reports it but does not withhold anything on its own
-        var resolved = await RecordsReference.ResolveAsync(db, others, ct,
-            mayAllTaskforces: scope.MayAllTaskforces, meId: scope.MeId);
-        // groups and invites decide; a hidden one is left out like on the link list, label and all
-        var presentations = await PresentationVisibility.VisibleTitlesAsync(db,
-            others.Where(o => o.Item1 == nameof(Presentation)).Select(o => o.Item2).ToList(), scope, ct);
-        foreach (var (presentationId, title) in presentations)
-        {
-            resolved[(nameof(Presentation), presentationId)] = new(title, false, null);
-        }
-        links = links.Where(l =>
-        {
-            var (otherType, otherId) = l.SourceType == type && l.SourceId == id
-                ? (l.TargetType, l.TargetId)
-                : (l.SourceType, l.SourceId);
-            return otherType != nameof(Presentation) || presentations.ContainsKey(otherId);
-        }).ToList();
+        var names = await OpenCounterparts.ResolveAsync(db, links.Select(l => l.Other), scope, ct);
+        links = links.Where(l => names.ContainsKey(l.Other)).Take(max).ToList();
         if (links.Count == 0)
         {
             return 0;
         }
 
         sb.Append("— Verknüpfungen (").Append(links.Count).AppendLine(") —");
-        foreach (var link in links)
+        foreach (var (other, text) in links)
         {
-            var other = link.SourceType == type && link.SourceId == id
-                ? (Type: link.TargetType, Id: link.TargetId)
-                : (Type: link.SourceType, Id: link.SourceId);
-            var label = string.IsNullOrWhiteSpace(link.Label) ? "Verknüpfung" : MentionParser.Strip(link.Label).Trim();
-
+            var label = string.IsNullOrWhiteSpace(text) ? "Verknüpfung" : MentionParser.Strip(text).Trim();
             sb.Append("• ").Append(label).Append(": ").Append(NooseiRecordTypes.German(other.Type)).Append(" | ");
-            if (!resolved.TryGetValue(other, out var resolution))
+            if (names[other] is not { } display)
             {
                 sb.AppendLine("(nicht auflösbar)");
                 continue;
             }
-            if (resolution.Classified && !scope.MayClassifiedRead)
-            {
-                sb.AppendLine("(Verschlusssache)");
-                continue;
-            }
-            sb.Append(resolution.Display).Append(" | id=").AppendLine(other.Id);
-            refs.Add(new LlmContextRef(other.Type, other.Id, resolution.Display));
+            sb.Append(display).Append(" | id=").AppendLine(other.Id);
+            refs.Add(new LlmContextRef(other.Type, other.Id, display));
         }
         return links.Count;
     }

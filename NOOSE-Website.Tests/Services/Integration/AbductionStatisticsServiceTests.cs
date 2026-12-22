@@ -41,7 +41,7 @@ public sealed class AbductionStatisticsServiceTests
         }
         var svc = Build(ctx);
 
-        var stats = await svc.GetAsync(new StatisticsScope(true, StatisticsRange.Months12));
+        var stats = await svc.GetAsync(new StatisticsScope(TestScopes.Leader, StatisticsRange.Months12));
 
         Assert.Equal(2, stats.Total);
         Assert.Equal(1, stats.WithLeak);
@@ -57,7 +57,7 @@ public sealed class AbductionStatisticsServiceTests
         using var ctx = new SqliteTestContext();
         var svc = Build(ctx);
 
-        var stats = await svc.GetAsync(new StatisticsScope(true, StatisticsRange.Days30));
+        var stats = await svc.GetAsync(new StatisticsScope(TestScopes.Leader, StatisticsRange.Days30));
 
         Assert.Equal(0, stats.Total);
         Assert.Equal(0, stats.WithLeak);

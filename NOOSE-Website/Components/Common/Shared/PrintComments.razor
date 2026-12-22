@@ -49,6 +49,6 @@
         // one query for the whole list, never MentionDisplay per row
         _segments = await MentionService.ResolveManyAsync(
             Entries.Select(k => (string?)k.Text).ToList(),
-            user.MayClassifiedRead(), user.GetAgentId(), partnerAgency: user.GetPartnerAgency());
+            ViewerScope.From(user));
     }
 }

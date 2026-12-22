@@ -22,7 +22,7 @@ public sealed class StatisticsServiceTests
         SqliteTestContext ctx, DashboardMetrics? metrics = null)
     {
         var dashboard = Substitute.For<IDashboardService>();
-        dashboard.GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(), cancellationToken: Arg.Any<CancellationToken>())
+        dashboard.GetMetricsAsync(Arg.Any<ViewerScope>(), cancellationToken: Arg.Any<CancellationToken>())
             .Returns(metrics ?? new DashboardMetrics(0, 0, 0, 0, 0, 0, 0));
         return (new StatisticsService(ctx.Factory, dashboard), dashboard);
     }
@@ -40,10 +40,10 @@ public sealed class StatisticsServiceTests
         var metrics = new DashboardMetrics(5, 4, 3, 2, 1, 6, 7);
         var (svc, dashboard) = Build(ctx, metrics);
 
-        var report = await svc.GetReportAsync(isLeadership: true, meId: "me-1");
+        var report = await svc.GetReportAsync(TestScopes.Board("me-1"));
 
         Assert.Equal(metrics, report.Metrics);
-        await dashboard.Received(1).GetMetricsAsync(true, "me-1", cancellationToken: Arg.Any<CancellationToken>());
+        await dashboard.Received(1).GetMetricsAsync(TestScopes.Board("me-1"), cancellationToken: Arg.Any<CancellationToken>());
     }
 
     // ---------- People by classification ----------
@@ -65,7 +65,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var report = await svc.GetReportAsync(isLeadership: true, meId: null);
+        var report = await svc.GetReportAsync(TestScopes.Leader);
         var segs = report.PeopleByClassification;
 
         // Deterministic order = ClassificationDisplay.All.
@@ -88,12 +88,12 @@ public sealed class StatisticsServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person(name: "Open", configure: p => { p.CaseNumber = "P-1"; p.Classification = Classification.SuspicionCase; }));
-            db.People.Add(Seed.Person(name: "VS", configure: p => { p.CaseNumber = "P-2"; p.Classification = Classification.SuspicionCase; p.IsClassified = true; }));
+            db.People.Add(Seed.Person(name: "VS", configure: p => { p.CaseNumber = "P-2"; p.Classification = Classification.SuspicionCase; p.SecrecyLevel = DocumentClassification.Leadership; }));
             db.SaveChanges();
         }
 
-        var forReader = await svc.GetReportAsync(isLeadership: false, meId: null);
-        var forLeader = await svc.GetReportAsync(isLeadership: true, meId: null);
+        var forReader = await svc.GetReportAsync(TestScopes.Junior);
+        var forLeader = await svc.GetReportAsync(TestScopes.Leader);
 
         // Reader never sees the classified record.
         Assert.Equal(1, Seg(forReader.PeopleByClassification, "Verdachtsfall"));
@@ -114,7 +114,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var report = await svc.GetReportAsync(isLeadership: true, meId: null);
+        var report = await svc.GetReportAsync(TestScopes.Leader);
 
         // Global soft-delete query filter drops the deleted row.
         Assert.Equal(1, Seg(report.PeopleByClassification, "Unbekannt"));
@@ -139,7 +139,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var segs = (await svc.GetReportAsync(isLeadership: true, meId: null)).PeopleByHazard;
+        var segs = (await svc.GetReportAsync(TestScopes.Leader)).PeopleByHazard;
 
         Assert.Equal(HazardLevelLogic.All.Count, segs.Count);
         Assert.Equal(
@@ -166,7 +166,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var segs = (await svc.GetReportAsync(isLeadership: true, meId: null)).FactionsByHazard;
+        var segs = (await svc.GetReportAsync(TestScopes.Leader)).FactionsByHazard;
 
         Assert.Equal(1, Seg(segs, "Keine"));
         Assert.Equal(1, Seg(segs, "Niedrig"));
@@ -193,7 +193,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var segs = (await svc.GetReportAsync(isLeadership: true, meId: null)).PeopleByLifeStatus;
+        var segs = (await svc.GetReportAsync(TestScopes.Leader)).PeopleByLifeStatus;
 
         Assert.Equal(LifeStatusDisplay.All.Count, segs.Count);
         // Expired death window collapses to Alive -> 2 alive.
@@ -220,7 +220,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var segs = (await svc.GetReportAsync(isLeadership: true, meId: null)).MeasureOutcomes;
+        var segs = (await svc.GetReportAsync(TestScopes.Leader)).MeasureOutcomes;
 
         Assert.Equal(MeasureOutcomeDisplay.All.Count, segs.Count);
         Assert.Equal(2, Seg(segs, "Läuft noch"));
@@ -238,14 +238,14 @@ public sealed class StatisticsServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person(id: "open", name: "Open", configure: p => p.CaseNumber = "P-1"));
-            db.People.Add(Seed.Person(id: "vs", name: "VS", configure: p => { p.CaseNumber = "P-2"; p.IsClassified = true; }));
+            db.People.Add(Seed.Person(id: "vs", name: "VS", configure: p => { p.CaseNumber = "P-2"; p.SecrecyLevel = DocumentClassification.Leadership; }));
             db.PersonDocs.Add(NewDoc("open", MeasureOutcome.Shot));
             db.PersonDocs.Add(NewDoc("vs", MeasureOutcome.Shot));
             db.SaveChanges();
         }
 
-        var forReader = await svc.GetReportAsync(isLeadership: false, meId: null);
-        var forLeader = await svc.GetReportAsync(isLeadership: true, meId: null);
+        var forReader = await svc.GetReportAsync(TestScopes.Junior);
+        var forLeader = await svc.GetReportAsync(TestScopes.Leader);
 
         // Reader only counts the doc on the non-classified person.
         Assert.Equal(1, Seg(forReader.MeasureOutcomes, "Erschossen"));
@@ -269,7 +269,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var segs = (await svc.GetReportAsync(isLeadership: true, meId: null)).CasesByStatus;
+        var segs = (await svc.GetReportAsync(TestScopes.Leader)).CasesByStatus;
 
         Assert.Equal(CaseStatusDisplay.All.Count, segs.Count);
         Assert.Equal(2, Seg(segs, "Offen"));
@@ -298,7 +298,7 @@ public sealed class StatisticsServiceTests
         }
 
         // topN caps the list; ordering is score desc.
-        var capped = (await svc.GetReportAsync(isLeadership: true, meId: null, topN: 2)).TopPeople;
+        var capped = (await svc.GetReportAsync(TestScopes.Leader, topN: 2)).TopPeople;
         Assert.Equal(2, capped.Count);
         Assert.Equal("Alpha", capped[0].Name);
         Assert.Equal(90, capped[0].Score);
@@ -308,7 +308,7 @@ public sealed class StatisticsServiceTests
         Assert.Equal(HazardLevel.High, capped[1].Level);
 
         // Larger cap: exactly the three scored (>0) records, still ordered, null/zero excluded.
-        var full = (await svc.GetReportAsync(isLeadership: true, meId: null, topN: 10)).TopPeople;
+        var full = (await svc.GetReportAsync(TestScopes.Leader, topN: 10)).TopPeople;
         Assert.Equal(new[] { "Alpha", "Beta", "Echo" }, full.Select(e => e.Name).ToArray());
     }
 
@@ -326,7 +326,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var top = (await svc.GetReportAsync(isLeadership: true, meId: null)).TopFactions;
+        var top = (await svc.GetReportAsync(TestScopes.Leader)).TopFactions;
 
         Assert.Equal(new[] { "FactionA", "FactionB" }, top.Select(e => e.Name).ToArray());
         Assert.Equal(80, top[0].Score);
@@ -351,7 +351,7 @@ public sealed class StatisticsServiceTests
             db.SaveChanges();
         }
 
-        var series = (await svc.GetReportAsync(isLeadership: true, meId: null)).TimeSeries;
+        var series = (await svc.GetReportAsync(TestScopes.Leader)).TimeSeries;
 
         Assert.Equal(12, series.Count);
         var current = series[^1];

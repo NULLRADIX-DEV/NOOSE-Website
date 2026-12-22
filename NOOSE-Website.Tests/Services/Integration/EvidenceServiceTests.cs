@@ -197,7 +197,7 @@ public sealed class EvidenceServiceTests
         var e = await svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit,
             i => i.Lines.Add(new EvidenceLineInput { ItemName = "Food", Quantity = 1 })), Leader());
 
-        var display = await svc.GetEntryDisplayAsync(e.Id);
+        var display = await svc.GetEntryDisplayAsync(e.Id, TestScopes.Leader);
         Assert.Equal("FIB", display!.OwnerDisplay);
     }
 
@@ -220,7 +220,7 @@ public sealed class EvidenceServiceTests
             i.Lines.Add(new EvidenceLineInput { ItemName = "Food", Quantity = 1 });
         }), Leader());
 
-        var display = await svc.GetEntryDisplayAsync(e.Id);
+        var display = await svc.GetEntryDisplayAsync(e.Id, TestScopes.Leader);
         Assert.Equal("Falcon", display!.OwnerDisplay);
     }
 
@@ -243,7 +243,7 @@ public sealed class EvidenceServiceTests
             i.Lines.Add(new EvidenceLineInput { ItemName = "Waffe", Quantity = 1 });
         }), Leader());
 
-        var display = await svc.GetEntryDisplayAsync(e.Id);
+        var display = await svc.GetEntryDisplayAsync(e.Id, TestScopes.Leader);
         Assert.Contains("John Doe", display!.OwnerDisplay);
     }
 
@@ -294,11 +294,11 @@ public sealed class EvidenceServiceTests
         var trash = await svc.GetEntryTrashAsync();
         Assert.Single(trash);
         Assert.Equal("del", trash[0].Id);
-        Assert.Single(await svc.GetEntriesAsync());
+        Assert.Single(await svc.GetEntriesAsync(TestScopes.Leader));
 
         await svc.RestoreEntryAsync("del", Leader());
         Assert.Empty(await svc.GetEntryTrashAsync());
-        Assert.Equal(2, (await svc.GetEntriesAsync()).Count);
+        Assert.Equal(2, (await svc.GetEntriesAsync(TestScopes.Leader)).Count);
     }
 
     [Fact]
@@ -377,6 +377,11 @@ public sealed class EvidenceServiceTests
     public async Task GetEntriesForOwner_ReturnsOnlyThatOwner()
     {
         using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(Seed.Person("p1"), Seed.Person("p2"));
+            db.SaveChanges();
+        }
         var svc = Build(ctx);
         await svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit, i =>
         {
@@ -389,7 +394,7 @@ public sealed class EvidenceServiceTests
             i.Lines.Add(new EvidenceLineInput { ItemName = "Geld", Quantity = 1 });
         }), Leader());
 
-        var rows = await svc.GetEntriesForOwnerAsync(nameof(Person), "p1");
+        var rows = await svc.GetEntriesForOwnerAsync(nameof(Person), "p1", TestScopes.Leader);
         Assert.Single(rows);
         Assert.Equal("p1", rows[0].Entry.OwnerId);
     }
@@ -512,7 +517,7 @@ public sealed class EvidenceServiceTests
             i.Lines.Add(new EvidenceLineInput { ItemName = "Geld", Quantity = 1 });
         }), Leader());
 
-        var rows = await svc.GetEntriesForFactionMembersAsync("fac");
+        var rows = await svc.GetEntriesForFactionMembersAsync("fac", TestScopes.Leader);
         Assert.Single(rows);
         Assert.Equal("p1", rows[0].Entry.OwnerId);
     }
@@ -1161,7 +1166,7 @@ public sealed class EvidenceServiceTests
         await DepositAsync(svc, "Kokainpaket", 5);
         await DepositAsync(svc, "Pistole", 1);
 
-        var rows = await svc.GetEntriesAsync(category: "Drogen");
+        var rows = await svc.GetEntriesAsync(TestScopes.Leader, category: "Drogen");
 
         Assert.Equal("Kokainpaket", Assert.Single(Assert.Single(rows).Lines).ItemName);
     }
@@ -1175,7 +1180,7 @@ public sealed class EvidenceServiceTests
         await DepositAsync(svc, "Kokainpaket", 5);
         await DepositAsync(svc, "Aktentasche", 1);
 
-        var rows = await svc.GetEntriesAsync(category: EvidenceCategories.None);
+        var rows = await svc.GetEntriesAsync(TestScopes.Leader, category: EvidenceCategories.None);
 
         Assert.Equal("Aktentasche", Assert.Single(Assert.Single(rows).Lines).ItemName);
     }
@@ -1205,7 +1210,7 @@ public sealed class EvidenceServiceTests
         await svc.CreateItemAsync(new EvidenceItemInput { Name = "Kokainpaket", Category = "Drogen" }, null, null, Leader());
         await DepositAsync(svc, "Kokainpaket", 5);
 
-        Assert.Empty(await svc.GetEntriesAsync(category: "Waffen"));
+        Assert.Empty(await svc.GetEntriesAsync(TestScopes.Leader, category: "Waffen"));
     }
 
     [Fact]
@@ -1237,7 +1242,7 @@ public sealed class EvidenceServiceTests
         await svc.CreateEntryAsync(Entry(EvidenceEntryType.Withdrawal,
             i => i.Lines.Add(new EvidenceLineInput { ItemName = "Kokainpaket", Quantity = 2 })), Leader());
 
-        var rows = await svc.GetEntriesAsync(EvidenceEntryType.Withdrawal, null, "Drogen");
+        var rows = await svc.GetEntriesAsync(TestScopes.Leader, EvidenceEntryType.Withdrawal, null, "Drogen");
 
         Assert.Equal(EvidenceEntryType.Withdrawal, Assert.Single(rows).Entry.Type);
     }

@@ -76,7 +76,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         => MentionNotify.DeltaAsync(notifications, null, text, $"einer {what} zu einem Antrag",
             targetType, targetId, actor, cancellationToken);
 
-    public async Task<List<Request>> GetOpenAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<Request>> GetOpenAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var open = await db.Requests
@@ -87,7 +87,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         var visible = new List<Request>();
         foreach (var a in open)
         {
-            if (await Visibility.IsRecordVisibleAsync(db, a.TargetType, a.TargetId, isLeadership, cancellationToken))
+            if (await Visibility.IsRecordVisibleAsync(db, a.TargetType, a.TargetId, scope, cancellationToken))
             {
                 visible.Add(a);
             }
@@ -95,10 +95,10 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         return visible;
     }
 
-    public async Task<int> GetOpenCountAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<int> GetOpenCountAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
-        var upgradeCount = (await GetOpenAsync(isLeadership, cancellationToken)).Count;
-        if (!isLeadership) return upgradeCount;
+        var upgradeCount = (await GetOpenAsync(scope, cancellationToken)).Count;
+        if (!scope.IsLeadership) return upgradeCount;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var partnerCount = await db.Requests
             .CountAsync(r => (r.Type == RequestType.PartnerFreigabe || r.Type == RequestType.PartnerAnfrage)

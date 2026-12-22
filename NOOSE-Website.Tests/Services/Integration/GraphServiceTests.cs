@@ -223,7 +223,7 @@ public sealed class GraphServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p2", "Moritz"));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2" });
             db.SaveChanges();
@@ -244,7 +244,7 @@ public sealed class GraphServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p2", "Moritz"));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2" });
             db.SaveChanges();
@@ -345,7 +345,7 @@ public sealed class GraphServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p2", "Moritz"));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2" });
             db.SaveChanges();
@@ -622,7 +622,7 @@ public sealed class GraphServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p2", "Moritz"));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Person", TargetId = "p2" });
             db.SaveChanges();

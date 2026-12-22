@@ -79,6 +79,11 @@ public static class RecordVisibility
         where T : class, IClassifiableRecord
         => query.Where(x => x.SecrecyLevel == DocumentClassification.None || x.SecrecyLevel == DocumentClassification.Fap);
 
+    /// <summary>Records on a level beyond FAP; who may see them is a separate question.</summary>
+    public static IQueryable<T> OnlyRestricted<T>(this IQueryable<T> query)
+        where T : class, IClassifiableRecord
+        => query.Where(x => x.SecrecyLevel != DocumentClassification.None && x.SecrecyLevel != DocumentClassification.Fap);
+
     /// <summary>Point-check by type name. Missing, invisible and unknown type are the same answer.</summary>
     /// <remarks>A document is checked with its taskforce and exclusion layers as for a viewer without leadership.</remarks>
     public static Task<bool> IsVisibleAsync(AppDbContext db, string entityType, string entityId, ClearanceScope scope,

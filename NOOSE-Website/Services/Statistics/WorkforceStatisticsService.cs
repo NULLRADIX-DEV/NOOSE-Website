@@ -94,7 +94,9 @@ public class WorkforceStatisticsService(
             }
             var ids = roster.Select(a => a.Id).ToList();
 
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var rows = await db.AuditLogs
+                .OnlyReadable(db, hidden)
                 .Where(l => l.Timestamp >= start && l.AgentId != null && ids.Contains(l.AgentId))
                 .GroupBy(l => new { l.AgentId, l.Timestamp.Year, l.Timestamp.Month, l.Timestamp.Day })
                 .Select(g => new { g.Key.AgentId, g.Key.Year, g.Key.Month, g.Key.Day, Count = g.Count() })

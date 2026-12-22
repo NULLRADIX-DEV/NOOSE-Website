@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Abductions;
@@ -109,6 +111,49 @@ public static class LogVisibility
     public static bool IsParent(string type)
         => RecordVisibility.CarriesLevel(type) || type is nameof(PersonDoc) or nameof(Observation) or nameof(Warrant)
             or nameof(Informant) or nameof(EvidenceEntry) or nameof(AgentAbduction);
+
+    /// <summary>Rows of any table whose reference is no hidden record and no entry on a hidden person.</summary>
+    /// <remarks>For counts over links, tags and the like. A reference to anything else stays, a missing one too.
+    /// Live rows only, and no other soft-deleted table may join the same statement.</remarks>
+    public static IQueryable<T> WithoutHidden<T>(this IQueryable<T> rows, AppDbContext db, HiddenRecords hidden,
+        Expression<Func<T, string>> type, Expression<Func<T, string>> id)
+    {
+        IQueryable<T> Keep(IQueryable<T> source, Expression<Func<string, string, bool>> rule)
+        {
+            var row = type.Parameters[0];
+            var body = ReplacingExpressionVisitor.Replace(rule.Parameters[0], type.Body, rule.Body);
+            body = ReplacingExpressionVisitor.Replace(rule.Parameters[1],
+                ReplacingExpressionVisitor.Replace(id.Parameters[0], row, id.Body), body);
+            return source.Where(Expression.Lambda<Func<T, bool>>(body, row));
+        }
+
+        foreach (var recordType in hidden.Types)
+        {
+            var gone = hidden.Ids(recordType);
+            rows = Keep(rows, (t, i) => t != recordType || !gone.Contains(i));
+        }
+        var people = hidden.Ids(nameof(Person));
+        if (people.Count > 0)
+        {
+            // the trashed entries below switch the filter off for the whole statement
+            if (typeof(ISoftDelete).IsAssignableFrom(typeof(T)))
+            {
+                var row = type.Parameters[0];
+                rows = rows.Where(Expression.Lambda<Func<T, bool>>(
+                    Expression.Not(Expression.Property(row, nameof(ISoftDelete.IsDeleted))), row));
+            }
+            var docs = db.PersonDocs.IgnoreQueryFilters().Where(x => people.Contains(x.PersonId)).Select(x => x.Id);
+            var observations = db.Observations.IgnoreQueryFilters().Where(x => people.Contains(x.PersonId)).Select(x => x.Id);
+            rows = Keep(rows, (t, i) => t != nameof(PersonDoc) || !docs.Contains(i));
+            rows = Keep(rows, (t, i) => t != nameof(Observation) || !observations.Contains(i));
+        }
+        return rows;
+    }
+
+    /// <summary>Links with no hidden record at either end.</summary>
+    public static IQueryable<Link> WithoutHidden(this IQueryable<Link> links, AppDbContext db, HiddenRecords hidden)
+        => links.WithoutHidden(db, hidden, l => l.SourceType, l => l.SourceId)
+            .WithoutHidden(db, hidden, l => l.TargetType, l => l.TargetId);
 
     private static Dictionary<string, IQueryable<string>> Records(AppDbContext db, ViewerScope scope)
     {

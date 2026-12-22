@@ -12,7 +12,7 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
 {
     private const int TimeSeriesMonths = 12;
 
-    public async Task<StatisticsReport> GetReportAsync(bool isLeadership, string? meId, int topN = 10,
+    public async Task<StatisticsReport> GetReportAsync(ViewerScope scope, int topN = 10,
         CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -21,11 +21,11 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
         var now = DateTime.UtcNow;
 
         // reuse dashboard metrics
-        var metrics = await dashboard.GetMetricsAsync(isLeadership, meId, cancellationToken: cancellationToken);
+        var metrics = await dashboard.GetMetricsAsync(scope, cancellationToken: cancellationToken);
 
         // 1) by classification
         var personClassification = (await db.People.OnlyActive()
-                .Where(p => isLeadership || !p.IsClassified)
+                .OnlyVisible(db, scope.Clearance)
                 .GroupBy(p => p.Classification)
                 .Select(g => new { Value = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken))
@@ -36,11 +36,11 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
 
         // 2) by hazard
         var peopleByHazard = await HazardDistributionAsync(
-            db.People.OnlyActive().Where(p => isLeadership || !p.IsClassified).Select(p => p.ThreatScore), cancellationToken);
+            db.People.OnlyActive().OnlyVisible(db, scope.Clearance).Select(p => p.ThreatScore), cancellationToken);
 
         // 3) by life status
         var lifeRaw = await db.People.OnlyActive()
-            .Where(p => isLeadership || !p.IsClassified)
+            .OnlyVisible(db, scope.Clearance)
             .Select(p => new { p.LifeStatus, p.DeadUntil })
             .ToListAsync(cancellationToken);
         var lifeCount = lifeRaw
@@ -52,11 +52,12 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
 
         // 4) factions hazard
         var factionsByHazard = await HazardDistributionAsync(
-            db.Factions.OnlyActive().Where(f => isLeadership || !f.IsClassified).Select(f => f.ThreatScore), cancellationToken);
+            db.Factions.OnlyActive().OnlyVisible(db, scope.Clearance).Select(f => f.ThreatScore), cancellationToken);
 
         // 5) measure outcomes
+        var visiblePeople = db.People.OnlyVisible(db, scope.Clearance).Select(p => p.Id);
         var outcomeCount = (await db.PersonDocs
-                .Where(d => isLeadership || !d.Person!.IsClassified)
+                .Where(d => visiblePeople.Contains(d.PersonId))
                 .GroupBy(d => d.Outcome)
                 .Select(g => new { Value = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken))
@@ -67,7 +68,7 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
 
         // 6) cases by status
         var statusCount = (await db.Cases.OnlyActive()
-                .Where(v => isLeadership || !v.IsClassified)
+                .OnlyVisible(db, scope.Clearance)
                 .GroupBy(v => v.Status)
                 .Select(g => new { Value = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken))
@@ -78,7 +79,8 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
 
         // 7) top threats
         var topPeopleRaw = await db.People.OnlyActive()
-            .Where(p => (isLeadership || !p.IsClassified) && p.ThreatScore != null && p.ThreatScore > 0)
+            .OnlyVisible(db, scope.Clearance)
+            .Where(p => p.ThreatScore != null && p.ThreatScore > 0)
             .OrderByDescending(p => p.ThreatScore)
             .ThenBy(p => p.Name)
             .Select(p => new { p.Id, p.Name, p.CaseNumber, p.ThreatScore })
@@ -90,7 +92,8 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
             .ToList();
 
         var topFactionsRaw = await db.Factions.OnlyActive()
-            .Where(f => (isLeadership || !f.IsClassified) && f.ThreatScore != null && f.ThreatScore > 0)
+            .OnlyVisible(db, scope.Clearance)
+            .Where(f => f.ThreatScore != null && f.ThreatScore > 0)
             .OrderByDescending(f => f.ThreatScore)
             .ThenBy(f => f.Name)
             .Select(f => new { f.Id, f.Name, f.CaseNumber, f.ThreatScore })
@@ -106,12 +109,13 @@ public class StatisticsService(IDbContextFactory<AppDbContext> dbFactory, IDashb
         var cutoffDate = firstOfMonth.AddMonths(-(TimeSeriesMonths - 1));
 
         var measureTimestamps = await db.PersonDocs
-            .Where(d => (isLeadership || !d.Person!.IsClassified) && d.Timestamp >= cutoffDate)
+            .Where(d => visiblePeople.Contains(d.PersonId) && d.Timestamp >= cutoffDate)
             .Select(d => d.Timestamp)
             .ToListAsync(cancellationToken);
         // a past bucket must not shrink when an old record is archived today
         var newEntryTimestamps = await db.People
-            .Where(p => (isLeadership || !p.IsClassified) && p.CreatedAt >= cutoffDate)
+            .OnlyVisible(db, scope.Clearance)
+            .Where(p => p.CreatedAt >= cutoffDate)
             .Select(p => p.CreatedAt)
             .ToListAsync(cancellationToken);
 

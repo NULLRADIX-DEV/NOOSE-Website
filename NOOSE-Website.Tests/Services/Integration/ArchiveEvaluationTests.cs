@@ -22,7 +22,7 @@ public sealed class ArchiveEvaluationTests
     private static DashboardService BuildDashboard(SqliteTestContext ctx)
     {
         var requests = Substitute.For<IRequestService>();
-        requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(0);
+        requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(0);
 
         var settings = new RecencySettings(10, 30, false);
         var recency = Substitute.For<IRecencyService>();
@@ -67,7 +67,7 @@ public sealed class ArchiveEvaluationTests
     public async Task The_dashboard_counts_only_the_active_stock()
     {
         using var ctx = Stock();
-        var metrics = await BuildDashboard(ctx).GetMetricsAsync(isLeadership: true, meId: "lead");
+        var metrics = await BuildDashboard(ctx).GetMetricsAsync(TestScopes.Board("lead"));
         Assert.Equal(1, metrics.People);
         Assert.Equal(1, metrics.FactionsAndGroups);
     }
@@ -76,7 +76,7 @@ public sealed class ArchiveEvaluationTests
     public async Task An_archived_record_is_never_due_for_update()
     {
         using var ctx = Stock();
-        var stale = await BuildDashboard(ctx).GetUpdateNeedAsync(isLeadership: true, meId: "lead");
+        var stale = await BuildDashboard(ctx).GetUpdateNeedAsync(TestScopes.Board("lead"));
         Assert.Contains(stale, s => s.Name == "Aktiv");
         Assert.DoesNotContain(stale, s => s.Name == "Archiv");
     }

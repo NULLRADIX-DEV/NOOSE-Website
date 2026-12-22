@@ -174,7 +174,6 @@
     private TimeSpan? _pickTime;
     private string? _myId;
     private bool _isLeadership;
-    private bool _mayClassifiedRead;
     private bool _mayRealName;
     private bool _composerOpen;
     private string? _editingId;
@@ -197,7 +196,6 @@
     {
         _myId = User.GetAgentId();
         _isLeadership = User.IsLeadership();
-        _mayClassifiedRead = User.MayClassifiedRead();
         _mayRealName = User.MayRealNameSee();
         Broadcaster.Modified += OnModified;
         await LoadAsync();
@@ -236,8 +234,7 @@
             return;
         }
         var resolved = await MentionService.ResolveManyAsync(
-            _messages.Select(m => (string?)m.Text).ToList(), _mayClassifiedRead, _myId,
-            partnerAgency: User.GetPartnerAgency());
+            _messages.Select(m => (string?)m.Text).ToList(), ViewerScope.From(User));
         for (var i = 0; i < _messages.Count; i++)
         {
             _segments[_messages[i].Id] = resolved[i];

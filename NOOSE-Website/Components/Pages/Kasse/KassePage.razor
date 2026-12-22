@@ -68,7 +68,7 @@ else
     private ClaimsPrincipal _user = default!;
     private IReadOnlyList<KassenKontoSummary> _summaries = [];
     private IReadOnlyList<KassenBuchungVorlage> _templates = [];
-    private readonly StatisticsScope _statsScope = new(false, StatisticsRange.Months12);
+    private readonly StatisticsScope _statsScope = new(default, StatisticsRange.Months12);
 
     protected override async Task OnInitializedAsync()
     {

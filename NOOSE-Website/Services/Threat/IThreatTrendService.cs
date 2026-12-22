@@ -14,11 +14,11 @@ public interface IThreatTrendService
     Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> GetSparklinesAsync(
         string entityType, IReadOnlyCollection<string> ids, int points = 8, CancellationToken cancellationToken = default);
 
-    /// <summary>Top-N factions ranked per month for a bar-chart race; VS-filtered for the viewer.</summary>
+    /// <summary>Top-N factions ranked per month for a bar-chart race; only records the viewer may read.</summary>
     Task<IReadOnlyList<ThreatRaceFrame>> GetFactionRaceAsync(
         ClaimsPrincipal actor, int months = 12, int topN = 12, CancellationToken cancellationToken = default);
 
-    /// <summary>Records whose score rose the most within the window; VS-filtered for the viewer.</summary>
+    /// <summary>Records whose score rose the most within the window; only records the viewer may read.</summary>
     Task<IReadOnlyList<ThreatMover>> GetTopMoversAsync(
         ClaimsPrincipal actor, int windowDays = 30, int topN = 10, CancellationToken cancellationToken = default);
 }

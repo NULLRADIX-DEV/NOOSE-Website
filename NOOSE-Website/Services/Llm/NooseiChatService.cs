@@ -228,7 +228,7 @@ public sealed class NooseiChatService(
         var scopeChanged = false;
         if (conversationId is not null)
         {
-            (history, scopeChanged) = await ReplayAsync(db, conversation, stamp, cancellationToken);
+            (history, scopeChanged) = await ReplayAsync(db, conversation, stamp, context.Scope, cancellationToken);
         }
 
         var messages = new List<LlmMessage>(history.Count + 4)
@@ -430,7 +430,7 @@ public sealed class NooseiChatService(
             return null;
         }
         var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], cancellationToken,
-            scope.MayAllTaskforces, scope.MeId);
+            scope.MayAllTaskforces, scope.MeId, scope);
         return resolved.TryGetValue((type, id), out var hit) && !string.IsNullOrWhiteSpace(hit.Display)
             ? hit.Display
             : null;
@@ -475,7 +475,7 @@ public sealed class NooseiChatService(
     /// their text was authorised under rights that may since have been taken away.</summary>
     /// <returns>The wire history, and whether that rights change cost it its tool results.</returns>
     private async Task<(List<LlmMessage> Messages, bool ScopeChanged)> ReplayAsync(
-        AppDbContext db, NooseiConversation conversation, string stamp, CancellationToken cancellationToken)
+        AppDbContext db, NooseiConversation conversation, string stamp, ViewerScope scope, CancellationToken cancellationToken)
     {
         var sameScope = string.Equals(conversation.ScopeStamp, stamp, StringComparison.Ordinal);
         var rows = await db.NooseiMessages.AsNoTracking()
@@ -486,11 +486,42 @@ public sealed class NooseiChatService(
                 m.Role, m.Content, m.ToolName, m.ToolCallId, m.ToolCallsJson, m.IsError))
             .ToListAsync(cancellationToken);
         rows.Reverse();
+        // the law chat never read a record
+        var replayed = conversation.Mode == NooseiChatMode.Legal ? rows
+            : WithoutHiddenTurns(rows, await HiddenNames.LoadAsync(db, scope, cancellationToken));
 
-        var window = NooseiHistoryWindow.Build(rows, sameScope, _o.HistoryTokenBudget, _o.HistoryTurns);
+        var window = NooseiHistoryWindow.Build(replayed, sameScope, _o.HistoryTokenBudget, _o.HistoryTurns);
         // only worth reporting when the change actually took evidence away
         var lost = !sameScope && rows.Any(r => r.Role is "tool" or NooseiHistoryWindow.ToolCallRole);
         return (window, lost);
+    }
+
+    /// <summary>Leaves out every turn whose answer or evidence names a record the owner may no longer open.</summary>
+    /// <remarks>The stamp only notices a change of the owner's rights. A record that was restricted since, or a SAP list
+    /// the owner has left, changes no right of theirs, and the answer itself would survive a changed stamp. Nothing
+    /// tells the owner: a notice would confirm any name they care to type.</remarks>
+    internal static List<NooseiHistoryRow> WithoutHiddenTurns(List<NooseiHistoryRow> rows, HiddenNames hidden)
+    {
+        var kept = new List<NooseiHistoryRow>(rows.Count);
+        var turn = new List<NooseiHistoryRow>();
+        void Close()
+        {
+            if (!turn.Any(r => r.Role != "user" && (hidden.In(r.Content) || hidden.In(r.ToolCallsJson))))
+            {
+                kept.AddRange(turn);
+            }
+            turn.Clear();
+        }
+        foreach (var row in rows)
+        {
+            if (row.Role == "user")
+            {
+                Close();
+            }
+            turn.Add(row);
+        }
+        Close();
+        return kept;
     }
 
     /// <summary>What one answered turn writes into the conversation.</summary>
@@ -692,7 +723,12 @@ public sealed class NooseiChatService(
 
     /// <summary>Fingerprint of everything that decides what a tool may return for this agent.</summary>
     private static string ScopeStamp(ViewerScope scope)
-        => $"{scope.MayClassifiedRead}|{scope.MayAllTaskforces}|{scope.IsTru}|{scope.IsHrb}|{scope.PartnerAgency}";
+        => string.Join('|', Bit(scope.MayClassifiedRead), Bit(scope.MayAllTaskforces), Bit(scope.IsTru), Bit(scope.IsHrb),
+            Bit(scope.Clearance.SeesAll), Bit(scope.Clearance.IsInternal), Bit(scope.Clearance.HasRap), Bit(scope.Clearance.HasAap),
+            scope.Clearance.Department is { } department ? ((int)department).ToString() : "-",
+            scope.PartnerAgency is { } agency ? ((int)agency).ToString() : "-");
+
+    private static char Bit(bool value) => value ? '1' : '0';
 
     private static string Shorten(string text, int max)
     {

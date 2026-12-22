@@ -57,6 +57,8 @@
                         </td>
                         <td class="noose-mobil-aus"><MudText Typo="Typo.caption">@r.Note</MudText></td>
                         <td>
+                            @if (!r.TargetHidden)
+                            {
                             <AuthorizeView Policy="@Policies.WriteAccess">
                                 @if (r.Status == CompromiseStatus.Compromised)
                                 {
@@ -71,6 +73,7 @@
                                                OnClick="@(() => SetStatusAsync(r, CompromiseStatus.Compromised))">Erneut markieren</MudButton>
                                 }
                             </AuthorizeView>
+                            }
                         </td>
                     </tr>
                 }
@@ -91,7 +94,7 @@
     private async Task LoadAsync()
     {
         _load = true;
-        _rows = await AbductionService.GetCompromisedRecordsAsync(activeOnly: !_showCleared);
+        _rows = await AbductionService.GetCompromisedRecordsAsync(ViewerScope.From((await AuthStateTask).User), activeOnly: !_showCleared);
         _load = false;
     }
 

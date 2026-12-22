@@ -314,7 +314,7 @@ public sealed class FilterRecordsToolTests
     {
         using var ctx = new SqliteTestContext();
         var abductions = Substitute.For<IAbductionService>();
-        abductions.GetListAsync(Arg.Any<CancellationToken>())
+        abductions.GetListAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<AbductionDisplay>
             {
                 new(new AgentAbduction

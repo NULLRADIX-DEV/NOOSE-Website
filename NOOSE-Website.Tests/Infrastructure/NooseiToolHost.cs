@@ -141,7 +141,7 @@ public static class NooseiToolHost
             foodCatalog ?? Quiet<IFoodCatalogService>(s =>
                 s.GetAllAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new List<FoodItemDisplay>()))),
             tags ?? Quiet<ITagService>(s =>
-                s.GetWithUsageAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new List<TagUsage>()))),
+                s.GetWithUsageAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new List<TagUsage>()))),
             bewerbungTests ?? Quiet<IBewerbungTestService>(s =>
                 s.GetTestsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult(new List<BewerbungTest>()))),

@@ -87,7 +87,6 @@
     private bool _sends;
     private bool _morePossible;
     private bool _isBoard;
-    private bool _mayClassifiedRead;
     private bool _mayPost;
     private string? _myId;
     private string _text = string.Empty;
@@ -103,7 +102,6 @@
     protected override async Task OnInitializedAsync()
     {
         _isBoard = DisciplinaryRules.IsLeadershipSide(User);
-        _mayClassifiedRead = User.MayClassifiedRead();
         _mayPost = User.MayAdministrationWrite();
         _myId = User.GetAgentId();
         Broadcaster.Modified += OnModified;
@@ -159,7 +157,7 @@
     private async Task<List<Entry>> ToEntriesAsync(List<AdministrationMessage> messages)
     {
         var segments = await MentionService.ResolveManyAsync(
-            messages.Select(n => (string?)n.Text).ToList(), _mayClassifiedRead, _myId);
+            messages.Select(n => (string?)n.Text).ToList(), ViewerScope.From(User));
         return messages.Select((n, i) => new Entry(n, segments[i])).ToList();
     }
 

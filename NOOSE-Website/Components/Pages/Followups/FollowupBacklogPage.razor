@@ -192,7 +192,7 @@ else
             _all = _backlog.Items;
             ApplyFilter();
             var resolved = await MentionService.ResolveManyAsync(_all.Select(w => w.Note).ToList(),
-                _user.MayClassifiedRead(), _user.GetAgentId(), partnerAgency: _user.GetPartnerAgency());
+                ViewerScope.From(_user));
             _segments = _all.Select((w, i) => (w.Id, resolved[i])).ToDictionary(x => x.Id, x => x.Item2);
             _error = null;
         }

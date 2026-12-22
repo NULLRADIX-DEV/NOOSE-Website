@@ -40,7 +40,9 @@ public class ActivityStatisticsService(
             var start = scope.StartUtc(DateTime.UtcNow);
 
             // grouped in SQL down to the hour, so at most days x 24 rows come back regardless of log size
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var slots = await db.AuditLogs
+                .OnlyReadable(db, hidden)
                 .Where(a => a.Timestamp >= start)
                 .GroupBy(a => new { a.Timestamp.Year, a.Timestamp.Month, a.Timestamp.Day, a.Timestamp.Hour })
                 .Select(g => new
@@ -80,7 +82,9 @@ public class ActivityStatisticsService(
 
             var start = scope.StartUtc(DateTime.UtcNow);
 
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var days = await db.AuditLogs
+                .OnlyReadable(db, hidden)
                 .Where(a => a.Timestamp >= start)
                 .GroupBy(a => new { a.Timestamp.Year, a.Timestamp.Month, a.Timestamp.Day })
                 .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Day, Count = g.Count() })
@@ -143,7 +147,9 @@ public class ActivityStatisticsService(
         var start = scope.StartUtc(now);
         var tracked = TrackedTypes.Select(t => t.Type).ToList();
 
+        var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
         var rows = await db.AuditLogs
+            .OnlyReadable(db, hidden)
             .Where(a => a.Timestamp >= start && tracked.Contains(a.EntityType))
             .GroupBy(a => new { a.EntityType, a.Timestamp.Year, a.Timestamp.Month, a.Timestamp.Day })
             .Select(g => new { g.Key.EntityType, g.Key.Year, g.Key.Month, g.Key.Day, Count = g.Count() })

@@ -289,12 +289,12 @@ public sealed class FilterRecordsTool(
                     + (string.IsNullOrWhiteSpace(a.Kind) ? "" : " | Art: " + a.Kind)
                     + (string.IsNullOrWhiteSpace(a.OwnerName) ? "" : " | " + a.OwnerName)))
             .ToList(),
-        // visible to every internal agent (its record gate is a bare existence check), so an unscoped list is consistent
-        nameof(Data.Entities.Abductions.AgentAbduction) => (await abductions.GetListAsync(cancellationToken))
+        // open to every internal agent; a hidden perpetrator is not even hinted at
+        nameof(Data.Entities.Abductions.AgentAbduction) => (await abductions.GetListAsync(scope, cancellationToken))
             .Select(a => new Row(a.Abduction.Id, "Entführung " + a.VictimCodename, a.Abduction.CaseNumber, null,
                 DocumentClassification.None, null, a.Abduction.ModifiedAt, a.Abduction.CreatedAt,
                 $"Zeitpunkt: {a.Abduction.Timestamp:dd.MM.yyyy}"
-                    + (string.IsNullOrWhiteSpace(a.PerpetratorName) ? "" : " | Täter: " + a.PerpetratorName),
+                    + (a.PerpetratorHidden || string.IsNullOrWhiteSpace(a.PerpetratorName) ? "" : " | Täter: " + a.PerpetratorName),
                 Status: AbductionOutcomeDisplay.Name(a.Abduction.Outcome)))
             .ToList(),
         // leadership-only, exactly as the record gate is; a plain agent gets an empty list, never a refusal

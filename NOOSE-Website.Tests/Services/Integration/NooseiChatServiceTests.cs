@@ -379,7 +379,7 @@ public sealed class NooseiChatServiceTests
     {
         await using var db = ctx.NewContext();
         db.People.Add(Seed.Person(id: "p-open", name: "Otto Offen"));
-        db.People.Add(Seed.Person(id: "p-secret", name: "Gerd Geheim", configure: p => p.IsClassified = true));
+        db.People.Add(Seed.Person(id: "p-secret", name: "Gerd Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         await db.SaveChangesAsync();
     }
 

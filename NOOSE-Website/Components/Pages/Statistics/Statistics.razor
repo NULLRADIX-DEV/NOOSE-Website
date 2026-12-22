@@ -91,12 +91,14 @@
     private StatisticsRange _range = StatisticsRange.Months12;
     private bool _includeClassified = true;
     private bool _mayReadClassified;
-    private StatisticsScope _scope = new(false, StatisticsRange.Months12);
+    private ViewerScope _viewer;
+    private StatisticsScope _scope = new(default, StatisticsRange.Months12);
 
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthStateTask).User;
-        _mayReadClassified = user.MayClassifiedRead();
+        _viewer = ViewerScope.From(user);
+        _mayReadClassified = _viewer.Clearance.SeesRestricted;
 
         _range = StatisticsRangeDisplay.Parse(QueryState.Read(Nav, "range"));
         // the switch defaults to on; only an explicit vs=0 hides classified records
@@ -119,7 +121,7 @@
     }
 
     /// <summary>Scope is what the viewer may see AND what the filter bar asks for.</summary>
-    private void Rebuild() => _scope = new StatisticsScope(_mayReadClassified && _includeClassified, _range);
+    private void Rebuild() => _scope = StatisticsScope.For(_viewer, _range, _includeClassified);
 
     private async Task WriteUrlAsync()
         => await QueryState.WriteAsync(JS, Nav,

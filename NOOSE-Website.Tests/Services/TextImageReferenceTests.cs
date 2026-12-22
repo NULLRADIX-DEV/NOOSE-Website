@@ -69,8 +69,8 @@ public class TextImageReferenceTests
             var mentions = new MentionService(ctx.Factory, null!, DbFanOutGate.Unbounded);
             var text = $"Siehe {MentionParser.Token(nameof(TextImage), imageId)}";
 
-            var blind = await mentions.ResolveAsync(text, isLeadership: false, meId: "agent-1");
-            var seeing = await mentions.ResolveAsync(text, isLeadership: true, meId: "agent-1");
+            var blind = await mentions.ResolveAsync(text, TestScopes.Field("agent-1"));
+            var seeing = await mentions.ResolveAsync(text, TestScopes.Board("agent-1"));
 
             var hidden = Assert.Single(blind.Where(s => s.IsReference));
             Assert.True(hidden.Hidden);

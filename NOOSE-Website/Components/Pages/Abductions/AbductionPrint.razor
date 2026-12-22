@@ -104,10 +104,11 @@ else
     {
         var user = (await AuthStateTask).User;
         _printBy = user.GetCodename();
-        _display = await AbductionService.GetDisplayAsync(Id);
+        var viewer = ViewerScope.From(user);
+        _display = await AbductionService.GetDisplayAsync(Id, viewer);
         if (_display is not null)
         {
-            _compromises = await AbductionService.GetCompromisesForAbductionAsync(Id);
+            _compromises = await AbductionService.GetCompromisesForAbductionAsync(Id, viewer);
         }
         _load = false;
     }

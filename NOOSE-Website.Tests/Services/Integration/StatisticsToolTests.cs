@@ -32,22 +32,22 @@ public sealed class StatisticsToolTests
     public async Task Overview_DerivesLeadershipFromTheScope_NeverAssertsIt()
     {
         var statistics = Substitute.For<IStatisticsService>();
-        statistics.GetReportAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        statistics.GetReportAsync(Arg.Any<ViewerScope>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(EmptyReport());
         var tool = new StatisticsTool(statistics, Substitute.For<IThreatStatisticsService>(), Substitute.For<IThreatTrendService>());
 
         await tool.InvokeAsync(Args("""{"bereich":"ueberblick"}"""), NooseiToolContext.From(Junior()));
         await tool.InvokeAsync(Args("""{"bereich":"ueberblick"}"""), NooseiToolContext.From(Leader()));
 
-        await statistics.Received(1).GetReportAsync(false, Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await statistics.Received(1).GetReportAsync(true, Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await statistics.Received(1).GetReportAsync(Arg.Is<ViewerScope>(v => v.MeId == "junior" && !v.Clearance.SeesAll), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await statistics.Received(1).GetReportAsync(Arg.Is<ViewerScope>(v => v.MeId == "lead" && v.Clearance.SeesAll), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Overview_SaysSoWhenTheFiguresAreIncomplete()
     {
         var statistics = Substitute.For<IStatisticsService>();
-        statistics.GetReportAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        statistics.GetReportAsync(Arg.Any<ViewerScope>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(EmptyReport());
         var tool = new StatisticsTool(statistics, Substitute.For<IThreatStatisticsService>(), Substitute.For<IThreatTrendService>());
 
@@ -55,8 +55,8 @@ public sealed class StatisticsToolTests
         var leader = await tool.InvokeAsync(Args("""{"bereich":"ueberblick"}"""), NooseiToolContext.From(Leader()));
 
         // without the note a junior reads a partial count as the whole stock
-        Assert.Contains("nur nicht eingestufte Akten", junior.Text);
-        Assert.DoesNotContain("nur nicht eingestufte Akten", leader.Text);
+        Assert.Contains("nur Akten, die du öffnen darfst", junior.Text);
+        Assert.DoesNotContain("nur Akten, die du öffnen darfst", leader.Text);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class StatisticsToolTests
         await tool.InvokeAsync(Args("""{"bereich":"bedrohung"}"""), NooseiToolContext.From(Junior()));
 
         await threat.Received(1).GetHeadlineAsync(
-            Arg.Is<StatisticsScope>(s => !s.IncludeClassified), Arg.Any<CancellationToken>());
+            Arg.Is<StatisticsScope>(s => s.Viewer.MeId == "junior" && !s.Clearance.SeesRestricted), Arg.Any<CancellationToken>());
     }
 
     [Fact]

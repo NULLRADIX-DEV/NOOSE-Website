@@ -180,7 +180,7 @@ else
 
         if (IsEdit)
         {
-            var display = await AbductionService.GetDisplayAsync(Id!);
+            var display = await AbductionService.GetDisplayAsync(Id!, ViewerScope.From(_user));
             if (display is not null)
             {
                 var a = display.Abduction;
@@ -197,7 +197,7 @@ else
                 _input.Notes = a.Notes;
                 _input.Outcome = a.Outcome;
 
-                foreach (var c in await AbductionService.GetCompromisesForAbductionAsync(Id!))
+                foreach (var c in await AbductionService.GetCompromisesForAbductionAsync(Id!, ViewerScope.From(_user)))
                 {
                     _input.Compromises.Add(new CompromiseTargetInput
                     {

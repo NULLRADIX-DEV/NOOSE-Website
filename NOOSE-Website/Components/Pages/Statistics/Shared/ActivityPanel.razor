@@ -72,7 +72,7 @@
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(false, StatisticsRange.Months12);
+    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(default, StatisticsRange.Months12);
 
     private bool _first = true;
     private bool _stale;

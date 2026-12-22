@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Factions;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Statistics;
 
@@ -73,9 +75,10 @@ public class SituationReportService(
             }
         }
 
-        var report = await statistics.GetReportAsync(isLeadership: true, meId: null, cancellationToken: cancellationToken);
-        // classified records left out
-        var released = await statistics.GetReportAsync(isLeadership: false, meId: null, cancellationToken: cancellationToken);
+        // all leaders read it
+        var report = await statistics.GetReportAsync(ViewerScope.SharedLeadership, cancellationToken: cancellationToken);
+        // for partners: Open only
+        var released = await statistics.GetReportAsync(default, cancellationToken: cancellationToken);
         var financing = await financingStatistics.GetMonthAsync(year, month, cancellationToken);
         var title = $"Lagebericht {new DateTime(year, month, 1).ToString("MMMM yyyy", DeDe)}";
 
@@ -191,7 +194,7 @@ public class SituationReportService(
         await RequireReadAsync(viewer, cancellationToken);
         if (viewer.GetPartnerAgency() is not { } agency)
         {
-            return await GetDisplayAsync(id, cancellationToken);
+            return await WithoutHiddenAsync(await GetDisplayAsync(id, cancellationToken), ViewerScope.From(viewer), cancellationToken);
         }
         var display = await DisplayAsync(id, released: true, cancellationToken);
         if (display is null)
@@ -210,6 +213,22 @@ public class SituationReportService(
             Financing = null,
             GeneratedBy = null,
         };
+    }
+
+    /// <summary>Drops the named records this viewer may not open; an older snapshot was frozen with every level in it.</summary>
+    private async Task<SituationReportDisplay?> WithoutHiddenAsync(SituationReportDisplay? display, ViewerScope viewer,
+        CancellationToken cancellationToken)
+    {
+        if (display is null || viewer.Clearance.SeesAll)
+        {
+            return display;
+        }
+        var people = SituationReportRedaction.References(nameof(Person), display.Report.TopPeople);
+        var factions = SituationReportRedaction.References(nameof(Faction), display.Report.TopFactions);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, [.. people, .. factions], viewer, cancellationToken);
+        return hidden.Count == 0 ? display
+            : display with { Report = SituationReportRedaction.WithoutHidden(display.Report, hidden) };
     }
 
     /// <summary>Leadership and supervision read every report; a partner only with the agency's reports function.</summary>

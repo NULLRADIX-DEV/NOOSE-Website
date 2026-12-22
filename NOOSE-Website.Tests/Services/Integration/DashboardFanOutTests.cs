@@ -36,7 +36,7 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
     private static DashboardLoader Loader(SqliteTestContext ctx, DbFanOutGate gate)
     {
         var requests = Substitute.For<IRequestService>();
-        requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(0);
+        requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(0);
         var recency = Substitute.For<IRecencyService>();
         var settings = new RecencySettings(10, 30, false);
         recency.GetAllSettingsAsync(Arg.Any<CancellationToken>()).Returns(new Dictionary<string, RecencySettings>

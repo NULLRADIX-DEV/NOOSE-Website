@@ -109,7 +109,7 @@
 </div>
 
 @code {
-    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(false, StatisticsRange.Months12);
+    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(default, StatisticsRange.Months12);
 
     private bool _first = true;
     private bool _stale;
@@ -136,7 +136,7 @@
         _loaded = Scope.CacheToken;
         _stale = !_first;
 
-        _metrics = await Dashboard.GetMetricsAsync(Scope.IncludeClassified, null);
+        _metrics = await Dashboard.GetMetricsAsync(Scope.Viewer);
         _threat = await Threat.GetHeadlineAsync(Scope);
         _growth = await Inventory.GetGrowthAsync(Scope);
         _hazard = await Inventory.GetHazardComparisonAsync(Scope);

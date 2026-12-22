@@ -6,6 +6,7 @@ using NOOSE_Website.Models.CounterIntel;
 namespace NOOSE_Website.Services;
 
 /// <summary>Counter-intelligence cockpit: read-only aggregation over the access log. Leadership-only (not read-only supervisors).</summary>
+/// <remarks>Nobody sees more than the records behind the log rows: a reader below the Board gets figures and findings without the hidden ones.</remarks>
 public interface ICounterIntelService
 {
     Task<CounterIntelOverview> GetOverviewAsync(ClaimsPrincipal actor, int days = 30, CancellationToken cancellationToken = default);
@@ -32,7 +33,7 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
     {
         Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await LoadAsync(db, days, cancellationToken);
+        var rows = await LoadAsync(db, actor, days, cancellationToken);
         return new CounterIntelOverview(
             rows.Count,
             rows.Select(r => r.AgentId).Distinct().Count(),
@@ -45,7 +46,7 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
     {
         Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await LoadAsync(db, days, cancellationToken);
+        var rows = await LoadAsync(db, actor, days, cancellationToken);
 
         var agents = rows.GroupBy(r => r.AgentId)
             .Select(g =>
@@ -73,7 +74,7 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await LoadAsync(db, days, cancellationToken, agentId);
+        var rows = await LoadAsync(db, actor, days, cancellationToken, agentId);
         if (rows.Count == 0)
         {
             return null;
@@ -103,7 +104,7 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var events = await CounterIntelEventLoader.LoadAsync(
-            db, active.Select(r => r.Definition).ToList(), cancellationToken);
+            db, active.Select(r => r.Definition).ToList(), ViewerScope.From(actor), cancellationToken);
         return CounterIntelRuleEvaluator.Evaluate(events, active, DateTime.Now);
     }
 
@@ -112,7 +113,7 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
     {
         Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var events = await CounterIntelEventLoader.LoadAsync(db, [rule.Definition], cancellationToken);
+        var events = await CounterIntelEventLoader.LoadAsync(db, [rule.Definition], ViewerScope.From(actor), cancellationToken);
         // preview ignores the active switch: the point is to try a rule before switching it on
         return CounterIntelRuleEvaluator.EvaluateOne(events, rule with { IsActive = true }, DateTime.Now);
     }
@@ -122,7 +123,9 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
         Permission.RequireLeadershipNoReader(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // only agents that actually accessed something; names come from the roster, never from the log
+        var hidden = await LogVisibility.HiddenAsync(db, ViewerScope.From(actor), cancellationToken);
         var actorIds = await db.AccessLogs.AsNoTracking()
+            .OnlyReadable(db, hidden)
             .Where(a => a.AgentId != null)
             .Select(a => a.AgentId!)
             .Distinct()
@@ -134,12 +137,14 @@ public class CounterIntelService(IDbContextFactory<AppDbContext> dbFactory, ICou
 
     // recent access rows, system rows + read-only supervisors removed, timestamps localized; one agent's rows are
     // filtered before the cap, so a busy office never crowds a single profile out of it
-    private static async Task<List<AccessRow>> LoadAsync(AppDbContext db, int days, CancellationToken ct,
+    private static async Task<List<AccessRow>> LoadAsync(AppDbContext db, ClaimsPrincipal actor, int days, CancellationToken ct,
         string? agentId = null)
     {
         var since = DateTime.UtcNow.AddDays(-days);
         var excluded = await OnlyReaderIdsAsync(db, ct);
-        var query = db.AccessLogs.AsNoTracking().Where(a => a.AgentId != null && a.Timestamp >= since);
+        var hidden = await LogVisibility.HiddenAsync(db, ViewerScope.From(actor), ct);
+        var query = db.AccessLogs.AsNoTracking().OnlyReadable(db, hidden)
+            .Where(a => a.AgentId != null && a.Timestamp >= since);
         if (agentId is not null)
         {
             query = query.Where(a => a.AgentId == agentId);

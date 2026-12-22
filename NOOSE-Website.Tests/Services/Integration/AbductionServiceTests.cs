@@ -154,6 +154,8 @@ public sealed class AbductionServiceTests
         {
             db.Users.Add(Seed.Agent("victim"));
             db.Factions.Add(Seed.Faction("fac"));
+            db.Operations.Add(new Operation { Id = "op1", CaseNumber = "FIB-O-1", Title = "Nachtfalke" });
+            db.People.Add(Seed.Person("p1"));
             db.SaveChanges();
         }
         var (svc, _, _) = Build(ctx);
@@ -168,7 +170,7 @@ public sealed class AbductionServiceTests
             i.Compromises.Add(new CompromiseTargetInput { TargetType = nameof(Operation), TargetId = "op1" });
         }), Leader());
 
-        var rows = await svc.GetCompromisesForAbductionAsync(created.Id);
+        var rows = await svc.GetCompromisesForAbductionAsync(created.Id, TestScopes.Leader);
         Assert.Equal(2, rows.Count);
         Assert.All(rows, r => Assert.Equal(CompromiseStatus.Compromised, r.Status));
     }
@@ -181,6 +183,8 @@ public sealed class AbductionServiceTests
         {
             db.Users.Add(Seed.Agent("victim"));
             db.Factions.Add(Seed.Faction("fac"));
+            db.Operations.Add(new Operation { Id = "op1", CaseNumber = "FIB-O-1", Title = "Nachtfalke" });
+            db.People.Add(Seed.Person("p2"));
             db.SaveChanges();
         }
         var (svc, _, _) = Build(ctx);
@@ -197,7 +201,7 @@ public sealed class AbductionServiceTests
             i.Compromises.Add(new CompromiseTargetInput { TargetType = nameof(Person), TargetId = "p2" });
         }), Leader());
 
-        var rows = await svc.GetCompromisesForAbductionAsync(created.Id);
+        var rows = await svc.GetCompromisesForAbductionAsync(created.Id, TestScopes.Leader);
         var row = Assert.Single(rows);
         Assert.Equal(nameof(Person), row.TargetType);
         Assert.Equal("p2", row.TargetId);
@@ -211,6 +215,7 @@ public sealed class AbductionServiceTests
         {
             db.Users.Add(Seed.Agent("victim"));
             db.Factions.Add(Seed.Faction("fac"));
+            db.Operations.Add(new Operation { Id = "op1", CaseNumber = "FIB-O-1", Title = "Nachtfalke" });
             db.SaveChanges();
         }
         var (svc, _, _) = Build(ctx);
@@ -222,7 +227,7 @@ public sealed class AbductionServiceTests
 
         await svc.UpdateAsync(created.Id, Input("victim", nameof(Faction), "fac", i => i.InformationLeaked = false), Leader());
 
-        Assert.Empty(await svc.GetCompromisesForAbductionAsync(created.Id));
+        Assert.Empty(await svc.GetCompromisesForAbductionAsync(created.Id, TestScopes.Leader));
     }
 
     [Fact]
@@ -253,6 +258,7 @@ public sealed class AbductionServiceTests
         {
             db.Users.Add(Seed.Agent("victim"));
             db.Factions.Add(Seed.Faction("fac"));
+            db.Operations.Add(new Operation { Id = "op1", CaseNumber = "FIB-O-1", Title = "Nachtfalke" });
             db.SaveChanges();
         }
         var (svc, _, _) = Build(ctx);
@@ -283,6 +289,7 @@ public sealed class AbductionServiceTests
         {
             db.Users.Add(Seed.Agent("victim"));
             db.Factions.Add(Seed.Faction("fac"));
+            db.People.Add(Seed.Person("p9"));
             db.SaveChanges();
         }
         var (svc, _, _) = Build(ctx);
@@ -355,11 +362,11 @@ public sealed class AbductionServiceTests
         await svc.CreateAsync(Input("victimA", nameof(Faction), "fac"), Leader());
         await svc.CreateAsync(Input("victimB", nameof(Faction), "fac"), Leader());
 
-        var forA = await svc.GetForVictimAsync("victimA");
+        var forA = await svc.GetForVictimAsync("victimA", TestScopes.Leader);
         Assert.Single(forA);
         Assert.Equal("victimA", forA[0].Abduction.VictimAgentId);
 
-        var forFaction = await svc.GetForPerpetratorAsync(nameof(Faction), "fac");
+        var forFaction = await svc.GetForPerpetratorAsync(nameof(Faction), "fac", TestScopes.Leader);
         Assert.Equal(2, forFaction.Count);
     }
 }

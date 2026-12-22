@@ -38,11 +38,11 @@ public sealed class MentionServiceInvestigationTests : IDisposable
     {
         var text = $"Siehe {Token(type, id)} dazu";
         var html = $"<p>Siehe {Token(type, id)} dazu</p>";
-        var segments = await svc.ResolveAsync(text, scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency);
-        var many = await svc.ResolveManyAsync([text], scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency);
-        var rich = await svc.ResolveHtmlAsync(html, scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency);
-        var plain = await svc.ResolveHtmlAsync(html, scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency, plain: true);
-        var labels = await svc.HtmlLabelsAsync(html, scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency);
+        var segments = await svc.ResolveAsync(text, scope);
+        var many = await svc.ResolveManyAsync([text], scope);
+        var rich = await svc.ResolveHtmlAsync(html, scope);
+        var plain = await svc.ResolveHtmlAsync(html, scope, plain: true);
+        var labels = await svc.HtmlLabelsAsync(html, scope);
         return JsonSerializer.Serialize(new { segments, many, rich, plain, labels = labels.Values }).Replace(id, "ID");
     }
 
@@ -63,8 +63,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         Assert.DoesNotContain("Verschlusssache", invisible);
         Assert.DoesNotContain("Messer", invisible);
         Assert.DoesNotContain("ermittlungen", invisible);
-        var seg = (await svc.ResolveAsync(Token(nameof(InvestigationEvidence), W.Evidence), scope.MayClassifiedRead, scope.MeId,
-            partnerAgency: scope.PartnerAgency)).Single();
+        var seg = (await svc.ResolveAsync(Token(nameof(InvestigationEvidence), W.Evidence), scope)).Single();
         Assert.Equal(Missing, seg.Text);
         Assert.Null(seg.Type);
         Assert.Null(seg.Href);
@@ -75,7 +74,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
     public async Task A_participant_gets_label_link_and_type()
     {
         var scope = W.Scope("inv");
-        var seg = (await Service().ResolveAsync(Token(nameof(InvestigationEvidence), W.Evidence), scope.MayClassifiedRead, scope.MeId)).Single();
+        var seg = (await Service().ResolveAsync(Token(nameof(InvestigationEvidence), W.Evidence), scope)).Single();
 
         Assert.Equal($"{W.CaseNumber} · Beweismittel #3 Messer", seg.Text);
         Assert.Equal($"/ermittlungen/{W.Inv}?tab=beweismittel&eintrag={W.Evidence}", seg.Href);
@@ -89,7 +88,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         var scope = W.Scope("sta");
         var segments = await svc.ResolveAsync(
             $"{Token(nameof(InvestigationEvidence), W.Evidence)} {Token(nameof(InvestigationNote), W.Note)}",
-            scope.MayClassifiedRead, scope.MeId, partnerAgency: scope.PartnerAgency);
+            scope);
         var refs = segments.Where(s => s.IsReference).ToList();
 
         Assert.Equal($"{W.CaseNumber} · Beweismittel #3 Messer", refs[0].Text);
@@ -102,12 +101,12 @@ public sealed class MentionServiceInvestigationTests : IDisposable
         var svc = Service();
         var text = $"{Token("Person", W.FilePerson)} {Token(nameof(Investigation), W.Inv)}";
 
-        var internalRefs = (await svc.ResolveAsync(text, false, "inv")).Where(s => s.IsReference).ToList();
+        var internalRefs = (await svc.ResolveAsync(text, W.Scope("inv"))).Where(s => s.IsReference).ToList();
         Assert.StartsWith("Otto Offen", internalRefs[0].Text);
         Assert.Equal("Person", internalRefs[0].Type);
         Assert.Equal($"{W.CaseNumber} · Akte Messer", internalRefs[1].Text);
 
-        var partnerRefs = (await svc.ResolveAsync(text, false, "sid", partnerAgency: PartnerAgency.DoJ)).Where(s => s.IsReference).ToList();
+        var partnerRefs = (await svc.ResolveAsync(text, W.Scope("sid"))).Where(s => s.IsReference).ToList();
         Assert.Equal(Missing, partnerRefs[0].Text);
         Assert.Equal("Person", partnerRefs[0].Type);
         Assert.Equal($"{W.CaseNumber} · Akte Messer", partnerRefs[1].Text);
@@ -116,7 +115,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
     [Fact]
     public async Task Investigations_false_withholds_them_even_from_leadership()
     {
-        var seg = (await Service().ResolveAsync(Token(nameof(Investigation), W.Inv), true, "chief", investigations: false)).Single();
+        var seg = (await Service().ResolveAsync(Token(nameof(Investigation), W.Inv), W.Scope("chief"), investigations: false)).Single();
 
         Assert.Equal(Missing, seg.Text);
         Assert.Null(seg.Href);
@@ -127,7 +126,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
     public async Task Editor_labels_name_what_resolves_and_neutralize_the_rest()
     {
         var html = $"<p>{Token(nameof(InvestigationEvidence), W.Evidence)} {Token(nameof(InvestigationEvidence), W.Restricted)}</p>";
-        var labels = await Service().HtmlLabelsAsync(html, false, "inv");
+        var labels = await Service().HtmlLabelsAsync(html, W.Scope("inv"));
 
         Assert.Equal($"{W.CaseNumber} · Beweismittel #3 Messer", labels[$"{nameof(InvestigationEvidence)}:{W.Evidence}"]);
         Assert.Equal(Missing, labels[$"{nameof(InvestigationEvidence)}:{W.Restricted}"]);
@@ -202,8 +201,7 @@ public sealed class MentionServiceInvestigationTests : IDisposable
             {
                 foreach (var hit in (await svc.CandidatesAsync(text, user, MentionSource.InvestigationField)).Where(h => InvestigationReferences.IsType(h.Type)))
                 {
-                    var seg = (await svc.ResolveAsync(Token(hit.Type, hit.Id), scope.MayClassifiedRead, scope.MeId,
-                        partnerAgency: scope.PartnerAgency)).Single();
+                    var seg = (await svc.ResolveAsync(Token(hit.Type, hit.Id), scope)).Single();
                     Assert.Equal(hit.Display, seg.Text);
                     Assert.NotNull(seg.Href);
                 }

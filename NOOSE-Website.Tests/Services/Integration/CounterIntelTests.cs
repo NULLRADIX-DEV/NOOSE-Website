@@ -100,7 +100,7 @@ public sealed class CounterIntelTests
 
         using var read = ctx.NewContext();
         var events = await CounterIntelEventLoader.LoadAsync(
-            read, [new CounterIntelRuleDefinition { WindowDays = 30, Threshold = 1 }]);
+            read, [new CounterIntelRuleDefinition { WindowDays = 30, Threshold = 1 }], viewer: null);
 
         // a citizen who applies keeps no personnel file, so the flag must not start linking to one
         Assert.True(events.Single(e => e.AgentId == "civ").ActorHasNoPersonnelFile);
@@ -183,8 +183,8 @@ public sealed class CounterIntelTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("snoop"));
-            var secret = Seed.Person(configure: p => p.IsClassified = true);
-            var secret2 = Seed.Person(configure: p => p.IsClassified = true);
+            var secret = Seed.Person(configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
+            var secret2 = Seed.Person(configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
             var open = Seed.Person();
             var open2 = Seed.Person();
             db.People.AddRange(secret, secret2, open, open2);
@@ -201,6 +201,41 @@ public sealed class CounterIntelTests
 
         var flag = Assert.Single(await Cockpit(ctx).GetFlagsAsync(Leader()));
         Assert.Equal(2, flag.Severity); // only the two classified files counted
+    }
+
+    /// <summary>Leadership below the Board runs the cockpit, but reads no restricted record there either.</summary>
+    [Fact]
+    public async Task ASectionChief_FindsNoRestrictedRecord_AndGetsNoFlagFromOne()
+    {
+        using var ctx = new SqliteTestContext();
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build();
+        var rules = new CounterIntelRuleService(ctx.Factory);
+        await rules.CreateAsync(Input(d => d.Threshold = 2), Leader());
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("snoop"));
+            db.People.Add(Seed.Person("open", "Geheimrat Offen"));
+            foreach (var id in new[] { "s1", "s2" })
+            {
+                db.People.Add(Seed.Person(id, "Geheim " + id, p => p.SecrecyLevel = DocumentClassification.Leadership));
+                db.AccessLogs.Add(new AccessLog
+                {
+                    AgentId = "snoop", AgentName = "Snoop", Timestamp = DateTime.UtcNow.AddMinutes(-1), EntityType = "Person", EntityId = id,
+                });
+            }
+            db.SaveChanges();
+        }
+
+        Assert.Equal("open", Assert.Single(await rules.SearchRecordsAsync(chief, ["Person"], "Geheim")).Id);
+        Assert.Equal(3, (await rules.SearchRecordsAsync(Leader(), ["Person"], "Geheim")).Count);
+
+        // a rule keeps the id it cannot name
+        var described = await rules.DescribeRecordsAsync(chief, ["open", "s1"]);
+        Assert.Equal(SourceVisibility.HiddenTarget, described.Single(r => r.Id == "s1").Label);
+        Assert.Contains("Geheimrat Offen", described.Single(r => r.Id == "open").Label);
+
+        Assert.Empty(await Cockpit(ctx).GetFlagsAsync(chief));
+        Assert.Single(await Cockpit(ctx).GetFlagsAsync(Leader()));
     }
 
     [Fact]

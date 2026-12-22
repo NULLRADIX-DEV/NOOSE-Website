@@ -28,9 +28,10 @@ public static class CounterIntelEventLoader
     private const int IdBatchSize = 500;
 
     /// <summary>Actor and target metadata resolved for the given definitions; timestamps are local.</summary>
+    /// <param name="viewer">Whose eyes the events are read with; null reads all, for the watch that names no record.</param>
     /// <param name="notBeforeUtc">The watch passes the earliest instant it may still report; older rows are not read.</param>
     public static async Task<List<CounterIntelEvent>> LoadAsync(
-        AppDbContext db, IReadOnlyList<CounterIntelRuleDefinition> definitions, CancellationToken cancellationToken = default,
+        AppDbContext db, IReadOnlyList<CounterIntelRuleDefinition> definitions, ViewerScope? viewer, CancellationToken cancellationToken = default,
         DateTime? notBeforeUtc = null)
     {
         if (definitions.Count == 0)
@@ -52,10 +53,12 @@ public static class CounterIntelEventLoader
 
         var actors = await ActorsAsync(db, cancellationToken);
         var rows = new List<Raw>();
+        var hidden = viewer is { } reader ? await LogVisibility.HiddenAsync(db, reader, cancellationToken) : HiddenRecords.None;
 
         if (wantsRead)
         {
             var reads = await db.AccessLogs.AsNoTracking()
+                .OnlyReadable(db, hidden)
                 .Where(a => a.AgentId != null && a.Timestamp >= since)
                 .OrderByDescending(a => a.Timestamp)
                 .Take(MaxRowsPerSource)
@@ -68,6 +71,7 @@ public static class CounterIntelEventLoader
         if (wantsWrites)
         {
             var writes = await db.AuditLogs.AsNoTracking()
+                .OnlyReadable(db, hidden)
                 // a reason row rides along with a write that is already counted
                 .Where(a => a.AgentId != null && a.Timestamp >= since && a.Action != AuditAction.Justified)
                 .OrderByDescending(a => a.Timestamp)
@@ -285,29 +289,29 @@ public static class CounterIntelEventLoader
     {
         nameof(Person) => Map(await db.People.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(Faction) => Map(await db.Factions.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(PersonGroup) => Map(await db.PersonGroups.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(Party) => Map(await db.Parties.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(DrugRoute) => Map(await db.DrugRoutes.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(Operation) => Map(await db.Operations.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         nameof(Case) => Map(await db.Cases.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, x.Classification)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, x.SecrecyLevel, x.Classification, false)).ToListAsync(ct)),
         // taskforces carry no classification of their own
         nameof(Taskforce) => Map(await db.Taskforces.AsNoTracking().IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .Select(x => new Flat(x.Id, x.IsClassified, Classification.Unknown)).ToListAsync(ct)),
+            .Select(x => new Flat(x.Id, DocumentClassification.None, Classification.Unknown, x.IsClassified)).ToListAsync(ct)),
         _ => [],
     };
 
@@ -339,7 +343,7 @@ public static class CounterIntelEventLoader
     }
 
     private static List<(string Id, Target Target)> Map(List<Flat> rows)
-        => rows.Select(r => (r.Id, new Target(r.IsClassified, r.Level))).ToList();
+        => rows.Select(r => (r.Id, new Target(r.IsClassified || DocumentClassificationRules.IsRestricted(r.Secrecy), r.Level))).ToList();
 
     private static IEnumerable<List<string>> Batches(List<string> ids)
     {
@@ -390,5 +394,5 @@ public static class CounterIntelEventLoader
     private readonly record struct Target(bool IsClassified, Classification Level);
 
     // EF needs a named projection type it can translate; a tuple would not compose in the switch
-    private sealed record Flat(string Id, bool IsClassified, Classification Level);
+    private sealed record Flat(string Id, DocumentClassification Secrecy, Classification Level, bool IsClassified = false);
 }

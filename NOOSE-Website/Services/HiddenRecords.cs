@@ -33,6 +33,9 @@ public sealed class HiddenRecords
 
     public bool SeesAll { get; }
 
+    /// <summary>The types something is hidden of.</summary>
+    internal IEnumerable<string> Types => _ids.Keys;
+
     /// <summary>Hidden ids of one type; a list, because that is what the provider writes out as IN.</summary>
     internal List<string> Ids(string type) => _ids.GetValueOrDefault(type) ?? Nothing;
 }

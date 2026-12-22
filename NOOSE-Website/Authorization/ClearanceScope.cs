@@ -31,6 +31,18 @@ public readonly record struct ClearanceScope(
         DocumentClassification.DepartmentCiu,
     ];
 
+    /// <summary>Any agent of the FIB without a program, department or list: Open and FAP only.</summary>
+    /// <remarks>For a figure without a viewer. One that reaches partners or the public takes the default scope, Open only.</remarks>
+    public static ClearanceScope Everyone { get; } = new(false, IsInternal: true, false, false, null, false, false, null);
+
+    /// <summary>Reads some level beyond FAP; a SAP list the viewer is on is not known here.</summary>
+    public bool SeesRestricted => SeesAll || (IsInternal && (HasRap || HasAap || Department is not null));
+
+    /// <summary>What decides the readable levels, for cache keys; the agent id stands for the SAP lists.</summary>
+    public string CacheKey => SeesAll ? "all"
+        : !IsInternal ? "open"
+        : $"{(HasRap ? "r" : "-")}{(HasAap ? "a" : "-")}{(Department is { } d ? ((int)d).ToString() : "-")}:{MeId}";
+
     /// <summary>Derives the scope from the signed-in agent's claims.</summary>
     public static ClearanceScope From(ClaimsPrincipal user, DateTime utcNow)
     {

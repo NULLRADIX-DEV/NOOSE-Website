@@ -13,4 +13,14 @@ public static class TestScopes
     /// <summary>Field agent without any grant or department.</summary>
     public static ViewerScope Junior { get; } = ViewerScope.From(
         ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.SpecialAgent).Build());
+
+    /// <summary>A partner account of this agency.</summary>
+    public static ViewerScope Partner(PartnerAgency agency) => ViewerScope.From(
+        ClaimsPrincipalBuilder.Agent("partner").AsPartner(agency, PartnerRank.Member).Build());
+
+    /// <summary>The Board member with this id.</summary>
+    public static ViewerScope Board(string id) => ViewerScope.From(ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.Director).Build());
+
+    /// <summary>The field agent with this id.</summary>
+    public static ViewerScope Field(string id) => ViewerScope.From(ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).Build());
 }

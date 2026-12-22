@@ -33,7 +33,7 @@ public class RadioService(IDbContextFactory<AppDbContext> dbFactory) : IRadioSer
         var factions = await db.Factions.AsNoTracking().OnlyActive().OnlyVisible(db, scope)
             .Where(f => f.Radio != null && f.Radio != "")
             .OrderBy(f => f.Name)
-            .Select(f => new RadioFactionRow(f.Id, f.Name, f.Radio!, f.IsClassified, true))
+            .Select(f => new RadioFactionRow(f.Id, f.Name, f.Radio!, f.SecrecyLevel, true))
             .ToListAsync(cancellationToken);
         if (scope.PartnerAgency is { } agency)
         {

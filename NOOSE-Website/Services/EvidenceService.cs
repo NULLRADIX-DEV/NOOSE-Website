@@ -308,7 +308,7 @@ public class EvidenceService(
 
     // ---- entries ----
 
-    public async Task<List<EvidenceEntryDisplay>> GetEntriesAsync(EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default)
+    public async Task<List<EvidenceEntryDisplay>> GetEntriesAsync(ViewerScope viewer, EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var query = db.EvidenceEntries.Include(e => e.Lines).ThenInclude(l => l.Item).AsQueryable();
@@ -334,7 +334,7 @@ public class EvidenceService(
             query = query.Where(e => e.Lines.Any(l => categoryItemIds.Contains(l.ItemId)));
         }
         var list = await query.OrderByDescending(e => e.Timestamp).ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
     public async Task<EvidenceEntry?> GetEntryAsync(string id, CancellationToken cancellationToken = default)
@@ -345,7 +345,7 @@ public class EvidenceService(
             .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
-    public async Task<EvidenceEntryDisplay?> GetEntryDisplayAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<EvidenceEntryDisplay?> GetEntryDisplayAsync(string id, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var entry = await db.EvidenceEntries
@@ -355,28 +355,32 @@ public class EvidenceService(
         {
             return null;
         }
-        return (await ToDisplayAsync(db, new List<EvidenceEntry> { entry }, cancellationToken)).FirstOrDefault();
+        return (await ToDisplayAsync(db, new List<EvidenceEntry> { entry }, viewer, cancellationToken)).FirstOrDefault();
     }
 
-    public async Task<List<EvidenceEntryDisplay>> GetEntriesForItemAsync(string itemId, CancellationToken cancellationToken = default)
-        => await GetEntriesAsync(null, itemId, null, cancellationToken);
+    public async Task<List<EvidenceEntryDisplay>> GetEntriesForItemAsync(string itemId, ViewerScope viewer, CancellationToken cancellationToken = default)
+        => await GetEntriesAsync(viewer, null, itemId, null, cancellationToken);
 
-    public async Task<List<EvidenceEntryDisplay>> GetEntriesForOwnerAsync(string ownerType, string ownerId, CancellationToken cancellationToken = default)
+    public async Task<List<EvidenceEntryDisplay>> GetEntriesForOwnerAsync(string ownerType, string ownerId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(ownerType) || string.IsNullOrEmpty(ownerId))
         {
             return new();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if ((await RecordVisibility.HiddenRefsAsync(db, [(ownerType, ownerId)], viewer, cancellationToken)).Count > 0)
+        {
+            return new();
+        }
         var list = await db.EvidenceEntries
             .Include(e => e.Lines).ThenInclude(l => l.Item)
             .Where(e => e.OwnerType == ownerType && e.OwnerId == ownerId)
             .OrderByDescending(e => e.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
-    public async Task<List<EvidenceEntryDisplay>> GetEntriesForFactionMembersAsync(string factionId, CancellationToken cancellationToken = default)
+    public async Task<List<EvidenceEntryDisplay>> GetEntriesForFactionMembersAsync(string factionId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(factionId))
         {
@@ -384,8 +388,9 @@ public class EvidenceService(
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // current members only (soft-deleted memberships are past leavers, filtered globally)
+        var people = db.People.OnlyVisible(db, viewer.Clearance).Select(p => p.Id);
         var memberIds = await db.FactionMembers
-            .Where(m => m.FactionId == factionId)
+            .Where(m => m.FactionId == factionId && people.Contains(m.PersonId))
             .Select(m => m.PersonId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -398,7 +403,7 @@ public class EvidenceService(
             .Where(e => e.OwnerType == nameof(Person) && e.OwnerId != null && memberIds.Contains(e.OwnerId))
             .OrderByDescending(e => e.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
     public async Task<EvidenceEntry> CreateEntryAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -416,6 +421,7 @@ public class EvidenceService(
     {
         Permission.RequireEvidenceEntryWrite(actor, input.Type);
         ValidateEntry(input);
+        await RequireOpenOwnerAsync(db, input, actor, cancellationToken);
         await EnsureWithdrawalWithinStockAsync(db, input, null, cancellationToken);
         var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
 
@@ -460,6 +466,11 @@ public class EvidenceService(
 
         // available stock is computed without this entry's own (old) lines
         await EnsureWithdrawalWithinStockAsync(db, input, id, cancellationToken);
+        // a stored owner may stay
+        if (input.OwnerType != entry.OwnerType || input.OwnerId.TrimToNull() != entry.OwnerId)
+        {
+            await RequireOpenOwnerAsync(db, input, actor, cancellationToken);
+        }
         var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
         // positions are replaced wholesale, so a throw mid-loop must not leave the entry empty
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -622,7 +633,7 @@ public class EvidenceService(
     // ---- helpers ----
 
     /// <summary>Enrich entries with resolved owner (NOOSE sentinel / Agent / Person), handler codename and item positions.</summary>
-    private static async Task<List<EvidenceEntryDisplay>> ToDisplayAsync(AppDbContext db, List<EvidenceEntry> list, CancellationToken cancellationToken)
+    private static async Task<List<EvidenceEntryDisplay>> ToDisplayAsync(AppDbContext db, List<EvidenceEntry> list, ViewerScope viewer, CancellationToken cancellationToken)
     {
         if (list.Count == 0)
         {
@@ -634,7 +645,8 @@ public class EvidenceService(
             .Select(e => (e.OwnerType, e.OwnerId!))
             .Distinct()
             .ToList();
-        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken);
+        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken, viewer.MayAllTaskforces, viewer.MeId, viewer);
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, refs.Where(r => !resolved.ContainsKey(r)).ToList(), viewer, cancellationToken);
 
         var handlerIds = list.Select(e => e.HandlerAgentId).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
         var codenames = await db.Users
@@ -653,7 +665,8 @@ public class EvidenceService(
             else
             {
                 resolved.TryGetValue((e.OwnerType, e.OwnerId ?? string.Empty), out var r);
-                ownerDisplay = string.IsNullOrWhiteSpace(r.Display) ? "(unbekannt)" : r.Display;
+                ownerDisplay = hidden.Contains((e.OwnerType, e.OwnerId ?? string.Empty)) ? SourceVisibility.HiddenTarget
+                    : string.IsNullOrWhiteSpace(r.Display) ? "(unbekannt)" : r.Display;
                 ownerHref = r.Href;
             }
 
@@ -758,6 +771,16 @@ public class EvidenceService(
                 throw new InvalidOperationException($"Ein Gegenstand darf höchstens {NameMax} Zeichen lang sein.");
             }
             NormalizeCategory(line.NewItemCategory);
+        }
+    }
+
+    /// <summary>Refuses a person file the actor may not open as owner; hidden and missing give the same message.</summary>
+    private static async Task RequireOpenOwnerAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (input.OwnerType == nameof(Person) && input.OwnerId.TrimToNull() is { } personId && input.NewOwnerName.TrimToNull() is null
+            && (await RecordVisibility.HiddenRefsAsync(db, [(nameof(Person), personId)], ViewerScope.From(actor), cancellationToken)).Count > 0)
+        {
+            throw new InvalidOperationException("Die Personenakte des Besitzers wurde nicht gefunden.");
         }
     }
 

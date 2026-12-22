@@ -732,7 +732,7 @@ else
         _partnerUnits = await Units.GetAllAsync();
 
         // Senior Special Agent+ sees upgrade requests (broader than leadership).
-        _openUpgrades = await RequestService.GetOpenAsync(_isLeadership);
+        _openUpgrades = await RequestService.GetOpenAsync(ViewerScope.From(_user));
         _openPublications = await PublicWanted.GetPendingRequestsAsync();
         _openBounties = await Bounty.GetPendingRequestsAsync();
 

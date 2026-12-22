@@ -1,3 +1,4 @@
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
@@ -18,7 +19,8 @@ public sealed class DossierContextBuilderTests
 
     private static ViewerScope Scope(bool classifiedRead = false, bool tru = false, bool hrb = false,
         bool allTaskforces = false, string? meId = null)
-        => new(classifiedRead, allTaskforces, meId, null, IsTru: tru, IsHrb: hrb);
+        => new(classifiedRead, allTaskforces, meId, null, IsTru: tru, IsHrb: hrb,
+            Clearance: ClearanceScope.Everyone with { SeesAll = classifiedRead, HasRap = tru, HasAap = hrb, MeId = meId });
 
     /// <summary>A faction with three members at three different secrecy levels.</summary>
     private static void SeedFaction(SqliteTestContext ctx, Action<Faction>? configure = null)
@@ -26,12 +28,8 @@ public sealed class DossierContextBuilderTests
         using var db = ctx.NewContext();
         db.Factions.Add(Seed.Faction(id: Faction, name: "Ballas", configure: configure));
         db.People.Add(Seed.Person(id: OpenMember, name: "Otto Offen"));
-        db.People.Add(Seed.Person(id: TruMember, name: "Tim Tru", configure: p =>
-        {
-            p.IsClassified = true;
-            p.IsTRUClassified = true;
-        }));
-        db.People.Add(Seed.Person(id: LeadershipMember, name: "Lena Leitung", configure: p => p.IsClassified = true));
+        db.People.Add(Seed.Person(id: TruMember, name: "Tim Tru", configure: p => p.SecrecyLevel = DocumentClassification.Tru));
+        db.People.Add(Seed.Person(id: LeadershipMember, name: "Lena Leitung", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         foreach (var personId in new[] { OpenMember, TruMember, LeadershipMember })
         {
             db.FactionMembers.Add(new FactionMember { FactionId = Faction, PersonId = personId, Rank = "Soldat" });
@@ -53,22 +51,18 @@ public sealed class DossierContextBuilderTests
     public async Task TruRoot_DoesNotUnmaskALeadershipMember()
     {
         using var ctx = new SqliteTestContext();
-        SeedFaction(ctx, f =>
-        {
-            f.IsClassified = true;
-            f.IsTRUClassified = true;
-        });
+        SeedFaction(ctx, f => f.SecrecyLevel = DocumentClassification.Tru);
 
         // the canonical scope of a TRU record: TRU members are in its audience, leadership-only members are not
         var text = await BuildAsync(ctx, null);
 
         Assert.Contains("Tim Tru", text);
         Assert.DoesNotContain("Lena Leitung", text);
-        Assert.Contains("(Verschlusssache)", text);
+        Assert.DoesNotContain("(Verschlusssache)", text);
     }
 
     [Fact]
-    public async Task OpenRoot_MasksEveryClassifiedMember()
+    public async Task OpenRoot_LeavesEveryRestrictedMemberOut()
     {
         using var ctx = new SqliteTestContext();
         SeedFaction(ctx);
@@ -180,7 +174,7 @@ public sealed class DossierContextBuilderTests
         using var db = ctx.NewContext();
         db.People.Add(Seed.Person(id: "p1", name: "Max Mustermann"));
         db.Factions.Add(Seed.Faction(id: "f-open", name: "Ballas"));
-        db.Factions.Add(Seed.Faction(id: "f-secret", name: "Geheimbund", configure: f => f.IsClassified = true));
+        db.Factions.Add(Seed.Faction(id: "f-secret", name: "Geheimbund", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
         db.FactionMembers.Add(new FactionMember { FactionId = "f-open", PersonId = "p1", Rank = "Enforcer", IsLead = true });
         db.FactionMembers.Add(new FactionMember { FactionId = "f-secret", PersonId = "p1", Rank = "Kurier" });
         db.SaveChanges();
@@ -210,7 +204,7 @@ public sealed class DossierContextBuilderTests
     }
 
     [Fact]
-    public async Task PersonDossier_MasksAClassifiedOrganisation()
+    public async Task PersonDossier_LeavesAClosedOrganisationOut()
     {
         using var ctx = new SqliteTestContext();
         SeedPersonWithAffiliations(ctx);
@@ -219,7 +213,7 @@ public sealed class DossierContextBuilderTests
         var full = await BuildPersonAsync(ctx, Scope(classifiedRead: true));
 
         Assert.DoesNotContain("Geheimbund", masked);
-        Assert.Contains("(Verschlusssache)", masked);
+        Assert.DoesNotContain("(Verschlusssache)", masked);
         Assert.Contains("Geheimbund", full);
     }
 

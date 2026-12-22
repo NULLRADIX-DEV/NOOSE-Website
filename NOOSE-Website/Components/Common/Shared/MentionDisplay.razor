@@ -51,7 +51,6 @@ else
         {
             return;
         }
-        _segments = await MentionService.ResolveAsync(Text, user.MayClassifiedRead(), user.GetAgentId(),
-            partnerAgency: user.GetPartnerAgency());
+        _segments = await MentionService.ResolveAsync(Text, ViewerScope.From(user));
     }
 }

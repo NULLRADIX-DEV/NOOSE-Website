@@ -51,7 +51,7 @@ public sealed class TagServiceTests
         }
         var svc = new TagService(ctx.Factory, NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh());
 
-        var result = await svc.GetWithUsageAsync();
+        var result = await svc.GetWithUsageAsync(TestScopes.Leader);
 
         // ordered by name: Alpha (2 assignments) then Beta (0).
         Assert.Equal(2, result.Count);

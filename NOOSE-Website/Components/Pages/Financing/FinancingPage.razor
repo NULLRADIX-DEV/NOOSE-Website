@@ -104,7 +104,7 @@ else
     private List<FinancingRequestDisplay> _all = new();
     private FinancingStatus? _filter = FinancingStatus.Requested;
     private decimal _gruengeld;
-    private readonly StatisticsScope _statsScope = new(false, StatisticsRange.Months12);
+    private readonly StatisticsScope _statsScope = new(default, StatisticsRange.Months12);
 
     protected override async Task OnInitializedAsync()
     {

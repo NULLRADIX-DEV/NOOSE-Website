@@ -273,9 +273,9 @@ public sealed class RegulationLinkTests
         var mentions = new MentionService(ctx.Factory, Substitute.For<ISearchService>(), DbFanOutGate.Unbounded);
         var text = $"Siehe {MentionParser.Token(nameof(RegulationParagraph), id)}.";
 
-        foreach (var (isLeadership, meId) in new[] { (false, "trainee"), (true, "chief") })
+        foreach (var viewer in new[] { TestScopes.Field("trainee"), TestScopes.Board("chief") })
         {
-            var reference = Assert.Single((await mentions.ResolveAsync(text, isLeadership, meId)).Where(s => s.IsReference));
+            var reference = Assert.Single((await mentions.ResolveAsync(text, viewer)).Where(s => s.IsReference));
             Assert.False(reference.Hidden);
             Assert.Equal("DVO Abschnitt 1 · Funkdisziplin", reference.Text);
             Assert.Equal($"/dienstverordnung/absatz/{id}", reference.Href);

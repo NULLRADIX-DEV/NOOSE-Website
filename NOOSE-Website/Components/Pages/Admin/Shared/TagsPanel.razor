@@ -68,7 +68,7 @@ else
     private async Task LoadAsync()
     {
         _load = true;
-        _entries = await TagService.GetWithUsageAsync();
+        _entries = await TagService.GetWithUsageAsync(ViewerScope.From(_user));
         _load = false;
     }
 

@@ -30,7 +30,7 @@ public sealed class NooseiContentToolTests
     {
         using var db = ctx.NewContext();
         db.People.Add(Seed.Person(id: OpenPerson, name: "Otto Offen"));
-        db.People.Add(Seed.Person(id: SecretPerson, name: "Gerd Geheim", configure: p => p.IsClassified = true));
+        db.People.Add(Seed.Person(id: SecretPerson, name: "Gerd Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         db.SaveChanges();
     }
 

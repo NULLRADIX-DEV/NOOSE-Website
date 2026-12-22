@@ -2,7 +2,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Abductions;
 
-/// <summary>A record compromised by an abduction, resolved to a display name and route.</summary>
+/// <summary>A record compromised by an abduction; a hidden one has no name, route or note.</summary>
 public record CompromisedRecord(
     string CompromiseId,
     string AbductionId,
@@ -13,4 +13,5 @@ public record CompromisedRecord(
     string? TargetRoute,
     CompromiseStatus Status,
     string? Note,
-    DateTime CompromisedAt);
+    DateTime CompromisedAt,
+    bool TargetHidden = false);

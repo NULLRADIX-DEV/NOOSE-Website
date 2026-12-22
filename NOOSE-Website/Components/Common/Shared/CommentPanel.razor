@@ -119,7 +119,6 @@
     private bool _load = true;
     private bool _saves;
     private bool _isLeadership;
-    private bool _mayClassifiedRead;
     private bool _mayRealName;
     private bool _mayWrite;
     private bool _canShareChildren;
@@ -136,7 +135,6 @@
     protected override async Task OnInitializedAsync()
     {
         _isLeadership = User.IsLeadership();
-        _mayClassifiedRead = User.MayClassifiedRead();
         _mayRealName = User.MayRealNameSee();
         _mayWrite = User.MayWrite();
         // leadership: per-item release only matters when the record is shell-released
@@ -154,8 +152,7 @@
         var comments = await CommentService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User));
         // resolve all comment mentions in one batch
         var segments = await MentionService.ResolveManyAsync(
-            comments.Select(k => (string?)k.Text).ToList(), _mayClassifiedRead, User.GetAgentId(),
-            partnerAgency: User.GetPartnerAgency());
+            comments.Select(k => (string?)k.Text).ToList(), ViewerScope.From(User));
         _entries = comments.Select((k, i) => new Entry(k, segments[i])).ToList();
         _load = false;
     }

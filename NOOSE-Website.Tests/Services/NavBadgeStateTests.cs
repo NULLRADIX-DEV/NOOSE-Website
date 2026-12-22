@@ -98,7 +98,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
             .Returns(_ => Meet(1));
         _regulation.GetOpenCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(_ => Meet(1));
-        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
             .Returns(_ => Meet(1));
         _counts.CountAsync(NavBadgeHub.Financing, Arg.Any<CancellationToken>()).Returns(_ => Meet(2));
 
@@ -128,7 +128,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     [Fact]
     public async Task Leadership_loads_all()
     {
-        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(1);
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(1);
         _wanted.GetPendingRequestCountAsync(Arg.Any<CancellationToken>()).Returns(2);
         _bounty.GetPendingRequestCountAsync(Arg.Any<CancellationToken>()).Returns(3);
         _personnel.CountOpenPromotionRequestsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(4);
@@ -158,7 +158,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         await Settle();
         Assert.Equal(0, raised);
 
-        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(1);
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(1);
         _shares.Report();
         await Settle();
         Assert.Equal(1, raised);
@@ -245,7 +245,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
     public async Task Older_overlapping_load_never_overwrites_the_newer_one()
     {
         await _state.InitializeAsync(Leader(), live: true);
-        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(
             async _ => { await Task.Delay(400); return 1; },
             _ => Task.FromResult(2));
 
@@ -265,7 +265,7 @@ public sealed class NavBadgeStateTests : IAsyncDisposable
         _state.Changed += () => throw new InvalidOperationException("broken");
         _state.Changed += () => Interlocked.Increment(ref raised);
 
-        _requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(3);
+        _requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(3);
         _shares.Report();
         await Settle();
 

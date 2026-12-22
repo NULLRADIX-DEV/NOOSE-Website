@@ -2399,4 +2399,57 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void CountsOverReferences_DropTheHiddenRecordsWithoutAskingTheRule()
+    {
+        var hidden = Hidden(nameof(Person), "Faction", "Document");
+
+        foreach (var sql in new[]
+        {
+            _db.TagMappings.WithoutHidden(_db, hidden, z => z.EntityType, z => z.EntityId)
+                .GroupBy(z => z.TagId).Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            _db.Links.WithoutHidden(_db, hidden).GroupBy(l => new { l.SourceType, l.TargetType })
+                .Select(g => new { g.Key.SourceType, g.Key.TargetType, Count = g.Count() }).ToQueryString(),
+            _db.Followups.WithoutHidden(_db, hidden, w => w.EntityType, w => w.EntityId).Where(w => w.Done).ToQueryString(),
+            _db.ClassificationHistory.WithoutHidden(_db, hidden, h => h.EntityType, h => h.EntityId).ToQueryString(),
+        })
+        {
+            Assert.Contains("'Person-hidden-1'", sql, StringComparison.Ordinal);
+            Assert.Contains("`PersonId` IN", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("`Freigabe`", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
+            Assert.InRange(Occurrences(sql, "SELECT"), 1, 8);
+        }
+        // the trash of the counted rows stays out
+        Assert.Contains("`IstGeloescht`", _db.Links.WithoutHidden(_db, hidden).ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("`IstGeloescht`",
+            _db.Followups.WithoutHidden(_db, hidden, w => w.EntityType, w => w.EntityId).ToQueryString(), StringComparison.Ordinal);
+        Assert.Equal(1, Occurrences(_db.TagMappings.WithoutHidden(_db, HiddenRecords.None, z => z.EntityType, z => z.EntityId)
+            .ToQueryString(), "SELECT"));
+    }
+
+    [Fact]
+    public void CountsThroughAVisibleRecord_Translate()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var people = _db.People.OnlyVisible(_db, scope.Clearance).Select(p => p.Id);
+        var readable = _db.People.IgnoreQueryFilters().OnlyVisible(_db, scope.Clearance).Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.PersonDocs.Where(d => people.Contains(d.PersonId)).GroupBy(d => d.Outcome)
+                .Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            _db.FactionMembers.Where(m => m.FactionId == "f" && people.Contains(m.PersonId)).Select(m => m.PersonId).Distinct().ToQueryString(),
+            _db.PersonRelations.Where(r => people.Contains(r.PersonAId) && people.Contains(r.PersonBId))
+                .GroupBy(r => r.Type).Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            // names of what stays closed, trash included
+            _db.People.IgnoreQueryFilters().Where(p => !readable.Contains(p.Id)).Select(p => new { p.Name, p.CaseNumber }).ToQueryString(),
+            _db.People.OnlyActive().OnlyVisible(_db, scope.Clearance).OnlyRestricted().ToQueryString(),
+        })
+        {
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        }
+    }
 }

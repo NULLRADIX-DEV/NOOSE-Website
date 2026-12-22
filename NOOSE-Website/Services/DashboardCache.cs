@@ -20,7 +20,7 @@ public sealed class DashboardCache(IMemoryCache cache, TimeProvider clock)
     public async Task<T> GetOrAddAsync<T>(string part, DashboardAudience audience,
         Func<CancellationToken, Task<T>> load, CancellationToken ct)
     {
-        var key = $"{part}|{audience.IsLeadership}";
+        var key = $"{part}|{audience.Key}";
         while (true)
         {
             Entry<T> entry;

@@ -115,7 +115,7 @@ public sealed class ReadAreaTool(
                 case Templates: await TemplatesAsync(sb, max, context.Scope, cancellationToken); break;
                 case Recruiting: await RecruitingAsync(sb, max, context.Actor, cancellationToken); break;
                 case Keywords: await KeywordsAsync(sb, max, context.Scope, cancellationToken); break;
-                case Notifications: await NotificationsAsync(sb, max, context.Actor, cancellationToken); break;
+                case Notifications: await NotificationsAsync(sb, max, context, cancellationToken); break;
                 case Tickets: await TicketsAsync(sb, max, context.Actor, cancellationToken); break;
                 case PublicVoice: await PublicVoiceAsync(sb, max, context.Actor, cancellationToken); break;
                 default: await TrainingAsync(sb, max, cancellationToken); break;
@@ -527,13 +527,13 @@ public sealed class ReadAreaTool(
 
     private async Task KeywordsAsync(StringBuilder sb, int max, ViewerScope scope, CancellationToken ct)
     {
-        // usage counts aggregate across records the viewer may not open; the Stichworte admin page is leadership-gated,
-        // so keep the global list to leadership. Per-record tags stay readable via the lies_akteninhalt stichworte section
+        // the Stichworte admin page is leadership-gated, so keep the global list to leadership;
+        // the tags of one record stay readable via lies_akteninhalt
         if (!scope.MayClassifiedRead)
         {
             return;
         }
-        var rows = (await tags.GetWithUsageAsync(ct))
+        var rows = (await tags.GetWithUsageAsync(scope, ct))
             .OrderByDescending(t => t.Count).ThenBy(t => t.Tag.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         if (rows.Count == 0)
@@ -544,17 +544,23 @@ public sealed class ReadAreaTool(
         Section(sb, "Stichworte mit Nutzung", max, rows.Count, rows.Select(t => $"{Free(t.Tag.Name)} ({t.Count})"));
     }
 
-    private async Task NotificationsAsync(StringBuilder sb, int max, ClaimsPrincipal actor, CancellationToken ct)
+    private async Task NotificationsAsync(StringBuilder sb, int max, NooseiToolContext context, CancellationToken ct)
     {
+        var actor = context.Actor;
         // always the asking agent's own, by construction of the service — never anyone else's
-        var rows = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        // an old title outlives the right to its record
+        var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
+        var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
+        var rows = page.Where(n => !hidden.In(n.Title)).ToList();
         if (rows.Count == 0)
         {
             return;
         }
         // GetOwnAsync returns only the most-recent page, so its count is not the grand total; take the exact unread
         // figure from the counter instead of deriving it from the page
-        var unread = await notifications.GetUnreadCountAsync(actor, ct);
+        var unread = Math.Max(0, await notifications.GetUnreadCountAsync(actor, ct)
+            - page.Count(n => n.ReadAt is null && hidden.In(n.Title)));
         sb.AppendLine("Benachrichtigungen");
         sb.Append("Ungelesen: ").Append(unread).AppendLine();
         sb.Append("— Neueste (").Append(Math.Min(max, rows.Count)).AppendLine(") —");

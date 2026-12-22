@@ -183,7 +183,7 @@ public sealed class RadioServiceTests
             db.Factions.Add(Seed.Faction(id: "fx", name: "Geheim", configure: f =>
             {
                 f.Radio = "777.7";
-                f.IsClassified = true;
+                f.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.SaveChanges();
         }
@@ -361,7 +361,7 @@ public sealed class RadioServiceTests
         {
             db.Factions.Add(Seed.Faction("released", "Ballas", f => f.Radio = "200.1"));
             db.Factions.Add(Seed.Faction("hidden", "Vagos", f => f.Radio = "200.2"));
-            db.Factions.Add(Seed.Faction("vs", "Geheim", f => { f.Radio = "200.3"; f.IsClassified = true; }));
+            db.Factions.Add(Seed.Faction("vs", "Geheim", f => { f.Radio = "200.3"; f.SecrecyLevel = DocumentClassification.Leadership; }));
             db.PartnerShares.Add(new PartnerShare { EntityType = "Faction", EntityId = "released", Agency = PartnerAgency.LSPD });
             db.SaveChanges();
         }

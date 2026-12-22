@@ -173,7 +173,7 @@ else
             return;
         }
         StateHasChanged();
-        await _phases.RunAsync(run, RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, c), entries =>
+        await _phases.RunAsync(run, RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, ViewerScope.From(_user), c), entries =>
         {
             _entries = entries;
             _entriesLoaded = true;

@@ -54,7 +54,7 @@ public class MentionHtmlTests
     public void Rewrite_Resolved_WritesLink()
     {
         var html = $"<p>Siehe {Token("Person", Guid1)}.</p>";
-        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max Mustermann", href: "/personen/1"), isLeadership: false);
+        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max Mustermann", href: "/personen/1"), mayCovert: false);
 
         Assert.Contains("<a class=\"erwaehnung\" href=\"/personen/1\">@Max Mustermann</a>", result);
         Assert.DoesNotContain("@{", result);
@@ -66,7 +66,7 @@ public class MentionHtmlTests
     public void Rewrite_ResolvedWithoutHref_WritesChipNotLink()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Agent", Guid1)}</p>",
-            Map("Agent", Guid1, "SHADOW", href: null), isLeadership: false);
+            Map("Agent", Guid1, "SHADOW", href: null), mayCovert: false);
 
         Assert.DoesNotContain("<a ", result);
         Assert.Contains("SHADOW", result);
@@ -78,7 +78,7 @@ public class MentionHtmlTests
     public void Rewrite_ClassifiedWithoutRight_HidesTheName()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid1)}</p>",
-            Map("Person", Guid1, "Geheime Person", classified: true), isLeadership: false);
+            Map("Person", Guid1, "Geheime Person", classified: true), mayCovert: false);
 
         Assert.Contains("Verschlusssache", result);
         Assert.DoesNotContain("Geheime Person", result);
@@ -89,7 +89,7 @@ public class MentionHtmlTests
     public void Rewrite_ClassifiedWithRight_ShowsTheName()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid1)}</p>",
-            Map("Person", Guid1, "Geheime Person", classified: true), isLeadership: true);
+            Map("Person", Guid1, "Geheime Person", classified: true), mayCovert: true);
 
         Assert.Contains("Geheime Person", result);
         Assert.DoesNotContain("Verschlusssache", result);
@@ -101,7 +101,7 @@ public class MentionHtmlTests
     public void Rewrite_Unresolved_WritesUnavailable()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid2)}</p>",
-            Map("Person", Guid1, "Max"), isLeadership: true);
+            Map("Person", Guid1, "Max"), mayCovert: true);
 
         Assert.Contains("nicht verfügbar", result);
         Assert.DoesNotContain("Max", result);
@@ -114,7 +114,7 @@ public class MentionHtmlTests
     public void Rewrite_Plain_WritesBareTextWithoutMarkup()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid1)}</p>",
-            Map("Person", Guid1, "Max Mustermann"), isLeadership: false, plain: true);
+            Map("Person", Guid1, "Max Mustermann"), mayCovert: false, plain: true);
 
         Assert.Contains("Max Mustermann", result);
         Assert.DoesNotContain("erwaehnung", result);
@@ -127,7 +127,7 @@ public class MentionHtmlTests
     public void Rewrite_TokenInAttribute_StaysUntouched()
     {
         var html = $"<a href=\"/suche?q={Token("Person", Guid1)}\">Treffer</a>";
-        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), isLeadership: true);
+        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), mayCovert: true);
 
         Assert.Contains($"/suche?q={Token("Person", Guid1)}", result);
         Assert.DoesNotContain("class=\"erwaehnung\"", result);
@@ -137,7 +137,7 @@ public class MentionHtmlTests
     public void Rewrite_TokenInsideLink_DoesNotNestAnchors()
     {
         var html = $"<a href=\"/x\">Siehe {Token("Person", Guid1)}</a>";
-        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), isLeadership: true);
+        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), mayCovert: true);
 
         Assert.Equal(1, result.Split("<a ").Length - 1);
         Assert.Contains("Max", result);
@@ -147,7 +147,7 @@ public class MentionHtmlTests
     public void Rewrite_EncodesTheDisplayName()
     {
         var result = MentionHtml.Rewrite($"<p>{Token("Person", Guid1)}</p>",
-            Map("Person", Guid1, "<script>alert(1)</script>"), isLeadership: true);
+            Map("Person", Guid1, "<script>alert(1)</script>"), mayCovert: true);
 
         Assert.DoesNotContain("<script>", result);
         Assert.Contains("&lt;script&gt;", result);
@@ -157,7 +157,7 @@ public class MentionHtmlTests
     public void Rewrite_KeepsSurroundingMarkup()
     {
         var html = $"<p><strong>Fett</strong> {Token("Person", Guid1)}</p><table><tr><td>Zelle</td></tr></table>";
-        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), isLeadership: true);
+        var result = MentionHtml.Rewrite(html, Map("Person", Guid1, "Max"), mayCovert: true);
 
         Assert.Contains("<strong>Fett</strong>", result);
         Assert.Contains("Zelle", result);
@@ -167,7 +167,7 @@ public class MentionHtmlTests
     public void Rewrite_NoToken_ReturnsInputVerbatim()
     {
         const string html = "<p>Ganz normaler Text.</p>";
-        Assert.Equal(html, MentionHtml.Rewrite(html, new(), isLeadership: true));
+        Assert.Equal(html, MentionHtml.Rewrite(html, new(), mayCovert: true));
     }
 
     // ---------- the token is plain text, so the existing pipeline carries it ----------

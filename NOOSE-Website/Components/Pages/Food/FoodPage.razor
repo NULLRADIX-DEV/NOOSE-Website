@@ -98,7 +98,7 @@ else
     private List<FoodRequestDisplay> _own = new();
     private List<FoodRequestDisplay> _all = new();
     private FoodRequestStatus? _filter = FoodRequestStatus.Requested;
-    private readonly StatisticsScope _statsScope = new(false, StatisticsRange.Months12);
+    private readonly StatisticsScope _statsScope = new(default, StatisticsRange.Months12);
 
     protected override async Task OnInitializedAsync()
     {

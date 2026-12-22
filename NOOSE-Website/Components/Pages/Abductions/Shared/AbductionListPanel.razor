@@ -84,6 +84,8 @@
 </MudStack>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private bool _load = true;
     private List<AbductionDisplay> _rows = new();
 
@@ -105,7 +107,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _rows = await AbductionService.GetListAsync();
+        _rows = await AbductionService.GetListAsync(ViewerScope.From((await AuthStateTask).User));
         _load = false;
     }
 }

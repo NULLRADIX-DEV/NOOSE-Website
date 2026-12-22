@@ -78,7 +78,7 @@ public sealed class FoodStatisticsServiceTests
             await db.SaveChangesAsync();
         }
 
-        var stats = await Build(ctx).GetAsync(new StatisticsScope(true, StatisticsRange.Months12));
+        var stats = await Build(ctx).GetAsync(new StatisticsScope(TestScopes.Leader, StatisticsRange.Months12));
 
         Assert.Equal((2, 3), (stats.IssuedFood, stats.IssuedDrink));
         Assert.Equal(6, stats.RequestCount);

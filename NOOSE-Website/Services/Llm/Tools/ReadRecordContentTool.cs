@@ -599,7 +599,7 @@ public sealed class ReadRecordContentTool(
             return titles.GetValueOrDefault(id) ?? NooseiRecordTypes.German(type);
         }
         var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], ct,
-            mayAllTaskforces: scope.MayAllTaskforces, meId: scope.MeId);
+            mayAllTaskforces: scope.MayAllTaskforces, meId: scope.MeId, viewer: scope);
         return resolved.TryGetValue((type, id), out var row) && !string.IsNullOrWhiteSpace(row.Display)
             ? row.Display
             : NooseiRecordTypes.German(type);

@@ -29,11 +29,13 @@ public class ThroughputStatisticsService(
 
             // a past bucket must not shrink when an old record is archived today
             var newPeople = await db.People
-                .Where(p => (scope.IncludeClassified || !p.IsClassified) && p.CreatedAt >= start)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(p => p.CreatedAt >= start)
                 .Select(p => p.CreatedAt)
                 .ToListAsync(cancellationToken);
+            var people = db.People.OnlyVisible(db, scope.Clearance).Select(p => p.Id);
             var measures = await db.PersonDocs
-                .Where(d => (scope.IncludeClassified || !d.Person!.IsClassified) && d.Timestamp >= start)
+                .Where(d => people.Contains(d.PersonId) && d.Timestamp >= start)
                 .Select(d => d.Timestamp)
                 .ToListAsync(cancellationToken);
 
@@ -57,8 +59,8 @@ public class ThroughputStatisticsService(
             // only completed cases have a cycle time at all
             // a past bucket must not shrink when an old record is archived today
             var spans = await db.Cases
-                .Where(c => (scope.IncludeClassified || !c.IsClassified)
-                    && c.CompletedAt != null && c.CompletedAt >= start)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(c => c.CompletedAt != null && c.CompletedAt >= start)
                 .Select(c => new { c.CreatedAt, Completed = c.CompletedAt!.Value })
                 .ToListAsync(cancellationToken);
 
@@ -95,12 +97,13 @@ public class ThroughputStatisticsService(
 
             // a past bucket must not shrink when an old record is archived today
             var opened = await db.Cases
-                .Where(c => (scope.IncludeClassified || !c.IsClassified) && c.CreatedAt >= start)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(c => c.CreatedAt >= start)
                 .Select(c => c.CreatedAt)
                 .ToListAsync(cancellationToken);
             var closed = await db.Cases
-                .Where(c => (scope.IncludeClassified || !c.IsClassified)
-                    && c.CompletedAt != null && c.CompletedAt >= start)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(c => c.CompletedAt != null && c.CompletedAt >= start)
                 .Select(c => c.CompletedAt!.Value)
                 .ToListAsync(cancellationToken);
 
@@ -120,7 +123,9 @@ public class ThroughputStatisticsService(
         var now = DateTime.UtcNow;
         var start = scope.StartUtc(now);
 
+        var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
         var rows = await db.Followups
+            .WithoutHidden(db, hidden, f => f.EntityType, f => f.EntityId)
             .Where(f => f.DueAt >= start)
             .Select(f => new { f.DueAt, f.Done, f.DoneAt })
             .ToListAsync(cancellationToken);

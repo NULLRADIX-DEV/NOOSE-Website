@@ -48,8 +48,6 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         {
             return new GraphData(Array.Empty<GraphNode>(), Array.Empty<GraphEdge>(), false);
         }
-        var isLeadership = viewer.IsLeadership();
-        var meId = viewer.GetAgentId();
 
         var rawEdges = await GraphEdgeLoader.LoadRawEdgesAsync(db, query.KindFilter, cancellationToken);
 
@@ -72,7 +70,7 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
             keys.Add(markKey);
         }
 
-        var node = await ResolveNodeAsync(db, keys, isLeadership, meId, viewer.IsPartner(), cancellationToken);
+        var node = await ResolveNodeAsync(db, keys, ViewerScope.From(viewer), cancellationToken);
         await KeepPartnerVisibleAsync(db, node, viewer, cancellationToken);
 
         if (query.TypeFilter is { Count: > 0 })
@@ -168,8 +166,6 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         {
             return new PathResult(false, Array.Empty<GraphNode>(), Array.Empty<GraphEdge>());
         }
-        var isLeadership = viewer.IsLeadership();
-        var meId = viewer.GetAgentId();
 
         var sourceKey = $"{sourceType}:{sourceId}";
         var targetKey = $"{targetType}:{targetId}";
@@ -181,7 +177,7 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
             keys.Add(k.Source);
             keys.Add(k.Target);
         }
-        var node = await ResolveNodeAsync(db, keys, isLeadership, meId, viewer.IsPartner(), cancellationToken);
+        var node = await ResolveNodeAsync(db, keys, ViewerScope.From(viewer), cancellationToken);
         await KeepPartnerVisibleAsync(db, node, viewer, cancellationToken);
 
         if (!node.ContainsKey(sourceKey) || !node.ContainsKey(targetKey))
@@ -312,9 +308,9 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
 
     // ---- Resolve nodes ----
 
-    /// <remarks><paramref name="allTaskforces"/>: a partner sees released taskforces it is no member of; the partner filter gates them afterwards.</remarks>
+    /// <remarks>A partner sees released taskforces it is no member of; the partner filter gates them afterwards.</remarks>
     private static async Task<Dictionary<string, GraphNode>> ResolveNodeAsync(
-        AppDbContext db, IEnumerable<string> keys, bool isLeadership, string? meId, bool allTaskforces, CancellationToken cancellationToken)
+        AppDbContext db, IEnumerable<string> keys, ViewerScope scope, CancellationToken cancellationToken)
     {
         var targetType = new Dictionary<string, HashSet<string>>();
         foreach (var key in keys)
@@ -344,20 +340,16 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var personIds = Ids(nameof(Person));
         if (personIds.Count > 0)
         {
-            var rows = await db.People.Where(p => personIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified, p.Classification, p.CreatedAt, p.ThreatScore, p.IsArchived })
+            var rows = await db.People.OnlyVisible(db, scope.Clearance).Where(p => personIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.SecrecyLevel, p.Classification, p.CreatedAt, p.ThreatScore, p.IsArchived })
                 .ToListAsync(cancellationToken);
             foreach (var x in rows)
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(Person)}:{x.Id}"] = Mk(nameof(Person), x.Id, x.Name, x.CaseNumber, $"/personen/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(Person)}:{x.Id}"] = Mk(nameof(Person), x.Id, x.Name, x.CaseNumber, $"/personen/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { CreatedAt = x.CreatedAt, ThreatScore = x.ThreatScore, IsArchived = x.IsArchived };
             }
 
-            var visiblePers = rows.Where(r => isLeadership || !r.IsClassified).Select(r => r.Id).ToList();
+            var visiblePers = rows.Select(r => r.Id).ToList();
             if (visiblePers.Count > 0)
             {
                 var photos = await db.PersonPhotos.Where(f => visiblePers.Contains(f.PersonId))
@@ -379,14 +371,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var factionIds = Ids(nameof(Faction));
         if (factionIds.Count > 0)
         {
-            foreach (var x in await db.Factions.Where(f => factionIds.Contains(f.Id))
-                .Select(f => new { f.Id, f.Name, f.CaseNumber, f.IsClassified, f.Classification, f.CreatedAt, f.ThreatScore, f.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Factions.OnlyVisible(db, scope.Clearance).Where(f => factionIds.Contains(f.Id))
+                .Select(f => new { f.Id, f.Name, f.CaseNumber, f.SecrecyLevel, f.Classification, f.CreatedAt, f.ThreatScore, f.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(Faction)}:{x.Id}"] = Mk(nameof(Faction), x.Id, x.Name, x.CaseNumber, $"/fraktionen/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(Faction)}:{x.Id}"] = Mk(nameof(Faction), x.Id, x.Name, x.CaseNumber, $"/fraktionen/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { CreatedAt = x.CreatedAt, ThreatScore = x.ThreatScore, IsArchived = x.IsArchived };
             }
         }
@@ -395,14 +383,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var groupsIds = Ids(nameof(PersonGroup));
         if (groupsIds.Count > 0)
         {
-            foreach (var x in await db.PersonGroups.Where(g => groupsIds.Contains(g.Id))
-                .Select(g => new { g.Id, g.Name, g.CaseNumber, g.IsClassified, g.Classification, g.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.PersonGroups.OnlyVisible(db, scope.Clearance).Where(g => groupsIds.Contains(g.Id))
+                .Select(g => new { g.Id, g.Name, g.CaseNumber, g.SecrecyLevel, g.Classification, g.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(PersonGroup)}:{x.Id}"] = Mk(nameof(PersonGroup), x.Id, x.Name, x.CaseNumber, $"/personengruppen/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(PersonGroup)}:{x.Id}"] = Mk(nameof(PersonGroup), x.Id, x.Name, x.CaseNumber, $"/personengruppen/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { IsArchived = x.IsArchived };
             }
         }
@@ -411,14 +395,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var partyIds = Ids(nameof(Party));
         if (partyIds.Count > 0)
         {
-            foreach (var x in await db.Parties.Where(p => partyIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified, p.Classification, p.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Parties.OnlyVisible(db, scope.Clearance).Where(p => partyIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Name, p.CaseNumber, p.SecrecyLevel, p.Classification, p.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(Party)}:{x.Id}"] = Mk(nameof(Party), x.Id, x.Name, x.CaseNumber, $"/parteien/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(Party)}:{x.Id}"] = Mk(nameof(Party), x.Id, x.Name, x.CaseNumber, $"/parteien/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { IsArchived = x.IsArchived };
             }
         }
@@ -427,14 +407,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var drugRouteIds = Ids(nameof(DrugRoute));
         if (drugRouteIds.Count > 0)
         {
-            foreach (var x in await db.DrugRoutes.Where(r => drugRouteIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.IsClassified, r.Classification, r.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.DrugRoutes.OnlyVisible(db, scope.Clearance).Where(r => drugRouteIds.Contains(r.Id))
+                .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.SecrecyLevel, r.Classification, r.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(DrugRoute)}:{x.Id}"] = Mk(nameof(DrugRoute), x.Id, x.Designation, x.CaseNumber, $"/drogenrouten/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(DrugRoute)}:{x.Id}"] = Mk(nameof(DrugRoute), x.Id, x.Designation, x.CaseNumber, $"/drogenrouten/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { IsArchived = x.IsArchived };
             }
         }
@@ -443,14 +419,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var operationIds = Ids(nameof(Operation));
         if (operationIds.Count > 0)
         {
-            foreach (var x in await db.Operations.Where(o => operationIds.Contains(o.Id))
-                .Select(o => new { o.Id, o.Title, o.CaseNumber, o.IsClassified, o.Classification, o.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Operations.OnlyVisible(db, scope.Clearance).Where(o => operationIds.Contains(o.Id))
+                .Select(o => new { o.Id, o.Title, o.CaseNumber, o.SecrecyLevel, o.Classification, o.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(Operation)}:{x.Id}"] = Mk(nameof(Operation), x.Id, x.Title, x.CaseNumber, $"/operationen/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(Operation)}:{x.Id}"] = Mk(nameof(Operation), x.Id, x.Title, x.CaseNumber, $"/operationen/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { IsArchived = x.IsArchived };
             }
         }
@@ -459,14 +431,10 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var caseIds = Ids(nameof(Case));
         if (caseIds.Count > 0)
         {
-            foreach (var x in await db.Cases.Where(v => caseIds.Contains(v.Id))
-                .Select(v => new { v.Id, v.Title, v.CaseNumber, v.IsClassified, v.Classification, v.IsArchived }).ToListAsync(cancellationToken))
+            foreach (var x in await db.Cases.OnlyVisible(db, scope.Clearance).Where(v => caseIds.Contains(v.Id))
+                .Select(v => new { v.Id, v.Title, v.CaseNumber, v.SecrecyLevel, v.Classification, v.IsArchived }).ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
-                result[$"{nameof(Case)}:{x.Id}"] = Mk(nameof(Case), x.Id, x.Title, x.CaseNumber, $"/vorgaenge/{x.Id}", (int)x.Classification, x.IsClassified)
+                result[$"{nameof(Case)}:{x.Id}"] = Mk(nameof(Case), x.Id, x.Title, x.CaseNumber, $"/vorgaenge/{x.Id}", (int)x.Classification, DocumentClassificationRules.IsRestricted(x.SecrecyLevel))
                     with { IsArchived = x.IsArchived };
             }
         }
@@ -475,7 +443,7 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var taskforceIds = Ids(nameof(Taskforce));
         if (taskforceIds.Count > 0)
         {
-            var visible = await TaskforceVisibility.VisibleIdsAsync(db, taskforceIds, isLeadership || allTaskforces, meId, cancellationToken);
+            var visible = await TaskforceVisibility.VisibleIdsAsync(db, taskforceIds, scope.MayAllTaskforces || scope.IsPartner, scope.MeId, cancellationToken);
             foreach (var x in await db.Taskforces.Where(t => visible.Contains(t.Id))
                 .Select(t => new { t.Id, t.Name, t.CaseNumber, t.IsClassified, t.IsArchived }).ToListAsync(cancellationToken))
             {
@@ -488,7 +456,8 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         var jobIds = Ids(nameof(Job));
         if (jobIds.Count > 0)
         {
-            foreach (var x in await db.Jobs.Where(a => jobIds.Contains(a.Id))
+            var visible = await JobVisibility.VisibleIdsAsync(db, jobIds, scope.MayClassifiedRead, scope.MeId, cancellationToken);
+            foreach (var x in await db.Jobs.Where(a => visible.Contains(a.Id))
                 .Select(a => new { a.Id, a.Title, a.CaseNumber }).ToListAsync(cancellationToken))
             {
                 result[$"{nameof(Job)}:{x.Id}"] = Mk(nameof(Job), x.Id, x.Title, x.CaseNumber, $"/aufgaben/{x.Id}", 0, false);
@@ -523,17 +492,13 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         if (docIds.Count > 0)
         {
             foreach (var x in await db.PersonDocs.Where(d => docIds.Contains(d.Id))
-                .Join(db.People, d => d.PersonId, p => p.Id,
-                      (d, p) => new { d.Id, d.Timestamp, PersonId = p.Id, PersonName = p.Name, p.IsClassified })
+                .Join(db.People.OnlyVisible(db, scope.Clearance), d => d.PersonId, p => p.Id,
+                      (d, p) => new { d.Id, d.Timestamp, PersonId = p.Id, PersonName = p.Name, p.SecrecyLevel })
                 .ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
                 result[$"{nameof(PersonDoc)}:{x.Id}"] = Mk(nameof(PersonDoc), x.Id,
                     $"Dok – {x.PersonName}", x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy"),
-                    $"/personen/{x.PersonId}?tab=doks", 0, x.IsClassified);
+                    $"/personen/{x.PersonId}?tab=doks", 0, DocumentClassificationRules.IsRestricted(x.SecrecyLevel));
             }
         }
 
@@ -542,17 +507,13 @@ public class GraphService(IDbContextFactory<AppDbContext> dbFactory, IPartnerVis
         if (observationIds.Count > 0)
         {
             foreach (var x in await db.Observations.Where(o => observationIds.Contains(o.Id))
-                .Join(db.People, o => o.PersonId, p => p.Id,
-                      (o, p) => new { o.Id, o.Start, PersonId = p.Id, PersonName = p.Name, p.IsClassified })
+                .Join(db.People.OnlyVisible(db, scope.Clearance), o => o.PersonId, p => p.Id,
+                      (o, p) => new { o.Id, o.Start, PersonId = p.Id, PersonName = p.Name, p.SecrecyLevel })
                 .ToListAsync(cancellationToken))
             {
-                if (x.IsClassified && !isLeadership)
-                {
-                    continue;
-                }
                 result[$"{nameof(Observation)}:{x.Id}"] = Mk(nameof(Observation), x.Id,
                     $"Observation – {x.PersonName}", x.Start.ToLocalTime().ToString("dd.MM.yyyy"),
-                    $"/personen/{x.PersonId}?tab=ueberwachung", 0, x.IsClassified);
+                    $"/personen/{x.PersonId}?tab=ueberwachung", 0, DocumentClassificationRules.IsRestricted(x.SecrecyLevel));
             }
         }
 

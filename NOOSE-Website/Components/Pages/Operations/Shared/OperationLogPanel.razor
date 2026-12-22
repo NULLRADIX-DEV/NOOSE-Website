@@ -147,8 +147,7 @@
     {
         var entries = await LogService.GetEntriesAsync(OperationId, ViewerScope.From(User));
         var segments = await MentionService.ResolveManyAsync(
-            entries.Select(e => (string?)e.Text).ToList(), User.MayClassifiedRead(), _myId,
-            partnerAgency: User.GetPartnerAgency());
+            entries.Select(e => (string?)e.Text).ToList(), ViewerScope.From(User));
         _entries = entries.Select((e, i) => new Row(e, segments[i])).ToList();
         _load = false;
     }

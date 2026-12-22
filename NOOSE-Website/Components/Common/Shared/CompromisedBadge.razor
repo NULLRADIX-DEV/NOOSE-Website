@@ -63,7 +63,7 @@
             _active = new();
             return;
         }
-        var all = await AbductionService.GetForTargetAsync(EntityType, EntityId);
+        var all = await AbductionService.GetForTargetAsync(EntityType, EntityId, ViewerScope.From((await AuthStateTask).User));
         Show(all.Where(c => c.Status == CompromiseStatus.Compromised).ToList());
     }
 

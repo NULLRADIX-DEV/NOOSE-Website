@@ -55,6 +55,11 @@ public sealed class DossierSummaryService(
         {
             return null;
         }
+        // written for agents of the FIB
+        if (scope.IsPartner)
+        {
+            return new DossierSummaryView(IsConfigured, false, null, null, false);
+        }
 
         var row = await db.DossierSummaries.AsNoTracking()
             .FirstOrDefaultAsync(x => x.EntityType == entityType && x.EntityId == entityId, cancellationToken);
@@ -67,7 +72,11 @@ public sealed class DossierSummaryService(
         // Null scope on purpose: the cached brief is generated at minimum privilege, so the hash must be too.
         var context = await DossierContextBuilder.BuildAsync(db, entityType, entityId, null, cancellationToken);
         var stale = context is null || Hash(PromptRedactor.Clip(context.Value.Text)) != row.ContentHash;
-        return View(row, stale);
+        var view = View(row, stale);
+        // an up-to-date one fits its readers; an old one was written under other levels
+        return stale && view.Brief is { } brief && (await HiddenNames.LoadAsync(db, scope, cancellationToken)).In(Flat(brief))
+            ? new DossierSummaryView(IsConfigured, false, null, null, false)
+            : view;
     }
 
     public async Task<DossierSummaryView> GenerateAsync(string entityType, string entityId, ClaimsPrincipal actor, bool force, CancellationToken cancellationToken = default)
@@ -314,6 +323,13 @@ public sealed class DossierSummaryService(
     private static readonly Regex FenceRegex = new(@"^```[a-zA-Z]*\s*|\s*```$", RegexOptions.Multiline | RegexOptions.Compiled);
 
     // ---- helpers ----
+
+    /// <summary>Everything a brief says, for a search through it.</summary>
+    private static string Flat(DossierBrief brief)
+        => string.Join('\n', new[] { brief.Tldr, brief.EinstufungBewertung, brief.Risiko.Begruendung }
+            .Concat(brief.Kernpunkte).Concat(brief.OffenePunkte)
+            .Concat(brief.Verbindungen.SelectMany(v => new[] { v.Wer, v.Art, v.Relevanz }))
+            .Concat(brief.Verlauf.Select(v => v.Was)));
 
     private DossierSummaryView View(DossierSummary row, bool stale)
     {

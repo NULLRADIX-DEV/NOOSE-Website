@@ -6,5 +6,5 @@ namespace NOOSE_Website.Services.Statistics;
 public interface IStatisticsService
 {
     /// <summary>Builds full statistics report for caller.</summary>
-    Task<StatisticsReport> GetReportAsync(bool isLeadership, string? meId, int topN = 10, CancellationToken cancellationToken = default);
+    Task<StatisticsReport> GetReportAsync(ViewerScope scope, int topN = 10, CancellationToken cancellationToken = default);
 }

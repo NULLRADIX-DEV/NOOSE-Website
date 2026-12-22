@@ -8,7 +8,7 @@ namespace NOOSE_Website.Tests.Services.Usage;
 
 public sealed class UsageStatisticsServiceTests
 {
-    private static readonly StatisticsScope Scope = new(false, StatisticsRange.Days30);
+    private static readonly StatisticsScope Scope = new(default, StatisticsRange.Days30);
 
     private static ClaimsPrincipalBuilder Admin() => ClaimsPrincipalBuilder.Agent("ad1").WithRank(Rank.Trainee).AsAdmin();
 
@@ -73,7 +73,7 @@ public sealed class UsageStatisticsServiceTests
     {
         using var ctx = new SqliteTestContext();
         var data = await new UsageStatisticsService(ctx.Factory)
-            .GetAsync(Admin(), new StatisticsScope(false, StatisticsRange.Months24));
+            .GetAsync(Admin(), new StatisticsScope(default, StatisticsRange.Months24));
 
         Assert.True(data.ClippedByRetention);
         Assert.Equal(Today.AddDays(-(UsageRules.RetentionDays - 1)), data.From);

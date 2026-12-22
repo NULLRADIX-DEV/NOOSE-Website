@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using System.Text.Json;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Calendar;
 using NOOSE_Website.Models.Common;
@@ -155,7 +156,7 @@ public sealed class NooseiCoverageToolTests
         }));
         db.Factions.Add(Seed.Faction(id: "f-secret", name: "Geheimbund", configure: f =>
         {
-            f.IsClassified = true;
+            f.SecrecyLevel = DocumentClassification.Leadership;
             f.ThreatScore = 90;
             f.ThreatDetailJson = detailJson;
         }));
@@ -178,7 +179,7 @@ public sealed class NooseiCoverageToolTests
         // the drivers name other records, and they were written against nobody's scope
         Assert.DoesNotContain("Gerd Geheim", result.Text);
         Assert.DoesNotContain("Vagos", result.Text);
-        Assert.Contains("Führung vorbehalten", result.Text);
+        Assert.Contains("dem Board vorbehalten", result.Text);
     }
 
     [Fact]
@@ -192,7 +193,7 @@ public sealed class NooseiCoverageToolTests
             Args("""{"typ":"Fraktion","id":"f-open"}"""), NooseiToolContext.From(Leader()));
 
         Assert.Contains("Treiber: Mitglied: Gerd Geheim; Konflikt: Vagos", result.Text);
-        Assert.DoesNotContain("Führung vorbehalten", result.Text);
+        Assert.DoesNotContain("dem Board vorbehalten", result.Text);
     }
 
     [Fact]
@@ -248,16 +249,29 @@ public sealed class NooseiCoverageToolTests
     [Fact]
     public async Task MyRecords_DropsInaccessibleEntriesWithoutCountingThem()
     {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Otto Offen"));
+            db.People.Add(Seed.Person("p3", "Gerd Geheim", p =>
+            {
+                p.CaseNumber = "P-3";
+                p.SecrecyLevel = DocumentClassification.Leadership;
+            }));
+            db.SaveChanges();
+        }
         var watchlist = Substitute.For<IWatchlistService>();
         watchlist.GetFollowedResolvedAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<FollowedRecord>
             {
                 new("Person", "p1", "Otto Offen", "/personen/p1", new DateTime(2026, 7, 1), true),
                 new("Person", "p2", "(nicht mehr zugänglich)", null, new DateTime(2026, 7, 2), false),
+                // open for the list, closed for the asking Section Chief
+                new("Person", "p3", "Gerd Geheim", "/personen/p3", new DateTime(2026, 7, 3), true),
             }));
 
-        var result = await new MyRecordsTool(watchlist)
-            .InvokeAsync(Args("{}"), NooseiToolContext.From(Junior()));
+        var result = await new MyRecordsTool(ctx.Factory, watchlist)
+            .InvokeAsync(Args("{}"), NooseiToolContext.From(ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build()));
 
         Assert.Contains("Beobachtungsliste (1)", result.Text);
         Assert.Contains("Person | Otto Offen", result.Text);
@@ -265,12 +279,20 @@ public sealed class NooseiCoverageToolTests
         // a watchlist keeps what an agent once had access to; naming or counting the rest is an existence oracle
         Assert.DoesNotContain("nicht mehr zugänglich", result.Text);
         Assert.DoesNotContain("p2", result.Text);
+        Assert.DoesNotContain("Gerd Geheim", result.Text);
         Assert.Single(result.Refs!);
     }
 
     [Fact]
     public async Task MyRecords_WithholdsTheIdOfATypeLiesAkteCannotOpen()
     {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max Mustermann"));
+            db.PersonDocs.Add(new PersonDoc { Id = "d1", PersonId = "p1" });
+            db.SaveChanges();
+        }
         var watchlist = Substitute.For<IWatchlistService>();
         watchlist.GetFollowedResolvedAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<FollowedRecord>
@@ -278,7 +300,7 @@ public sealed class NooseiCoverageToolTests
                 new("PersonDoc", "d1", "Vernehmung Mustermann", "/personen/p1?tab=doks", new DateTime(2026, 7, 1), true),
             }));
 
-        var result = await new MyRecordsTool(watchlist)
+        var result = await new MyRecordsTool(ctx.Factory, watchlist)
             .InvokeAsync(Args("{}"), NooseiToolContext.From(Junior()));
 
         // a dok is read through the person it sits in, so it never carries an id of its own
@@ -289,11 +311,12 @@ public sealed class NooseiCoverageToolTests
     [Fact]
     public async Task MyRecords_SaysSoWhenTheListIsEmpty()
     {
+        using var ctx = new SqliteTestContext();
         var watchlist = Substitute.For<IWatchlistService>();
         watchlist.GetFollowedResolvedAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<FollowedRecord>()));
 
-        var result = await new MyRecordsTool(watchlist)
+        var result = await new MyRecordsTool(ctx.Factory, watchlist)
             .InvokeAsync(Args("{}"), NooseiToolContext.From(Junior()));
 
         Assert.Contains("Keine Akten auf der Beobachtungsliste", result.Text);
@@ -439,8 +462,7 @@ public sealed class NooseiCoverageToolTests
         var id = Guid.NewGuid().ToString();
         var hidden = Guid.NewGuid().ToString();
         var mentions = Substitute.For<IMentionService>();
-        mentions.ResolveAsync(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<string>(),
-                Arg.Any<CancellationToken>(), Arg.Any<PartnerAgency?>(), Arg.Any<bool>())
+        mentions.ResolveAsync(Arg.Any<string>(), Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>(), Arg.Any<bool>())
             .Returns(Task.FromResult<IReadOnlyList<MentionSegment>>(
             [
                 new(true, "Otto Offen", "Person", $"/personen/{id}"),

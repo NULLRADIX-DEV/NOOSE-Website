@@ -119,7 +119,7 @@ public sealed class NavBadgeState(
         // classification-upgrade requests are decided from Senior Special Agent up
         if (user.MayHighestClassification())
         {
-            parts.Add(requestService.GetOpenCountAsync(user.IsLeadership()));
+            parts.Add(requestService.GetOpenCountAsync(ViewerScope.From(user)));
             // added here rather than inside GetOpenCountAsync: the dashboard reads that one unconditionally for
             // every agent and labels the number "Hochstufung"
             parts.Add(publicWanted.GetPendingRequestCountAsync());

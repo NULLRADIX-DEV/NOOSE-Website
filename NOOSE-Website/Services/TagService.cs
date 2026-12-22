@@ -32,11 +32,13 @@ public class TagService(IDbContextFactory<AppDbContext> dbFactory, RareData rare
         ModifiedById = t.ModifiedById,
     };
 
-    public async Task<List<TagUsage>> GetWithUsageAsync(CancellationToken cancellationToken = default)
+    public async Task<List<TagUsage>> GetWithUsageAsync(ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         var tags = await GetAllAsync(cancellationToken);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var hidden = await LogVisibility.HiddenAsync(db, viewer, cancellationToken);
         var counts = await db.TagMappings
+            .WithoutHidden(db, hidden, z => z.EntityType, z => z.EntityId)
             .GroupBy(z => z.TagId)
             .Select(g => new { TagId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);

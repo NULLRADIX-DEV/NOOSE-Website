@@ -25,7 +25,7 @@ public sealed class RecordHeaderService(
         var tagRows = partner
             ? Task.FromResult<IReadOnlyList<Tag>>([])
             : Gated(async () => (IReadOnlyList<Tag>)await tags.GetForRecordAsync(entityType, entityId, cancellationToken), cancellationToken);
-        var compromises = Gated(async () => (IReadOnlyList<CompromisedRecord>)await abductions.GetActiveForTargetAsync(entityType, entityId, cancellationToken), cancellationToken);
+        var compromises = Gated(async () => (IReadOnlyList<CompromisedRecord>)await abductions.GetActiveForTargetAsync(entityType, entityId, ViewerScope.From(viewer), cancellationToken), cancellationToken);
         var followed = partner
             ? Task.FromResult(false)
             : Gated(() => watchlist.IsFollowedAsync(entityType, entityId, viewer, cancellationToken), cancellationToken);

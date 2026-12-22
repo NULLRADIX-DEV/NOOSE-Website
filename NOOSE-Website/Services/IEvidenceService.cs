@@ -30,10 +30,11 @@ public interface IEvidenceService
     Task<Dictionary<string, int>> GetOnHandManyAsync(IReadOnlyCollection<string> itemIds, CancellationToken cancellationToken = default);
 
     // ---- entries (ledger) ----
+    // an owner the viewer may not open keeps the entry, without name and link
     /// <summary>Ledger entries; category keeps an entry when any of its positions carries that item category.</summary>
-    Task<List<EvidenceEntryDisplay>> GetEntriesAsync(EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default);
+    Task<List<EvidenceEntryDisplay>> GetEntriesAsync(ViewerScope viewer, EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default);
     Task<EvidenceEntry?> GetEntryAsync(string id, CancellationToken cancellationToken = default);
-    Task<EvidenceEntryDisplay?> GetEntryDisplayAsync(string id, CancellationToken cancellationToken = default);
+    Task<EvidenceEntryDisplay?> GetEntryDisplayAsync(string id, ViewerScope viewer, CancellationToken cancellationToken = default);
     Task<EvidenceEntry> CreateEntryAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     /// <summary>Books an entry inside the caller's context and transaction, so a linked record commits with it.</summary>
     Task<EvidenceEntry> CreateEntryAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -41,11 +42,11 @@ public interface IEvidenceService
     Task DeleteEntryAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task<List<EvidenceEntry>> GetEntryTrashAsync(CancellationToken cancellationToken = default);
     Task RestoreEntryAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
-    Task<List<EvidenceEntryDisplay>> GetEntriesForItemAsync(string itemId, CancellationToken cancellationToken = default);
+    Task<List<EvidenceEntryDisplay>> GetEntriesForItemAsync(string itemId, ViewerScope viewer, CancellationToken cancellationToken = default);
     /// <summary>Entries whose owner is the given record (e.g. a person), newest first.</summary>
-    Task<List<EvidenceEntryDisplay>> GetEntriesForOwnerAsync(string ownerType, string ownerId, CancellationToken cancellationToken = default);
-    /// <summary>Entries owned by any current member (person) of the faction, newest first.</summary>
-    Task<List<EvidenceEntryDisplay>> GetEntriesForFactionMembersAsync(string factionId, CancellationToken cancellationToken = default);
+    Task<List<EvidenceEntryDisplay>> GetEntriesForOwnerAsync(string ownerType, string ownerId, ViewerScope viewer, CancellationToken cancellationToken = default);
+    /// <summary>Entries owned by any current member (person) of the faction the viewer may open, newest first.</summary>
+    Task<List<EvidenceEntryDisplay>> GetEntriesForFactionMembersAsync(string factionId, ViewerScope viewer, CancellationToken cancellationToken = default);
 
     // ---- clearing ----
     /// <summary>Books every selected item's whole balance to zero: one withdrawal for positive stock plus, where needed, one deposit correcting negative stock. Quantities are recomputed server-side, never taken from the caller.</summary>

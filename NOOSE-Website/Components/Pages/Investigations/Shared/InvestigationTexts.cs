@@ -27,8 +27,7 @@ public static class InvestigationTexts
             return None;
         }
         // the same scope as every other mention panel; the partner agency keeps unreleased records redacted
-        var segments = await mentions.ResolveManyAsync(withTokens.Cast<string?>().ToList(), viewer.MayClassifiedRead(),
-            viewer.GetAgentId(), cancellationToken, viewer.GetPartnerAgency());
+        var segments = await mentions.ResolveManyAsync(withTokens.Cast<string?>().ToList(), ViewerScope.From(viewer), cancellationToken);
         var map = new Dictionary<string, IReadOnlyList<MentionSegment>>(StringComparer.Ordinal);
         for (var i = 0; i < withTokens.Count; i++)
         {

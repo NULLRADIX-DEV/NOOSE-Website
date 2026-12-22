@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Jobs;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
@@ -90,8 +91,10 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
                 // always show; never name a hidden parent
                 var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
                 var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
-                // the note was written about the hidden record
-                var title = hidden.Contains((w.EntityType, w.EntityId)) || string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
+                // the note was written about the hidden record; a foreign or missing taskforce has no name here
+                var mayNote = !hidden.Contains((w.EntityType, w.EntityId))
+                    && (w.EntityType != nameof(Taskforce) || map.ContainsKey((w.EntityType, w.EntityId)));
+                var title = mayNote && !string.IsNullOrWhiteSpace(w.Note) ? $"{@base} · {w.Note}" : @base;
                 entries.Add(new CalendarEntry($"wv:{w.Id}", title, Local(w.DueAt), null,
                     false, CalendarSource.Followup, mayName ? parents.Href : null,
                     // same gate as the title and the link: a classified parent is not named, not linked, not referenced

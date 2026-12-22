@@ -13,7 +13,7 @@ namespace NOOSE_Website.Services.Llm.Tools;
 /// <remarks>
 /// The one thing here that is not just a number is <see cref="ThreatPartialScore.Driver" />: it names the records
 /// that drove a partial score — members, conflicts, abductions — and it was written at score time, against nobody's
-/// scope. So it is withheld unless the asker reads classified records; the numbers stay, and the note that says so
+/// scope. So it is withheld unless the asker reads every level; the numbers stay, and the note that says so
 /// is unconditional, so its presence cannot be read as evidence about this particular record.
 /// </remarks>
 public sealed class ExplainThreatScoreTool(IDbContextFactory<AppDbContext> dbFactory) : INooseiTool
@@ -103,7 +103,7 @@ public sealed class ExplainThreatScoreTool(IDbContextFactory<AppDbContext> dbFac
             sb.Append("Bandeinordnung: ").AppendLine(Free(band));
         }
 
-        var mayDriver = context.Scope.MayClassifiedRead;
+        var mayDriver = context.Scope.Clearance.SeesAll;
         if (detail.PartialScores.Count > 0)
         {
             sb.Append("— Teilscores (").Append(detail.PartialScores.Count).AppendLine(") —");
@@ -121,7 +121,7 @@ public sealed class ExplainThreatScoreTool(IDbContextFactory<AppDbContext> dbFac
         }
         if (!mayDriver)
         {
-            sb.AppendLine("Hinweis: Die Treiber hinter den Teilscores sind der Führung vorbehalten.");
+            sb.AppendLine("Hinweis: Die Treiber hinter den Teilscores sind dem Board vorbehalten.");
         }
 
         if (detail.TriageFlag)

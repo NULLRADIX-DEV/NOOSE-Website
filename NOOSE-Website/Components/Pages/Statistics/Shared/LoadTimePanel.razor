@@ -135,7 +135,7 @@
 </div>
 
 @code {
-    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(false, StatisticsRange.Months12);
+    [CascadingParameter] private StatisticsScope Scope { get; set; } = new(default, StatisticsRange.Months12);
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private const string AllBuilds = "*";

@@ -122,33 +122,32 @@ public sealed class DashboardLoader(
     private async Task LoadInternalAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         var snapshot = _snapshot = new DashboardSnapshot(_internalSections);
-        var isLeadership = user.IsLeadership();
-        var meId = user.GetAgentId();
+        var scope = ViewerScope.From(user);
         // shared personal counts
-        var personal = Task.Run(() => dashboard.GetPersonalRequestCountsAsync(isLeadership, meId, ct));
+        var personal = Task.Run(() => dashboard.GetPersonalRequestCountsAsync(scope, ct));
 
         var metrics = Run(snapshot, DashboardSection.Metrics, async () =>
         {
             // page gate
             var share = authorization.AuthorizeAsync(user, Policies.HighestClassificationPage);
-            var figures = dashboard.GetMetricsAsync(isLeadership, meId, personal, ct);
+            var figures = dashboard.GetMetricsAsync(scope, personal, ct);
             await Settle(share, figures);
             ct.ThrowIfCancellationRequested();
             snapshot.MayShares = (await share).Succeeded;
             snapshot.Metrics = await figures;
         }, ct);
         var distributions = Run(snapshot, DashboardSection.Distributions,
-            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(isLeadership, meId, personal, ct), ct);
+            async () => snapshot.Distributions = await dashboard.GetDistributionsAsync(scope, personal, ct), ct);
         var chronicle = Run(snapshot, DashboardSection.Chronicle,
             async () => snapshot.Chronicle = await chronik.GetRecentAsync(ChronicleCount, user, ct), ct);
         var due = Run(snapshot, DashboardSection.DueFollowups,
             async () => snapshot.DueFollowups = await Leaf(() => followups.GetMyDueAsync(user, ct), ct), ct);
         var updateNeed = Run(snapshot, DashboardSection.UpdateNeed,
-            async () => snapshot.UpdateNeed = await dashboard.GetUpdateNeedAsync(isLeadership, meId, cancellationToken: ct), ct);
+            async () => snapshot.UpdateNeed = await dashboard.GetUpdateNeedAsync(scope, cancellationToken: ct), ct);
         var factions = Run(snapshot, DashboardSection.FactionHazards,
-            async () => snapshot.FactionHazards = await dashboard.GetFactionsByHazardAsync(isLeadership, ct), ct);
+            async () => snapshot.FactionHazards = await dashboard.GetFactionsByHazardAsync(scope, ct), ct);
         var people = Run(snapshot, DashboardSection.PeopleHazards,
-            async () => snapshot.PeopleHazards = await dashboard.GetPeopleByHazardAsync(isLeadership, ct), ct);
+            async () => snapshot.PeopleHazards = await dashboard.GetPeopleByHazardAsync(scope, ct), ct);
         var sparklines = Run(snapshot, DashboardSection.Sparklines, async () =>
         {
             // follow visible rows

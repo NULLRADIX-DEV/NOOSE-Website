@@ -184,7 +184,9 @@ public sealed class LeadershipCommands(
         if (user.IsLeadership())
         {
             await Add("🎖️", "Beförderungsanträge", "/admin/freigaben", () => personnel.CountOpenPromotionRequestsAsync(user, call.Ct));
-            await Add("🧾", "Anträge", "/anfragen", () => requests.GetOpenCountAsync(true, call.Ct));
+            await Add("🧾", "Anträge", "/anfragen",
+                // the channel reads along
+                () => requests.GetOpenCountAsync(ViewerScope.SharedLeadership, call.Ct));
             await Add("📜", "Anordnungen", "/admin/freigaben", () => warrants.GetOpenCountAsync(user, call.Ct));
             await Add("🛡️", "Taskforce-Anträge", "/admin/freigaben", async () => (await taskforces.GetRequestedAsync(call.Ct)).Count);
             await Add("🆕", "Freigaben neuer Konten", "/admin/freigaben", async () => (await agentManagement.GetPendingAsync(call.Ct)).Count);

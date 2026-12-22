@@ -275,7 +275,7 @@ else
 
         if (IsEdit)
         {
-            var display = await Evidence.GetEntryDisplayAsync(Id!);
+            var display = await Evidence.GetEntryDisplayAsync(Id!, ViewerScope.From(_user));
             if (display is not null)
             {
                 var e = display.Entry;

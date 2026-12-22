@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Activities;
 using NOOSE_Website.Data.Entities.Appointments;
@@ -196,6 +197,35 @@ public sealed class CalendarServiceTests
         var wv = Assert.Single(entries, e => e.Source == CalendarSource.Followup);
         Assert.Equal("Wiedervorlage fällig", wv.Title);
         Assert.Null(wv.Href);
+    }
+
+    /// <summary>A note may repeat what the taskforce is about, so it goes with the name.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetEntriesAsync_MyMode_Followup_DropsTheNote_OnceTheAgentHasLeftTheTaskforce(bool member)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("me"));
+            db.Taskforces.Add(new Taskforce { Id = "tf", CaseNumber = "FIB-TF-1", Name = "Nachtfalke", Status = TaskforceStatus.Approved });
+            if (member)
+            {
+                db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf", AgentId = "me" });
+            }
+            db.Followups.Add(new Followup
+            {
+                Id = "w1", EntityType = nameof(Taskforce), EntityId = "tf", CreatedById = "me", DueAt = Mid, Note = "Zugriff Lagerhalle",
+            });
+            db.SaveChanges();
+        }
+
+        var entries = await Build(ctx).GetEntriesAsync(WindowStart, WindowEnd, PlainViewer(), CalendarMode.My);
+
+        var title = Assert.Single(entries, e => e.Source == CalendarSource.Followup).Title;
+        Assert.Equal(member, title.Contains("Zugriff Lagerhalle"));
+        Assert.Equal(member, title.Contains("Nachtfalke"));
     }
 
     [Fact]

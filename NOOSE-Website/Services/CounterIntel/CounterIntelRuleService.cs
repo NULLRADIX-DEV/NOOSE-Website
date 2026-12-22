@@ -210,7 +210,7 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
             : CustomFieldRecordTypes.All.Select(t => t.TypeName).ToList();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await LookupAsync(db, types, query.Trim(), ids: null, perType: SearchPerType, cancellationToken);
+        return await LookupAsync(db, ViewerScope.From(actor), types, query.Trim(), ids: null, perType: SearchPerType, cancellationToken);
     }
 
     public async Task<IReadOnlyList<RecordOption>> DescribeRecordsAsync(
@@ -223,12 +223,16 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
         }
         var types = CustomFieldRecordTypes.All.Select(t => t.TypeName).ToList();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await LookupAsync(db, types, query: null, entityIds, perType: entityIds.Count, cancellationToken);
+        var found = await LookupAsync(db, ViewerScope.From(actor), types, query: null, entityIds, perType: entityIds.Count, cancellationToken);
+        // still part of the rule: hidden or gone read alike
+        found.AddRange(entityIds.Except(found.Select(r => r.Id), StringComparer.Ordinal)
+            .Select(id => new RecordOption(string.Empty, id, SourceVisibility.HiddenTarget)));
+        return found;
     }
 
     // one flat query per record type; ids are GUIDs, so an id can only ever hit its own type
     private static async Task<List<RecordOption>> LookupAsync(
-        AppDbContext db, IReadOnlyList<string> types, string? query, IReadOnlyList<string>? ids,
+        AppDbContext db, ViewerScope viewer, IReadOnlyList<string> types, string? query, IReadOnlyList<string>? ids,
         int perType, CancellationToken ct)
     {
         var result = new List<RecordOption>();
@@ -248,12 +252,12 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
             }
         }
 
-        await Collect(nameof(Person), db.People.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Faction), db.Factions.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(PersonGroup), db.PersonGroups.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Party), db.Parties.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
-        await Collect(nameof(Operation), db.Operations.AsNoTracking().Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
-        await Collect(nameof(Case), db.Cases.AsNoTracking().Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
+        await Collect(nameof(Person), db.People.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
+        await Collect(nameof(Faction), db.Factions.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
+        await Collect(nameof(PersonGroup), db.PersonGroups.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
+        await Collect(nameof(Party), db.Parties.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
+        await Collect(nameof(Operation), db.Operations.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
+        await Collect(nameof(Case), db.Cases.AsNoTracking().OnlyVisible(db, viewer.Clearance).Select(x => new Named(x.Id, x.Title, x.CaseNumber)));
         await Collect(nameof(Taskforce), db.Taskforces.AsNoTracking().Select(x => new Named(x.Id, x.Name, x.CaseNumber)));
         return result;
     }

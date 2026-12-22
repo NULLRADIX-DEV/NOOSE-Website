@@ -156,6 +156,30 @@ public sealed class DossierSummaryServiceTests
         await Calls(gateway, 1);
     }
 
+    /// <summary>The brief names the Ballas; it was written while everybody could read them.</summary>
+    [Fact]
+    public async Task Get_StaleBrief_IsWithheldFromAReaderWhoMayNoLongerReadARecordInIt()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1", "Max Mustermann");
+        var svc = Svc(ctx, Gateway());
+        await svc.GenerateAsync(nameof(Person), "p1", Leader(), force: false);
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        Rename(ctx, "p1", "Moritz Mustermann");
+
+        var junior = await svc.GetAsync(nameof(Person), "p1", ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build());
+        var board = await svc.GetAsync(nameof(Person), "p1", Leader());
+
+        Assert.False(junior!.Exists);
+        Assert.Null(junior.Brief);
+        Assert.True(board!.Exists);
+        Assert.True(board.IsStale);
+    }
+
     [Fact]
     public async Task Get_NoBriefYet_ReturnsNotExists()
     {
@@ -413,7 +437,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Get_ClassifiedRecord_InvisibleToNonLeadership_ReturnsNull()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p2", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p2", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var junior = ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build();
 
         Assert.Null(await Svc(ctx, Gateway()).GetAsync(nameof(Person), "p2", junior));
@@ -423,7 +447,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Generate_ClassifiedRecord_BlockedByTheEgressKillSwitch()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p3", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p3", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var gateway = Gateway();
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -436,7 +460,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Generate_ClassifiedRecord_AllowedByDefault()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p3", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p3", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var gateway = Gateway();
 
         await Svc(ctx, gateway, allowClassifiedEgress: true).GenerateAsync(nameof(Person), "p3", Leader(), force: false);

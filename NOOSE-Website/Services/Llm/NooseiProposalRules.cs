@@ -88,7 +88,7 @@ public static class NooseiProposalRules
         {
             return null;
         }
-        var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], cancellationToken, scope.MayAllTaskforces, scope.MeId);
+        var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], cancellationToken, scope.MayAllTaskforces, scope.MeId, scope);
         return resolved.TryGetValue((type, id), out var hit) && !string.IsNullOrWhiteSpace(hit.Display)
             ? new Target(type, id, hit.Display, hit.Classified)
             : null;

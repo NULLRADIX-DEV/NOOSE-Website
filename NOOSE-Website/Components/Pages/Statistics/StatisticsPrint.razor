@@ -41,10 +41,10 @@ else if (_report is { } r)
     {
         var user = (await AuthStateTask).User;
         _printBy = user.GetCodename();
-        _report = await Statistics.GetReportAsync(user.IsLeadership(), user.GetAgentId());
+        _report = await Statistics.GetReportAsync(ViewerScope.From(user));
 
         // the print view has no filter bar, so it prints the widest window the viewer may see
-        var scope = new StatisticsScope(user.MayClassifiedRead(), StatisticsRange.Months12);
+        var scope = new StatisticsScope(ViewerScope.From(user), StatisticsRange.Months12);
         _classification = await Inventory.GetClassificationAsync(scope);
         _hazard = await Inventory.GetHazardComparisonAsync(scope);
         _caseFunnel = await Inventory.GetCaseFunnelAsync(scope);

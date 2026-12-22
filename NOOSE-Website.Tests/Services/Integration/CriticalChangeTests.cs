@@ -701,7 +701,7 @@ public sealed class CriticalChangeTests
                 WindowDays = 30, Threshold = 1,
                 Actions = [CounterIntelActionKind.Deleted, CounterIntelActionKind.Restored],
             },
-        ]);
+        ], viewer: null);
 
         var only = Assert.Single(events);
         Assert.Equal(CounterIntelActionKind.Deleted, only.Action);
