@@ -77,7 +77,7 @@ public class PublicWantedService(
     private const string NotFound = "Ausschreibung nicht gefunden.";
     private const string SourceNotFound = "Der Eintrag aus dem Steckbrief ist nicht mehr vorhanden.";
     private const string RecordNotFound = "Akte nicht gefunden.";
-    private const string Classified = "Eine Verschlusssache wird nicht öffentlich ausgeschrieben.";
+    private const string Classified = "Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich ausgeschrieben.";
 
     // ---- outward reads ----
 
@@ -488,7 +488,7 @@ public class PublicWantedService(
 
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        RequireNotClassified(person, actor);
+        await RequireOpenAsync(db, person, actor, cancellationToken);
 
         // person kinds only: an advertised licence plate hangs off the same file and must not block the manhunt
         var live = await db.OeffentlicheFahndungen
@@ -564,7 +564,7 @@ public class PublicWantedService(
 
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        RequireNotClassified(person, actor);
+        await RequireOpenAsync(db, person, actor, cancellationToken);
 
         var name = Cut(subject.Trim(), MaxDisplayName);
         if (name.Length == 0)
@@ -911,16 +911,13 @@ public class PublicWantedService(
         var rows = await db.OeffentlicheFahndungen
             .Where(f => f.PersonId == personId && PubliclyVisible.Contains(f.Status))
             .ToListAsync(cancellationToken);
-        if (rows.Count == 0)
-        {
-            return;
-        }
-
         foreach (var row in rows)
         {
             await RetractRowAsync(db, row, reason, cancellationToken);
         }
+        // press may quote
         await SaveAndInvalidateAsync(db, cancellationToken);
+        PressReleaseService.Forget(cache);
     }
 
     // ---- warning chips ----
@@ -1182,10 +1179,12 @@ public class PublicWantedService(
 
     // ---- publication requests ----
 
-    public async Task<IReadOnlyList<PublicWantedRequestRow>> GetPendingRequestsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PublicWantedRequestRow>> GetPendingRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var visible = await RequestInbox.VisibleIdsAsync(db, PendingRequests(db), scope, cancellationToken);
         return await PendingRequests(db)
+            .Where(a => visible.Contains(a.Id))
             .OrderBy(a => a.CreatedAt)
             .Join(db.OeffentlicheFahndungen, a => a.PublicationWantedId, f => f.Id,
                 (a, f) => new PublicWantedRequestRow(a.Id, f.Id, f.DisplayName, a.TargetDesignation,
@@ -1193,12 +1192,12 @@ public class PublicWantedService(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> GetPendingRequestCountAsync(CancellationToken cancellationToken = default)
+    public async Task<int> GetPendingRequestCountAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         // the same join as the list, not a bare count over Antraege: a request whose notice is gone must not keep the
         // badge at one while the inbox says there is nothing to decide
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await PendingRequests(db).CountAsync(cancellationToken);
+        return (await RequestInbox.VisibleIdsAsync(db, PendingRequests(db), scope, cancellationToken)).Count;
     }
 
     public async Task ApprovePublicationRequestAsync(string requestId, string? note, ClaimsPrincipal actor,
@@ -1464,20 +1463,20 @@ public class PublicWantedService(
         // no IgnoreQueryFilters: a soft-deleted file blocks publication the same way a missing one does
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == row.PersonId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        RequireNotClassified(person, actor);
+        await RequireOpenAsync(db, person, actor, cancellationToken);
         return person;
     }
 
-    /// <summary>All three secrecy flags block, admin included; the message depends on who is asking.</summary>
-    private static void RequireNotClassified(Person person, ClaimsPrincipal actor)
+    /// <summary>Every level blocks, FAP and the Board included; the message depends on who is asking.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, Person person, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
-        if (!person.IsClassified && !person.IsTRUClassified && !person.IsHRBClassified)
+        if (person.SecrecyLevel == DocumentClassification.None)
         {
             return;
         }
-        // to someone who may not read classified records, the refusal reads exactly like a missing file — otherwise
-        // pressing publish would tell a junior agent that the record has since become a Verschlusssache
-        throw new InvalidOperationException(actor.MayClassifiedRead() ? Classified : RecordNotFound);
+        // refusal mimics missing
+        throw new InvalidOperationException(await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), person.Id,
+            person.SecrecyLevel, ClearanceScope.From(actor), cancellationToken) ? Classified : RecordNotFound);
     }
 
     /// <summary>Everything a notice must satisfy before it may go outside.</summary>
@@ -1741,7 +1740,7 @@ public class PublicWantedService(
                 && a.Status == RequestStatus.Requested)
             .ForEachAsync(a => a.Status = RequestStatus.Rejected, cancellationToken);
 
-    /// <summary>Of the given person files, the ones that may appear outside at all: alive, undeleted, no secrecy flag.</summary>
+    /// <summary>Of the given person files, the ones that may appear outside at all: undeleted and on no level.</summary>
     private static async Task<HashSet<string>> OpenRecordsAsync(AppDbContext db, IEnumerable<string?> personIds,
         CancellationToken cancellationToken)
     {
@@ -1755,7 +1754,7 @@ public class PublicWantedService(
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(p => ids.Contains(p.Id) && !p.IsDeleted
-                    && !p.IsClassified && !p.IsTRUClassified && !p.IsHRBClassified)
+                    && p.SecrecyLevel == DocumentClassification.None)
                 .Select(p => p.Id)
                 .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
@@ -1775,18 +1774,15 @@ public class PublicWantedService(
             return Empty();
         }
 
-        var scope = ViewerScope.From(actor);
         var rows = await db.People
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
+            .Select(p => new { p.Id, p.SecrecyLevel })
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Where(p => RecordVisibility.IsVisible(scope, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified))
-            .Select(p => p.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        return await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            rows.Select(p => (p.Id, p.SecrecyLevel)), ClearanceScope.From(actor), cancellationToken);
     }
 
     /// <summary>True when the notice's record is readable for the actor; a notice without a record has no gate yet.</summary>

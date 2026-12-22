@@ -33,17 +33,10 @@
             </MudSelect>
         </MudItem>
     }
-    @if (SecrecyOptions.Count > 1)
+    @if (Clearance.HasChoice)
     {
         <MudItem xs="12" md="6">
-            <MudSelect T="DocumentClassification" @bind-Value="Input.SecrecyLevel" Label="Verschluss-Stufe"
-                       Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-                       HelperText="Bestimmt, wer die Akte sehen darf.">
-                @foreach (var o in SecrecyOptions)
-                {
-                    <MudSelectItem T="DocumentClassification" Value="@o">@DocumentClassificationDisplay.Label(o)</MudSelectItem>
-                }
-            </MudSelect>
+            <ClearancePicker @bind-Value="Input.SecrecyLevel" Draft="Clearance" />
         </MudItem>
     }
 
@@ -111,19 +104,19 @@
     [Parameter] public bool MayHighest { get; set; }
     /// <summary>Show the members section, create-only.</summary>
     [Parameter] public bool ShowMembers { get; set; }
-    [Parameter] public bool IsLeadership { get; set; }
-    /// <summary>Secrecy levels the current user may assign (DocumentViewerScope.AssignableOptions).</summary>
-    [Parameter] public IReadOnlyList<DocumentClassification> SecrecyOptions { get; set; } = Array.Empty<DocumentClassification>();
+    [Parameter] public ViewerScope Viewer { get; set; }
+    /// <summary>Level options and SAP list, shared with the save.</summary>
+    [Parameter, EditorRequired] public ClearanceDraft Clearance { get; set; } = default!;
 
     private async Task MemberAddAsync()
     {
         var exclusion = Input.Members.Select(m => m.PersonId).ToList();
-        var @new = await GroupMemberDialog.ShowAsync(DialogService, IsLeadership, exclusion);
+        var @new = await GroupMemberDialog.ShowAsync(DialogService, Viewer, exclusion);
         if (@new is null)
         {
             return;
         }
-        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, @new.NewPersonName, IsLeadership))
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, @new.NewPersonName, Viewer))
         {
             return;
         }

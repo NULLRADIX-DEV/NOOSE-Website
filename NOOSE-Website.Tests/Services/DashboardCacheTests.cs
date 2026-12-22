@@ -13,8 +13,8 @@ public sealed class DashboardCacheTests
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private static readonly DashboardAudience Lead = new(true);
-    private static readonly DashboardAudience Other = new(false);
+    private static readonly DashboardAudience Lead = new(true, TestScopes.Leader.Clearance);
+    private static readonly DashboardAudience Other = new(false, TestScopes.Junior.Clearance);
 
     private static DashboardCache Build(TimeProvider? clock = null)
         => new(new MemoryCache(new MemoryCacheOptions()), clock ?? TimeProvider.System);

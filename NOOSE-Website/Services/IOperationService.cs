@@ -34,8 +34,8 @@ public interface IOperationService
 
     /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<OperationBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<Operation>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<Operation>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<Operation>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<Operation>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     Task<Operation> CreateAsync(OperationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, OperationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -46,7 +46,7 @@ public interface IOperationService
 
     /// <summary>Sets one field if it still holds the expected value.</summary>
     Task<FieldPatchResult<OperationField>> PatchFieldAsync(string id, FieldPatch<OperationField> patch, string? secrecyReason,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
     /// <summary>Moves the record to the trash; the reason is required and lands on its timeline.</summary>
     Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -82,5 +82,5 @@ public interface IOperationService
     Task InvestigationLeadSetAsync(string allocationId, bool @is, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries for the operation and its allocations/relations; visibility-filtered.</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string operationId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string operationId, ViewerScope scope, CancellationToken cancellationToken = default);
 }

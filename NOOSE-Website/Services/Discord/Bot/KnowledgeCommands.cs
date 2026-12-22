@@ -261,7 +261,7 @@ public sealed class KnowledgeCommands(
         if (factionsList.Count > 0)
         {
             parts.Add(DiscordCards.Text("**🏴 Fraktionen**\n" + string.Join("\n", factionsList.Take(15).Select(f =>
-                $"`{DiscordCards.Clip(f.Frequency, 12),-8}` {DiscordCards.Inline(f.Name, 60)}" + (f.IsClassified ? " 🔒" : "")))));
+                $"`{DiscordCards.Clip(f.Frequency, 12),-8}` {DiscordCards.Inline(f.Name, 60)}" + (DocumentClassificationRules.IsRestricted(f.SecrecyLevel) ? " 🔒" : "")))));
         }
         if (channels.Count == 0 && factionsList.Count == 0)
         {

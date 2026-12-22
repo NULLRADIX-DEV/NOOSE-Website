@@ -169,21 +169,14 @@ public sealed class ChannelShareServiceTests : IDisposable
 
     // ---- what never leaves ----
 
-    public static TheoryData<bool, bool, bool> SecrecyLevels => new()
-    {
-        { true, false, false },
-        { true, true, false },
-        { true, false, true },
-        // broken invariant too
-        { false, true, false },
-        { false, false, true },
-    };
+    public static TheoryData<DocumentClassification> SecrecyLevels => new(
+        Enum.GetValues<DocumentClassification>().Where(l => l is not (DocumentClassification.None or DocumentClassification.Fap)));
 
     [Theory]
     [MemberData(nameof(SecrecyLevels))]
-    public async Task A_classified_record_is_refused_even_to_who_may_read_it(bool classified, bool tru, bool hrb)
+    public async Task A_classified_record_is_refused_even_to_who_may_read_it(DocumentClassification level)
     {
-        var id = SeedPerson(p => (p.IsClassified, p.IsTRUClassified, p.IsHRBClassified) = (classified, tru, hrb));
+        var id = SeedPerson(p => p.SecrecyLevel = level);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => ShareAsync(id, Leader));
 
@@ -195,7 +188,7 @@ public sealed class ChannelShareServiceTests : IDisposable
     [Fact]
     public async Task Missing_deleted_hidden_classified_and_foreign_types_are_refused_alike()
     {
-        var classified = SeedPerson(p => (p.IsClassified, p.IsTRUClassified) = (true, true));
+        var classified = SeedPerson(p => p.SecrecyLevel = DocumentClassification.Tru);
         var deleted = SeedPerson(p => p.IsDeleted = true);
         var open = SeedPerson();
 
@@ -303,7 +296,7 @@ public sealed class ChannelShareServiceTests : IDisposable
     public async Task Shares_are_rationed_per_agent_and_a_refusal_costs_nothing()
     {
         var open = SeedPerson();
-        var classified = SeedPerson(p => p.IsClassified = true);
+        var classified = SeedPerson(p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         for (var i = 0; i < ChannelShareQuota.PerWindow + 2; i++)
         {

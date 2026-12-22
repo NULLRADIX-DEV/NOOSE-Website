@@ -20,7 +20,7 @@ else if (_operation is null)
 else
 {
     <PrintFrame Title="@($"Einsatzbericht {_operation.CaseNumber}")" BackHref="@($"/operationen/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_operation.IsRestricted">
+                 PrintedBy="@_printBy" SecrecyLevel="_operation.SecrecyLevel">
         <section>
             <h2>@_operation.Title</h2>
             <table class="druck-felder">
@@ -33,7 +33,7 @@ else
                     <tr><th>Status</th><td>@OperationStatusDisplay.Name(_operation.Status)</td></tr>
                     @if (_operation.IsRestricted)
                     {
-                        <tr><th>Verschluss</th><td>@DocumentClassificationDisplay.Label(_operation.SecrecyLevel)</td></tr>
+                        <tr><th>Freigabestufe</th><td>@DocumentClassificationDisplay.Label(_operation.SecrecyLevel)</td></tr>
                     }
                     @if (TabOn("einstufung"))
                     {
@@ -184,7 +184,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _isPartner = user.IsPartner();
         _printBy = user.GetCodename();
 
@@ -219,7 +218,7 @@ else
                 _victims = persons.Where(v => OperationInvolvedRoles.Group(v.Label) == OperationRoleGroup.Victim).ToList();
                 _otherPersons = persons.Where(v => OperationInvolvedRoles.Group(v.Label) == OperationRoleGroup.Other).ToList();
 
-                _comments = await CommentService.GetForRecordAsync(nameof(Operation), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(Operation), Id, scope);
             }
             await AccessLog.LogViewAsync(nameof(Operation), Id);
         }

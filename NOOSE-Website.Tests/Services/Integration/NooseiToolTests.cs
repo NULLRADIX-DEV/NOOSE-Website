@@ -40,7 +40,7 @@ public sealed class NooseiToolTests
         using var db = ctx.NewContext();
         db.People.Add(NOOSE_Website.Tests.Infrastructure.Seed.Person(id: OpenPerson, name: "Otto Offen"));
         db.People.Add(NOOSE_Website.Tests.Infrastructure.Seed.Person(id: SecretPerson, name: "Gerd Geheim",
-            configure: p => p.IsClassified = true));
+            configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         db.Factions.Add(NOOSE_Website.Tests.Infrastructure.Seed.Faction(id: FactionId, name: "Ballas"));
         db.SaveChanges();
     }
@@ -119,7 +119,7 @@ public sealed class NooseiToolTests
     // ---- zeige_verbindungen ----
 
     [Fact]
-    public async Task ListRelated_MasksAClassifiedLink_ForANonLeader()
+    public async Task ListRelated_LeavesAClosedLinkOut_ForANonLeader()
     {
         using var ctx = new SqliteTestContext();
         Seed(ctx);
@@ -140,7 +140,7 @@ public sealed class NooseiToolTests
             Args($$"""{"typ":"Fraktion","id":"{{FactionId}}"}"""), NooseiToolContext.From(Leader()));
 
         Assert.DoesNotContain("Gerd Geheim", junior.Text);
-        Assert.Contains("(Verschlusssache)", junior.Text);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, junior.Text);
         Assert.Contains("Gerd Geheim", leader.Text);
     }
 
@@ -232,7 +232,7 @@ public sealed class NooseiToolTests
         Assert.Contains("Mitglieder", junior.Text);
         Assert.Contains("Otto Offen", junior.Text);
         Assert.DoesNotContain("Gerd Geheim", junior.Text);
-        Assert.Contains("(Verschlusssache)", junior.Text);
+        Assert.DoesNotContain(SourceVisibility.HiddenTarget, junior.Text);
         Assert.Contains("Gerd Geheim", leader.Text);
     }
 

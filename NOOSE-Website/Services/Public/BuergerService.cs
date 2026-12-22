@@ -227,12 +227,13 @@ public class BuergerService(IDbContextFactory<AppDbContext> dbFactory) : IBuerge
 
         var person = await db.People.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == personId, cancellationToken);
-        if (person is null || (person.IsClassified && !actor.MayClassifiedRead()))
+        if (person is null || !await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), person.Id, person.SecrecyLevel,
+                ClearanceScope.From(actor), cancellationToken))
         {
             return null;
         }
         return new LinkedPersonInfo(person.Id, person.Name, person.CaseNumber, person.ThreatScore,
-            person.ThreatConfidence, person.ScoreCalculatedAt, person.IsClassified);
+            person.ThreatConfidence, person.ScoreCalculatedAt, person.SecrecyLevel);
     }
 
     public async Task SetNameAsync(string profileId, string firstName, string lastName, ClaimsPrincipal actor,
@@ -319,6 +320,8 @@ public class BuergerService(IDbContextFactory<AppDbContext> dbFactory) : IBuerge
         user.Status = AgentStatus.Civilian;
         user.BlockedReason = null;
         user.SecurityStamp = Guid.NewGuid().ToString();
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, user, actor, cancellationToken);
 
         profile.IsBlocked = false;
         profile.BlockedReason = null;

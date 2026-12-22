@@ -61,6 +61,7 @@
                         <MudSelectItem T="RecencyLevel?" Value="@e">@RecencyLevelDisplay.Name(e)</MudSelectItem>
                     }
                 </MudSelect>
+                <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
                 <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                            Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
                     <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
@@ -123,12 +124,9 @@
                     }
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.SecrecyLevel" />
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
@@ -199,7 +197,7 @@
         [nameof(FactionListRow.MemberCount)] = "mitglieder",
         [nameof(FactionListRow.Classification)] = "einstufung",
         [nameof(FactionListRow.ThreatScore)] = "gefaehrdung",
-        [nameof(FactionListRow.IsClassified)] = "verschluss",
+        [nameof(FactionListRow.SecrecyLevel)] = "verschluss",
         [nameof(FactionListRow.Level)] = "aktualitaet",
         [nameof(FactionListRow.Reference)] = "aeltesterstand",
     };
@@ -214,7 +212,7 @@
         new("Mitglieder", r => r.MemberCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
         new("Gefährdung", r => ExportText.Hazard(r.Hazard, r.ThreatScore)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Freigabe", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Ältester Stand", r => ExportText.Stamp(r.Reference.ToLocalTime())),
         new("Ältester Bereich", r => FactionRecencyFacetDisplay.Name(r.OldestFacet)),
@@ -224,7 +222,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("art", "Art"), ("mitglieder", "Mitglieder"),
-        ("einstufung", "Einstufung"), ("gefaehrdung", "Gefährdung"), ("verschluss", "Verschluss"),
+        ("einstufung", "Einstufung"), ("gefaehrdung", "Gefährdung"), ("verschluss", "Freigabe"),
         ("aktualitaet", "Aktualität"), ("aeltesterstand", "Ältester Stand"),
     ];
 
@@ -241,7 +239,7 @@
     private bool _filtersOpen;
 
     private int ActiveFilterCount => (_onlyBad ? 1 : 0) + (_classification is null ? 0 : 1) + (_recency is null ? 0 : 1)
-        + (_archive == ArchiveFilter.Active ? 0 : 1);
+        + (_archive == ArchiveFilter.Active ? 0 : 1) + (_secrecy is null ? 0 : 1);
 
     private readonly ServerGridLoader<FactionListRow> _loader;
 
@@ -254,16 +252,20 @@
     private Classification? _classification;
     private RecencyLevel? _recency;
     private ArchiveFilter _archive = ArchiveFilter.Active;
+    private DocumentClassification? _secrecy;
+    private ClaimsPrincipal? _user;
     private bool _onlyBad;
     private IReadOnlyDictionary<string, IReadOnlyList<int>> _trends = new Dictionary<string, IReadOnlyList<int>>();
 
     private bool HasFilter => !string.IsNullOrWhiteSpace(_search) || _classification is not null || _recency is not null
-        || _archive != ArchiveFilter.Active || _onlyBad;
+        || _archive != ArchiveFilter.Active || _onlyBad || _secrecy is not null;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
+        _user = (await AuthStateTask).User;
+        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
     }
 
     private void ReadFilters(string query)
@@ -272,6 +274,7 @@
         _classification = QueryState.ReadEnum<Classification>(query, "einstufung");
         _recency = QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet");
         _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
+        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
         _onlyBad = QueryState.ReadFlag(query, "badfrak");
     }
 
@@ -287,7 +290,7 @@
         var request = state is null
             ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
-        return new FactionListQuery(request, _archive, _classification, _recency, _onlyBad);
+        return new FactionListQuery(request, _archive, _classification, _recency, _onlyBad, Secrecy: _secrecy);
     }
 
     private Task<GridData<FactionListRow>> LoadPageAsync(GridState<FactionListRow> state, CancellationToken ct)
@@ -345,6 +348,12 @@
         return ChangedAsync();
     }
 
+    private Task SecrecySelectedAsync(DocumentClassification? value)
+    {
+        _secrecy = value;
+        return ChangedAsync();
+    }
+
     private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
@@ -364,6 +373,7 @@
         _recency = null;
         _onlyBad = false;
         _archive = ArchiveFilter.Active;
+        _secrecy = null;
         await ChangedAsync();
     }
 
@@ -374,6 +384,7 @@
         ("einstufung", _classification?.ToString()),
         ("aktualitaet", _recency?.ToString()),
         ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
+        ("freigabe", _secrecy?.ToString()),
         ("badfrak", _onlyBad ? "1" : null),
     ];
 

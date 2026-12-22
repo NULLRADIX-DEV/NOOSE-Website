@@ -367,6 +367,24 @@ public sealed class RecencyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetRecordExemptionAsync_Throws_WhenRecordHidden()
+    {
+        using (var db = _ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p-1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        // no EAP
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => NewService().SetRecordExemptionAsync(nameof(Person), "p-1", disabled: true, chief));
+
+        using var check = _ctx.NewContext();
+        Assert.False((await check.People.SingleAsync()).AgingDisabled);
+    }
+
+    [Fact]
     public async Task SetRecordExemptionAsync_Throws_WhenRecordMissing()
     {
         var svc = NewService();

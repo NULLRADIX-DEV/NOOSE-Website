@@ -136,12 +136,12 @@
     private async Task AddAsync()
     {
         var exclusion = _members.Select(m => m.PersonId).ToList();
-        var input = await MemberDialog.ShowAsync(DialogService, User.IsLeadership(), Ranks, exclusion, User);
+        var input = await MemberDialog.ShowAsync(DialogService, ViewerScope.From(User), Ranks, exclusion, User);
         if (input is null)
         {
             return;
         }
-        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, User.IsLeadership()))
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
         {
             return;
         }

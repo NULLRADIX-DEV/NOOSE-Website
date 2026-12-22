@@ -19,7 +19,7 @@ else if (_group is null)
 else
 {
     <PrintFrame Title="@($"Gruppenakte {_group.CaseNumber}")" BackHref="@($"/personengruppen/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_group.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_group.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">
@@ -120,7 +120,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();
 
         var scope = ViewerScope.From(user);
@@ -142,7 +141,7 @@ else
                 _members = await GroupService.GetMembersAsync(Id, scope);
                 _agents = await GroupService.GetAgentsAsync(Id);
                 _links = await LinkService.GetForRecordAsync(nameof(PersonGroup), Id, scope);
-                _comments = await CommentService.GetForRecordAsync(nameof(PersonGroup), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(PersonGroup), Id, scope);
             }
             await AccessLog.LogViewAsync(nameof(PersonGroup), Id);
         }

@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Informants;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Informants;
 
@@ -19,8 +21,8 @@ public interface IInformantService
     /// <summary>Move the informant to the trash (soft delete); any internal agent may.</summary>
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Deleted informants for the trash page; gated by that page, like every other record type.</summary>
-    Task<List<InformantTrashItem>> GetTrashAsync(CancellationToken cancellationToken = default);
+    /// <summary>Deleted informants for the trash page; a linked person is named only to who may see it.</summary>
+    Task<List<InformantTrashItem>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Restore from the trash — leadership only, same as every other record type.</summary>
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -66,7 +68,8 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
                     r.Id, r.CaseNumber, Label(person?.Name, r.RealName, r.CaseNumber), r.Description, r.Reliability, r.Status,
                     r.HandlerId ?? string.Empty, handlers.GetValueOrDefault(r.HandlerId ?? string.Empty),
                     person?.Id, person?.Name, person?.CaseNumber,
-                    r.FactionId, r.FactionId is null ? null : factions.GetValueOrDefault(r.FactionId),
+                    r.FactionId is not null && factions.ContainsKey(r.FactionId) ? r.FactionId : null,
+                    r.FactionId is null ? null : factions.GetValueOrDefault(r.FactionId),
                     r.ContactInfo, r.Notes,
                     mayEdit);
             })
@@ -103,7 +106,8 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
             inf.Id, inf.CaseNumber, Label(person?.Name, inf.RealName, inf.CaseNumber), inf.Description,
             inf.Reliability, inf.Status, inf.HandlerId ?? string.Empty, handlerName,
             person?.Id, person?.Name, person?.CaseNumber,
-            inf.FactionId, inf.FactionId is null ? null : factions.GetValueOrDefault(inf.FactionId),
+            inf.FactionId is not null && factions.ContainsKey(inf.FactionId) ? inf.FactionId : null,
+            inf.FactionId is null ? null : factions.GetValueOrDefault(inf.FactionId),
             inf.ContactInfo, inf.Notes,
             actor.MayWrite());
     }
@@ -119,7 +123,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await EnsureSelectableHandlerAsync(db, input.HandlerId, cancellationToken);
         var (personId, realName) = await ResolveNameSourceAsync(db, input, null, null, actor, cancellationToken);
-        var factionId = await ResolveFactionAsync(db, input.FactionId, actor, cancellationToken);
+        var factionId = await ResolveFactionAsync(db, input.FactionId, null, actor, cancellationToken);
 
         // case-number allocation needs an enclosing transaction (race-safety)
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -152,10 +156,16 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
             return;
         }
 
-        var (personId, realName) = await ResolveNameSourceAsync(db, input, id, inf.PersonId, actor, cancellationToken);
-        inf.RealName = realName;
-        inf.PersonId = personId;
-        inf.FactionId = await ResolveFactionAsync(db, input.FactionId, actor, cancellationToken);
+        if (string.IsNullOrWhiteSpace(input.PersonId) && await IsHiddenAsync(db, nameof(Person), inf.PersonId, actor, cancellationToken))
+        {
+            // never shown, keep
+            inf.RealName = input.RealName.TrimToNull() is { } typed && typed != inf.CaseNumber ? typed : null;
+        }
+        else
+        {
+            (inf.PersonId, inf.RealName) = await ResolveNameSourceAsync(db, input, id, inf.PersonId, actor, cancellationToken);
+        }
+        inf.FactionId = await ResolveFactionAsync(db, input.FactionId, inf.FactionId, actor, cancellationToken);
         inf.Description = input.Description;
         inf.ContactInfo = input.ContactInfo;
         inf.Notes = input.Notes;
@@ -186,7 +196,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<List<InformantTrashItem>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<InformantTrashItem>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Informants.AsNoTracking().IgnoreQueryFilters()
@@ -198,9 +208,9 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         {
             return new List<InformantTrashItem>();
         }
-        // no classification filter: every viewer of the trash page may read classified records anyway
+        // not every level
         var personIds = rows.Where(r => r.PersonId != null).Select(r => r.PersonId!).Distinct().ToList();
-        var people = await db.People.AsNoTracking().Where(p => personIds.Contains(p.Id))
+        var people = await db.People.AsNoTracking().OnlyVisible(db, scope).Where(p => personIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Name })
             .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
 
@@ -281,6 +291,10 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, ClearanceScope.From(actor), cancellationToken))
+        {
+            return null;
+        }
         var row = await db.Informants.Where(i => i.PersonId == personId)
             .Select(i => new { i.Id, i.CaseNumber, i.Status })
             .FirstOrDefaultAsync(cancellationToken);
@@ -294,6 +308,10 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
             return new List<InformantFactionEntry>();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Faction), factionId, ClearanceScope.From(actor), cancellationToken))
+        {
+            return new List<InformantFactionEntry>();
+        }
         var rows = await db.Informants.Where(i => i.FactionId == factionId)
             .Select(i => new { i.Id, i.CaseNumber, i.RealName, i.PersonId, i.Status })
             .ToListAsync(cancellationToken);
@@ -333,10 +351,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
 
         if (personId is not null)
         {
-            var mayClassified = actor.MayClassifiedRead();
-            var exists = await db.People
-                .AnyAsync(p => p.Id == personId && (mayClassified || !p.IsClassified), ct);
-            if (!exists)
+            if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, ClearanceScope.From(actor), ct))
             {
                 throw new InvalidOperationException("Personenakte nicht gefunden oder nicht zugänglich.");
             }
@@ -363,18 +378,24 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         return (null, realName);
     }
 
+    // hidden, not trashed
+    private static async Task<bool> IsHiddenAsync(
+        AppDbContext db, string recordType, string? recordId, ClaimsPrincipal actor, CancellationToken ct)
+        => recordId is not null
+            && await RecordVisibility.StoredLevelAsync(db, recordType, recordId, ct) is { } level
+            && !await RecordVisibility.CanSeeLoadedAsync(db, recordType, recordId, level, ClearanceScope.From(actor), ct);
+
     // Validate the optional faction link; unlike the person link this one is not exclusive.
     private static async Task<string?> ResolveFactionAsync(
-        AppDbContext db, string? rawFactionId, ClaimsPrincipal actor, CancellationToken ct)
+        AppDbContext db, string? rawFactionId, string? storedFactionId, ClaimsPrincipal actor, CancellationToken ct)
     {
         var factionId = string.IsNullOrWhiteSpace(rawFactionId) ? null : rawFactionId.Trim();
         if (factionId is null)
         {
-            return null;
+            // form hid it
+            return await IsHiddenAsync(db, nameof(Faction), storedFactionId, actor, ct) ? storedFactionId : null;
         }
-        var mayClassified = actor.MayClassifiedRead();
-        var exists = await db.Factions.AnyAsync(f => f.Id == factionId && (mayClassified || !f.IsClassified), ct);
-        if (!exists)
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Faction), factionId, ClearanceScope.From(actor), ct))
         {
             throw new InvalidOperationException("Fraktionsakte nicht gefunden oder nicht zugänglich.");
         }
@@ -392,14 +413,13 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         {
             return new Dictionary<string, LinkedPerson>();
         }
-        var mayClassified = actor.MayClassifiedRead();
-        var rows = await db.People.Where(p => list.Contains(p.Id) && (mayClassified || !p.IsClassified))
+        var rows = await db.People.OnlyVisible(db, ClearanceScope.From(actor)).Where(p => list.Contains(p.Id))
             .Select(p => new LinkedPerson(p.Id, p.Name, p.CaseNumber))
             .ToListAsync(ct);
         return rows.ToDictionary(p => p.Id);
     }
 
-    // Resolve linked faction ids to their names, under the same classification gate as people.
+    // same clearance gate
     private static async Task<Dictionary<string, string>> LinkedFactionsAsync(
         AppDbContext db, IEnumerable<string?> factionIds, ClaimsPrincipal actor, CancellationToken ct)
     {
@@ -408,8 +428,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         {
             return new Dictionary<string, string>();
         }
-        var mayClassified = actor.MayClassifiedRead();
-        var rows = await db.Factions.Where(f => list.Contains(f.Id) && (mayClassified || !f.IsClassified))
+        var rows = await db.Factions.OnlyVisible(db, ClearanceScope.From(actor)).Where(f => list.Contains(f.Id))
             .Select(f => new { f.Id, f.Name })
             .ToListAsync(ct);
         return rows.ToDictionary(f => f.Id, f => f.Name);

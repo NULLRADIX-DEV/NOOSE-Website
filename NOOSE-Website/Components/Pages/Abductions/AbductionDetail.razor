@@ -185,7 +185,7 @@ else
         AbductionDisplay? display;
         try
         {
-            display = await AbductionService.GetDisplayAsync(Id, run);
+            display = await AbductionService.GetDisplayAsync(Id, ViewerScope.From(_user), run);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {

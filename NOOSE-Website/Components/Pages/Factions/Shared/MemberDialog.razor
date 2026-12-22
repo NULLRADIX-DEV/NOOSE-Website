@@ -86,7 +86,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public bool IsLeadership { get; set; }
+    [Parameter] public ViewerScope Viewer { get; set; }
     [Parameter] public IReadOnlyList<string> Ranks { get; set; } = Array.Empty<string>();
     [Parameter] public IReadOnlyList<string> ExclusionPersonIds { get; set; } = Array.Empty<string>();
 
@@ -124,7 +124,7 @@
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
     {
-        var hit = await PersonService.SearchAsync(value, IsLeadership, 20, token);
+        var hit = await PersonService.SearchAsync(value, Viewer, 20, token);
         return hit.Where(p => !ExclusionPersonIds.Contains(p.Id));
     }
 
@@ -191,12 +191,12 @@
     private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the add-member dialog; returns the input or null if cancelled.</summary>
-    public static async Task<MemberInput?> ShowAsync(IDialogService dialog, bool isLeadership,
+    public static async Task<MemberInput?> ShowAsync(IDialogService dialog, ViewerScope viewer,
         IReadOnlyList<string> ranks, IReadOnlyList<string> exclusionPersonIds, ClaimsPrincipal? user = null)
     {
         var parameters = new DialogParameters<MemberDialog>
         {
-            { x => x.IsLeadership, isLeadership },
+            { x => x.Viewer, viewer },
             { x => x.Ranks, ranks },
             { x => x.ExclusionPersonIds, exclusionPersonIds },
             { x => x.User, user },

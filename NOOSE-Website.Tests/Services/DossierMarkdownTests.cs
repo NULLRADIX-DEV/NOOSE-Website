@@ -1,4 +1,5 @@
 using NOOSE_Website.Infrastructure.Export;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Services;
@@ -8,12 +9,12 @@ public class DossierMarkdownTests
 {
     private static readonly DateTime ExportedAt = new(2026, 10, 29, 12, 0, 0, DateTimeKind.Utc);
 
-    private static string Markdown(string text, bool classified = false)
-        => DossierMarkdown.Render(new DossierContext("Max Mustermann (FIB-P-2026-0001)", text, classified),
-            "Hawk", ExportedAt);
+    private static string Markdown(string text, DocumentClassification level = DocumentClassification.None)
+        => DossierMarkdown.Render(new DossierContext("Max Mustermann (FIB-P-2026-0001)", text,
+            level != DocumentClassification.None, Level: level), "Hawk", ExportedAt);
 
-    private static string[] Render(string text, bool classified = false)
-        => Markdown(text, classified).TrimEnd('\n').Split('\n');
+    private static string[] Render(string text, DocumentClassification level = DocumentClassification.None)
+        => Markdown(text, level).TrimEnd('\n').Split('\n');
 
     [Fact]
     public void File_EndsWithOneNewline()
@@ -35,12 +36,13 @@ public class DossierMarkdownTests
         Assert.Contains("> Exportiert von Hawk am 29.10.2026 13:00", lines);
     }
 
-    [Fact]
-    public void Head_MarksAClassifiedRecord()
-    {
-        Assert.Contains("> Personenakte · Verschlusssache", Render("Personenakte", classified: true));
-        Assert.DoesNotContain(Render("Personenakte"), l => l.Contains("Verschlusssache"));
-    }
+    [Theory]
+    [InlineData(DocumentClassification.None, "> Personenakte")]
+    [InlineData(DocumentClassification.Fap, "> Personenakte · FAP")]
+    [InlineData(DocumentClassification.Leadership, "> Personenakte · EAP")]
+    [InlineData(DocumentClassification.DepartmentGiu, "> Personenakte · GIU intern")]
+    public void Head_NamesTheLevel(DocumentClassification level, string expected)
+        => Assert.Contains(expected, Render("Personenakte", level));
 
     [Fact]
     public void Fields_BecomeBoldListItems()

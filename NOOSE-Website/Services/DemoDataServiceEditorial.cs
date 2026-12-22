@@ -400,7 +400,7 @@ public partial class DemoDataService
             .ToHashSet(StringComparer.Ordinal);
 
         var candidates = factions.Values
-            .Where(f => !f.IsClassified && !f.IsDeleted && !f.IsStateFaction)
+            .Where(f => !f.IsRestricted && !f.IsDeleted && !f.IsStateFaction)
             .OrderByDescending(f => f.ThreatScore ?? 0)
             .Take(8)
             .ToList();

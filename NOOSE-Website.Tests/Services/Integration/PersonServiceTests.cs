@@ -32,7 +32,7 @@ public sealed class PersonServiceTests
         var threat = Substitute.For<IThreatScoreService>();
         var svc = new PersonService(ctx.Factory, fileStorage, suggestion, caseNo, threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
         return (svc, fileStorage, suggestion, caseNo, threat);
     }
 
@@ -77,7 +77,7 @@ public sealed class PersonServiceTests
         {
             db.People.Add(Seed.Person("a", "Alpha", p => { p.CreatedAt = t0; p.CaseNumber = "FIB-P-2026-0001"; }));            // older
             db.People.Add(Seed.Person("b", "Bravo", p => { p.CreatedAt = t0.AddHours(1); p.CaseNumber = "FIB-P-2026-0002"; })); // newer
-            db.People.Add(Seed.Person("c", "Charlie", p => { p.CreatedAt = t0; p.IsClassified = true; p.CaseNumber = "FIB-P-2026-0003"; }));
+            db.People.Add(Seed.Person("c", "Charlie", p => { p.CreatedAt = t0; p.SecrecyLevel = DocumentClassification.Leadership; p.CaseNumber = "FIB-P-2026-0003"; }));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -119,7 +119,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -156,7 +156,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var trash = await svc.GetTrashAsync();
+        var trash = await svc.GetTrashAsync(TestScopes.Leader);
 
         var row = Assert.Single(trash);
         Assert.Equal("gone", row.Id);
@@ -176,9 +176,9 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var byName = await svc.SearchAsync("Anton", isLeadership: false);
-        var byCase = await svc.SearchAsync("0002", isLeadership: false);
-        var clamped = await svc.SearchAsync(null, isLeadership: false, max: 1);
+        var byName = await svc.SearchAsync("Anton", TestScopes.Junior);
+        var byCase = await svc.SearchAsync("0002", TestScopes.Junior);
+        var clamped = await svc.SearchAsync(null, TestScopes.Junior, max: 1);
 
         Assert.Equal("p1", Assert.Single(byName).Id);
         Assert.Equal("p2", Assert.Single(byCase).Id);
@@ -191,13 +191,13 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        Assert.Empty(await svc.SearchAsync("Geheim", isLeadership: false));
-        Assert.Single(await svc.SearchAsync("Geheim", isLeadership: true));
+        Assert.Empty(await svc.SearchAsync("Geheim", TestScopes.Junior));
+        Assert.Single(await svc.SearchAsync("Geheim", TestScopes.Leader));
     }
 
     // ---------- FindDuplicatesAsync ----------
@@ -219,7 +219,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var dups = await svc.FindDuplicatesAsync("Max Mustermann", new[] { "555-123" }, isLeadership: false);
+        var dups = await svc.FindDuplicatesAsync("Max Mustermann", new[] { "555-123" }, TestScopes.Junior);
 
         Assert.Equal(new HashSet<string> { "byname", "byphone" }, dups.Select(h => h.Person.Id).ToHashSet());
         Assert.Equal(DuplicateReason.SameName, dups.Single(h => h.Person.Id == "byname").Reason);
@@ -239,8 +239,8 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var sound = await svc.FindDuplicatesAsync("Dr. Karlos Mendes", Array.Empty<string>(), isLeadership: false);
-        var typo = await svc.FindDuplicatesAsync("Pablo Escobar", Array.Empty<string>(), isLeadership: false);
+        var sound = await svc.FindDuplicatesAsync("Dr. Karlos Mendes", Array.Empty<string>(), TestScopes.Junior);
+        var typo = await svc.FindDuplicatesAsync("Pablo Escobar", Array.Empty<string>(), TestScopes.Junior);
 
         Assert.Equal(DuplicateReason.SoundsAlike, Assert.Single(sound).Reason);
         Assert.Equal("typo", Assert.Single(typo).Person.Id);
@@ -258,7 +258,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var hit = Assert.Single(await svc.FindDuplicatesAsync("Carlos Mendez", Array.Empty<string>(), isLeadership: false));
+        var hit = Assert.Single(await svc.FindDuplicatesAsync("Carlos Mendez", Array.Empty<string>(), TestScopes.Junior));
 
         Assert.Equal("p1", hit.Person.Id);
         Assert.Equal(DuplicateReason.SameName, hit.Reason);
@@ -278,7 +278,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var dups = await svc.FindDuplicatesAsync("Carlos Mendez", new[] { "555-1" }, isLeadership: false);
+        var dups = await svc.FindDuplicatesAsync("Carlos Mendez", new[] { "555-1" }, TestScopes.Junior);
 
         Assert.Equal(new[] { "exact", "both" }, dups.Select(h => h.Person.Id));
         Assert.Equal(DuplicateReason.SamePhone, dups[1].Reason);
@@ -295,7 +295,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var hit = Assert.Single(await svc.FindDuplicatesAsync("Carlos Mendez", Array.Empty<string>(), isLeadership: false));
+        var hit = Assert.Single(await svc.FindDuplicatesAsync("Carlos Mendez", Array.Empty<string>(), TestScopes.Junior));
 
         Assert.True(hit.Person.IsArchived);
     }
@@ -306,13 +306,13 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", "Max Mustermann", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Max Mustermann", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        Assert.Empty(await svc.FindDuplicatesAsync("Max Mustermann", Array.Empty<string>(), isLeadership: false));
-        Assert.Single(await svc.FindDuplicatesAsync("Max Mustermann", Array.Empty<string>(), isLeadership: true));
+        Assert.Empty(await svc.FindDuplicatesAsync("Max Mustermann", Array.Empty<string>(), TestScopes.Junior));
+        Assert.Single(await svc.FindDuplicatesAsync("Max Mustermann", Array.Empty<string>(), TestScopes.Leader));
     }
 
     // ---------- FindByNamesAsync ----------
@@ -329,7 +329,7 @@ public sealed class PersonServiceTests
         }
         var (svc, _, _, _, _) = Build(ctx);
 
-        var found = await svc.FindByNamesAsync(new[] { "  anton meier ", "unknown" }, isLeadership: false);
+        var found = await svc.FindByNamesAsync(new[] { "  anton meier ", "unknown" }, TestScopes.Junior);
 
         Assert.Equal("p1", Assert.Single(found).Id);
     }
@@ -340,7 +340,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _, _, _) = Build(ctx);
 
-        Assert.Empty(await svc.FindByNamesAsync(new[] { "  ", "" }, isLeadership: true));
+        Assert.Empty(await svc.FindByNamesAsync(new[] { "  ", "" }, TestScopes.Leader));
     }
 
     // ---------- CreateAsync ----------
@@ -445,7 +445,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -578,7 +578,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -658,7 +658,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.ClassificationHistory.Add(new ClassificationHistory
             { EntityType = nameof(Person), EntityId = "p1", Value = Classification.ReviewCase, Timestamp = DateTime.UtcNow });
             db.SaveChanges();
@@ -699,7 +699,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -717,7 +717,7 @@ public sealed class PersonServiceTests
             db.People.Add(Seed.Person("p2"));
             db.People.Add(Seed.Person("p3"));
             db.Factions.Add(Seed.Faction("f1", "Ballas"));
-            db.Factions.Add(Seed.Faction("f2", "Vagos", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f2", "Vagos", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.FactionMembers.Add(new FactionMember { PersonId = "p1", FactionId = "f1" });
             db.FactionMembers.Add(new FactionMember { PersonId = "p1", FactionId = "f2" });
             db.FactionMembers.Add(new FactionMember { PersonId = "p2", FactionId = "f1" });
@@ -833,7 +833,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, _, _, _) = Build(ctx);
@@ -900,7 +900,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, fileStorage, _, _, _) = Build(ctx);
@@ -952,7 +952,7 @@ public sealed class PersonServiceTests
         var photo = new PersonPhoto { PersonId = "p1", FileNameSaved = "f.png" };
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonPhotos.Add(photo);
             db.SaveChanges();
         }
@@ -1022,7 +1022,7 @@ public sealed class PersonServiceTests
         var photo = new PersonPhoto { PersonId = "p1", FileNameSaved = "f.png" };
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonPhotos.Add(photo);
             db.SaveChanges();
         }
@@ -1074,7 +1074,7 @@ public sealed class PersonServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.AuditLogs.Add(new AuditLog { EntityType = nameof(Person), EntityId = "p1", Action = AuditAction.Modified, Timestamp = DateTime.UtcNow });
             db.SaveChanges();
         }

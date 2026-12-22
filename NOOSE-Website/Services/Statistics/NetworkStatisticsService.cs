@@ -35,7 +35,9 @@ public class NetworkStatisticsService(
 
             var tracked = LinkableTypes.Select(t => t.Type).ToList();
             // Link is low-cardinality next to the log tables, and grouping on two stored columns translates
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var pairs = await db.Links
+                .WithoutHidden(db, hidden)
                 .Where(l => tracked.Contains(l.SourceType) && tracked.Contains(l.TargetType))
                 .GroupBy(l => new { l.SourceType, l.TargetType })
                 .Select(g => new { g.Key.SourceType, g.Key.TargetType, Count = g.Count() })
@@ -77,7 +79,9 @@ public class NetworkStatisticsService(
             var start = scope.StartUtc(now);
             var buckets = StatisticsBuckets.Starts(scope, now);
 
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var rows = await db.Links
+                .WithoutHidden(db, hidden)
                 .Where(l => l.CreatedAt >= start)
                 .Select(l => new { l.CreatedAt, l.Kind })
                 .ToListAsync(cancellationToken);
@@ -96,7 +100,9 @@ public class NetworkStatisticsService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        var people = db.People.OnlyVisible(db, scope.Clearance).Select(p => p.Id);
         var counts = (await db.PersonRelations
+                .Where(r => people.Contains(r.PersonAId) && people.Contains(r.PersonBId))
                 .GroupBy(r => r.Type)
                 .Select(g => new { Value = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken))
@@ -113,14 +119,16 @@ public class NetworkStatisticsService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        // hidden members excluded
+        var people = db.People.OnlyVisible(db, scope.Clearance);
         var factions = await db.Factions.OnlyActive()
-            .Where(f => scope.IncludeClassified || !f.IsClassified)
+            .OnlyVisible(db, scope.Clearance)
             .Select(f => new
             {
                 f.Id,
                 f.Name,
                 f.ThreatScore,
-                Members = f.Members!.Count(),
+                Members = db.FactionMembers.Count(m => m.FactionId == f.Id && people.Any(p => p.Id == m.PersonId)),
                 f.EstimatedMemberCount,
             })
             .ToListAsync(cancellationToken);
@@ -146,7 +154,9 @@ public class NetworkStatisticsService(
             var start = scope.StartUtc(DateTime.UtcNow);
 
             // append-only history; ordering per record turns it into transitions
+            var hidden = await LogVisibility.HiddenAsync(db, scope.Viewer, cancellationToken);
             var rows = await db.ClassificationHistory
+                .WithoutHidden(db, hidden, h => h.EntityType, h => h.EntityId)
                 .Where(h => h.Timestamp >= start)
                 .Select(h => new { h.EntityType, h.EntityId, h.Value, h.Timestamp })
                 .ToListAsync(cancellationToken);

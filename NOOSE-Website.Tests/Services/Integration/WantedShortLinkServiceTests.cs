@@ -52,7 +52,7 @@ public sealed class WantedShortLinkServiceTests
         db.People.Add(Seed.Person("p2", "Vera Verdeckt", p =>
         {
             p.CaseNumber = "FIB-P-2026-0002";
-            p.IsClassified = true;
+            p.SecrecyLevel = DocumentClassification.Leadership;
         }));
         db.People.Add(Seed.Person("p3", "Gerd Gelöscht", p =>
         {

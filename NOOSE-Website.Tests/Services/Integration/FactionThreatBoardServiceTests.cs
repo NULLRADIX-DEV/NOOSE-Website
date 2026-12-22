@@ -108,15 +108,16 @@ public sealed class FactionThreatBoardServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_active_unclassified_factions_above_the_threshold_stand_on_the_board()
+    public async Task Only_active_open_or_fap_factions_above_the_threshold_stand_on_the_board()
     {
         SeedFaction("ballas", "Ballas", 91);
         SeedFaction("vagos", "Vagos", 97);
         SeedFaction("grenze", "Genau Neunzig", 90);
-        SeedFaction("vs", "Verschlusssache", 99, f => f.IsClassified = true);
-        SeedFaction("tru", "TRU-Sache", 99, f => { f.IsClassified = true; f.IsTRUClassified = true; });
-        // a row that broke the setters' invariant still stays off
-        SeedFaction("hrb", "HRB-Sache", 99, f => f.IsHRBClassified = true);
+        SeedFaction("fap", "Fahndungsakte", 95, f => f.SecrecyLevel = DocumentClassification.Fap);
+        SeedFaction("eap", "Leitungssache", 99, f => f.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFaction("rap", "Einsatzsache", 99, f => f.SecrecyLevel = DocumentClassification.Tru);
+        SeedFaction("sap", "Sondersache", 99, f => f.SecrecyLevel = DocumentClassification.Sap);
+        SeedFaction("giu", "Abteilungssache", 99, f => f.SecrecyLevel = DocumentClassification.DepartmentGiu);
         SeedFaction("archiv", "Archiviert", 99, f => f.IsArchived = true);
         SeedFaction("papierkorb", "Gelöscht", 99, f => f.IsDeleted = true);
         SeedFaction("staat", "Staatsfraktion", 99, f => f.IsStateFaction = true);
@@ -125,9 +126,10 @@ public sealed class FactionThreatBoardServiceTests : IDisposable
         Assert.Equal(ThreatBoardOutcome.Posted, await _service.RunAsync());
 
         var lines = LastSent().Description.Split('\n').Where(l => l.StartsWith("🔴")).ToList();
-        Assert.Equal(2, lines.Count);
+        Assert.Equal(3, lines.Count);
         Assert.Contains("[Vagos]", lines[0]);
-        Assert.Contains("[Ballas]", lines[1]);
+        Assert.Contains("[Fahndungsakte]", lines[1]);
+        Assert.Contains("[Ballas]", lines[2]);
         Assert.Equal(new ThreatBoardMessage("555", Hook), StoredBoard());
         Assert.NotNull(Stored(SystemSettingKeys.DiscordThreatBoardState));
         await _discord.Received(1).PostThreatBoardAsync(Hook, Arg.Any<ThreatBoardEmbed>(), Arg.Any<CancellationToken>());

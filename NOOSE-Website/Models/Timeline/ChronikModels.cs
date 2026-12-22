@@ -28,7 +28,8 @@ public sealed record ChronikEvent(
     string? Href,
     bool RecordDeleted,
     IReadOnlyList<AuditDisplay.FieldChange>? Changes = null,
-    string? ActorId = null);
+    string? ActorId = null,
+    (string Type, string Id)? Counterpart = null);
 
 /// <summary>Chronicle page: events newest first, plus the exclusive upper bound of the next page.</summary>
 public sealed record ChronikResult(

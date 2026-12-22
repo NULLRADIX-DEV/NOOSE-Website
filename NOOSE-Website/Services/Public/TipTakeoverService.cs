@@ -184,7 +184,7 @@ public class TipTakeoverService(
                 cancellationToken))
         {
             throw new UnauthorizedAccessException(
-                "Auf diese Akte darfst du nicht schreiben (Verschlusssache oder nicht vorhanden).");
+                "Auf diese Akte darfst du nicht schreiben (eingestuft oder nicht vorhanden).");
         }
     }
 

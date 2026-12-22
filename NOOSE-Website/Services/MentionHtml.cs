@@ -39,7 +39,7 @@ public static class MentionHtml
 
     /// <summary>Replaces the tokens with markup the viewer may see; <paramref name="plain"/> writes bare text for print.</summary>
     public static string Rewrite(string? html, Dictionary<(string, string), RecordsReference.Resolution> map,
-        bool isLeadership, bool plain = false)
+        bool mayCovert, bool plain = false)
     {
         if (!MayContainToken(html))
         {
@@ -60,7 +60,7 @@ public static class MentionHtml
                 continue;
             }
             // same segmentation as the plain-text path, so "Verschlusssache"/"(nicht verfügbar)" is decided once
-            var segments = MentionService.Segment(node.Data, tokens, map, isLeadership);
+            var segments = MentionService.Segment(node.Data, tokens, map, mayCovert);
             var markup = Markup(segments, plain || InsideLink(node));
 
             var holder = body.Owner!.CreateElement("span");
@@ -86,7 +86,7 @@ public static class MentionHtml
             }
             else if (seg.Hidden)
             {
-                sb.Append("<span class=\"erwaehnung erwaehnung-vs\">Verschlusssache</span>");
+                sb.Append("<span class=\"erwaehnung erwaehnung-vs\">").Append(MentionService.ClassifiedLabel).Append("</span>");
             }
             else if (!string.IsNullOrEmpty(seg.Href))
             {

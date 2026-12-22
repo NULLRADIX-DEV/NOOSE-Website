@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Investigations;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
@@ -43,10 +44,10 @@ public sealed class WarrantServiceTests : IDisposable
 
         using var db = _ctx.NewContext();
         db.People.Add(Seed.Person("p-open", "Otto Offen"));
-        db.People.Add(Seed.Person("p-vs", "Vera Verschluss", p => p.IsClassified = true));
-        db.People.Add(Seed.Person("p-hrt", "Theo Hrt", p => { p.IsClassified = true; p.IsTRUClassified = true; }));
+        db.People.Add(Seed.Person("p-vs", "Vera Verschluss", p => p.SecrecyLevel = DocumentClassification.Leadership));
+        db.People.Add(Seed.Person("p-hrt", "Theo Hrt", p => { p.SecrecyLevel = DocumentClassification.Tru; }));
         db.Cases.Add(Seed.Case("c-open", "Offener Vorgang"));
-        db.Cases.Add(Seed.Case("c-vs", "Geheimer Vorgang", c => c.IsClassified = true));
+        db.Cases.Add(Seed.Case("c-vs", "Geheimer Vorgang", c => c.SecrecyLevel = DocumentClassification.Leadership));
         db.Laws.Add(new Law { Id = "l1", LawBook = "StGB", Paragraph = "§ 12", Title = "Diebstahl", Text = "<p>a</p>" });
         db.Laws.Add(new Law { Id = "l2", LawBook = "BtMG", Paragraph = "§ 5", Title = "Besitz", Text = "<p>b</p>" });
         db.SaveChanges();
@@ -72,7 +73,7 @@ public sealed class WarrantServiceTests : IDisposable
         => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).WithCodename($"Hawk-{id}").Build();
 
     private static ClaimsPrincipal Leader(string id = "lead")
-        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename($"Falcon-{id}").Build();
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.AssistantDirector).WithCodename($"Falcon-{id}").Build();
 
     private static ClaimsPrincipal Reader()
         => ClaimsPrincipalBuilder.Agent("tl").WithRank(Rank.Director).AsTeamLead().Build();
@@ -275,7 +276,7 @@ public sealed class WarrantServiceTests : IDisposable
         Assert.Equal(row.ValidFrom!.Value.AddDays(7), row.ValidUntil);
         Assert.Equal("lead", row.DeciderId);
         Assert.Equal("Falcon-lead", row.DeciderName);
-        Assert.Equal(Rank.SectionChief, row.DeciderRank);
+        Assert.Equal(Rank.AssistantDirector, row.DeciderRank);
         Assert.Equal("passt", row.DecisionNote);
         Assert.Equal(WarrantState.Valid, (await _svc.GetAsync(w.Id, Agent()))!.State);
         await _notifications.Received(1).NotifyAsync("agent", NotificationType.RequestDecided,
@@ -488,7 +489,7 @@ public sealed class WarrantServiceTests : IDisposable
         var w = await _svc.CreateAsync(Input("p-open"), As(Agent()));
         using (var db = _ctx.NewContext())
         {
-            db.People.Single(p => p.Id == "p-open").IsClassified = true;
+            db.People.Single(p => p.Id == "p-open").SecrecyLevel = DocumentClassification.Leadership;
             db.SaveChanges();
         }
 
@@ -578,7 +579,7 @@ public sealed class WarrantServiceTests : IDisposable
         var row = Raw(w.Id);
         Assert.True(row.IsDeleted);
         Assert.Null(await _svc.GetAsync(w.Id, Leader()));
-        var trashed = Assert.Single(await _svc.GetTrashAsync());
+        var trashed = Assert.Single(await _svc.GetTrashAsync(TestScopes.Leader));
         Assert.Equal("Otto Offen", trashed.PersonName);
     }
 
@@ -638,7 +639,7 @@ public sealed class WarrantServiceTests : IDisposable
         var trashed = await _svc.CreateAsync(Input("src"), As(Agent()));
         await _svc.DeleteAsync(trashed.Id, As(Agent()));
 
-        var merge = new PersonMergeService(_factory, Substitute.For<IPublicWantedService>());
+        var merge = new PersonMergeService(_factory, Substitute.For<IPublicWantedService>(), new SapGrantService(_factory));
         await merge.MergeAsync("src", "dst", As(ClaimsPrincipalBuilder.Agent("dir").WithRank(Rank.Director).Build()));
 
         Assert.Equal("dst", Raw(live.Id).PersonId);
@@ -671,5 +672,38 @@ public sealed class WarrantServiceTests : IDisposable
         Assert.False(provider.AppliesTo(new SearchViewer(partner, ViewerScope.From(partner), null, DateTime.UtcNow)));
         Assert.Equal(PartnerAccess.Never, provider.Partner);
         Assert.Contains(secret.Id, (await SearchAs(Leader(), secret.CaseNumber)).Select(h => h.TargetId));
+    }
+
+    // ---- investigation targets ----
+
+    [Fact]
+    public async Task A_partner_never_gets_a_fap_person_as_target()
+    {
+        using (var db = _ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p-fap", "Fritz Fap", p => p.SecrecyLevel = DocumentClassification.Fap));
+            db.Users.Add(Seed.Agent("partner", configure: a =>
+            {
+                a.Rank = null;
+                a.PartnerAgency = PartnerAgency.DoJ;
+                a.PartnerRank = PartnerRank.Chief;
+            }));
+            db.Investigations.Add(new Investigation { Id = "inv", Title = "Akte", CaseNumber = "FIB-ER-2026-0001" });
+            db.InvestigationParticipants.Add(new InvestigationParticipant
+            {
+                InvestigationId = "inv", AgentId = "partner", Role = InvestigationRole.Lead,
+            });
+            db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Otto", PersonId = "p-open" });
+            db.InvestigationPeople.Add(new InvestigationPerson { InvestigationId = "inv", Name = "Fritz", PersonId = "p-fap" });
+            db.SaveChanges();
+        }
+
+        var targets = await _svc.GetInvestigationTargetsAsync("inv", As(Partner()));
+        Assert.Equal(["p-open"], targets.Select(t => t.Id));
+
+        var input = Input("p-fap");
+        input.InvestigationId = "inv";
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.CreateAsync(input, As(Partner())));
+        Assert.Equal("Die Person steht nicht mit Personenakte in dieser Ermittlung.", ex.Message);
     }
 }

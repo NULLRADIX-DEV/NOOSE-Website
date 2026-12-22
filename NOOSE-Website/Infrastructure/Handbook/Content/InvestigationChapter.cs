@@ -125,8 +125,9 @@ internal static class InvestigationChapter
                 Anhängen darfst du nur, wenn du zur Führung gehörst oder Ermittlungsleiter dieser Operation bist.</p>
                 <p>HRT und Führung können einen Alarm als <strong>Verschlusssache</strong> auslösen. Er erreicht dann
                 nur das HRT und die Führung, und andere Agenten sehen ihn auch in der Liste nicht. Wird daraus eine
-                Operation, ist sie ebenfalls eingestuft. Alarme für das HRT und Verschlusssachen gehen im Discord in
-                einen eigenen Kanal, wenn ein Admin ihn eingerichtet hat; eine Verschlusssache ohne diesen Kanal
+                Operation, bekommt sie die Freigabestufe RAP. Neu anlegen können sie deshalb nur das HRT, Agenten mit
+                RAP-Freigabe, das Board und Admins; alle anderen hängen den Alarm an eine bestehende Operation. Alarme
+                für das HRT und Verschlusssachen gehen im Discord in einen eigenen Kanal, wenn ein Admin ihn eingerichtet hat; eine Verschlusssache ohne diesen Kanal
                 bleibt dem Discord ganz fern.</p>
                 <p>Für geplante Termine wie Übungen sendet die Führung statt eines Alarms einen <strong>Ping</strong>:
                 mit Datum, Uhrzeit und auf Wunsch einem Ort, höchstens 30 Tage im Voraus. Geantwortet wird genauso mit
@@ -195,8 +196,8 @@ internal static class InvestigationChapter
                 <p>Der <strong>Ausgang</strong> kennt vier Werte: <em>Läuft noch</em>, <em>Offiziell
                 entlassen</em>, <em>Amnestie-Spritze</em> und <em>Erschossen</em>. Er ist keine Formalie - er
                 entscheidet mit darüber, wie schwer die Person im Bedrohungs-Score wiegt.</p>
-                <p>Ein Dok kann eingestuft werden wie jedes andere Dokument. Denk daran, dass ein eingestuftes
-                Dok für alle anderen <em>nicht existiert</em> - auch nicht als Lücke.</p>
+                <p>Ein Dok hat keine eigene Freigabestufe, es folgt der Personenakte. Wer die Akte nicht lesen darf,
+                sieht auch ihre Doks nicht.</p>
                 """),
 
             new Article("art-informanten", "informanten", "Informanten",
@@ -247,7 +248,8 @@ internal static class InvestigationChapter
                 <em>Keine</em>, <em>Lesen</em> oder <em>Bearbeiten</em>. Ohne eigene Einstellung gilt die Vorgabe der
                 Rolle oder der Partner-Einheit; die Ermittlungsleitung kann sie je Beteiligtem überschreiben. Einzelne
                 Einträge lassen sich zusätzlich auf bestimmte Beteiligte beschränken. Den <em>Verlauf</em> sieht nur, wer
-                alle Tabs lesen darf.</p>
+                alle Tabs lesen darf. Eine Person, deren Personenakte du nicht lesen darfst, fehlt für dich auch in der
+                Ermittlung, samt ihren Vernehmungen.</p>
                 <p>Anlegen dürfen Agenten der Taskforce und Partner-Einheiten mit Anlegerecht (bei der DoJ die SID), wenn
                 ihre Behörde an der Taskforce beteiligt ist. Agenten legen eine Ermittlung auch ohne Taskforce an, unter
                 <em>Ermittlungen</em> mit <em>Keine Taskforce</em>. Eine solche Akte bleibt beim FIB: Partner lassen sich
@@ -380,8 +382,8 @@ internal static class InvestigationChapter
                 <p>Fraktionen, deren Score über einer Schwelle liegt (anfangs 90, die Führung stellt sie unter
                 <em>Einstellungen</em> ein), stehen zusätzlich auf einer <strong>Liste im eigenen
                 Discord-Kanal</strong>, die höchste zuerst. Das ist eine einzige Nachricht, die sich selbst
-                aktualisiert, kein neuer Post - ein Neuzugang pingt deshalb niemanden. Verschlusssachen stehen nie
-                darauf.</p>
+                aktualisiert, kein neuer Post - ein Neuzugang pingt deshalb niemanden. Es stehen nur
+                Fraktionen darauf, deren Akte offen oder FAP ist.</p>
                 <p>Zwei Dinge solltest du wissen. Erstens: Eine niedrige Konfidenz heißt nicht „ungefährlich“,
                 sondern „wir wissen zu wenig“. Zweitens: Der Score misst, was <em>dokumentiert</em> ist. Eine
                 gefährliche Fraktion mit leerer Akte hat eine niedrige Zahl - das ist ein Befund über uns,
@@ -419,8 +421,8 @@ internal static class InvestigationChapter
                 Bildern. Beim Anlegen kannst du eine <strong>Vorlage</strong> wählen; die Platzhalter darin
                 werden beim Einsetzen automatisch gefüllt (Name, Aktenzeichen, Datum, Uhrzeit, dein Codename,
                 dein Dienstgrad).</p>
-                <p>Jedes Dokument trägt eine <strong>VS-Stufe</strong>. Sie entscheidet allein darüber, wer es
-                sieht - Verknüpfungen und Suche richten sich danach.</p>
+                <p>Jedes Dokument trägt eine <strong>Freigabestufe</strong>. Sie entscheidet, wer es lesen darf -
+                Verknüpfungen und Suche richten sich danach. Dasselbe gilt für hochgeladene Dateien.</p>
                 <p>Die <strong>Dienstverordnung</strong> liegt nicht hier, sondern auf ihrer eigenen Seite
                 <em>Dienstverordnung</em> im Menü <em>Wissen</em>. Nur dort steht ihr geltender Wortlaut.</p>
                 <p>Ein Dokument aus <strong>Google Docs</strong> holst du mit <em>Aus Google Docs</em>: per

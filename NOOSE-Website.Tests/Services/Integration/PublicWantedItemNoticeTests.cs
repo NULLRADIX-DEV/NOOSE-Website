@@ -100,7 +100,7 @@ public sealed class PublicWantedItemNoticeTests
     private static async Task ClassifyAsync(SqliteTestContext ctx)
     {
         await using var db = ctx.NewContext();
-        (await db.People.SingleAsync(p => p.Id == PersonId)).IsClassified = true;
+        (await db.People.SingleAsync(p => p.Id == PersonId)).SecrecyLevel = DocumentClassification.Leadership;
         await db.SaveChangesAsync();
     }
 

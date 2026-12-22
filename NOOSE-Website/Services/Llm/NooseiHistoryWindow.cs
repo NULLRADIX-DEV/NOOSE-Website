@@ -12,7 +12,8 @@ public sealed record NooseiHistoryRow(
     string? ToolName = null,
     string? ToolCallId = null,
     string? ToolCallsJson = null,
-    bool IsError = false);
+    bool IsError = false,
+    string? SourcesJson = null);
 
 /// <summary>Builds the wire history of a follow-up turn: whole turns only, inside a token budget, with the older
 /// tool output compacted.</summary>
@@ -48,7 +49,13 @@ public static class NooseiHistoryWindow
     /// may no longer have.</param>
     public static List<LlmMessage> Build(
         IReadOnlyList<NooseiHistoryRow> rows, bool sameScope, int tokenBudget, int maxTurns)
+        => Build(rows, sameScope, tokenBudget, maxTurns, out _);
+
+    /// <summary>The same, with the rows that really go out.</summary>
+    public static List<LlmMessage> Build(
+        IReadOnlyList<NooseiHistoryRow> rows, bool sameScope, int tokenBudget, int maxTurns, out IReadOnlyList<NooseiHistoryRow> sent)
     {
+        sent = [];
         var usable = rows.Where(r => !r.IsError && (sameScope || !IsToolShaped(r))).ToList();
         // a valid history starts at a question; whatever precedes the first one is half a turn
         var first = usable.FindIndex(r => r.Role == "user");
@@ -87,6 +94,7 @@ public static class NooseiHistoryWindow
             chosen.Insert(0, turn);
             spent += cost;
         }
+        sent = chosen.SelectMany(t => t).ToList();
         return Flatten(chosen);
     }
 

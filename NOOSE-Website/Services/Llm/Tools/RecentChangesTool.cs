@@ -12,7 +12,7 @@ public sealed class RecentChangesTool(IGlobalChronikService chronik) : INooseiTo
     public string Name => "letzte_aenderungen";
 
     public string Description =>
-        "Listet die letzten Änderungen an Akten behördenweit auf, neueste zuerst. "
+        "Listet die letzten Änderungen an allen Akten auf, die der Agent sehen darf, neueste zuerst. "
         + "Gut für Fragen wie „was ist diese Woche passiert?\".";
 
     public JsonElement ParameterSchema { get; } = NooseiLimits.Schema($$"""
@@ -65,6 +65,10 @@ public sealed class RecentChangesTool(IGlobalChronikService chronik) : INooseiTo
                 sb.Append(" (").Append(e.ActorName).Append(')');
             }
             sb.Append(" | id=").AppendLine(e.EntityId);
+            if (e.Counterpart is { } other)
+            {
+                NamedRecords.Note(other.Type, other.Id);
+            }
             refs.Add(new LlmContextRef(e.EntityType, e.EntityId, e.Name));
         }
 

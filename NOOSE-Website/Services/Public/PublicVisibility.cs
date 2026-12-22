@@ -216,11 +216,12 @@ public static class PublicVisibility
             ["CustomFieldValue"] = "Zusatzfeld an einer Akte; nach außen nie.",
 
             // --- library and documents ---
-            ["Document"] = "Bibliotheks-Dokument mit eigener VS-Stufe; nach außen nie.",
+            ["Document"] = "Bibliotheks-Dokument mit eigener Freigabestufe; nach außen nie.",
             ["DocumentTemplate"] = Configuration,
             ["DocTemplate"] = Configuration,
             ["LibraryFile"] = "Anhang der Bibliothek; nach außen nie.",
             ["DocumentAccessExclusion"] = Assignment,
+            ["SapGrant"] = Assignment,
             ["PartnerShare"] = "Freigabe an eine Partnerbehörde; das ist ein eigener Kanal, nicht die Öffentlichkeit.",
             ["PartnerAgencyProfile"] = "Zugangseinstellung einer Partnerbehörde; Verwaltung, kein Inhalt.",
             ["PartnerReleaseRule"] = "Regelfreigabe an eine Partnerbehörde; derselbe eigene Kanal wie die Einzelfreigabe.",
@@ -253,6 +254,7 @@ public static class PublicVisibility
             ["DivisionTransfer"] = Personnel,
             ["ServiceReference"] = Personnel,
             ["AgentRelationship"] = Personnel,
+            ["AgentClearanceGrant"] = Personnel,
             ["DecorationProposal"] = Personnel,
             ["ParliamentaryInquiry"] = "Anfrage des Parlaments an die Behörde; der Austausch läuft intern, nicht öffentlich.",
             ["FirearmUse"] = "Meldung eines Schusswaffengebrauchs mit Agent, Zeitpunkt und Begründung; Dienstinterna, "
@@ -279,7 +281,7 @@ public static class PublicVisibility
             ["Announcement"] = "Mitteilung an die Belegschaft; nach außen geht stattdessen eine Pressemitteilung.",
             ["AnnouncementAcknowledgment"] = Assignment,
             ["Feedback"] = "Rückmeldung eines Agenten zur Anwendung; nach außen nie.",
-            ["SituationReport"] = "Gefrorener Statistik-Snapshot eines Monats — er zählt Verschlusssachen und nennt "
+            ["SituationReport"] = "Gefrorener Statistik-Snapshot eines Monats — er zählt interne Akten und nennt "
                 + "Personen mit ihrem internen Aktenzeichen. Nach außen geht kein Auszug daraus, sondern ein "
                 + "von der Führung geschriebener Text (siehe OeffentlicherLagebericht).",
             ["DossierSummary"] = "Maschineller Kurzbrief zu einer Akte; nach außen nie.",
@@ -305,7 +307,7 @@ public static class PublicVisibility
             // --- scoring and config ---
             ["ThreatScoreConfig"] = "Gewichtung des Bedrohungs-Scores; ihre Kenntnis wäre eine Anleitung zur Umgehung.",
             ["ThreatScoreHistory"] = "Score-Verlauf je Akte. Auch aggregiert nicht: die Reihe deckt jede Person "
-                + "und Fraktion ab, Verschlusssachen eingeschlossen, und eine veröffentlichte Kurve exportierte den "
+                + "und Fraktion ab, interne Akten eingeschlossen, und eine veröffentlichte Kurve exportierte den "
                 + "rohen Score in abgeleiteter Form — beobachtbar und damit rückwärts prüfbar gegen die Gewichtung. "
                 + "Der öffentliche Trend ist stattdessen die zuvor gesetzte Gefahrenlage-Stufe.",
             ["RecencyThreshold"] = Configuration,

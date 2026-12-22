@@ -111,6 +111,9 @@ else
     /// <summary>Render the lone remaining section without the rail; for pages whose others are gated away.</summary>
     [Parameter] public bool HideRailWhenSingle { get; set; }
 
+    /// <summary>Lets the page renew section inputs.</summary>
+    [Parameter] public EventCallback Opening { get; set; }
+
     private readonly List<RecordSection> _sections = [];
     private readonly string _anchorId = $"abschnitt-{Guid.NewGuid():N}";
     private readonly string _shellId = $"abschnitte-{Guid.NewGuid():N}";
@@ -144,8 +147,9 @@ else
     // browser back/forward and record-to-record navigation both land here; clicking a
     // section uses replaceState instead, which does not raise this event
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
-        => _ = InvokeAsync(() =>
+        => _ = InvokeAsync(async () =>
         {
+            await Opening.InvokeAsync();
             SetActive(QueryState.Read(Nav, "tab"));
             StateHasChanged();
         });
@@ -217,6 +221,7 @@ else
 
     private async Task ActivateAsync(string slug)
     {
+        await Opening.InvokeAsync();
         SetActive(slug);
         await QueryState.WriteAsync(JS, Nav, ("tab", slug));
         try

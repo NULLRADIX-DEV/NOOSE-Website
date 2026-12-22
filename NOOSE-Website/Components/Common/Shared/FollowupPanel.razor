@@ -156,7 +156,7 @@
         _done = all.Where(w => w.Done).ToList();
         // resolve all notes in one batch
         var resolved = await MentionService.ResolveManyAsync(all.Select(w => w.Note).ToList(),
-            User.MayClassifiedRead(), User.GetAgentId(), partnerAgency: User.GetPartnerAgency());
+            ViewerScope.From(User));
         _segments = all.Select((w, i) => (w.Id, resolved[i])).ToDictionary(x => x.Id, x => x.Item2);
         _load = false;
     }

@@ -52,6 +52,20 @@ public sealed class RecordCommands(
     public Task<BotReply> FactionSuggestAsync(BotCall call)
         => records.SuggestAsync(call.Options.Text("name"), call, [nameof(Faction)]);
 
+    /// <summary>The reply under a posted link; a restricted record gives the placeholder, a closed one an error.</summary>
+    public async Task<BotReply> PreviewAsync(string type, string id, BotCall call)
+    {
+        if (!CardTypes.Contains(type))
+        {
+            return BotReply.Error("Dafür gibt es keine Karte.");
+        }
+        if (await records.IsRestrictedForCallerAsync(type, id, call))
+        {
+            return BotReply.Of(DiscordCards.Card(DiscordCards.Steel, DiscordCards.Text(BotRecords.Restricted)));
+        }
+        return type == nameof(Faction) ? await FactionCardAsync(id, call) : await PersonCardAsync(id, call);
+    }
+
     // ---------------------------------------------------------------- person
 
     public async Task<BotReply> PersonCardAsync(string personId, BotCall call)
@@ -59,7 +73,7 @@ public sealed class RecordCommands(
         var person = await people.GetDetailAsync(personId, call.Scope, call.Ct);
         if (person is null)
         {
-            return BotReply.Error("Diese Akte gibt es nicht oder du darfst sie nicht sehen.");
+            return BotReply.Error(BotRecords.NotShown(call));
         }
         await records.LogAsync(nameof(Person), person.Id);
 
@@ -77,9 +91,9 @@ public sealed class RecordCommands(
         {
             status.Add($"{DiscordCards.HazardEmoji(hazard)} Gefahr {HazardLevelLogic.Name(hazard)} ({score})");
         }
-        if (person.IsClassified || person.IsTRUClassified || person.IsHRBClassified)
+        if (person.SecrecyLevel != DocumentClassification.None)
         {
-            status.Add("🔒 VS");
+            status.Add("🔒 " + DocumentClassificationDisplay.ChipLabel(person.SecrecyLevel));
         }
         if (person.IsArchived)
         {
@@ -153,7 +167,7 @@ public sealed class RecordCommands(
         var faction = await factions.GetDetailAsync(factionId, call.Scope, call.Ct);
         if (faction is null)
         {
-            return BotReply.Error("Diese Akte gibt es nicht oder du darfst sie nicht sehen.");
+            return BotReply.Error(BotRecords.NotShown(call));
         }
         await records.LogAsync(nameof(Faction), faction.Id);
         var members = await factions.GetMembersAsync(faction.Id, call.Scope, call.Ct);
@@ -188,9 +202,9 @@ public sealed class RecordCommands(
         {
             status.Add("🏛️ staatlich");
         }
-        if (faction.IsClassified || faction.IsTRUClassified || faction.IsHRBClassified)
+        if (faction.SecrecyLevel != DocumentClassification.None)
         {
-            status.Add("🔒 VS");
+            status.Add("🔒 " + DocumentClassificationDisplay.ChipLabel(faction.SecrecyLevel));
         }
 
         var parts = new List<IComponentContainerComponentProperties?>
@@ -331,13 +345,12 @@ public sealed class RecordCommands(
         {
             return BotReply.Error("Bitte mindestens zwei Zeichen eingeben.");
         }
-        var results = await search.SearchAsync(new SearchCriteria { Text = text, Fuzzy = true }, call.User, call.Ct);
-        var hits = results.Groups.SelectMany(g => g.Hit).ToList();
-        var key = scratch.Put(new SearchState(call.AgentId, text, hits));
+        var key = scratch.Put(new SearchState(call.AgentId, text));
         return await SearchPageAsync(key, 0, null, call);
     }
 
-    /// <summary>One page of a stored search; category null means all.</summary>
+    /// <summary>One page of a running search; category null means all.</summary>
+    /// <remarks>Searches again on every page.</remarks>
     public async Task<BotReply> SearchPageAsync(string key, int page, string? category, BotCall call)
     {
         var state = scratch.Get<SearchState>(key);
@@ -345,14 +358,16 @@ public sealed class RecordCommands(
         {
             return BotReply.Error("Diese Suche ist abgelaufen, bitte neu suchen.");
         }
-        var filtered = category is null ? state.Hits : state.Hits.Where(h => h.Category == category).ToList();
+        var hits = (await search.SearchAsync(new SearchCriteria { Text = state.Text, Fuzzy = true }, call.User, call.Ct))
+            .Groups.SelectMany(g => g.Hit).ToList();
+        var filtered = category is null ? hits : hits.Where(h => h.Category == category).ToList();
         var pages = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SearchPageSize));
         page = Math.Clamp(page, 0, pages - 1);
         var baseUrl = await records.BaseUrlAsync(call.Ct);
 
         var parts = new List<IComponentContainerComponentProperties?>
         {
-            DiscordCards.Header("🔎", $"Suche: {state.Text}", $"{state.Hits.Count} Treffer"
+            DiscordCards.Header("🔎", $"Suche: {state.Text}", $"{hits.Count} Treffer"
                 + (category is null ? "" : $" · {RecordTypeDisplay.Plural(category)}: {filtered.Count}") + $" · Seite {page + 1}/{pages}"),
             DiscordCards.Line(),
         };
@@ -372,12 +387,12 @@ public sealed class RecordCommands(
                 : DiscordCards.WithButton(line, new LinkButtonProperties(baseUrl + route, "Öffnen")));
         }
 
-        var categories = state.Hits.GroupBy(h => h.Category).OrderByDescending(g => g.Count()).Take(24).ToList();
+        var categories = hits.GroupBy(h => h.Category).OrderByDescending(g => g.Count()).Take(24).ToList();
         if (categories.Count > 1)
         {
             var menu = new StringMenuProperties(BotIds.Make("sc", key))
             {
-                new StringMenuSelectOptionProperties($"Alle ({state.Hits.Count})", "*") { Default = category is null },
+                new StringMenuSelectOptionProperties($"Alle ({hits.Count})", "*") { Default = category is null },
             };
             foreach (var group in categories)
             {
@@ -393,7 +408,7 @@ public sealed class RecordCommands(
         return BotReply.Of(DiscordCards.Card(DiscordCards.Bronze, parts));
     }
 
-    public sealed record SearchState(string OwnerId, string Text, IReadOnlyList<SearchHit> Hits);
+    public sealed record SearchState(string OwnerId, string Text);
 
     // ---------------------------------------------------------------- routes
 

@@ -29,8 +29,8 @@ public interface IDrugRouteService
 
     /// <summary>The long-text part of the record; null if hidden.</summary>
     Task<DrugRouteBody?> GetBodyAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<DrugRoute>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<DrugRoute>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     /// <summary>Visible routes run by a faction (active and archived, archived last).</summary>
     Task<List<DrugRoute>> GetForFactionAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default);
@@ -68,7 +68,7 @@ public interface IDrugRouteService
     Task PersonRemoveAsync(string entryId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries of the route and its children (record history; classified-filtered).</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string routeId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Photos of the route (title image first, then by capture time); partners only see released ones.</summary>
     Task<List<DrugRoutePhoto>> GetPhotosAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default);

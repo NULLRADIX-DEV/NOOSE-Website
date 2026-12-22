@@ -1,5 +1,7 @@
 ﻿using System.Security.Claims;
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
@@ -146,20 +148,63 @@ public static class Permission
         {
             return;
         }
-        if (!DocumentViewerScope.From(actor).CanSee(classification))
+        if (!ClearanceScope.From(actor).MayAssign(classification))
         {
             throw new UnauthorizedAccessException(
                 $"Du darfst die Stufe „{DocumentClassificationDisplay.Label(classification)}“ nicht vergeben.");
         }
     }
 
-    /// <summary>Require the actor's audience covers the record's secrecy level (leadership, or the record's own TRU/HRB).</summary>
-    public static void RequireMaySeeClassified(ClaimsPrincipal actor, DocumentClassification level)
+    /// <summary>Require the right to move a record to another level; an unchanged level needs none.</summary>
+    /// <remarks>A listed agent below leadership edits a SAP record without being able to assign SAP.</remarks>
+    public static void RequireMayAssignClassification(ClaimsPrincipal actor, DocumentClassification old,
+        DocumentClassification @new)
     {
-        if (!DocumentViewerScope.From(actor).CanSee(level))
+        if (@new != old)
+        {
+            RequireMayAssignClassification(actor, @new);
+        }
+    }
+
+    /// <summary>Require the actor's clearance covers the record, SAP list included; a child passes its parent.</summary>
+    /// <remarks>A document also needs its taskforce and exclusion layers; a partner's one goes by the release gate.</remarks>
+    public static async Task RequireMaySeeClassifiedAsync(AppDbContext db, ClaimsPrincipal actor, string entityType,
+        string entityId, DocumentClassification level, CancellationToken cancellationToken = default)
+    {
+        var visible = entityType == nameof(Document)
+            ? await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(actor), cancellationToken)
+            : await RecordVisibility.CanSeeLoadedAsync(db, entityType, entityId, level, ClearanceScope.From(actor),
+                cancellationToken);
+        if (!visible)
+        {
+            throw new UnauthorizedAccessException(NotCleared);
+        }
+    }
+
+    private const string NotCleared = "Diese Akte ist für deine Sicherheitsfreigabe nicht freigegeben.";
+
+    /// <summary>The same guard by id alone; a missing row or a type without levels passes, an unknown type never.</summary>
+    public static async Task RequireMaySeeClassifiedAsync(AppDbContext db, ClaimsPrincipal actor, string entityType,
+        string entityId, CancellationToken cancellationToken = default)
+    {
+        if (!RecordVisibility.CarriesLevel(entityType) && !RecordVisibility.IsLevelFree(entityType))
+        {
+            throw new UnauthorizedAccessException(NotCleared);
+        }
+        if (await RecordVisibility.StoredLevelAsync(db, entityType, entityId, cancellationToken) is { } level)
+        {
+            await RequireMaySeeClassifiedAsync(db, actor, entityType, entityId, level, cancellationToken);
+        }
+    }
+
+    /// <summary>Require the right to change an existing SAP list: write access, then a listed agent, Board or admin.</summary>
+    public static void RequireSapListEdit(ClaimsPrincipal actor, bool onSapList)
+    {
+        RequireWriteAccess(actor);
+        if (!actor.MaySapListEdit(onSapList))
         {
             throw new UnauthorizedAccessException(
-                "Diese Akte ist als Verschlusssache nur für die zuständige Stelle (Führung, HRT oder Administration Division) zugänglich.");
+                "Die SAP-Liste ändern nur Agenten, die auf ihr stehen, das Board und Admins.");
         }
     }
 

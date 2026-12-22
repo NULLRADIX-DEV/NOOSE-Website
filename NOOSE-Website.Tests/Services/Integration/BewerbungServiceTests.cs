@@ -936,7 +936,7 @@ public sealed class BewerbungServiceTests
         using (var db = ctx.NewContext())
         {
             db.Bewerbungen.Add(Bew("b1", "u1", configure: b => b.LinkedPersonId = "p1"));
-            db.People.Add(Seed.Person(id: "p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
 

@@ -232,10 +232,10 @@ else
     }
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
-        => await PersonService.SearchAsync(value, _user.MayClassifiedRead(), 20, token);
+        => await PersonService.SearchAsync(value, ViewerScope.From(_user), 20, token);
 
     private async Task<IEnumerable<Faction>> SearchFactions(string value, CancellationToken token)
-        => await FactionService.SearchAsync(value, _user.MayClassifiedRead(), 20, token);
+        => await FactionService.SearchAsync(value, ViewerScope.From(_user), 20, token);
 
     private async Task SaveAsync()
     {

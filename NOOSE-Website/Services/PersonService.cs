@@ -24,7 +24,8 @@ namespace NOOSE_Website.Services;
 public class PersonService(
     IDbContextFactory<AppDbContext> dbFactory, IFileStorageService fileStorage, IProfileSuggestionService suggestion,
     ICaseNumberService caseNumber, IThreatScoreService threat, INotificationService notifications,
-    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue) : IPersonService
+    IPublicWantedService publicWanted, IRecencyService recency, IThreatScoreQueue scoreQueue,
+    ISapGrantService sapGrants) : IPersonService
 {
     public async Task<List<Person>> GetListAsync(ViewerScope scope, ArchiveFilter filter = ArchiveFilter.Active,
         CancellationToken cancellationToken = default)
@@ -79,11 +80,15 @@ public class PersonService(
             .Add("lebensstatus", ComputedColumns.LifeStatusRank<Person>(p => p.LifeStatus, p => p.DeadUntil, now))
             .Add("einstufung", p => p.Classification)
             .Add("gefaehrdung", p => p.ThreatScore ?? -1)
-            .Add("verschluss", p => p.IsClassified)
+            .Add("verschluss", p => p.SecrecyLevel)
             .Add("aktualitaet", level)
             .Add("zuletzt", p => p.ModifiedAt ?? p.CreatedAt);
 
         var people = VisiblePeople(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            people = people.Where(p => p.SecrecyLevel == secrecy);
+        }
         if (q.Classification is { } classification)
         {
             people = people.Where(p => p.Classification == classification);
@@ -114,8 +119,7 @@ public class PersonService(
     /// <summary>Row projection without long text columns.</summary>
     public static IQueryable<PersonListRaw> Project(IQueryable<Person> people)
         => people.Select(p => new PersonListRaw(p.Id, p.CaseNumber, p.Name, p.IsArchived, p.LifeStatus, p.DeadUntil,
-            p.Classification, p.ThreatScore, p.ThreatConfidence, p.IsClassified,
-            p.IsTRUClassified, p.IsHRBClassified,
+            p.Classification, p.ThreatScore, p.ThreatConfidence, p.SecrecyLevel,
             p.AgingDisabled, p.ModifiedAt ?? p.CreatedAt, p.KeeperId, p.DeputyId));
 
     private static async Task<IReadOnlyList<PersonListRow>> ToRowsAsync(AppDbContext db, List<PersonListRaw> rows,
@@ -143,14 +147,14 @@ public class PersonService(
         return rows.Select(r => new PersonListRow(r.Id, r.CaseNumber, r.Name, r.IsArchived,
             aliases.TryGetValue(r.Id, out var names) ? names : [], r.LifeStatus, r.DeadUntil,
             LifeStatusLogic.Effective(r.LifeStatus, r.DeadUntil, now), r.Classification, r.ThreatScore,
-            r.ThreatConfidence, r.IsClassified, RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb),
+            r.ThreatConfidence, r.SecrecyLevel,
             cutoffs.LevelOf(r.AgingDisabled, r.IsArchived, r.Reference), r.Reference, r.KeeperId,
             r.DeputyId)).ToList();
     }
 
     public sealed record PersonListRaw(string Id, string CaseNumber, string Name, bool IsArchived,
         LifeStatus LifeStatus, DateTime? DeadUntil, Classification Classification, int? ThreatScore,
-        int? ThreatConfidence, bool IsClassified, bool IsTru, bool IsHrb, bool AgingDisabled,
+        int? ThreatConfidence, DocumentClassification SecrecyLevel, bool AgingDisabled,
         DateTime Reference, string? KeeperId, string? DeputyId);
 
     public async Task<Person?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -202,9 +206,7 @@ public class PersonService(
             LifeStatus = p.LifeStatus,
             DeadUntil = p.DeadUntil,
             Classification = p.Classification,
-            IsClassified = p.IsClassified,
-            IsTRUClassified = p.IsTRUClassified,
-            IsHRBClassified = p.IsHRBClassified,
+            SecrecyLevel = p.SecrecyLevel,
             IsWanted = p.IsWanted,
             WantedReason = p.WantedReason,
             AgingDisabled = p.AgingDisabled,
@@ -287,20 +289,21 @@ public class PersonService(
             .Select(p => new PersonScore(p.ThreatScore, p.ThreatConfidence)).FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<List<Person>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<Person>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.People.IgnoreQueryFilters()
             .Where(p => p.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(p => p.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<Person>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<Person>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // a picker must not offer a record that was filed away
-        var query = db.People.OnlyActive().Where(p => isLeadership || !p.IsClassified);
+        var query = db.People.OnlyActive().OnlyVisible(db, scope);
 
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
@@ -314,7 +317,7 @@ public class PersonService(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<DuplicateHit>> FindDuplicatesAsync(string name, IEnumerable<string> phoneNumbers, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<DuplicateHit>> FindDuplicatesAsync(string name, IEnumerable<string> phoneNumbers, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         var wanted = PersonNameMatch.Prepare(name);
         var numbers = phoneNumbers
@@ -323,8 +326,8 @@ public class PersonService(
             .ToList();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // restricted records only as duplicates for leadership (else the warning dialog leaks name + case number)
-        var visible = db.People.Where(p => isLeadership || !p.IsClassified);
+        // dialog names matches
+        var visible = db.People.OnlyVisible(db, scope);
 
         var best = new Dictionary<string, (DuplicateReason Reason, string? Alias)>();
         void Offer(string id, DuplicateReason reason, string? alias)
@@ -372,7 +375,7 @@ public class PersonService(
             .ToList();
     }
 
-    public async Task<List<Person>> FindByNamesAsync(IEnumerable<string> names, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<Person>> FindByNamesAsync(IEnumerable<string> names, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         var set = names.Select(n => (n ?? string.Empty).Trim().ToLower())
             .Where(s => s.Length > 0)
@@ -384,9 +387,9 @@ public class PersonService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // classified records only for leadership; a hidden match yields a "create new" (minor duplicate), never a leak
+        // duplicate beats leak
         return await db.People
-            .Where(p => isLeadership || !p.IsClassified)
+            .OnlyVisible(db, scope)
             .Where(p => set.Contains(p.Name.ToLower()))
             .ToListAsync(cancellationToken);
     }
@@ -418,6 +421,7 @@ public class PersonService(
         }
 
         db.People.Add(person);
+        await sapGrants.SetInSaveAsync(db, nameof(Person), person.Id, person.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         // compute the initial person score (inputs now committed)
@@ -442,8 +446,7 @@ public class PersonService(
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var altStatus = person.LifeStatus;
         var altDeadUntil = person.DeadUntil;
@@ -452,7 +455,7 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, input.SecrecyLevel);
         CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
         person.SecrecyLevel = input.SecrecyLevel;
         person.LifeStatus = input.LifeStatus;
@@ -477,6 +480,7 @@ public class PersonService(
         ChildrenMap(person, input);
         await SuggestionsStageAsync(db, person, cancellationToken);
 
+        await sapGrants.SetInSaveAsync(db, nameof(Person), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         // weapons and fugitive status affect the person score
         scoreQueue.Enqueue(id);
@@ -487,7 +491,7 @@ public class PersonService(
         // this closes the row itself so the state is honest and audited
         if (!wasRestricted && person.IsRestricted)
         {
-            await publicWanted.RetractForRecordAsync(id, "Akte als Verschlusssache eingestuft.", actor, cancellationToken);
+            await publicWanted.RetractForRecordAsync(id, "Die Akte hat nicht mehr die Freigabestufe „Offen“.", actor, cancellationToken);
         }
     }
 
@@ -502,6 +506,7 @@ public class PersonService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
         db.People.Remove(person);
         CriticalChange.NoteDeletion(db, nameof(Person), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -520,6 +525,7 @@ public class PersonService(
         var person = await db.People.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         person.IsDeleted = false;
         person.DeletedAt = null;
@@ -566,8 +572,7 @@ public class PersonService(
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(Person), id, person.Classification, @new, justification, actor);
         person.Classification = @new;
@@ -585,8 +590,7 @@ public class PersonService(
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{id}' nicht gefunden.");
 
-        // cannot flag a classified record you are not cleared for
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteWantedLift(db, id, person.IsWanted, wanted, reason, actor);
         var oldMentions = person.WantedReason;
@@ -615,7 +619,7 @@ public class PersonService(
         var factions = await (
             from m in db.FactionMembers
             where m.PersonId == personId
-            join f in db.Factions.OnlyVisible(scope) on m.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, scope) on m.FactionId equals f.Id
             orderby f.Name
             select new PersonAffiliation(nameof(Faction), m.Id, f.Id, f.Name, f.CaseNumber, m.Rank, m.IsLead, m.CreatedAt, (DateTime?)null, m.Status == FactionMemberStatus.Suspected))
             .ToListAsync(cancellationToken);
@@ -623,7 +627,7 @@ public class PersonService(
         var groups = await (
             from m in db.PersonGroupMembers
             where m.PersonId == personId
-            join g in db.PersonGroups.OnlyVisible(scope) on m.PersonGroupId equals g.Id
+            join g in db.PersonGroups.OnlyVisible(db, scope) on m.PersonGroupId equals g.Id
             orderby g.Name
             select new PersonAffiliation(nameof(PersonGroup), m.Id, g.Id, g.Name, g.CaseNumber, m.Role, m.IsLead, m.CreatedAt, (DateTime?)null, false))
             .ToListAsync(cancellationToken);
@@ -644,7 +648,7 @@ public class PersonService(
         var personQuery = db.People.Where(p => ids.Contains(p.Id));
         personQuery = scope.PartnerAgency is { } agency
             ? personQuery.OnlyPartnerVisible(db, agency, scope.MeId)
-            : personQuery.OnlyVisible(scope);
+            : personQuery.OnlyVisible(db, scope);
         var visibleIds = (await personQuery.Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
         if (visibleIds.Count == 0)
         {
@@ -655,7 +659,7 @@ public class PersonService(
         var factions = await (
             from m in db.FactionMembers
             where visibleIds.Contains(m.PersonId)
-            join f in db.Factions.OnlyVisible(scope) on m.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, scope) on m.FactionId equals f.Id
             orderby f.Name
             select new { m.PersonId, Affiliation = new PersonAffiliation(nameof(Faction), m.Id, f.Id, f.Name, f.CaseNumber, m.Rank, m.IsLead, m.CreatedAt, (DateTime?)null, m.Status == FactionMemberStatus.Suspected) })
             .ToListAsync(cancellationToken);
@@ -663,7 +667,7 @@ public class PersonService(
         var groups = await (
             from m in db.PersonGroupMembers
             where visibleIds.Contains(m.PersonId)
-            join g in db.PersonGroups.OnlyVisible(scope) on m.PersonGroupId equals g.Id
+            join g in db.PersonGroups.OnlyVisible(db, scope) on m.PersonGroupId equals g.Id
             orderby g.Name
             select new { m.PersonId, Affiliation = new PersonAffiliation(nameof(PersonGroup), m.Id, g.Id, g.Name, g.CaseNumber, m.Role, m.IsLead, m.CreatedAt, (DateTime?)null, false) })
             .ToListAsync(cancellationToken);
@@ -683,21 +687,20 @@ public class PersonService(
         {
             return new();
         }
-        var isLeadership = scope.MayClassifiedRead;
-        // IgnoreQueryFilters fetches ended memberships but disables ALL filters → re-apply trash/classified manually
+        // filters off: re-filter
         var factions = await (
             from m in db.FactionMembers.IgnoreQueryFilters()
             where m.PersonId == personId && m.IsDeleted
-            join f in db.Factions on m.FactionId equals f.Id
-            where !f.IsDeleted && (isLeadership || !f.IsClassified)
+            join f in db.Factions.OnlyVisible(db, scope) on m.FactionId equals f.Id
+            where !f.IsDeleted
             select new PersonAffiliation(nameof(Faction), m.Id, f.Id, f.Name, f.CaseNumber, m.Rank, m.IsLead, m.CreatedAt, m.DeletedAt, m.Status == FactionMemberStatus.Suspected))
             .ToListAsync(cancellationToken);
 
         var groups = await (
             from m in db.PersonGroupMembers.IgnoreQueryFilters()
             where m.PersonId == personId && m.IsDeleted
-            join g in db.PersonGroups on m.PersonGroupId equals g.Id
-            where !g.IsDeleted && (isLeadership || !g.IsClassified)
+            join g in db.PersonGroups.OnlyVisible(db, scope) on m.PersonGroupId equals g.Id
+            where !g.IsDeleted
             select new PersonAffiliation(nameof(PersonGroup), m.Id, g.Id, g.Name, g.CaseNumber, m.Role, m.IsLead, m.CreatedAt, m.DeletedAt, false))
             .ToListAsync(cancellationToken);
 
@@ -732,25 +735,21 @@ public class PersonService(
         {
             return new();
         }
-        var isLeadership = scope.MayClassifiedRead;
 
         // 1. viewer-visible orgs the person belongs to (factions + groups + parties)
         var myFactions = await db.FactionMembers
             .Where(m => m.PersonId == personId)
-            .Join(db.Factions, m => m.FactionId, f => f.Id, (m, f) => f)
-            .Where(f => isLeadership || !f.IsClassified)
+            .Join(db.Factions.OnlyVisible(db, scope), m => m.FactionId, f => f.Id, (m, f) => f)
             .Select(f => new { f.Id, f.Name })
             .ToListAsync(cancellationToken);
         var myGroups = await db.PersonGroupMembers
             .Where(m => m.PersonId == personId)
-            .Join(db.PersonGroups, m => m.PersonGroupId, g => g.Id, (m, g) => g)
-            .Where(g => isLeadership || !g.IsClassified)
+            .Join(db.PersonGroups.OnlyVisible(db, scope), m => m.PersonGroupId, g => g.Id, (m, g) => g)
             .Select(g => new { g.Id, g.Name })
             .ToListAsync(cancellationToken);
         var myParties = await db.PartyMembers
             .Where(m => m.PersonId == personId)
-            .Join(db.Parties, m => m.PartyId, p => p.Id, (m, p) => p)
-            .Where(p => isLeadership || !p.IsClassified)
+            .Join(db.Parties.OnlyVisible(db, scope), m => m.PartyId, p => p.Id, (m, p) => p)
             .Select(p => new { p.Id, p.Name })
             .ToListAsync(cancellationToken);
 
@@ -794,18 +793,17 @@ public class PersonService(
             return new();
         }
 
-        // 3. resolve visible partner orgs (classified leadership-only)
         var partnerFactionIds = partner.Where(p => p.PartnerType == nameof(Faction)).Select(p => p.PartnerId).Distinct().ToList();
         var partnerGroupsIds = partner.Where(p => p.PartnerType == nameof(PersonGroup)).Select(p => p.PartnerId).Distinct().ToList();
         var partnerPartyIds = partner.Where(p => p.PartnerType == nameof(Party)).Select(p => p.PartnerId).Distinct().ToList();
-        var partnerFactions = (await db.Factions
-            .Where(f => partnerFactionIds.Contains(f.Id) && (isLeadership || !f.IsClassified))
+        var partnerFactions = (await db.Factions.OnlyVisible(db, scope)
+            .Where(f => partnerFactionIds.Contains(f.Id))
             .Select(f => new { f.Id, f.Name }).ToListAsync(cancellationToken)).ToDictionary(f => f.Id, f => f.Name);
-        var partnerGroups = (await db.PersonGroups
-            .Where(g => partnerGroupsIds.Contains(g.Id) && (isLeadership || !g.IsClassified))
+        var partnerGroups = (await db.PersonGroups.OnlyVisible(db, scope)
+            .Where(g => partnerGroupsIds.Contains(g.Id))
             .Select(g => new { g.Id, g.Name }).ToListAsync(cancellationToken)).ToDictionary(g => g.Id, g => g.Name);
-        var partnerParties = (await db.Parties
-            .Where(p => partnerPartyIds.Contains(p.Id) && (isLeadership || !p.IsClassified))
+        var partnerParties = (await db.Parties.OnlyVisible(db, scope)
+            .Where(p => partnerPartyIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken)).ToDictionary(p => p.Id, p => p.Name);
 
         // 4. members of the partner orgs (person ids per partner)
@@ -861,10 +859,9 @@ public class PersonService(
             return new();
         }
 
-        // 6. resolve persons (classified leadership-only)
         var personIds = candidates.Keys.Select(k => k.PersonId).Distinct().ToList();
-        var people = (await db.People
-            .Where(p => personIds.Contains(p.Id) && (isLeadership || !p.IsClassified))
+        var people = (await db.People.OnlyVisible(db, scope)
+            .Where(p => personIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Name, p.CaseNumber }).ToListAsync(cancellationToken))
             .ToDictionary(p => p.Id);
 
@@ -899,8 +896,7 @@ public class PersonService(
         // check existence and visibility before writing any file
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
         var fileName = await fileStorage.SaveAsync(content, contentType, cancellationToken);
         var photo = new PersonPhoto
@@ -937,8 +933,7 @@ public class PersonService(
         }
         if (photo.Person is { } photoPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, photoPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), photoPerson.Id, photoPerson.SecrecyLevel, cancellationToken);
         }
         // remove the DB row (source of truth) before the file
         db.PersonPhotos.Remove(photo);
@@ -958,6 +953,7 @@ public class PersonService(
         {
             return;
         }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), photo.PersonId, cancellationToken);
         photo.FocalPointX = x;
         photo.FocalPointY = y;
         await db.SaveChangesAsync(cancellationToken);
@@ -978,7 +974,8 @@ public class PersonService(
                 ? photo
                 : null;
         }
-        return photo.Person.IsClassified && !scope.MayClassifiedRead ? null : photo;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), photo.PersonId, photo.Person.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<List<AuditLog>> GetHistoryAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -1000,9 +997,11 @@ public class PersonService(
             .ToListAsync(cancellationToken);
 
         var ids = new HashSet<string>(docIds) { personId };
-        var types = new[] { nameof(Person), nameof(PersonDoc) };
+        var types = new[] { nameof(Person), nameof(PersonDoc), nameof(SapGrant) };
 
-        return await db.AuditLogs
+        // links may leak
+        var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
+        return await db.AuditLogs.OnlyReadableHistory(db, hidden)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
@@ -1035,7 +1034,7 @@ public class PersonService(
     /// <summary>Stage profile values (weapons/vehicles/locations) for the shared suggestion catalog; classified records excluded. Caller persists it.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Person person, CancellationToken cancellationToken)
     {
-        if (person.IsClassified)
+        if (person.IsRestricted)
         {
             return;
         }
@@ -1050,5 +1049,5 @@ public class PersonService(
     private static IQueryable<Person> VisiblePeople(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.People.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.People.OnlyVisible(scope);
+            : db.People.OnlyVisible(db, scope);
 }

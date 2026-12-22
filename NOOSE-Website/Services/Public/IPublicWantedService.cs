@@ -155,9 +155,9 @@ public interface IPublicWantedService
 
     // ---- publication requests ----
 
-    Task<IReadOnlyList<PublicWantedRequestRow>> GetPendingRequestsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PublicWantedRequestRow>> GetPendingRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
-    Task<int> GetPendingRequestCountAsync(CancellationToken cancellationToken = default);
+    Task<int> GetPendingRequestCountAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Approve a pending request and publish through the same body a direct publication uses.</summary>
     Task ApprovePublicationRequestAsync(string requestId, string? note, ClaimsPrincipal actor,

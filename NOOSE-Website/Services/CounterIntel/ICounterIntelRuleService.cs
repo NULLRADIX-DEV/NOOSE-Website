@@ -29,11 +29,11 @@ public interface ICounterIntelRuleService
     /// <summary>Every agent selectable in the actor filters.</summary>
     Task<IReadOnlyList<AgentOption>> GetAgentOptionsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Records whose name or case number matches, for the "specific records" filter.</summary>
+    /// <summary>Records the actor may open whose name or case number matches, for the "specific records" filter.</summary>
     Task<IReadOnlyList<RecordOption>> SearchRecordsAsync(
         ClaimsPrincipal actor, IReadOnlyList<string> entityTypes, string? query, CancellationToken cancellationToken = default);
 
-    /// <summary>Labels for already-picked record ids, so the editor can show names instead of GUIDs.</summary>
+    /// <summary>Labels for already-picked record ids; one the actor may not open stays, without a name.</summary>
     Task<IReadOnlyList<RecordOption>> DescribeRecordsAsync(
         ClaimsPrincipal actor, IReadOnlyList<string> entityIds, CancellationToken cancellationToken = default);
 }

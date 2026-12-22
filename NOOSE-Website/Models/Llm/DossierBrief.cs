@@ -21,6 +21,10 @@ public sealed record DossierBrief(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>Records named by the source text; null if old.</summary>
+    [JsonPropertyName("_gelesen")]
+    public IReadOnlyList<Services.RecordRef>? Read { get; init; }
+
     public bool IsEmpty => string.IsNullOrWhiteSpace(Tldr) && Kernpunkte.Count == 0 && Verbindungen.Count == 0;
 }
 

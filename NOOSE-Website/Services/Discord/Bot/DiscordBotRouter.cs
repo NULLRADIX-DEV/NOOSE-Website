@@ -218,9 +218,6 @@ public sealed class DiscordBotRouter(
 
     private static string? Category(string? value) => string.IsNullOrEmpty(value) || value == "*" ? null : value;
 
-    /// <summary>Kept for the record cards linked from a preview.</summary>
-    public Task<BotReply> CardAsync(string type, string id, BotCall call)
-        => type == nameof(Faction) ? recordCommands.FactionCardAsync(id, call)
-            : type == nameof(Person) ? recordCommands.PersonCardAsync(id, call)
-            : Task.FromResult(BotReply.Error("Dafür gibt es keine Karte."));
+    /// <summary>The reply under a posted record link: the card, or the bare placeholder for a restricted record.</summary>
+    public Task<BotReply> PreviewAsync(string type, string id, BotCall call) => recordCommands.PreviewAsync(type, id, call);
 }

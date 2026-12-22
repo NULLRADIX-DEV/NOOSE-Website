@@ -1,0 +1,155 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+namespace NOOSE_Website.Tests.Components;
+
+/// <summary>Every place that sets, shows or filters a clearance level goes through the shared parts.</summary>
+/// <remarks>Reads the source.</remarks>
+public sealed partial class ClearancePickerScanTests
+{
+    /// <summary>Markup files with a level field, each with the file that saves it.</summary>
+    public static TheoryData<string, string> Editors => new()
+    {
+        { "Cases/Shared/CaseForm.razor", "Cases/CaseEditor.razor" },
+        { "Factions/Shared/FactionForm.razor", "Factions/FactionEditor.razor" },
+        { "Groups/Shared/GroupForm.razor", "Groups/GroupEditor.razor" },
+        { "Parties/Shared/PartyForm.razor", "Parties/PartyEditor.razor" },
+        { "Operations/Shared/OperationForm.razor", "Operations/OperationEditor.razor" },
+        { "DrugRoutes/Shared/DrugRouteForm.razor", "DrugRoutes/DrugRouteEditor.razor" },
+        { "People/PersonEditor.razor", "People/PersonEditor.razor" },
+        { "Documents/DocumentEditor.razor", "Documents/DocumentEditor.razor" },
+        { "Documents/Shared/LibraryFileDialog.razor", "Documents/Shared/LibraryFileDialog.razor" },
+        { "Documents/Shared/GoogleImportDialog.razor", "Documents/Shared/GoogleImportDialog.razor" },
+    };
+
+    public static TheoryData<string> ServerLists => new()
+    {
+        "People/PeopleList.razor", "Factions/FactionsList.razor", "Cases/CasesList.razor", "Operations/OperationsList.razor",
+        "Groups/GroupsList.razor", "Parties/PartiesList.razor", "DrugRoutes/DrugRoutesList.razor",
+    };
+
+    private static string Root([CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", "Components"));
+
+    private static string Page(string name) => File.ReadAllText(Path.Combine(Root(), "Pages", name));
+
+    private static List<(string Name, string Text)> AllRazor()
+    {
+        var files = Directory.EnumerateFiles(Root(), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Path.GetFileName(f), File.ReadAllText(f))).ToList();
+        // guards the path
+        Assert.True(files.Count > 300, $"only {files.Count} files found");
+        return files;
+    }
+
+    [Theory]
+    [MemberData(nameof(Editors))]
+    public void Every_editor_uses_the_one_picker_and_sends_through_its_draft(string form, string editor)
+    {
+        Assert.Single(Regex.Matches(Page(form), "<ClearancePicker "));
+        Assert.Contains("ListToSend(", Page(editor), StringComparison.Ordinal);
+        if (!editor.EndsWith("GoogleImportDialog.razor", StringComparison.Ordinal))
+        {
+            // imports start new
+            Assert.Contains("ClearancePrompt.BeforeSaveAsync(", Page(editor), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void No_level_select_is_left_outside_the_picker()
+    {
+        var hits = AllRazor().Where(f => LevelSelect().IsMatch(f.Text)).Select(f => f.Name);
+
+        Assert.Equal(["ClearancePicker.razor"], hits);
+    }
+
+    [Fact]
+    public void Options_and_legal_note_come_from_the_shared_parts()
+    {
+        var files = AllRazor();
+
+        Assert.Empty(files.Where(f => f.Text.Contains("AssignableOptions(", StringComparison.Ordinal)).Select(f => f.Name));
+        Assert.Equal(["ClearancePicker.razor"], files
+            .Where(f => f.Text.Contains("DocumentClassificationDisplay.ViolationHint", StringComparison.Ordinal)).Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Inline_editing_opens_the_same_picker()
+    {
+        Assert.DoesNotContain("OperationField.SecrecyLevel", Page("Operations/Shared/OperationCard.razor"), StringComparison.Ordinal);
+        Assert.Contains("ClearanceDialog.ShowAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
+        Assert.Contains("<ClearancePicker ", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "ClearanceDialog.razor")),
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerLists))]
+    public void Every_server_list_filters_in_its_query(string list)
+    {
+        var text = Page(list);
+
+        Assert.Single(Regex.Matches(text, "<ClearanceFilter "));
+        Assert.Matches(@"new \w+ListQuery\([^;]*Secrecy: _secrecy\);", text);
+        if (text.Contains("QueryState.", StringComparison.Ordinal))
+        {
+            Assert.Contains("(\"freigabe\", _secrecy?.ToString())", text, StringComparison.Ordinal);
+            Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("Documents/Documents.razor")]
+    [InlineData("Documents/Shared/LibraryPanel.razor")]
+    public void The_library_lists_filter_their_loaded_rows(string list)
+    {
+        var text = Page(list);
+
+        Assert.Single(Regex.Matches(text, "<ClearanceFilter "));
+        Assert.Contains("ClearanceFilter.Matches(_secrecy,", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("People/PersonDetail.razor", "Person")]
+    [InlineData("Factions/FactionDetail.razor", "Faction")]
+    [InlineData("Groups/GroupDetail.razor", "PersonGroup")]
+    [InlineData("Parties/PartyDetail.razor", "Party")]
+    [InlineData("Cases/CaseDetail.razor", "Case")]
+    [InlineData("Operations/OperationDetail.razor", "Operation")]
+    [InlineData("DrugRoutes/DrugRouteDetail.razor", "DrugRoute")]
+    [InlineData("Documents/DocumentView.razor", "Document")]
+    public void A_record_page_shows_the_list_only_on_sap(string page, string type)
+    {
+        var text = Page(page);
+
+        Assert.Single(Regex.Matches(text, "<SapMembersPanel "));
+        Assert.Matches(@"@if \(_\w+\.SecrecyLevel == DocumentClassification\.Sap\)\s*\{\s*<SapMembersPanel EntityType=""@nameof\("
+            + type + @"\)""[^>]*Changed=""\w+""", text);
+    }
+
+    [Fact]
+    public void A_library_file_opens_its_list_only_on_sap()
+        => Assert.Matches(@"@if \(context\.SecrecyLevel == DocumentClassification\.Sap\)[\s\S]{0,300}OpenSapListAsync\(context\)",
+            Page("Documents/Shared/LibraryPanel.razor"));
+
+    [Fact]
+    public void Chips_are_drawn_in_one_place()
+        => Assert.Equal(["ClearanceChip.razor", "ClearanceFilter.razor"], AllRazor()
+            .Where(f => f.Text.Contains("DocumentClassificationDisplay.ChipLabel(", StringComparison.Ordinal))
+            .Select(f => f.Name).Order(StringComparer.Ordinal));
+
+    [Theory]
+    [InlineData("People/PersonPrint.razor")]
+    [InlineData("Factions/FactionPrint.razor")]
+    [InlineData("Groups/GroupPrint.razor")]
+    [InlineData("Parties/PartyPrint.razor")]
+    [InlineData("Cases/CasePrint.razor")]
+    [InlineData("Operations/OperationPrint.razor")]
+    [InlineData("DrugRoutes/DrugRoutePrint.razor")]
+    [InlineData("Documents/DocumentPrint.razor")]
+    public void Every_print_names_the_level(string page)
+        => Assert.Matches(@"SecrecyLevel=""_\w+\.SecrecyLevel""|druck-vs"">@DocumentClassificationDisplay\.Label\(", Page(page));
+
+    [GeneratedRegex(@"<MudSelect(Item)?\b[^>]*T=""DocumentClassification""")]
+    private static partial Regex LevelSelect();
+}

@@ -121,7 +121,7 @@ public sealed class LinkServiceBatchTests
         SeedCaseAndPeople(ctx, "open");
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("secret", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("secret", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Taskforces.Add(new Taskforce { Id = "tf1", Name = "Fremd", CaseNumber = "FIB-TF-2026-0001" });
             db.Jobs.Add(new Job { Id = "j1", Title = "Intern", CaseNumber = "FIB-A-2026-0001", IsRestricted = true, CreatedById = "someone" });
             db.SaveChanges();
@@ -183,7 +183,7 @@ public sealed class LinkServiceBatchTests
         SeedCaseAndPeople(ctx, "p1");
         using (var db = ctx.NewContext())
         {
-            db.Cases.Add(Seed.Case("vs", "Verschlusssache", c => c.IsClassified = true));
+            db.Cases.Add(Seed.Case("vs", "Verschlusssache", c => c.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _, factory) = NewService(ctx);

@@ -20,15 +20,15 @@ public static class WarrantVisibility
         {
             // a classified or trashed person hides its warrants from partners as well
             return query.Where(w => w.InvestigationId != null && investigations.Any(i => i.Id == w.InvestigationId)
-                && db.People.Any(p => p.Id == w.PersonId && !p.IsClassified));
+                && db.People.OnlyUnrestricted().Any(p => p.Id == w.PersonId));
         }
         if (!scope.IsInternalAgent)
         {
             return query.Where(_ => false);
         }
         // the records' own read gate, so a classified or trashed person hides its warrants as well
-        var people = db.People.OnlyVisible(scope);
-        var cases = db.Cases.OnlyVisible(scope);
+        var people = db.People.OnlyVisible(db, scope.Clearance);
+        var cases = db.Cases.OnlyVisible(db, scope.Clearance);
         return query.Where(w => people.Any(p => p.Id == w.PersonId)
             && (w.CaseId == null || cases.Any(c => c.Id == w.CaseId))
             && (w.InvestigationId == null || investigations.Any(i => i.Id == w.InvestigationId)));

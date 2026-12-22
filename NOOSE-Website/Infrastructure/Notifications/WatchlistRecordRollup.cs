@@ -120,6 +120,9 @@ public static class WatchlistRecordRollup
             case Data.Entities.Administration.DivisionTransfer:
             case Data.Entities.Administration.ServiceReference:
             case Data.Entities.Administration.AgentRelationship:
+            // access, not casework
+            case Data.Entities.Agents.AgentClearanceGrant:
+            case SapGrant:
             case Data.Entities.Administration.DecorationProposal:
             case Data.Entities.Administration.ParliamentaryInquiry:
             // funding is deliberately not watchable: followers of a personnel file must not be

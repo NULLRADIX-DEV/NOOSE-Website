@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Activities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Announcements;
 using NOOSE_Website.Data.Entities.CounterIntel;
 using NOOSE_Website.Data.Entities.Regulation;
@@ -40,9 +41,6 @@ namespace NOOSE_Website.Services;
 /// <summary>Central visibility check for records.</summary>
 public static class Visibility
 {
-    /// <summary>The three secrecy bool columns of a classifiable record.</summary>
-    private sealed record SecrecyRow(bool Classified, bool Tru, bool Hrb);
-
     /// <summary>True if record is visible to the viewer; partners see only released, non-classified records.</summary>
     public static async Task<bool> IsRecordVisibleAsync(
         AppDbContext db, string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -66,14 +64,12 @@ public static class Visibility
             return scope.MayClassifiedRead || scope.IsAdministrationMember;
         }
         // applications: wider than the pages, they add the Administration gate
-        // (bool-shim callers like mention-notification fanout can only carry the leadership flag, so keep MayClassifiedRead here)
         if (entityType == nameof(Bewerbung))
         {
             return (scope.MayClassifiedRead || scope.IsHrb)
                 && await db.Bewerbungen.AnyAsync(b => b.Id == entityId, cancellationToken);
         }
         // funding requests: the requester plus anyone who reads everything (leadership/supervision).
-        // MUST stay explicit — the tail of this method treats an unknown type as visible to all.
         if (entityType == nameof(FinancingRequest))
         {
             return await FinancingVisibility.IsVisibleAsync(db, entityId, scope.MayClassifiedRead, scope.MeId, cancellationToken);
@@ -83,12 +79,12 @@ public static class Visibility
         {
             return await FoodVisibility.IsVisibleAsync(db, entityId, scope.MayClassifiedRead, scope.MeId, cancellationToken);
         }
-        // warrants: never further than their person and case; explicit, the tail would answer "visible"
+        // capped by parents
         if (entityType == nameof(Warrant))
         {
             return await WarrantVisibility.IsVisibleAsync(db, entityId, scope, cancellationToken);
         }
-        // investigations: participants only (plus leadership and supervision); explicit, the tail would answer "visible"
+        // participants and leadership
         if (entityType == nameof(Data.Entities.Investigations.Investigation))
         {
             return await InvestigationAccess.IsVisibleAsync(db, entityId, scope, cancellationToken);
@@ -98,50 +94,17 @@ public static class Visibility
         {
             return await DocumentVisibility.IsVisibleAsync(db, entityId, scope.AsDocumentScope(), cancellationToken);
         }
-        // tail says visible
+        // own audience
         if (entityType == nameof(RegulationParagraph))
         {
             return await RegulationVisibility.IsVisibleAsync(db, entityId, scope, cancellationToken);
         }
 
-        SecrecyRow? row = entityType switch
-        {
-            nameof(Person) => await db.People
-                .Where(p => p.Id == entityId)
-                .Select(p => new SecrecyRow(p.IsClassified, p.IsTRUClassified, p.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(Faction) => await db.Factions
-                .Where(f => f.Id == entityId)
-                .Select(f => new SecrecyRow(f.IsClassified, f.IsTRUClassified, f.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(PersonGroup) => await db.PersonGroups
-                .Where(g => g.Id == entityId)
-                .Select(g => new SecrecyRow(g.IsClassified, g.IsTRUClassified, g.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(Party) => await db.Parties
-                .Where(p => p.Id == entityId)
-                .Select(p => new SecrecyRow(p.IsClassified, p.IsTRUClassified, p.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(DrugRoute) => await db.DrugRoutes
-                .Where(r => r.Id == entityId)
-                .Select(r => new SecrecyRow(r.IsClassified, r.IsTRUClassified, r.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(Operation) => await db.Operations
-                .Where(o => o.Id == entityId)
-                .Select(o => new SecrecyRow(o.IsClassified, o.IsTRUClassified, o.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            nameof(Case) => await db.Cases
-                .Where(v => v.Id == entityId)
-                .Select(v => new SecrecyRow(v.IsClassified, v.IsTRUClassified, v.IsHRBClassified))
-                .FirstOrDefaultAsync(cancellationToken),
-            _ => null,
-        };
-
-        // classifiable types: visible per the viewer's secrecy scope (null = not found)
+        // clearance gate
         if (entityType is nameof(Person) or nameof(Faction) or nameof(PersonGroup)
-            or nameof(Party) or nameof(DrugRoute) or nameof(Operation) or nameof(Case))
+            or nameof(Party) or nameof(DrugRoute) or nameof(Operation) or nameof(Case) or nameof(LibraryFile))
         {
-            return row is not null && RecordVisibility.IsVisible(scope, row.Classified, row.Tru, row.Hrb);
+            return await RecordVisibility.IsVisibleAsync(db, entityType, entityId, scope.Clearance, cancellationToken);
         }
 
         // gated by their own helper: existence alone would answer past the rule that owns the type
@@ -179,9 +142,17 @@ public static class Visibility
             case nameof(Presentation):
                 return await PresentationVisibility.OnlyVisible(db.Presentations, db, scope)
                     .AnyAsync(p => p.Id == entityId, cancellationToken);
-            case nameof(LibraryFile):
-                return await db.LibraryFiles.OnlyVisible(scope.AsDocumentScope())
-                    .AnyAsync(f => f.Id == entityId, cancellationToken);
+            // follows the person
+            case nameof(PersonDoc):
+                return await db.PersonDocs
+                    .Where(d => d.Id == entityId)
+                    .Join(db.People.OnlyVisible(db, scope.Clearance), d => d.PersonId, p => p.Id, (d, p) => d)
+                    .AnyAsync(cancellationToken);
+            case nameof(Observation):
+                return await db.Observations
+                    .Where(o => o.Id == entityId)
+                    .Join(db.People.OnlyVisible(db, scope.Clearance), o => o.PersonId, p => p.Id, (o, p) => o)
+                    .AnyAsync(cancellationToken);
             // a request is as visible as the record it is about, plus always to its own requester
             case nameof(Request):
                 return await RequestVisibleAsync(db, entityId, scope, cancellationToken);
@@ -198,7 +169,7 @@ public static class Visibility
             case nameof(Bewertungsbogen):
                 return scope.MayRecruiting
                     && await db.Bewertungsboegen.AnyAsync(b => b.Id == entityId, cancellationToken);
-            // Administration workspace: the workspace itself and its registers, never the tail's "visible"
+            // workspace and registers
             case nameof(AdministrationWorkspace):
                 return scope.MayAdministration && !scope.IsPartner
                     && entityId == AdministrationWorkspace.SingletonId;
@@ -245,6 +216,12 @@ public static class Visibility
             }
             case nameof(AdministrationChatRead):
                 return false;
+            // never addressed
+            case nameof(SapGrant):
+                return false;
+            case nameof(AgentClearanceGrant):
+                return await db.AgentClearanceGrants.OnlyReadable(ClearanceGrantAudience.Of(scope))
+                    .AnyAsync(g => g.Id == entityId, cancellationToken);
             // leadership-only material
             case nameof(SituationReport):
                 return scope.MayClassifiedRead
@@ -270,13 +247,10 @@ public static class Visibility
             case nameof(Hinweis):
                 return scope.IsInternalAgent
                     && await db.Hinweise.AnyAsync(h => h.Id == entityId, cancellationToken);
-            // Citizen tickets: the desk, or the one agent attached to this row — TicketVisibility owns that rule,
-            // this is only its scope-shaped caller. Named rather than left to the tail below, where the final
-            // "_ => true" would answer "visible" for a partner and for every uninvolved agent alike.
+            // TicketVisibility's rule
             case nameof(Ticket):
                 return await TicketVisibility.MayReadAsync(db, entityId, scope, cancellationToken);
-            // Investigation entries: file, tab and entry restriction, exactly as the file itself shows them. Named
-            // rather than left to the tail below, which would answer "visible" for every agent that asks by id.
+            // as the file
             case nameof(Data.Entities.Investigations.InvestigationCharge)
                 or nameof(Data.Entities.Investigations.InvestigationPerson)
                 or nameof(Data.Entities.Investigations.InvestigationEvidence)
@@ -293,8 +267,7 @@ public static class Visibility
                 return false;
         }
 
-        // open to every internal agent, but named rather than left to the tail below: a type that falls through
-        // there is answered "visible" without anyone having decided that
+        // internal agents
         return entityType switch
         {
             nameof(Law) => await db.Laws.AnyAsync(g => g.Id == entityId, cancellationToken),
@@ -309,8 +282,8 @@ public static class Visibility
             // would make nameof() yield the alias instead of the CLR name
             nameof(Data.Entities.Feedback.Feedback) =>
                 await db.Feedbacks.AnyAsync(f => f.Id == entityId, cancellationToken),
-            // unknown type = visible
-            _ => true,
+            // record entry else
+            _ => await ChildRecords.IsVisibleAsync(db, entityType, entityId, scope, cancellationToken),
         };
     }
 
@@ -361,11 +334,4 @@ public static class Visibility
             .FirstOrDefaultAsync(cancellationToken);
         return when is not null && MeetingVisibility.MayReadAgenda(scope, when.Start, when.End, DateTime.UtcNow);
     }
-
-    /// <summary>True if record is visible to caller; leadership-scoped shim around the full scope check.</summary>
-    public static Task<bool> IsRecordVisibleAsync(
-        AppDbContext db, string entityType, string entityId, bool isLeadership, CancellationToken cancellationToken = default, string? meId = null)
-        // leadership implies agenda
-        => IsRecordVisibleAsync(db, entityType, entityId,
-               new ViewerScope(isLeadership, isLeadership, meId, null, MayAgenda: isLeadership), cancellationToken);
 }

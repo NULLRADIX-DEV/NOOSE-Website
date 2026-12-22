@@ -213,7 +213,7 @@ public sealed class SlidesImportServiceTests
         }
 
         var docs = new GoogleImportService(ctx.Factory, rig.Fetcher, Substitute.For<ITextImageStorageService>(),
-            NullLogger<GoogleImportService>.Instance);
+            new SapGrantService(ctx.Factory), NullLogger<GoogleImportService>.Instance);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => docs.ImportDocumentAsync(
             new GoogleDocImportInput { Link = $"https://docs.google.com/document/d/{GoogleId}/edit" }, actor));
         Assert.Contains("Importe", error.Message);

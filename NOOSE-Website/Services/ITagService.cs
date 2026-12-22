@@ -9,8 +9,8 @@ public interface ITagService
 {
     Task<List<Tag>> GetAllAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>All tags with their assignment counts.</summary>
-    Task<List<TagUsage>> GetWithUsageAsync(CancellationToken cancellationToken = default);
+    /// <summary>All tags with their assignment counts, hidden records left out.</summary>
+    Task<List<TagUsage>> GetWithUsageAsync(ViewerScope viewer, CancellationToken cancellationToken = default);
 
     Task<Tag> CreateAsync(string name, string? colour, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string tagId, string name, string? colour, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

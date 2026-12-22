@@ -23,10 +23,7 @@ else
         <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/dokumente" aria-label="Zurück zur Bibliothek" />
         <MudIcon Icon="@Icons.Material.Filled.Article" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
         <MudText Typo="Typo.h4">@_document.Title</MudText>
-        @if (_document.IsRestricted)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Icon="@Icons.Material.Filled.Lock" Variant="Variant.Outlined">@DocumentClassificationDisplay.Label(_document.Classification)</MudChip>
-        }
+        <ClearanceChip Level="_document.SecrecyLevel" />
         @if (_document.Pinned)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.PushPin" Variant="Variant.Outlined">Angepinnt</MudChip>
@@ -52,6 +49,11 @@ else
             <MudButton Href="@($"/dokumente/{_document.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
         }
     </MudStack>
+
+    @if (_document.SecrecyLevel == DocumentClassification.Sap)
+    {
+        <SapMembersPanel EntityType="@nameof(Document)" EntityId="@_document.Id" User="_user" Changed="LoadAsync" />
+    }
 
     <MudGrid>
         <MudItem xs="12" md="8" lg="9">
@@ -183,7 +185,7 @@ else
         if (_document is not null && !_isPartner)
         {
             // partners: skip attachment fan-out
-            _attachments = await DocumentService.GetAttachmentsAsync(Id, _isLeadership, _user.GetAgentId());
+            _attachments = await DocumentService.GetAttachmentsAsync(Id, ViewerScope.From(_user));
             _mayDelete = _isLeadership
                 || (_document.CreatedById is not null && _document.CreatedById == _user.GetAgentId());
             _canManageAccess = await AccessService.CanManageAccessAsync(Id, _user);

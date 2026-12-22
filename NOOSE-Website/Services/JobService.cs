@@ -394,7 +394,7 @@ public class JobService(
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // only resolve what the caller may see
-        if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, actor.MayClassifiedRead(), cancellationToken, actor.GetAgentId()))
+        if (!await Visibility.IsRecordVisibleAsync(db, entityType, entityId, ViewerScope.From(actor), cancellationToken))
         {
             return null;
         }

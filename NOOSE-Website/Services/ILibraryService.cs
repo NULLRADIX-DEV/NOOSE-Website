@@ -13,11 +13,13 @@ public interface ILibraryService
     /// <summary>Upload a file (type/size validated in the storage service).</summary>
     Task<LibraryFile> UploadAsync(string title, string? category, DocumentClassification classification,
         Stream content, string originalName, string contentType, long sizeBytes,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Change title/category/classification (level only by those entitled).</summary>
+    /// <summary>Null sapAgentIds keeps the SAP list.</summary>
+    /// <param name="secrecyReason">Why the level is loosened; required when the audience widens.</param>
     Task RefreshAsync(string id, string title, string? category, DocumentClassification classification,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, string? secrecyReason = null,
+        CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

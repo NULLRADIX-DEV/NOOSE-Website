@@ -20,7 +20,11 @@
             {
                 <text> · von @PrintedBy</text>
             }
-            @if (IsClassified)
+            @if (SecrecyLevel != DocumentClassification.None)
+            {
+                <span class="druck-vs">@DocumentClassificationDisplay.Label(SecrecyLevel)</span>
+            }
+            else if (IsClassified)
             {
                 <span class="druck-vs">VERSCHLUSSSACHE – NUR FÜR DIE FÜHRUNG</span>
             }
@@ -37,7 +41,10 @@
     [Parameter, EditorRequired] public string BackHref { get; set; } = string.Empty;
     [Parameter] public string BackText { get; set; } = "Zurück zur Akte";
     [Parameter] public string? PrintedBy { get; set; }
+    /// <summary>Secrecy flag of a page without a clearance level, such as a taskforce.</summary>
     [Parameter] public bool IsClassified { get; set; }
+    /// <summary>Clearance level of the printed record; named in the head.</summary>
+    [Parameter] public DocumentClassification SecrecyLevel { get; set; }
     [Parameter] public string Footer { get; set; } = "FIB-interne Akte · Weitergabe nur nach Freigabe durch die Führung.";
     /// <summary>Open the print dialog automatically on first render.</summary>
     [Parameter] public bool AutomaticPrint { get; set; } = true;

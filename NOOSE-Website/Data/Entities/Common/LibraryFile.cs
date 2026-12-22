@@ -1,12 +1,13 @@
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Data.Entities.Common;
 
 /// <summary>An uploaded file in the central library; stored outside wwwroot, served only via a protected endpoint.</summary>
 [Table("BibliothekDateien")]
-public class LibraryFile : IAuditable, ISoftDelete
+public class LibraryFile : IAuditable, ISoftDelete, IClassifiableRecord
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -27,37 +28,35 @@ public class LibraryFile : IAuditable, ISoftDelete
     [Column("GroesseBytes")]
     public long SizeBytes { get; set; }
 
-    /// <summary>Classified: leadership-only.</summary>
+    /// <summary>Legacy flag (EAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssache")]
-    public bool IsClassified { get; set; }
+    public bool LegacyClassified { get; private set; }
 
-    /// <summary>TRU-only classification; mutually exclusive with the other levels (set via Classification).</summary>
+    /// <summary>Legacy flag (RAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssacheTRU")]
-    public bool IsTRUClassified { get; set; }
+    public bool LegacyTruClassified { get; private set; }
 
-    /// <summary>HRB-only classification; mutually exclusive with the other levels (set via Classification).</summary>
+    /// <summary>Legacy flag (AAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssacheHRB")]
-    public bool IsHRBClassified { get; set; }
+    public bool LegacyHrbClassified { get; private set; }
 
-    /// <summary>Unified classification level mapping to exactly one bool column (or none); leadership wins on read.</summary>
-    [NotMapped]
-    public DocumentClassification Classification
+    private DocumentClassification _secrecyLevel;
+
+    /// <summary>Clearance level; setting it also writes the three legacy flags.</summary>
+    [Column("Freigabe")]
+    public DocumentClassification SecrecyLevel
     {
-        get => IsClassified ? DocumentClassification.Leadership
-            : IsTRUClassified ? DocumentClassification.Tru
-            : IsHRBClassified ? DocumentClassification.Hrb
-            : DocumentClassification.None;
+        get => _secrecyLevel;
         set
         {
-            IsClassified = value == DocumentClassification.Leadership;
-            IsTRUClassified = value == DocumentClassification.Tru;
-            IsHRBClassified = value == DocumentClassification.Hrb;
+            _secrecyLevel = value;
+            (LegacyClassified, LegacyTruClassified, LegacyHrbClassified) = SecrecyMirror.ForDocument(value);
         }
     }
 
-    /// <summary>True if any classification level is set (drives the lock icon).</summary>
+    /// <summary>Any clearance level set (drives the lock indicator).</summary>
     [NotMapped]
-    public bool IsRestricted => IsClassified || IsTRUClassified || IsHRBClassified;
+    public bool IsRestricted => SecrecyLevel != DocumentClassification.None;
 
     [Column("ErstelltAm")]
     public DateTime CreatedAt { get; set; }

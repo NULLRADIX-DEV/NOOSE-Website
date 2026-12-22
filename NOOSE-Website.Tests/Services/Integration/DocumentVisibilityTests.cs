@@ -13,14 +13,14 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// comments, sources, followups, links, custom fields, requests and the NOOSEI record anchor.</remarks>
 public class DocumentVisibilityTests
 {
-    private static DocumentViewerScope Plain(string? meId = "me")
-        => new(MayClassified: false, IsTru: false, IsHrb: false, IsLeadership: false, IsAdmin: false, MeId: meId);
+    private static DocumentViewerScope Plain(string meId = "me")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent));
 
-    private static DocumentViewerScope Leadership(string? meId = "lead")
-        => new(MayClassified: true, IsTru: false, IsHrb: false, IsLeadership: true, IsAdmin: false, MeId: meId);
+    private static DocumentViewerScope Leadership(string meId = "lead")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.AssistantDirector));
 
-    private static DocumentViewerScope Admin(string? meId = "admin")
-        => new(MayClassified: true, IsTru: false, IsHrb: false, IsLeadership: true, IsAdmin: true, MeId: meId);
+    private static DocumentViewerScope Admin(string meId = "admin")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent).AsAdmin());
 
     private static Document Doc(string id, Action<Document>? configure = null)
     {
@@ -42,7 +42,7 @@ public class DocumentVisibilityTests
         await using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("open"));
-            db.Documents.Add(Doc("vs", d => d.IsClassified = true));
+            db.Documents.Add(Doc("vs", d => d.SecrecyLevel = DocumentClassification.Leadership));
             await db.SaveChangesAsync();
         }
 
@@ -154,7 +154,7 @@ public class DocumentVisibilityTests
     }
 
     [Fact]
-    public async Task The_bool_shim_fails_closed_on_the_exclusion_layer()
+    public async Task An_excluded_board_member_without_admin_rights_does_not_read_the_document()
     {
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
@@ -165,21 +165,7 @@ public class DocumentVisibilityTests
         }
 
         await using var read = ctx.NewContext();
-        // the shim carries no admin flag, so the exclusion applies — narrowing, which is the safe direction
-        Assert.False(await Visibility.IsRecordVisibleAsync(read, nameof(Document), "open", isLeadership: true, meId: "me"));
-    }
-
-    // ---- level reading is the document one, not the record one ----
-
-    [Theory]
-    [InlineData(true, false, false, DocumentClassification.Leadership)]
-    [InlineData(false, true, false, DocumentClassification.Tru)]
-    [InlineData(false, false, true, DocumentClassification.Hrb)]
-    [InlineData(false, false, false, DocumentClassification.None)]
-    public void LevelOf_reads_IsClassified_as_leadership_exclusive(bool classified, bool tru, bool hrb, DocumentClassification expected)
-    {
-        // the opposite of RecordVisibility.LevelOf, where IsClassified means "restricted at all"
-        Assert.Equal(expected, DocumentVisibility.LevelOf(classified, tru, hrb));
+        Assert.False(await Visibility.IsRecordVisibleAsync(read, nameof(Document), "open", TestScopes.Board("me")));
     }
 
     // ---- batch twin agrees with the point-check ----
@@ -191,7 +177,7 @@ public class DocumentVisibilityTests
         await using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("open"));
-            db.Documents.Add(Doc("vs", d => d.IsClassified = true));
+            db.Documents.Add(Doc("vs", d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.Documents.Add(Doc("tf", d => d.OwnerTaskforceId = "t1"));
             db.Documents.Add(Doc("excluded"));
             db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "excluded", AgentId = "me" });

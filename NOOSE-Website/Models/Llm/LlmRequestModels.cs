@@ -51,7 +51,8 @@ public sealed record LlmRequestDetail(
     LlmRequestRow Row,
     string? Prompt,
     string? Answer,
-    IReadOnlyList<LlmContextRef> ContextRefs);
+    IReadOnlyList<LlmContextRef> ContextRefs,
+    bool TextWithheld = false);
 
 public sealed record LlmRequestPage(IReadOnlyList<LlmRequestRow> Rows, int TotalCount, long TotalQuotaTokens, decimal TotalCostUsd)
 {

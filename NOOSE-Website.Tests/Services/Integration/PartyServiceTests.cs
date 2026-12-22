@@ -50,7 +50,7 @@ public sealed class PartyServiceTests
             person ?? Substitute.For<IPersonService>(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            photo ?? PhotoStorage(), Substitute.For<IRecencyService>());
+            photo ?? PhotoStorage(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
     }
 
     private static Party NewParty(string id, string name = "Grove Street", Action<Party>? configure = null)
@@ -164,7 +164,7 @@ public sealed class PartyServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Equal(new[] { "dead" }, result.Select(p => p.Id).ToArray());
     }
@@ -183,8 +183,8 @@ public sealed class PartyServiceTests
         }
         var svc = NewService(ctx);
 
-        var byName = await svc.SearchAsync("Grove", isLeadership: true);
-        var byCase = await svc.SearchAsync("FIB-PT-2026-b", isLeadership: true);
+        var byName = await svc.SearchAsync("Grove", TestScopes.Leader);
+        var byCase = await svc.SearchAsync("FIB-PT-2026-b", TestScopes.Leader);
 
         Assert.Equal(new[] { "a" }, byName.Select(p => p.Id).ToArray());
         Assert.Equal(new[] { "b" }, byCase.Select(p => p.Id).ToArray());
@@ -202,8 +202,8 @@ public sealed class PartyServiceTests
         }
         var svc = NewService(ctx);
 
-        var nonLead = await svc.SearchAsync(null, isLeadership: false);
-        var lead = await svc.SearchAsync(null, isLeadership: true);
+        var nonLead = await svc.SearchAsync(null, TestScopes.Junior);
+        var lead = await svc.SearchAsync(null, TestScopes.Leader);
 
         Assert.Equal(new[] { "open" }, nonLead.Select(p => p.Id).ToArray());
         Assert.Equal(2, lead.Count);
@@ -844,7 +844,7 @@ public sealed class PartyServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("p1", isLeadership: true);
+        var result = await svc.GetHistoryAsync("p1", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal(nameof(Party), result[0].EntityType);
@@ -866,7 +866,7 @@ public sealed class PartyServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("p1", isLeadership: false);
+        var result = await svc.GetHistoryAsync("p1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

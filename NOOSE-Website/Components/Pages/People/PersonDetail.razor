@@ -25,7 +25,7 @@
 else if (_person is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Akte nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
+        Akte nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
     </MudAlert>
 }
 else
@@ -110,6 +110,11 @@ else
             </AuthorizeView>
         </Actions>
     </IdentityCard>
+
+    @if (_person.SecrecyLevel == DocumentClassification.Sap)
+    {
+        <SapMembersPanel EntityType="@nameof(Person)" EntityId="@_person.Id" User="_user" Changed="NewLoadAsync" />
+    }
 
     @if (_renderTabs.Count == 0)
     {

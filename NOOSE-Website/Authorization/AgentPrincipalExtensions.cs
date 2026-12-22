@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
@@ -53,6 +54,66 @@ public static class AgentPrincipalExtensions
     public static bool IsHRB(this ClaimsPrincipal user)
         => string.Equals(user.FindFirstValue(AgentClaimTypes.IsHRB), "true", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Claim value: program number, pipe, optional end.</summary>
+    public static string ClearanceClaimValue(ClearanceProgram program, DateTime? validUntil)
+    {
+        var end = validUntil is { } until
+            ? AsUtc(until).ToString("O", CultureInfo.InvariantCulture)
+            : string.Empty;
+        return $"{(int)program}|{end}";
+    }
+
+    /// <summary>Unexpired single grant; malformed claims never count.</summary>
+    public static bool HoldsProgram(this ClaimsPrincipal user, ClearanceProgram program, DateTime utcNow)
+    {
+        foreach (var claim in user.FindAll(AgentClaimTypes.Clearance))
+        {
+            if (TryParseClearance(claim.Value, out var granted, out var validUntil)
+                && granted == program
+                && (validUntil is null || validUntil > utcNow))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool TryParseClearance(string value, out ClearanceProgram program, out DateTime? validUntil)
+    {
+        program = default;
+        validUntil = null;
+        var parts = value.Split('|');
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            || !Enum.IsDefined(typeof(ClearanceProgram), number))
+        {
+            return false;
+        }
+        program = (ClearanceProgram)number;
+        if (parts[1].Length == 0)
+        {
+            return true;
+        }
+        if (!DateTime.TryParseExact(parts[1], ClearanceStampFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var until))
+        {
+            return false;
+        }
+        validUntil = AsUtc(until);
+        return true;
+    }
+
+    /// <summary>The round-trip form the claim is written in, and plain seconds without zone.</summary>
+    private static readonly string[] ClearanceStampFormats = ["O", "s"];
+
+    /// <summary>The same instant in UTC; a value without zone already counts as UTC.</summary>
+    private static DateTime AsUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Local => value.ToUniversalTime(),
+        DateTimeKind.Utc => value,
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    };
+
     /// <summary>Home division from claim, or null outside the divisions. The Board is no value here, see <see cref="IsBoard"/>.</summary>
     public static Division? GetDivision(this ClaimsPrincipal user)
     {
@@ -69,6 +130,18 @@ public static class AgentPrincipalExtensions
         return int.TryParse(raw, out var value) && Enum.IsDefined(typeof(Department), value)
             ? (Department)value
             : null;
+    }
+
+    /// <summary>Asks from a Discord server channel, where only Open and FAP may be shown.</summary>
+    public static bool ReadsForChannel(this ClaimsPrincipal user)
+        => user.HasClaim(AgentClaimTypes.ReadsForChannel, "true");
+
+    /// <summary>The same agent asking from a server channel; reads Open and FAP, every other right is kept.</summary>
+    public static ClaimsPrincipal ForChannel(this ClaimsPrincipal user)
+    {
+        var copy = user.Clone();
+        copy.AddIdentity(new ClaimsIdentity([new Claim(AgentClaimTypes.ReadsForChannel, "true")]));
+        return copy;
     }
 
     /// <summary>Board of Directors = by rank alone; the admin flag does not make a Board member.</summary>
@@ -111,6 +184,14 @@ public static class AgentPrincipalExtensions
 
     /// <summary>May contribute content (post taskforce chat, author documents) = internal writers plus partner contributors, never read-only supervision or demo.</summary>
     public static bool MayContribute(this ClaimsPrincipal user) => user.MayWrite() || user.IsPartner();
+
+    /// <summary>May change the SAP list of a record = a writer who may read it: a listed agent, Board or admin.</summary>
+    public static bool MaySapListEdit(this ClaimsPrincipal user, bool onSapList)
+        => user.MayWrite() && ClearanceScope.From(user).CanSee(DocumentClassification.Sap, onSapList);
+
+    /// <summary>May grant and revoke this program for single agents; the service rereads the row.</summary>
+    public static bool MayClearanceGrant(this ClaimsPrincipal user, ClearanceProgram program)
+        => user.MayWrite() && ClearanceGrantRules.MayManage(ClearanceGrantStanding.Of(user), program);
 
     /// <summary>May share a record into a Discord channel = internal writers. Sole source of this rule.</summary>
     public static bool MayShareToChannel(this ClaimsPrincipal user) => user.MayWrite() && user.IsInternalAgent();

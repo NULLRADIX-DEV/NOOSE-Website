@@ -40,6 +40,18 @@ public sealed class ClaimsPrincipalBuilder
     /// <summary>Home division claim; does not touch the TRU claim, so pair it with <see cref="AsTru"/> for an HRT member.</summary>
     public ClaimsPrincipalBuilder AsDivision(Division division)
         => Set(AgentClaimTypes.Division, ((int)division).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Department claim, written as the claims factory writes it.</summary>
+    public ClaimsPrincipalBuilder WithDepartment(Department department)
+        => Set(AgentClaimTypes.Department, ((int)department).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Adds one grant claim as the claims factory writes it; repeat the call for several grants.</summary>
+    public ClaimsPrincipalBuilder WithGrant(ClearanceProgram program, DateTime? untilUtc)
+    {
+        _claims.Add(new Claim(AgentClaimTypes.Clearance, AgentPrincipalExtensions.ClearanceClaimValue(program, untilUtc)));
+        return this;
+    }
+
     public ClaimsPrincipalBuilder AsTeamLead(bool value = true) => Flag(AgentClaimTypes.IsTeamLead, value);
     public ClaimsPrincipalBuilder AsDemo(bool value = true) => Flag(AgentClaimTypes.IsDemo, value);
 

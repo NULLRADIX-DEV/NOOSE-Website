@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Discord;
@@ -12,6 +14,8 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Navigation;
 using NOOSE_Website.Models.Notifications;
 using NOOSE_Website.Services.Discord.Bot;
+using NOOSE_Website.Services.Public;
+using NOOSE_Website.Services.Search;
 using NOOSE_Website.Services.WebPush;
 
 namespace NOOSE_Website.Services;
@@ -20,9 +24,12 @@ namespace NOOSE_Website.Services;
 public class NotificationService(
     IDbContextFactory<AppDbContext> dbFactory, NotificationBroadcaster broadcaster, IDiscordWebhookService discord,
     IDiscordDmService directMessages, IDiscordDmQueue directQueue, IWebPushQueue pushes,
-    DbFanOutGate gate)
+    DbFanOutGate gate, IMemoryCache cache)
     : INotificationService
 {
+    /// <summary>How long the closed names of one reader are reused; a record raised meanwhile shows that much later.</summary>
+    private static readonly TimeSpan HiddenNamesLifetime = TimeSpan.FromSeconds(10);
+
     private readonly DbFanOutGate _gate = gate;
 
     public async Task NotifyAsync(string? recipientId, NotificationType type, string title, string? href,
@@ -34,6 +41,10 @@ public class NotificationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await MayBeToldAsync(db, href, recipientId, cancellationToken))
+        {
+            return;
+        }
         // never folds, silenced or not: distinct events share a target here (every absence goes to one list)
         var silent = (await SilencedAsync(db, [recipientId], type, cancellationToken)).Contains(recipientId);
         db.Notifications.Add(NewRow(recipientId, type, title, href, silent));
@@ -53,6 +64,10 @@ public class NotificationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await MayBeToldAsync(db, href, recipientId, cancellationToken))
+        {
+            return;
+        }
         var silent = (await SilencedAsync(db, [recipientId], type, cancellationToken)).Contains(recipientId);
         var folded = await TryFoldAsync(db, recipientId, type, title, href, silent, cancellationToken);
         if (!folded)
@@ -68,6 +83,11 @@ public class NotificationService(
             await DirectOnlyAsync(db, type, title, href, [recipientId], cancellationToken);
         }
     }
+
+    /// <summary>False when the link leads to a restricted record this recipient may not open.</summary>
+    private static async Task<bool> MayBeToldAsync(AppDbContext db, string? href, string recipientId,
+        CancellationToken cancellationToken)
+        => (await LinkedRecords.MayBeToldAsync(db, href, [recipientId], DateTime.UtcNow, cancellationToken)).Count > 0;
 
     /// <summary>Refreshes the recipient's still-unread notice for the same target; false when there is none to fold onto.</summary>
     /// <remarks>
@@ -96,6 +116,12 @@ public class NotificationService(
             return false;
         }
 
+        Fold(open, title, silent);
+        return true;
+    }
+
+    private static void Fold(Notification open, string title, bool silent)
+    {
         var now = DateTime.UtcNow;
         open.Title = title;
         // bell sort order
@@ -105,7 +131,23 @@ public class NotificationService(
         {
             open.ReadAt ??= now;
         }
-        return true;
+    }
+
+    /// <summary>The notices of these recipients this event folds onto, one query for all; same rule as <see cref="TryFoldAsync"/>.</summary>
+    private static async Task<Dictionary<string, Notification>> FoldTargetsAsync(AppDbContext db, List<string> recipientIds,
+        NotificationType type, string? href, HashSet<string> silenced, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(href))
+        {
+            return new Dictionary<string, Notification>(StringComparer.Ordinal);
+        }
+        var quiet = silenced.ToList();
+        return (await db.Notifications
+                .Where(n => recipientIds.Contains(n.RecipientId) && n.Type == type && n.Href == href
+                    && (n.ReadAt == null || quiet.Contains(n.RecipientId)))
+                .ToListAsync(cancellationToken))
+            .GroupBy(n => n.RecipientId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(n => n.CreatedAt).First(), StringComparer.Ordinal);
     }
 
     /// <summary>A fresh notice; a silenced one is born read, so it waits in the inbox without ringing.</summary>
@@ -209,45 +251,23 @@ public class NotificationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         // active recipients only
-        var recipient = await db.Users
-            .Where(u => agentIds.Contains(u.Id) && u.Status == AgentStatus.Active)
-            .Select(u => new MentionRecipient(u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead))
-            .ToListAsync(cancellationToken);
-        var administrationTarget = Administration.AdministrationTypes.Contains(targetType);
-
-        var visible = new bool[recipient.Count];
-        if (recipient.Count == 1)
-        {
-            visible[0] = await MaySeeAsync(db, recipient[0], targetType, targetId, childType, administrationTarget, cancellationToken);
-        }
-        else
-        {
-            await Parallel.ForEachAsync(Enumerable.Range(0, recipient.Count),
-                new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
-                async (i, ct) => visible[i] = await _gate.RunAsync(async () =>
-                {
-                    // own context each
-                    await using var check = await dbFactory.CreateDbContextAsync(ct);
-                    return await MaySeeAsync(check, recipient[i], targetType, targetId, childType, administrationTarget, ct);
-                }, ct));
-        }
+        var visible = await MentionableAsync(db, agentIds, targetType, targetId, childType, cancellationToken);
+        // link may differ
+        var told = (await LinkedRecords.MayBeToldAsync(db, LinkedRecords.Of(href) == (targetType, targetId) ? null : href,
+            visible, DateTime.UtcNow, cancellationToken)).ToHashSet(StringComparer.Ordinal);
 
         var notified = new List<string>();
-        for (var i = 0; i < recipient.Count; i++)
+        foreach (var id in visible.Where(told.Contains))
         {
-            if (!visible[i])
-            {
-                continue;
-            }
             db.Notifications.Add(new Notification
             {
-                RecipientId = recipient[i].Id,
+                RecipientId = id,
                 Type = NotificationType.Mention,
                 Title = title,
                 Href = href,
                 CreatedAt = DateTime.UtcNow,
             });
-            notified.Add(recipient[i].Id);
+            notified.Add(id);
         }
 
         if (notified.Count == 0)
@@ -267,28 +287,42 @@ public class NotificationService(
 
     private const int MentionCheckParallelism = 4;
 
-    private sealed record MentionRecipient(string Id, bool IsAdmin, Rank? Rank, PartnerAgency? PartnerAgency, bool IsHRB, bool IsTeamLead);
-
-    /// <summary>Whether the recipient may see the record, judged on their own scope.</summary>
-    private static async Task<bool> MaySeeAsync(AppDbContext db, MentionRecipient e, string targetType, string targetId,
-        string? childType, bool administrationTarget, CancellationToken cancellationToken)
+    /// <summary>Of the mentioned accounts, those who may open the record, each judged on their own scope.</summary>
+    /// <remarks>A record with a level is one check for all; other types are asked per account, a few at a time.</remarks>
+    private async Task<List<string>> MentionableAsync(AppDbContext db, IReadOnlyList<string> agentIds, string targetType,
+        string targetId, string? childType, CancellationToken cancellationToken)
     {
-        // recipient's own visibility
-        if (e.PartnerAgency is { } agency)
+        if (childType is not null)
         {
             // child release unknown
-            return childType is null
-                && await Visibility.IsRecordVisibleAsync(db, targetType, targetId,
-                    new ViewerScope(false, false, e.Id, agency), cancellationToken);
+            agentIds = await db.Users.AsNoTracking()
+                .Where(u => agentIds.Contains(u.Id) && u.PartnerAgency == null)
+                .Select(u => u.Id)
+                .ToListAsync(cancellationToken);
         }
-        if (administrationTarget)
+        if (RecordVisibility.CarriesLevel(targetType))
         {
-            // shim lacks workspace flags
-            var scope = Administration.AdministrationTypes.ScopeOf(e.Id, e.Rank, e.IsAdmin, e.IsHRB, e.IsTeamLead);
-            return await Visibility.IsRecordVisibleAsync(db, targetType, targetId, scope, cancellationToken);
+            return await RecipientScopes.WhoMaySeeAsync(db, targetType, targetId, agentIds, DateTime.UtcNow, cancellationToken);
         }
-        var recipientIsLeadership = e.IsAdmin || e.Rank is >= RankRules.LeadershipFloor;
-        return await Visibility.IsRecordVisibleAsync(db, targetType, targetId, recipientIsLeadership, cancellationToken, e.Id);
+
+        var recipients = await RecipientScopes.LoadAsync(db, agentIds, cancellationToken);
+        var visible = new bool[recipients.Count];
+        if (recipients.Count == 1)
+        {
+            visible[0] = await Visibility.IsRecordVisibleAsync(db, targetType, targetId, recipients[0].Scope, cancellationToken);
+        }
+        else
+        {
+            await Parallel.ForEachAsync(Enumerable.Range(0, recipients.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = MentionCheckParallelism, CancellationToken = cancellationToken },
+                async (i, ct) => visible[i] = await _gate.RunAsync(async () =>
+                {
+                    // own context each
+                    await using var check = await dbFactory.CreateDbContextAsync(ct);
+                    return await Visibility.IsRecordVisibleAsync(check, targetType, targetId, recipients[i].Scope, ct);
+                }, ct));
+        }
+        return recipients.Where((_, i) => visible[i]).Select(r => r.Id).ToList();
     }
 
     public Task NotifyManyAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
@@ -313,6 +347,11 @@ public class NotificationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        targets = (await LinkedRecords.MayBeToldAsync(db, href, targets, DateTime.UtcNow, cancellationToken)).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
         var silenced = await SilencedAsync(db, targets, type, cancellationToken);
         foreach (var id in targets)
         {
@@ -337,8 +376,16 @@ public class NotificationService(
         }
     }
 
-    public async Task NotifyManyOnceAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
+    public Task NotifyManyOnceAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
         string title, string? href, string? triggerId, CancellationToken cancellationToken = default)
+        => NotifyManyOnceCoreAsync(recipientIds, type, title, href, triggerId, toChannel: true, cancellationToken);
+
+    public Task NotifyManyOnceInAppAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
+        string title, string? href, string? triggerId, CancellationToken cancellationToken = default)
+        => NotifyManyOnceCoreAsync(recipientIds, type, title, href, triggerId, toChannel: false, cancellationToken);
+
+    private async Task NotifyManyOnceCoreAsync(IReadOnlyCollection<string> recipientIds, NotificationType type,
+        string title, string? href, string? triggerId, bool toChannel, CancellationToken cancellationToken)
     {
         // exclude trigger, dedupe, drop empties
         var targets = recipientIds
@@ -351,13 +398,20 @@ public class NotificationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        targets = (await LinkedRecords.MayBeToldAsync(db, href, targets, DateTime.UtcNow, cancellationToken)).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
         var silenced = await SilencedAsync(db, targets, type, cancellationToken);
+        var open = await FoldTargetsAsync(db, targets, type, href, silenced, cancellationToken);
         var fresh = new List<string>();
         foreach (var id in targets)
         {
             var silent = silenced.Contains(id);
-            if (await TryFoldAsync(db, id, type, title, href, silent, cancellationToken))
+            if (open.TryGetValue(id, out var row))
             {
+                Fold(row, title, silent);
                 continue;
             }
             db.Notifications.Add(NewRow(id, type, title, href, silent));
@@ -372,14 +426,22 @@ public class NotificationService(
         }
 
         // a fold is a refresh of something already announced; only a genuinely new notice reaches the channel
-        if (fresh.Count > 0)
+        if (fresh.Count == 0)
+        {
+            return;
+        }
+        if (toChannel)
         {
             await PushAsync(db, type, href, fresh, title, title, cancellationToken);
+        }
+        else
+        {
+            await DirectOnlyAsync(db, type, title, href, fresh, cancellationToken);
         }
     }
 
     /// <summary>Channel post plus pings for who wants them now, as DM or in the channel, and as phone push.</summary>
-    /// <remarks>Without <paramref name="toChannel"/> only DMs go out, never a channel.</remarks>
+    /// <remarks>The caller already filtered recipients; toChannel adds channels.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
         IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
         bool toChannel = true)
@@ -561,11 +623,75 @@ public class NotificationService(
             return new();
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Notifications
+        var own = await db.Notifications.AsNoTracking()
             .Where(n => n.RecipientId == agentId)
             .OrderByDescending(n => n.CreatedAt)
             .Take(Math.Clamp(max, 1, 100))
             .ToListAsync(cancellationToken);
+        await BlankWithdrawnAsync(db, own, actor, cancellationToken);
+        return own;
+    }
+
+    /// <summary>A line about a record its reader may no longer open keeps neither the name nor the link.</summary>
+    /// <remarks>The stored row stays unchanged.</remarks>
+    private async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
+        var refs = own.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
+        var scope = ViewerScope.From(actor);
+        HashSet<(string Type, string Id)> withdrawn;
+        if (scope.IsPartner)
+        {
+            // one per type
+            var released = await SearchParentResolver.ResolveVisibleAsync(db, refs,
+                new SearchViewer(actor, scope, null, DateTime.UtcNow), null, cancellationToken, includeArchived: true);
+            withdrawn = refs.Where(r => !released.ContainsKey(r)).ToHashSet();
+        }
+        else
+        {
+            // exclusions only
+            var asked = scope.Clearance.SeesAll ? refs.Where(r => r.Type == nameof(Document)).ToList() : refs;
+            withdrawn = await RecordVisibility.HiddenRefsAsync(db, asked, scope, cancellationToken);
+            if (scope.Clearance.SeesAll && withdrawn.Count > 0)
+            {
+                // purged, harmless
+                var ids = withdrawn.Select(r => r.Id).ToList();
+                var kept = await db.Documents.IgnoreQueryFilters().Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync(cancellationToken);
+                withdrawn.RemoveWhere(r => !kept.Contains(r.Id));
+            }
+        }
+        foreach (var line in own.Where(n => LinkedRecords.Of(n.Href) is { } record && withdrawn.Contains(record)))
+        {
+            line.Title = LinkedRecords.Withdrawn;
+            line.Href = null;
+        }
+        if (scope.Clearance.SeesAll)
+        {
+            return;
+        }
+
+        // names without link
+        if (own.Any(n => n.Type == NotificationType.PublicWantedExpired))
+        {
+            var closed = await PublicNoticeNames.ClosedNumbersAsync(db, scope.Clearance, cancellationToken);
+            foreach (var line in own.Where(n => n.Type == NotificationType.PublicWantedExpired && PublicNoticeNames.Quotes(closed, n.Title)))
+            {
+                line.Title = LinkedRecords.Withdrawn;
+            }
+        }
+        if (own.Any(n => n.Type == NotificationType.SavedSearchHit))
+        {
+            // nine queries otherwise
+            var hidden = (await cache.GetOrCreateAsync("bell-hidden-names|" + scope.RecordKey, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = HiddenNamesLifetime;
+                return HiddenNames.LoadAsync(db, scope, cancellationToken);
+            }))!;
+            foreach (var line in own.Where(n => n.Type == NotificationType.SavedSearchHit))
+            {
+                line.Title = SavedSearchRules.WithoutHits(line.Title, hidden);
+            }
+        }
     }
 
     public async Task<int> GetUnreadCountAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -677,12 +803,14 @@ public class NotificationService(
         var page = Math.Clamp(query.Page, 1, pageCount);
 
         var items = await rows
+            .AsNoTracking()
             .OrderByDescending(n => n.CreatedAt)
             // equal stamps (one broadcast) would otherwise swap between pages
             .ThenByDescending(n => n.Id)
             .Skip((page - 1) * size)
             .Take(size)
             .ToListAsync(cancellationToken);
+        await BlankWithdrawnAsync(db, items, actor, cancellationToken);
         return new NotificationInboxPage(items, total, page, pageCount);
     }
 

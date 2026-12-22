@@ -52,13 +52,14 @@ public sealed class StartupWarmupTests
         var people = new PersonService(ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(),
             threat, Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), recency,
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
         var factions = new FactionService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), people, Substitute.For<IFactionPhotoStorageService>(),
             threat, Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), recency,
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
         var cases = new CaseService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency);
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
+            new SapGrantService(ctx.Factory));
         var root = Path.Combine(Path.GetTempPath(), "noose-warmup-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var env = Substitute.For<IWebHostEnvironment>();

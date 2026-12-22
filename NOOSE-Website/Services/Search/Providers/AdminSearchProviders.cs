@@ -58,6 +58,7 @@ public sealed class RequestSearchProvider(IDbContextFactory<AppDbContext> dbFact
             {
                 continue; // the request names a record the viewer may not see
             }
+            NamedRecords.Note(a.TargetType, a.TargetId);
             hits.Add(new SearchHit(nameof(Request), a.Id,
                 $"{RequestTypeDisplay.Name(a.Type)} · {target}", a.Justification ?? string.Empty, string.Empty)
             {

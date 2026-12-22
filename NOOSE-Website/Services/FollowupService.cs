@@ -106,6 +106,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
         var newDue = input.DueAt.ToUniversalTime();
         // moved date notifies again
@@ -131,6 +132,11 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        // own stay closable
+        if (!IsResponsible(w.ResponsibleAgentId, actor))
+        {
+            await RequireVisibleParentAsync(db, w, actor, cancellationToken);
+        }
 
         if (!w.Done)
         {
@@ -148,6 +154,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
 
         if (w.Done)
         {
@@ -167,6 +174,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireDelete(w, actor);
+        await RequireVisibleParentAsync(db, w, actor, cancellationToken);
         db.Followups.Remove(w);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -202,18 +210,18 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var isLeadership = actor.MayClassifiedRead();
         var refs = rows.Select(r => (r.EntityType, r.EntityId)).Distinct().ToList();
         var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken,
-            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId);
+            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: meId, viewer: ViewerScope.From(actor));
 
         var result = new List<FollowupDashboardItem>();
         foreach (var r in rows)
         {
             if (!resolved.TryGetValue((r.EntityType, r.EntityId), out var a))
             {
-                continue; // record trashed or unknown
+                continue; // hidden or gone
             }
-            if (a.Classified && !isLeadership)
+            if (a.IsCovert && !isLeadership)
             {
-                continue; // hide classified from non-leadership
+                continue; // no level
             }
             result.Add(new FollowupDashboardItem(r.Id, a.Display, a.Href, r.DueAt, r.Note));
         }
@@ -332,6 +340,11 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
                 continue; // record trashed or unknown
             }
             var visible = parent.State == ParentState.Visible;
+            // own stay unnamed
+            if (!visible && !IsResponsible(r.ResponsibleAgentId, actor))
+            {
+                continue;
+            }
             items.Add(new FollowupBacklogItem(
                 r.Id,
                 visible,
@@ -366,7 +379,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
 
         var target = await db.Users.OnlySelectable()
             .Where(u => u.Id == agentId)
-            .Select(u => new { u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead })
+            .Select(u => new { u.Id })
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Der gewählte Agent wurde nicht gefunden oder ist nicht zuteilbar.");
         // MariaDB ids ignore case
@@ -375,9 +388,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
             return;
         }
         // same rule as reminders
-        if (!await Visibility.IsRecordVisibleAsync(db, w.EntityType, w.EntityId,
-                ReminderScope(target.Id, target.IsAdmin, target.Rank, target.PartnerAgency, target.IsHRB, target.IsTeamLead),
-                cancellationToken))
+        if ((await RecipientScopes.WhoMaySeeAsync(db, w.EntityType, w.EntityId, [target.Id], DateTime.UtcNow, cancellationToken)).Count == 0)
         {
             throw new InvalidOperationException("Der gewählte Agent darf die Akte dieser Wiedervorlage nicht sehen.");
         }
@@ -455,21 +466,6 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         return escalated;
     }
 
-    /// <summary>The scope a reminder recipient is checked with; the due worker and reassigning share it.</summary>
-    public static ViewerScope ReminderScope(string agentId, bool isAdmin, Rank? rank, PartnerAgency? partnerAgency,
-        bool isHrb = false, bool isTeamLead = false)
-    {
-        var leadership = isAdmin || rank is >= RankRules.LeadershipFloor;
-        var internalAgent = partnerAgency is null;
-        // the Administration workspace asks for its own flags; without them its follow-ups never reach anyone
-        var member = internalAgent && (isHrb || DivisionRules.IsBoard(rank) || isAdmin);
-        var reader = internalAgent && isTeamLead && !isAdmin;
-        // else citizen tickets hide
-        return new ViewerScope(leadership, leadership, agentId, null, MayAgenda: leadership,
-            IsInternalAgent: internalAgent, IsHrb: isHrb, IsAdmin: isAdmin, Rank: rank, IsLeadership: leadership,
-            MayAdministration: member || reader, IsAdministrationMember: member);
-    }
-
     /// <summary>Clears both stamps, written even if already null so a concurrent claim cannot survive.</summary>
     private static void Rearm(AppDbContext db, Followup w)
     {
@@ -507,6 +503,10 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         }
         return map;
     }
+
+    /// <summary>The actor is the agent this follow-up is assigned to.</summary>
+    private static bool IsResponsible(string? responsibleAgentId, ClaimsPrincipal actor)
+        => !string.IsNullOrEmpty(responsibleAgentId) && responsibleAgentId == actor.GetAgentId();
 
     private static async Task RequireVisibleParentAsync(AppDbContext db, Followup w, ClaimsPrincipal actor,
         CancellationToken cancellationToken)

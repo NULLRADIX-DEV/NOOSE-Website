@@ -27,7 +27,7 @@ public class PublicFactionProfileService(
 
     private const string NotFound = "Organisationsprofil nicht gefunden.";
     private const string RecordNotFound = "Akte nicht gefunden.";
-    private const string Classified = "Eine Verschlusssache wird nicht öffentlich dargestellt.";
+    private const string Classified = "Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich dargestellt.";
 
     // ---- outward reads ----
 
@@ -123,7 +123,7 @@ public class PublicFactionProfileService(
         var faction = await db.Factions.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        RequireNotClassified(faction, actor);
+        await RequireOpenAsync(db, faction, actor, cancellationToken);
 
         // One live profile per faction, checked over the living rows instead of by a unique index: with soft delete an
         // index would block the faction forever. The query filter drops the deleted rows, which is exactly right —
@@ -429,7 +429,7 @@ public class PublicFactionProfileService(
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(f => ids.Contains(f.Id) && !f.IsDeleted
-                    && !f.IsClassified && !f.IsTRUClassified && !f.IsHRBClassified)
+                    && f.SecrecyLevel == DocumentClassification.None)
                 .Select(f => f.Id)
                 .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
@@ -449,18 +449,15 @@ public class PublicFactionProfileService(
             return Empty();
         }
 
-        var scope = ViewerScope.From(actor);
         var rows = await db.Factions
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(f => ids.Contains(f.Id))
-            .Select(f => new { f.Id, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified })
+            .Select(f => new { f.Id, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Where(f => RecordVisibility.IsVisible(scope, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified))
-            .Select(f => f.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        return await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Faction),
+            rows.Select(f => (f.Id, f.SecrecyLevel)), ClearanceScope.From(actor), cancellationToken);
     }
 
     private static async Task RequireVisibleFactionAsync(AppDbContext db, string factionId, ClaimsPrincipal actor,
@@ -481,20 +478,20 @@ public class PublicFactionProfileService(
         var faction = await db.Factions.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == row.FactionId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        RequireNotClassified(faction, actor);
+        await RequireOpenAsync(db, faction, actor, cancellationToken);
         return faction;
     }
 
-    /// <summary>All three secrecy flags block, admin included; the message depends on who is asking.</summary>
-    private static void RequireNotClassified(Faction faction, ClaimsPrincipal actor)
+    /// <summary>Every level blocks, FAP and the Board included; the message depends on who is asking.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, Faction faction, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
-        if (!faction.IsClassified && !faction.IsTRUClassified && !faction.IsHRBClassified)
+        if (faction.SecrecyLevel == DocumentClassification.None)
         {
             return;
         }
-        // to someone who may not read classified records, the refusal reads exactly like a missing file — otherwise
-        // pressing publish would tell the actor that the record has since become a Verschlusssache
-        throw new InvalidOperationException(actor.MayClassifiedRead() ? Classified : RecordNotFound);
+        // refusal mimics missing
+        throw new InvalidOperationException(await RecordVisibility.CanSeeLoadedAsync(db, nameof(Faction), faction.Id,
+            faction.SecrecyLevel, ClearanceScope.From(actor), cancellationToken) ? Classified : RecordNotFound);
     }
 
     /// <summary>Everything a profile must satisfy before it may go outside.</summary>

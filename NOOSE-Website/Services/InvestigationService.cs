@@ -565,6 +565,10 @@ public partial class InvestigationService(
         {
             throw new InvalidOperationException("Diese Person steht nicht in der Ermittlung.");
         }
+        if (input.InvestigationPersonId is { } suspect)
+        {
+            await RequireNotHiddenAsync(db, id, nameof(InvestigationPerson), suspect, access, cancellationToken);
+        }
         ApplyInterrogation(row, input);
         await db.SaveChangesAsync(cancellationToken);
         return row.Id;
@@ -584,7 +588,9 @@ public partial class InvestigationService(
                 if (input.AssigneeId is { } assignee && assignee != row.AssigneeId)
                 {
                     // only someone who is in the file can own a task of it
-                    if (!await InvestigationAccess.IsVisibleAsync(db, id, await ScopeOfAsync(db, assignee, cancellationToken), cancellationToken))
+                    if (await RecipientScopes.OfAsync(db, assignee, cancellationToken) is not { } scope
+                        || await db.Users.AnyAsync(u => u.Id == assignee && u.IsTeamLead, cancellationToken)
+                        || !await InvestigationAccess.IsVisibleAsync(db, id, scope, cancellationToken))
                     {
                         throw new InvalidOperationException("Die Aufgabe kann nur an Beteiligte gehen.");
                     }
@@ -1166,15 +1172,6 @@ public partial class InvestigationService(
         {
             /* best effort */
         }
-    }
-
-    /// <summary>A scope for another account, read from its row (used to check a task owner is in the file).</summary>
-    private static async Task<ViewerScope> ScopeOfAsync(AppDbContext db, string agentId, CancellationToken cancellationToken)
-    {
-        var a = await db.Users.AsNoTracking().Where(u => u.Id == agentId)
-            .Select(u => new { u.PartnerAgency, u.Rank, u.IsAdmin }).FirstOrDefaultAsync(cancellationToken);
-        var leadership = a is not null && a.PartnerAgency is null && (a.IsAdmin || a.Rank >= RankRules.LeadershipFloor);
-        return new ViewerScope(leadership, leadership, agentId, a?.PartnerAgency);
     }
 
     private static async Task<Dictionary<string, string>> NamesAsync(AppDbContext db, IEnumerable<string> agentIds, CancellationToken cancellationToken)

@@ -183,17 +183,17 @@ public sealed class RareDataTests
         using var ctx = new SqliteTestContext();
         var svc = new TagService(ctx.Factory, Fresh());
         var tag = await svc.CreateAsync("Hafen", null, Leader());
-        Assert.Equal(0, Assert.Single(await svc.GetWithUsageAsync()).Count);
+        Assert.Equal(0, Assert.Single(await svc.GetWithUsageAsync(TestScopes.Leader)).Count);
 
         await svc.SetAsync("Person", "p1", [tag.Id], Leader());
 
         // usage read live
-        var usage = Assert.Single(await svc.GetWithUsageAsync());
+        var usage = Assert.Single(await svc.GetWithUsageAsync(TestScopes.Leader));
         Assert.Equal(1, usage.Count);
         Assert.Equal("Hafen", Assert.Single(await svc.GetAllAsync()).Name);
 
         await svc.SetAsync("Person", "p1", [], Leader());
-        Assert.Equal(0, Assert.Single(await svc.GetWithUsageAsync()).Count);
+        Assert.Equal(0, Assert.Single(await svc.GetWithUsageAsync(TestScopes.Leader)).Count);
     }
 
     [Fact]

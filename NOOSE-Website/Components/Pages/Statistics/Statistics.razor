@@ -7,7 +7,7 @@
 
 <PageHeader Icon="@Icons.Material.Filled.QueryStats"
             Title="Statistik &amp; Auswertungen"
-            Subtitle="Aggregierte Auswertungen über den Aktenbestand – aus deiner Sicht (Verschlusssachen werden gefiltert)." />
+            Subtitle="Aggregierte Auswertungen über den Aktenbestand. Gezählt wird nur, was du lesen darfst." />
 
 @* one filter row for the whole page, so every section shows the same slice *@
 <StatisticsFilterBar Range="@_range" RangeChanged="@OnRangeChanged"
@@ -16,7 +16,7 @@
 
 @* the report archive holds unfiltered aggregates, so it stays leadership-only *@
 <CascadingValue Value="@_scope">
-    <RecordSectionRail>
+    <RecordSectionRail Opening="Rebuild">
         <RecordSection Slug="ueberblick" Label="Überblick" Icon="@Icons.Material.Filled.Dashboard">
             <OverviewPanel />
         </RecordSection>
@@ -91,12 +91,12 @@
     private StatisticsRange _range = StatisticsRange.Months12;
     private bool _includeClassified = true;
     private bool _mayReadClassified;
-    private StatisticsScope _scope = new(false, StatisticsRange.Months12);
+    private ClaimsPrincipal _user = new();
+    private StatisticsScope _scope = new(default, StatisticsRange.Months12);
 
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthStateTask).User;
-        _mayReadClassified = user.MayClassifiedRead();
+        _user = (await AuthStateTask).User;
 
         _range = StatisticsRangeDisplay.Parse(QueryState.Read(Nav, "range"));
         // the switch defaults to on; only an explicit vs=0 hides classified records
@@ -119,7 +119,13 @@
     }
 
     /// <summary>Scope is what the viewer may see AND what the filter bar asks for.</summary>
-    private void Rebuild() => _scope = new StatisticsScope(_mayReadClassified && _includeClassified, _range);
+    private void Rebuild()
+    {
+        // grants may expire
+        var viewer = ViewerScope.From(_user);
+        _mayReadClassified = viewer.Clearance.SeesRestricted;
+        _scope = StatisticsScope.For(viewer, _range, _includeClassified);
+    }
 
     private async Task WriteUrlAsync()
         => await QueryState.WriteAsync(JS, Nav,

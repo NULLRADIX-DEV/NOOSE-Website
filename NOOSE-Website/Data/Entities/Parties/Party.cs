@@ -1,6 +1,7 @@
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Data.Entities.Parties;
 
@@ -26,37 +27,35 @@ public class Party : IAuditable, ISoftDelete, IClassifiableRecord, IArchivable
     [Column("Einstufung")]
     public Classification Classification { get; set; } = Classification.Unknown;
 
-    /// <summary>Restricted from general view; true when any secrecy level (leadership/TRU/HRB) is set.</summary>
+    /// <summary>Legacy flag (any restriction), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssache")]
-    public bool IsClassified { get; set; }
+    public bool LegacyClassified { get; private set; }
 
-    /// <summary>Restricted to TRU (implies IsClassified); selects the audience instead of leadership-only.</summary>
+    /// <summary>Legacy flag (RAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssacheTRU")]
-    public bool IsTRUClassified { get; set; }
+    public bool LegacyTruClassified { get; private set; }
 
-    /// <summary>Restricted to HRB (implies IsClassified); selects the audience instead of leadership-only.</summary>
+    /// <summary>Legacy flag (AAP), written only by <see cref="SecrecyLevel"/> for a rollback.</summary>
     [Column("IstVerschlusssacheHRB")]
-    public bool IsHRBClassified { get; set; }
+    public bool LegacyHrbClassified { get; private set; }
 
-    /// <summary>Unified secrecy level: None when unrestricted, else TRU/HRB by audience flag, otherwise leadership.</summary>
-    [NotMapped]
+    private DocumentClassification _secrecyLevel;
+
+    /// <summary>Clearance level; setting it also writes the three legacy flags.</summary>
+    [Column("Freigabe")]
     public DocumentClassification SecrecyLevel
     {
-        get => !IsClassified ? DocumentClassification.None
-            : IsTRUClassified ? DocumentClassification.Tru
-            : IsHRBClassified ? DocumentClassification.Hrb
-            : DocumentClassification.Leadership;
+        get => _secrecyLevel;
         set
         {
-            IsClassified = value != DocumentClassification.None;
-            IsTRUClassified = value == DocumentClassification.Tru;
-            IsHRBClassified = value == DocumentClassification.Hrb;
+            _secrecyLevel = value;
+            (LegacyClassified, LegacyTruClassified, LegacyHrbClassified) = SecrecyMirror.ForRecord(value);
         }
     }
 
-    /// <summary>Any secrecy level set (drives the lock indicator).</summary>
+    /// <summary>Any clearance level set (drives the lock indicator).</summary>
     [NotMapped]
-    public bool IsRestricted => IsClassified || IsTRUClassified || IsHRBClassified;
+    public bool IsRestricted => SecrecyLevel != DocumentClassification.None;
 
     /// <summary>Aging disabled: record never goes stale.</summary>
     [Column("VeralterungDeaktiviert")]

@@ -75,7 +75,7 @@ public sealed class CommentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p2", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(MakeComment("Person", "p2", "secret", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
             db.SaveChanges();
         }
@@ -140,39 +140,37 @@ public sealed class CommentServiceTests
         Assert.Empty(result);
     }
 
-    // ---------- GetForRecordAsync (bool overload) ----------
-
     [Fact]
-    public async Task GetForRecordAsync_Bool_ReturnsComments_WhenLeadershipSeesClassified()
+    public async Task GetForRecordAsync_ReturnsComments_WhenTheBoardReadsTheLevel()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p5", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p5", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(MakeComment("Person", "p5", "vs", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
             db.SaveChanges();
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetForRecordAsync("Person", "p5", isLeadership: true);
+        var result = await svc.GetForRecordAsync("Person", "p5", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("vs", result[0].Text);
     }
 
     [Fact]
-    public async Task GetForRecordAsync_Bool_ReturnsEmpty_WhenNonLeadershipOnClassified()
+    public async Task GetForRecordAsync_ReturnsEmpty_WithoutTheLevel()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p6", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p6", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(MakeComment("Person", "p6", "vs", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
             db.SaveChanges();
         }
         var (svc, _) = Build(ctx);
 
-        var result = await svc.GetForRecordAsync("Person", "p6", isLeadership: false);
+        var result = await svc.GetForRecordAsync("Person", "p6", TestScopes.Junior);
 
         Assert.Empty(result);
     }
@@ -241,7 +239,7 @@ public sealed class CommentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p10", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p10", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _) = Build(ctx);
@@ -349,6 +347,26 @@ public sealed class CommentServiceTests
         // junior "junior" is neither the author ("other") nor leadership
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.DeleteAsync(comment.Id, Junior("junior")));
+
+        using var check = ctx.NewContext();
+        Assert.True(await check.Comments.AnyAsync(c => c.Id == comment.Id));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Throws_WhenRecordBecameHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        var comment = MakeComment("Person", "p1", "mine", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), createdById: "junior");
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.Comments.Add(comment);
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+
+        // authorship opens nothing
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync(comment.Id, Junior("junior")));
 
         using var check = ctx.NewContext();
         Assert.True(await check.Comments.AnyAsync(c => c.Id == comment.Id));
@@ -479,7 +497,7 @@ public sealed class CommentServiceTests
         using (var db = ctx.NewContext())
         {
             // the record was classified after the comment was written
-            db.People.Add(Seed.Person("e6", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("e6", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(comment);
             db.SaveChanges();
         }

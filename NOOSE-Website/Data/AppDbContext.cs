@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Agents;
 using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Announcements;
@@ -205,6 +206,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<AgentNote> AgentNotes => Set<AgentNote>();
     public DbSet<AgentEvaluation> AgentEvaluations => Set<AgentEvaluation>();
     public DbSet<AgentPromotionRequest> AgentPromotionRequests => Set<AgentPromotionRequest>();
+    public DbSet<AgentClearanceGrant> AgentClearanceGrants => Set<AgentClearanceGrant>();
     public DbSet<FirearmUse> FirearmUses => Set<FirearmUse>();
 
     // Administration Division workspace
@@ -316,6 +318,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<PartnerUnitShare> PartnerUnitShares => Set<PartnerUnitShare>();
     public DbSet<PartnerUnitReleaseRule> PartnerUnitReleaseRules => Set<PartnerUnitReleaseRule>();
     public DbSet<DocumentAccessExclusion> DocumentAccessExclusions => Set<DocumentAccessExclusion>();
+    public DbSet<SapGrant> SapGrants => Set<SapGrant>();
 
     // ---- recruiting (applications, invites, tests) ----
     public DbSet<AgentInvite> AgentInvites => Set<AgentInvite>();
@@ -545,7 +548,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(p => p.IsArchived);
             b.HasIndex(p => p.Name);
-            b.HasIndex(p => p.IsClassified);
+            b.HasIndex(p => p.LegacyClassified);
             // growth and capture series scan a date window over the whole table
             b.HasIndex(p => p.CreatedAt);
             b.Property(p => p.KeeperId).HasMaxLength(64);
@@ -766,7 +769,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(d => d.ImportedById).HasMaxLength(64);
             b.HasIndex(d => d.Title);
             b.HasIndex(d => d.Category);
-            b.HasIndex(d => d.IsClassified);
+            b.HasIndex(d => d.LegacyClassified);
             b.HasIndex(d => d.OwnerTaskforceId);
         });
 
@@ -939,7 +942,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(f => f.IsArchived);
             b.HasIndex(f => f.Name);
-            b.HasIndex(f => f.IsClassified);
+            b.HasIndex(f => f.LegacyClassified);
 
             b.HasMany(f => f.Ranks).WithOne(r => r.Faction!)
                 .HasForeignKey(r => r.FactionId).OnDelete(DeleteBehavior.Cascade);
@@ -1035,7 +1038,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(g => g.IsArchived);
             b.HasIndex(g => g.Name);
-            b.HasIndex(g => g.IsClassified);
+            b.HasIndex(g => g.LegacyClassified);
 
             b.HasMany(g => g.Members).WithOne(m => m.PersonGroup!)
                 .HasForeignKey(m => m.PersonGroupId).OnDelete(DeleteBehavior.Cascade);
@@ -1075,7 +1078,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             // the stock listings ask for this on every page load
             b.HasIndex(p => p.IsArchived);
             b.HasIndex(p => p.Name);
-            b.HasIndex(p => p.IsClassified);
+            b.HasIndex(p => p.LegacyClassified);
 
             b.HasMany(p => p.Members).WithOne(m => m.Party!)
                 .HasForeignKey(m => m.PartyId).OnDelete(DeleteBehavior.Cascade);
@@ -1094,7 +1097,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(d => d.CaseNumber).IsUnique();
             b.HasIndex(d => d.IsArchived);
             b.HasIndex(d => d.Designation);
-            b.HasIndex(d => d.IsClassified);
+            b.HasIndex(d => d.LegacyClassified);
             b.HasIndex(d => d.FactionId);
 
             b.HasOne(d => d.Faction).WithMany()
@@ -1174,7 +1177,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(o => o.IsArchived);
             b.HasIndex(o => o.Title);
             b.HasIndex(o => o.Status);
-            b.HasIndex(o => o.IsClassified);
+            b.HasIndex(o => o.LegacyClassified);
 
             b.HasMany(o => o.Agents).WithOne(a => a.Operation!)
                 .HasForeignKey(a => a.OperationId).OnDelete(DeleteBehavior.Cascade);
@@ -1778,7 +1781,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(v => v.IsArchived);
             b.HasIndex(v => v.Title);
             b.HasIndex(v => v.Status);
-            b.HasIndex(v => v.IsClassified);
+            b.HasIndex(v => v.LegacyClassified);
             // cycle time and the open-vs-closed flow window on the completion date
             b.HasIndex(v => v.CompletedAt);
 
@@ -2334,7 +2337,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(d => d.ContentType).HasMaxLength(100).IsRequired();
             b.HasIndex(d => d.Title);
             b.HasIndex(d => d.Category);
-            b.HasIndex(d => d.IsClassified);
+            b.HasIndex(d => d.LegacyClassified);
         });
 
         modelBuilder.Entity<PartnerShare>(b =>
@@ -2396,6 +2399,34 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Agent>().WithMany()
                 .HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SapGrant>(b =>
+        {
+            b.Property(g => g.EntityType).HasMaxLength(128).IsRequired();
+            b.Property(g => g.EntityId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.AgentId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.GrantedById).HasMaxLength(64);
+            // one per agent
+            b.HasIndex(g => new { g.EntityType, g.EntityId, g.AgentId }).IsUnique();
+            b.HasIndex(g => g.AgentId);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.AgentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AgentClearanceGrant>(b =>
+        {
+            b.Property(g => g.AgentId).HasMaxLength(64).IsRequired();
+            b.Property(g => g.GrantedById).HasMaxLength(64);
+            b.Property(g => g.Reason).HasMaxLength(500);
+            // claims lookup
+            b.HasIndex(g => new { g.AgentId, g.Program });
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.AgentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Agent>().WithMany()
+                .HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AgentInvite>(b =>

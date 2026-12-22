@@ -179,7 +179,7 @@ public class InvestigationLinkService(IDbContextFactory<AppDbContext> dbFactory)
         if (await InvestigationReferences.ViewerAsync(db, ViewerScope.From(actor), cancellationToken) is not { } scope
             || !await IsVisibleAsync(db, recordType, recordId, scope, cancellationToken))
         {
-            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (Verschlusssache oder nicht vorhanden).");
+            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (eingestuft oder nicht vorhanden).");
         }
 
         // one live row per pair; a file to file pair counts in either direction
@@ -414,13 +414,13 @@ public class InvestigationLinkService(IDbContextFactory<AppDbContext> dbFactory)
         }
         return type switch
         {
-            nameof(Person) => await db.People.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(Faction) => await db.Factions.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(PersonGroup) => await db.PersonGroups.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(Party) => await db.Parties.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(DrugRoute) => await db.DrugRoutes.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(Operation) => await db.Operations.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
-            nameof(Case) => await db.Cases.Where(x => ids.Contains(x.Id)).OnlyVisible(scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(Person) => await db.People.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(Faction) => await db.Factions.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(PersonGroup) => await db.PersonGroups.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(Party) => await db.Parties.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(DrugRoute) => await db.DrugRoutes.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(Operation) => await db.Operations.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
+            nameof(Case) => await db.Cases.Where(x => ids.Contains(x.Id)).OnlyVisible(db, scope).Select(x => x.Id).ToListAsync(cancellationToken),
             nameof(Law) => await db.Laws.Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(cancellationToken),
             nameof(Meeting) => await db.Meetings.Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(cancellationToken),
             nameof(Job) => await db.Jobs.OnlyVisible(db, scope.MayClassifiedRead, scope.MeId).Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(cancellationToken),

@@ -10,9 +10,6 @@ namespace NOOSE_Website.Services;
 
 public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotificationService notifications) : ICommentService
 {
-    public Task<List<Comment>> GetForRecordAsync(string entityType, string entityId, bool isLeadership, CancellationToken cancellationToken = default)
-        => GetForRecordAsync(entityType, entityId, new ViewerScope(isLeadership, isLeadership, null, null), cancellationToken);
-
     public async Task<List<Comment>> GetForRecordAsync(string entityType, string entityId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -120,6 +117,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         {
             throw new UnauthorizedAccessException("Diesen Kommentar darf nur der Verfasser oder die Führung löschen.");
         }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, comment.EntityType, comment.EntityId, cancellationToken);
         db.Comments.Remove(comment); // soft delete
         await db.SaveChangesAsync(cancellationToken);
     }

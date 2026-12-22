@@ -54,6 +54,10 @@ public static class EmergencyAlarmRules
     public static bool MayEnd(ClaimsPrincipal actor, EmergencyAlarm alarm)
         => actor.MayWrite() && (IsTriggerer(actor, alarm) || actor.IsLeadership());
 
+    /// <summary>Needs the right to assign RAP.</summary>
+    public static bool MayCreateOperation(ClaimsPrincipal actor, EmergencyAlarm alarm)
+        => !alarm.IsClassified || ClearanceScope.From(actor).MayAssign(DocumentClassification.Tru);
+
     /// <summary>Internal agents including read-only supervision; partners see nothing.</summary>
     public static bool MayRead(ClaimsPrincipal actor) => actor.IsInternalAgent();
 

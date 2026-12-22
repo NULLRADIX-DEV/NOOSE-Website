@@ -20,7 +20,7 @@ public sealed class SituationReportServiceTests
         SqliteTestContext ctx, StatisticsReport? report = null)
     {
         var statistics = Substitute.For<IStatisticsService>();
-        statistics.GetReportAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        statistics.GetReportAsync(Arg.Any<ViewerScope>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(report ?? SampleReport());
         var notifications = Substitute.For<INotificationService>();
         var financing = Substitute.For<IFinancingStatisticsService>();
@@ -128,7 +128,7 @@ public sealed class SituationReportServiceTests
         Assert.Null(result);
         // No snapshot recomputed, still exactly one row.
         await statistics.DidNotReceive().GetReportAsync(
-            Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+            Arg.Any<ViewerScope>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         using var check = ctx.NewContext();
         Assert.Single(check.SituationReports.IgnoreQueryFilters().ToList());
     }
@@ -425,7 +425,9 @@ public sealed class SituationReportServiceTests
         var row = await svc.GenerateMonthAsync(2026, 3, replaceExisting: false, triggerId: null);
 
         Assert.NotNull(row!.ReleasedSnapshotJson);
-        await statistics.Received(1).GetReportAsync(Arg.Is(false), Arg.Is<string?>(m => m == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        // open records only
+        await statistics.Received(1).GetReportAsync(ViewerScope.SharedLeadership, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await statistics.Received(1).GetReportAsync(Arg.Is<ViewerScope>(v => v == default), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -445,6 +447,29 @@ public sealed class SituationReportServiceTests
         Assert.Equal(2, display!.Report.TopFactions.Count);
         Assert.Single(display.Report.TopPeople);
         Assert.NotNull(display.Financing);
+    }
+
+    /// <summary>A snapshot from before the clearance levels was frozen with every record in it.</summary>
+    [Fact]
+    public async Task GetDisplayForAsync_LeadershipBelowTheBoard_LosesTheHiddenNamesOfAnOldSnapshot()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _) = Build(ctx);
+        var row = RichRow();
+        using (var db = ctx.NewContext())
+        {
+            db.SituationReports.Add(row);
+            db.People.Add(Seed.Person("p1", "Max", p => p.SecrecyLevel = DocumentClassification.Tru));
+            db.Factions.Add(Seed.Faction("f-open", "Ballas"));
+            db.Factions.Add(Seed.Faction("f-hidden", "Geheim", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+
+        var display = await svc.GetDisplayForAsync(row.Id, ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build());
+
+        Assert.Equal("Ballas", Assert.Single(display!.Report.TopFactions).Name);
+        Assert.Empty(display.Report.TopPeople ?? []);
+        Assert.Equal(99, display.Report.Metrics.People);
     }
 
     [Fact]

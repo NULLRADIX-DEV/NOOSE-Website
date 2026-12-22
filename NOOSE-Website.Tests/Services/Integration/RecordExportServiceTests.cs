@@ -15,6 +15,10 @@ public sealed class RecordExportServiceTests
     private static readonly ClaimsPrincipal Leader =
         ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SectionChief).WithCodename("Hawk");
 
+    /// <summary>Reads every level.</summary>
+    private static readonly ClaimsPrincipal Board =
+        ClaimsPrincipalBuilder.Agent("board").WithRank(Rank.AssistantDirector).WithCodename("Eagle");
+
     private static readonly ClaimsPrincipal Supervision =
         ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.SpecialAgent).AsTeamLead().WithCodename("Owl");
 
@@ -161,12 +165,13 @@ public sealed class RecordExportServiceTests
     public async Task Dossier_MarksAClassifiedRecord()
     {
         using var ctx = new SqliteTestContext();
-        var id = SeedPerson(ctx, p => p.IsClassified = true);
+        var id = SeedPerson(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
         var (service, _) = Create(ctx);
 
-        var file = await service.DossierAsync(nameof(Person), id, Leader);
+        var file = await service.DossierAsync(nameof(Person), id, Board);
 
-        Assert.Contains("> Personenakte · Verschlusssache", Encoding.UTF8.GetString(file!.Content));
+        Assert.Null(await service.DossierAsync(nameof(Person), id, Leader));
+        Assert.Contains("> Personenakte · EAP", Encoding.UTF8.GetString(file!.Content));
     }
 
     [Fact]

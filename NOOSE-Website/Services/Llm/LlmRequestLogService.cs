@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -8,10 +7,11 @@ using NOOSE_Website.Models.Llm;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>Reads the NOOSEI request log. Full text is leadership-only, never read-only supervision:
-/// agents demonstrably paste real names into prompts, and supervision must never see those.</summary>
+/// <summary>Reads the NOOSEI request log: figures for leadership, full text for the Board and the asker alone.</summary>
+/// <remarks>Never for supervision: prompts may hold real names.</remarks>
 public interface ILlmRequestLogService
 {
+    /// <summary>Rows with their figures. A full-text filter reaches foreign rows only for who reads every level.</summary>
     Task<LlmRequestPage> QueryAsync(LlmRequestFilter filter, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<LlmRequestDetail?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -73,8 +73,18 @@ public sealed class LlmRequestLogService(
         if (!string.IsNullOrWhiteSpace(filter.Text))
         {
             var text = filter.Text.Trim();
-            q = q.Where(x => (x.Prompt != null && EF.Functions.Like(x.Prompt, $"%{text}%"))
-                || (x.Answer != null && EF.Functions.Like(x.Answer, $"%{text}%")));
+            if (ReadsEveryText(actor))
+            {
+                q = q.Where(x => (x.Prompt != null && EF.Functions.Like(x.Prompt, $"%{text}%"))
+                    || (x.Answer != null && EF.Functions.Like(x.Answer, $"%{text}%")));
+            }
+            else
+            {
+                // no word confirmation
+                var meId = actor.GetAgentId();
+                var ids = await RequestLogText.MatchesAsync(db, q.Where(x => x.AgentId == meId), text, ViewerScope.From(actor), cancellationToken);
+                q = q.Where(x => ids.Contains(x.Id));
+            }
         }
 
         var total = await q.CountAsync(cancellationToken);
@@ -95,6 +105,8 @@ public sealed class LlmRequestLogService(
     public async Task<LlmRequestDetail?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadershipNoReader(actor);
+        var everyText = ReadsEveryText(actor);
+        var meId = actor.GetAgentId();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var row = await db.LlmRequests.AsNoTracking()
@@ -105,13 +117,26 @@ public sealed class LlmRequestLogService(
                     x.Id, x.CreatedAt, x.Agent != null ? x.Agent.Codename : null, x.Feature, x.Model, x.Provider,
                     x.PromptTokens, x.CompletionTokens, x.CachedTokens, x.QuotaTokens, x.CostUsd,
                     x.DurationMs, x.ToolRounds, x.Success, x.ErrorMessage, x.IsAnomalous, x.AnomalyKind),
-                x.Prompt,
-                x.Answer,
-                x.ContextRefsJson,
+                Open = everyText || x.AgentId == meId,
+                Prompt = everyText || x.AgentId == meId ? x.Prompt : null,
+                Answer = everyText || x.AgentId == meId ? x.Answer : null,
+                Refs = everyText || x.AgentId == meId ? x.ContextRefsJson : null,
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : new LlmRequestDetail(row.Row, row.Prompt, row.Answer, Refs(row.ContextRefsJson));
+        if (row is null)
+        {
+            return null;
+        }
+        // chat withholds too
+        if (row.Open && !everyText
+            && await RequestLogText.ClosedAsync(db, ViewerScope.From(actor), row.Row.Feature, row.Answer, row.Refs, cancellationToken))
+        {
+            return new LlmRequestDetail(row.Row, RequestLogText.OwnWords(row.Row.Feature) ? row.Prompt : null,
+                row.Answer is null ? null : NooseiChatService.WithheldAnswer, []);
+        }
+        return new LlmRequestDetail(row.Row, row.Prompt, row.Answer,
+            RequestLogText.Refs(row.Refs).Where(r => !r.Noted).ToList(), !row.Open);
     }
 
     public async Task<LlmRequestFilterOptions> GetFilterOptionsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -288,7 +313,7 @@ public sealed class LlmRequestLogService(
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var payload in payloads)
         {
-            foreach (var reference in Refs(payload))
+            foreach (var reference in RequestLogText.Refs(payload))
             {
                 // only the gateway's own tool entries; a record reference carries a name that has no place in a chart
                 if (reference.Kind == "tool" && reference.Name is { Length: > 0 } name)
@@ -327,19 +352,6 @@ public sealed class LlmRequestLogService(
         int? ModelLatencyMs, int ToolRounds, int? ToolCalls, int? ToolFailures,
         string? FinishReason, LlmToolWithdrawal? Withdrawal, LlmFailureKind? FailureKind);
 
-    private static IReadOnlyList<LlmContextRef> Refs(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-        try
-        {
-            return JsonSerializer.Deserialize<List<LlmContextRef>>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
+    /// <summary>Whether prompts, answers and touched records of others are open to this account.</summary>
+    private static bool ReadsEveryText(ClaimsPrincipal actor) => ClearanceScope.From(actor).SeesAll;
 }

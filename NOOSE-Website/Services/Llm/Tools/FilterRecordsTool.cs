@@ -78,7 +78,7 @@ public sealed class FilterRecordsTool(
             "score_max": { "type": "integer", "minimum": 0, "maximum": 100 },
             "geaendert_seit_tagen": { "type": "integer", "minimum": 1, "maximum": 3650,
                                       "description": "Nur Akten, die in diesem Zeitraum zuletzt geändert wurden." },
-            "nur_verschlusssache": { "type": "boolean", "description": "Nur als Verschlusssache geführte Akten." },
+            "nur_verschlusssache": { "type": "boolean", "description": "Nur eingestufte Akten: Freigabestufe EAP, RAP, AAP, SAP oder die eines Departments, dazu Taskforces unter Verschluss. Offene Akten und FAP zählen nicht." },
             "max": { "type": "integer", "minimum": 1, "maximum": 40, "description": "Höchstzahl gelisteter Akten." },
             "nur_anzahl": { "type": "boolean", "description": "Nur die Anzahl liefern, ohne Einzelakten." }
           }
@@ -154,9 +154,13 @@ public sealed class FilterRecordsTool(
             {
                 sb.Append(" | ").Append(extra);
             }
-            if (row.Secrecy != DocumentClassification.None)
+            if (DocumentClassificationRules.IsRestricted(row.Secrecy))
             {
-                sb.Append(" | Verschlusssache");
+                sb.Append(" | eingestufte Akte");
+            }
+            else if (row.Secrecy == DocumentClassification.Fap)
+            {
+                sb.Append(" | FAP (nur FIB-intern)");
             }
             sb.Append(" | id=").Append(row.Id).AppendLine();
         }
@@ -249,7 +253,7 @@ public sealed class FilterRecordsTool(
             .ToList(),
         nameof(Data.Entities.Common.LibraryFile) => (await library.GetListAsync(scope.AsDocumentScope(), cancellationToken))
             .Select(f => new Row(f.Id, f.Title, string.Empty, null,
-                RecordVisibility.LevelOf(f.IsClassified, f.IsTRUClassified, f.IsHRBClassified), null,
+                f.SecrecyLevel, null,
                 f.ModifiedAt, f.CreatedAt, string.IsNullOrWhiteSpace(f.Category) ? null : "Kategorie: " + f.Category))
             .ToList(),
         // the roster tier already dropped the reason before this ever sees the row
@@ -289,12 +293,12 @@ public sealed class FilterRecordsTool(
                     + (string.IsNullOrWhiteSpace(a.Kind) ? "" : " | Art: " + a.Kind)
                     + (string.IsNullOrWhiteSpace(a.OwnerName) ? "" : " | " + a.OwnerName)))
             .ToList(),
-        // visible to every internal agent (its record gate is a bare existence check), so an unscoped list is consistent
-        nameof(Data.Entities.Abductions.AgentAbduction) => (await abductions.GetListAsync(cancellationToken))
+        // no perpetrator hint
+        nameof(Data.Entities.Abductions.AgentAbduction) => (await abductions.GetListAsync(scope, cancellationToken))
             .Select(a => new Row(a.Abduction.Id, "Entführung " + a.VictimCodename, a.Abduction.CaseNumber, null,
                 DocumentClassification.None, null, a.Abduction.ModifiedAt, a.Abduction.CreatedAt,
                 $"Zeitpunkt: {a.Abduction.Timestamp:dd.MM.yyyy}"
-                    + (string.IsNullOrWhiteSpace(a.PerpetratorName) ? "" : " | Täter: " + a.PerpetratorName),
+                    + (a.PerpetratorHidden || string.IsNullOrWhiteSpace(a.PerpetratorName) ? "" : " | Täter: " + a.PerpetratorName),
                 Status: AbductionOutcomeDisplay.Name(a.Abduction.Outcome)))
             .ToList(),
         // leadership-only, exactly as the record gate is; a plain agent gets an empty list, never a refusal
@@ -415,7 +419,7 @@ public sealed class FilterRecordsTool(
                 && (ScoreMin is not { } min || row.Score >= min)
                 && (ScoreMax is not { } max || row.Score <= max)
                 && (ChangedWithinDays is not { } days || row.TouchedAt >= DateTime.UtcNow.AddDays(-days))
-                && (!ClassifiedOnly || row.Secrecy != DocumentClassification.None)
+                && (!ClassifiedOnly || DocumentClassificationRules.IsRestricted(row.Secrecy))
                 && (!WantedOnly || row.IsWanted)
                 // same rule the Fahndung page uses, via the shared helper, so the two never diverge
                 && (!OnWantedBoard || WantedBoard.IsOnBoard(row.IsWanted, row.Score, BoardThreshold))
@@ -432,7 +436,7 @@ public sealed class FilterRecordsTool(
             if (ScoreMin is { } min) { parts.Add($"Score ab {min}"); }
             if (ScoreMax is { } max) { parts.Add($"Score bis {max}"); }
             if (ChangedWithinDays is { } days) { parts.Add($"in den letzten {days} Tagen angelegt oder geändert"); }
-            if (ClassifiedOnly) { parts.Add("nur Verschlusssachen"); }
+            if (ClassifiedOnly) { parts.Add("nur eingestufte Akten"); }
             if (WantedOnly) { parts.Add("nur zur Fahndung ausgeschrieben"); }
             if (OnWantedBoard) { parts.Add("auf der Fahndungsliste"); }
             if (Status is { Length: > 0 } state) { parts.Add("Status " + state); }

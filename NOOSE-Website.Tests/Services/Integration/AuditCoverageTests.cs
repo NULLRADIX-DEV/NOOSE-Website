@@ -58,7 +58,7 @@ public sealed class AuditCoverageTests
         {
             var doc = await db.Documents.FirstAsync(d => d.Id == "doc1");
             doc.ContentHtml = "<p>neu</p>";
-            doc.IsHRBClassified = true;
+            doc.SecrecyLevel = DocumentClassification.Hrb;
             db.SaveChanges();
         }
 
@@ -72,10 +72,11 @@ public sealed class AuditCoverageTests
         // audit meta must not surface as user-facing field changes
         Assert.DoesNotContain(changes, c => c.Field is "ModifiedAt" or "ModifiedById");
 
-        var flag = Assert.Single(changes);
-        Assert.Equal("VS-Stufe Administration", flag.Field);
-        Assert.Equal("Nein", flag.Alt);
-        Assert.Equal("Ja", flag.New);
+        // no legacy flags
+        var level = Assert.Single(changes);
+        Assert.Equal("Freigabestufe", level.Field);
+        Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), level.Alt);
+        Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Hrb), level.New);
     }
 
     [Fact]
@@ -144,7 +145,7 @@ public sealed class AuditCoverageTests
             db.People.Add(Seed.Person("tgt", "Ziel"));
             db.SaveChanges();
         }
-        var svc = new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>());
+        var svc = new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory));
 
         await svc.MergeAsync("src", "tgt", Leader());
 

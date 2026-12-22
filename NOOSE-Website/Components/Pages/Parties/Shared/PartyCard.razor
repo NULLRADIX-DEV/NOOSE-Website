@@ -13,13 +13,7 @@
         }
     </Picture>
     <TitleMarkers>
-        @if (Party.IsClassified)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Party.SecrecyLevel)">
-                @DocumentClassificationDisplay.ChipLabel(Party.SecrecyLevel)
-            </MudChip>
-        }
+        <ClearanceChip Level="Party.SecrecyLevel" Class="ma-0" />
     </TitleMarkers>
     <Markers>
         <ClassificationBadge Value="Party.Classification" />

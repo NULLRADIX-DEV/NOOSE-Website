@@ -175,8 +175,7 @@ public class WatchlistService(IDbContextFactory<AppDbContext> dbFactory) : IWatc
         {
             return new();
         }
-        // only-reader supervision may view followed classified records
-        var isLeadership = actor.MayClassifiedRead();
+        var scope = ViewerScope.From(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var entries = await db.Watchlists
@@ -191,21 +190,18 @@ public class WatchlistService(IDbContextFactory<AppDbContext> dbFactory) : IWatc
 
         var refs = entries.Select(e => (e.EntityType, e.EntityId)).Distinct().ToList();
         var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken,
-            mayAllTaskforces: actor.MayAllTaskforcesSee(), meId: agentId);
+            mayAllTaskforces: scope.MayAllTaskforces, meId: agentId, viewer: scope);
 
         var result = new List<FollowedRecord>(entries.Count);
         foreach (var e in entries)
         {
-            // in-memory visibility from the already-loaded classified flag; unresolved = trashed/unknown; agent files are leadership-only
-            bool accessible;
-            if (resolved.TryGetValue((e.EntityType, e.EntityId), out var a))
-            {
-                accessible = e.EntityType == nameof(Agent) ? isLeadership : (!a.Classified || isLeadership);
-            }
-            else
-            {
-                accessible = false;
-            }
+            // unresolved: hidden
+            var accessible = resolved.TryGetValue((e.EntityType, e.EntityId), out var a)
+                && (e.EntityType == nameof(Agent)
+                    ? scope.MayClassifiedRead || scope.IsAdministrationMember
+                    : !a.IsCovert || scope.MayClassifiedRead)
+                // release may vanish
+                && (!scope.IsPartner || await Visibility.IsRecordVisibleAsync(db, e.EntityType, e.EntityId, scope, cancellationToken));
             result.Add(new FollowedRecord(
                 e.EntityType, e.EntityId,
                 accessible ? a.Display : "(nicht mehr zugänglich)",

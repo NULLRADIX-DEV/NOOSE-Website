@@ -67,7 +67,7 @@ else
     {
         var user = (await AuthStateTask).User;
         _printBy = user.GetCodename();
-        _display = await Evidence.GetEntryDisplayAsync(Id);
+        _display = await Evidence.GetEntryDisplayAsync(Id, ViewerScope.From(user));
         _load = false;
     }
 }

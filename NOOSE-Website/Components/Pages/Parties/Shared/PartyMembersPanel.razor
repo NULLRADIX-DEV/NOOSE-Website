@@ -89,13 +89,13 @@
     private async Task AddAsync()
     {
         var exclusion = _members.Select(m => m.PersonId).ToList();
-        var input = await PartyMemberDialog.ShowAsync(DialogService, User.IsLeadership(), exclusion);
+        var input = await PartyMemberDialog.ShowAsync(DialogService, ViewerScope.From(User), exclusion);
         if (input is null)
         {
             return;
         }
         // warn about same-name duplicates when creating a new person
-        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, User.IsLeadership()))
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
         {
             return;
         }

@@ -34,7 +34,7 @@ public sealed class FactionRecencyStampTests
             Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
             Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
     }
 
     private static async Task<Faction> ReloadAsync(SqliteTestContext ctx, string id = "f1")

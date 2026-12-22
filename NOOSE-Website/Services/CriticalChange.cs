@@ -25,9 +25,11 @@ public static class CriticalChange
     public static bool IsDowngrade(Classification old, Classification @new) => @new < old;
 
     /// <summary>Someone who could not read the record before may read it afterwards.</summary>
-    /// <remarks>Leadership is the narrowest audience, so only a move onto it never needs a reason.</remarks>
+    /// <remarks>Open below FAP below the rest; between two restricted levels every move counts, except onto EAP.</remarks>
     public static bool LoosensSecrecy(DocumentClassification old, DocumentClassification @new)
-        => old != DocumentClassification.None && @new != old && @new != DocumentClassification.Leadership;
+        => @new != old && @new != DocumentClassification.Leadership
+           && (DocumentClassificationRules.IsRestricted(old)
+               || (old == DocumentClassification.Fap && @new == DocumentClassification.None));
 
     /// <summary>Secrecy level of a taskforce, whose single flag means leadership only.</summary>
     public static DocumentClassification TaskforceLevel(bool isClassified)
@@ -81,7 +83,7 @@ public static class CriticalChange
         db.AuditLogs.Add(Row(entityType, entityId, DowngradeField, note, actor, nameof(Classification), old, @new));
     }
 
-    /// <summary>Stages the reason row for a loosened Verschlusssache; throws when one is due and missing.</summary>
+    /// <summary>Stages the reason row for a loosened level; throws when one is due and missing.</summary>
     public static void NoteSecrecy(AppDbContext db, string entityType, string entityId,
         DocumentClassification old, DocumentClassification @new, string? reason, ClaimsPrincipal actor)
     {
@@ -89,7 +91,7 @@ public static class CriticalChange
         {
             return;
         }
-        var note = RequireReason(reason, "Das Lockern der Verschlusssache");
+        var note = RequireReason(reason, "Das Lockern der Freigabestufe");
         db.AuditLogs.Add(Row(entityType, entityId, SecrecyField, note, actor, SecrecyLevelField, old, @new));
     }
 

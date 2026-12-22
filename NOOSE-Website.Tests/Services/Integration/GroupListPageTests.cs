@@ -22,7 +22,8 @@ public sealed class GroupListPageTests
             .Returns(new RecencySettings(30, 90, agingDisabled));
         return new PersonGroupService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), recency);
+            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(
@@ -57,9 +58,9 @@ public sealed class GroupListPageTests
     private static PersonGroup[] Mixed() =>
     [
         G("g1", "Alpha", "FIB-G-1", g => { g.Kind = GroupsKind.Grouping; g.Classification = Classification.SuspicionCase; g.CreatedAt = Now.AddDays(-100); }),
-        G("g2", "Bravo", "FIB-G-3", g => { g.Kind = GroupsKind.Personality; g.Classification = Classification.ReviewCase; g.IsClassified = true; g.CreatedAt = Now.AddDays(-40); }),
+        G("g2", "Bravo", "FIB-G-3", g => { g.Kind = GroupsKind.Personality; g.Classification = Classification.ReviewCase; g.SecrecyLevel = DocumentClassification.Leadership; g.CreatedAt = Now.AddDays(-40); }),
         G("g3", "Charlie", "FIB-G-2", g => { g.Kind = GroupsKind.Grouping; g.Classification = Classification.SecuredStateThreatening; g.CreatedAt = Now.AddDays(-200); g.ModifiedAt = Now.AddDays(-5); }),
-        G("g4", "Delta", "FIB-G-5", g => { g.Kind = GroupsKind.Personality; g.IsClassified = true; g.IsTRUClassified = true; g.ModifiedAt = Now.AddDays(-3); }),
+        G("g4", "Delta", "FIB-G-5", g => { g.Kind = GroupsKind.Personality; g.SecrecyLevel = DocumentClassification.Tru; g.ModifiedAt = Now.AddDays(-3); }),
         G("g5", "Echo", "FIB-G-4", g => { g.AgingDisabled = true; g.CreatedAt = Now.AddDays(-200); }),
     ];
 
@@ -77,7 +78,7 @@ public sealed class GroupListPageTests
         Assert.Equal(5, leader.Total);
         Assert.Equal(3, junior.Total);
         Assert.Equal(5, supervisor.Total);
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(junior.Total, junior.Items.Count);
         var firstPage = await svc.GetPageAsync(Q(0, 1), Junior());
         Assert.Single(firstPage.Items);
@@ -204,7 +205,7 @@ public sealed class GroupListPageTests
             db.People.AddRange(
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pb", "Open2"),
-                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.IsClassified = true),
+                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pd", "Gone", p => { p.IsDeleted = true; }));
             await db.SaveChangesAsync();
             db.PersonGroupMembers.AddRange(
@@ -236,7 +237,7 @@ public sealed class GroupListPageTests
         {
             db.People.AddRange(
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"),
-                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.IsClassified = true),
+                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pd", "Gone", p => p.IsDeleted = true));
             await db.SaveChangesAsync();
             db.PersonGroupMembers.AddRange(
@@ -251,7 +252,7 @@ public sealed class GroupListPageTests
         {
             var mayClassified = scope.MayClassifiedRead;
             var today = (await svc.GetListAsync(scope)).Single().Members
-                .Count(m => m.Person is not null && (mayClassified || !m.Person.IsClassified));
+                .Count(m => m.Person is not null && (mayClassified || !m.Person.IsRestricted));
             Assert.Equal(today, (await svc.GetPageAsync(Q(), scope)).Items.Single().MemberCount);
         }
     }
@@ -315,7 +316,7 @@ public sealed class GroupListPageTests
         "kategorie" => (int)r.Kind,
         "mitglieder" => r.MemberCount,
         "einstufung" => (int)r.Classification,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Level,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

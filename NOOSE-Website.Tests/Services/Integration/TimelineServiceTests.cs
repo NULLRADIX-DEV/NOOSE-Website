@@ -55,7 +55,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedAt = Utc(1) });
             db.SaveChanges();
         }
@@ -73,7 +73,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedAt = Utc(1) });
             db.SaveChanges();
         }
@@ -716,14 +716,14 @@ public sealed class TimelineServiceTests
     }
 
     [Fact]
-    public async Task GetTimelineAsync_RemovedMember_StillNamesThePerson_ClassifiedOneStaysCovert()
+    public async Task GetTimelineAsync_RemovedMember_StillNamesThePerson_RestrictedOneOnlyToWhoMayOpenIt()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction("f1"));
             db.People.Add(Seed.Person("pm", "Member"));
-            db.People.Add(Seed.Person("pv", "Covert", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("pv", "Covert", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.FactionMembers.Add(new FactionMember
             {
                 Id = "m1", FactionId = "f1", PersonId = "pm", CreatedAt = Utc(1), IsDeleted = true, DeletedAt = Utc(3),
@@ -745,9 +745,15 @@ public sealed class TimelineServiceTests
 
         var removed = Assert.Single(result, e => e.Title.StartsWith("Mitglied entfernt"));
         Assert.StartsWith("Mitglied entfernt: Member (", removed.Title);
-        var covert = Assert.Single(result, e => e.Title.StartsWith("Mitglied aufgenommen"));
-        Assert.Equal("Mitglied aufgenommen: verdeckte Person", covert.Title);
-        Assert.Null(covert.Href);
+        var named = Assert.Single(result, e => e.Title.StartsWith("Mitglied aufgenommen"));
+        Assert.StartsWith("Mitglied aufgenommen: Covert (", named.Title);
+        Assert.Equal("/personen/pv", named.Href);
+
+        var forJunior = await svc.GetTimelineAsync("Faction", "f1",
+            ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.SpecialAgent).Build());
+        var hidden = Assert.Single(forJunior, e => e.Title.StartsWith("Mitglied aufgenommen"));
+        Assert.Equal("Mitglied aufgenommen: nicht verfügbare Person", hidden.Title);
+        Assert.Null(hidden.Href);
     }
 
     [Fact]
@@ -914,7 +920,7 @@ public sealed class TimelineServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("p1", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = "geheim", CreatedById = "other", CreatedAt = Utc(5) });
             db.SaveChanges();
         }

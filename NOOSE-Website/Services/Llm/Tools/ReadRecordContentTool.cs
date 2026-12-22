@@ -296,6 +296,8 @@ public sealed class ReadRecordContentTool(
                     .OrderByDescending(d => d.Doc.Timestamp)
                     .Select(d =>
                     {
+                        // lists member entries
+                        NamedRecords.Note(nameof(Person), d.Doc.PersonId);
                         var sb = new StringBuilder(Fmt(d.Doc.Timestamp));
                         sb.Append(" | ").Append(MeasureOutcomeDisplay.Name(d.Doc.Outcome));
                         if (d.Doc.TruthSerum) { sb.Append(" | Wahrheitsserum"); }
@@ -310,11 +312,12 @@ public sealed class ReadRecordContentTool(
             {
                 var rows = type == nameof(Person)
                     ? await observations.GetForPersonAsync(id, scope, ct)
-                    : await observations.GetForOrgAsync(type, id, scope.MayClassifiedRead, ct);
+                    : await observations.GetForOrgAsync(type, id, scope, ct);
                 return ("Observationen", rows
                     .OrderByDescending(o => o.Obs.Start)
                     .Select(o =>
                     {
+                        NamedRecords.Note(nameof(Person), o.Obs.PersonId);
                         var sb = new StringBuilder(Fmt(o.Obs.Start));
                         if (o.Obs.End is { } end) { sb.Append(" – ").Append(Fmt(end)); }
                         if (Free(o.Obs.Location) is { Length: > 0 } place) { sb.Append(" | ").Append(place); }
@@ -599,7 +602,7 @@ public sealed class ReadRecordContentTool(
             return titles.GetValueOrDefault(id) ?? NooseiRecordTypes.German(type);
         }
         var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], ct,
-            mayAllTaskforces: scope.MayAllTaskforces, meId: scope.MeId);
+            mayAllTaskforces: scope.MayAllTaskforces, meId: scope.MeId, viewer: scope);
         return resolved.TryGetValue((type, id), out var row) && !string.IsNullOrWhiteSpace(row.Display)
             ? row.Display
             : NooseiRecordTypes.German(type);

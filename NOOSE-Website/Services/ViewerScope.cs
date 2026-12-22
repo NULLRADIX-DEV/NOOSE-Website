@@ -18,11 +18,12 @@ namespace NOOSE_Website.Services;
 /// cannot be expressed without it. Trailing and defaulted false, which fails closed.</param>
 /// <param name="MayAdministration">Opens the Administration workspace (division, Board, admin, supervision). Defaulted false.</param>
 /// <param name="IsAdministrationMember">Works in it: the same without the supervision. Defaulted false.</param>
+/// <param name="Clearance">Gate of every classified record. A hand-built scope keeps the default and sees only Open.</param>
 public readonly record struct ViewerScope(
     bool MayClassifiedRead, bool MayAllTaskforces, string? MeId, PartnerAgency? PartnerAgency,
     bool IsTru = false, bool IsHrb = false, bool IsLeadership = false, bool MayAgenda = false,
     bool IsAdmin = false, Rank? Rank = null, bool MayRealName = false, bool IsInternalAgent = false,
-    bool MayAdministration = false, bool IsAdministrationMember = false)
+    bool MayAdministration = false, bool IsAdministrationMember = false, ClearanceScope Clearance = default)
 {
     /// <summary>External partner viewer.</summary>
     public bool IsPartner => PartnerAgency is not null;
@@ -35,20 +36,20 @@ public readonly record struct ViewerScope(
         => new(user.MayClassifiedRead(), user.MayAllTaskforcesSee(), user.GetAgentId(), user.GetPartnerAgency(),
                user.IsTRU(), user.IsHRB(), user.IsLeadership(), user.MayMeetingRead(), user.IsAdmin(),
                user.GetRank(), user.MayRealNameSee(), user.IsInternalAgent(),
-               user.MayAdministrationRead(), user.IsAdministrationMember());
+               user.MayAdministrationRead(), user.IsAdministrationMember(), ClearanceScope.From(user));
 
-    /// <summary>The same viewer as the document library sees them. Two scopes exist because the library reads the
-    /// three secrecy flags differently; this is the bridge, not a merge.</summary>
+    /// <summary>A figure every leader reads alike: all taskforces, but no record above FAP.</summary>
+    public static ViewerScope SharedLeadership { get; } = new(MayClassifiedRead: true, MayAllTaskforces: true, MeId: null,
+        PartnerAgency: null, IsLeadership: true, IsInternalAgent: true, Clearance: ClearanceScope.Everyone);
+
+    /// <summary>Everything that decides which of the nine record types are readable, for cache keys.</summary>
+    public string RecordKey => Clearance.SeesAll ? Clearance.CacheKey
+        : $"{Clearance.CacheKey}|{(IsLeadership ? "l" : "-")}{(IsAdmin ? "a" : "-")}{(MayAllTaskforces ? "t" : "-")}|{MeId}";
+
+    /// <summary>The same viewer as the document library sees them, with the taskforce and exclusion layers.</summary>
     public DocumentViewerScope AsDocumentScope()
-        => new(MayClassifiedRead, IsTru, IsHrb, IsLeadership, IsAdmin, MeId);
+        => new(Clearance, IsLeadership, IsAdmin, MeId);
 
-    /// <summary>True if this viewer may see a record at the given secrecy level.</summary>
-    public bool CanSee(DocumentClassification level) => level switch
-    {
-        DocumentClassification.None => true,
-        DocumentClassification.Leadership => MayClassifiedRead,
-        DocumentClassification.Tru => MayClassifiedRead || IsTru,
-        DocumentClassification.Hrb => MayClassifiedRead || IsHrb,
-        _ => false,
-    };
+    /// <summary>True if this viewer may see a record at the given level; SAP also needs the viewer on the list.</summary>
+    public bool CanSee(DocumentClassification level, bool onSapList = false) => Clearance.CanSee(level, onSapList);
 }

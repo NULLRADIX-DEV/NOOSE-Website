@@ -31,7 +31,7 @@ public sealed class DashboardServiceTests
         DashboardCache? cache = null)
     {
         var requests = Substitute.For<IRequestService>();
-        requests.GetOpenCountAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(openRequestCount);
+        requests.GetOpenCountAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(openRequestCount);
 
         var recency = Substitute.For<IRecencyService>();
         recency.GetAllSettingsAsync(Arg.Any<CancellationToken>())
@@ -112,7 +112,7 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Per("p1", "Plain"));
-            db.People.Add(Per("p2", "Secret", p => p.IsClassified = true));
+            db.People.Add(Per("p2", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Factions.Add(Fac("f1"));
             db.PersonGroups.Add(Grp("g1"));
             db.Parties.Add(Pty("pt1"));
@@ -128,7 +128,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var m = await svc.GetMetricsAsync(isLeadership: true, meId: "lead");
+        var m = await svc.GetMetricsAsync(TestScopes.Board("lead"));
 
         Assert.Equal(2, m.People);                    // both, incl. classified
         Assert.Equal(3, m.FactionsAndGroups);         // faction + group + party
@@ -169,8 +169,8 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var metrics = await svc.GetMetricsAsync(isLeadership: true, meId: viewer);
-        var distributions = await svc.GetDistributionsAsync(isLeadership: true, meId: viewer);
+        var metrics = await svc.GetMetricsAsync(TestScopes.Board(viewer));
+        var distributions = await svc.GetDistributionsAsync(TestScopes.Board(viewer));
 
         Assert.Equal(expected, metrics.OpenRequests);
         Assert.Equal(expected, distributions.OpenRequestsByKind.Single(s => s.Designation == "Beförderung").Count);
@@ -184,20 +184,20 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Per("p1", "Plain"));
-            db.People.Add(Per("p2", "Secret", p => p.IsClassified = true));
+            db.People.Add(Per("p2", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Factions.Add(Fac("f1"));
-            db.Factions.Add(Fac("f2", "SecretFaction", f => f.IsClassified = true));
+            db.Factions.Add(Fac("f2", "SecretFaction", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonGroups.Add(Grp("g1"));
             db.Operations.Add(Op("o1"));
-            db.Operations.Add(Op("o2", "SecretOp", o => o.IsClassified = true));
+            db.Operations.Add(Op("o2", "SecretOp", o => o.SecrecyLevel = DocumentClassification.Leadership));
             db.Cases.Add(Cas("c1", "Open", c => c.Status = CaseStatus.Open));
-            db.Cases.Add(Cas("c2", "OpenSecret", c => { c.Status = CaseStatus.Open; c.IsClassified = true; }));
+            db.Cases.Add(Cas("c2", "OpenSecret", c => { c.Status = CaseStatus.Open; c.SecrecyLevel = DocumentClassification.Leadership; }));
             // requested taskforce is invisible to a non-member non-leadership caller.
             db.Taskforces.Add(Tf("tf1", status: TaskforceStatus.Requested));
             db.SaveChanges();
         }
 
-        var m = await svc.GetMetricsAsync(isLeadership: false, meId: "me");
+        var m = await svc.GetMetricsAsync(TestScopes.Field("me"));
 
         Assert.Equal(1, m.People);                 // classified hidden
         Assert.Equal(2, m.FactionsAndGroups);      // 1 faction (f2 hidden) + 1 group
@@ -224,7 +224,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var m = await svc.GetMetricsAsync(isLeadership: true, meId: "lead");
+        var m = await svc.GetMetricsAsync(TestScopes.Board("lead"));
 
         // 1 stale person + 1 stale faction; fresh, per-record exempt, and state faction all drop out.
         Assert.Equal(2, m.StaleRecords);
@@ -245,7 +245,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var list = await svc.GetUpdateNeedAsync(isLeadership: false, meId: null);
+        var list = await svc.GetUpdateNeedAsync(TestScopes.Junior);
 
         Assert.Equal(2, list.Count);                                   // recent one is still fresh
         Assert.Equal("Oldest", list[0].Name);                          // oldest first
@@ -265,12 +265,12 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Per("plain", "Plain", p => p.CreatedAt = old));
-            db.People.Add(Per("secret", "Secret", p => { p.CreatedAt = old; p.IsClassified = true; }));
+            db.People.Add(Per("secret", "Secret", p => { p.CreatedAt = old; p.SecrecyLevel = DocumentClassification.Leadership; }));
             db.People.Add(Per("exempt", "Exempt", p => { p.CreatedAt = old; p.AgingDisabled = true; }));
             db.SaveChanges();
         }
 
-        var list = await svc.GetUpdateNeedAsync(isLeadership: false, meId: "me");
+        var list = await svc.GetUpdateNeedAsync(TestScopes.Field("me"));
 
         // only the plain, non-exempt record survives for a non-leadership caller.
         Assert.Single(list);
@@ -288,7 +288,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        Assert.Empty(await svc.GetUpdateNeedAsync(isLeadership: true, meId: "lead"));
+        Assert.Empty(await svc.GetUpdateNeedAsync(TestScopes.Board("lead")));
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var list = await svc.GetUpdateNeedAsync(isLeadership: true, meId: "lead", max: 1);
+        var list = await svc.GetUpdateNeedAsync(TestScopes.Board("lead"), max: 1);
 
         Assert.Single(list);
         Assert.Equal("PersonOlder", list[0].Name);   // globally oldest wins the single slot
@@ -324,7 +324,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var list = await svc.GetFactionsByHazardAsync(isLeadership: false);
+        var list = await svc.GetFactionsByHazardAsync(TestScopes.Junior);
 
         Assert.Equal(new[] { "Critical", "Medium", "None" }, list.Select(f => f.Name).ToArray());
         Assert.Equal(HazardLevel.Critical, list[0].Level);
@@ -341,11 +341,11 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Fac("a", "Public", f => f.ThreatScore = 50));
-            db.Factions.Add(Fac("b", "Secret", f => { f.ThreatScore = 99; f.IsClassified = true; }));
+            db.Factions.Add(Fac("b", "Secret", f => { f.ThreatScore = 99; f.SecrecyLevel = DocumentClassification.Leadership; }));
             db.SaveChanges();
         }
 
-        var list = await svc.GetFactionsByHazardAsync(isLeadership: false);
+        var list = await svc.GetFactionsByHazardAsync(TestScopes.Junior);
 
         Assert.Single(list);
         Assert.Equal("Public", list[0].Name);
@@ -367,7 +367,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var list = await svc.GetPeopleByHazardAsync(isLeadership: true);
+        var list = await svc.GetPeopleByHazardAsync(TestScopes.Leader);
 
         Assert.Equal(new[] { "High", "Low" }, list.Select(p => p.Name).ToArray());
         Assert.Equal(HazardLevel.Critical, list[0].Level);
@@ -383,11 +383,11 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Per("pub", "Public", p => p.ThreatScore = 60));
-            db.People.Add(Per("sec", "Secret", p => { p.ThreatScore = 90; p.IsClassified = true; }));
+            db.People.Add(Per("sec", "Secret", p => { p.ThreatScore = 90; p.SecrecyLevel = DocumentClassification.Leadership; }));
             db.SaveChanges();
         }
 
-        var list = await svc.GetPeopleByHazardAsync(isLeadership: false);
+        var list = await svc.GetPeopleByHazardAsync(TestScopes.Junior);
 
         Assert.Single(list);
         Assert.Equal("Public", list[0].Name);
@@ -422,7 +422,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var d = await svc.GetDistributionsAsync(isLeadership: true, meId: "lead");
+        var d = await svc.GetDistributionsAsync(TestScopes.Board("lead"));
 
         // Cases by classification: All = [Unknown, ReviewCase, SuspicionCase, SecuredStateThreatening]
         Assert.Equal(4, d.CasesByClassification.Count);
@@ -457,19 +457,19 @@ public sealed class DashboardServiceTests
         using (var db = ctx.NewContext())
         {
             db.Cases.Add(Cas("c1", "Pub", c => c.Classification = Classification.ReviewCase));
-            db.Cases.Add(Cas("c2", "Sec", c => { c.Classification = Classification.ReviewCase; c.IsClassified = true; }));
+            db.Cases.Add(Cas("c2", "Sec", c => { c.Classification = Classification.ReviewCase; c.SecrecyLevel = DocumentClassification.Leadership; }));
 
             db.People.Add(Per("p1", "Pub"));
-            db.People.Add(Per("p2", "Sec", p => p.IsClassified = true));
+            db.People.Add(Per("p2", "Sec", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonDocs.Add(new PersonDoc { PersonId = "p1", Outcome = MeasureOutcome.Shot, Timestamp = DateTime.UtcNow });
             db.PersonDocs.Add(new PersonDoc { PersonId = "p2", Outcome = MeasureOutcome.Shot, Timestamp = DateTime.UtcNow });
 
             db.Factions.Add(Fac("f1", "Pub", f => f.ThreatScore = 80));
-            db.Factions.Add(Fac("f2", "Sec", f => { f.ThreatScore = 80; f.IsClassified = true; }));
+            db.Factions.Add(Fac("f2", "Sec", f => { f.ThreatScore = 80; f.SecrecyLevel = DocumentClassification.Leadership; }));
             db.SaveChanges();
         }
 
-        var d = await svc.GetDistributionsAsync(isLeadership: false, meId: "me");
+        var d = await svc.GetDistributionsAsync(TestScopes.Field("me"));
 
         Assert.Equal(1, d.CasesByClassification[1].Count);   // only the unclassified ReviewCase
         Assert.Equal(1, d.MeasureOutcomes[3].Count);         // only the doc under the unclassified person
@@ -495,7 +495,7 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var rows = await svc.GetUpdateNeedAsync(isLeadership: false, meId: "me", max: 5);
+        var rows = await svc.GetUpdateNeedAsync(TestScopes.Field("me"), max: 5);
 
         // frozen pre-cache order
         Assert.Equal(
@@ -507,19 +507,19 @@ public sealed class DashboardServiceTests
     {
         using var db = ctx.NewContext();
         db.People.Add(Per("p1", "Plain", p => p.ThreatScore = 40));
-        db.People.Add(Per("p2", "Secret", p => { p.IsClassified = true; p.ThreatScore = 90; }));
+        db.People.Add(Per("p2", "Secret", p => { p.SecrecyLevel = DocumentClassification.Leadership; p.ThreatScore = 90; }));
         db.Factions.Add(Fac("f1", "Plain", f => f.ThreatScore = 50));
-        db.Factions.Add(Fac("f2", "Secret", f => { f.IsClassified = true; f.ThreatScore = 90; }));
+        db.Factions.Add(Fac("f2", "Secret", f => { f.SecrecyLevel = DocumentClassification.Leadership; f.ThreatScore = 90; }));
         db.Cases.Add(Cas("c1", "Open", c => c.Status = CaseStatus.Open));
-        db.Cases.Add(Cas("c2", "Secret", c => { c.Status = CaseStatus.Open; c.IsClassified = true; }));
+        db.Cases.Add(Cas("c2", "Secret", c => { c.Status = CaseStatus.Open; c.SecrecyLevel = DocumentClassification.Leadership; }));
         db.SaveChanges();
     }
 
     private static async Task<(DashboardMetrics M, DashboardDistributions D, List<DashboardFactionHazard> F,
-        List<DashboardFactionHazard> P, List<DashboardStaleRecord> U)> AllAsync(DashboardService svc, bool lead, string me)
-        => (await svc.GetMetricsAsync(lead, me), await svc.GetDistributionsAsync(lead, me),
-            await svc.GetFactionsByHazardAsync(lead), await svc.GetPeopleByHazardAsync(lead),
-            await svc.GetUpdateNeedAsync(lead, me));
+        List<DashboardFactionHazard> P, List<DashboardStaleRecord> U)> AllAsync(DashboardService svc, ViewerScope viewer)
+        => (await svc.GetMetricsAsync(viewer), await svc.GetDistributionsAsync(viewer),
+            await svc.GetFactionsByHazardAsync(viewer), await svc.GetPeopleByHazardAsync(viewer),
+            await svc.GetUpdateNeedAsync(viewer));
 
     [Fact]
     public void QueryCounter_counts_commands()
@@ -574,14 +574,14 @@ public sealed class DashboardServiceTests
         var (svc, _, _) = Build(ctx, SettingsFor(), cache: shared);
 
         var firstLead = leadershipFirst;
-        var first = await AllAsync(svc, firstLead, "x");
-        var second = await AllAsync(svc, !firstLead, "x");
+        var first = await AllAsync(svc, firstLead ? TestScopes.Board("x") : TestScopes.Field("x"));
+        var second = await AllAsync(svc, !firstLead ? TestScopes.Board("x") : TestScopes.Field("x"));
         var lead = leadershipFirst ? first : second;
         var other = leadershipFirst ? second : first;
 
         var (freshSvc, _, _) = Build(ctx, SettingsFor(), cache: NewCache());
-        var freshOther = await AllAsync(freshSvc, false, "x");
-        var freshLead = await AllAsync(freshSvc, true, "x");
+        var freshOther = await AllAsync(freshSvc, TestScopes.Field("x"));
+        var freshLead = await AllAsync(freshSvc, TestScopes.Board("x"));
 
         Assert.Equivalent(freshOther, other, strict: true);
         Assert.Equivalent(freshLead, lead, strict: true);
@@ -608,8 +608,8 @@ public sealed class DashboardServiceTests
         }
         var (svc, _, _) = Build(ctx, SettingsFor(agingDisabled: true), cache: NewCache());
 
-        var a1 = await svc.GetMetricsAsync(false, "a");
-        var b1 = await svc.GetMetricsAsync(false, "b");
+        var a1 = await svc.GetMetricsAsync(TestScopes.Field("a"));
+        var b1 = await svc.GetMetricsAsync(TestScopes.Field("b"));
         Assert.Equal(1, a1.OpenRequests);
         Assert.Equal(0, b1.OpenRequests);
 
@@ -621,23 +621,23 @@ public sealed class DashboardServiceTests
             db.SaveChanges();
         }
 
-        var a2 = await svc.GetMetricsAsync(false, "a");
-        var d2 = await svc.GetDistributionsAsync(false, "a");
+        var a2 = await svc.GetMetricsAsync(TestScopes.Field("a"));
+        var d2 = await svc.GetDistributionsAsync(TestScopes.Field("a"));
         Assert.Equal(2, a2.OpenRequests);
         Assert.Equal(2, d2.OpenRequestsByKind.Single(s => s.Designation == "Taskforce").Count);
         Assert.Equal(1, a2.People);
 
         var cache = NewCache();
         var (svc2, _, _) = Build(ctx, SettingsFor(agingDisabled: true), cache: cache);
-        _ = await svc2.GetMetricsAsync(false, "a");
+        _ = await svc2.GetMetricsAsync(TestScopes.Field("a"));
         using (var db = ctx.NewContext())
         {
             db.People.Add(Per("p3"));
             db.SaveChanges();
         }
-        Assert.Equal(2, (await svc2.GetMetricsAsync(false, "a")).People);
+        Assert.Equal(2, (await svc2.GetMetricsAsync(TestScopes.Field("a"))).People);
         cache.Clear();
-        Assert.Equal(3, (await svc2.GetMetricsAsync(false, "a")).People);
+        Assert.Equal(3, (await svc2.GetMetricsAsync(TestScopes.Field("a"))).People);
     }
 
     [Fact]
@@ -654,10 +654,10 @@ public sealed class DashboardServiceTests
         var (svc, _, _) = Build(ctx, SettingsFor(), cache: NewCache());
 
         counter.Reset();
-        await svc.GetMetricsAsync(false, "a");
+        await svc.GetMetricsAsync(TestScopes.Field("a"));
         var cold = counter.Commands;
         counter.Reset();
-        await svc.GetMetricsAsync(false, "a");
+        await svc.GetMetricsAsync(TestScopes.Field("a"));
         var warm = counter.Commands;
 
         Assert.True(cold > warm);
@@ -665,10 +665,10 @@ public sealed class DashboardServiceTests
         Assert.Equal(3, warm);
 
         counter.Reset();
-        await svc.GetDistributionsAsync(false, "a");
+        await svc.GetDistributionsAsync(TestScopes.Field("a"));
         var coldDistributions = counter.Commands;
         counter.Reset();
-        await svc.GetDistributionsAsync(false, "a");
+        await svc.GetDistributionsAsync(TestScopes.Field("a"));
         Assert.True(coldDistributions > counter.Commands);
         // requested, viewer
         Assert.Equal(2, counter.Commands);

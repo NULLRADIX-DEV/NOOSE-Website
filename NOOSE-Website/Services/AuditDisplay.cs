@@ -82,8 +82,7 @@ public static class AuditDisplay
         ["LifeStatus"] = "Lebensstatus", ["DeadUntil"] = "Tot-Fenster",
         ["Classification"] = "Einstufung", ["IsClassified"] = "Verschlusssache",
         ["IsTRUClassified"] = "VS-Stufe HRT", ["IsHRBClassified"] = "VS-Stufe Administration",
-        // written by hand next to a loosened Verschlusssache, see CriticalChange
-        ["SecrecyLevel"] = "VS-Stufe", ["RetractedReason"] = "Rückzugsgrund",
+        ["SecrecyLevel"] = "Freigabestufe", ["RetractedReason"] = "Rückzugsgrund",
         ["IsWanted"] = "Zur Fahndung", ["WantedReason"] = "Fahndungsgrund",
         ["AgingDisabled"] = "Aktualitäts-Ausnahme",
         ["ThreatScore"] = "Bedrohungs-Score", ["ThreatConfidence"] = "Score-Konfidenz",
@@ -212,10 +211,17 @@ public static class AuditDisplay
            // a link's label describes the linked record, which a history reader may not be allowed to see
            || (entityType == nameof(Data.Entities.Investigations.InvestigationLink) && field == "Label");
 
+    /// <summary>Fields that tell which clearance level a record is or was on; no partner reads them.</summary>
+    private static readonly HashSet<string> LevelFields = new(StringComparer.Ordinal)
+    {
+        "SecrecyLevel", "IsClassified", "IsTRUClassified", "IsHRBClassified",
+    };
+
     /// <summary>Parses JSON into field changes; empty on null/invalid.
     /// <paramref name="maxValueLength"/> above zero clips long values — for feeds, not for the audit log itself.
     /// <paramref name="entityType"/> disambiguates property names that several entities share.</summary>
-    public static IReadOnlyList<FieldChange> Parse(string? json, int maxValueLength = 0, string? entityType = null)
+    public static IReadOnlyList<FieldChange> Parse(string? json, int maxValueLength = 0, string? entityType = null,
+        bool withoutLevel = false)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -239,7 +245,7 @@ public static class AuditDisplay
         var list = new List<FieldChange>();
         foreach (var (field, values) in raw)
         {
-            if (Hidden.Contains(field) || IsPayload(field, entityType) || IsHiddenFor(field, entityType))
+            if ((withoutLevel && LevelFields.Contains(field)) || Hidden.Contains(field) || IsPayload(field, entityType) || IsHiddenFor(field, entityType))
             {
                 continue;
             }
@@ -302,6 +308,8 @@ public static class AuditDisplay
         // before the generic arm: else a person's level
         "Audience" when IsRegulationType(entityType) => RegulationAudienceDisplay.Label((RegulationAudience)n),
         "Einstufung" or "Classification" => ClassificationDisplay.Name((Classification)n),
+        // no levels
+        "SecrecyLevel" when entityType == "Taskforce" => n == 0 ? "keine Verschlusssache" : "Verschlusssache (Führung)",
         "SecrecyLevel" => DocumentClassificationDisplay.Label((DocumentClassification)n),
         "Lebensstatus" or "LifeStatus" => LifeStatusDisplay.Name((LifeStatus)n),
         "Ausgang" or "Outcome" => MeasureOutcomeDisplay.Name((MeasureOutcome)n),

@@ -27,7 +27,7 @@ public sealed class InventoryStatisticsServiceTests
     }
 
     private static StatisticsScope Scope(bool includeClassified = true,
-        StatisticsRange range = StatisticsRange.Months12) => new(includeClassified, range);
+        StatisticsRange range = StatisticsRange.Months12) => new(includeClassified ? TestScopes.Leader : TestScopes.Junior, range);
 
     /// <summary>Sum across every bucket of a series.</summary>
     private static double Total(ChartGrid grid, string series)
@@ -72,7 +72,7 @@ public sealed class InventoryStatisticsServiceTests
             db.People.Add(Seed.Person(name: "geheim", configure: p =>
             {
                 p.Classification = Classification.ReviewCase;
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.SaveChanges();
         }
@@ -264,7 +264,7 @@ public sealed class InventoryStatisticsServiceTests
         using (var db = ctx.NewContext())
         {
             var visible = Seed.Person(name: "offen");
-            var secret = Seed.Person(name: "geheim", configure: p => p.IsClassified = true);
+            var secret = Seed.Person(name: "geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
             db.People.AddRange(visible, secret);
             db.PersonDocs.Add(new NOOSE_Website.Data.Entities.People.PersonDoc
             {

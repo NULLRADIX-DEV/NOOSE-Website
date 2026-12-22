@@ -38,41 +38,44 @@ public class ObservationService(
         {
             entries = await PartnerVisibility.FilterChildrenAsync(db, nameof(Person), personId, nameof(Observation), entries, o => o.Id, agency, scope.MeId, cancellationToken);
         }
-        return await ToDisplayAsync(db, entries, scope.MayClassifiedRead, cancellationToken);
+        return await ToDisplayAsync(db, entries, scope, cancellationToken);
     }
 
-    public async Task<List<ObservationDisplay>> GetAllAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<ObservationDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // shared gate
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var entries = await db.Observations
             .Include(o => o.Person)
             // soft-deleted parent surfaces as null → hide those
-            .Where(o => o.Person != null && (isLeadership || !o.Person.IsClassified))
+            .Where(o => o.Person != null && visiblePeople.Contains(o.PersonId))
             .OrderByDescending(o => o.Start)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, entries, isLeadership, cancellationToken);
+        return await ToDisplayAsync(db, entries, scope, cancellationToken);
     }
 
-    public async Task<List<ObservationDisplay>> GetForOrgAsync(string orgType, string orgId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<ObservationDisplay>> GetForOrgAsync(string orgType, string orgId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // check the org record's own visibility
-        if (!await Visibility.IsRecordVisibleAsync(db, orgType, orgId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, orgType, orgId, scope, cancellationToken))
         {
             return new();
         }
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var entries = await db.Observations
             .Include(o => o.Person)
-            // null person = trashed; classified persons leadership-only
+            // trashed person dropped
             .Where(o => o.OrgType == orgType && o.OrgId == orgId
-                && o.Person != null && (isLeadership || !o.Person.IsClassified))
+                && o.Person != null && visiblePeople.Contains(o.PersonId))
             .OrderByDescending(o => o.Start)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, entries, isLeadership, cancellationToken);
+        return await ToDisplayAsync(db, entries, scope, cancellationToken);
     }
 
     /// <summary>Enrich observations with observer codename and linked org name/case number/route (classification-filtered).</summary>
-    private static async Task<List<ObservationDisplay>> ToDisplayAsync(AppDbContext db, List<Observation> entries, bool isLeadership, CancellationToken cancellationToken)
+    private static async Task<List<ObservationDisplay>> ToDisplayAsync(AppDbContext db, List<Observation> entries, ViewerScope scope, CancellationToken cancellationToken)
     {
         var agentIds = entries.Where(o => o.ObservingAgentId is not null).Select(o => o.ObservingAgentId!).Distinct().ToList();
         var agents = new Dictionary<string, string>();
@@ -90,8 +93,8 @@ public class ObservationService(
         var factions = new Dictionary<string, (string Name, string CaseNumber)>();
         if (factionIds.Count > 0)
         {
-            factions = await db.Factions
-                .Where(f => factionIds.Contains(f.Id) && (isLeadership || !f.IsClassified))
+            factions = await db.Factions.OnlyVisible(db, scope)
+                .Where(f => factionIds.Contains(f.Id))
                 .Select(f => new { f.Id, f.Name, f.CaseNumber })
                 .ToDictionaryAsync(f => f.Id, f => (f.Name, f.CaseNumber), cancellationToken);
         }
@@ -99,8 +102,8 @@ public class ObservationService(
         var groups = new Dictionary<string, (string Name, string CaseNumber)>();
         if (groupsIds.Count > 0)
         {
-            groups = await db.PersonGroups
-                .Where(g => groupsIds.Contains(g.Id) && (isLeadership || !g.IsClassified))
+            groups = await db.PersonGroups.OnlyVisible(db, scope)
+                .Where(g => groupsIds.Contains(g.Id))
                 .Select(g => new { g.Id, g.Name, g.CaseNumber })
                 .ToDictionaryAsync(g => g.Id, g => (g.Name, g.CaseNumber), cancellationToken);
         }
@@ -127,10 +130,9 @@ public class ObservationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
-        var orgId = input.OrgId.TrimToNull();
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, default, actor, cancellationToken);
         var obs = new Observation
         {
             PersonId = personId,
@@ -140,9 +142,8 @@ public class ObservationService(
             Sighting = input.Sighting.TrimToNull(),
             Result = input.Result.TrimToNull(),
             ObservingAgentId = input.ObservingAgentId.TrimToNull(),
-            OrgId = orgId,
-            // no orphan type without id
-            OrgType = orgId is null ? null : input.OrgType.TrimToNull(),
+            OrgId = org.Id,
+            OrgType = org.Type,
         };
 
         db.Observations.Add(obs);
@@ -163,10 +164,11 @@ public class ObservationService(
 
         if (obs.Person is { } obsPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, obsPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), obsPerson.Id, obsPerson.SecrecyLevel, cancellationToken);
         }
 
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, (obs.OrgType, obs.OrgId), actor,
+            cancellationToken);
         var oldText = MentionNotify.Scope(obs.Sighting, obs.Result);
         obs.Start = input.Start;
         obs.End = input.End;
@@ -174,9 +176,7 @@ public class ObservationService(
         obs.Sighting = input.Sighting.TrimToNull();
         obs.Result = input.Result.TrimToNull();
         obs.ObservingAgentId = input.ObservingAgentId.TrimToNull();
-        var orgId = input.OrgId.TrimToNull();
-        obs.OrgId = orgId;
-        obs.OrgType = orgId is null ? null : input.OrgType.TrimToNull();
+        (obs.OrgType, obs.OrgId) = org;
 
         await db.SaveChangesAsync(cancellationToken);
         await threat.NewCalculatePersonScoreAsync(obs.PersonId, cancellationToken);
@@ -194,8 +194,7 @@ public class ObservationService(
         }
         if (obs.Person is { } obsPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, obsPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), obsPerson.Id, obsPerson.SecrecyLevel, cancellationToken);
         }
 
         var personId = obs.PersonId;

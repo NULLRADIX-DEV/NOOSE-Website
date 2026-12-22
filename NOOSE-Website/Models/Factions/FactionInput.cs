@@ -22,6 +22,9 @@ public class FactionInput
     /// <summary>Why the secrecy level is loosened; required by the service when the audience widens.</summary>
     public string? SecrecyReason { get; set; }
 
+    /// <summary>SAP list of the record; null leaves a stored list unchanged, an empty one is refused.</summary>
+    public IReadOnlyList<string>? SapAgentIds { get; set; }
+
     /// <summary>State faction; never goes stale (recency stays "current").</summary>
     public bool IsStateFaction { get; set; }
 

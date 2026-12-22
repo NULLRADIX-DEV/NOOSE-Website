@@ -17,6 +17,7 @@ public interface IFollowupService
     Task RefreshAsync(string id, FollowupInput input, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Marks it done; the responsible agent may even when the record is hidden from them.</summary>
     Task CompleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task ReopenAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -35,7 +36,7 @@ public interface IFollowupService
     /// <summary>Moves the due date by a day or a week, counted from today when already overdue.</summary>
     Task PostponeAsync(string id, int days, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Every open follow-up of the agency for leadership and supervision; unseen records stay unnamed.</summary>
+    /// <summary>Open follow-ups on records the leader may see, plus their own unnamed ones on the rest.</summary>
     Task<FollowupBacklog> GetBacklogAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Hands an open follow-up to another selectable agent who may see its record; leadership only.</summary>

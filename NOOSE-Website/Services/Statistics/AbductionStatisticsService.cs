@@ -15,7 +15,7 @@ public class AbductionStatisticsService(
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
     private const int TopN = 8;
 
-    // abductions carry no VS axis (internal, visible to all), so only the window matters — not IncludeClassified
+    // names follow viewer
     public async Task<AbductionStatistics> GetAsync(StatisticsScope scope, CancellationToken cancellationToken = default)
         => await cache.GetOrCreateAsync($"stats:abductions:v1:{scope.CacheToken}", async entry =>
         {
@@ -53,16 +53,25 @@ public class AbductionStatisticsService(
                 .Select(s => new DistributionSegment(LeakSeverityDisplay.Name(s), severityCounts.GetValueOrDefault(s)))
                 .ToList();
 
+            var hidden = await RecordVisibility.HiddenRefsAsync(db,
+                rows.Select(r => (r.PerpetratorType, r.PerpetratorId)).ToList(), scope.Viewer, cancellationToken);
             var top = rows
-                .GroupBy(r => (r.PerpetratorType, r.PerpetratorId))
+                // one hidden bar
+                .GroupBy(r => hidden.Contains((r.PerpetratorType, r.PerpetratorId))
+                    ? (PerpetratorType: string.Empty, PerpetratorId: string.Empty)
+                    : (r.PerpetratorType, r.PerpetratorId))
                 .Select(g => new { g.Key.PerpetratorType, g.Key.PerpetratorId, Count = g.Count() })
                 .OrderByDescending(x => x.Count)
                 .Take(TopN)
                 .ToList();
             var refs = top.Select(t => (t.PerpetratorType, t.PerpetratorId)).ToList();
-            var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken);
+            var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken, viewer: scope.Viewer);
             var perpLabels = top.Select(t =>
             {
+                if (t.PerpetratorId.Length == 0)
+                {
+                    return SourceVisibility.HiddenTarget;
+                }
                 resolved.TryGetValue((t.PerpetratorType, t.PerpetratorId), out var r);
                 return string.IsNullOrWhiteSpace(r.Display) ? "(gelöschte Akte)" : r.Display;
             }).ToList();

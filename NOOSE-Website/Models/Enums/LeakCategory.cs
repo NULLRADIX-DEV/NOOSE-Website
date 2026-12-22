@@ -23,7 +23,7 @@ public static class LeakCategoryDisplay
         LeakCategory.Operations => "Laufende Operationen",
         LeakCategory.Informants => "Informanten",
         LeakCategory.Safehouses => "Safehouses / Standorte",
-        LeakCategory.ClassifiedDocuments => "VS-Dokumente",
+        LeakCategory.ClassifiedDocuments => "Eingestufte Dokumente",
         LeakCategory.OrgStructure => "Organisationsstruktur",
         LeakCategory.Other => "Sonstiges",
         _ => "—",

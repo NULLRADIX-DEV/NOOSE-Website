@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services.Discord.Bot;
@@ -18,6 +19,7 @@ public sealed class BotCall
 
     public CancellationToken Ct { get; init; }
 
+    /// <summary>The caller as this place allows; on a server every service reads Open and FAP only.</summary>
     public ClaimsPrincipal User => Actor.Principal;
     public string AgentId => Actor.Agent.Id;
     public ViewerScope Scope => ViewerScope.From(Actor.Principal);
@@ -43,6 +45,32 @@ public sealed class BotRecords(ISearchService search, IDiscordWebhookService web
             .Where(u => u.Id != Infrastructure.DemoIdentity.AgentId)
             .Select(u => (u.Id, u.Codename))
             .ToList();
+    }
+
+    /// <summary>All a channel learns of a record above FAP.</summary>
+    public const string Restricted = "Eingestufte Akte";
+
+    /// <summary>The one answer for a missing and for a closed record; on a server it always names the way out.</summary>
+    public static string NotShown(BotCall call)
+        => "Diese Akte gibt es nicht oder du darfst sie nicht sehen."
+            + (call.Context.IsDm ? string.Empty : " " + OnlyInDm);
+
+    private const string OnlyInDm = "Eingestufte Akten zeigt der Bot nur in der Direktnachricht.";
+
+    /// <summary>True if this record may be shown where the call came from.</summary>
+    public async Task<bool> MayShowAsync(string type, string id, BotCall call)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(call.Ct);
+        return await Visibility.IsRecordVisibleAsync(db, type, id, call.Scope, call.Ct);
+    }
+
+    /// <summary>True for a record above FAP the caller could open on the site; false for a missing or closed one.</summary>
+    public async Task<bool> IsRestrictedForCallerAsync(string type, string id, BotCall call)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(call.Ct);
+        return await RecordVisibility.StoredLevelAsync(db, type, id, call.Ct) is { } level
+            && !DocumentClassificationRules.IsChannelSafe(level)
+            && await Visibility.IsRecordVisibleAsync(db, type, id, call.Actor.Own, call.Ct);
     }
 
     /// <summary>Quick-search hits for a typed record name, filtered to the given types.</summary>
@@ -115,7 +143,8 @@ public sealed class BotRecords(ISearchService search, IDiscordWebhookService web
         }
         if (hits.Count == 0)
         {
-            return (null, $"Keine Akte zu „{DiscordCards.Inline(text, 60)}“ gefunden.");
+            return (null, $"Keine Akte zu „{DiscordCards.Inline(text, 60)}“ gefunden."
+                + (call.Context.IsDm ? string.Empty : " " + OnlyInDm));
         }
         var options = string.Join("\n", hits.Take(6).Select(h => $"• {DiscordCards.Inline(h.Name, 60)} `{h.CaseNumber}`"));
         return (null, $"Mehrere Treffer, bitte aus der Vorschlagsliste wählen oder genauer suchen:\n{options}");

@@ -10,12 +10,14 @@ using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.CounterIntel;
 using NOOSE_Website.Data.Entities.Evidence;
+using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Financing;
 using NOOSE_Website.Data.Entities.Food;
 using NOOSE_Website.Data.Entities.Informants;
 using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.Kasse;
 using NOOSE_Website.Data.Entities.Meetings;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Public;
@@ -29,7 +31,7 @@ namespace NOOSE_Website.Services;
 
 /// <summary>Dossiers for what the agency runs on: duty, personnel, ledger and recruiting records.</summary>
 /// <remarks>Same contract as the record kinds in the main file — German plain text, every free text through
-/// <c>Free</c>, every linked record masked at its own secrecy level. What is NOT here is the visibility decision:
+/// <c>Free</c>, no linked record the viewer may not open. What is NOT here is the visibility decision:
 /// <see cref="Visibility.IsRecordVisibleAsync" /> has already said yes before a builder runs, and a builder that
 /// re-decides it would be a second copy of a rule that lives elsewhere.</remarks>
 public static partial class DossierContextBuilder
@@ -203,6 +205,8 @@ public static partial class DossierContextBuilder
                 HasAttachment = x.AttachmentFileName != null,
                 HandlerCodename = x.Handler!.Codename,
                 WantedCaseNumber = x.Wanted!.CaseNumber,
+                WantedPersonId = x.Wanted!.PersonId,
+                WantedFactionId = x.Wanted!.FactionId,
                 WantedDisplayName = x.Wanted!.DisplayName,
             })
             .FirstOrDefaultAsync(ct);
@@ -221,8 +225,20 @@ public static partial class DossierContextBuilder
         Line(sb, "Eingegangen", Fmt(h.CreatedAt));
         Line(sb, "Bearbeiter", h.HandlerCodename);
         Line(sb, "Bildanhang", h.HasAttachment);
-        if (h.WantedCaseNumber is { Length: > 0 } notice)
+        var subjects = new List<(string Type, string Id)>();
+        if (h.WantedPersonId is { } personId)
         {
+            subjects.Add((nameof(Person), personId));
+        }
+        if (h.WantedFactionId is { } factionId)
+        {
+            subjects.Add((nameof(Faction), factionId));
+        }
+        // notice names record
+        if (h.WantedCaseNumber is { Length: > 0 } notice
+            && (await RecordVisibility.HiddenRefsAsync(db, subjects, view, ct)).Count == 0)
+        {
+            NamedRecords.Note(subjects);
             Line(sb, "Bezug", notice + " · " + h.WantedDisplayName);
         }
         Line(sb, "Meldung", h.Text);
@@ -240,7 +256,7 @@ public static partial class DossierContextBuilder
         {
             return null;
         }
-        var view = scope ?? DossierScope.ForRecord(DocumentClassification.Leadership);
+        var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
         var realName = RealNameScope.For(view).Of(a);
         var title = AgentNameDisplay.Pick(a.Codename, realName, realName is not null);
 
@@ -382,7 +398,7 @@ public static partial class DossierContextBuilder
         {
             return null;
         }
-        var view = scope ?? DossierScope.ForRecord(DocumentClassification.Hrb);
+        var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
         var sb = new StringBuilder();
         sb.AppendLine("Bewerbung");
@@ -414,16 +430,8 @@ public static partial class DossierContextBuilder
 
         if (b.LinkedPersonId is { Length: > 0 } personId)
         {
-            var person = await db.People.AsNoTracking().Where(p => p.Id == personId)
-                .Select(p => new { p.Name, p.CaseNumber, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
-                .FirstOrDefaultAsync(ct);
-            if (person is not null)
-            {
-                Line(sb, "Verknüpfte Personenakte",
-                    view.CanSee(DossierScope.LevelOf(person.IsClassified, person.IsTRUClassified, person.IsHRBClassified))
-                        ? $"{person.Name} ({person.CaseNumber})"
-                        : "(Verschlusssache)");
-            }
+            LinkedLine(sb, "Verknüpfte Personenakte", nameof(Person), personId, await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
+                .Select(p => p.Name + " (" + p.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
 
         var (tests, testsTotal) = await TakeAsync(
@@ -457,7 +465,7 @@ public static partial class DossierContextBuilder
         {
             return null;
         }
-        var view = scope ?? DossierScope.ForRecord(DocumentClassification.Leadership);
+        var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
         var codenames = await CodenamesAsync(db, [i.HandlerId], ct);
 
         var sb = new StringBuilder();
@@ -474,29 +482,13 @@ public static partial class DossierContextBuilder
 
         if (i.PersonId is { Length: > 0 } personId)
         {
-            var person = await db.People.AsNoTracking().Where(p => p.Id == personId)
-                .Select(p => new { p.Name, p.CaseNumber, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
-                .FirstOrDefaultAsync(ct);
-            if (person is not null)
-            {
-                Line(sb, "Personenakte",
-                    view.CanSee(DossierScope.LevelOf(person.IsClassified, person.IsTRUClassified, person.IsHRBClassified))
-                        ? $"{person.Name} ({person.CaseNumber})"
-                        : "(Verschlusssache)");
-            }
+            LinkedLine(sb, "Personenakte", nameof(Person), personId, await db.People.AsNoTracking().OnlyVisible(db, view.Clearance).Where(p => p.Id == personId)
+                .Select(p => p.Name + " (" + p.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
         if (i.FactionId is { Length: > 0 } factionId)
         {
-            var faction = await db.Factions.AsNoTracking().Where(f => f.Id == factionId)
-                .Select(f => new { f.Name, f.CaseNumber, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified })
-                .FirstOrDefaultAsync(ct);
-            if (faction is not null)
-            {
-                Line(sb, "Fraktion",
-                    view.CanSee(DossierScope.LevelOf(faction.IsClassified, faction.IsTRUClassified, faction.IsHRBClassified))
-                        ? $"{faction.Name} ({faction.CaseNumber})"
-                        : "(Verschlusssache)");
-            }
+            LinkedLine(sb, "Fraktion", nameof(Faction), factionId, await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance).Where(f => f.Id == factionId)
+                .Select(f => f.Name + " (" + f.CaseNumber + ")").FirstOrDefaultAsync(ct));
         }
 
         var (meetings, meetingsTotal) = await TakeAsync(
@@ -550,28 +542,21 @@ public static partial class DossierContextBuilder
         }
         Line(sb, "Notizen", e.Notes);
 
-        var perpetrator = await RecordsReference.ResolveAsync(db, [(e.PerpetratorType, e.PerpetratorId)], ct,
-            mayAllTaskforces: view.MayAllTaskforces, meId: view.MeId);
-        if (perpetrator.TryGetValue((e.PerpetratorType, e.PerpetratorId), out var who))
-        {
-            Line(sb, "Urheber", who.Classified && !view.MayClassifiedRead ? "(Verschlusssache)" : who.Display);
-        }
+        var compromises = await db.AbductionCompromises.AsNoTracking().Where(c => c.AbductionId == id)
+            .Select(c => new { c.TargetType, c.TargetId, c.Status, c.Note }).ToListAsync(ct);
+        var perpetrator = (e.PerpetratorType, e.PerpetratorId);
+        var names = await OpenCounterparts.ResolveAsync(db,
+            [perpetrator, .. compromises.Select(c => (c.TargetType, c.TargetId))], view, ct);
+        Line(sb, "Urheber", names.GetValueOrDefault(perpetrator));
 
-        var (compromises, compromisesTotal) = await TakeAsync(
-            db.AbductionCompromises.AsNoTracking().Where(c => c.AbductionId == id)
-                .Select(c => new { c.TargetType, c.TargetId, c.Status, c.Note, c.ClearedAt }), ct);
-        if (compromisesTotal > 0)
+        compromises = compromises.Where(c => names.ContainsKey((c.TargetType, c.TargetId))).ToList();
+        if (compromises.Count > 0)
         {
-            var targets = await RecordsReference.ResolveAsync(db,
-                compromises.Select(c => (c.TargetType, c.TargetId)).Distinct().ToList(), ct,
-                mayAllTaskforces: view.MayAllTaskforces, meId: view.MeId);
-            sb.AppendLine($"— Kompromittierungen ({compromisesTotal}) —");
-            foreach (var c in compromises)
+            sb.AppendLine($"— Kompromittierungen ({compromises.Count}) —");
+            foreach (var c in compromises.Take(Cap(50)))
             {
-                var display = targets.TryGetValue((c.TargetType, c.TargetId), out var target)
-                    ? target.Classified && !view.MayClassifiedRead ? "(Verschlusssache)" : target.Display
-                    : $"{SearchCatalog.German(c.TargetType)} (unbekannt)";
-                sb.Append("• ").Append(display).Append(" — ").Append(CompromiseStatusDisplay.Name(c.Status));
+                sb.Append("• ").Append(names[(c.TargetType, c.TargetId)] ?? $"{SearchCatalog.German(c.TargetType)} (unbekannt)")
+                    .Append(" — ").Append(CompromiseStatusDisplay.Name(c.Status));
                 if (Free(c.Note) is { Length: > 0 } note)
                 {
                     sb.Append(" — ").Append(note);
@@ -634,12 +619,8 @@ public static partial class DossierContextBuilder
 
         if (e.OwnerId is { Length: > 0 } ownerId && !string.IsNullOrWhiteSpace(e.OwnerType))
         {
-            var owner = await RecordsReference.ResolveAsync(db, [(e.OwnerType, ownerId)], ct,
-                mayAllTaskforces: view.MayAllTaskforces, meId: view.MeId);
-            if (owner.TryGetValue((e.OwnerType, ownerId), out var who))
-            {
-                Line(sb, "Eigentümer", who.Classified && !view.MayClassifiedRead ? "(Verschlusssache)" : who.Display);
-            }
+            var owner = await OpenCounterparts.ResolveAsync(db, [(e.OwnerType, ownerId)], view, ct);
+            Line(sb, "Eigentümer", owner.GetValueOrDefault((e.OwnerType, ownerId)));
         }
 
         var (positions, positionsTotal) = await TakeAsync(
@@ -950,18 +931,15 @@ public static partial class DossierContextBuilder
 
         var links = await db.AgentActivityLinks.AsNoTracking()
             .Where(l => l.AgentActivityId == id)
-            .Select(l => new { l.TargetType, l.TargetId }).Take(Cap(50)).ToListAsync(ct);
+            .Select(l => new { l.TargetType, l.TargetId }).ToListAsync(ct);
+        var names = await OpenCounterparts.ResolveAsync(db, links.Select(l => (l.TargetType, l.TargetId)), view, ct);
+        links = links.Where(l => names.ContainsKey((l.TargetType, l.TargetId))).ToList();
         if (links.Count > 0)
         {
-            var resolved = await RecordsReference.ResolveAsync(db,
-                links.Select(l => (l.TargetType, l.TargetId)).Distinct().ToList(), ct,
-                mayAllTaskforces: view.MayAllTaskforces, meId: view.MeId);
             sb.AppendLine($"— Bezüge ({links.Count}) —");
-            foreach (var l in links)
+            foreach (var l in links.Take(Cap(50)))
             {
-                sb.Append("• ").AppendLine(resolved.TryGetValue((l.TargetType, l.TargetId), out var r)
-                    ? r.Classified && !view.MayClassifiedRead ? "(Verschlusssache)" : r.Display
-                    : $"{SearchCatalog.German(l.TargetType)} (unbekannt)");
+                sb.Append("• ").AppendLine(names[(l.TargetType, l.TargetId)] ?? $"{SearchCatalog.German(l.TargetType)} (unbekannt)");
             }
         }
 
@@ -978,12 +956,20 @@ public static partial class DossierContextBuilder
         }
         var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
+        // requester keeps access
+        var closed = (await SourceVisibility.HiddenTargetsAsync(db, [(r.TargetType, r.TargetId)], view, ct)).Count > 0;
+        var target = closed ? SourceVisibility.HiddenTarget : Free(r.TargetDesignation);
+
         var sb = new StringBuilder();
         sb.AppendLine("Antrag");
         Line(sb, "Art", RequestTypeDisplay.Name(r.Type));
         Line(sb, "Status", RequestStatusDisplay.Name(r.Status));
-        Line(sb, "Betrifft", $"{SearchCatalog.German(r.TargetType)}: {Free(r.TargetDesignation)}");
-        Line(sb, "Einstufung der Zielakte", ClassificationDisplay.Name(r.TargetClassification));
+        Line(sb, "Betrifft", $"{SearchCatalog.German(r.TargetType)}: {target}");
+        if (!closed)
+        {
+            NamedRecords.Note(r.TargetType, r.TargetId);
+            Line(sb, "Einstufung der Zielakte", ClassificationDisplay.Name(r.TargetClassification));
+        }
         Line(sb, "Antragsteller", r.RequesterName);
         Line(sb, "Begründung", r.Justification);
         Line(sb, "Entschieden am", Fmt(r.DecidedAt));
@@ -992,7 +978,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Freigabe an", r.FreigabeAgency is { } agency ? PartnerAgencyDisplay.Name(agency) : null);
 
         await AppendAttachmentsAsync(sb, db, nameof(Request), id, includeClassificationHistory: false, view, ct);
-        return new DossierContext($"Antrag: {r.TargetDesignation}", sb.ToString(), IsClassified: false);
+        return new DossierContext($"Antrag: {target}", sb.ToString(), IsClassified: false);
     }
 
     static async Task<DossierContext?> BuildSituationReportAsync(AppDbContext db, string id, CancellationToken ct)
@@ -1025,7 +1011,6 @@ public static partial class DossierContextBuilder
             return null;
         }
 
-        var level = DossierScope.LevelOf(f.IsClassified, f.IsTRUClassified, f.IsHRBClassified);
         var sb = new StringBuilder();
         sb.AppendLine("Bibliotheks-Datei");
         Line(sb, "Titel", f.Title);
@@ -1033,12 +1018,12 @@ public static partial class DossierContextBuilder
         Line(sb, "Dateiname", f.OriginalName);
         Line(sb, "Dateityp", f.ContentType);
         Line(sb, "Größe", $"{f.SizeBytes / 1024} KB");
-        Line(sb, "Verschlusssache", level == DocumentClassification.None ? "Nein" : $"Ja ({level})");
+        Line(sb, "Freigabestufe", Secrecy(f.SecrecyLevel));
         Line(sb, "Hochgeladen", Fmt(f.CreatedAt));
         // the file itself is a binary the assistant never reads; only what the library knows about it
         sb.AppendLine("Der Dateiinhalt selbst steht nicht als Text zur Verfügung.");
 
-        return new DossierContext(f.Title, sb.ToString(), level != DocumentClassification.None);
+        return new DossierContext(f.Title, sb.ToString(), f.IsRestricted, Level: f.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildTrainingModuleAsync(AppDbContext db, string id, CancellationToken ct)

@@ -156,6 +156,62 @@ public sealed class DossierSummaryServiceTests
         await Calls(gateway, 1);
     }
 
+    /// <summary>Stale briefs follow their source list.</summary>
+    [Fact]
+    public async Task Get_StaleBrief_FollowsItsSourceList()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1", "Max Mustermann");
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction("f1", "Vagos"));
+            db.FactionMembers.Add(new Data.Entities.Factions.FactionMember { FactionId = "f1", PersonId = "p1" });
+            db.Factions.Add(Seed.Faction("f2", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var svc = Svc(ctx, Gateway());
+        await svc.GenerateAsync(nameof(Person), "p1", Leader(), force: false);
+        Rename(ctx, "p1", "Moritz Mustermann");
+        var junior = ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build();
+
+        var before = await svc.GetAsync(nameof(Person), "p1", junior);
+        Assert.True(before!.Exists);
+        Assert.Contains(new RecordRef("Faction", "f1"), before.Brief!.Read!);
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Single(f => f.Id == "f1").SecrecyLevel = DocumentClassification.Leadership;
+            db.SaveChanges();
+        }
+
+        Assert.False((await svc.GetAsync(nameof(Person), "p1", junior))!.Exists);
+        Assert.True((await svc.GetAsync(nameof(Person), "p1", Leader()))!.Exists);
+    }
+
+    /// <summary>A brief without source list.</summary>
+    [Fact]
+    public async Task Get_StaleBrief_IsWithheldFromAReaderWhoMayNoLongerReadARecordInIt()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPerson(ctx, "p1", "Max Mustermann");
+        var svc = Svc(ctx, Gateway());
+        await svc.GenerateAsync(nameof(Person), "p1", Leader(), force: false);
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.DossierSummaries.Single().BriefJson = BriefJson;
+            db.SaveChanges();
+        }
+        Rename(ctx, "p1", "Moritz Mustermann");
+
+        var junior = await svc.GetAsync(nameof(Person), "p1", ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build());
+        var board = await svc.GetAsync(nameof(Person), "p1", Leader());
+
+        Assert.False(junior!.Exists);
+        Assert.Null(junior.Brief);
+        Assert.True(board!.Exists);
+        Assert.True(board.IsStale);
+    }
+
     [Fact]
     public async Task Get_NoBriefYet_ReturnsNotExists()
     {
@@ -413,7 +469,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Get_ClassifiedRecord_InvisibleToNonLeadership_ReturnsNull()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p2", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p2", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var junior = ClaimsPrincipalBuilder.Agent("j").WithRank(Rank.Trainee).Build();
 
         Assert.Null(await Svc(ctx, Gateway()).GetAsync(nameof(Person), "p2", junior));
@@ -423,7 +479,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Generate_ClassifiedRecord_BlockedByTheEgressKillSwitch()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p3", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p3", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var gateway = Gateway();
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -436,7 +492,7 @@ public sealed class DossierSummaryServiceTests
     public async Task Generate_ClassifiedRecord_AllowedByDefault()
     {
         using var ctx = new SqliteTestContext();
-        SeedPerson(ctx, "p3", "Geheim", p => p.IsClassified = true);
+        SeedPerson(ctx, "p3", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var gateway = Gateway();
 
         await Svc(ctx, gateway, allowClassifiedEgress: true).GenerateAsync(nameof(Person), "p3", Leader(), force: false);

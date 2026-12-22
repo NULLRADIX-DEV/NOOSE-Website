@@ -98,7 +98,7 @@ public sealed class FollowupPlanTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("open", "Offene Akte"));
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Taskforces.Add(new Taskforce { Id = "tf", Name = "Sonderkommando", CaseNumber = "FIB-TF-2026-0001" });
             db.Followups.AddRange(
                 Due("visible", "open", "me", Now),
@@ -122,7 +122,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("secret", "vs", "lead", Now));
             db.SaveChanges();
         }
@@ -251,7 +251,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("vs", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("f", "vs", "me", Now));
             db.SaveChanges();
         }
@@ -362,30 +362,49 @@ public sealed class FollowupPlanTests
     }
 
     [Fact]
-    public async Task A_backlog_row_on_a_record_the_viewer_may_not_see_carries_no_name_link_or_note()
+    public async Task The_backlog_leaves_out_records_the_viewer_may_not_see_except_their_own_unnamed()
     {
         using var ctx = new SqliteTestContext();
+        static Followup OnDocument(string id, string? responsible) => Due(id, "d1", responsible, Now.AddDays(-2), f =>
+        {
+            f.EntityType = nameof(Document);
+            f.Note = "Geheime Notiz";
+        });
         using (var db = ctx.NewContext())
         {
-            db.Users.Add(Seed.Agent("a1", Rank.Trainee));
+            db.Users.AddRange(Seed.Agent("a1", Rank.Trainee), Seed.Agent("lead", Rank.Director));
             db.Documents.Add(new Document { Id = "d1", Title = "Gesperrtes Dokument" });
             db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { Id = "x1", DocumentId = "d1", AgentId = "lead" });
-            db.Followups.Add(Due("f", "d1", "a1", Now.AddDays(-2), f =>
-            {
-                f.EntityType = nameof(Document);
-                f.Note = "Geheime Notiz";
-            }));
+            db.Followups.AddRange(OnDocument("theirs", "a1"), OnDocument("nobody", null), OnDocument("mine", "lead"));
             db.SaveChanges();
         }
 
         var row = Assert.Single((await Build(ctx).GetBacklogAsync(Leader())).Items);
 
+        Assert.Equal("mine", row.Id);
         Assert.False(row.RecordVisible);
         Assert.Null(row.Display);
         Assert.Null(row.Href);
         Assert.Null(row.RecordLabel);
         Assert.Null(row.Note);
-        Assert.Equal("Codename-a1", row.ResponsibleCodename);
+        Assert.Equal("Codename-lead", row.ResponsibleCodename);
+    }
+
+    [Fact]
+    public async Task The_backlog_shows_an_eap_file_to_the_board_and_not_to_a_section_chief()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1", Rank.Trainee));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.Followups.Add(Due("f", "vs", "a1", Now.AddDays(-2)));
+            db.SaveChanges();
+        }
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        Assert.Empty((await Build(ctx).GetBacklogAsync(chief)).Items);
+        Assert.Contains("Geheime Akte", Assert.Single((await Build(ctx).GetBacklogAsync(Leader())).Items).Display);
     }
 
     // ---------- reassign ----------
@@ -478,7 +497,7 @@ public sealed class FollowupPlanTests
         using var ctx = new SqliteTestContext();
         SeedReassign(ctx, db =>
         {
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("secret", "vs", "lead", Now.AddDays(-8)));
         });
 
@@ -561,7 +580,7 @@ public sealed class FollowupPlanTests
         using (var db = ctx.NewContext())
         {
             SeedLeadership(db);
-            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Geheime Akte", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Followups.Add(Due("rotten", "vs", "junior", Now.AddDays(-20)));
             db.SaveChanges();
         }
@@ -782,16 +801,5 @@ public sealed class FollowupPlanTests
         Assert.True(f.DueAt > Now);
         Assert.Null(f.NotifiedAt);
         await notifications.DidNotReceiveWithAnyArgs().NotifyManyAsync(default!, default, default!, default, default, default);
-    }
-
-    // ---------- shared recipient rule ----------
-
-    [Fact]
-    public void The_reminder_scope_reads_leadership_from_rank_or_admin()
-    {
-        Assert.True(FollowupService.ReminderScope("a", false, Rank.SectionChief, null).MayClassifiedRead);
-        Assert.True(FollowupService.ReminderScope("a", true, Rank.Trainee, null).MayClassifiedRead);
-        Assert.False(FollowupService.ReminderScope("a", false, Rank.SeniorSpecialAgent, null).MayClassifiedRead);
-        Assert.False(FollowupService.ReminderScope("a", false, null, PartnerAgency.LSPD).IsInternalAgent);
     }
 }

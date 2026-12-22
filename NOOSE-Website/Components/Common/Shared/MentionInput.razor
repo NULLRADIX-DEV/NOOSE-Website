@@ -97,10 +97,7 @@
     [Parameter] public string? DraftKey { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
-    private string? _meId;
     private bool _isPartner;
-    private PartnerAgency? _partnerAgency;
-    private bool _mayClassifiedRead;
     private bool _mayRealName;
     private bool _mayWrite;
     private ClaimsPrincipal? _user;
@@ -128,10 +125,7 @@
             var user = (await AuthStateTask).User;
             _user = user;
             _mayWrite = user.MayWrite();
-            _meId = user.GetAgentId();
             _isPartner = user.IsPartner();
-            _partnerAgency = user.GetPartnerAgency();
-            _mayClassifiedRead = user.MayClassifiedRead();
             _mayRealName = user.MayRealNameSee();
         }
     }
@@ -335,7 +329,7 @@
             _references = new();
             return;
         }
-        var segments = await MentionService.ResolveAsync(_text, _mayClassifiedRead, _meId, partnerAgency: _partnerAgency);
+        var segments = await MentionService.ResolveAsync(_text, _user is null ? default : ViewerScope.From(_user));
         _references = segments.Where(s => s.IsReference).ToList();
     }
 

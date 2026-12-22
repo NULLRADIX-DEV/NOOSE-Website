@@ -6,6 +6,7 @@ using NOOSE_Website.Models.Notifications;
 namespace NOOSE_Website.Services;
 
 /// <summary>In-app notifications (bell). Best-effort: created in a separate context after the action so a failed notification never rolls back the core action.</summary>
+/// <remarks>Links above Open reach only who may read them.</remarks>
 public interface INotificationService
 {
     /// <summary>Create a notification for one recipient (no-op on empty recipient id).</summary>
@@ -36,7 +37,12 @@ public interface INotificationService
     Task NotifyManyOnceAsync(IReadOnlyCollection<string> recipientIds, NotificationType type, string title,
         string? href, string? triggerId, CancellationToken cancellationToken = default);
 
+    /// <summary>Like <see cref="NotifyManyOnceAsync"/>, but never a Discord channel: bell and personal pings only.</summary>
+    Task NotifyManyOnceInAppAsync(IReadOnlyCollection<string> recipientIds, NotificationType type, string title,
+        string? href, string? triggerId, CancellationToken cancellationToken = default);
+
     /// <summary>Caller's latest notifications, newest first.</summary>
+    /// <remarks>A line about a record the caller may not open now comes back without its name and link.</remarks>
     Task<List<Notification>> GetOwnAsync(ClaimsPrincipal actor, int max = 20, CancellationToken cancellationToken = default);
 
     /// <summary>Caller's unread notification count (badge).</summary>

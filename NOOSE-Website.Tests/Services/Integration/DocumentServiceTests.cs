@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for <see cref="DocumentService"/> against in-memory SQLite.</summary>
 public sealed class DocumentServiceTests
 {
-    private static DocumentService NewService(SqliteTestContext ctx) => new(ctx.Factory);
+    private static DocumentService NewService(SqliteTestContext ctx) => new(ctx.Factory, new SapGrantService(ctx.Factory));
 
     // ---- principals --------------------------------------------------------
 
@@ -33,14 +33,16 @@ public sealed class DocumentServiceTests
 
     // ---- scopes ------------------------------------------------------------
 
-    private static DocumentViewerScope PrivilegedScope(string? meId = "me")
-        => new(MayClassified: true, IsTru: false, IsHrb: false, IsLeadership: true, IsAdmin: false, MeId: meId);
+    // sees every level
+    private static DocumentViewerScope PrivilegedScope(string meId = "me")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.AssistantDirector));
 
+    // bare scope
     private static DocumentViewerScope PlainScope(string? meId = "me")
-        => new(MayClassified: false, IsTru: false, IsHrb: false, IsLeadership: false, IsAdmin: false, MeId: meId);
+        => meId is null ? default : DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent));
 
-    private static DocumentViewerScope TruScope(string? meId = "me")
-        => new(MayClassified: false, IsTru: true, IsHrb: false, IsLeadership: false, IsAdmin: false, MeId: meId);
+    private static DocumentViewerScope TruScope(string meId = "me")
+        => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent).AsTru());
 
     // ---- entity factory ----------------------------------------------------
 
@@ -92,9 +94,9 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("none"));
-            db.Documents.Add(Doc("lead", configure: d => d.IsClassified = true));
-            db.Documents.Add(Doc("tru", configure: d => d.IsTRUClassified = true));
-            db.Documents.Add(Doc("hrb", configure: d => d.IsHRBClassified = true));
+            db.Documents.Add(Doc("lead", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.Documents.Add(Doc("tru", configure: d => d.SecrecyLevel = DocumentClassification.Tru));
+            db.Documents.Add(Doc("hrb", configure: d => d.SecrecyLevel = DocumentClassification.Hrb));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -111,8 +113,8 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("none"));
-            db.Documents.Add(Doc("tru", configure: d => d.IsTRUClassified = true));
-            db.Documents.Add(Doc("lead", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("tru", configure: d => d.SecrecyLevel = DocumentClassification.Tru));
+            db.Documents.Add(Doc("lead", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -183,7 +185,7 @@ public sealed class DocumentServiceTests
         {
             db.Documents.Add(Doc("shared"));
             db.Documents.Add(Doc("unshared"));
-            db.Documents.Add(Doc("sharedButClassified", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("sharedButClassified", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.PartnerShares.Add(new PartnerShare { Id = "s1", EntityType = nameof(Document), EntityId = "shared", Agency = PartnerAgency.DoJ });
             db.PartnerShares.Add(new PartnerShare { Id = "s2", EntityType = nameof(Document), EntityId = "sharedButClassified", Agency = PartnerAgency.DoJ });
             db.SaveChanges();
@@ -241,7 +243,7 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("pub", "Public"));
-            db.Documents.Add(Doc("sec", "Secret", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("sec", "Secret", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -276,7 +278,7 @@ public sealed class DocumentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Documents.Add(Doc("d1", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -386,7 +388,7 @@ public sealed class DocumentServiceTests
         Assert.NotNull(stored);
         Assert.Equal("Titel", stored!.Title);
         Assert.Equal("Kat", stored.Category);
-        Assert.Equal(DocumentClassification.None, stored.Classification);
+        Assert.Equal(DocumentClassification.None, stored.SecrecyLevel);
         Assert.Contains("Hallo", stored.ContentHtml);
     }
 
@@ -441,7 +443,7 @@ public sealed class DocumentServiceTests
         var stored = db2.Documents.First(d => d.Id == "d1");
         Assert.Equal("Neu", stored.Title);
         Assert.Equal("NeueKat", stored.Category);
-        Assert.Equal(DocumentClassification.Tru, stored.Classification);
+        Assert.Equal(DocumentClassification.Tru, stored.SecrecyLevel);
         Assert.Contains("Neuer Inhalt", stored.ContentHtml);
     }
 
@@ -474,7 +476,7 @@ public sealed class DocumentServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Documents.Add(Doc("d1", configure: d => d.IsClassified = true));
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -514,6 +516,116 @@ public sealed class DocumentServiceTests
         };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync("d1", input, Junior()));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Throws_WhenTaskforceDocOfOthers()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Taskforces.Add(new Taskforce { Id = "tf", Name = "Alpha", CaseNumber = "FIB-TF-2026-0001" });
+            db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "tf", AgentId = "member" });
+            db.Documents.Add(Doc("d1", configure: d => d.OwnerTaskforceId = "tf"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RefreshAsync("d1", ValidInput(), Junior("stranger")));
+        await svc.RefreshAsync("d1", ValidInput(), Junior("member"));
+
+        using var check = ctx.NewContext();
+        Assert.Equal("Neuer Titel", check.Documents.Single().Title);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Throws_WhenAccessWasRevoked()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1"));
+            db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { Id = "x1", DocumentId = "d1", AgentId = "jr" });
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).RefreshAsync("d1", ValidInput(), Junior()));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_Sap_SavesLevelAndListTogether()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.AddRange(Seed.Agent("dir", Rank.Director), Seed.Agent("a1"));
+            db.Documents.Add(Doc("d1"));
+            db.SaveChanges();
+        }
+        var input = ValidInput();
+        input.Classification = DocumentClassification.Sap;
+        input.SapAgentIds = ["a1"];
+
+        await NewService(ctx).RefreshAsync("d1", input, Leader());
+
+        using var check = ctx.NewContext();
+        Assert.Equal(DocumentClassification.Sap, check.Documents.Single().SecrecyLevel);
+        Assert.Equal(["a1", "dir"], check.SapGrants.Where(g => g.EntityType == nameof(Document) && g.EntityId == "d1")
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_LooseningASapDocument_NeedsAReason()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1", "Alt", d => d.SecrecyLevel = DocumentClassification.Sap));
+            db.SapGrants.Add(new SapGrant { EntityType = nameof(Document), EntityId = "d1", AgentId = "a1" });
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.RefreshAsync("d1", ValidInput("Neu"), Leader()));
+
+        // nothing saved
+        using (var check = ctx.NewContext())
+        {
+            var stored = check.Documents.Single();
+            Assert.Equal(("Alt", DocumentClassification.Sap), (stored.Title, stored.SecrecyLevel));
+            Assert.Equal("a1", check.SapGrants.Single().AgentId);
+            Assert.Empty(check.AuditLogs.ToList());
+        }
+
+        var input = ValidInput("Neu");
+        input.SecrecyReason = "Einsatz abgeschlossen";
+        await svc.RefreshAsync("d1", input, Leader());
+
+        using var read = ctx.NewContext();
+        Assert.Equal(DocumentClassification.None, read.Documents.Single().SecrecyLevel);
+        Assert.Empty(read.SapGrants.ToList());
+        var note = Assert.Single(read.AuditLogs.ToList(), a => a.Action == AuditAction.Justified);
+        Assert.Equal((nameof(Document), "d1"), (note.EntityType, note.EntityId));
+        Assert.Contains("Einsatz abgeschlossen", note.ChangesJson);
+    }
+
+    [Fact]
+    public async Task Leadership_below_the_board_neither_pins_nor_deletes_an_eap_document()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Documents.Add(Doc("d1", configure: d => d.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PinSetAsync("d1", true, chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.DeleteAsync("d1", chief));
+
+        using var check = ctx.NewContext();
+        Assert.False(check.Documents.Single().Pinned);
     }
 
     // ---- PinSetAsync -------------------------------------------------------
@@ -661,7 +773,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: true, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("p1", result[0].EntityId);
@@ -680,7 +792,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: true, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Leader);
 
         Assert.Empty(result);
     }
@@ -692,7 +804,7 @@ public sealed class DocumentServiceTests
         using (var db = ctx.NewContext())
         {
             db.Documents.Add(Doc("d1"));
-            db.People.Add(Seed.Person("p1", "Geheim", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Sources.Add(new Source
             {
                 Id = "src1",
@@ -706,7 +818,7 @@ public sealed class DocumentServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetAttachmentsAsync("d1", isLeadership: false, meId: null);
+        var result = await svc.GetAttachmentsAsync("d1", TestScopes.Junior);
 
         Assert.Empty(result);
     }

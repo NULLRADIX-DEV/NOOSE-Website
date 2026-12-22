@@ -448,7 +448,7 @@ public sealed class PublicKpiServiceTests
             }
             var scope = ViewerScope.From(builder.Build());
 
-            Assert.True(RecordVisibility.IsVisible(scope, classified: true, tru: true, hrb: true));
+            Assert.All(Enum.GetValues<DocumentClassification>(), level => Assert.True(scope.CanSee(level)));
         }
     }
 

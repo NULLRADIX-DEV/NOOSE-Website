@@ -44,7 +44,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, actor.IsLeadership(), cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, targetType, targetId, ViewerScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die Ziel-Akte wurde nicht gefunden.");
         }
@@ -76,7 +76,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         => MentionNotify.DeltaAsync(notifications, null, text, $"einer {what} zu einem Antrag",
             targetType, targetId, actor, cancellationToken);
 
-    public async Task<List<Request>> GetOpenAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<Request>> GetOpenAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var open = await db.Requests
@@ -87,7 +87,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         var visible = new List<Request>();
         foreach (var a in open)
         {
-            if (await Visibility.IsRecordVisibleAsync(db, a.TargetType, a.TargetId, isLeadership, cancellationToken))
+            if (await Visibility.IsRecordVisibleAsync(db, a.TargetType, a.TargetId, scope, cancellationToken))
             {
                 visible.Add(a);
             }
@@ -95,24 +95,32 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         return visible;
     }
 
-    public async Task<int> GetOpenCountAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<int> GetOpenCountAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
-        var upgradeCount = (await GetOpenAsync(isLeadership, cancellationToken)).Count;
-        if (!isLeadership) return upgradeCount;
+        var upgradeCount = (await GetOpenAsync(scope, cancellationToken)).Count;
+        if (!scope.IsLeadership) return upgradeCount;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var partnerCount = await db.Requests
-            .CountAsync(r => (r.Type == RequestType.PartnerFreigabe || r.Type == RequestType.PartnerAnfrage)
-                && r.Status == RequestStatus.Requested, cancellationToken);
-        return upgradeCount + partnerCount;
+        var partner = await RequestInbox.VisibleIdsAsync(db, db.Requests
+            .Where(r => (r.Type == RequestType.PartnerFreigabe || r.Type == RequestType.PartnerAnfrage)
+                && r.Status == RequestStatus.Requested), scope, cancellationToken);
+        return upgradeCount + partner.Count;
     }
 
-    public async Task<List<Request>> GetMyAsync(string agentId, CancellationToken cancellationToken = default)
+    public async Task<List<Request>> GetMyAsync(string agentId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Requests
+        var mine = await db.Requests.AsNoTracking()
             .Where(a => a.CreatedById == agentId)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync(cancellationToken);
+        // stored name lingers
+        var named = mine.Where(a => a.Type != RequestType.PartnerAnfrage).ToList();
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, named.Select(a => (a.TargetType, a.TargetId)).ToList(), scope, cancellationToken);
+        foreach (var request in named.Where(a => hidden.Contains((a.TargetType, a.TargetId))))
+        {
+            request.TargetDesignation = SourceVisibility.HiddenTarget;
+        }
+        return mine;
     }
 
     public async Task DecideAsync(string requestId, bool approved, string? note, ClaimsPrincipal actor,
@@ -136,7 +144,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
             throw new InvalidOperationException("Ungültiger Antragstyp.");
         }
 
-        if (!await Visibility.IsRecordVisibleAsync(db, request.TargetType, request.TargetId, actor.IsLeadership(), cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, request.TargetType, request.TargetId, ViewerScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die Ziel-Akte ist nicht (mehr) für dich sichtbar.");
         }

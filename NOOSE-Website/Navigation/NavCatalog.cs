@@ -137,7 +137,7 @@ public static class NavCatalog
             DrawerTwinOf: "administration.schusswaffengebrauch"),
         new NavEntry("wiedervorlagen.rueckstand", FollowupPlanRules.BacklogRoute, Icons.Material.Filled.PendingActions, "Wiedervorlagen-Rückstand",
             NavSection.VerwaltungFuehrung, NavArea.Leitung,
-            Description: "Alle offenen Wiedervorlagen der Behörde: wer was liegen lässt, und umhängen"),
+            Description: "Offene Wiedervorlagen zu allen Akten, die du sehen darfst: wer was liegen lässt, und umhängen"),
         new NavEntry("einstellungen", "/einstellungen", Icons.Material.Filled.SettingsApplications, "Einstellungen", NavSection.VerwaltungFuehrung, NavArea.Leitung,
             Description: "System, Vorlagen, Tags, Score, Partner und Protokoll an einer Stelle"),
         new NavEntry("papierkorb", "/papierkorb", Icons.Material.Filled.Delete, "Papierkorb", NavSection.VerwaltungFuehrung, NavArea.Leitung,

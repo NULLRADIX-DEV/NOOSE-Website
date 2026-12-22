@@ -78,13 +78,13 @@
     private async Task AddAsync()
     {
         var exclusion = _people.Select(p => p.PersonId).ToList();
-        var input = await DrugRoutePersonDialog.ShowAsync(DialogService, User.IsLeadership(), exclusion);
+        var input = await DrugRoutePersonDialog.ShowAsync(DialogService, ViewerScope.From(User), exclusion);
         if (input is null)
         {
             return;
         }
         // duplicate check
-        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, User.IsLeadership()))
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
         {
             return;
         }

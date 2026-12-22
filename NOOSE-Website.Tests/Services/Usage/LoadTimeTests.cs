@@ -185,7 +185,7 @@ public sealed class LoadTimeTests
     {
         using var ctx = new SqliteTestContext();
         var service = new LoadTimeStatisticsService(ctx.Factory);
-        var scope = new StatisticsScope(false, StatisticsRange.Days30);
+        var scope = new StatisticsScope(default, StatisticsRange.Days30);
 
         await service.GetAsync(ClaimsPrincipalBuilder.Agent("ad").WithRank(Rank.Trainee).AsAdmin(), scope, null, null);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>

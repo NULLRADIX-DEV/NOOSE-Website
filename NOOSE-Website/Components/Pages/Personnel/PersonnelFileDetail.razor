@@ -95,6 +95,13 @@ else
         <RecordSection Group="Dienst" Slug="befoerderungen" Label="Beförderungen" Icon="@Icons.Material.Filled.MilitaryTech">
             <PromotionPanel Agent="_agent" Changed="TargetDecisionAsync" />
         </RecordSection>
+        @* readers only *@
+        @if (_mayClearances)
+        {
+            <RecordSection Group="Dienst" Slug="sicherheitsfreigaben" Label="Sicherheitsfreigaben" Icon="@Icons.Material.Filled.Lock">
+                <ClearancePanel Agent="_agent" User="_user" />
+            </RecordSection>
+        }
         @* own or Administration *@
         @if (_mayAdministration)
         {
@@ -204,6 +211,7 @@ else
 
     private bool _mayFirearmUse;
     private bool _mayEvaluations;
+    private bool _mayClearances;
     private bool _mayAdministration;
     private bool _administrationFull;
 
@@ -217,6 +225,7 @@ else
     {
         _mayFirearmUse = FirearmUseRules.MayRead(_user, AgentId);
         _mayEvaluations = EvaluationRules.MayRead(_user, AgentId);
+        _mayClearances = ClearanceGrantAudience.Of(_user).MayOpen(AgentId);
         _administrationFull = _user.IsInternalAgent()
             && (_user.MayAdministrationRead() || string.Equals(_user.GetAgentId(), AgentId, StringComparison.OrdinalIgnoreCase));
         // leadership may file a transfer for anyone, so it gets that part of the tab
@@ -382,7 +391,7 @@ else
             return;
         }
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Kündigung zurücknehmen?",
-            "Der Account wird wieder aktiv. Admin-Rechte werden nicht wiederhergestellt.",
+            "Der Account wird wieder aktiv. Admin-Rechte und einzeln vergebene Freigaben kommen nicht zurück.",
             "Zurücknehmen");
         if (!ok)
         {

@@ -40,7 +40,7 @@ public interface IPressReleaseService
     /// </remarks>
     Task CreateCaptureDraftAsync(PublicWantedCard notice, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    Task<List<Pressemitteilung>> GetTrashAsync(CancellationToken cancellationToken = default);
+    Task<List<Pressemitteilung>> GetTrashAsync(ViewerScope viewer, CancellationToken cancellationToken = default);
 
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 }

@@ -45,7 +45,8 @@
             <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
-            @* a single filter needs no "Filter (n)" fold: on phones it takes its own row under the search *@
+            @* no filter fold *@
+            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
             <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                        Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
                 <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
@@ -84,12 +85,9 @@
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.SecrecyLevel" />
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
@@ -137,7 +135,7 @@
         [nameof(PartyListRow.Name)] = "name",
         [nameof(PartyListRow.MemberCount)] = "mitglieder",
         [nameof(PartyListRow.Classification)] = "einstufung",
-        [nameof(PartyListRow.IsClassified)] = "verschluss",
+        [nameof(PartyListRow.SecrecyLevel)] = "verschluss",
         [nameof(PartyListRow.Level)] = "aktualitaet",
         [nameof(PartyListRow.Reference)] = "zuletzt",
     };
@@ -150,7 +148,7 @@
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
         new("Mitglieder", r => r.MemberCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Freigabe", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
@@ -159,7 +157,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"), ("einstufung", "Einstufung"),
-        ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
     ];
 
     /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
@@ -179,14 +177,19 @@
     }
 
     private ArchiveFilter _archive = ArchiveFilter.Active;
+    private DocumentClassification? _secrecy;
+    private ClaimsPrincipal? _user;
     private string _search = string.Empty;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         // restore from URL
         var query = new Uri(Nav.Uri).Query;
         _search = QueryState.Read(query, "q") ?? string.Empty;
         _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
+        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
+        _user = (await AuthStateTask).User;
+        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
     }
 
     private PartyListQuery BuildQuery(GridState<PartyListRow>? state)
@@ -194,7 +197,7 @@
         var request = state is null
             ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
-        return new PartyListQuery(request, _archive);
+        return new PartyListQuery(request, _archive, Secrecy: _secrecy);
     }
 
     private Task<GridData<PartyListRow>> LoadPageAsync(GridState<PartyListRow> state, CancellationToken ct)
@@ -224,6 +227,12 @@
         return ChangedAsync();
     }
 
+    private Task SecrecySelectedAsync(DocumentClassification? value)
+    {
+        _secrecy = value;
+        return ChangedAsync();
+    }
+
     private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
@@ -236,6 +245,7 @@
         [
             ("q", _search),
             ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
+            ("freigabe", _secrecy?.ToString()),
         ]);
         await ReloadAsync();
     }

@@ -1484,6 +1484,76 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Agents.AgentClearanceGrant", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("AgentId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeloeschtAm");
+
+                    b.Property<string>("DeletedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeloeschtVonId");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErteiltAm");
+
+                    b.Property<string>("GrantedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("ErteiltVonId");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstGeloescht");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.Property<int>("Program")
+                        .HasColumnType("int")
+                        .HasColumnName("Programm");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("Begruendung");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GueltigBis");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrantedById");
+
+                    b.HasIndex("AgentId", "Program");
+
+                    b.ToTable("AgentSicherheitsfreigaben");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Announcements.Announcement", b =>
                 {
                     b.Property<string>("Id")
@@ -1825,19 +1895,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -1848,6 +1918,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("ModifiedById")
                         .HasColumnType("longtext")
                         .HasColumnName("GeaendertVonId");
+
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -1877,7 +1951,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Status");
 
@@ -2383,19 +2457,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("ImportHtml");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -2416,6 +2490,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("Angepinnt");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -2426,7 +2504,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("Category");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("OwnerTaskforceId");
 
@@ -2961,19 +3039,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(128)")
                         .HasColumnName("DateinameGespeichert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -2990,6 +3068,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(260)
                         .HasColumnType("varchar(260)");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("GroesseBytes");
@@ -3004,7 +3086,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("Category");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Title");
 
@@ -3701,6 +3783,69 @@ namespace NOOSE_Website.Data.Migrations
                     b.HasKey("RecordsType");
 
                     b.ToTable("AktualitaetsSchwellen");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.SapGrant", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("AgentId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstelltAm");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("ErstelltVonId");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("EntitaetId");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)")
+                        .HasColumnName("EntitaetTyp");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErteiltAm");
+
+                    b.Property<string>("GrantedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("ErteiltVonId");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("GeaendertAm");
+
+                    b.Property<string>("ModifiedById")
+                        .HasColumnType("longtext")
+                        .HasColumnName("GeaendertVonId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentId");
+
+                    b.HasIndex("GrantedById");
+
+                    b.HasIndex("EntityType", "EntityId", "AgentId")
+                        .IsUnique();
+
+                    b.ToTable("SapFreigaben");
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.SavedSearch", b =>
@@ -4578,19 +4723,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -4606,6 +4751,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)")
                         .HasColumnName("Bemerkungen");
+
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
 
                     b.Property<string>("Substance")
                         .HasMaxLength(100)
@@ -4623,7 +4772,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.ToTable("Drogenrouten");
                 });
@@ -5106,25 +5255,13 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstBadfrak");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheHRB");
-
                     b.Property<bool>("IsStateFaction")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstStaatsfraktion");
-
-                    b.Property<bool>("IsTRUClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheTRU");
 
                     b.Property<string>("IssuingTimes")
                         .HasMaxLength(300)
@@ -5135,6 +5272,18 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)")
                         .HasColumnName("Art");
+
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheHRB");
+
+                    b.Property<bool>("LegacyTruClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheTRU");
 
                     b.Property<DateTime?>("MembersRefreshedAt")
                         .HasColumnType("datetime(6)")
@@ -5167,6 +5316,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("ScoreBerechnetAm");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<DateTime?>("StockRefreshedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("BestaendeAktualisiertAm");
@@ -5195,7 +5348,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Name");
 
@@ -6296,25 +6449,25 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheHRB");
-
-                    b.Property<bool>("IsTRUClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheTRU");
-
                     b.Property<int>("Kind")
                         .HasColumnType("int")
                         .HasColumnName("Art");
+
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheHRB");
+
+                    b.Property<bool>("LegacyTruClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheTRU");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
@@ -6329,6 +6482,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<string>("Targets")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)")
@@ -6341,7 +6498,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Name");
 
@@ -9299,19 +9456,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -9342,6 +9499,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(4000)")
                         .HasColumnName("Ergebnis");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<DateTime?>("Start")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("Beginn");
@@ -9367,7 +9528,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Status");
 
@@ -9543,19 +9704,19 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
 
-                    b.Property<bool>("IsHRBClassified")
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheHRB");
 
-                    b.Property<bool>("IsTRUClassified")
+                    b.Property<bool>("LegacyTruClassified")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstVerschlusssacheTRU");
 
@@ -9577,6 +9738,10 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(2000)")
                         .HasColumnName("Bemerkungen");
 
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
+
                     b.Property<string>("Targets")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)")
@@ -9589,7 +9754,7 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Name");
 
@@ -10076,21 +10241,9 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstArchiviert");
 
-                    b.Property<bool>("IsClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssache");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("IstGeloescht");
-
-                    b.Property<bool>("IsHRBClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheHRB");
-
-                    b.Property<bool>("IsTRUClassified")
-                        .HasColumnType("tinyint(1)")
-                        .HasColumnName("IstVerschlusssacheTRU");
 
                     b.Property<bool>("IsWanted")
                         .HasColumnType("tinyint(1)")
@@ -10100,6 +10253,18 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)")
                         .HasColumnName("AktenfuehrerId");
+
+                    b.Property<bool>("LegacyClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssache");
+
+                    b.Property<bool>("LegacyHrbClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheHRB");
+
+                    b.Property<bool>("LegacyTruClassified")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("IstVerschlusssacheTRU");
 
                     b.Property<int>("LifeStatus")
                         .HasColumnType("int")
@@ -10121,6 +10286,10 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<DateTime?>("ScoreCalculatedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("ScoreBerechnetAm");
+
+                    b.Property<int>("SecrecyLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("Freigabe");
 
                     b.Property<int?>("ThreatConfidence")
                         .HasColumnType("int")
@@ -10149,9 +10318,9 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasIndex("IsArchived");
 
-                    b.HasIndex("IsClassified");
-
                     b.HasIndex("KeeperId");
+
+                    b.HasIndex("LegacyClassified");
 
                     b.HasIndex("Name");
 
@@ -15524,14 +15693,14 @@ namespace NOOSE_Website.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Timestamp", "AgentId", "AgentName", "EntityType", "EntityId")
-                        .HasDatabaseName("IX_ZugriffsLogs_Fenster");
-
                     b.HasIndex("AgentId", "Timestamp");
 
                     b.HasIndex("EntityType", "EntityId");
 
                     b.HasIndex("AgentId", "EntityType", "EntityId", "Timestamp");
+
+                    b.HasIndex("Timestamp", "AgentId", "AgentName", "EntityType", "EntityId")
+                        .HasDatabaseName("IX_ZugriffsLogs_Fenster");
 
                     b.ToTable("ZugriffsLogs");
                 });
@@ -15773,6 +15942,20 @@ namespace NOOSE_Website.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Agents.AgentClearanceGrant", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Announcements.AnnouncementAcknowledgment", b =>
                 {
                     b.HasOne("NOOSE_Website.Data.Entities.Agent", "Agent")
@@ -15880,6 +16063,20 @@ namespace NOOSE_Website.Data.Migrations
                         .HasForeignKey("PartnerUnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.SapGrant", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NOOSE_Website.Data.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Common.SavedSearch", b =>

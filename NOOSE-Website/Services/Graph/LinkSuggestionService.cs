@@ -27,7 +27,11 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var isLeadership = viewer.IsLeadership();
+        var scope = ViewerScope.From(viewer);
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), entityId, scope.Clearance, cancellationToken))
+        {
+            return new();
+        }
         // collation superset
         var literalNonAscii = db.Database.ProviderName != SqliteProvider;
 
@@ -70,7 +74,9 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
 
         // ---- signal 2: same faction ----
-        var factionIds = await db.FactionMembers.Where(m => m.PersonId == entityId)
+        // reason names faction
+        var visibleFactions = db.Factions.OnlyVisible(db, scope.Clearance).Select(f => f.Id);
+        var factionIds = await db.FactionMembers.Where(m => m.PersonId == entityId && visibleFactions.Contains(m.FactionId))
             .Select(m => m.FactionId).Distinct().ToListAsync(cancellationToken);
         if (factionIds.Count > 0)
         {
@@ -86,7 +92,8 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
 
         // ---- signal 3: same person group ----
-        var groupsIds = await db.PersonGroupMembers.Where(m => m.PersonId == entityId)
+        var visibleGroups = db.PersonGroups.OnlyVisible(db, scope.Clearance).Select(g => g.Id);
+        var groupsIds = await db.PersonGroupMembers.Where(m => m.PersonId == entityId && visibleGroups.Contains(m.PersonGroupId))
             .Select(m => m.PersonGroupId).Distinct().ToListAsync(cancellationToken);
         if (groupsIds.Count > 0)
         {
@@ -159,6 +166,12 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
                     alreadyLinked.Add(v.SourceId);
                 }
             }
+        }
+        // hidden explains nothing
+        foreach (var (type, id) in await RecordVisibility.HiddenRefsAsync(db,
+            neighborIds.SelectMany(n => n.Value.Select(id => (n.Key, id))).ToList(), scope, cancellationToken))
+        {
+            neighborIds[type].Remove(id);
         }
         foreach (var (type, idSet) in neighborIds)
         {
@@ -284,18 +297,14 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
             return new();
         }
 
-        // resolve + visibility (classified for leadership only)
-        var people = await db.People.Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.Name, p.CaseNumber, p.IsClassified })
+        // resolve + visibility
+        var people = await db.People.OnlyVisible(db, scope.Clearance).Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name, p.CaseNumber })
             .ToListAsync(cancellationToken);
 
         var result = new List<LinkSuggestion>();
         foreach (var p in people)
         {
-            if (p.IsClassified && !isLeadership)
-            {
-                continue;
-            }
             var reasons = candidates[p.Id];
             result.Add(new LinkSuggestion(
                 nameof(Person), p.Id, p.Name, p.CaseNumber, $"/personen/{p.Id}",

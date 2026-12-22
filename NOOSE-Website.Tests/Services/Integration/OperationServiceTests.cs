@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
@@ -33,7 +34,8 @@ public sealed class OperationServiceTests
         caseNo.NextAsync(Arg.Any<AppDbContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
               .Returns("FIB-OP-2026-0001");
         var suggestion = Substitute.For<IProfileSuggestionService>();
-        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+        var svc = new OperationService(ctx.Factory, caseNo, suggestion, Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(),
+            new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
         return (svc, suggestion);
     }
 
@@ -201,7 +203,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Equal(new[] { "NewerDelete", "OlderDelete" }, result.Select(o => o.Title).ToArray());
     }
@@ -221,7 +223,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.SearchAsync("Razzia", isLeadership: false);
+        var result = await svc.SearchAsync("Razzia", TestScopes.Junior);
 
         // only the unclassified "Razzia" matches for a non-leadership viewer.
         Assert.Equal(new[] { "Razzia Downtown" }, result.Select(o => o.Title).ToArray());
@@ -241,7 +243,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.SearchAsync(null, isLeadership: true, max: 2);
+        var result = await svc.SearchAsync(null, TestScopes.Leader, max: 2);
 
         Assert.Equal(2, result.Count);
     }
@@ -532,7 +534,8 @@ public sealed class OperationServiceTests
         using var ctx = new SqliteTestContext();
         var notifications = Substitute.For<INotificationService>();
         var svc = new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), notifications, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+            Substitute.For<IProfileSuggestionService>(), notifications, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()),
+            new SapGrantService(ctx.Factory));
         SeedOp(ctx, Op("op1", configure: o => o.Remarks = "alt"));
 
         await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, "alt", "neu @{Agent:a1}"), null, Leader());
@@ -591,6 +594,144 @@ public sealed class OperationServiceTests
 
         Assert.True(result.Saved);
         Assert.Equal("vom Kollegen", (await Stored(ctx)).Remarks);
+    }
+
+    // ---------- SAP list ----------
+
+    private static void SeedSapOp(SqliteTestContext ctx, params string[] listed)
+    {
+        using var db = ctx.NewContext();
+        db.Users.AddRange(Seed.Agent("lead", Rank.Director), Seed.Agent("a1"), Seed.Agent("a2"));
+        db.Operations.Add(Op("op1", secrecy: listed.Length > 0 ? DocumentClassification.Sap : DocumentClassification.None));
+        db.SapGrants.AddRange(listed.Select(a => new SapGrant { EntityType = nameof(Operation), EntityId = "op1", AgentId = a }));
+        db.SaveChanges();
+    }
+
+    private static string[] Listed(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        return db.SapGrants.Where(g => g.EntityType == nameof(Operation) && g.EntityId == "op1")
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public async Task PatchField_ToSap_ListsTheActor()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx);
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.None), nameof(DocumentClassification.Sap)), null, Leader());
+
+        Assert.True(result.Saved);
+        Assert.Equal(["lead"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task PatchField_ToSap_TakesTheChosenAgents()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx);
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.None), nameof(DocumentClassification.Sap)), null, Leader(),
+            ["a2"]);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a2", "lead"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task PatchField_SameLevel_ChangesOnlyTheList()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+
+        var result = await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.Sap), nameof(DocumentClassification.Sap)), null, Leader(),
+            ["a1", "a2"]);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task PatchField_OnSap_LeavesTheListAlone()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var member = ClaimsPrincipalBuilder.Agent("a1").WithRank(Rank.SpecialAgent).Build();
+
+        // cannot assign SAP
+        var result = await svc.PatchFieldAsync("op1", Patch(OperationField.Remarks, null, "notiert"), null, member);
+
+        Assert.True(result.Saved);
+        Assert.Equal(["a1"], Listed(ctx));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.PatchFieldAsync("op1",
+            Patch(OperationField.Remarks, "notiert", "x"), null, ClaimsPrincipalBuilder.Agent("a2").WithRank(Rank.SectionChief).Build()));
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_OnlyTheListChanged_IsSaved()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1", "a2"];
+
+        Assert.True((await svc.RefreshAsync("op1", input, loaded, Leader())).Saved);
+
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_ListChangedButLevelLeftSap_IsAConflict()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        SeedSapOp(ctx, "a1");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1", "a2"];
+        input.Result = "erledigt";
+        await svc.PatchFieldAsync("op1",
+            Patch(OperationField.SecrecyLevel, nameof(DocumentClassification.Sap), nameof(DocumentClassification.Leadership)), null, Leader());
+
+        var result = await svc.RefreshAsync("op1", input, loaded, Leader());
+
+        Assert.False(result.Saved);
+        Assert.Equal(OperationField.SecrecyLevel, Assert.Single(result.Conflicts).Field);
+        var stored = await Stored(ctx);
+        Assert.Equal(DocumentClassification.Leadership, stored.SecrecyLevel);
+        Assert.Null(stored.Result);
+        Assert.Empty(Listed(ctx));
+    }
+
+    [Fact]
+    public async Task RefreshWithLoaded_UntouchedList_KeepsForeignChange()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        // joined after loading
+        SeedSapOp(ctx, "a1", "a2");
+        var loaded = OperationInput.From(await Stored(ctx));
+        loaded.SapAgentIds = ["a1"];
+        var input = OperationInput.From(await Stored(ctx));
+        input.SapAgentIds = ["a1"];
+        input.Result = "erledigt";
+
+        Assert.True((await svc.RefreshAsync("op1", input, loaded, Leader())).Saved);
+
+        Assert.Equal(["a1", "a2"], Listed(ctx));
+        Assert.Equal("erledigt", (await Stored(ctx)).Result);
     }
 
     // ---------- DeleteAsync ----------
@@ -1060,7 +1201,7 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        var result = await svc.GetHistoryAsync("op1", isLeadership: true);
+        var result = await svc.GetHistoryAsync("op1", TestScopes.Leader);
 
         // newest first, scoped to this operation.
         Assert.Equal(2, result.Count);
@@ -1080,6 +1221,6 @@ public sealed class OperationServiceTests
             db.SaveChanges();
         }
 
-        Assert.Empty(await svc.GetHistoryAsync("op1", isLeadership: false));
+        Assert.Empty(await svc.GetHistoryAsync("op1", TestScopes.Junior));
     }
 }

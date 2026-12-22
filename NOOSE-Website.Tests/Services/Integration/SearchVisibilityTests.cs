@@ -91,7 +91,7 @@ public class SearchVisibilityTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.Documents.Add(Doc("vs", "Nadel geheim", d => d.IsClassified = true));
+            db.Documents.Add(Doc("vs", "Nadel geheim", d => d.SecrecyLevel = DocumentClassification.Leadership));
             await db.SaveChangesAsync();
         }
 
@@ -307,7 +307,7 @@ public class SearchVisibilityTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("secret", "Max Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("secret", "Max Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Observations.Add(new Observation
             {
                 Id = "o1", PersonId = "secret", Start = Now, Sighting = "Zitrone gesichtet",

@@ -330,4 +330,29 @@ public sealed class RelationServiceTests
 
         await threat.DidNotReceive().NewCalculatePersonScoreAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData("open", "secret")]
+    [InlineData("secret", "open")]
+    public async Task Relations_of_a_hidden_person_are_out_of_reach(string aId, string bId)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("open", "Open"));
+            db.People.Add(Seed.Person("secret", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.PersonRelations.Add(NewRelation("r1", aId, bId, RelationType.Known, At(1), "alt"));
+            db.SaveChanges();
+        }
+        var svc = NewService(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.UpdateAsync("r1", RelationType.Enemy, "neu", Junior()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RemoveAsync("r1", Junior()));
+        var refused = await Record.ExceptionAsync(() => svc.CreateAsync(aId, bId, RelationType.Ally, null, Junior()));
+        // hidden target: missing
+        Assert.IsType(bId == "secret" ? typeof(InvalidOperationException) : typeof(UnauthorizedAccessException), refused);
+
+        using var check = ctx.NewContext();
+        Assert.Equal("alt", (await check.PersonRelations.SingleAsync()).Note);
+    }
 }

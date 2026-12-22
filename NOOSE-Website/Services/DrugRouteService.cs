@@ -19,7 +19,8 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="IDrugRouteService" />
 public class DrugRouteService(
     IDbContextFactory<AppDbContext> dbFactory, ICaseNumberService caseNumber, IPersonService personService,
-    IThreatScoreService threat, INotificationService notifications, IDrugRoutePhotoStorageService photoStorage) : IDrugRouteService
+    IThreatScoreService threat, INotificationService notifications, IDrugRoutePhotoStorageService photoStorage,
+    ISapGrantService sapGrants) : IDrugRouteService
 {
     public const int MaxPhotosPerRoute = 60;
 
@@ -90,7 +91,7 @@ public class DrugRouteService(
         PartnerContent blocked)
     {
         var partner = scope.IsPartner;
-        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var visibleFactions = db.Factions.OnlyVisible(db, scope);
         var stations = VisibleStations(db, scope, blocked);
         var map = new ListSortMap<DrugRoute>()
             .Add("bezeichnung", r => r.Designation)
@@ -100,10 +101,14 @@ public class DrugRouteService(
                 : visibleFactions.Where(f => f.Id == r.FactionId).Select(f => f.Name).FirstOrDefault())
             .Add("stationen", r => stations.Count(s => s.DrugRouteId == r.Id))
             .Add("einstufung", r => r.Classification)
-            .Add("verschluss", r => r.IsClassified)
+            .Add("verschluss", r => r.SecrecyLevel)
             .Add("zuletzt", r => r.ModifiedAt ?? r.CreatedAt);
 
         var routes = VisibleRoutes(db, scope).Apply(q.Archive).AsNoTracking();
+        if (q.Secrecy is { } secrecy)
+        {
+            routes = routes.Where(r => r.SecrecyLevel == secrecy);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
             routes = routes.Where(r => EF.Functions.Like(r.Designation, pattern, ListSearch.Escape)
@@ -120,7 +125,7 @@ public class DrugRouteService(
         PartnerContent blocked)
     {
         var partner = scope.IsPartner;
-        var visibleFactions = db.Factions.OnlyVisible(scope);
+        var visibleFactions = db.Factions.OnlyVisible(db, scope);
         var stations = VisibleStations(db, scope, blocked);
         var photos = VisiblePhotos(db, scope, blocked);
         return routes.Select(r => new DrugRouteListRaw(r.Id, r.CaseNumber, r.Designation, r.Substance, r.FactionId,
@@ -128,7 +133,7 @@ public class DrugRouteService(
             stations.Count(s => s.DrugRouteId == r.Id),
             photos.Where(p => p.DrugRouteId == r.Id && p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            r.Classification, r.IsClassified, r.IsTRUClassified, r.IsHRBClassified, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
+            r.Classification, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
     }
 
     /// <summary>Stations the viewer may count.</summary>
@@ -178,13 +183,13 @@ public class DrugRouteService(
         var substances = await VisibleRoutes(db, scope).Apply(query.Archive).Select(r => r.Substance).ToListAsync(cancellationToken);
         var group = DrugRouteRules.SubstanceGroups(substances);
         return rows.Select(r => new DrugRouteListRow(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance),
-            r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.IsClassified,
-            RecencyCutoffs.SecrecyOf(r.IsClassified, r.IsTru, r.IsHrb), r.Reference, r.IsArchived)).ToList();
+            r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
+            r.Reference, r.IsArchived)).ToList();
     }
 
     public sealed record DrugRouteListRaw(string Id, string CaseNumber, string Designation, string? Substance,
         string? FactionId, string? FactionName, int StationCount, string? TitleImagePhotoId, Classification Classification,
-        bool IsClassified, bool IsTru, bool IsHrb, DateTime Reference, bool IsArchived);
+        DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived);
 
     public async Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -238,9 +243,7 @@ public class DrugRouteService(
             FactionId = r.FactionId,
             Faction = r.Faction == null ? null : new Faction { Id = r.Faction.Id, Name = r.Faction.Name },
             Classification = r.Classification,
-            IsClassified = r.IsClassified,
-            IsTRUClassified = r.IsTRUClassified,
-            IsHRBClassified = r.IsHRBClassified,
+            SecrecyLevel = r.SecrecyLevel,
             AgingDisabled = r.AgingDisabled,
             CreatedAt = r.CreatedAt,
             CreatedById = r.CreatedById,
@@ -277,19 +280,20 @@ public class DrugRouteService(
     public static IQueryable<DrugRouteBody> BodyProjection(IQueryable<DrugRoute> routes) => routes.AsNoTracking()
         .Select(r => new DrugRouteBody(r.Description, r.Findings, r.Remarks));
 
-    public async Task<List<DrugRoute>> GetTrashAsync(CancellationToken cancellationToken = default)
+    public async Task<List<DrugRoute>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.DrugRoutes.IgnoreQueryFilters()
             .Where(r => r.IsDeleted)
+            .OnlyVisible(db, scope)
             .OrderByDescending(r => r.DeletedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<DrugRoute>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default)
+    public async Task<List<DrugRoute>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.DrugRoutes.OnlyActive().Where(r => isLeadership || !r.IsClassified);
+        var query = db.DrugRoutes.OnlyActive().OnlyVisible(db, scope);
         var s = searchText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
@@ -359,6 +363,7 @@ public class DrugRouteService(
             {
                 await NoteFactionChangeAsync(db, route, null, factionId, actor, cancellationToken);
             }
+            await sapGrants.SetInSaveAsync(db, nameof(DrugRoute), route.Id, route.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
@@ -381,8 +386,8 @@ public class DrugRouteService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
-        Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
-        Permission.RequireMayAssignClassification(actor, input.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
+        Permission.RequireMayAssignClassification(actor, route.SecrecyLevel, input.SecrecyLevel);
 
         // an unchanged faction may stay even if the actor cannot open it
         var factionId = input.FactionId == route.FactionId
@@ -410,6 +415,7 @@ public class DrugRouteService(
                 route.FactionId = factionId;
                 await NoteFactionChangeAsync(db, route, oldFactionId, factionId, actor, cancellationToken);
             }
+            await sapGrants.SetInSaveAsync(db, nameof(DrugRoute), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         finally
@@ -434,6 +440,7 @@ public class DrugRouteService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
         db.DrugRoutes.Remove(route);
         CriticalChange.NoteDeletion(db, nameof(DrugRoute), id, note, actor);
         await db.SaveChangesAsync(cancellationToken);
@@ -449,6 +456,7 @@ public class DrugRouteService(
         var route = await db.DrugRoutes.IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
 
         await DesignationGate.WaitAsync(cancellationToken);
         try
@@ -522,7 +530,7 @@ public class DrugRouteService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
-        Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
 
         CriticalChange.NoteDowngrade(db, nameof(DrugRoute), id, route.Classification, @new, justification, actor);
         route.Classification = @new;
@@ -672,9 +680,11 @@ public class DrugRouteService(
             .Where(p => p.DrugRouteId == routeId)
             .Include(p => p.Person)
             .ToListAsync(cancellationToken);
+        var seen = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            people.Where(p => p.Person is not null).Select(p => (p.PersonId, p.Person!.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         var visible = people
-            .Where(p => p.Person is not null && RecordVisibility.IsVisible(scope,
-                p.Person.IsClassified, p.Person.IsTRUClassified, p.Person.IsHRBClassified))
+            .Where(p => p.Person is not null && seen.Contains(p.PersonId))
             .ToList();
         if (scope.PartnerAgency is { } agency)
         {
@@ -729,10 +739,10 @@ public class DrugRouteService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<List<AuditLog>> GetHistoryAsync(string routeId, bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<AuditLog>> GetHistoryAsync(string routeId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, isLeadership, cancellationToken))
+        if (!await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), routeId, scope, cancellationToken))
         {
             return new();
         }
@@ -751,9 +761,11 @@ public class DrugRouteService(
         var ids = new HashSet<string>(stationIds) { routeId };
         ids.UnionWith(personIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(DrugRoute), nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(Link) };
+        var types = new[] { nameof(DrugRoute), nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(Link), nameof(SapGrant) };
 
-        return await db.AuditLogs
+        // links may leak
+        var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
+        return await db.AuditLogs.OnlyReadableHistory(db, hidden)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
@@ -785,7 +797,8 @@ public class DrugRouteService(
                 ? photo
                 : null;
         }
-        return scope.CanSee(photo.DrugRoute.SecrecyLevel) ? photo : null;
+        return await RecordVisibility.CanSeeLoadedAsync(db, nameof(DrugRoute), photo.DrugRouteId, photo.DrugRoute.SecrecyLevel,
+            scope.Clearance, cancellationToken) ? photo : null;
     }
 
     public async Task<DrugRoutePhoto> PhotoAddAsync(string routeId, string? stationId, string? caption, Stream content, string originalName,
@@ -895,7 +908,7 @@ public class DrugRouteService(
     private static IQueryable<DrugRoute> VisibleRoutes(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.DrugRoutes.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.DrugRoutes.OnlyVisible(scope);
+            : db.DrugRoutes.OnlyVisible(db, scope);
 
     private static string RequireDesignation(string? designation)
         => string.Join(' ', (designation ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } d
@@ -910,7 +923,7 @@ public class DrugRouteService(
     {
         var route = await db.DrugRoutes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == routeId, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{routeId}' nicht gefunden.");
-        Permission.RequireMaySeeClassified(actor, route.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
         return route;
     }
 
@@ -955,10 +968,10 @@ public class DrugRouteService(
         var ids = new[] { fromId, toId }.Where(i => i is not null).Cast<string>().ToList();
         var factions = await db.Factions.IgnoreQueryFilters().AsNoTracking()
             .Where(f => ids.Contains(f.Id))
-            .Select(f => new { f.Id, f.Name, f.IsClassified, f.IsTRUClassified, f.IsHRBClassified })
+            .Select(f => new { f.Id, f.Name, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
         string Name(string? id) => factions.FirstOrDefault(f => f.Id == id) is { } f
-            && !(f.IsClassified || f.IsTRUClassified || f.IsHRBClassified) ? f.Name : Unnamed;
+            && f.SecrecyLevel == DocumentClassification.None ? f.Name : Unnamed;
         // the faction history is read by everyone who sees the faction
         var routeLabel = route.IsRestricted ? "eine eingestufte Route" : $"{route.Designation} ({route.CaseNumber})";
 

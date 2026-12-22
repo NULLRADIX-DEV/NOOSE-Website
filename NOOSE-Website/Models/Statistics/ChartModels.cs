@@ -1,4 +1,6 @@
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Statistics;
 
@@ -229,15 +231,19 @@ public static class StatisticsBuckets
 }
 
 /// <summary>What the current viewer may see plus the window they selected; the parameter every chart service takes.</summary>
-/// <remarks>
-/// <paramref name="IncludeClassified"/> is already the AND of "may read classified" and the filter-bar
-/// toggle, so a service never has to consult the principal again. It is also the only visibility axis in
-/// the cache key, which keeps that key at two values.
-/// </remarks>
-public record StatisticsScope(bool IncludeClassified, StatisticsRange Range)
+/// <remarks>Viewer carries the filter toggle and the cache key.</remarks>
+public record StatisticsScope(ViewerScope Viewer, StatisticsRange Range)
 {
+    /// <summary>The viewer's own figures, or those every agent reads when the restricted records are switched off.</summary>
+    public static StatisticsScope For(ViewerScope viewer, StatisticsRange range, bool includeRestricted = true)
+        => new(includeRestricted || !(viewer.Clearance.IsInternal || viewer.Clearance.SeesAll)
+            ? viewer : viewer with { Clearance = ClearanceScope.Everyone }, range);
+
+    /// <summary>What the records behind the figures are filtered by.</summary>
+    public ClearanceScope Clearance => Viewer.Clearance;
+
     /// <summary>Cache-key fragment: the visibility axis plus the window.</summary>
-    public string CacheToken => $"{(IncludeClassified ? "c" : "n")}:{StatisticsRangeDisplay.Token(Range)}";
+    public string CacheToken => $"{Viewer.RecordKey}:{StatisticsRangeDisplay.Token(Range)}";
 
     /// <summary>Bucket width derived from the window.</summary>
     public StatisticsGranularity Granularity => StatisticsRangeDisplay.Granularity(Range);

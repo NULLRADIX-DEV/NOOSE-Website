@@ -97,7 +97,7 @@ public sealed class RecordHeaderServiceTests : IDisposable
         var partnerState = await _service.GetAsync(nameof(Person), id, Partner);
 
         var tags = await _tags.GetForRecordAsync(nameof(Person), id);
-        var active = (await _abductions.GetForTargetAsync(nameof(Person), id))
+        var active = (await _abductions.GetForTargetAsync(nameof(Person), id, TestScopes.Leader))
             .Where(c => c.Status == CompromiseStatus.Compromised).ToList();
         Assert.Equal(tags.Select(t => t.Id), internalState.Tags.Select(t => t.Id));
         Assert.Equal([$"Alpha-{id}", $"Beta-{id}"], internalState.Tags.Select(t => t.Name));
@@ -149,18 +149,18 @@ public sealed class RecordHeaderServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var active = await _abductions.GetActiveForTargetAsync(nameof(Person), id);
+        var active = await _abductions.GetActiveForTargetAsync(nameof(Person), id, TestScopes.Leader);
 
         var row = Assert.Single(active);
         Assert.Equal("p-2-c1", row.CompromiseId);
         Assert.Equal(CompromiseStatus.Compromised, row.Status);
-        Assert.Equal(2, (await _abductions.GetForTargetAsync(nameof(Person), id)).Count);
+        Assert.Equal(2, (await _abductions.GetForTargetAsync(nameof(Person), id, TestScopes.Leader)).Count);
     }
 
     [Fact]
     public async Task Hidden_record_state_is_empty()
     {
-        var classified = SeedPerson("p-3", p => p.IsClassified = true);
+        var classified = SeedPerson("p-3", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var unreleased = SeedPerson("p-4");
         using (var db = _ctx.NewContext())
         {

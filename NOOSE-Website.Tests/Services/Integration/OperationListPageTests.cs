@@ -23,7 +23,7 @@ public sealed class OperationListPageTests
             .Returns(new RecencySettings(30, 90, false));
         return new OperationService(ctx.Factory, Substitute.For<ICaseNumberService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
-            cache ?? new MemoryCache(new MemoryCacheOptions()));
+            cache ?? new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(
@@ -71,11 +71,11 @@ public sealed class OperationListPageTests
     private static Operation[] Mixed() =>
     [
         O("o1", "Alpha", "FIB-OP-1", o => { o.Type = "Razzia"; o.Status = OperationStatus.Planned; o.Classification = Classification.SuspicionCase; o.CreatedAt = Now.AddDays(-100); o.Start = Now.AddDays(-50); }),
-        O("o2", "Bravo", "FIB-OP-3", o => { o.Type = "Observation"; o.Status = OperationStatus.Running; o.Classification = Classification.ReviewCase; o.IsClassified = true; o.CreatedAt = Now.AddDays(-40); }),
+        O("o2", "Bravo", "FIB-OP-3", o => { o.Type = "Observation"; o.Status = OperationStatus.Running; o.Classification = Classification.ReviewCase; o.SecrecyLevel = DocumentClassification.Leadership; o.CreatedAt = Now.AddDays(-40); }),
         O("o3", "Charlie", "FIB-OP-2", o => { o.Status = OperationStatus.Completed; o.Classification = Classification.SecuredStateThreatening; o.Start = Now.AddDays(-5); }),
-        O("o4", "Delta", "FIB-OP-5", o => { o.IsClassified = true; o.IsTRUClassified = true; o.ModifiedAt = Now.AddDays(-3); }),
+        O("o4", "Delta", "FIB-OP-5", o => { o.SecrecyLevel = DocumentClassification.Tru; o.ModifiedAt = Now.AddDays(-3); }),
         O("o5", "Echo", "FIB-OP-4", o => { o.AgingDisabled = true; o.CreatedAt = Now.AddDays(-200); o.Type = "Zugriff"; }),
-        O("o6", "Foxtrot", "FIB-OP-6", o => { o.IsClassified = true; o.IsHRBClassified = true; }),
+        O("o6", "Foxtrot", "FIB-OP-6", o => { o.SecrecyLevel = DocumentClassification.Hrb; }),
     ];
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class OperationListPageTests
         Assert.Equal(6, leader.Total);
         Assert.Equal(3, junior.Total);
         Assert.Equal(["o1", "o3", "o5"], junior.Items.Select(r => r.Id).Order());
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(4, hrb.Total);
         Assert.Contains(hrb.Items, r => r.Id == "o6");
         Assert.DoesNotContain(hrb.Items, r => r.Id == "o4");
@@ -361,7 +361,7 @@ public sealed class OperationListPageTests
         "status" => (int)r.Status,
         "beginn" => r.Start ?? DateTime.MinValue,
         "einstufung" => (int)r.Classification,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Level,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

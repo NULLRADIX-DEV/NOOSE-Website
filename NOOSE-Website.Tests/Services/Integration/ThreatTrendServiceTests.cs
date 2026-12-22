@@ -248,7 +248,7 @@ public sealed class ThreatTrendServiceTests
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
             db.Factions.Add(Seed.Faction(id: "f2", name: "Vagos"));
-            db.Factions.Add(Seed.Faction(id: "fx", name: "Geheim", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "fx", name: "Geheim", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var now = DateTime.UtcNow;
@@ -274,7 +274,7 @@ public sealed class ThreatTrendServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas"));
-            db.Factions.Add(Seed.Faction(id: "fx", name: "Geheim", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "fx", name: "Geheim", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var now = DateTime.UtcNow;

@@ -40,7 +40,7 @@ public static class OperationFieldDisplay
         OperationField.Legitimation => "Legitimation",
         OperationField.InvolvedAgencies => "Beteiligte Behörden",
         OperationField.Evidence => "Beweismittel",
-        OperationField.SecrecyLevel => "VS-Stufe",
+        OperationField.SecrecyLevel => "Freigabestufe",
         _ => field.ToString(),
     };
 }

@@ -21,7 +21,7 @@ public sealed class RegulationLinkTests
 
     private static ClaimsPrincipal Trainee() => Plain("trainee");
 
-    private static ClaimsPrincipal SectionChief() => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+    private static ClaimsPrincipal Board() => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.AssistantDirector).Build();
 
     private static Warrant WarrantRow(string id, string personId, string caseNumber, WarrantType type = WarrantType.Arrest)
         => new()
@@ -100,7 +100,7 @@ public sealed class RegulationLinkTests
         Assert.Equal("/dienstverordnung/absatz/p1", link.Href);
         Assert.Equal("DVO Vorwort · Leitbild", Assert.Single(trainee, l => l.OtherId == "p0").OtherDesignation);
 
-        Assert.Equal("p-rep,p0,p1", Sorted((await For(SectionChief())).Select(l => l.OtherId)));
+        Assert.Equal("p-rep,p0,p1", Sorted((await For(Board())).Select(l => l.OtherId)));
         // a partner never reaches the case, let alone the paragraph
         Assert.Empty(await For(Partner()));
     }
@@ -139,7 +139,7 @@ public sealed class RegulationLinkTests
         foreach (var id in new[] { "gibt-es-nicht", "p-trash", "p-orphan" })
         {
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateAsync(
-                nameof(Case), "c1", nameof(RegulationParagraph), id, null, SectionChief()));
+                nameof(Case), "c1", nameof(RegulationParagraph), id, null, Board()));
         }
         // a partner may not link the regulation anywhere
         await Assert.ThrowsAnyAsync<Exception>(() => svc.CreateAsync(
@@ -162,7 +162,7 @@ public sealed class RegulationLinkTests
         using var ctx = new SqliteTestContext();
         await using (var seed = ctx.NewContext())
         {
-            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.IsClassified = true));
+            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.Warrants.AddRange(WarrantRow("w-open", "p-open", "FIB-AN-2026-0001"), WarrantRow("w-vs", "p-vs", "FIB-AN-2026-0002"));
             SeedRegulation(seed);
             await seed.SaveChangesAsync();
@@ -172,7 +172,7 @@ public sealed class RegulationLinkTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateAsync(
             nameof(RegulationParagraph), "p1", nameof(Warrant), "w-vs", null, Trainee()));
         await svc.CreateAsync(nameof(RegulationParagraph), "p1", nameof(Warrant), "w-open", null, Trainee());
-        await svc.CreateAsync(nameof(RegulationParagraph), "p1", nameof(Warrant), "w-vs", null, SectionChief());
+        await svc.CreateAsync(nameof(RegulationParagraph), "p1", nameof(Warrant), "w-vs", null, Board());
 
         await using var db = ctx.NewContext();
         Assert.Equal(2, await db.Links.CountAsync());
@@ -210,7 +210,7 @@ public sealed class RegulationLinkTests
         using var ctx = new SqliteTestContext();
         await using (var seed = ctx.NewContext())
         {
-            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.IsClassified = true));
+            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.Warrants.AddRange(WarrantRow("w-open", "p-open", "FIB-AN-2026-0001"), WarrantRow("w-vs", "p-vs", "FIB-AN-2026-0002"));
             SeedRegulation(seed);
             seed.Links.AddRange(
@@ -221,7 +221,7 @@ public sealed class RegulationLinkTests
         var svc = Links(ctx);
 
         var trainee = await svc.GetForRecordAsync(nameof(RegulationParagraph), "p1", ViewerScope.From(Trainee()));
-        var chief = await svc.GetForRecordAsync(nameof(RegulationParagraph), "p1", ViewerScope.From(SectionChief()));
+        var chief = await svc.GetForRecordAsync(nameof(RegulationParagraph), "p1", ViewerScope.From(Board()));
 
         Assert.Equal("w-open", Assert.Single(trainee).OtherId);
         Assert.Equal("w-open,w-vs", Sorted(chief.Select(l => l.OtherId)));
@@ -273,9 +273,9 @@ public sealed class RegulationLinkTests
         var mentions = new MentionService(ctx.Factory, Substitute.For<ISearchService>(), DbFanOutGate.Unbounded);
         var text = $"Siehe {MentionParser.Token(nameof(RegulationParagraph), id)}.";
 
-        foreach (var (isLeadership, meId) in new[] { (false, "trainee"), (true, "chief") })
+        foreach (var viewer in new[] { TestScopes.Field("trainee"), TestScopes.Board("chief") })
         {
-            var reference = Assert.Single((await mentions.ResolveAsync(text, isLeadership, meId)).Where(s => s.IsReference));
+            var reference = Assert.Single((await mentions.ResolveAsync(text, viewer)).Where(s => s.IsReference));
             Assert.False(reference.Hidden);
             Assert.Equal("DVO Abschnitt 1 · Funkdisziplin", reference.Text);
             Assert.Equal($"/dienstverordnung/absatz/{id}", reference.Href);
@@ -288,7 +288,7 @@ public sealed class RegulationLinkTests
         using var ctx = new SqliteTestContext();
         await using (var seed = ctx.NewContext())
         {
-            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.IsClassified = true));
+            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.Warrants.AddRange(WarrantRow("w-open", "p-open", "FIB-AN-2026-0001"), WarrantRow("w-vs", "p-vs", "FIB-AN-2026-0002"));
             SeedRegulation(seed);
             await seed.SaveChangesAsync();
@@ -307,7 +307,7 @@ public sealed class RegulationLinkTests
                 new SearchViewer(user, ViewerScope.From(user), null, DateTime.UtcNow));
         }
 
-        var chief = await Resolve(SectionChief());
+        var chief = await Resolve(Board());
         Assert.Equal(4, chief.Count);
         var paragraph = chief[(nameof(RegulationParagraph), "p1")];
         Assert.Equal("Funkdisziplin", paragraph.Title);
@@ -334,7 +334,7 @@ public sealed class RegulationLinkTests
         await using (var seed = ctx.NewContext())
         {
             seed.Cases.Add(Seed.Case("c1", "Ermittlung"));
-            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.IsClassified = true));
+            seed.People.AddRange(Seed.Person("p-open", "Otto"), Seed.Person("p-vs", "Vera", p => p.SecrecyLevel = DocumentClassification.Leadership));
             seed.Warrants.AddRange(WarrantRow("w-open", "p-open", "FIB-AN-2026-0001"), WarrantRow("w-vs", "p-vs", "FIB-AN-2026-0002"));
             var first = LinkRow(nameof(Case), "c1", nameof(Warrant), "w-open");
             first.CreatedAt = Stamp;
@@ -343,7 +343,7 @@ public sealed class RegulationLinkTests
             seed.Links.AddRange(first, second);
             await seed.SaveChangesAsync();
         }
-        var user = viewer == "chief" ? SectionChief() : Trainee();
+        var user = viewer == "chief" ? Board() : Trainee();
 
         var entries = (await new TimelineService(ctx.Factory).GetTimelineAsync(nameof(Case), "c1", user))
             .Where(e => e.Category == TimelineCategory.Link).OrderBy(e => e.Timestamp).ToList();

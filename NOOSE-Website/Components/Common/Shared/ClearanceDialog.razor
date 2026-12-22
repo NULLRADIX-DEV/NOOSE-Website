@@ -1,0 +1,52 @@
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <ClearancePicker @bind-Value="_level" Draft="Draft" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">Speichern</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClearanceDraft Draft { get; set; } = default!;
+
+    private DocumentClassification _level;
+
+    protected override void OnInitialized() => _level = Draft.Stored;
+
+    private async Task SaveAsync()
+    {
+        var agents = Draft.ListToSend(_level);
+        var untouched = _level == Draft.Stored && agents is null && Draft.Problem(_level) is null;
+        if (untouched)
+        {
+            Cancel();
+            return;
+        }
+        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Draft, _level) is { } reason)
+        {
+            MudDialog.Close(DialogResult.Ok(new Result(_level, agents, reason)));
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    /// <summary>SapAgentIds null keeps the list.</summary>
+    public sealed record Result(DocumentClassification Level, IReadOnlyList<string>? SapAgentIds, string Reason);
+
+    /// <summary>Shows the dialog; null when nothing changed.</summary>
+    public static async Task<Result?> ShowAsync(IDialogService dialog, ClearanceDraft draft)
+    {
+        var parameters = new DialogParameters<ClearanceDialog> { { x => x.Draft, draft } };
+        var reference = await dialog.ShowAsync<ClearanceDialog>("Freigabestufe ändern", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: Result choice } ? choice : null;
+    }
+}

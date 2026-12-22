@@ -84,16 +84,32 @@ Die Gefahrenlage auf `/lage` ist eine Aussage der Führung und wird nirgends ber
 | Operation | `Operationen` | ✓ | - |
 | Taskforce | `Taskforces` | - | - |
 
-Es gibt zwei Arten von Einstufung, und der Server setzt beide durch. `Classification` ist der Status einer Akte, `DocumentClassification` die VS-Stufe eines Dokuments:
+Es gibt zwei Arten von Einstufung, und der Server setzt beide durch. `Classification` ist der Status einer Akte:
 
-| Wert | `Classification` | `DocumentClassification` |
-|---|---|---|
-| 0 | `Unknown`, nicht eingestuft | `None`, für alle |
-| 1 | `ReviewCase`, Prüffall | `Leadership` |
-| 2 | `SuspicionCase`, Verdachtsfall | `Tru`, angezeigt als „VS – HRT“ |
-| 3 | `SecuredStateThreatening`, gesichert staatsgefährdend | `Hrb`, angezeigt als „VS – Administration“ |
+| Wert | `Classification` |
+|---|---|
+| 0 | `Unknown`, nicht eingestuft |
+| 1 | `ReviewCase`, Prüffall |
+| 2 | `SuspicionCase`, Verdachtsfall |
+| 3 | `SecuredStateThreatening`, gesichert staatsgefährdend |
 
-Die Enum-Namen `Tru` und `Hrb` blieben aus der Zeit vor den Abteilungen, weil die Zahl in der Datenbank steht. Die höchste Einstufung einer Akte setzt direkt, wer ab Senior Special Agent ist oder Admin. Alle anderen stellen dafür einen Antrag.
+`DocumentClassification` ist die Freigabestufe. Sie steht in der Spalte `Freigabe` und bestimmt, wer eine Akte lesen darf. Es gibt sie an Personen, Fraktionen, Personengruppen, Parteien, Operationen, Vorgängen, Routen, Dokumenten und Bibliotheksdateien:
+
+| Wert | `DocumentClassification` | Anzeige | Leser |
+|---|---|---|---|
+| 0 | `None` | Offen | alle Agenten, nach Freigabe auch Partner |
+| 1 | `Leadership` | EAP | Board |
+| 2 | `Tru` | RAP | HRT und Agenten mit einzeln vergebener Freigabe |
+| 3 | `Hrb` | AAP | Administration Division und Agenten mit einzeln vergebener Freigabe |
+| 4 | `Fap` | FAP | alle Agenten, keine Partner |
+| 5 | `Sap` | SAP | Agenten auf der Liste der Akte |
+| 6 | `DepartmentDoa` | DOA intern | Mitglieder des Departments |
+| 7 | `DepartmentGiu` | GIU intern | Mitglieder des Departments |
+| 8 | `DepartmentCiu` | CIU intern | Mitglieder des Departments |
+
+Board, Admins und die Nur-Lese-Aufsicht lesen jede Stufe. Die Regel steht in `Authorization/ClearanceScope.cs`. Die SAP-Listen liegen in `SapFreigaben`, einzeln vergebene AAP und RAP in `AgentSicherheitsfreigaben`. Taskforces, Funkkanäle und Einsatzalarme haben keine Freigabestufe, sondern einen eigenen Schalter `IsClassified`.
+
+Die Enum-Namen `Leadership`, `Tru` und `Hrb` blieben aus der Zeit vor den Freigabestufen, weil die Zahl in der Datenbank steht. Die höchste Einstufung einer Akte setzt direkt, wer ab Senior Special Agent ist oder Admin. Alle anderen stellen dafür einen Antrag.
 
 Der Bedrohungs-Score gilt für Personen und Fraktionen und liegt zwischen 0 und 100. Sein Anker folgt der Einstufung, 75 für gesichert staatsgefährdend, 50 für einen Verdachtsfall, 12 für einen Prüffall und 0 ohne Einstufung. Ein optionaler Konfidenzwert bildet Datenlücken ab, die Begründung liegt strukturiert in `BedrohungsDetailJson`. `null` heißt nicht bewertet, etwa bei Fraktionen des Staates. `ThreatScoreSweepWorker` rechnet täglich alles neu.
 
@@ -139,7 +155,7 @@ Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusa
 |------|-----------|
 | `IsAdmin` | Vollzugriff, zählt als Führung und überspringt jede Anforderung an den Dienstgrad |
 | `IsTRU` | altes Kennzeichen der Tactical Response Unit, heute für HRT-Mitglieder unterhalb des Boards. Es bleibt als Spalte, wird aber aus der Abteilung geschrieben und nie von Hand gesetzt |
-| `IsHRB` | Administration Division, ab Special Agent. Zugriff auf VS-Dokumente der Administration und auf die Verwaltung des Recruitings |
+| `IsHRB` | Administration Division, ab Special Agent. Zugriff auf Akten der Stufe AAP und auf die Verwaltung des Recruitings |
 | `IsTeamLead` | ein Marker ohne eigene Rechte |
 
 Urkunden unterschreibt je Abteilung ein eigener Unterzeichner, sonst der globale. Board und Admins dürfen für jede Abteilung unterschreiben, ein Section Chief oder Deputy Section Chief nur für die eigene (`DecorationRules.MaySign`).

@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class RecordOpenServiceTests : IDisposable
 {
     private static readonly CurrentUserInfo Falke = new("agent-1", "Falke", false, false, false);
-    private static readonly ViewerScope Leader = new(true, true, "agent-1", null);
+    private static readonly ViewerScope Leader = TestScopes.Board("agent-1");
     private static readonly ViewerScope Plain = new(false, false, "agent-1", null);
 
     private readonly SqliteTestContext _ctx = new();
@@ -64,7 +64,7 @@ public sealed class RecordOpenServiceTests : IDisposable
     public async Task Hidden_record_writes_no_row_and_returns_no_head(string kind)
     {
         Seed(
-            Infrastructure.Seed.Person("p-vs", configure: p => p.IsClassified = true),
+            Infrastructure.Seed.Person("p-vs", configure: p => p.SecrecyLevel = DocumentClassification.Leadership),
             Infrastructure.Seed.Person("p-open"),
             Infrastructure.Seed.Person("p-gone", configure: p => p.IsDeleted = true));
         var (id, scope) = kind switch

@@ -357,6 +357,8 @@ public class AuditEntityDisplayTests
 
     [Theory]
     [InlineData("AbductionCompromise", "Entführung: Kompromittierte Akte")]
+    [InlineData("AgentClearanceGrant", "Agent: Sicherheitsfreigabe")]
+    [InlineData("SapGrant", "Akte: SAP-Liste")]
     [InlineData("AgentTestAnswer", "Test: Antwort")]
     [InlineData("AnnouncementAcknowledgment", "Ankündigung: Kenntnisnahme")]
     [InlineData("AppointmentAssignment", "Termin: Teilnehmer")]
@@ -468,6 +470,8 @@ public class AuditEntityDisplayTests
     [Theory]
     [InlineData("AbductionCompromise")]
     [InlineData("AgentTestAnswer")]
+    [InlineData("AgentClearanceGrant")]
+    [InlineData("SapGrant")]
     [InlineData("AnnouncementAcknowledgment")]
     [InlineData("AppointmentAssignment")]
     [InlineData("BewerbungMessage")]

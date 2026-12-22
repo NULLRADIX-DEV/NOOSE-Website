@@ -58,7 +58,7 @@ public sealed class InformantServiceTests
     private static string SeedPerson(SqliteTestContext ctx, string name = "Klara Klarname", bool classified = false)
     {
         using var db = ctx.NewContext();
-        var person = Seed.Person(name: name, configure: p => p.IsClassified = classified);
+        var person = Seed.Person(name: name, configure: p => p.SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None);
         db.People.Add(person);
         db.SaveChanges();
         return person.Id;
@@ -536,7 +536,7 @@ public sealed class InformantServiceTests
         MarkDeleted(ctx, byName);
         MarkDeleted(ctx, byPerson);
 
-        var trash = await svc.GetTrashAsync();
+        var trash = await svc.GetTrashAsync(TestScopes.Leader);
 
         // the name follows the same source rule as the file itself: linked person first, then free text
         Assert.Equal("Max Mustermann", trash.Single(t => t.Id == byName).Name);
@@ -558,7 +558,7 @@ public sealed class InformantServiceTests
 
         Assert.NotNull(await svc.GetDetailAsync(id, Junior()));
         Assert.Single(await svc.GetMeetingsAsync(id, Junior()));
-        Assert.Empty(await svc.GetTrashAsync());
+        Assert.Empty(await svc.GetTrashAsync(TestScopes.Leader));
     }
 
     [Fact]

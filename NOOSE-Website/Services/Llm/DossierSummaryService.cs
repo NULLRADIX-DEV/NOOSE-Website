@@ -55,6 +55,11 @@ public sealed class DossierSummaryService(
         {
             return null;
         }
+        // FIB agents only
+        if (scope.IsPartner)
+        {
+            return new DossierSummaryView(IsConfigured, false, null, null, false);
+        }
 
         var row = await db.DossierSummaries.AsNoTracking()
             .FirstOrDefaultAsync(x => x.EntityType == entityType && x.EntityId == entityId, cancellationToken);
@@ -67,7 +72,11 @@ public sealed class DossierSummaryService(
         // Null scope on purpose: the cached brief is generated at minimum privilege, so the hash must be too.
         var context = await DossierContextBuilder.BuildAsync(db, entityType, entityId, null, cancellationToken);
         var stale = context is null || Hash(PromptRedactor.Clip(context.Value.Text)) != row.ContentHash;
-        return View(row, stale);
+        var view = View(row, stale);
+        // stale: other levels
+        return stale && view.Brief is { } brief && await ClosedAsync(db, brief, scope, cancellationToken)
+            ? new DossierSummaryView(IsConfigured, false, null, null, false)
+            : view;
     }
 
     public async Task<DossierSummaryView> GenerateAsync(string entityType, string entityId, ClaimsPrincipal actor, bool force, CancellationToken cancellationToken = default)
@@ -102,10 +111,17 @@ public sealed class DossierSummaryService(
         // Unchanged source and no force → reuse, no model call.
         if (!force && existing is not null && existing.ContentHash == hash && existing.BriefJson is not null)
         {
+            // backfill old brief
+            if (View(existing, stale: false).Brief is { Read: null } older)
+            {
+                existing.BriefJson = JsonSerializer.Serialize(older with { Read = context.Named ?? [] }, DossierBrief.Json);
+                await db.SaveChangesAsync(cancellationToken);
+            }
             return View(existing, stale: false);
         }
 
-        var (brief, briefModel) = await RequestBriefAsync(entityType, entityId, context.Title, userPrompt, actor, cancellationToken);
+        var (brief, briefModel) = await RequestBriefAsync(entityType, entityId, context.Title, userPrompt,
+            context.Named ?? [], actor, cancellationToken);
         if (brief is null)
         {
             throw new InvalidOperationException(
@@ -123,7 +139,7 @@ public sealed class DossierSummaryService(
             db.DossierSummaries.Add(existing);
         }
         existing.ContentHash = hash;
-        existing.BriefJson = JsonSerializer.Serialize(brief, DossierBrief.Json);
+        existing.BriefJson = JsonSerializer.Serialize(brief with { Read = context.Named ?? [] }, DossierBrief.Json);
         existing.SchemaVersion = NooseiSchemas.KurzbriefVersion;
         existing.PromptVersion = NooseiPrompts.BriefPromptVersion;
         // the upstream the brief actually ran on; a model id only identifies a model together with its endpoint
@@ -145,7 +161,8 @@ public sealed class DossierSummaryService(
     /// and then wrote nonsense will do it again on the next provider, and the agent pays twice for nothing.
     /// </remarks>
     private async Task<(DossierBrief? Brief, string? Model)> RequestBriefAsync(
-        string entityType, string entityId, string title, string userPrompt, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        string entityType, string entityId, string title, string userPrompt, IReadOnlyList<RecordRef> named,
+        ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var provider = (await providerService.GetStateAsync(cancellationToken)).Active;
         var rungs = Rungs(provider).ToList();
@@ -167,7 +184,8 @@ public sealed class DossierSummaryService(
                         EntityId: entityId,
                         ContextRefs: [new LlmContextRef(entityType, entityId, title)],
                         RequireCapableProviders: requireCapable,
-                        CountsAsUse: false),
+                        CountsAsUse: false,
+                        Evidence: () => new NooseiSources([], named, true)),
                     actor,
                     cancellationToken);
 
@@ -314,6 +332,26 @@ public sealed class DossierSummaryService(
     private static readonly Regex FenceRegex = new(@"^```[a-zA-Z]*\s*|\s*```$", RegexOptions.Multiline | RegexOptions.Compiled);
 
     // ---- helpers ----
+
+    /// <summary>True if the brief was made of a record this reader may not open.</summary>
+    /// <remarks>Its stored list decides; only a brief from before the list is searched for names.</remarks>
+    private static async Task<bool> ClosedAsync(AppDbContext db, DossierBrief brief, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        if (scope.Clearance.SeesAll)
+        {
+            return false;
+        }
+        return brief.Read is { } read
+            ? (await RecordVisibility.HiddenRefsAsync(db, read.Select(r => (r.Type, r.Id)).ToList(), scope, cancellationToken)).Count > 0
+            : (await HiddenNames.LoadAsync(db, scope, cancellationToken)).In(Flat(brief));
+    }
+
+    /// <summary>Everything a brief says, for a search through it.</summary>
+    private static string Flat(DossierBrief brief)
+        => string.Join('\n', new[] { brief.Tldr, brief.EinstufungBewertung, brief.Risiko.Begruendung }
+            .Concat(brief.Kernpunkte).Concat(brief.OffenePunkte)
+            .Concat(brief.Verbindungen.SelectMany(v => new[] { v.Wer, v.Art, v.Relevanz }))
+            .Concat(brief.Verlauf.Select(v => v.Was)));
 
     private DossierSummaryView View(DossierSummary row, bool stale)
     {

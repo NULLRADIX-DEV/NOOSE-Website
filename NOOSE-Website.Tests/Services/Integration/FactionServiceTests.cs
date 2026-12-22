@@ -64,7 +64,7 @@ public sealed class FactionServiceTests
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
             Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
 
     // ==================== GetListAsync ====================
 
@@ -74,7 +74,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => { f.IsClassified = true; f.CaseNumber = "F-1"; }));
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => { f.SecrecyLevel = DocumentClassification.Leadership; f.CaseNumber = "F-1"; }));
             db.Factions.Add(Seed.Faction(id: "f2", name: "Vagos", configure: f => f.CaseNumber = "F-2"));
             db.SaveChanges();
         }
@@ -91,7 +91,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => { f.IsClassified = true; f.CaseNumber = "F-1"; }));
+            db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas", configure: f => { f.SecrecyLevel = DocumentClassification.Leadership; f.CaseNumber = "F-1"; }));
             db.Factions.Add(Seed.Faction(id: "f2", name: "Vagos", configure: f => f.CaseNumber = "F-2"));
             db.SaveChanges();
         }
@@ -128,7 +128,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -164,7 +164,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetTrashAsync();
+        var result = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Single(result);
         Assert.Equal("dead", result[0].Id);
@@ -179,13 +179,13 @@ public sealed class FactionServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas Gang", configure: f => f.CaseNumber = "F-1"));
-            db.Factions.Add(Seed.Faction(id: "f2", name: "Ballas Secret", configure: f => { f.IsClassified = true; f.CaseNumber = "F-2"; }));
+            db.Factions.Add(Seed.Faction(id: "f2", name: "Ballas Secret", configure: f => { f.SecrecyLevel = DocumentClassification.Leadership; f.CaseNumber = "F-2"; }));
             db.Factions.Add(Seed.Faction(id: "f3", name: "Vagos", configure: f => f.CaseNumber = "F-3"));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync("Ballas", isLeadership: false);
+        var result = await svc.SearchAsync("Ballas", TestScopes.Junior);
 
         // classified "Ballas Secret" excluded for non-leadership.
         Assert.Single(result);
@@ -199,12 +199,12 @@ public sealed class FactionServiceTests
         using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction(id: "f1", name: "Ballas Gang", configure: f => f.CaseNumber = "F-1"));
-            db.Factions.Add(Seed.Faction(id: "f2", name: "Ballas Secret", configure: f => { f.IsClassified = true; f.CaseNumber = "F-2"; }));
+            db.Factions.Add(Seed.Faction(id: "f2", name: "Ballas Secret", configure: f => { f.SecrecyLevel = DocumentClassification.Leadership; f.CaseNumber = "F-2"; }));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync("Ballas", isLeadership: true);
+        var result = await svc.SearchAsync("Ballas", TestScopes.Leader);
 
         Assert.Equal(2, result.Count);
     }
@@ -327,7 +327,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -494,7 +494,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.ClassificationHistory.Add(new ClassificationHistory
             {
                 EntityType = nameof(Faction), EntityId = "f1", Value = Classification.ReviewCase,
@@ -568,7 +568,7 @@ public sealed class FactionServiceTests
         {
             db.Factions.Add(Seed.Faction(id: "f1"));
             db.People.Add(Seed.Person(id: "pub", name: "Public", configure: p => p.CaseNumber = "P-pub"));
-            db.People.Add(Seed.Person(id: "sec", name: "Secret", configure: p => { p.IsClassified = true; p.CaseNumber = "P-sec"; }));
+            db.People.Add(Seed.Person(id: "sec", name: "Secret", configure: p => { p.SecrecyLevel = DocumentClassification.Leadership; p.CaseNumber = "P-sec"; }));
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "pub" });
             db.FactionMembers.Add(new FactionMember { FactionId = "f1", PersonId = "sec" });
             db.SaveChanges();
@@ -627,7 +627,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person(id: "p1"));
             db.SaveChanges();
         }
@@ -635,6 +635,24 @@ public sealed class FactionServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.MemberAddAsync("f1", new MemberInput { PersonId = "p1" }, LowRank()));
+    }
+
+    [Fact]
+    public async Task MemberAddAsync_TreatsAHiddenPersonAsMissing()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction(id: "f1"));
+            db.People.Add(Seed.Person(id: "p1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => NewService(ctx).MemberAddAsync("f1", new MemberInput { PersonId = "p1" }, LowRank()));
+
+        using var check = ctx.NewContext();
+        Assert.False(await check.FactionMembers.AnyAsync());
     }
 
     // ==================== MembersBulkApplyAsync ====================
@@ -1173,7 +1191,7 @@ public sealed class FactionServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("f1", isLeadership: true);
+        var result = await svc.GetHistoryAsync("f1", TestScopes.Leader);
 
         // faction + member audits, but not the unrelated "other" faction entry.
         Assert.Equal(2, result.Count);
@@ -1185,13 +1203,13 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.AuditLogs.Add(new AuditLog { EntityType = nameof(Faction), EntityId = "f1", Timestamp = DateTime.UtcNow });
             db.SaveChanges();
         }
         var svc = NewService(ctx);
 
-        var result = await svc.GetHistoryAsync("f1", isLeadership: false);
+        var result = await svc.GetHistoryAsync("f1", TestScopes.Junior);
 
         Assert.Empty(result);
     }
@@ -1242,7 +1260,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.FactionPhotos.Add(new FactionPhoto { Id = "ph1", FactionId = "f1", FileNameSaved = "a.jpg" });
             db.SaveChanges();
         }
@@ -1292,7 +1310,7 @@ public sealed class FactionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction(id: "f1", configure: f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx, photo: PhotoStorage());

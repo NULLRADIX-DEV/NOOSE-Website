@@ -62,6 +62,8 @@
     /// <summary>Faction mode: entries owned by any current member of this faction.</summary>
     [Parameter] public string? FactionId { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private bool _load = true;
     private bool _showOwner;
     private List<EvidenceEntryDisplay> _rows = new();
@@ -76,16 +78,17 @@
         }
         _key = key;
         _load = true;
+        var viewer = ViewerScope.From((await AuthStateTask).User);
 
         if (!string.IsNullOrEmpty(FactionId))
         {
             _showOwner = true;
-            _rows = await Evidence.GetEntriesForFactionMembersAsync(FactionId);
+            _rows = await Evidence.GetEntriesForFactionMembersAsync(FactionId, viewer);
         }
         else if (!string.IsNullOrEmpty(OwnerType) && !string.IsNullOrEmpty(OwnerId))
         {
             _showOwner = false;
-            _rows = await Evidence.GetEntriesForOwnerAsync(OwnerType, OwnerId);
+            _rows = await Evidence.GetEntriesForOwnerAsync(OwnerType, OwnerId, viewer);
         }
         else
         {

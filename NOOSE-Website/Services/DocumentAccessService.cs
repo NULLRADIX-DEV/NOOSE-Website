@@ -28,23 +28,16 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var doc = await db.Documents.AsNoTracking()
             .Where(d => d.Id == documentId)
-            .Select(d => new { d.IsClassified, d.IsTRUClassified, d.IsHRBClassified, d.OwnerTaskforceId, d.CreatedById })
+            .Select(d => new { d.SecrecyLevel, d.OwnerTaskforceId, d.CreatedById })
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Dokument nicht gefunden.");
 
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
-        // diverges from DocumentViewerScope on purpose: read-only supervision can read the file but is
-        // never listed anywhere, so this answers "who is listed", not "who can read"
-        var q = db.Users.AsNoTracking().OnlySelectable();
-
-        // classification gate against stored fields: mayClassified(a) = IsAdmin || Rank >= floor
-        if (doc.IsClassified)
-            q = q.Where(a => a.IsAdmin || a.Rank >= LeadershipFloor);
-        else if (doc.IsTRUClassified)
-            q = q.Where(a => a.IsAdmin || a.Rank >= LeadershipFloor || a.IsTRU);
-        else if (doc.IsHRBClassified)
-            q = q.Where(a => a.IsAdmin || a.Rank >= LeadershipFloor || a.IsHRB);
+        // listed, not readable
+        var q = RecordVisibility.ByLevel(db.Users.AsNoTracking().OnlySelectable(), db, nameof(Document), documentId,
+            doc.SecrecyLevel, DateTime.UtcNow);
 
         // taskforce-internal: members and leadership/admin only
         if (doc.OwnerTaskforceId is { } tfId)
@@ -82,6 +75,7 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Dokument nicht gefunden.");
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
         var target = await db.Users.AsNoTracking()
             .Where(a => a.Id == agentId)
@@ -120,6 +114,7 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Dokument nicht gefunden.");
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
         var row = await db.DocumentAccessExclusions
             .FirstOrDefaultAsync(x => x.DocumentId == documentId && x.AgentId == agentId, cancellationToken);

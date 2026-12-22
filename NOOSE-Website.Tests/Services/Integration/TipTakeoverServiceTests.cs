@@ -65,8 +65,8 @@ public sealed class TipTakeoverServiceTests
             new PublicTemplateService(factory), Substitute.For<IDiscordWebhookService>(), new TipsBroadcaster());
 
         var people = new PersonService(factory, Substitute.For<IFileStorageService>(), suggestion, caseNumbers,
-            threat, notifications, wanted, Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat));
-        var cases = new CaseService(factory, caseNumbers, suggestion, notifications, Substitute.For<IRecencyService>());
+            threat, notifications, wanted, Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat), new SapGrantService(factory));
+        var cases = new CaseService(factory, caseNumbers, suggestion, notifications, Substitute.For<IRecencyService>(), new SapGrantService(factory));
         var observations = new ObservationService(factory, threat, notifications);
         var links = new LinkService(factory, threat);
 
@@ -199,7 +199,7 @@ public sealed class TipTakeoverServiceTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == ExistingPersonId);
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
         var host = NewHost(ctx);
@@ -218,7 +218,7 @@ public sealed class TipTakeoverServiceTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == ExistingPersonId);
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
         var host = NewHost(ctx);
@@ -269,7 +269,7 @@ public sealed class TipTakeoverServiceTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == ExistingPersonId);
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
         var host = NewHost(ctx);
@@ -290,7 +290,7 @@ public sealed class TipTakeoverServiceTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == ExistingPersonId);
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
         var host = NewHost(ctx);

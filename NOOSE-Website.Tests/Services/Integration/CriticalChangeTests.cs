@@ -95,6 +95,11 @@ public sealed class CriticalChangeTests
     [InlineData(DocumentClassification.Hrb, DocumentClassification.Leadership, false)]
     [InlineData(DocumentClassification.None, DocumentClassification.Tru, false)]
     [InlineData(DocumentClassification.Tru, DocumentClassification.Tru, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.None, true)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Tru, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.Sap, false)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.DepartmentGiu, false)]
+    [InlineData(DocumentClassification.Tru, DocumentClassification.Fap, true)]
     public void Loosening_is_every_move_that_lets_someone_new_read(
         DocumentClassification old, DocumentClassification @new, bool expected)
         => Assert.Equal(expected, CriticalChange.LoosensSecrecy(old, @new));
@@ -138,7 +143,7 @@ public sealed class CriticalChangeTests
         Assert.Collection(changes,
             c =>
             {
-                Assert.Equal("VS-Stufe", c.Field);
+                Assert.Equal("Freigabestufe", c.Field);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Tru), c.Alt);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), c.New);
             },
@@ -217,7 +222,7 @@ public sealed class CriticalChangeTests
             db.SaveChanges();
         }
 
-        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>())
+        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory))
             .MergeAsync("src", "dst", Leader());
 
         using var read = ctx.NewContext();
@@ -245,7 +250,7 @@ public sealed class CriticalChangeTests
             db.SaveChanges();
         }
 
-        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>())
+        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory))
             .MergeAsync("src", "dst", Leader());
 
         // source row is unrestricted, so its reason must not name the target
@@ -271,7 +276,7 @@ public sealed class CriticalChangeTests
             db.SaveChanges();
         }
 
-        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>())
+        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory))
             .MergeAsync("src", "dst", Leader());
 
         using var read = ctx.NewContext();
@@ -291,11 +296,66 @@ public sealed class CriticalChangeTests
             db.SaveChanges();
         }
 
-        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>())
+        await new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory))
             .MergeAsync("src", "dst", Leader());
 
         using var read = ctx.NewContext();
         Assert.False(read.People.Single(p => p.Id == "dst").IsWanted);
+    }
+
+    // deletes, no EAP
+    private static ClaimsPrincipal Chief()
+        => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+    [Theory]
+    [MemberData(nameof(ClassifiedTypes))]
+    public async Task Leadership_cannot_delete_a_record_it_may_not_see(string type)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedRecord(ctx, type, secrecy: DocumentClassification.Leadership);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => DeleteAsync(ctx, type, Reason, Chief()));
+
+        Assert.True(Exists(ctx, type));
+        Assert.Empty(AuditRows(ctx));
+    }
+
+    [Theory]
+    [MemberData(nameof(ClassifiedTypes))]
+    public async Task Leadership_cannot_restore_a_record_it_may_not_see(string type)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedRecord(ctx, type, secrecy: DocumentClassification.Leadership, deleted: true);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RestoreAsync(ctx, type, Chief()));
+
+        // still trashed
+        Assert.False(Exists(ctx, type));
+    }
+
+    [Theory]
+    [MemberData(nameof(ClassifiedTypes))]
+    public async Task Moving_a_record_onto_sap_lists_the_actor_and_off_it_clears_the_list(string type)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedRecord(ctx, type);
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("lead", Rank.Director));
+            db.SaveChanges();
+        }
+
+        await RefreshAsync(ctx, type, DocumentClassification.Sap, null, Leader());
+        Assert.Equal(DocumentClassification.Sap, SecrecyOf(ctx, type));
+        using (var db = ctx.NewContext())
+        {
+            var row = Assert.Single(db.SapGrants.ToList());
+            Assert.Equal((type, Id, "lead"), (row.EntityType, row.EntityId, row.AgentId));
+        }
+
+        await RefreshAsync(ctx, type, DocumentClassification.Leadership, null, Leader());
+        using var check = ctx.NewContext();
+        Assert.Empty(check.SapGrants.ToList());
     }
 
     // ---------- downgrading ----------
@@ -412,7 +472,7 @@ public sealed class CriticalChangeTests
         Assert.Collection(AuditDisplay.Parse(row.ChangesJson),
             c =>
             {
-                Assert.Equal("VS-Stufe", c.Field);
+                Assert.Equal("Freigabestufe", c.Field);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Leadership), c.Alt);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), c.New);
             },
@@ -471,7 +531,7 @@ public sealed class CriticalChangeTests
         }
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>())
+            new PersonMergeService(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory))
                 .MergeAsync("src", "dst", NonWriter("reader")));
 
         using var read = ctx.NewContext();
@@ -644,7 +704,7 @@ public sealed class CriticalChangeTests
                 WindowDays = 30, Threshold = 1,
                 Actions = [CounterIntelActionKind.Deleted, CounterIntelActionKind.Restored],
             },
-        ]);
+        ], viewer: null);
 
         var only = Assert.Single(events);
         Assert.Equal(CounterIntelActionKind.Deleted, only.Action);
@@ -658,29 +718,32 @@ public sealed class CriticalChangeTests
         return new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
             CaseNo(), threat, Substitute.For<INotificationService>(),
             Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static FactionService Factions(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
             Substitute.For<IFactionPhotoStorageService>(), Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(), Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
 
     private static PersonGroupService Groups(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>());
+            Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>(),
+            new SapGrantService(ctx.Factory));
 
     private static PartyService Parties(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<IPersonService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>());
+            Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
 
     private static CaseService Cases(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(),
+            new SapGrantService(ctx.Factory));
 
     private static OperationService Operations(SqliteTestContext ctx)
-        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+        => new(ctx.Factory, CaseNo(), Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()),
+            new SapGrantService(ctx.Factory));
 
     private static TaskforceService Taskforces(SqliteTestContext ctx)
         => new(ctx.Factory, CaseNo(), Substitute.For<INotificationService>());

@@ -11,6 +11,7 @@ using NOOSE_Website.Data.Entities.Informants;
 using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
+using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Personnel;
@@ -489,11 +490,21 @@ public sealed class AgentHandoverServiceTests
     }
 
     [Fact]
-    public async Task AFollowupOnAnAdminOnlySectionKeepsItsLinkOnlyForTheOperatorWhoMayOpenIt()
+    public async Task AFollowupOnAnotherDesksPageKeepsItsLinkOnlyForTheOperatorWhoMayOpenIt()
     {
         using var ctx = await SeededAsync();
         await using (var db = ctx.NewContext())
         {
+            db.Bewerbungen.Add(new Bewerbung
+            {
+                Id = "b-1", CaseNumber = "FIB-B-2026-0001", ApplicantUserId = "bewerber", Name = "Bea Werber",
+            });
+            db.Followups.Add(new Followup
+            {
+                Id = "f-application", EntityType = nameof(Bewerbung), EntityId = "b-1", ResponsibleAgentId = Gone,
+                DueAt = new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc),
+            });
+            // never follow-up target
             db.Followups.Add(new Followup
             {
                 Id = "f-partner", EntityType = "PartnerAgencyProfile", EntityId = "x", ResponsibleAgentId = Gone,
@@ -502,13 +513,16 @@ public sealed class AgentHandoverServiceTests
             await db.SaveChangesAsync();
         }
         var svc = Build(ctx).Svc;
-        var admin = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).WithCodename("Codename-lead").AsAdmin().Build();
+        // page is staffing's
+        var sectionChief = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SectionChief).WithCodename("Codename-lead").Build();
 
-        var withoutRight = (await svc.GetAsync(Gone, Leader())).Rows.Single(r => r.Id == "f-partner");
-        var withRight = (await svc.GetAsync(Gone, admin)).Rows.Single(r => r.Id == "f-partner");
+        var withoutRight = await svc.GetAsync(Gone, sectionChief);
+        var withRight = await svc.GetAsync(Gone, Leader());
 
-        Assert.Null(withoutRight.Href);
-        Assert.Equal("/einstellungen?tab=partner", withRight.Href);
+        Assert.Null(withoutRight.Rows.Single(r => r.Id == "f-application").Href);
+        Assert.Equal("/bewerbungen/b-1", withRight.Rows.Single(r => r.Id == "f-application").Href);
+        Assert.DoesNotContain(withRight.Rows, r => r.Id == "f-partner");
+        Assert.Equal(1, withRight.Hidden);
     }
 
     [Fact]

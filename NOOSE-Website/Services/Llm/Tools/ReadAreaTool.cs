@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Notifications;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
@@ -115,7 +117,7 @@ public sealed class ReadAreaTool(
                 case Templates: await TemplatesAsync(sb, max, context.Scope, cancellationToken); break;
                 case Recruiting: await RecruitingAsync(sb, max, context.Actor, cancellationToken); break;
                 case Keywords: await KeywordsAsync(sb, max, context.Scope, cancellationToken); break;
-                case Notifications: await NotificationsAsync(sb, max, context.Actor, cancellationToken); break;
+                case Notifications: await NotificationsAsync(sb, max, context, cancellationToken); break;
                 case Tickets: await TicketsAsync(sb, max, context.Actor, cancellationToken); break;
                 case PublicVoice: await PublicVoiceAsync(sb, max, context.Actor, cancellationToken); break;
                 default: await TrainingAsync(sb, max, cancellationToken); break;
@@ -456,6 +458,7 @@ public sealed class ReadAreaTool(
         sb.Append("— Personen (").Append(Math.Min(max, board.Count)).Append(" von ").Append(board.Count).AppendLine(") —");
         foreach (var p in board.Take(max))
         {
+            NamedRecords.Note(nameof(Data.Entities.People.Person), p.Id);
             sb.Append("• ").Append(Free(p.Name))
                 .Append(" | Aktenzeichen: ").Append(string.IsNullOrWhiteSpace(p.CaseNumber) ? "—" : p.CaseNumber)
                 .Append(" | Einstufung: ").Append(ClassificationDisplay.Name(p.Classification))
@@ -527,13 +530,12 @@ public sealed class ReadAreaTool(
 
     private async Task KeywordsAsync(StringBuilder sb, int max, ViewerScope scope, CancellationToken ct)
     {
-        // usage counts aggregate across records the viewer may not open; the Stichworte admin page is leadership-gated,
-        // so keep the global list to leadership. Per-record tags stay readable via the lies_akteninhalt stichworte section
+        // leadership-only global list
         if (!scope.MayClassifiedRead)
         {
             return;
         }
-        var rows = (await tags.GetWithUsageAsync(ct))
+        var rows = (await tags.GetWithUsageAsync(scope, ct))
             .OrderByDescending(t => t.Count).ThenBy(t => t.Tag.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         if (rows.Count == 0)
@@ -544,17 +546,31 @@ public sealed class ReadAreaTool(
         Section(sb, "Stichworte mit Nutzung", max, rows.Count, rows.Select(t => $"{Free(t.Tag.Name)} ({t.Count})"));
     }
 
-    private async Task NotificationsAsync(StringBuilder sb, int max, ClaimsPrincipal actor, CancellationToken ct)
+    private async Task NotificationsAsync(StringBuilder sb, int max, NooseiToolContext context, CancellationToken ct)
     {
+        var actor = context.Actor;
         // always the asking agent's own, by construction of the service — never anyone else's
-        var rows = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        // titles outlive rights
+        var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
+        bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
+            => n.Title == LinkedRecords.Withdrawn || (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record))
+                || hidden.In(n.Title)
+                // channels skip it
+                || (context.Scope.Clearance.ChannelOnly && n.Type == NotificationType.SavedSearchHit);
+        var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
+        var linked = page.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
+        var closed = context.Scope.Clearance.SeesAll ? [] : await RecordVisibility.HiddenRefsAsync(db, linked, context.Scope, ct);
+        NamedRecords.Note(linked.Where(r => !closed.Contains(r)));
+        var rows = page.Where(n => !Closed(n, closed)).ToList();
         if (rows.Count == 0)
         {
             return;
         }
         // GetOwnAsync returns only the most-recent page, so its count is not the grand total; take the exact unread
         // figure from the counter instead of deriving it from the page
-        var unread = await notifications.GetUnreadCountAsync(actor, ct);
+        var unread = Math.Max(0, await notifications.GetUnreadCountAsync(actor, ct)
+            - page.Count(n => n.ReadAt is null && Closed(n, closed)));
         sb.AppendLine("Benachrichtigungen");
         sb.Append("Ungelesen: ").Append(unread).AppendLine();
         sb.Append("— Neueste (").Append(Math.Min(max, rows.Count)).AppendLine(") —");

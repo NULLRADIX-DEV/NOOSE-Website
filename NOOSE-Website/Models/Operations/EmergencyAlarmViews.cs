@@ -20,4 +20,5 @@ public record EmergencyAlarmRow(string AgentId, string Codename, EmergencyAlarmA
 /// <summary>The alarm page: the summary, the answer list and what the viewer may do.</summary>
 public record EmergencyAlarmDetail(EmergencyAlarmSummary Summary, string? Location, string? Reason, DateTime Expiry,
     bool MayAnswer, EmergencyAlarmAnswer? MyAnswer, bool MayReping, bool MayEnd, bool MayConvert,
+    bool MayCreateOperation,
     IReadOnlyList<EmergencyAlarmRow> Rows);

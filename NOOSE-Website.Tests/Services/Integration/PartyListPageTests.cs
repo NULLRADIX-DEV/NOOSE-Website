@@ -22,7 +22,8 @@ public sealed class PartyListPageTests
             .Returns(new RecencySettings(30, 90, agingDisabled));
         return new PartyService(ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<IPersonService>(), Substitute.For<IThreatScoreService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IPartyPhotoStorageService>(), recency);
+            Substitute.For<INotificationService>(), Substitute.For<IPartyPhotoStorageService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader() => ViewerScope.From(
@@ -57,9 +58,9 @@ public sealed class PartyListPageTests
     private static Party[] Mixed() =>
     [
         G("p1", "Alpha", "FIB-PT-1", p => { p.Classification = Classification.SuspicionCase; p.CreatedAt = Now.AddDays(-100); }),
-        G("p2", "Bravo", "FIB-PT-3", p => { p.Classification = Classification.ReviewCase; p.IsClassified = true; p.CreatedAt = Now.AddDays(-40); }),
+        G("p2", "Bravo", "FIB-PT-3", p => { p.Classification = Classification.ReviewCase; p.SecrecyLevel = DocumentClassification.Leadership; p.CreatedAt = Now.AddDays(-40); }),
         G("p3", "Charlie", "FIB-PT-2", p => { p.Classification = Classification.SecuredStateThreatening; p.CreatedAt = Now.AddDays(-200); p.ModifiedAt = Now.AddDays(-5); }),
-        G("p4", "Delta", "FIB-PT-5", p => { p.IsClassified = true; p.IsTRUClassified = true; p.ModifiedAt = Now.AddDays(-3); }),
+        G("p4", "Delta", "FIB-PT-5", p => { p.SecrecyLevel = DocumentClassification.Tru; p.ModifiedAt = Now.AddDays(-3); }),
         G("p5", "Echo", "FIB-PT-4", p => { p.AgingDisabled = true; p.CreatedAt = Now.AddDays(-200); }),
     ];
 
@@ -77,7 +78,7 @@ public sealed class PartyListPageTests
         Assert.Equal(5, leader.Total);
         Assert.Equal(3, junior.Total);
         Assert.Equal(5, supervisor.Total);
-        Assert.DoesNotContain(junior.Items, r => r.IsClassified);
+        Assert.All(junior.Items, r => Assert.Equal(DocumentClassification.None, r.SecrecyLevel));
         Assert.Equal(junior.Total, junior.Items.Count);
         var firstPage = await svc.GetPageAsync(Q(0, 1), Junior());
         Assert.Single(firstPage.Items);
@@ -183,7 +184,7 @@ public sealed class PartyListPageTests
             db.People.AddRange(
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pb", "Open2"),
-                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.IsClassified = true),
+                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pd", "Gone", p => { p.IsDeleted = true; }));
             await db.SaveChangesAsync();
             db.PartyMembers.AddRange(
@@ -215,7 +216,7 @@ public sealed class PartyListPageTests
         {
             db.People.AddRange(
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pa", "Open"),
-                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.IsClassified = true),
+                NOOSE_Website.Tests.Infrastructure.Seed.Person("pc", "Secret", p => p.SecrecyLevel = DocumentClassification.Leadership),
                 NOOSE_Website.Tests.Infrastructure.Seed.Person("pd", "Gone", p => p.IsDeleted = true));
             await db.SaveChangesAsync();
             db.PartyMembers.AddRange(
@@ -230,7 +231,7 @@ public sealed class PartyListPageTests
         {
             var mayClassified = scope.MayClassifiedRead;
             var today = (await svc.GetListAsync(scope)).Single().Members
-                .Count(m => m.Person is not null && (mayClassified || !m.Person.IsClassified));
+                .Count(m => m.Person is not null && (mayClassified || !m.Person.IsRestricted));
             Assert.Equal(today, (await svc.GetPageAsync(Q(), scope)).Items.Single().MemberCount);
         }
     }
@@ -293,7 +294,7 @@ public sealed class PartyListPageTests
         "name" => r.Name,
         "mitglieder" => r.MemberCount,
         "einstufung" => (int)r.Classification,
-        "verschluss" => r.IsClassified,
+        "verschluss" => (int)r.SecrecyLevel,
         "aktualitaet" => (int)r.Level,
         "zuletzt" => r.Reference,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),

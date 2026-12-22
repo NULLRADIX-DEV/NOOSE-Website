@@ -67,6 +67,8 @@
                         </td>
                         <td class="noose-mobil-aus"><MudText Typo="Typo.caption">@r.Note</MudText></td>
                         <td>
+                            @if (!r.TargetHidden)
+                            {
                             <AuthorizeView Policy="@Policies.WriteAccess">
                                 <MudStack Row="true" Spacing="1">
                                     @if (r.Status == CompromiseStatus.Compromised)
@@ -89,6 +91,7 @@
                                     </MudTooltip>
                                 </MudStack>
                             </AuthorizeView>
+                            }
                         </td>
                     </tr>
                 }
@@ -114,7 +117,8 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => _rows = await AbductionService.GetCompromisesForAbductionAsync(AbductionId);
+    private async Task LoadAsync()
+        => _rows = await AbductionService.GetCompromisesForAbductionAsync(AbductionId, ViewerScope.From((await AuthStateTask).User));
 
     private async Task<IEnumerable<QuickHit>> Search(string value, CancellationToken token)
     {

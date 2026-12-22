@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Taskforces;
 
@@ -46,6 +47,33 @@ public static class SourceVisibility
         // no owning taskforce to be a member of: the flag has no second half to enforce here
         return parentType != nameof(Taskforce) || myTaskforceIds.Contains(parentId);
     }
+
+    /// <summary>What a source shows in place of the title when its target is hidden.</summary>
+    public const string HiddenTarget = "nicht sichtbare Akte";
+
+    /// <summary>Of these source targets, the ones the viewer may not open.</summary>
+    /// <remarks>Titles must not outlive target access.</remarks>
+    public static async Task<HashSet<(string Type, string Id)>> HiddenTargetsAsync(AppDbContext db,
+        IEnumerable<(string? Type, string? Id)> targets, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        var refs = targets.Where(t => !string.IsNullOrEmpty(t.Type) && !string.IsNullOrEmpty(t.Id))
+            .Select(t => (Type: t.Type!, Id: t.Id!)).Distinct().ToList();
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, refs, scope, cancellationToken);
+        // roster is public
+        foreach (var (type, id) in refs.Where(r => r.Type != nameof(Agent) && !LogVisibility.IsParent(r.Type)))
+        {
+            // few such refs
+            if (!await Visibility.IsRecordVisibleAsync(db, type, id, scope, cancellationToken))
+            {
+                hidden.Add((type, id));
+            }
+        }
+        return hidden;
+    }
+
+    /// <summary>True if the source points at one of these hidden targets.</summary>
+    public static bool Points(this IReadOnlySet<(string Type, string Id)> hidden, string? targetType, string? targetId)
+        => targetType is not null && targetId is not null && hidden.Contains((targetType, targetId));
 
     /// <summary>Drops the sources of one parent that the viewer may not see.</summary>
     public static List<Source> OnlyVisible(this List<Source> sources, string parentType, string parentId,

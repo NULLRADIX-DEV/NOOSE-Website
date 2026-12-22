@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Jobs;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
@@ -22,26 +23,26 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var mayClassified = viewer.MayClassifiedRead();
-        var meId = viewer.GetAgentId();
+        var scope = ViewerScope.From(viewer);
         var entries = new List<CalendarEntry>();
 
         if (mode == CalendarMode.My)
         {
-            await LoadMyAsync(db, sourceUtc, untilUtc, mayClassified, meId, entries, cancellationToken);
+            await LoadMyAsync(db, sourceUtc, untilUtc, scope, entries, cancellationToken);
         }
         else
         {
-            await LoadAuthorityAsync(db, sourceUtc, untilUtc, mayClassified, meId, entries, cancellationToken);
+            await LoadAuthorityAsync(db, sourceUtc, untilUtc, scope, entries, cancellationToken);
         }
 
         return entries;
     }
 
     // ---- my calendar ----
-    private async Task LoadMyAsync(AppDbContext db, DateTime sourceUtc, DateTime untilUtc, bool mayClassified, string? meId,
+    private async Task LoadMyAsync(AppDbContext db, DateTime sourceUtc, DateTime untilUtc, ViewerScope scope,
         List<CalendarEntry> entries, CancellationToken ct)
     {
+        var meId = scope.MeId;
         if (string.IsNullOrEmpty(meId))
         {
             return; // no agent context
@@ -82,14 +83,18 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
         if (wvs.Count > 0)
         {
             var refs = wvs.Select(w => (w.EntityType, w.EntityId)).Distinct().ToList();
-            var map = await RecordsReference.ResolveAsync(db, refs, ct, mayClassified, meId);
+            var map = await RecordsReference.ResolveAsync(db, refs, ct, scope.MayAllTaskforces, meId, scope);
+            var hidden = await RecordVisibility.HiddenRefsAsync(db, refs.Where(r => !map.ContainsKey(r)).ToList(), scope, ct);
             foreach (var w in wvs)
             {
                 map.TryGetValue((w.EntityType, w.EntityId), out var parents);
-                // always show; hide classified parent
-                var mayName = parents.Display is not null && !(parents.Classified && !mayClassified);
+                // never name hidden
+                var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
                 var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
-                var title = string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
+                // note reveals record
+                var mayNote = !hidden.Contains((w.EntityType, w.EntityId))
+                    && (w.EntityType != nameof(Taskforce) || map.ContainsKey((w.EntityType, w.EntityId)));
+                var title = mayNote && !string.IsNullOrWhiteSpace(w.Note) ? $"{@base} · {w.Note}" : @base;
                 entries.Add(new CalendarEntry($"wv:{w.Id}", title, Local(w.DueAt), null,
                     false, CalendarSource.Followup, mayName ? parents.Href : null,
                     // same gate as the title and the link: a classified parent is not named, not linked, not referenced
@@ -149,11 +154,12 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
     }
 
     // ---- authority calendar ----
-    private async Task LoadAuthorityAsync(AppDbContext db, DateTime sourceUtc, DateTime untilUtc, bool mayClassified,
-        string? meId, List<CalendarEntry> entries, CancellationToken ct)
+    private async Task LoadAuthorityAsync(AppDbContext db, DateTime sourceUtc, DateTime untilUtc, ViewerScope scope,
+        List<CalendarEntry> entries, CancellationToken ct)
     {
+        var meId = scope.MeId;
         // public appointments
-        foreach (var t in await db.Appointments.ForAuthority(mayClassified)
+        foreach (var t in await db.Appointments.ForAuthority(scope.MayClassifiedRead)
             .Where(t => t.Start <= untilUtc && (t.End ?? t.Start) >= sourceUtc)
             .OrderBy(t => t.Start).Take(PerSourceMax)
             .Select(t => new { t.Id, t.Title, t.Start, t.End, t.AllDay, t.Status })
@@ -165,9 +171,8 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
         }
 
         // operations
-        foreach (var o in await db.Operations
-            .Where(o => (mayClassified || !o.IsClassified)
-                && o.Start != null && o.Start <= untilUtc && (o.End ?? o.Start) >= sourceUtc)
+        foreach (var o in await db.Operations.OnlyVisible(db, scope)
+            .Where(o => o.Start != null && o.Start <= untilUtc && (o.End ?? o.Start) >= sourceUtc)
             .OrderBy(o => o.Start).Take(PerSourceMax)
             .Select(o => new { o.Id, o.Title, o.Start, o.End, o.Status })
             .ToListAsync(ct))
@@ -177,9 +182,10 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
                 nameof(Operation), o.Id));
         }
 
-        // observations
+        // children follow person
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         foreach (var ob in await db.Observations
-            .Where(ob => (mayClassified || !ob.Person!.IsClassified)
+            .Where(ob => visiblePeople.Contains(ob.PersonId)
                 && ob.Start <= untilUtc && (ob.End ?? ob.Start) >= sourceUtc)
             .OrderBy(ob => ob.Start).Take(PerSourceMax)
             .Select(ob => new { ob.Id, ob.Location, ob.Start, ob.End, ob.PersonId })
@@ -194,7 +200,7 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
 
         // person docs
         foreach (var d in await db.PersonDocs
-            .Where(d => (mayClassified || !d.Person!.IsClassified)
+            .Where(d => visiblePeople.Contains(d.PersonId)
                 && d.Timestamp >= sourceUtc && d.Timestamp <= untilUtc)
             .OrderBy(d => d.Timestamp).Take(PerSourceMax)
             .Select(d => new { d.Id, d.Timestamp, d.Reason, d.PersonId, PersonName = d.Person!.Name })
@@ -211,7 +217,7 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
             .Where(l => l.TargetType == nameof(Faction))
             .Join(db.AgentActivities.Where(a => a.ActivityDate >= sourceUtc && a.ActivityDate <= untilUtc),
                 l => l.AgentActivityId, a => a.Id, (l, a) => new { a.Id, a.Title, a.Kind, a.ActivityDate, FactionId = l.TargetId })
-            .Join(db.Factions.Where(f => mayClassified || !f.IsClassified),
+            .Join(db.Factions.OnlyVisible(db, scope),
                 x => x.FactionId, f => f.Id, (x, f) => x)
             .OrderBy(x => x.ActivityDate).Take(PerSourceMax)
             .ToListAsync(ct))

@@ -447,7 +447,7 @@ public class TaskforceService(
     public async Task<List<AuditLog>> GetHistoryAsync(string taskforceId, bool mayAll, string? meId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await Visibility.IsRecordVisibleAsync(db, nameof(Taskforce), taskforceId, mayAll, cancellationToken, meId))
+        if (!await TaskforceVisibility.IsVisibleAsync(db, taskforceId, mayAll, meId, cancellationToken))
         {
             return new();
         }

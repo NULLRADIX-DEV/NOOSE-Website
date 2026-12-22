@@ -44,6 +44,8 @@ public sealed class GetBriefTool(IDossierSummaryService dossier) : INooseiTool
             return new NooseiToolResult("Für diese Akte gibt es noch keinen Kurzbrief.");
         }
 
+        NamedRecords.Note((brief.Read ?? []).Select(r => (r.Type, r.Id)));
+
         var sb = new StringBuilder();
         sb.AppendLine("Kurzbrief:");
         sb.Append("TL;DR: ").AppendLine(brief.Tldr);

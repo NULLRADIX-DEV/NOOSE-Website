@@ -32,8 +32,8 @@ public interface IFactionService
 
     /// <summary>Threat breakdown JSON, redacted for partners; null if not visible.</summary>
     Task<string?> GetThreatDetailJsonAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default);
-    Task<List<Faction>> GetTrashAsync(CancellationToken cancellationToken = default);
-    Task<List<Faction>> SearchAsync(string? searchText, bool isLeadership, int max = 20, CancellationToken cancellationToken = default);
+    Task<List<Faction>> GetTrashAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+    Task<List<Faction>> SearchAsync(string? searchText, ViewerScope scope, int max = 20, CancellationToken cancellationToken = default);
 
     Task<Faction> CreateAsync(FactionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, FactionInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -85,7 +85,7 @@ public interface IFactionService
     Task InvestigationLeadSetAsync(string allocationId, bool @is, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Audit entries for the faction and its memberships; visibility-filtered.</summary>
-    Task<List<AuditLog>> GetHistoryAsync(string factionId, bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<AuditLog>> GetHistoryAsync(string factionId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Faction photos (title image first, then by capture time).</summary>
     Task<List<FactionPhoto>> GetPhotosAsync(string factionId, CancellationToken cancellationToken = default);

@@ -19,9 +19,9 @@ internal static class ToolsChapter
                 vier Wochen?“ - und sie schlägt selbst in den Akten nach.</p>
                 <p>Zwei Regeln solltest du kennen:</p>
                 <ul>
-                <li><strong>FIBI sieht genau so viel wie du.</strong> Eine Verschlusssache, die du nicht
-                lesen darfst, kommt in ihrer Antwort nicht vor - nicht einmal als Andeutung. Für sie sieht die
-                Akte aus, als gäbe es sie nicht.</li>
+                <li><strong>FIBI sieht genau so viel wie du.</strong> Eine Akte, deren Freigabestufe du nicht
+                lesen darfst, schlägt sie für dich nicht nach. Verlierst du den Zugriff später, blendet der Chat auch
+                alte Antworten aus, die sich auf die Akte stützen.</li>
                 <li><strong>FIBI schreibt nicht selbst.</strong> Sie liest, fasst zusammen und formuliert
                 Entwürfe. Bittest du sie um eine Änderung - eine Wiedervorlage, ein Stichwort, eine Aufgabe, eine
                 Verknüpfung oder das Beobachten einer Akte -, legt sie unter der Antwort eine
@@ -136,15 +136,16 @@ internal static class ToolsChapter
                 <ul>
                 <li>Die <strong>Chronik</strong> ist der Tagesverlauf der Behörde: was ist heute passiert,
                 über alle Akten hinweg.</li>
-                <li>Das <strong>Änderungsprotokoll</strong> zeigt jede Änderung an jeder Akte - mit altem und
+                <li>Das <strong>Änderungsprotokoll</strong> zeigt die Änderungen an den Akten - mit altem und
                 neuem Wert, Zeitpunkt und Agent.</li>
                 <li>Das <strong>Zugriffsprotokoll</strong> zeigt, wer welche Akte geöffnet hat.</li>
                 </ul>
                 <p>Das ist keine Überwachung der Kollegen, sondern die Grundlage dafür, dass man einer Akte
                 überhaupt glauben kann. Jede Akte hat außerdem ihren eigenen <strong>Zeitstrahl</strong>, der
                 dasselbe für genau diese Akte zeigt.</p>
-                <p>Der Nachweis ist für <strong>jeden internen Agenten</strong> lesbar. Einzelne besonders
-                heikle Inhalte - Ticket-Texte, Hinweise - erscheinen deshalb dort bewusst nicht im Wortlaut:
+                <p>Die Chronik liest <strong>jeder interne Agent</strong>, die beiden Protokolle die Führung und die
+                Aufsicht. Einträge zu Akten, die du selbst nicht lesen darfst, fehlen dort. Einzelne besonders
+                heikle Inhalte - Ticket-Texte, Hinweise - erscheinen dort bewusst nicht im Wortlaut:
                 wer etwas geändert hat, steht drin, was drinstand nicht.</p>
                 """,
                 NavKey: "chronik"),
@@ -278,6 +279,10 @@ internal static class ToolsChapter
                 Direktnachricht mit dem Bot einen Schrägstrich, und Discord zeigt dir alle Befehle. Der Bot erkennt dich an
                 deinem Discord-Konto, mit dem du dich hier anmeldest, und antwortet <strong>immer mit deinen Rechten</strong>:
                 was du auf der Seite nicht sehen darfst, zeigt er dir auch nicht.</p>
+                <p>Auf einem Server zeigt er nur <strong>offene Akten und FAP</strong>, auch wenn die Antwort nur für dich
+                bestimmt ist. Akten mit einer strengeren Freigabestufe zeigt er dir in der <strong>Direktnachricht</strong>,
+                soweit du sie lesen darfst. Bei einem Link auf eine solche Akte steht in der Vorschau nur <em>Eingestufte
+                Akte</em>.</p>
                 <p><strong>Nachschlagen:</strong> <em>/akte</em> zeigt eine Personen- oder Fraktionsakte als Karte mit Foto,
                 <em>/fahndung</em> die Fahndungstafel oder den Stand einer Person, <em>/kopfgeld</em> die höchsten Kopfgelder,
                 <em>/suche</em> durchsucht alles, <em>/fraktion</em> und <em>/route</em> beantworten, wer wo das Sagen hat.
@@ -299,7 +304,7 @@ internal static class ToolsChapter
                     new Step("Terminal", "Befehl tippen",
                         "Schrägstrich in Discord, dann den Befehl wählen. Vorschläge erscheinen beim Tippen."),
                     new Step("Visibility", "Privat oder geteilt",
-                        "Ohne teilen sieht nur du die Antwort. Mit teilen sieht sie der ganze Kanal."),
+                        "Ohne teilen siehst nur du die Antwort. Mit teilen sieht sie der ganze Kanal. Eingestufte Akten gibt es nur in der Direktnachricht."),
                     new Step("AttachFile", "Nachricht übernehmen",
                         "Rechtsklick auf eine Nachricht, Apps, An Akte hängen."),
                 ]),

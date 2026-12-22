@@ -17,7 +17,7 @@ namespace NOOSE_Website.Services;
 /// <summary>Loads the short detail line for chronicle child events. Only ever called for one page of events.</summary>
 public static class ChronikDetails
 {
-    /// <summary>A detail line: either finished text, or prefix/suffix around a record name the caller must vet first.</summary>
+    /// <summary>Vet any reference before showing.</summary>
     public readonly record struct Detail(
         string? Text,
         (string Type, string Id)? Reference = null,
@@ -50,11 +50,13 @@ public static class ChronikDetails
         if (sourceIds.Count > 0)
         {
             foreach (var x in await db.Sources.IgnoreQueryFilters().Where(q => sourceIds.Contains(q.Id))
-                .Select(q => new { q.Id, q.Title, q.Type }).ToListAsync(cancellationToken))
+                .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId }).ToListAsync(cancellationToken))
             {
                 var kind = SourceTypeDisplay.Name(x.Type);
                 map[(nameof(Source), x.Id)] = new Detail(
-                    string.IsNullOrWhiteSpace(x.Title) ? kind : $"{kind}: {x.Title}");
+                    string.IsNullOrWhiteSpace(x.Title) ? kind : $"{kind}: {x.Title}",
+                    // title repeats name
+                    x.TargetType is { } type && x.TargetId is { } id ? (type, id) : null, $"{kind}: ");
             }
         }
 

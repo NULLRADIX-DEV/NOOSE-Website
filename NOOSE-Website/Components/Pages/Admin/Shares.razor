@@ -79,7 +79,7 @@ else
     <MudText Typo="Typo.h6" Class="mb-2">Veröffentlichungs-Anträge</MudText>
     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
         Anträge, eine Personenakte öffentlich auszuschreiben. Bei Genehmigung geht der Steckbrief sofort online;
-        eine inzwischen eingestufte Akte wird abgewiesen.
+        eine Akte, die nicht mehr die Freigabestufe „Offen“ hat, wird abgewiesen.
     </MudText>
     @if (_openPublications.Count == 0)
     {
@@ -732,14 +732,14 @@ else
         _partnerUnits = await Units.GetAllAsync();
 
         // Senior Special Agent+ sees upgrade requests (broader than leadership).
-        _openUpgrades = await RequestService.GetOpenAsync(_isLeadership);
-        _openPublications = await PublicWanted.GetPendingRequestsAsync();
-        _openBounties = await Bounty.GetPendingRequestsAsync();
+        _openUpgrades = await RequestService.GetOpenAsync(ViewerScope.From(_user));
+        _openPublications = await PublicWanted.GetPendingRequestsAsync(ViewerScope.From(_user));
+        _openBounties = await Bounty.GetPendingRequestsAsync(ViewerScope.From(_user));
 
         // Remaining four sections are leadership-only.
         if (_isLeadership)
         {
-            _openPartnerRequests = await PartnerShareService.GetPendingPartnerShareRequestsAsync();
+            _openPartnerRequests = await PartnerShareService.GetPendingPartnerShareRequestsAsync(ViewerScope.From(_user));
             _openInquiries = await PartnerShareService.GetPendingPartnerInquiriesAsync(_user);
             _pending = await AgentService.GetPendingAsync();
             _nameChanges = await AgentService.GetPendingNameChangesAsync();

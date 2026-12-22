@@ -1,0 +1,37 @@
+<MudDialog>
+    <DialogContent>
+        <SapMembersPanel EntityType="@EntityType" EntityId="@EntityId" User="User" Changed="Changed" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Schließen</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
+    [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    // caller reloads
+    private void Changed() => MudDialog.Close(DialogResult.Ok(true));
+
+    private void Close() => MudDialog.Cancel();
+
+    /// <summary>Shows the dialog; true once the list was changed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string title, string entityType, string entityId,
+        ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<SapListDialog>
+        {
+            { x => x.EntityType, entityType },
+            { x => x.EntityId, entityId },
+            { x => x.User, user },
+        };
+        var reference = await dialog.ShowAsync<SapListDialog>(title, parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: true };
+    }
+}

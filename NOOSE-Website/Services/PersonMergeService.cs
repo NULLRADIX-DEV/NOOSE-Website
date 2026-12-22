@@ -11,7 +11,7 @@ namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IPersonMergeService" />
 public class PersonMergeService(
-    IDbContextFactory<AppDbContext> dbFactory, IPublicWantedService publicWanted) : IPersonMergeService
+    IDbContextFactory<AppDbContext> dbFactory, IPublicWantedService publicWanted, ISapGrantService sapGrants) : IPersonMergeService
 {
     public async Task MergeAsync(string sourceId, string targetId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
@@ -36,6 +36,15 @@ public class PersonMergeService(
             .Include(p => p.Locations).Include(p => p.Weapons)
             .FirstOrDefaultAsync(p => p.Id == targetId, cancellationToken)
             ?? throw new InvalidOperationException("Die Ziel-Akte wurde nicht gefunden.");
+
+        // before bulk writes
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), source.Id, source.SecrecyLevel, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), target.Id, target.SecrecyLevel, cancellationToken);
+        var mergedLevel = DocumentClassificationRules.Stricter(source.SecrecyLevel, target.SecrecyLevel);
+        Permission.RequireMayAssignClassification(actor, target.SecrecyLevel, mergedLevel);
+
+        // content and level
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // ---- children with no duplicate risk: reassign wholesale (bulk) ----
         await db.PersonDocs.Where(d => d.PersonId == sourceId)
@@ -316,9 +325,9 @@ public class PersonMergeService(
         {
             target.Description = source.Description;
         }
-        // classified status carries over to the merged record
-        var targetBecomesRestricted = !target.IsRestricted && source.IsClassified;
-        target.IsClassified = target.IsClassified || source.IsClassified;
+        var targetBecomesRestricted = !target.IsRestricted && mergedLevel != DocumentClassification.None;
+        target.SecrecyLevel = mergedLevel;
+        await sapGrants.MergeInSaveAsync(db, type, sourceId, targetId, mergedLevel, actor, cancellationToken);
         // wanted flag survives, else the merge lifts it with no reason
         if (source.IsWanted)
         {
@@ -350,19 +359,23 @@ public class PersonMergeService(
             .Where(p => p.LinkedPersonId == sourceId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.LinkedPersonId, targetId), cancellationToken);
 
+        // still referenced
+        source.SecrecyLevel = mergedLevel;
+
         // ---- send source record to the trash (interceptor soft-deletes) ----
         db.People.Remove(source);
         // merge is the reason
         CriticalChange.NoteDeletion(db, nameof(Person), sourceId, MergeReason(target), actor);
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
 
         // the source file is gone, and the merge may have classified the target without going through PersonService —
         // both leave a public notice standing that nothing backs any more
         await publicWanted.RetractForRecordAsync(sourceId, "Akte zusammengeführt.", actor, cancellationToken);
         if (targetBecomesRestricted)
         {
-            await publicWanted.RetractForRecordAsync(targetId, "Akte als Verschlusssache eingestuft.", actor, cancellationToken);
+            await publicWanted.RetractForRecordAsync(targetId, "Die Akte hat nicht mehr die Freigabestufe „Offen“.", actor, cancellationToken);
         }
     }
 

@@ -55,7 +55,7 @@ public sealed class TrashService(
     /// <summary>Loading and restoring for one record type; Restore stays a domain-service call.</summary>
     private sealed record TrashSource(
         TrashKind Kind,
-        Func<CancellationToken, Task<List<TrashItem>>> Load,
+        Func<ViewerScope, CancellationToken, Task<List<TrashItem>>> Load,
         Func<string, ClaimsPrincipal, CancellationToken, Task> Restore);
 
     private static TrashSource Source<T>(
@@ -63,7 +63,14 @@ public sealed class TrashService(
         Func<CancellationToken, Task<List<T>>> load,
         Func<T, TrashItem> project,
         Func<string, ClaimsPrincipal, CancellationToken, Task> restore)
-        => new(kind, async ct => (await load(ct)).Select(project).ToList(), restore);
+        => new(kind, async (_, ct) => (await load(ct)).Select(project).ToList(), restore);
+
+    private static TrashSource Source<T>(
+        TrashKind kind,
+        Func<ViewerScope, CancellationToken, Task<List<T>>> load,
+        Func<T, TrashItem> project,
+        Func<string, ClaimsPrincipal, CancellationToken, Task> restore)
+        => new(kind, async (scope, ct) => (await load(scope, ct)).Select(project).ToList(), restore);
 
     private readonly IReadOnlyList<TrashSource> _sources =
     [
@@ -175,9 +182,9 @@ public sealed class TrashService(
 
     public IReadOnlyList<TrashKind> Kinds => _sources.Select(s => s.Kind).ToList();
 
-    public async Task<List<TrashItem>> GetAsync(string kind, CancellationToken cancellationToken = default)
+    public async Task<List<TrashItem>> GetAsync(string kind, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
     {
-        var rows = await Resolve(kind).Load(cancellationToken);
+        var rows = await Resolve(kind).Load(ViewerScope.From(viewer), cancellationToken);
         return rows.OrderByDescending(r => r.DeletedAt).ToList();
     }
 

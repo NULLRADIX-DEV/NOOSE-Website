@@ -24,7 +24,7 @@
 else if (_faction is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Fraktion nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
+        Fraktion nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
     </MudAlert>
 }
 else
@@ -106,6 +106,11 @@ else
             </AuthorizeView>
             </Actions>
         </FactionCard>
+
+    @if (_faction.SecrecyLevel == DocumentClassification.Sap)
+    {
+        <SapMembersPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Changed="NewLoadAsync" />
+    }
 
     @if (_renderTabs.Count == 0)
     {

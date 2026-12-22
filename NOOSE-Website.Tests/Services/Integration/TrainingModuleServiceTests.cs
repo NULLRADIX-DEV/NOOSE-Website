@@ -603,7 +603,7 @@ public sealed class TrainingModuleServiceTests
     }
 
     private static NOOSE_Website.Data.Entities.Common.Document Doc(string id, string title, bool classified = false)
-        => new() { Id = id, Title = title, ContentHtml = "<p>x</p>", IsClassified = classified };
+        => new() { Id = id, Title = title, ContentHtml = "<p>x</p>", SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None };
 
     [Fact]
     public async Task AddDocumentAsync_Leader_AttachesOnceAndAgentsSeeIt()

@@ -1773,4 +1773,36 @@ public sealed class TipServiceTests
 
         Assert.Empty(await host.Service.SearchForLinkAsync(null, Agent()));
     }
+
+    [Fact]
+    public async Task ATipKeepsItsNumberButLosesTheName_OnceTheFileIsRestricted()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var notice = await PublishedNoticeAsync(host);
+        var caseNumber = await SubmitAsync(host, reference: notice);
+        Assert.Equal("Max Mustermann", Assert.Single(await host.Service.GetOwnAsync(Citizen())).WantedDisplayName);
+
+        await using (var db = host.Factory.CreateDbContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == PersonId)).SecrecyLevel = DocumentClassification.Fap;
+            await db.SaveChangesAsync();
+        }
+
+        // closes it
+        var row = Assert.Single(await host.Service.GetOwnAsync(Citizen()));
+        Assert.Equal((notice, PublicNoticeNames.ForCitizen), (row.WantedCaseNumber, row.WantedDisplayName));
+        Assert.Equal(PublicNoticeNames.ForCitizen, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.WantedDisplayName);
+        // desk reads FAP
+        var id = await TipIdAsync(host, caseNumber);
+        Assert.Equal("Max Mustermann", (await host.Service.GetAsync(id, Agent()))!.WantedDisplayName);
+
+        await using (var db = host.Factory.CreateDbContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == PersonId)).SecrecyLevel = DocumentClassification.Leadership;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(PublicNoticeNames.ForDesk, (await host.Service.GetAsync(id, Agent()))!.WantedDisplayName);
+        Assert.Equal("Max Mustermann", (await host.Service.GetAsync(id, Leader()))!.WantedDisplayName);
+    }
 }

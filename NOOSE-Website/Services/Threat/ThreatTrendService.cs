@@ -4,6 +4,7 @@ using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Threat;
 
 namespace NOOSE_Website.Services;
@@ -51,14 +52,14 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
     public async Task<IReadOnlyList<ThreatRaceFrame>> GetFactionRaceAsync(
         ClaimsPrincipal actor, int months = 12, int topN = 12, CancellationToken cancellationToken = default)
     {
-        var isLeadership = actor.IsLeadership();
+        var clearance = ClearanceScope.From(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var now = DateTime.UtcNow;
         var firstMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-(months - 1));
 
         var factions = await db.Factions
-            .Where(f => isLeadership || !f.IsClassified)
-            .Select(f => new { f.Id, f.Name, f.IsClassified })
+            .OnlyVisible(db, clearance)
+            .Select(f => new { f.Id, f.Name, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
         if (factions.Count == 0)
         {
@@ -89,7 +90,7 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
                     continue;
                 }
                 var m = meta[fid];
-                entries.Add(new ThreatRaceEntry(fid, m.Name, asOf.Score, m.IsClassified));
+                entries.Add(new ThreatRaceEntry(fid, m.Name, asOf.Score, DocumentClassificationRules.IsRestricted(m.SecrecyLevel)));
             }
             var top = entries.OrderByDescending(e => e.Score).ThenBy(e => e.Name).Take(topN).ToList();
             frames.Add(new ThreatRaceFrame(month, top));
@@ -100,16 +101,16 @@ public class ThreatTrendService(IDbContextFactory<AppDbContext> dbFactory) : ITh
     public async Task<IReadOnlyList<ThreatMover>> GetTopMoversAsync(
         ClaimsPrincipal actor, int windowDays = 30, int topN = 10, CancellationToken cancellationToken = default)
     {
-        var isLeadership = actor.IsLeadership();
+        var clearance = ClearanceScope.From(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var windowStart = DateTime.UtcNow.AddDays(-windowDays);
 
-        var factionMeta = (await db.Factions.Where(f => isLeadership || !f.IsClassified)
-            .Select(f => new { f.Id, f.Name, f.IsClassified }).ToListAsync(cancellationToken))
-            .ToDictionary(f => f.Id, f => (f.Name, f.IsClassified));
-        var personMeta = (await db.People.Where(p => isLeadership || !p.IsClassified)
-            .Select(p => new { p.Id, p.Name, p.IsClassified }).ToListAsync(cancellationToken))
-            .ToDictionary(p => p.Id, p => (p.Name, p.IsClassified));
+        var factionMeta = (await db.Factions.OnlyVisible(db, clearance)
+            .Select(f => new { f.Id, f.Name, f.SecrecyLevel }).ToListAsync(cancellationToken))
+            .ToDictionary(f => f.Id, f => (f.Name, DocumentClassificationRules.IsRestricted(f.SecrecyLevel)));
+        var personMeta = (await db.People.OnlyVisible(db, clearance)
+            .Select(p => new { p.Id, p.Name, p.SecrecyLevel }).ToListAsync(cancellationToken))
+            .ToDictionary(p => p.Id, p => (p.Name, DocumentClassificationRules.IsRestricted(p.SecrecyLevel)));
 
         var movers = new List<ThreatMover>();
         await CollectMoversAsync(db, nameof(Faction), factionMeta, "/fraktionen/", windowStart, movers, cancellationToken);

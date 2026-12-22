@@ -460,7 +460,7 @@ public sealed class PressReleaseServiceTests
         await host.Service.DeleteAsync(id, Leader());
 
         Assert.Empty(await host.Service.GetAllAsync(Leader()));
-        Assert.Single(await host.Service.GetTrashAsync());
+        Assert.Single(await host.Service.GetTrashAsync(TestScopes.Leader));
     }
 
     [Fact]
@@ -626,5 +626,113 @@ public sealed class PressReleaseServiceTests
         (await db.Pressemitteilungen.SingleAsync(p => p.Id == id)).PublishedAt = at;
         await db.SaveChangesAsync();
         host.Cache.Remove("Pressemitteilungen");
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Leadership)]
+    public async Task ARelease_QuotingANoticeWhoseFileWasRestricted_IsWithheldAtOnce(DocumentClassification level)
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster"));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            await db.SaveChangesAsync();
+        }
+        var capture = await host.Service.SaveDraftAsync(Draft("Fahndung abgeschlossen: Max Muster",
+            "Die öffentliche Ausschreibung FIB-FA-2026-0007 ist abgeschlossen."), Leader());
+        await host.Service.PublishAsync(capture, Leader());
+        await PublishedAsync(host);
+        var number = (await host.Service.GetPublishedAsync()).Cards.Single(c => c.Title.Contains("Muster")).CaseNumber;
+        Assert.NotNull(await host.Service.GetByCaseNumberAsync(number));
+
+        await using (var db = ctx.NewContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == "p")).SecrecyLevel = level;
+            await db.SaveChangesAsync();
+        }
+        PressReleaseService.Forget(host.Cache);
+
+        Assert.Null(await host.Service.GetByCaseNumberAsync(number));
+        Assert.Equal("Festnahme", Assert.Single((await host.Service.GetPublishedAsync()).Cards).Title);
+    }
+
+    [Fact]
+    public async Task ARelease_QuotingANoticeAboveTheReader_IsWithheldInThePanelToo()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster"));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            await db.SaveChangesAsync();
+        }
+        var id = await host.Service.SaveDraftAsync(Draft("Gefasst: Max Muster", "Zur Ausschreibung FIB-FA-2026-0007."), Leader());
+        await host.Service.SaveDraftAsync(Draft(), Leader());
+        var chief = ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).WithCodename("Hawk").Build();
+        Assert.Contains(await host.Service.GetAllAsync(chief), r => r.Title == "Gefasst: Max Muster" && !r.Withheld);
+
+        await using (var db = ctx.NewContext())
+        {
+            (await db.People.SingleAsync(p => p.Id == "p")).SecrecyLevel = DocumentClassification.Leadership;
+            await db.SaveChangesAsync();
+        }
+
+        var rows = await host.Service.GetAllAsync(chief);
+        var closed = Assert.Single(rows, r => r.Withheld);
+        Assert.Equal((id, PressReleaseService.WithheldTitle, string.Empty), (closed.Id, closed.Title, closed.Teaser));
+        Assert.Equal("Festnahme", Assert.Single(rows, r => !r.Withheld).Title);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetDraftAsync(id, chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.PublishAsync(id, chief));
+        var edit = Draft("Neu");
+        edit.Id = id;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.SaveDraftAsync(edit, chief));
+
+        // never public
+        Assert.Contains(await host.Service.GetAllAsync(Leader()), r => r.Title == "Gefasst: Max Muster" && !r.Withheld);
+        Assert.NotNull(await host.Service.GetDraftAsync(id, Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, Leader()));
+
+        await host.Service.DeleteAsync(id, Leader());
+        Assert.Equal(PressReleaseService.WithheldTitle, Assert.Single(await host.Service.GetTrashAsync(ViewerScope.From(chief))).Title);
+        Assert.Equal("Gefasst: Max Muster", Assert.Single(await host.Service.GetTrashAsync(TestScopes.Leader)).Title);
+    }
+
+    [Fact]
+    public async Task OnlyReleasesTheHeadlinesLeaveOpen_LoadTheirBody()
+    {
+        using var ctx = await SeededAsync();
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            db.Pressemitteilungen.AddRange(
+                new Pressemitteilung { Id = "title", Title = "Zu FIB-FA-2026-0007", Teaser = "x", DraftHtml = "<p>FIB-FA-2026-0007</p>" },
+                new Pressemitteilung { Id = "body", Title = "Bericht", Teaser = "x", ContentHtml = "<p>FIB-FA-2026-0007</p>" },
+                new Pressemitteilung { Id = "other", Title = "Bericht", Teaser = "x", DraftHtml = "<p>FIB-FA-2026-0001</p>" });
+            await db.SaveChangesAsync();
+        }
+        var counter = new CountingCommandInterceptor();
+        await using var read = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(ctx.Connection).AddInterceptors(counter).Options);
+
+        Assert.Equal(["title"], await PublicNoticeNames.ClosedReleasesAsync(read, ["title"], PublicNoticeNames.Outside));
+        Assert.DoesNotContain(counter.Commands, c => c.Contains("EntwurfHtml", StringComparison.Ordinal));
+
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(read, ["title", "body", "other"], PublicNoticeNames.Outside);
+        Assert.Equal(["body", "title"], closed.Order());
+        Assert.Contains(counter.Commands, c => c.Contains("EntwurfHtml", StringComparison.Ordinal));
     }
 }

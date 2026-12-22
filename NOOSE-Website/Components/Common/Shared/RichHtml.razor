@@ -60,8 +60,7 @@
         // @{Typ:GUID} is still raw text, and the mention parser reads one node's data with absolute offsets.
         if (user is not null && MentionHtml.Refs(html).Count > 0)
         {
-            html = await MentionService.ResolveHtmlAsync(html, user.MayClassifiedRead(), user.GetAgentId(),
-                partnerAgency: user.GetPartnerAgency(), plain: Plain);
+            html = await MentionService.ResolveHtmlAsync(html, ViewerScope.From(user), plain: Plain);
         }
 
         // an empty block asks nothing of the glossary, and a page can hold twenty of them

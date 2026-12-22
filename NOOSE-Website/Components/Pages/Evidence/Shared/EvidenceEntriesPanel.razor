@@ -89,6 +89,8 @@
 </MudStack>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private bool _load = true;
     private EvidenceEntryType? _type;
     private string? _category;
@@ -139,7 +141,7 @@
     private async Task ReloadAsync()
     {
         _load = true;
-        _rows = await Evidence.GetEntriesAsync(_type, null, _category);
+        _rows = await Evidence.GetEntriesAsync(ViewerScope.From((await AuthStateTask).User), _type, null, _category);
         _load = false;
     }
 }

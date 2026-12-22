@@ -52,7 +52,7 @@ public sealed class NooseiProposalServiceTests
         db.Users.Add(Seed.Agent(Owner, Rank.Director, configure: a => a.Codename = "Falcon"));
         db.Users.Add(Seed.Agent(Colleague, Rank.SpecialAgent, configure: a => a.Codename = "Raven"));
         var person = Seed.Person(name: "Max Mustermann");
-        var secret = Seed.Person(name: "Erika Geheim", configure: p => p.IsClassified = true);
+        var secret = Seed.Person(name: "Erika Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
         var faction = Seed.Faction(name: "Ballas");
         db.People.AddRange(person, secret);
         db.Factions.Add(faction);

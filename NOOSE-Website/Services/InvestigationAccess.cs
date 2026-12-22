@@ -18,12 +18,13 @@ public sealed record InvestigationAccessView(
     IReadOnlyDictionary<string, InvestigationAccessLevel> Tabs,
     string? MeId,
     string? MyUnitId,
-    bool ReadsAll = false)
+    bool ReadsAll = false,
+    ClearanceScope Clearance = default)
 {
     public static readonly InvestigationAccessView None = new(false, false, false, false, false,
         new Dictionary<string, InvestigationAccessLevel>(), null, null);
 
-    /// <summary>Sees every entry, restricted ones included: full access, supervision, a unit lead that sees all.</summary>
+    /// <summary>Sees every entry limited to others: full access, supervision, a unit lead that sees all.</summary>
     public bool SeesAllEntries => CanSee && (FullAccess || ReadsAll || Level(InvestigationTabs.Participants) == InvestigationAccessLevel.Edit);
 
     public InvestigationAccessLevel Level(string slug) => Tabs.GetValueOrDefault(slug);
@@ -78,7 +79,7 @@ public static class InvestigationAccess
     /// <summary>Full resolution for one viewer and one investigation.</summary>
     public static Task<InvestigationAccessView> ResolveAsync(AppDbContext db, string investigationId, ClaimsPrincipal user,
         CancellationToken cancellationToken = default)
-        => ResolveCoreAsync(db, investigationId, user.GetAgentId(), user.IsLeadership(), user.IsOnlyReader(),
+        => ResolveCoreAsync(db, investigationId, user.GetAgentId(), ClearanceScope.From(user), user.IsLeadership(), user.IsOnlyReader(),
             // demo and supervision read, nobody else writes without contributing rights
             isPartner => isPartner ? user.MayContribute() && !user.IsOnlyReader() && !user.IsDemo() : user.MayWrite(),
             cancellationToken);
@@ -90,33 +91,33 @@ public static class InvestigationAccess
         CancellationToken cancellationToken = default)
         => scope.MeId is null
             ? Task.FromResult(InvestigationAccessView.None)
-            : ResolveCoreAsync(db, investigationId, scope.MeId, leadershipClaim: false, readerClaim: scope.MayAllTaskforces,
+            : ResolveCoreAsync(db, investigationId, scope.MeId, scope.Clearance, leadershipClaim: false, readerClaim: scope.MayAllTaskforces,
                 _ => false, cancellationToken);
 
     /// <summary>Full resolution for one viewer and many investigations; an unknown or invisible id maps to <see cref="InvestigationAccessView.None"/>.</summary>
     /// <remarks>A fixed number of queries whatever the count, for lists and pickers that would otherwise resolve file by file.</remarks>
     public static Task<Dictionary<string, InvestigationAccessView>> ResolveManyAsync(AppDbContext db, IReadOnlyCollection<string> investigationIds,
         ClaimsPrincipal user, CancellationToken cancellationToken = default)
-        => ResolveManyCoreAsync(db, investigationIds, user.GetAgentId(), user.IsLeadership(), user.IsOnlyReader(),
+        => ResolveManyCoreAsync(db, investigationIds, user.GetAgentId(), ClearanceScope.From(user), user.IsLeadership(), user.IsOnlyReader(),
             isPartner => isPartner ? user.MayContribute() && !user.IsOnlyReader() && !user.IsDemo() : user.MayWrite(),
             cancellationToken);
 
     /// <summary>Read-only batch twin of <see cref="ResolveReadAsync"/>.</summary>
     public static Task<Dictionary<string, InvestigationAccessView>> ResolveReadManyAsync(AppDbContext db, IReadOnlyCollection<string> investigationIds,
         ViewerScope scope, CancellationToken cancellationToken = default)
-        => ResolveManyCoreAsync(db, investigationIds, scope.MeId, leadershipClaim: false, readerClaim: scope.MayAllTaskforces,
+        => ResolveManyCoreAsync(db, investigationIds, scope.MeId, scope.Clearance, leadershipClaim: false, readerClaim: scope.MayAllTaskforces,
             _ => false, cancellationToken);
 
     /// <summary>Shared body of both resolutions; only the two claim flags and the write rule come from the caller.</summary>
     private static async Task<InvestigationAccessView> ResolveCoreAsync(AppDbContext db, string investigationId, string? meId,
-        bool leadershipClaim, bool readerClaim, Func<bool, bool> mayWriteFor, CancellationToken cancellationToken)
-        => (await ResolveManyCoreAsync(db, [investigationId], meId, leadershipClaim, readerClaim, mayWriteFor, cancellationToken))
+        ClearanceScope clearance, bool leadershipClaim, bool readerClaim, Func<bool, bool> mayWriteFor, CancellationToken cancellationToken)
+        => (await ResolveManyCoreAsync(db, [investigationId], meId, clearance, leadershipClaim, readerClaim, mayWriteFor, cancellationToken))
             .GetValueOrDefault(investigationId) ?? InvestigationAccessView.None;
 
     /// <summary>One pass for all files: the account and its unit once, then each per-file fact in one query for all files.</summary>
     private static async Task<Dictionary<string, InvestigationAccessView>> ResolveManyCoreAsync(AppDbContext db,
-        IReadOnlyCollection<string> investigationIds, string? meId, bool leadershipClaim, bool readerClaim, Func<bool, bool> mayWriteFor,
-        CancellationToken cancellationToken)
+        IReadOnlyCollection<string> investigationIds, string? meId, ClearanceScope clearance, bool leadershipClaim, bool readerClaim,
+        Func<bool, bool> mayWriteFor, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, InvestigationAccessView>(StringComparer.Ordinal);
         var ids = investigationIds.Distinct().ToList();
@@ -173,7 +174,7 @@ public static class InvestigationAccess
         {
             result[inv.Id] = BuildView(meId, unitId, unit, unitDefaults, isPartner, mayWrite, leadershipClaim, readerClaim,
                 inv.TaskforceId is { } tf && ledTaskforces.Contains(tf), inv.TaskforceId is { } lt && leadTaskforces.Contains(lt),
-                participantRows[inv.Id].ToList());
+                participantRows[inv.Id].ToList()) with { Clearance = clearance };
         }
         return result;
     }
@@ -284,13 +285,15 @@ public static class InvestigationAccess
         _ => slug == InvestigationTabs.Participants ? InvestigationAccessLevel.Read : InvestigationAccessLevel.Edit,
     };
 
-    /// <summary>Of the given entries, the ids this viewer may not see because they are limited to others.</summary>
+    /// <summary>Ids of the entries this viewer may not see: limited to others, or on a closed person file.</summary>
     public static async Task<HashSet<string>> HiddenItemIdsAsync(AppDbContext db, string investigationId, string itemType,
         InvestigationAccessView access, CancellationToken cancellationToken = default)
     {
+        var closed = (await ClosedItemIdsAsync(db, [investigationId], [itemType], access.Clearance, cancellationToken))
+            .Select(c => c.ItemId).ToHashSet();
         if (access.SeesAllEntries)
         {
-            return new();
+            return closed;
         }
         var rows = await db.InvestigationItemRestrictions.AsNoTracking()
             .Where(r => r.InvestigationId == investigationId && r.ItemType == itemType)
@@ -300,20 +303,76 @@ public static class InvestigationAccess
             .Where(g => !g.Any(r => (r.AgentId != null && r.AgentId == access.MeId)
                                     || (r.PartnerUnitId != null && r.PartnerUnitId == access.MyUnitId)))
             .Select(g => g.Key)
+            .Concat(closed)
             .ToHashSet();
     }
 
-    /// <summary>Batch twin of <see cref="HiddenItemIdsAsync(AppDbContext, string, string, InvestigationAccessView, CancellationToken)"/>:
-    /// the (file, type, entry) triples one viewer may not see, one query for all files and types.</summary>
+    /// <summary>Suspects linked to a person file above this clearance, and their interrogations; the trash included.</summary>
+    /// <remarks>The copied name goes with the file.</remarks>
+    private static async Task<List<(string InvestigationId, string ItemType, string ItemId)>> ClosedItemIdsAsync(AppDbContext db,
+        IReadOnlyCollection<string> investigationIds, IReadOnlyCollection<string> itemTypes, ClearanceScope clearance,
+        CancellationToken cancellationToken)
+    {
+        var suspects = itemTypes.Contains(nameof(InvestigationPerson));
+        var interrogations = itemTypes.Contains(nameof(InvestigationInterrogation));
+        if (clearance.SeesAll || investigationIds.Count == 0 || !(suspects || interrogations))
+        {
+            return [];
+        }
+        var fileIds = investigationIds.ToList();
+        var closed = await ClosedSuspects(db, clearance).Where(e => fileIds.Contains(e.InvestigationId))
+            .Select(e => new { e.InvestigationId, e.Id })
+            .ToListAsync(cancellationToken);
+        if (closed.Count == 0)
+        {
+            return [];
+        }
+        var items = suspects
+            ? closed.Select(e => (e.InvestigationId, nameof(InvestigationPerson), e.Id)).ToList()
+            : new List<(string, string, string)>();
+        if (interrogations)
+        {
+            var closedIds = closed.Select(e => e.Id).ToList();
+            items.AddRange((await db.InvestigationInterrogations.IgnoreQueryFilters().AsNoTracking()
+                    .Where(v => v.InvestigationPersonId != null && closedIds.Contains(v.InvestigationPersonId))
+                    .Select(v => new { v.InvestigationId, v.Id })
+                    .ToListAsync(cancellationToken))
+                .Select(v => (v.InvestigationId, nameof(InvestigationInterrogation), v.Id)));
+        }
+        return items;
+    }
+
+    /// <summary>For pickers, before their cut.</summary>
+    internal static async Task<List<string>> ClosedSuspectIdsAsync(AppDbContext db, ClearanceScope clearance,
+        CancellationToken cancellationToken = default)
+        => clearance.SeesAll ? [] : await ClosedSuspects(db, clearance).Select(e => e.Id).ToListAsync(cancellationToken);
+
+    /// <summary>Suspects whose person file exists and is above this clearance.</summary>
+    internal static IQueryable<InvestigationPerson> ClosedSuspects(AppDbContext db, ClearanceScope clearance)
+    {
+        var readable = db.People.OnlyVisible(db, clearance).Select(p => p.Id);
+        // files unfiltered too
+        return db.InvestigationPeople.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.PersonId != null && db.People.Any(p => p.Id == e.PersonId) && !readable.Contains(e.PersonId!));
+    }
+
+    /// <summary>Batch twin with a fixed number of queries.</summary>
     /// <remarks>Every view must belong to the same viewer; a file missing from the map counts as not seen at all and is not asked for.</remarks>
     public static async Task<HashSet<(string InvestigationId, string ItemType, string ItemId)>> HiddenItemIdsAsync(AppDbContext db,
         IReadOnlyDictionary<string, InvestigationAccessView> accessByFile, IReadOnlyCollection<string> itemTypes,
         CancellationToken cancellationToken = default)
     {
-        var limited = accessByFile.Where(a => a.Value.CanSee && !a.Value.SeesAllEntries).ToList();
-        if (limited.Count == 0 || itemTypes.Count == 0)
+        var seen = accessByFile.Where(a => a.Value.CanSee).ToList();
+        if (seen.Count == 0 || itemTypes.Count == 0)
         {
             return new();
+        }
+        var closed = (await ClosedItemIdsAsync(db, seen.Select(a => a.Key).ToList(), itemTypes, seen[0].Value.Clearance, cancellationToken))
+            .ToHashSet();
+        var limited = seen.Where(a => !a.Value.SeesAllEntries).ToList();
+        if (limited.Count == 0)
+        {
+            return closed;
         }
         var fileIds = limited.Select(a => a.Key).ToList();
         var types = itemTypes.Distinct().ToList();
@@ -326,6 +385,7 @@ public static class InvestigationAccess
         return rows.GroupBy(r => (r.InvestigationId, r.ItemType, r.ItemId))
             .Where(g => !g.Any(r => (r.AgentId != null && r.AgentId == me) || (r.PartnerUnitId != null && r.PartnerUnitId == myUnit)))
             .Select(g => g.Key)
+            .Concat(closed)
             .ToHashSet();
     }
 

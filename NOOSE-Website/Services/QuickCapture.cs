@@ -24,17 +24,7 @@ namespace NOOSE_Website.Services;
 public static class QuickCapture
 {
     /// <summary>Record types a note may be filed against from the header.</summary>
-    /// <remarks>
-    /// The intersection of "has a comment section" (sixteen types) and "the quick search finds it" (fourteen
-    /// categories), minus the personnel file. Four of the quick categories are deliberately absent and the
-    /// reasons differ: a handbook article, a glossary term and a radio channel fall through the tail of
-    /// <see cref="Visibility.IsRecordVisibleAsync"/>, where an unknown type counts as visible - a note filed
-    /// there would pass no gate at all and be displayed nowhere, and the handbook hit carries the slug rather
-    /// than an id. A document is gated properly but shows no comments, so the note would be written and
-    /// invisible for good. The personnel file is gated to leadership while the quick search offers it to
-    /// everyone, so the entry would promise nine agents out of ten something the service then refuses - and
-    /// its own "Vermerk" is a different record (<c>AgentNote</c>) with a different form.
-    /// </remarks>
+    /// <remarks>Comment-capable quick search types; excludes uncommentable and personnel.</remarks>
     public static readonly IReadOnlySet<string> CommentTargets = new HashSet<string>(StringComparer.Ordinal)
     {
         nameof(Person), nameof(Faction), nameof(PersonGroup), nameof(Party), nameof(DrugRoute), nameof(Operation),

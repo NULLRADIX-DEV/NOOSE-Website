@@ -9,7 +9,7 @@ internal static class RecordsChapter
 {
     internal static readonly Chapter Chapter = new(
         "kap-akten", "akten-fuehren", "Akten führen",
-        "Personen, Fraktionen, Einstufungen, Verknüpfungen und der Papierkorb.", "FolderShared",
+        "Personen, Fraktionen, Einstufungen, Freigabestufen, Verknüpfungen und der Papierkorb.", "FolderShared",
         [
             new Article("art-personenakte", "personenakte", "Die Personenakte",
                 "Die wichtigste Akte der Behörde - und wie sie aufgebaut ist.",
@@ -46,7 +46,8 @@ internal static class RecordsChapter
                 Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Kommentare,
                 Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
                 bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
-                nicht.</p>
+                nicht. Bei der Freigabestufe gilt die strengere der beiden. Sind beide eingestuft, aber auf
+                verschiedenen Stufen, wird daraus EAP, bis das Board die Stufe neu setzt.</p>
                 """,
                 DiagramKey: "personenakte",
                 NavKey: "personen",
@@ -109,32 +110,53 @@ internal static class RecordsChapter
                 """,
                 DiagramKey: "einstufung"),
 
-            new Article("art-verschlusssachen", "verschlusssachen", "Verschlusssachen",
-                "Was „VS“ bedeutet und wer damit was sieht.",
+            new Article("art-verschlusssachen", "verschlusssachen", "Freigabestufen",
+                "Neun Stufen von Offen bis SAP: wer eine Akte lesen darf und wer die Stufe setzt.",
                 """
-                <p>Eine <strong>Verschlusssache</strong> - kurz VS - ist ein Inhalt, den nicht jeder sehen
-                darf. Es gibt vier Stufen:</p>
+                <p>Die <strong>Freigabestufe</strong> bestimmt, wer eine Akte lesen darf. Es gibt sie an Personen,
+                Fraktionen, Personengruppen, Parteien, Operationen, Vorgängen, Routen, Dokumenten und Dateien der
+                Bibliothek. Eine neue Akte steht auf <em>Offen</em>. Die neun Stufen und ihre Leser:</p>
                 <ul>
-                <li><strong>Offen</strong> - alle internen Agenten.</li>
-                <li><strong>Führung</strong> - erst ab Deputy Section Chief.</li>
-                <li><strong>HRT</strong> - Konten der Division HRT, dazu die Führung.</li>
-                <li><strong>Administration</strong> - Konten mit dem Kennzeichen Administration Division, dazu
-                die Führung.</li>
+                <li><strong>Offen</strong> - alle Agenten des FIB. Nur offene Akten lassen sich für
+                Partnerbehörden freigeben oder öffentlich ausschreiben.</li>
+                <li><strong>FAP</strong> (Federal Access Program) - alle Agenten des FIB, nie Partnerbehörden oder
+                die Öffentlichkeit.</li>
+                <li><strong>EAP</strong> (Executive Access Program) - das Board of Directors.</li>
+                <li><strong>RAP</strong> (Rescue Access Program) - das HRT und Agenten, denen RAP einzeln vergeben
+                wurde.</li>
+                <li><strong>AAP</strong> (Administrative Access Program) - die Administration Division und Agenten,
+                denen AAP einzeln vergeben wurde.</li>
+                <li><strong>SAP</strong> (Special Access Program) - nur die Agenten auf der SAP-Liste der Akte.</li>
+                <li><strong>DOA intern</strong>, <strong>GIU intern</strong> und <strong>CIU intern</strong> - die
+                Mitglieder des Departments.</li>
                 </ul>
-                <p>Die beiden Fach-Stufen schließen die Führung also <strong>nicht</strong> aus: wer ohnehin
-                Verschlusssachen lesen darf, sieht auch HRT- und Administration-Material. Sie grenzen nach unten
-                ab, nicht nach oben.</p>
-                <p>Die Stufe wirkt <strong>überall</strong>, nicht nur auf der Akte selbst: ein VS-Dokument
-                erscheint auch in der Suche nicht, taucht in keiner Liste auf und wird von FIBI nicht
-                erwähnt. Für dich sieht es so aus, als gäbe es das Dokument nicht - und das ist Absicht.</p>
-                <p>Stufe hoch heißt nicht „sicherer“. Was niemand findet, hilft auch niemandem. Stufe eine
-                Sache nur ein, wenn es einen Grund gibt, den du benennen kannst. Umgekehrt gilt dasselbe: wer
-                die Verschlusssache einer Akte aufhebt oder sie für mehr Agenten öffnet, gibt einen Grund an.</p>
-                <p>Verwechsle diese vier Stufen nicht mit den <strong>Sicherheitsfreigaben</strong> der
-                Dienstverordnung. Die VS-Stufen der Seite sind Sichtbarkeiten, keine Freigabestufen: Sie richten
-                sich nach Dienstgrad <em>und</em> Division, und die Seite rechnet keine Freigabe in eine VS-Stufe
-                um. Welche Freigaben es gibt und wem sie zustehen, regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>).</p>
+                <p>Das Board, Admins und die Nur-Lese-Aufsicht lesen jede Stufe. Für Section Chief und Deputy
+                Section Chief gilt das nicht: Sie lesen eine Stufe über FAP nur, wenn sie selbst dazugehören. Solche
+                Akten heißen auf der Seite <strong>eingestuft</strong> und tragen ein Schloss.</p>
+                <p><strong>Wer die Stufe setzt:</strong> Offen und FAP setzt jeder mit Schreibrecht. RAP, AAP und die
+                Stufe eines Departments setzt, wer sie selbst liest. SAP geht ab Deputy Section Chief, EAP nur im
+                Board. Admins setzen jede Stufe. Das Formular bietet dir nur an, was du setzen darfst.</p>
+                <p><strong>Die SAP-Liste:</strong> Bei SAP wählst du gleich die Agenten aus, du selbst kommst
+                automatisch dazu. Die Liste steht oben auf der Akte. Wer auf ihr steht und schreiben darf, ändert sie
+                mit <em>Liste ändern</em>, ebenso das Board und Admins. Mindestens ein aktiver Agent muss darauf
+                bleiben. Nimmst du dich selbst herunter, verlierst du den Zugriff, die Seite fragt vorher nach.
+                Bekommt die Akte eine andere Stufe, wird die Liste gelöscht.</p>
+                <p>Die Stufe gilt <strong>überall</strong>. Doks, Observationen, Fotos, Kommentare und Quellen
+                folgen ihrer Akte. Was du nicht lesen darfst, fehlt in Listen, Suche, Statistik und bei FIBI. Wo eine
+                andere Akte darauf verweist, steht höchstens <em>nicht sichtbare Akte</em>. In Discord-Kanälen
+                erscheinen nur offene Akten und FAP. In den Listen filterst du mit <em>Freigabe</em> nach der
+                Stufe.</p>
+                <p>Eine strenge Stufe macht eine Akte nicht besser. Was niemand findet, hilft auch niemandem. Stufe
+                nur ein, wenn du den Grund nennen kannst. Wer eine Stufe so ändert, dass jemand Neues mitlesen darf,
+                muss einen Grund angeben.</p>
+                <p>Taskforces, Funkkanäle und Einsatzalarme haben keine Freigabestufe, sondern den Schalter
+                <strong>Verschlusssache</strong>. Eine Taskforce unter Verschluss sehen ihre Mitglieder und die Führung,
+                einen Funkkanal nur die Führung, einen Einsatzalarm das HRT und die Führung.</p>
+                """,
+                """
+                <p>Alle Stufen außer Offen stehen der Sicherheitsfreigabe 5 („Top Secret“) gleich. Wer Inhalte daraus
+                weitergibt, riskiert eine Disziplinarmaßnahme nach § 24 Landesbeamtengesetz und Strafe nach § 86 StGB.
+                Den Wortlaut regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
                 """,
                 DiagramKey: "vs-stufen"),
 
@@ -146,8 +168,9 @@ internal static class RecordsChapter
                 <ul>
                 <li>eine <strong>Einstufung herabsetzen</strong>, etwa vom Verdachtsfall zum Prüffall oder
                 zurück auf <em>Unbekannt</em>,</li>
-                <li>eine <strong>Verschlusssache lockern</strong> - ganz aufheben oder für mehr Agenten öffnen,
-                zum Beispiel von <em>Führung</em> auf <em>HRT</em>,</li>
+                <li>eine <strong>Freigabestufe lockern</strong> - von FAP auf Offen oder von einer eingestuften Akte
+                auf eine andere Stufe als EAP, zum Beispiel von <em>EAP</em> auf <em>RAP</em>. Dasselbe gilt, wenn du
+                die Verschlusssache einer Taskforce aufhebst,</li>
                 <li>eine <strong>Akte löschen</strong> - Person, Fraktion, Personengruppe, Partei, Vorgang,
                 Operation oder Taskforce,</li>
                 <li>eine <strong>Fahndung aufheben</strong>, die an der Personenakte ausgeschrieben ist.</li>
@@ -157,8 +180,8 @@ internal static class RecordsChapter
                 <p>Der Grund steht danach als eigene Zeile <em>Begründung</em> im <strong>Zeitstrahl</strong>
                 der Akte und im Änderungsprotokoll unter <em>Nachweis</em>, direkt neben der Änderung, die er
                 erklärt. Partnerbehörden sehen den Grund nicht, auch nicht im Verlauf der Einstufung.</p>
-                <p>Eine Akte enger stellen, höher einstufen oder zur Fahndung ausschreiben braucht keinen
-                eigenen Grund. Eine öffentliche Ausschreibung zurückzuziehen verlangt ohnehin einen Grund.</p>
+                <p>Eine offene Akte oder eine FAP-Akte strenger einstufen, die Einstufung heraufsetzen oder zur
+                Fahndung ausschreiben braucht keinen eigenen Grund. Eine öffentliche Ausschreibung zurückzuziehen verlangt ohnehin einen Grund.</p>
                 """,
                 """
                 <p>Die Dienstaufsicht fragt bei einer Herabstufung nicht „was“, sondern „warum“. Schreib den Grund
@@ -271,7 +294,7 @@ internal static class RecordsChapter
                 Eine Beobachtung ohne Quelle ist ein Gerücht - und im Zweifelsfall genau das, was vor Gericht
                 zusammenbricht.</p>
                 <p>Quellen hängen an der Akte, nicht an dir. Wer die Akte sehen darf, sieht auch die Quellen.
-                Umgekehrt gilt: eine Quelle an einer Verschlusssache ist selbst eine.</p>
+                Verweist eine Quelle auf eine andere Akte, die du nicht lesen darfst, bleibt deren Name verdeckt.</p>
                 """),
 
             new Article("art-kommentare", "kommentare", "Kommentare und Erwähnungen",
@@ -319,7 +342,8 @@ internal static class RecordsChapter
                 die Akte zu öffnen. Ist sie schon überfällig, zählt das Verschieben ab heute: <em>+1 Tag</em> heißt
                 dann morgen.</p>
                 <p>Hängt eine deiner Wiedervorlagen an einer Akte, die du nicht sehen darfst, zählt die Seite sie
-                nur mit, ohne Akte und ohne Notiz. Die Führung kann sie auf jemand anderen umhängen.</p>
+                nur mit, ohne Akte und ohne Notiz. Umhängen kann sie, wer zur Führung gehört und die Akte lesen
+                darf.</p>
                 <p>Bleibt eine Wiedervorlage sieben Tage überfällig, erfährt die Führung davon, einmal je
                 Fälligkeitsdatum. Verschiebst du sie, beginnt die Frist neu.</p>
                 <p>Nutze sie großzügig. Eine Akte, die auf etwas wartet, ohne dass jemand daran erinnert wird,
@@ -351,8 +375,8 @@ internal static class RecordsChapter
                 Satz, höchstens 300 Zeichen - und ein Link. Der Link öffnet die Akte erst nach der Anmeldung und
                 zeigt jedem Leser nur, was seine Rechte hergeben. Gepingt wird niemand, und dein Name steht nicht im
                 Beitrag.</p>
-                <p><strong>Verschlusssachen lassen sich nie teilen</strong>, auch nicht von der Führung. Bei einer
-                VS-Akte ist das Symbol gesperrt: in einem Kanal lesen auch Leute mit, die die Akte nicht sehen
+                <p><strong>Teilen lassen sich nur offene Akten und FAP</strong>, auch vom Board. Bei allen anderen
+                Freigabestufen ist das Symbol gesperrt: in einem Kanal lesen auch Leute mit, die die Akte nicht sehen
                 dürfen, und schon der Name kann zu viel sein.</p>
                 <p>Teilen darf jeder interne Agent mit Schreibrecht, höchstens fünfmal in zehn Minuten. Jedes Teilen
                 steht im Zugriffsprotokoll. Fehlt das Symbol, hat die Führung noch keinen Kanal eingerichtet oder
@@ -364,7 +388,7 @@ internal static class RecordsChapter
                 Steps:
                 [
                     new Step("Send", "Symbol anklicken",
-                        "Oben auf der Akte: In Discord teilen. Bei einer Verschlusssache ist es gesperrt."),
+                        "Oben auf der Akte: In Discord teilen. Bei einer eingestuften Akte ist es gesperrt."),
                     new Step("Forum", "Kanal wählen",
                         "Zur Wahl stehen nur die Kanäle, die die Führung eingerichtet hat."),
                     new Step("EditNote", "Hinweis schreiben",
@@ -384,9 +408,9 @@ internal static class RecordsChapter
                 <strong>Dossier</strong> herunter,
                 über das Download-Symbol oben auf der Akte. Das Dossier ist eine Textdatei (<em>.md</em>) mit allem,
                 was die Akte hergibt - Steckbrief, Einstufung, Doks, Verknüpfungen und so weiter -, aber nur so weit,
-                wie die Rechte dessen reichen, der es herunterlädt. Im Kopf stehen, wer es wann exportiert hat, ob die
-                Akte eine Verschlusssache ist, und der Satz, dass es nur mit Freigabe der Führung weitergegeben werden
-                darf.</p>
+                wie die Rechte dessen reichen, der es herunterlädt. Im Kopf stehen, wer es wann exportiert hat, die
+                Freigabestufe, wenn die Akte nicht offen ist, und der Satz, dass es nur mit Freigabe der Führung
+                weitergegeben werden darf.</p>
                 <p>Jeder Download steht im <strong>Zugriffsprotokoll</strong>: bei einer Liste die Art und die Zahl
                 der Zeilen, beim Dossier die Akte. Eine Datei verlässt das Haus und lässt sich nicht zurückholen.
                 Lade nur herunter, was du wirklich außerhalb der Seite brauchst - für alles andere gibt es die

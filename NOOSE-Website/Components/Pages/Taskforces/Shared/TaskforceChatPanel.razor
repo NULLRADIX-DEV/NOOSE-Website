@@ -90,7 +90,6 @@
     private bool _sends;
     private bool _morePossible;
     private bool _isLeadership;
-    private bool _mayClassifiedRead;
     private bool _mayRealName;
     private bool _mayWrite;
     private bool _mayPost;
@@ -108,7 +107,6 @@
     protected override async Task OnInitializedAsync()
     {
         _isLeadership = User.IsLeadership();
-        _mayClassifiedRead = User.MayClassifiedRead();
         _mayRealName = User.MayRealNameSee();
         _mayWrite = User.MayWrite();
         // partners may post but not retract; delete stays gated on _mayWrite
@@ -200,8 +198,7 @@
     private async Task<List<Entry>> ToEntriesAsync(List<TaskforceMessage> messages)
     {
         var segments = await MentionService.ResolveManyAsync(
-            messages.Select(n => (string?)n.Text).ToList(), _mayClassifiedRead, _myId,
-            partnerAgency: User.GetPartnerAgency());
+            messages.Select(n => (string?)n.Text).ToList(), ViewerScope.From(User));
         return messages.Select((n, i) => new Entry(n, segments[i])).ToList();
     }
 

@@ -1,6 +1,7 @@
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Services;
@@ -132,16 +133,17 @@ public sealed class ChannelShareRulesTests
     // ---- secrecy ----
 
     [Theory]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, true, false, true)]
-    [InlineData(false, false, true, true)]
-    public void Any_secrecy_flag_restricts(bool classified, bool tru, bool hrb, bool restricted)
-    {
-        var person = new Person { IsClassified = classified, IsTRUClassified = tru, IsHRBClassified = hrb };
-
-        Assert.Equal(restricted, ChannelShareRules.IsRestricted(person));
-    }
+    [InlineData(DocumentClassification.None, false)]
+    [InlineData(DocumentClassification.Fap, false)]
+    [InlineData(DocumentClassification.Leadership, true)]
+    [InlineData(DocumentClassification.Tru, true)]
+    [InlineData(DocumentClassification.Hrb, true)]
+    [InlineData(DocumentClassification.Sap, true)]
+    [InlineData(DocumentClassification.DepartmentDoa, true)]
+    [InlineData(DocumentClassification.DepartmentGiu, true)]
+    [InlineData(DocumentClassification.DepartmentCiu, true)]
+    public void Every_level_but_open_and_fap_restricts(DocumentClassification level, bool restricted)
+        => Assert.Equal(restricted, ChannelShareRules.IsRestricted(new Person { SecrecyLevel = level }));
 
     // ---- stored list ----
 

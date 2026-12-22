@@ -1,5 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
@@ -20,7 +22,7 @@ public sealed class PersonMergeServiceTests
     private const string PersonType = nameof(Person);
 
     private static PersonMergeService NewService(SqliteTestContext ctx)
-        => new(ctx.Factory, Substitute.For<IPublicWantedService>());
+        => new(ctx.Factory, Substitute.For<IPublicWantedService>(), new SapGrantService(ctx.Factory));
 
     // Rank >= SpecialAgentInCharge AND not a read-only team lead -> passes both guards.
     private static ClaimsPrincipal Boss()
@@ -464,7 +466,7 @@ public sealed class PersonMergeServiceTests
     // ---- profile fill + classification carry-over -----------------------
 
     [Fact]
-    public async Task MergeAsync_FillsMissingDescription_AndCarriesClassifiedFlag()
+    public async Task MergeAsync_FillsMissingDescription_AndCarriesTheLevel()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
@@ -472,12 +474,11 @@ public sealed class PersonMergeServiceTests
             db.People.Add(P("src", "FIB-P-2026-0001", p =>
             {
                 p.Description = "Wichtige Notiz";
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.People.Add(P("dst", "FIB-P-2026-0002", p =>
             {
                 p.Description = null;      // empty -> gets filled from source
-                p.IsClassified = false;    // OR'd with source -> true
             }));
             db.SaveChanges();
         }
@@ -488,7 +489,173 @@ public sealed class PersonMergeServiceTests
         using var read = ctx.NewContext();
         var target = read.People.Single(p => p.Id == "dst");
         Assert.Equal("Wichtige Notiz", target.Description);
-        Assert.True(target.IsClassified);
+        Assert.Equal(DocumentClassification.Leadership, target.SecrecyLevel);
+    }
+
+    private static void SeedPair(SqliteTestContext ctx, DocumentClassification source, DocumentClassification target,
+        string[]? sourceList = null, string[]? targetList = null)
+    {
+        using var db = ctx.NewContext();
+        db.People.Add(P("src", "FIB-P-2026-0001", p => p.SecrecyLevel = source));
+        db.People.Add(P("dst", "FIB-P-2026-0002", p => p.SecrecyLevel = target));
+        db.PersonDocs.Add(new PersonDoc { PersonId = "src", Timestamp = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
+        foreach (var (person, list) in new[] { ("src", sourceList), ("dst", targetList) })
+        {
+            db.SapGrants.AddRange((list ?? []).Select(a => new SapGrant { EntityType = PersonType, EntityId = person, AgentId = a }));
+        }
+        db.SaveChanges();
+    }
+
+    private static string[] Listed(SqliteTestContext ctx, string personId)
+    {
+        using var db = ctx.NewContext();
+        return db.SapGrants.Where(g => g.EntityType == PersonType && g.EntityId == personId)
+            .Select(g => g.AgentId).AsEnumerable().Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static void AssertUntouched(SqliteTestContext ctx)
+    {
+        using var db = ctx.NewContext();
+        Assert.Equal(2, db.People.Count());
+        // no bulk write
+        Assert.Equal("src", db.PersonDocs.Single().PersonId);
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.None, DocumentClassification.Tru, DocumentClassification.Tru)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.None, DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.DepartmentGiu, DocumentClassification.Fap, DocumentClassification.DepartmentGiu)]
+    [InlineData(DocumentClassification.Tru, DocumentClassification.Hrb, DocumentClassification.Leadership)]
+    public async Task MergeAsync_KeepsTheStricterLevel(DocumentClassification source, DocumentClassification target,
+        DocumentClassification expected)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, source, target);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        using var read = ctx.NewContext();
+        Assert.Equal(expected, read.People.Single(p => p.Id == "dst").SecrecyLevel);
+    }
+
+    [Fact]
+    public async Task MergeAsync_UnitesTwoSapLists()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.Sap, ["a1", "a2"], ["a2", "a3"]);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1", "a2", "a3"], Listed(ctx, "dst"));
+        Assert.Empty(Listed(ctx, "src"));
+    }
+
+    [Fact]
+    public async Task MergeAsync_SapIntoOpenFile_BringsTheListAlong()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1"]);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1"], Listed(ctx, "dst"));
+        using var read = ctx.NewContext();
+        Assert.Equal(DocumentClassification.Sap, read.People.Single(p => p.Id == "dst").SecrecyLevel);
+    }
+
+    [Fact]
+    public async Task MergeAsync_SapWithAnotherRestrictedLevel_GivesEapAndDropsTheList()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Tru, DocumentClassification.Sap, targetList: ["a1"]);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        Assert.Empty(Listed(ctx, "dst"));
+        using var read = ctx.NewContext();
+        Assert.Equal(DocumentClassification.Leadership, read.People.Single(p => p.Id == "dst").SecrecyLevel);
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.Leadership, DocumentClassification.None)]
+    [InlineData(DocumentClassification.None, DocumentClassification.Leadership)]
+    [InlineData(DocumentClassification.Sap, DocumentClassification.None)]
+    public async Task MergeAsync_Throws_WhenOneFileIsHiddenFromTheActor(DocumentClassification source, DocumentClassification target)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, source, target, sourceList: source == DocumentClassification.Sap ? ["a1"] : null);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).MergeAsync("src", "dst", chief));
+
+        AssertUntouched(ctx);
+    }
+
+    [Fact]
+    public async Task MergeAsync_Throws_WhenTheActorMayNotAssignTheMergedLevel()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Tru, DocumentClassification.Hrb);
+        // no EAP assigning
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).AsTru().AsHrb().Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).MergeAsync("src", "dst", chief));
+
+        AssertUntouched(ctx);
+    }
+
+    [Fact]
+    public async Task MergeAsync_IgnoresLeftoverRowsOfANonSapFile()
+    {
+        using var ctx = new SqliteTestContext();
+        // open target leftovers
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1", "a2"], ["a2", "old"]);
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1", "a2"], Listed(ctx, "dst"));
+        Assert.Empty(Listed(ctx, "src"));
+
+        // and open source
+        using var other = new SqliteTestContext();
+        SeedPair(other, DocumentClassification.None, DocumentClassification.Sap, ["old"], ["a1"]);
+
+        await NewService(other).MergeAsync("src", "dst", Boss());
+
+        Assert.Equal(["a1"], Listed(other, "dst"));
+        Assert.Empty(Listed(other, "src"));
+    }
+
+    private sealed class FailingSave : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => throw new DbUpdateException("kaputt");
+    }
+
+    [Fact]
+    public async Task MergeAsync_MovesNothing_WhenTheFinalSaveFails()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1"]);
+        using (var db = ctx.NewContext())
+        {
+            db.Comments.Add(new Comment { EntityType = PersonType, EntityId = "src", Text = "geheim" });
+            db.SaveChanges();
+        }
+        var factory = new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(ctx.Connection).AddInterceptors(new FailingSave()).Options);
+        var publicWanted = Substitute.For<IPublicWantedService>();
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => new PersonMergeService(factory, publicWanted, new SapGrantService(factory)).MergeAsync("src", "dst", Boss()));
+
+        AssertUntouched(ctx);
+        using var read = ctx.NewContext();
+        Assert.Equal("src", read.Comments.Single().EntityId);
+        Assert.Equal(DocumentClassification.None, read.People.Single(p => p.Id == "dst").SecrecyLevel);
+        Assert.Equal(["a1"], Listed(ctx, "src"));
+        await publicWanted.DidNotReceiveWithAnyArgs().RetractForRecordAsync(default!, default!, default!, default);
     }
 
     [Fact]

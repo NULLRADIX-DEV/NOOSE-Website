@@ -132,21 +132,29 @@ public class ObjectionService(
         // lifts the filter off the Wanted navigation — which is exactly what is wanted here: a citizen must still
         // see what they objected to after the notice was retracted or deleted. Their own deleted objection stays
         // hidden, hence the explicit clause. The name comes from the publication snapshot, never from the file.
-        return await db.FahndungEinsprueche
+        var rows = await db.FahndungEinsprueche
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.CitizenProfileId == profile.Id && !e.IsDeleted)
             .OrderByDescending(e => e.CreatedAt)
-            .Select(e => new CitizenObjectionRow(
-                e.CaseNumber,
-                e.Wanted!.CaseNumber ?? string.Empty,
-                e.Wanted.DisplayName,
-                e.Status,
-                e.Text,
-                e.DecisionNote,
-                e.CreatedAt,
-                e.DecidedAt))
+            .Select(e => new
+            {
+                e.WantedId,
+                Row = new CitizenObjectionRow(
+                    e.CaseNumber,
+                    e.Wanted!.CaseNumber ?? string.Empty,
+                    e.Wanted.DisplayName,
+                    e.Status,
+                    e.Text,
+                    e.DecisionNote,
+                    e.CreatedAt,
+                    e.DecidedAt),
+            })
             .ToListAsync(cancellationToken);
+        var closed = await PublicNoticeNames.ClosedAsync(db, rows.Select(r => r.WantedId), PublicNoticeNames.Outside, cancellationToken);
+        return rows
+            .Select(r => closed.Contains(r.WantedId) ? r.Row with { WantedDisplayName = PublicNoticeNames.ForCitizen } : r.Row)
+            .ToList();
     }
 
     // ---- desk ----
@@ -167,21 +175,36 @@ public class ObjectionService(
             ? query.Where(ObjectionRules.OpenRows)
             : query.Where(e => e.Status == ObjectionStatus.Angenommen || e.Status == ObjectionStatus.Abgelehnt);
 
-        return await query
+        return await RowsAsync(db, query, actor, cancellationToken);
+    }
+
+    /// <summary>Desk rows, newest first; the notice of a file above the reader's clearance stays unnamed.</summary>
+    private static async Task<IReadOnlyList<ObjectionRow>> RowsAsync(AppDbContext db, IQueryable<FahndungEinspruch> query,
+        ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var rows = await query
             .OrderByDescending(e => e.CreatedAt)
             .Take(ListCap)
-            .Select(e => new ObjectionRow(
-                e.Id,
-                e.CaseNumber,
-                e.Wanted!.CaseNumber ?? string.Empty,
-                e.Wanted.DisplayName,
-                e.Wanted.Status,
-                e.Status,
-                e.CitizenProfile!.FirstName + " " + e.CitizenProfile.LastName,
-                e.CreatedAt,
-                e.DecidedAt,
-                e.LinkedCaseId != null))
+            .Select(e => new
+            {
+                e.WantedId,
+                Row = new ObjectionRow(
+                    e.Id,
+                    e.CaseNumber,
+                    e.Wanted!.CaseNumber ?? string.Empty,
+                    e.Wanted.DisplayName,
+                    e.Wanted.Status,
+                    e.Status,
+                    e.CitizenProfile!.FirstName + " " + e.CitizenProfile.LastName,
+                    e.CreatedAt,
+                    e.DecidedAt,
+                    e.LinkedCaseId != null),
+            })
             .ToListAsync(cancellationToken);
+        var closed = await PublicNoticeNames.ClosedAsync(db, rows.Select(r => r.WantedId), ClearanceScope.From(actor), cancellationToken);
+        return rows
+            .Select(r => closed.Contains(r.WantedId) ? r.Row with { WantedDisplayName = PublicNoticeNames.ForDesk } : r.Row)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ObjectionRow>> GetForNoticeAsync(string wantedId, ClaimsPrincipal actor,
@@ -192,22 +215,8 @@ public class ObjectionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // rooted like the desk list, and for the same reason: the projection dereferences the required Wanted
         // navigation, which EF joins INNER
-        return await db.FahndungEinsprueche.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => !e.IsDeleted && e.WantedId == wantedId)
-            .OrderByDescending(e => e.CreatedAt)
-            .Take(ListCap)
-            .Select(e => new ObjectionRow(
-                e.Id,
-                e.CaseNumber,
-                e.Wanted!.CaseNumber ?? string.Empty,
-                e.Wanted.DisplayName,
-                e.Wanted.Status,
-                e.Status,
-                e.CitizenProfile!.FirstName + " " + e.CitizenProfile.LastName,
-                e.CreatedAt,
-                e.DecidedAt,
-                e.LinkedCaseId != null))
-            .ToListAsync(cancellationToken);
+        return await RowsAsync(db, db.FahndungEinsprueche.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => !e.IsDeleted && e.WantedId == wantedId), actor, cancellationToken);
     }
 
     public async Task<ObjectionCounts> GetCountsAsync(ClaimsPrincipal actor,
@@ -235,25 +244,45 @@ public class ObjectionService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // widened for the same reason as the list: a deleted notice must not make its objection unopenable
-        return await db.FahndungEinsprueche.IgnoreQueryFilters().AsNoTracking()
+        var found = await db.FahndungEinsprueche.IgnoreQueryFilters().AsNoTracking()
             .Where(e => e.Id == id && !e.IsDeleted)
-            .Select(e => new ObjectionDetail(
-                e.Id,
-                e.CaseNumber,
-                e.Wanted!.CaseNumber ?? string.Empty,
-                e.Wanted.DisplayName,
-                e.Wanted.Status,
-                e.Status,
-                e.Text,
-                e.CitizenProfile!.FirstName + " " + e.CitizenProfile.LastName,
-                e.CitizenProfile.IsBlocked,
-                e.DecisionNote,
-                e.DecidedBy!.Codename,
-                e.CreatedAt,
-                e.DecidedAt,
-                e.LinkedCaseId,
-                e.LinkedCase!.CaseNumber))
+            .Select(e => new
+            {
+                e.WantedId,
+                Detail = new ObjectionDetail(
+                    e.Id,
+                    e.CaseNumber,
+                    e.Wanted!.CaseNumber ?? string.Empty,
+                    e.Wanted.DisplayName,
+                    e.Wanted.Status,
+                    e.Status,
+                    e.Text,
+                    e.CitizenProfile!.FirstName + " " + e.CitizenProfile.LastName,
+                    e.CitizenProfile.IsBlocked,
+                    e.DecisionNote,
+                    e.DecidedBy!.Codename,
+                    e.CreatedAt,
+                    e.DecidedAt,
+                    e.LinkedCaseId,
+                    e.LinkedCase!.CaseNumber),
+            })
             .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+        var detail = found.Detail;
+        var clearance = ClearanceScope.From(actor);
+        if ((await PublicNoticeNames.ClosedAsync(db, [found.WantedId], clearance, cancellationToken)).Count > 0)
+        {
+            detail = detail with { WantedDisplayName = PublicNoticeNames.ForDesk };
+        }
+        if (detail.LinkedCaseId is { } caseId
+            && !await RecordVisibility.IsVisibleAsync(db, nameof(Case), caseId, clearance, cancellationToken))
+        {
+            detail = detail with { LinkedCaseId = null, LinkedCaseNumber = null };
+        }
+        return detail;
     }
 
     public async Task SetStatusAsync(string id, ObjectionStatus status, string? note, ClaimsPrincipal actor,

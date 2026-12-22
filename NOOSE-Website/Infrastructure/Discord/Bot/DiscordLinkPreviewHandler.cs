@@ -56,7 +56,7 @@ public sealed class DiscordLinkPreviewHandler(
                 Context = context, Actor = actor, Shared = true, Ct = timeout.Token,
                 Options = new BotOptions((IReadOnlyList<ApplicationCommandInteractionDataOption>?)null),
             };
-            var reply = await services.GetRequiredService<DiscordBotRouter>().CardAsync(link.Value.Type, link.Value.Id, call);
+            var reply = await services.GetRequiredService<DiscordBotRouter>().PreviewAsync(link.Value.Type, link.Value.Id, call);
             if (reply.IsError)
             {
                 return;

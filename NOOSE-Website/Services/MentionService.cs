@@ -27,7 +27,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
     private const int CandidatesPerGroup = 5;
 
     /// <summary>Stands in for a target the viewer may not see; never the record's name.</summary>
-    internal const string ClassifiedLabel = "Verschlusssache";
+    internal const string ClassifiedLabel = SourceVisibility.HiddenTarget;
 
     /// <summary>Stands in for a target that is gone, trashed or outside the viewer's taskforces.</summary>
     internal const string MissingLabel = "(nicht verfügbar)";
@@ -39,7 +39,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
         nameof(Operation), nameof(Case), nameof(Taskforce), nameof(Document),
     };
 
-    public async Task<IReadOnlyList<MentionSegment>> ResolveAsync(string? text, bool isLeadership, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, bool investigations = true)
+    public async Task<IReadOnlyList<MentionSegment>> ResolveAsync(string? text, ViewerScope viewer, CancellationToken cancellationToken = default, bool investigations = true)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -53,11 +53,11 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
 
         var refs = tokens.Select(t => (t.Type, t.Id)).Distinct().ToList();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var map = await ResolveMapAsync(db, refs, isLeadership, meId, partnerAgency, investigations, cancellationToken);
-        return Segment(text, tokens, map, isLeadership);
+        var map = await ResolveMapAsync(db, refs, viewer, investigations, cancellationToken);
+        return Segment(text, tokens, map, viewer.MayClassifiedRead);
     }
 
-    public async Task<IReadOnlyList<IReadOnlyList<MentionSegment>>> ResolveManyAsync(IReadOnlyList<string?> texts, bool isLeadership, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, bool investigations = true)
+    public async Task<IReadOnlyList<IReadOnlyList<MentionSegment>>> ResolveManyAsync(IReadOnlyList<string?> texts, ViewerScope viewer, CancellationToken cancellationToken = default, bool investigations = true)
     {
         // collect all tokens from all texts and resolve in one query
         var tokenPerText = texts.Select(MentionParser.Parse).ToList();
@@ -71,18 +71,18 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
         else
         {
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            map = await ResolveMapAsync(db, refs, isLeadership, meId, partnerAgency, investigations, cancellationToken);
+            map = await ResolveMapAsync(db, refs, viewer, investigations, cancellationToken);
         }
 
         var result = new List<IReadOnlyList<MentionSegment>>(texts.Count);
         for (var i = 0; i < texts.Count; i++)
         {
-            result.Add(Segment(texts[i] ?? string.Empty, tokenPerText[i], map, isLeadership));
+            result.Add(Segment(texts[i] ?? string.Empty, tokenPerText[i], map, viewer.MayClassifiedRead));
         }
         return result;
     }
 
-    public async Task<string> ResolveHtmlAsync(string? html, bool isLeadership, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, bool plain = false, bool investigations = true)
+    public async Task<string> ResolveHtmlAsync(string? html, ViewerScope viewer, CancellationToken cancellationToken = default, bool plain = false, bool investigations = true)
     {
         var refs = MentionHtml.Refs(html);
         if (refs.Count == 0)
@@ -90,11 +90,11 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             return html ?? string.Empty;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var map = await ResolveMapAsync(db, refs, isLeadership, meId, partnerAgency, investigations, cancellationToken);
-        return MentionHtml.Rewrite(html, map, isLeadership, plain);
+        var map = await ResolveMapAsync(db, refs, viewer, investigations, cancellationToken);
+        return MentionHtml.Rewrite(html, map, viewer.MayClassifiedRead, plain);
     }
 
-    public async Task<IReadOnlyDictionary<string, string>> HtmlLabelsAsync(string? html, bool isLeadership, string? meId, CancellationToken cancellationToken = default, PartnerAgency? partnerAgency = null, bool investigations = true)
+    public async Task<IReadOnlyDictionary<string, string>> HtmlLabelsAsync(string? html, ViewerScope viewer, CancellationToken cancellationToken = default, bool investigations = true)
     {
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);
         var refs = MentionHtml.Refs(html);
@@ -103,12 +103,12 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             return labels;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var map = await ResolveMapAsync(db, refs, isLeadership, meId, partnerAgency, investigations, cancellationToken);
+        var map = await ResolveMapAsync(db, refs, viewer, investigations, cancellationToken);
         foreach (var (type, id) in refs)
         {
             // every ref gets a chip: an unlabelled token would sit in the editor as loose text the writer can break
             labels[$"{type}:{id}"] = map.TryGetValue((type, id), out var a)
-                ? (a.Classified && !isLeadership ? ClassifiedLabel : a.Display)
+                ? (IsWithheld(a, viewer.MayClassifiedRead) ? ClassifiedLabel : a.Display)
                 : MissingLabel;
         }
         return labels;
@@ -118,25 +118,47 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
     /// <remarks>Investigation references come last on purpose: the partner filter drops every type it does not know,
     /// and investigations decide their own audience through participation, read from the account row.</remarks>
     private static async Task<Dictionary<(string, string), RecordsReference.Resolution>> ResolveMapAsync(
-        AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs, bool isLeadership, string? meId,
-        PartnerAgency? partnerAgency, bool investigations, CancellationToken cancellationToken)
+        AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs, ViewerScope viewer,
+        bool investigations, CancellationToken cancellationToken)
     {
         // foreign taskforces stay unresolved -> shown as unavailable chip
-        var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTaskforces: isLeadership, meId: meId);
-        if (partnerAgency is { } agency)
+        var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken,
+            mayAllTaskforces: viewer.MayAllTaskforces, meId: viewer.MeId, viewer: viewer);
+        if (viewer.PartnerAgency is { } agency)
         {
-            await ApplyPartnerScopeAsync(db, map, agency, meId, cancellationToken);
+            await ApplyPartnerScopeAsync(db, map, agency, viewer.MeId, cancellationToken);
+        }
+        else
+        {
+            await WithholdAsync(db, refs, map, viewer, cancellationToken);
         }
         if (investigations && refs.Any(r => InvestigationReferences.IsType(r.Type)))
         {
-            var scope = new ViewerScope(isLeadership, isLeadership, meId, partnerAgency);
-            foreach (var (key, value) in await InvestigationReferences.ResolveAsync(db, refs, scope, cancellationToken))
+            foreach (var (key, value) in await InvestigationReferences.ResolveAsync(db, refs, viewer, cancellationToken))
             {
                 map[key] = value;
             }
         }
         return map;
     }
+
+    /// <summary>Marks closed records for unnamed chips.</summary>
+    private static async Task WithholdAsync(AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs,
+        Dictionary<(string, string), RecordsReference.Resolution> map, ViewerScope viewer, CancellationToken cancellationToken)
+    {
+        var open = refs.Where(r => !map.ContainsKey(r)
+            && (RecordVisibility.CarriesLevel(r.Type) || r.Type is nameof(Source) or nameof(TextImage))).ToList();
+        foreach (var key in (await RecordsReference.ResolveAsync(db, open, cancellationToken, viewer.MayAllTaskforces, viewer.MeId))
+            .Keys.Where(k => open.Contains(k)))
+        {
+            // covert for everyone
+            map[key] = new RecordsReference.Resolution(ClassifiedLabel, true, null);
+        }
+    }
+
+    /// <summary>A target that renders as <see cref="ClassifiedLabel"/>: covert, or closed to this viewer.</summary>
+    private static bool IsWithheld(RecordsReference.Resolution target, bool mayCovert)
+        => target.IsCovert && (!mayCovert || target.Href is null);
 
     /// <summary>Drops resolved mentions a partner may not see (unreleased, classified, or a non-releasable type) so they render as a neutral unavailable chip — no name, Aktenzeichen or link.</summary>
     private static async Task ApplyPartnerScopeAsync(
@@ -179,7 +201,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
 
     /// <summary>The one place that decides how a resolved, classified or missing target reads; shared with <see cref="MentionHtml"/>.</summary>
     internal static List<MentionSegment> Segment(string text, IReadOnlyList<MentionToken> tokens,
-        Dictionary<(string, string), RecordsReference.Resolution> map, bool isLeadership)
+        Dictionary<(string, string), RecordsReference.Resolution> map, bool mayCovert)
     {
         if (tokens.Count == 0)
         {
@@ -196,7 +218,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             if (map.TryGetValue((tok.Type, tok.Id), out var a))
             {
                 // classified the viewer can't see -> neutral chip without name/link
-                segments.Add(a.Classified && !isLeadership
+                segments.Add(IsWithheld(a, mayCovert)
                     ? new MentionSegment(true, ClassifiedLabel, tok.Type, null, Hidden: true)
                     : new MentionSegment(true, a.Display, tok.Type, a.Href, false));
             }
@@ -247,7 +269,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             ? _gate.RunAsync(() => AgentHitsAsync(s, RealNameScope.For(actor), cancellationToken), cancellationToken)
             : Task.FromResult(new List<MentionHit>());
         var sourceTask = _gate.RunAsync(
-            () => SourceHitsAsync(s, actor.MayClassifiedRead(), actor.GetAgentId(), cancellationToken), cancellationToken);
+            () => SourceHitsAsync(s, scope, cancellationToken), cancellationToken);
         await Task.WhenAll(investigationTask, recordTask, agentTask, sourceTask);
 
         var investigationHits = investigationTask.Result;
@@ -316,26 +338,29 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             a.RealName)).ToList();
     }
 
-    private async Task<List<MentionHit>> SourceHitsAsync(string s, bool mayClassifiedRead, string? meId, CancellationToken cancellationToken)
+    private async Task<List<MentionHit>> SourceHitsAsync(string s, ViewerScope viewer, CancellationToken cancellationToken)
     {
         var hit = new List<MentionHit>();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // sources by title; visibility derived from the parent record
         var sourcesRaw = await db.Sources.Where(q => q.Title.Contains(s))
             .OrderByDescending(q => q.ModifiedAt ?? q.CreatedAt).Take(20)
-            .Select(q => new { q.Id, q.Title, q.EntityType, q.EntityId }).ToListAsync(cancellationToken);
+            .Select(q => new { q.Id, q.Title, q.EntityType, q.EntityId, q.TargetType, q.TargetId }).ToListAsync(cancellationToken);
         if (sourcesRaw.Count > 0)
         {
             var parentsRefs = sourcesRaw.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
             // taskforce parents must respect membership, not just classification
             var parentsMap = await RecordsReference.ResolveAsync(db, parentsRefs, cancellationToken,
-                mayAllTaskforces: mayClassifiedRead, meId: meId);
+                viewer.MayAllTaskforces, viewer.MeId, viewer);
+            // title repeats target
+            var hidden = await SourceVisibility.HiddenTargetsAsync(db, sourcesRaw.Select(q => (q.TargetType, q.TargetId)), viewer, cancellationToken);
             var count = 0;
             foreach (var q in sourcesRaw)
             {
-                if (!parentsMap.TryGetValue((q.EntityType, q.EntityId), out var e) || (e.Classified && !mayClassifiedRead))
+                if (!parentsMap.TryGetValue((q.EntityType, q.EntityId), out var e) || (e.IsCovert && !viewer.MayClassifiedRead)
+                    || hidden.Points(q.TargetType, q.TargetId))
                 {
-                    continue; // parent missing/trashed or classified without access
+                    continue; // closed parent
                 }
                 hit.Add(new MentionHit(nameof(Source), q.Id, string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title, e.Display));
                 if (++count >= CandidatesPerGroup)

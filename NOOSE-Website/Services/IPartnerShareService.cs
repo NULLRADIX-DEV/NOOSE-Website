@@ -73,7 +73,7 @@ public interface IPartnerShareService
         DateTime? validUntil = null, CancellationToken cancellationToken = default);
 
     /// <summary>Pending partner-release requests (leadership inbox).</summary>
-    Task<List<Request>> GetPendingPartnerShareRequestsAsync(CancellationToken cancellationToken = default);
+    Task<List<Request>> GetPendingPartnerShareRequestsAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Approve a pending partner-release request; creates the PartnerShare and marks the request Approved.</summary>
     Task ApprovePartnerShareRequestAsync(ClaimsPrincipal actor, string requestId, string? note,

@@ -98,7 +98,7 @@ public class TextImageServiceTests
     {
         // otherwise a picture could be parked under a foreign case number and read back from there
         using var ctx = new SqliteTestContext();
-        var person = Seed.Person(configure: p => p.IsClassified = true);
+        var person = Seed.Person(configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
         await using (var db = ctx.NewContext())
         {
             db.People.Add(person);
@@ -129,7 +129,7 @@ public class TextImageServiceTests
     public async Task GetAccessAsync_AnswersTheSameMissForAnUnknownIdAndAClassifiedCarrier()
     {
         using var ctx = new SqliteTestContext();
-        var person = Seed.Person(configure: p => p.IsClassified = true);
+        var person = Seed.Person(configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
         await using (var db = ctx.NewContext())
         {
             db.People.Add(person);
@@ -147,7 +147,7 @@ public class TextImageServiceTests
     public async Task GetAccessAsync_HandsOutTheFileToAViewerOfTheCarryingRecord()
     {
         using var ctx = new SqliteTestContext();
-        var person = Seed.Person(configure: p => p.IsClassified = true);
+        var person = Seed.Person(configure: p => p.SecrecyLevel = DocumentClassification.Leadership);
         await using (var db = ctx.NewContext())
         {
             db.People.Add(person);
@@ -156,7 +156,7 @@ public class TextImageServiceTests
         var id = await RowAsync(ctx, nameof(Person), person.Id);
         var (service, _) = Build(ctx);
 
-        var access = await service.GetAccessAsync(id, ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief));
+        var access = await service.GetAccessAsync(id, ClaimsPrincipalBuilder.Agent().WithRank(Rank.AssistantDirector));
 
         Assert.NotNull(access);
         Assert.Equal("bild.png", access.FileNameSaved);

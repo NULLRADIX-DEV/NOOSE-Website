@@ -107,7 +107,7 @@ public sealed class LinkServiceTests
         using (var db = ctx.NewContext())
         {
             // viewed record itself is classified -> a junior viewer cannot see it at all.
-            db.People.Add(Seed.Person("p1", "Max", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p1", "Max", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Factions.Add(Seed.Faction("f1", "Ballas"));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = "f1" });
             db.SaveChanges();
@@ -127,7 +127,7 @@ public sealed class LinkServiceTests
         {
             // viewed record is visible, but the linked faction is classified.
             db.People.Add(Seed.Person("p1", "Max"));
-            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = "f1" });
             db.SaveChanges();
         }
@@ -145,7 +145,7 @@ public sealed class LinkServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1", "Max"));
-            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = "f1" });
             db.SaveChanges();
         }
@@ -219,27 +219,6 @@ public sealed class LinkServiceTests
         // newest first.
         Assert.Equal("f2", result[0].OtherId);
         Assert.Equal("f1", result[1].OtherId);
-    }
-
-    // ---- GetForRecordAsync (bool/meId overload) ----------------------------
-
-    [Fact]
-    public async Task GetForRecordAsync_BoolOverload_ReturnsLinks()
-    {
-        using var ctx = new SqliteTestContext();
-        using (var db = ctx.NewContext())
-        {
-            db.People.Add(Seed.Person("p1", "Max"));
-            db.Factions.Add(Seed.Faction("f1", "Ballas"));
-            db.Links.Add(new Link { SourceType = "Person", SourceId = "p1", TargetType = "Faction", TargetId = "f1" });
-            db.SaveChanges();
-        }
-        var (svc, _) = NewService(ctx);
-
-        var result = await svc.GetForRecordAsync("Person", "p1", isLeadership: true, meId: "me");
-
-        var link = Assert.Single(result);
-        Assert.Equal("f1", link.OtherId);
     }
 
     // ---- restricted jobs ---------------------------------------------------
@@ -403,7 +382,7 @@ public sealed class LinkServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person("p1", "Max"));
-            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _) = NewService(ctx);
@@ -573,6 +552,31 @@ public sealed class LinkServiceTests
         await threat.DidNotReceive().NewCalculateAsync(Arg.Any<string>());
     }
 
+    [Theory]
+    [InlineData("Person", "p1", "Faction", "f1")]
+    [InlineData("Faction", "f1", "Person", "p1")]
+    public async Task Links_of_a_hidden_record_are_out_of_reach(string sourceType, string sourceId, string targetType, string targetId)
+    {
+        using var ctx = new SqliteTestContext();
+        var link = new Link { SourceType = sourceType, SourceId = sourceId, TargetType = targetType, TargetId = targetId, Label = "alt" };
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max"));
+            db.Factions.Add(Seed.Faction("f1", "Ballas", f => f.SecrecyLevel = DocumentClassification.Leadership));
+            db.Links.Add(link);
+            db.SaveChanges();
+        }
+        var (svc, _) = NewService(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.CreateAsync(sourceType, sourceId, targetType, targetId, null, NonLeader(), LinkKind.Conflict));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.UpdateLabelAsync(link.Id, "neu", NonLeader()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RemoveAsync(link.Id, NonLeader()));
+
+        using var check = ctx.NewContext();
+        Assert.Equal("alt", (await check.Links.SingleAsync()).Label);
+    }
+
     // ---- investigations are mentioned, never linked ----
 
     [Theory]
@@ -668,7 +672,7 @@ public sealed class LinkServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.AddRange(Seed.Person("p0", "Haupt"), Seed.Person("open", "Offen"),
-                Seed.Person("secret", "Geheim", p => p.IsClassified = true), Seed.Person("shared", "Frei"));
+                Seed.Person("secret", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership), Seed.Person("shared", "Frei"));
             db.Factions.Add(Seed.Faction("f1", "Ballas"));
             db.PartnerShares.AddRange(
                 new PartnerShare { EntityType = "Person", EntityId = "p0", Agency = PartnerAgency.LSPD, IncludesChildren = true },

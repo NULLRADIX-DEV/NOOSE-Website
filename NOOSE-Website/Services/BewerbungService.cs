@@ -466,7 +466,8 @@ public class BewerbungService(
         }
         else
         {
-            if (!await db.People.AnyAsync(p => p.Id == personId, cancellationToken))
+            // hidden equals missing
+            if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, ClearanceScope.From(actor), cancellationToken))
             {
                 throw new InvalidOperationException("Die ausgewählte Person wurde nicht gefunden.");
             }
@@ -491,13 +492,14 @@ public class BewerbungService(
         {
             return null;
         }
-        // hide a classified person from HRB members without classified-read
-        if (person.IsClassified && !actor.MayClassifiedRead())
+        // hidden stays unnamed
+        if (!await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), person.Id, person.SecrecyLevel,
+                ClearanceScope.From(actor), cancellationToken))
         {
             return null;
         }
         return new LinkedPersonInfo(person.Id, person.Name, person.CaseNumber,
-            person.ThreatScore, person.ThreatConfidence, person.ScoreCalculatedAt, person.IsClassified);
+            person.ThreatScore, person.ThreatConfidence, person.ScoreCalculatedAt, person.SecrecyLevel);
     }
 
     public async Task<List<BewerbungMessage>> GetMessagesAsync(string id, BewerbungMessageAudience audience, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

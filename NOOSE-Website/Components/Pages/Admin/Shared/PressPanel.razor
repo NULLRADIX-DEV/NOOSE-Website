@@ -127,16 +127,22 @@ else
                     }
                     @if (_mayEdit)
                     {
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@(() => OpenEditorAsync(context))" aria-label="Mitteilung bearbeiten" />
+                        @if (!context.Withheld)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="@(() => OpenEditorAsync(context))" aria-label="Mitteilung bearbeiten" />
+                        }
                         @if (context.Status == PressReleaseStatus.Veroeffentlicht)
                         {
                             <MudIconButton Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Warning"
                                            OnClick="@(() => RetractAsync(context))" aria-label="Mitteilung zurückziehen" />
                         }
                         @* also next to a published release: publishing again is how a corrected draft goes out *@
-                        <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Success"
-                                       OnClick="@(() => PublishAsync(context))" aria-label="Mitteilung veröffentlichen" />
+                        @if (!context.Withheld)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Success"
+                                           OnClick="@(() => PublishAsync(context))" aria-label="Mitteilung veröffentlichen" />
+                        }
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
                                        OnClick="@(() => DeleteAsync(context))" aria-label="Mitteilung löschen" />
                     }
@@ -152,12 +158,18 @@ else
                     }
                     @if (_mayEdit)
                     {
-                        <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OpenEditorAsync(context))">Bearbeiten</MudMenuItem>
+                        @if (!context.Withheld)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OpenEditorAsync(context))">Bearbeiten</MudMenuItem>
+                        }
                         @if (context.Status == PressReleaseStatus.Veroeffentlicht)
                         {
                             <MudMenuItem Icon="@Icons.Material.Filled.CloudOff" IconColor="Color.Warning" OnClick="@(() => RetractAsync(context))">Zurückziehen</MudMenuItem>
                         }
-                        <MudMenuItem Icon="@Icons.Material.Filled.CloudUpload" IconColor="Color.Success" OnClick="@(() => PublishAsync(context))">Veröffentlichen</MudMenuItem>
+                        @if (!context.Withheld)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Filled.CloudUpload" IconColor="Color.Success" OnClick="@(() => PublishAsync(context))">Veröffentlichen</MudMenuItem>
+                        }
                         <MudDivider Class="my-1" />
                         <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(context))">Löschen</MudMenuItem>
                     }

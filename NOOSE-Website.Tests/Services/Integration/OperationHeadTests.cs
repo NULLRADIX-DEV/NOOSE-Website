@@ -19,7 +19,7 @@ public sealed class OperationHeadTests : IDisposable
     private OperationService NewService()
         => new(_ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()), new SapGrantService(_ctx.Factory));
 
     private int _seq;
 
@@ -84,9 +84,9 @@ public sealed class OperationHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("o-visible");
-        SeedFull("o-vs", x => x.IsClassified = true);
-        SeedFull("o-vs-tru", x => { x.IsClassified = true; x.IsTRUClassified = true; });
-        SeedFull("o-vs-hrb", x => { x.IsClassified = true; x.IsHRBClassified = true; });
+        SeedFull("o-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("o-vs-tru", x => x.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("o-vs-hrb", x => x.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("o-deleted", x => x.IsDeleted = true);
         SeedShare("o-visible", PartnerAgency.LSPD);
         SeedShare("o-vs", PartnerAgency.LSPD);
@@ -127,7 +127,7 @@ public sealed class OperationHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_record_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("o-vs", x => x.IsClassified = true);
+        SeedFull("o-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("o-deleted", x => x.IsDeleted = true);
         SeedFull("o-open");
         using (var db = _ctx.NewContext())
@@ -238,9 +238,7 @@ public sealed class OperationHeadTests : IDisposable
             x.ModifiedById = "mod";
             x.CreatedById = "cre";
             x.AgingDisabled = true;
-            x.IsClassified = true;
-            x.IsTRUClassified = true;
-            x.IsHRBClassified = true;
+            x.SecrecyLevel = DocumentClassification.Tru;
             x.Status = OperationStatus.Running;
             x.End = new DateTime(2026, 3, 2, 8, 0, 0, DateTimeKind.Utc);
         });

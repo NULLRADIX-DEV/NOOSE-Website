@@ -42,7 +42,7 @@ public sealed class ChannelCardCommands(
             ? DetailsAsync(call, number, recordId)
             : Task.FromResult(Nothing());
 
-    /// <summary>The clicker's own newest notice for the record; nothing the clicker's bell does not show.</summary>
+    /// <summary>The clicker's own newest notice for the record, as far as this place may show the record.</summary>
     public async Task<BotReply> DetailsAsync(BotCall call, int type, string recordId)
     {
         if (!Enum.IsDefined(typeof(NotificationType), type) || string.IsNullOrWhiteSpace(recordId))
@@ -51,13 +51,24 @@ public sealed class ChannelCardCommands(
         }
         var wanted = (NotificationType)type;
         var suffix = "/" + recordId;
-        var row = (await notifications.GetOwnAsync(call.User, OwnWindow, call.Ct))
+        // own rights here
+        var row = (await notifications.GetOwnAsync(call.Actor.Uncapped ?? call.User, OwnWindow, call.Ct))
             .Where(n => n.Type == wanted && PathOf(n.Href).EndsWith(suffix, StringComparison.Ordinal))
             .OrderByDescending(n => n.CreatedAt)
             .FirstOrDefault();
         if (row is null)
         {
             return Nothing();
+        }
+        // names without link
+        if (!call.Context.IsDm && wanted is (NotificationType.SavedSearchHit or NotificationType.PublicWantedExpired))
+        {
+            return BotReply.Info(BotRecords.NotShown(call));
+        }
+        // title outlives right
+        if (LinkedRecords.Of(row.Href) is { } record && !await records.MayShowAsync(record.Type, record.Id, call))
+        {
+            return BotReply.Info(BotRecords.NotShown(call));
         }
         if (row.ReadAt is null)
         {

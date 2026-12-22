@@ -1,0 +1,15 @@
+@if (Level != DocumentClassification.None)
+{
+    <MudChip T="string" Size="Size.Small" Color="@Tone(Level)" Variant="Variant.Outlined" Class="@Class"
+             Icon="@(DocumentClassificationRules.IsRestricted(Level) ? Icons.Material.Filled.Lock : null)"
+             title="@DocumentClassificationDisplay.Label(Level)">@DocumentClassificationDisplay.ChipLabel(Level)</MudChip>
+}
+
+@code {
+    [Parameter, EditorRequired] public DocumentClassification Level { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>One colour rule: a restricted level warns, FAP stays neutral.</summary>
+    public static Color Tone(DocumentClassification level)
+        => DocumentClassificationRules.IsRestricted(level) ? Color.Warning : Color.Default;
+}

@@ -38,10 +38,10 @@ public sealed class DashboardLoaderTests
 
         public Rig()
         {
-            Dashboard.GetPersonalRequestCountsAsync(default, default, default).ReturnsForAnyArgs(new PersonalRequestCounts(1, 2));
+            Dashboard.GetPersonalRequestCountsAsync(default, default).ReturnsForAnyArgs(new PersonalRequestCounts(1, 2));
             Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(_metrics);
             Dashboard.GetDistributionsAsync(default, default, default).ReturnsForAnyArgs(_distributions);
-            Dashboard.GetUpdateNeedAsync(default, default, default, default).ReturnsForAnyArgs(new List<DashboardStaleRecord>());
+            Dashboard.GetUpdateNeedAsync(default, default, default).ReturnsForAnyArgs(new List<DashboardStaleRecord>());
             Dashboard.GetFactionsByHazardAsync(default, default).ReturnsForAnyArgs(
                 new List<DashboardFactionHazard> { new("f1", "Fraktion", "F-1", "/fraktionen/f1", HazardLevel.High) });
             Dashboard.GetPeopleByHazardAsync(default, default).ReturnsForAnyArgs(
@@ -108,7 +108,7 @@ public sealed class DashboardLoaderTests
     public async Task A_failing_section_does_not_block_the_rest()
     {
         var rig = new Rig();
-        rig.Dashboard.GetUpdateNeedAsync(default, default, default, default)
+        rig.Dashboard.GetUpdateNeedAsync(default, default, default)
             .ReturnsForAnyArgs<List<DashboardStaleRecord>>(_ => throw new InvalidOperationException("boom"));
         var loader = rig.Build();
 
@@ -150,7 +150,7 @@ public sealed class DashboardLoaderTests
 
         rig.Dashboard.GetMetricsAsync(default, default, default).ReturnsForAnyArgs(_ => Gated(_metrics));
         rig.Dashboard.GetDistributionsAsync(default, default, default).ReturnsForAnyArgs(_ => Gated(_distributions));
-        rig.Dashboard.GetUpdateNeedAsync(default, default, default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardStaleRecord>()));
+        rig.Dashboard.GetUpdateNeedAsync(default, default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardStaleRecord>()));
         rig.Dashboard.GetFactionsByHazardAsync(default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardFactionHazard>()));
         rig.Dashboard.GetPeopleByHazardAsync(default, default).ReturnsForAnyArgs(_ => Gated(new List<DashboardFactionHazard>()));
         rig.Chronik.GetRecentAsync(default, default!, default).ReturnsForAnyArgs(_ => Gated<IReadOnlyList<ChronikEvent>>([]));
@@ -189,7 +189,7 @@ public sealed class DashboardLoaderTests
 
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetMetricsAsync(default, default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetDistributionsAsync(default, default, default);
-        await rig.Dashboard.DidNotReceiveWithAnyArgs().GetUpdateNeedAsync(default, default, default, default);
+        await rig.Dashboard.DidNotReceiveWithAnyArgs().GetUpdateNeedAsync(default, default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetFactionsByHazardAsync(default, default);
         await rig.Dashboard.DidNotReceiveWithAnyArgs().GetPeopleByHazardAsync(default, default);
         await rig.Chronik.DidNotReceiveWithAnyArgs().GetRecentAsync(default, default!, default);
@@ -220,10 +220,10 @@ public sealed class DashboardLoaderTests
         await loader.LoadAsync(Internal(), CancellationToken.None);
 
         await UntilAsync(() => rig.Dashboard.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IDashboardService.GetPersonalRequestCountsAsync)));
-        await rig.Dashboard.Received(1).GetPersonalRequestCountsAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
-        await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<bool>(), Arg.Any<string?>(),
+        await rig.Dashboard.Received(1).GetPersonalRequestCountsAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>());
+        await rig.Dashboard.Received(1).GetMetricsAsync(Arg.Any<ViewerScope>(),
             Arg.Is<Task<PersonalRequestCounts>?>(t => t != null), Arg.Any<CancellationToken>());
-        await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<bool>(), Arg.Any<string?>(),
+        await rig.Dashboard.Received(1).GetDistributionsAsync(Arg.Any<ViewerScope>(),
             Arg.Is<Task<PersonalRequestCounts>?>(t => t != null), Arg.Any<CancellationToken>());
     }
 
@@ -233,7 +233,7 @@ public sealed class DashboardLoaderTests
         var rig = new Rig();
         SynchronizationContext? seen = null;
         var started = new ManualResetEventSlim();
-        rig.Dashboard.GetPersonalRequestCountsAsync(default, default, default).ReturnsForAnyArgs(_ =>
+        rig.Dashboard.GetPersonalRequestCountsAsync(default, default).ReturnsForAnyArgs(_ =>
         {
             seen = SynchronizationContext.Current;
             started.Set();

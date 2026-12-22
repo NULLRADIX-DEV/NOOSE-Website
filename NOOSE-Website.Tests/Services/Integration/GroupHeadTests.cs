@@ -22,7 +22,7 @@ public sealed class GroupHeadTests : IDisposable
     private PersonGroupService NewService()
         => new(_ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IPersonService>(),
             Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(),
-            Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>());
+            Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(_ctx.Factory));
 
     private void SeedFull(string id, Action<PersonGroup>? configure = null)
     {
@@ -47,9 +47,7 @@ public sealed class GroupHeadTests : IDisposable
 
     private static void Everything(PersonGroup g)
     {
-        g.IsClassified = true;
-        g.IsTRUClassified = true;
-        g.IsHRBClassified = true;
+        g.SecrecyLevel = DocumentClassification.Tru;
         g.AgingDisabled = true;
         g.CreatedById = "creator";
         g.ModifiedAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -97,9 +95,9 @@ public sealed class GroupHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("g-visible");
-        SeedFull("g-vs", g => g.IsClassified = true);
-        SeedFull("g-vs-tru", g => { g.IsClassified = true; g.IsTRUClassified = true; });
-        SeedFull("g-vs-hrb", g => { g.IsClassified = true; g.IsHRBClassified = true; });
+        SeedFull("g-vs", g => g.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("g-vs-tru", g => g.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("g-vs-hrb", g => g.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("g-deleted", g => g.IsDeleted = true);
         SeedShare("g-visible", PartnerAgency.LSPD);
         SeedShare("g-vs", PartnerAgency.LSPD);
@@ -140,7 +138,7 @@ public sealed class GroupHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_record_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("g-vs", g => g.IsClassified = true);
+        SeedFull("g-vs", g => g.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("g-deleted", g => g.IsDeleted = true);
         SeedFull("g-open");
         using (var db = _ctx.NewContext())

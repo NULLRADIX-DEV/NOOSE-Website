@@ -85,9 +85,7 @@ public static class InvestigationReferences
             picked.Add((nameof(Investigation), id, id));
         }
 
-        // Narrow each entry type to the files whose tab the viewer reads and leave out entries limited to others, before
-        // the Take: otherwise the newest hits from unreadable tabs fill every slot and a readable older one is never fetched.
-        // Leadership and supervision read every tab and every entry, so for them the visible files are the whole gate.
+        // filter before Take
         Dictionary<string, List<string>>? readableByType = null;
         HashSet<string> hiddenEntries = new(StringComparer.Ordinal);
         if (viewer.PartnerAgency is not null || !viewer.MayAllTaskforces)
@@ -133,10 +131,13 @@ public static class InvestigationReferences
         }
         await Add(db.InvestigationEvidence.AsNoTracking().Where(e => e.Name.Contains(s) || (number != null && e.Number == number)),
             nameof(InvestigationEvidence));
-        await Add(db.InvestigationPeople.AsNoTracking().Where(p => p.Name.Contains(s)), nameof(InvestigationPerson));
+        // before the cut
+        var closed = await InvestigationAccess.ClosedSuspectIdsAsync(db, viewer.Clearance, cancellationToken);
+        await Add(db.InvestigationPeople.AsNoTracking().Where(p => p.Name.Contains(s) && !closed.Contains(p.Id)), nameof(InvestigationPerson));
         await Add(db.InvestigationCharges.AsNoTracking().Where(c => c.Paragraph.Contains(s) || c.LawBook.Contains(s)),
             nameof(InvestigationCharge));
-        await Add(db.InvestigationInterrogations.AsNoTracking().Where(v => v.Name.Contains(s)), nameof(InvestigationInterrogation));
+        await Add(db.InvestigationInterrogations.AsNoTracking().Where(v => v.Name.Contains(s)
+            && (v.InvestigationPersonId == null || !closed.Contains(v.InvestigationPersonId))), nameof(InvestigationInterrogation));
         await Add(db.InvestigationTasks.AsNoTracking().Where(t => t.Text.Contains(s)), nameof(InvestigationTask));
         // stable: the context file first, the rest in query order
         picked.AddRange(entries.OrderBy(e => e.InvestigationId == ctx ? 0 : 1).Take(EntryCandidates));

@@ -58,15 +58,9 @@
 
             <MudTextField @bind-Value="_title" Label="Titel (leer = Titel aus Google)" Variant="Variant.Outlined" MaxLength="300" />
             <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined" MaxLength="120" />
-            @if (_classificationOptions.Count > 1)
+            @if (_clearance.HasChoice)
             {
-                <MudSelect T="DocumentClassification" @bind-Value="_classification" Label="Verschluss-Stufe"
-                           Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock">
-                    @foreach (var option in _classificationOptions)
-                    {
-                        <MudSelectItem T="DocumentClassification" Value="@option">@DocumentClassificationDisplay.Label(option)</MudSelectItem>
-                    }
-                </MudSelect>
+                <ClearancePicker @bind-Value="_classification" Draft="_clearance" Disabled="_busy" HelperText="Bestimmt, wer das Dokument sehen darf." />
             }
         </MudStack>
     </DialogContent>
@@ -94,7 +88,7 @@
     private string? _title;
     private string? _category;
     private DocumentClassification _classification;
-    private IReadOnlyList<DocumentClassification> _classificationOptions = [];
+    private ClearanceDraft _clearance = default!;
     private bool _busy;
 
     // the sign-in tab sits between link and upload only when it is configured
@@ -112,7 +106,7 @@
         _ => _upload is not null,
     };
 
-    protected override void OnInitialized() => _classificationOptions = DocumentViewerScope.AssignableOptions(User);
+    protected override void OnInitialized() => _clearance = ClearanceDraft.ForNew(User);
 
     private void Picked(GoogleDriveChoice choice) => _drive = choice;
 
@@ -165,6 +159,7 @@
                 Title = _title,
                 Category = _category,
                 Classification = _classification,
+                SapAgentIds = _clearance.ListToSend(_classification),
             }, User);
             MudDialog.Close(DialogResult.Ok(document.Id));
         }

@@ -21,7 +21,7 @@ public sealed class ActivityStatisticsServiceTests
         => ClaimsPrincipalBuilder.Agent("agent-2").WithRank(Rank.SpecialAgent).Build();
 
     private static StatisticsScope Scope(StatisticsRange range = StatisticsRange.Months12)
-        => new(true, range);
+        => new(TestScopes.Leader, range);
 
     private static AuditLog Entry(DateTime timestampUtc, string entityType = "Person")
         => new()

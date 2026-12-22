@@ -282,7 +282,7 @@ public sealed class RecordKeeperService(
         }
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException("Akte nicht gefunden oder nicht zugänglich.");
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
         return person;
     }
 

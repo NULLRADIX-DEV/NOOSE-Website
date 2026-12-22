@@ -103,7 +103,7 @@ public class SearchPartnerCapTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("vs", "Otto Offen", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("vs", "Otto Offen", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PartnerShares.Add(Share(nameof(Person), "vs"));
             await db.SaveChangesAsync();
         }

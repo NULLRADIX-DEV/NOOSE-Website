@@ -166,7 +166,7 @@ public sealed class RequestServiceTests
         SeedRequest(ctx, RequestType.Upgrade, RequestStatus.Approved, nameof(Person), "p1");
         var service = CreateService(ctx);
 
-        var open = await service.GetOpenAsync(isLeadership: true);
+        var open = await service.GetOpenAsync(TestScopes.Leader);
 
         Assert.Equal(2, open.Count);
         Assert.Equal("p1", open[0].TargetId); // earlier CreatedAt first
@@ -180,15 +180,15 @@ public sealed class RequestServiceTests
         using (var db = ctx.NewContext())
         {
             db.People.Add(Seed.Person(id: "plain"));
-            db.People.Add(Seed.Person(id: "secret", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person(id: "secret", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         SeedRequest(ctx, RequestType.Upgrade, RequestStatus.Requested, nameof(Person), "plain");
         SeedRequest(ctx, RequestType.Upgrade, RequestStatus.Requested, nameof(Person), "secret");
         var service = CreateService(ctx);
 
-        var forViewer = await service.GetOpenAsync(isLeadership: false);
-        var forLeadership = await service.GetOpenAsync(isLeadership: true);
+        var forViewer = await service.GetOpenAsync(TestScopes.Junior);
+        var forLeadership = await service.GetOpenAsync(TestScopes.Leader);
 
         Assert.Equal("plain", Assert.Single(forViewer).TargetId);
         Assert.Equal(2, forLeadership.Count);
@@ -209,7 +209,7 @@ public sealed class RequestServiceTests
         SeedRequest(ctx, RequestType.PartnerFreigabe, RequestStatus.Requested, nameof(Person), "p1");
         var service = CreateService(ctx);
 
-        var count = await service.GetOpenCountAsync(isLeadership: false);
+        var count = await service.GetOpenCountAsync(TestScopes.Junior);
 
         Assert.Equal(1, count); // partner requests not counted for non-leadership
     }
@@ -227,7 +227,7 @@ public sealed class RequestServiceTests
         SeedRequest(ctx, RequestType.PartnerFreigabe, RequestStatus.Requested, nameof(Person), "p1");
         var service = CreateService(ctx);
 
-        var count = await service.GetOpenCountAsync(isLeadership: true);
+        var count = await service.GetOpenCountAsync(TestScopes.Leader);
 
         Assert.Equal(2, count); // 1 upgrade + 1 partner
     }
@@ -246,7 +246,7 @@ public sealed class RequestServiceTests
             createdById: "someone-else");
         var service = CreateService(ctx);
 
-        var mine = await service.GetMyAsync("me");
+        var mine = await service.GetMyAsync("me", TestScopes.Junior);
 
         Assert.Equal(2, mine.Count);
         Assert.Equal("p2", mine[0].TargetId); // newest first

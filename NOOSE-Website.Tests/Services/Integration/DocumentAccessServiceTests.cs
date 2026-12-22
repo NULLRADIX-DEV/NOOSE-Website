@@ -182,12 +182,14 @@ public sealed class DocumentAccessServiceTests
     }
 
     [Fact]
-    public async Task GetAccessListAsync_Classified_IncludesOnlyLeadership_NeverReadOnlySupervision()
+    public async Task GetAccessListAsync_Classified_IncludesOnlyTheBoard_NeverReadOnlySupervision()
     {
         using var ctx = new SqliteTestContext();
-        AddDocument(ctx, "d1", d => d.IsClassified = true);
+        AddDocument(ctx, "d1", d => d.SecrecyLevel = DocumentClassification.Leadership);
         AddAgent(ctx, "plain");
-        AddAgent(ctx, "boss", rank: Rank.SectionChief);
+        AddAgent(ctx, "boss", rank: Rank.AssistantDirector);
+        // leadership misses EAP
+        AddAgent(ctx, "chief", rank: Rank.SectionChief);
         AddAgent(ctx, "adm", configure: a => a.IsAdmin = true);
         // read-only supervision can read the file, it is just never listed anywhere
         AddAgent(ctx, "tl", configure: a => a.IsTeamLead = true);
@@ -202,7 +204,7 @@ public sealed class DocumentAccessServiceTests
     public async Task GetAccessListAsync_TeamLeadAdmin_IsNotListed()
     {
         using var ctx = new SqliteTestContext();
-        AddDocument(ctx, "d1", d => d.IsClassified = true);
+        AddDocument(ctx, "d1", d => d.SecrecyLevel = DocumentClassification.Leadership);
         AddAgent(ctx, "adm", configure: a => a.IsAdmin = true);
         // the admin flag must not resurrect a team lead
         AddAgent(ctx, "tl-adm", configure: a => { a.IsTeamLead = true; a.IsAdmin = true; });
@@ -217,10 +219,10 @@ public sealed class DocumentAccessServiceTests
     public async Task GetAccessListAsync_TruClassified_IncludesTruAgents()
     {
         using var ctx = new SqliteTestContext();
-        AddDocument(ctx, "d1", d => d.IsTRUClassified = true);
+        AddDocument(ctx, "d1", d => d.SecrecyLevel = DocumentClassification.Tru);
         AddAgent(ctx, "plain");
-        AddAgent(ctx, "tru", configure: a => a.IsTRU = true);
-        AddAgent(ctx, "boss", rank: Rank.SectionChief);
+        AddAgent(ctx, "tru", rank: Rank.SpecialAgent, configure: a => a.IsTRU = true);
+        AddAgent(ctx, "boss", rank: Rank.AssistantDirector);
         var (svc, _) = Build(ctx);
 
         var ids = (await svc.GetAccessListAsync("d1", Leader())).Select(e => e.AgentId).ToHashSet();
@@ -232,10 +234,10 @@ public sealed class DocumentAccessServiceTests
     public async Task GetAccessListAsync_HrbClassified_IncludesHrbAgents()
     {
         using var ctx = new SqliteTestContext();
-        AddDocument(ctx, "d1", d => d.IsHRBClassified = true);
+        AddDocument(ctx, "d1", d => d.SecrecyLevel = DocumentClassification.Hrb);
         AddAgent(ctx, "plain");
         AddAgent(ctx, "hrb", configure: a => a.IsHRB = true);
-        AddAgent(ctx, "boss", rank: Rank.SectionChief);
+        AddAgent(ctx, "boss", rank: Rank.AssistantDirector);
         var (svc, _) = Build(ctx);
 
         var ids = (await svc.GetAccessListAsync("d1", Leader())).Select(e => e.AgentId).ToHashSet();
@@ -419,6 +421,29 @@ public sealed class DocumentAccessServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => svc.RestoreAsync("d1", "t1", Writer("me2")));
+    }
+
+    [Fact]
+    public async Task Access_to_a_hidden_document_is_not_managed()
+    {
+        using var ctx = new SqliteTestContext();
+        AddDocument(ctx, "eap", d => d.SecrecyLevel = DocumentClassification.Leadership);
+        AddDocument(ctx, "own", d => d.CreatedById = "creator1");
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("t1"));
+            // revoked creator
+            db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "own", AgentId = "creator1", CreatedAt = Ts });
+            db.SaveChanges();
+        }
+        var (svc, _) = Build(ctx);
+        var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RevokeAsync("eap", "t1", chief));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RestoreAsync("own", "creator1", Writer("creator1")));
+
+        using var check = ctx.NewContext();
+        Assert.Equal("own", check.DocumentAccessExclusions.Single().DocumentId);
     }
 
     [Fact]

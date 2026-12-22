@@ -100,7 +100,7 @@ public sealed class FindingWatchService(
                 .ToDictionary(r => FindingWatchRules.Slot(r.Key, r.AgentId));
             var notBefore = watched.Min(r => r.ReportFrom!.Value);
             var events = await CounterIntelEventLoader.LoadAsync(
-                db, watched.Select(r => r.Definition).ToList(), cancellationToken, notBefore);
+                db, watched.Select(r => r.Definition).ToList(), viewer: null, cancellationToken, notBefore);
             incidents = FindingWatchRules.Incidents(events, watched, ledger, nowUtc, nowLocal);
         }
         if (incidents.Count == 0 || cancellationToken.IsCancellationRequested)
@@ -333,29 +333,36 @@ public sealed class FindingWatchService(
         IReadOnlyList<CounterIntelRuleView> active, DateTime weekStartUtc, DateTime nowUtc)
     {
         List<FindingReport> rows;
-        List<(string Id, string? Prefs)> recipients;
+        List<Recipient> recipients;
+        HashSet<string>? shared = null;
         await using (var db = await dbFactory.CreateDbContextAsync(CancellationToken.None))
         {
             rows = await db.FindingReports.AsNoTracking()
                 .Where(r => r.Source == source && r.ReportedAt != null)
                 .ToListAsync(CancellationToken.None);
-            recipients = (await LeadershipAsync(db))
-                .Select(r => (r.Id, r.NavPreferencesJson))
-                .ToList();
+            recipients = await LeadershipAsync(db);
+            if (source == FindingSource.Rule && recipients.Any(r => !r.SeesAll))
+            {
+                shared = await SharedSlotsAsync(db, active, nowUtc);
+            }
         }
 
         var byRule = active.ToDictionary(r => r.Id);
-        foreach (var (recipientId, prefsJson) in recipients)
+        foreach (var (recipientId, prefsJson, seesAll) in recipients)
         {
+            // cockpit view only
+            bool Shows(string key, string agentId)
+                => seesAll || shared is null || shared.Contains(FindingWatchRules.Slot(key, agentId));
+
             // nobody hears about their own finding
-            if (!claimed.Any(c => !string.Equals(c.AgentId, recipientId, StringComparison.Ordinal)))
+            if (!claimed.Any(c => !string.Equals(c.AgentId, recipientId, StringComparison.Ordinal) && Shows(c.Key, c.AgentId)))
             {
                 continue;
             }
             var seen = Seen(Prefs(prefsJson), source);
-            var unseen = rows.Where(r => source == FindingSource.Noosei
+            var unseen = rows.Where(r => Shows(r.Key, r.AgentId) && (source == FindingSource.Noosei
                     ? FindingWatchRules.IsUnseenNoosei(r, recipientId, seen, weekStartUtc)
-                    : FindingWatchRules.IsUnseenRule(r, recipientId, seen, byRule.GetValueOrDefault(r.Key), nowUtc))
+                    : FindingWatchRules.IsUnseenRule(r, recipientId, seen, byRule.GetValueOrDefault(r.Key), nowUtc)))
                 .ToList();
             if (unseen.Count == 0)
             {
@@ -375,13 +382,31 @@ public sealed class FindingWatchService(
         }
     }
 
+    /// <summary>Findings that stand on Open and FAP records alone; empty when the check fails.</summary>
+    private async Task<HashSet<string>> SharedSlotsAsync(AppDbContext db, IReadOnlyList<CounterIntelRuleView> active, DateTime nowUtc)
+    {
+        try
+        {
+            var events = await CounterIntelEventLoader.LoadAsync(
+                db, active.Select(r => r.Definition).ToList(), ViewerScope.SharedLeadership, CancellationToken.None);
+            return CounterIntelRuleEvaluator.Evaluate(events, active, nowUtc.ToLocalTime())
+                .Select(f => FindingWatchRules.Slot(f.RuleId, f.AgentId))
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Finding watch: the shared findings could not be read.");
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+    }
+
     // leadership as every leadership fan-out reads it: never team leads, partners or the demo visitor
     private static Task<List<Recipient>> LeadershipAsync(AppDbContext db)
         => db.Users.AsNoTracking()
             .OnlySelectable()
             .Where(u => u.IsAdmin || u.Rank >= RankRules.LeadershipFloor)
             .Where(u => u.Id != DemoIdentity.AgentId)
-            .Select(u => new Recipient(u.Id, u.NavPreferencesJson))
+            .Select(u => new Recipient(u.Id, u.NavPreferencesJson, u.IsAdmin || (u.Rank != null && u.Rank >= DivisionRules.BoardFloor)))
             .ToListAsync(CancellationToken.None);
 
     private static List<string> Names(FindingSource source, List<FindingReport> unseen,
@@ -494,5 +519,5 @@ public sealed class FindingWatchService(
 
     private sealed record RuleState(string Id, bool IsActive, bool Notify, DateTime? ReportFrom);
 
-    private sealed record Recipient(string Id, string? NavPreferencesJson);
+    private sealed record Recipient(string Id, string? NavPreferencesJson, bool SeesAll);
 }

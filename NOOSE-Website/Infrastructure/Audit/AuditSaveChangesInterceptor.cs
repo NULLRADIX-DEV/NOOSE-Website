@@ -3,9 +3,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NOOSE_Website.Data.Entities.Agents;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Infrastructure.Audit;
 
@@ -174,7 +177,8 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 isRestoration = true;
             }
 
-            if (entry.Entity is not IAuditable)
+            // services log names
+            if (entry.Entity is not IAuditable || entry.Entity is SapGrant or AgentClearanceGrant)
             {
                 continue;
             }
@@ -239,7 +243,9 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                 {
                     // a redacted field still counts as changed; only its value stays out
                     if (prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue)
-                        && !AuditRedaction.Hides(type, prop.Metadata.Name))
+                        && !AuditRedaction.Hides(type, prop.Metadata.Name)
+                        // logged as level
+                        && !SecrecyMirror.IsLegacyFlag(entry.Entity, prop.Metadata.Name))
                     {
                         _changes[prop.Metadata.Name] = new[] { prop.OriginalValue, prop.CurrentValue };
                     }

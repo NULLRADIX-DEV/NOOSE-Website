@@ -1,5 +1,6 @@
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -15,7 +16,7 @@ public sealed class NavLabelServiceTests : IDisposable
     private static ViewerScope Regular() => new(false, false, "me", null);
 
     // classified-read (leadership) viewer
-    private static ViewerScope Leadership() => new(true, true, "me", null);
+    private static ViewerScope Leadership() => TestScopes.Board("me");
 
     public void Dispose() => _ctx.Dispose();
 
@@ -130,7 +131,7 @@ public sealed class NavLabelServiceTests : IDisposable
     {
         using (var db = _ctx.NewContext())
         {
-            db.People.Add(Seed.Person("pc", "Geheim", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("pc", "Geheim", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = CreateService();
@@ -149,7 +150,7 @@ public sealed class NavLabelServiceTests : IDisposable
     {
         using (var db = _ctx.NewContext())
         {
-            db.People.Add(Seed.Person("pc2", "Geheim Sichtbar", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("pc2", "Geheim Sichtbar", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = CreateService();

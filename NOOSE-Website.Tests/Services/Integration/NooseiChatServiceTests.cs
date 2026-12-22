@@ -379,7 +379,7 @@ public sealed class NooseiChatServiceTests
     {
         await using var db = ctx.NewContext();
         db.People.Add(Seed.Person(id: "p-open", name: "Otto Offen"));
-        db.People.Add(Seed.Person(id: "p-secret", name: "Gerd Geheim", configure: p => p.IsClassified = true));
+        db.People.Add(Seed.Person(id: "p-secret", name: "Gerd Geheim", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
         await db.SaveChangesAsync();
     }
 
@@ -555,6 +555,11 @@ public sealed class NooseiChatServiceTests
     {
         using var ctx = new SqliteTestContext();
         await SeedAgentsAsync(ctx);
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1", "Max Mustermann"));
+            await db.SaveChangesAsync();
+        }
         var (svc, gateway) = Build(ctx);
         gateway.AskAsync(Arg.Any<NooseiCall>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(new NooseiAnswer("Antwort", LlmUsage.Empty,

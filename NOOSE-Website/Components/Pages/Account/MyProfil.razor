@@ -318,7 +318,7 @@ else
         if (!string.IsNullOrWhiteSpace(id))
         {
             // inquiries live on /anfragen
-            _myRequests = (await RequestService.GetMyAsync(id)).Where(r => r.Type != RequestType.PartnerAnfrage).ToList();
+            _myRequests = (await RequestService.GetMyAsync(id, ViewerScope.From(_user))).Where(r => r.Type != RequestType.PartnerAnfrage).ToList();
             if (!_isPartner)
             {
                 _stats = await Gamification.GetStatsAsync(id);

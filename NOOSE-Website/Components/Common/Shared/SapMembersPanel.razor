@@ -1,0 +1,102 @@
+@inject ISapGrantService Grants
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_members is not null)
+{
+    <section class="noose-karte mb-4" aria-label="SAP-Liste">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+            <div class="noose-eintrag-titel">
+                <MudText Typo="Typo.subtitle2">SAP-Liste (@_members.Count)</MudText>
+                <MudText Typo="Typo.body2">@(_members.Count == 0 ? "Kein aktiver Agent." : string.Join(", ", _members.Select(SapAgentOptions.NameOf)))</MudText>
+            </div>
+            <MudSpacer />
+            @if (_mayEdit)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit"
+                           OnClick="EditAsync" Disabled="_busy">Liste ändern</MudButton>
+            }
+        </MudStack>
+    </section>
+}
+else if (_failed)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Die SAP-Liste lässt sich gerade nicht laden.</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
+    [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after a change; the page reloads, since the viewer may have left the list.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Another number loads the list again.</summary>
+    [Parameter] public int Version { get; set; }
+
+    private IReadOnlyList<SapMemberView>? _members;
+    private (string Type, string Id, int Version)? _loadedFor;
+    private bool _failed;
+    private bool _mayEdit;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (EntityType, EntityId, Version);
+        if (!RendererInfo.IsInteractive || _loadedFor == key)
+        {
+            return;
+        }
+        _loadedFor = key;
+        await LoadAsync(key);
+    }
+
+    private async Task LoadAsync((string Type, string Id, int Version) key)
+    {
+        IReadOnlyList<SapMemberView>? fresh = null;
+        var failed = false;
+        try
+        {
+            fresh = await Grants.GetAsync(key.Type, key.Id, User);
+        }
+        catch (Exception)
+        {
+            failed = true;
+        }
+        // another record meanwhile
+        if (_loadedFor != key)
+        {
+            return;
+        }
+        _members = fresh;
+        _failed = failed;
+        _mayEdit = fresh is not null && User.MaySapListEdit(fresh.Any(m => m.AgentId == User.GetAgentId()));
+    }
+
+    private async Task EditAsync()
+    {
+        if (_loadedFor is not { } key)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            // fresh before editing
+            var draft = await ClearanceDraft.ForRecordAsync(Grants, key.Type, key.Id, DocumentClassification.Sap, User);
+            if (!await SapMembersDialog.ShowAsync(DialogService, key.Type, key.Id, draft, User))
+            {
+                return;
+            }
+            Snackbar.Add("SAP-Liste gespeichert.", Severity.Success);
+            // page redraw reloads
+            _loadedFor = null;
+            await Changed.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

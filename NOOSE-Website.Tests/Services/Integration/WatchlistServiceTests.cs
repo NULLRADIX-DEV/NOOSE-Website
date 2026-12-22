@@ -121,7 +121,7 @@ public sealed class WatchlistServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("agent-1", rank: Rank.Trainee));
-            db.People.Add(Seed.Person("person-x", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("person-x", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -274,7 +274,7 @@ public sealed class WatchlistServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("agent-1", rank: Rank.Trainee));
-            db.People.Add(Seed.Person("person-c", configure: p => p.IsClassified = true));
+            db.People.Add(Seed.Person("person-c", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.Watchlists.Add(Entry("agent-1", PersonType, "person-c", new DateTime(2026, 1, 1)));
             db.SaveChanges();
         }
@@ -317,5 +317,49 @@ public sealed class WatchlistServiceTests
         Assert.Contains("agent-1", ids);
         Assert.Contains("agent-2", ids);
         Assert.DoesNotContain("agent-3", ids);
+    }
+
+    [Theory]
+    [InlineData(Rank.SectionChief, false)]
+    [InlineData(Rank.AssistantDirector, true)]
+    public async Task GetFollowedResolvedAsync_NamesAnEapRecordOnlyToTheBoard(Rank rank, bool named)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("agent-1", rank));
+            db.People.Add(Seed.Person("p", "Emil Eapwald", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.Watchlists.Add(Entry("agent-1", PersonType, "p", new DateTime(2026, 1, 1)));
+            db.SaveChanges();
+        }
+
+        var record = Assert.Single(await NewService(ctx).GetFollowedResolvedAsync(
+            ClaimsPrincipalBuilder.Agent("agent-1").WithRank(rank).Build()));
+
+        Assert.Equal(named, record.Accessible);
+        Assert.Equal(named, record.Display.Contains("Eapwald"));
+        Assert.Equal(named, record.Href is not null);
+    }
+
+    [Fact]
+    public async Task GetFollowedResolvedAsync_ForAPartner_EndsWithTheRelease()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("partner", configure: a => a.PartnerAgency = PartnerAgency.LSPD));
+            db.People.AddRange(Seed.Person("released"), Seed.Person("ended"));
+            db.PartnerShares.Add(new() { EntityType = PersonType, EntityId = "released", Agency = PartnerAgency.LSPD });
+            db.Watchlists.AddRange(
+                Entry("partner", PersonType, "released", new DateTime(2026, 1, 1)),
+                Entry("partner", PersonType, "ended", new DateTime(2026, 1, 2)));
+            db.SaveChanges();
+        }
+
+        var records = await NewService(ctx).GetFollowedResolvedAsync(
+            ClaimsPrincipalBuilder.Agent("partner").AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build());
+
+        Assert.Equal(["released"], records.Where(r => r.Accessible).Select(r => r.Id));
+        Assert.Equal(2, records.Count);
     }
 }

@@ -40,7 +40,8 @@
             <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Ware, Fraktion)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
-            @* single filter, no fold *@
+            @* no fold *@
+            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
             <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                        Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
                 <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
@@ -104,12 +105,9 @@
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.SecrecyLevel" />
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
@@ -154,7 +152,7 @@
         [nameof(DrugRouteListRow.FactionName)] = "fraktion",
         [nameof(DrugRouteListRow.StationCount)] = "stationen",
         [nameof(DrugRouteListRow.Classification)] = "einstufung",
-        [nameof(DrugRouteListRow.IsClassified)] = "verschluss",
+        [nameof(DrugRouteListRow.SecrecyLevel)] = "verschluss",
         [nameof(DrugRouteListRow.Reference)] = "zuletzt",
     };
 
@@ -168,7 +166,7 @@
         new("Fraktion", r => r.FactionName ?? (r.FactionId is null ? "unbekannt" : "nicht einsehbar")),
         new("Stationen", r => r.StationCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Freigabe", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
@@ -176,7 +174,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("bezeichnung", "Bezeichnung"), ("aktenzeichen", "Aktenzeichen"), ("substanz", "Ware"), ("fraktion", "Fraktion"),
-        ("stationen", "Stationen"), ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("zuletzt", "Zuletzt"),
+        ("stationen", "Stationen"), ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("zuletzt", "Zuletzt"),
     ];
 
     /// <summary>Phone default columns.</summary>
@@ -196,6 +194,7 @@
     }
 
     private ArchiveFilter _archive = ArchiveFilter.Active;
+    private DocumentClassification? _secrecy;
     private string _search = string.Empty;
 
     private DrugRouteListQuery BuildQuery(GridState<DrugRouteListRow>? state)
@@ -203,7 +202,7 @@
         var request = state is null
             ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
-        return new DrugRouteListQuery(request, _archive);
+        return new DrugRouteListQuery(request, _archive, Secrecy: _secrecy);
     }
 
     private Task<GridData<DrugRouteListRow>> LoadPageAsync(GridState<DrugRouteListRow> state, CancellationToken ct)
@@ -227,6 +226,12 @@
     private Task SearchChangedAsync(string value)
     {
         _search = value ?? string.Empty;
+        return ReloadAsync();
+    }
+
+    private Task SecrecySelectedAsync(DocumentClassification? value)
+    {
+        _secrecy = value;
         return ReloadAsync();
     }
 

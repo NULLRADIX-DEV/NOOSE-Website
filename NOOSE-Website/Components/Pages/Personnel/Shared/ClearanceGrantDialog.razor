@@ -1,0 +1,133 @@
+@inject IClearanceGrantService Clearances
+@inject ISnackbar Snackbar
+@using NOOSE_Website.Models.Personnel
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudSelect T="ClearanceProgram" Value="_program" ValueChanged="Pick" Label="Freigabe" Variant="Variant.Outlined">
+                @foreach (var program in _programs)
+                {
+                    <MudSelectItem T="ClearanceProgram" Value="program">@DocumentClassificationDisplay.Label(ClearanceGrantRules.LevelOf(program))</MudSelectItem>
+                }
+            </MudSelect>
+            @if (Running is { } running)
+            {
+                <MudText Typo="Typo.body2">Läuft schon: @running.Source. Speichern ersetzt Ende und Begründung.</MudText>
+            }
+            else if (Standing is { } standing)
+            {
+                <MudText Typo="Typo.body2">Der Agent hat @standing.Program schon: @standing.Source.</MudText>
+            }
+            <MudSwitch T="bool" @bind-Value="_unlimited" Color="Color.Primary" Label="Unbefristet, bis sie entzogen wird" />
+            @if (!_unlimited)
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="7">
+                        <MudDatePicker @ref="_datePicker" @bind-Date="_date" Label="Gültig bis" Variant="Variant.Outlined" Editable="true"
+                                       DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" MinDate="DateTime.Today" />
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudTimePicker @ref="_timePicker" @bind-Time="_time" Label="Uhrzeit" Variant="Variant.Outlined" AmPm="false" />
+                    </MudItem>
+                </MudGrid>
+            }
+            <MudTextField @bind-Value="_reason" Label="Begründung (optional)" Variant="Variant.Outlined" Lines="2" Immediate="true"
+                          MaxLength="@ClearanceGrantRules.MaxReasonLength" Counter="@ClearanceGrantRules.MaxReasonLength"
+                          HelperText="Der Agent liest sie in seiner Personalakte." />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saves">Abbrechen</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saves">@(Running is null ? "Vergeben" : "Ändern")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>What the agent holds now, as the viewer may read it.</summary>
+    [Parameter] public IReadOnlyList<ClearanceHoldingView> Held { get; set; } = [];
+
+    private IReadOnlyList<ClearanceProgram> _programs = [];
+    private ClearanceProgram _program;
+    private bool _unlimited;
+    private DateTime? _date;
+    private TimeSpan? _time;
+    private MudDatePicker? _datePicker;
+    private MudTimePicker? _timePicker;
+    private string? _reason;
+    private bool _saves;
+
+    private ClearanceHoldingView? Running => Held.FirstOrDefault(h => h.Granted == _program && !h.Ended);
+
+    private ClearanceHoldingView? Standing
+        => Held.FirstOrDefault(h => h.GrantId is null && h.Level == ClearanceGrantRules.LevelOf(_program));
+
+    protected override void OnInitialized()
+    {
+        _programs = ClearanceGrantRules.Programs.Where(p => User.MayClearanceGrant(p)).ToList();
+        if (_programs.Count > 0)
+        {
+            Pick(_programs[0]);
+        }
+    }
+
+    private void Pick(ClearanceProgram program)
+    {
+        _program = program;
+        (_unlimited, _date, _time, _) = ClearanceEndInput.From(Running);
+        _reason = Running?.Reason;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saves || _programs.Count == 0)
+        {
+            return;
+        }
+        var end = new ClearanceEndInput(_unlimited, _date, _time,
+            _datePicker?.ConversionError == true || _timePicker?.ConversionError == true);
+        if (end.Problem(DateTime.UtcNow) is { } problem)
+        {
+            Snackbar.Add(problem, Severity.Warning);
+            return;
+        }
+        _saves = true;
+        try
+        {
+            await Clearances.GrantAsync(AgentId, _program, end.EndUtc, _reason, User);
+            Snackbar.Add(end.Saved(_program), Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            _saves = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    /// <summary>True when this user may grant this agent at least one program.</summary>
+    public static bool Offers(ClaimsPrincipal user, Agent agent)
+        => ClearanceGrantRules.MayReceive(agent) && agent.Id != user.GetAgentId()
+           && ClearanceGrantRules.Programs.Any(p => user.MayClearanceGrant(p));
+
+    /// <summary>Shows the dialog; true once something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, Agent agent, IReadOnlyList<ClearanceHoldingView> held, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<ClearanceGrantDialog>
+        {
+            { d => d.AgentId, agent.Id },
+            { d => d.Held, held },
+            { d => d.User, user },
+        };
+        var reference = await dialog.ShowAsync<ClearanceGrantDialog>($"Freigabe für {agent.Codename}", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        return await reference.Result is { Canceled: false, Data: true };
+    }
+}

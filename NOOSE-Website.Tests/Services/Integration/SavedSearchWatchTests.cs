@@ -37,7 +37,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     public SavedSearchWatchTests()
     {
         var notifications = new NotificationService(_ctx.Factory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
         _watch = new SavedSearchWatchService(_ctx.Factory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         _saved = new SavedSearchService(_ctx.Factory);
@@ -160,7 +160,7 @@ public sealed class SavedSearchWatchTests : IDisposable
             .Options;
         var auditedFactory = new TestDbContextFactory(audited);
         var notifications = new NotificationService(auditedFactory, new NotificationBroadcaster(), _discord,
-            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded);
+            Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty());
         var watch = new SavedSearchWatchService(auditedFactory, SearchTestHost.NewService(_ctx),
             new FreshPrincipals(_ctx), notifications, NullLogger<SavedSearchWatchService>.Instance);
         SeedOwner();
@@ -256,7 +256,7 @@ public sealed class SavedSearchWatchTests : IDisposable
         SeedPerson("Ballas Geheim", classified: true);
         await _watch.RunDueAsync(T0);
 
-        UpdateOwner(a => a.Rank = Rank.SectionChief);
+        UpdateOwner(a => a.Rank = Rank.AssistantDirector);
         Assert.Equal(0, await _watch.RunDueAsync(T0.AddHours(1)));
         Assert.Empty(Notices());
         Assert.Contains(SavedSearchRules.ReadKeys(Row(id).KnownHitsJson), k => k.StartsWith("Person:"));
@@ -269,7 +269,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     [Fact]
     public async Task A_demotion_takes_effect_on_the_next_run()
     {
-        SeedOwner(Rank.SectionChief);
+        SeedOwner(Rank.AssistantDirector);
         SeedWatched(new SearchCriteria { Text = "Ballas" });
         await _watch.RunDueAsync(T0);
 
@@ -563,7 +563,7 @@ public sealed class SavedSearchWatchTests : IDisposable
     private string SeedPerson(string name, bool classified = false)
     {
         using var db = _ctx.NewContext();
-        var person = Seed.Person(name: name, configure: p => p.IsClassified = classified);
+        var person = Seed.Person(name: name, configure: p => p.SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None);
         db.People.Add(person);
         db.SaveChanges();
         return person.Id;
@@ -641,7 +641,7 @@ public sealed class SavedSearchWatchTests : IDisposable
                 new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(),
                 NullLogger<RoleManager<IdentityRole>>.Instance);
             var claims = new AgentClaimsPrincipalFactory(users, roles, Options.Create(new IdentityOptions()),
-                new ConfigurationBuilder().Build());
+                new ConfigurationBuilder().Build(), ctx.Factory);
             return await new AgentPrincipalService(users, claims).BuildAsync(agentId, cancellationToken);
         }
     }

@@ -19,7 +19,7 @@ public sealed class CaseHeadTests : IDisposable
 
     private CaseService NewService()
         => new(_ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IProfileSuggestionService>(),
-            Substitute.For<INotificationService>(), Substitute.For<IRecencyService>());
+            Substitute.For<INotificationService>(), Substitute.For<IRecencyService>(), new SapGrantService(_ctx.Factory));
 
     private void SeedFull(string id, Action<Case>? configure = null)
     {
@@ -74,9 +74,9 @@ public sealed class CaseHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("c-visible");
-        SeedFull("c-vs", x => x.IsClassified = true);
-        SeedFull("c-vs-tru", x => { x.IsClassified = true; x.IsTRUClassified = true; });
-        SeedFull("c-vs-hrb", x => { x.IsClassified = true; x.IsHRBClassified = true; });
+        SeedFull("c-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("c-vs-tru", x => x.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("c-vs-hrb", x => x.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("c-deleted", x => x.IsDeleted = true);
         SeedShare("c-visible", PartnerAgency.LSPD);
         SeedShare("c-vs", PartnerAgency.LSPD);
@@ -117,7 +117,7 @@ public sealed class CaseHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_record_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("c-vs", x => x.IsClassified = true);
+        SeedFull("c-vs", x => x.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("c-deleted", x => x.IsDeleted = true);
         SeedFull("c-open");
         using (var db = _ctx.NewContext())
@@ -225,9 +225,7 @@ public sealed class CaseHeadTests : IDisposable
             x.ModifiedById = "mod";
             x.CreatedById = "cre";
             x.AgingDisabled = true;
-            x.IsClassified = true;
-            x.IsTRUClassified = true;
-            x.IsHRBClassified = true;
+            x.SecrecyLevel = DocumentClassification.Tru;
             x.Status = CaseStatus.Dormant;
         });
         var svc = NewService();
@@ -249,9 +247,9 @@ public sealed class CaseHeadTests : IDisposable
     public async Task Case_secrecy_level_audience_matrix()
     {
         SeedFull("c-open");
-        SeedFull("c-lead", x => x.IsClassified = true);
-        SeedFull("c-tru", x => { x.IsClassified = true; x.IsTRUClassified = true; });
-        SeedFull("c-hrb", x => { x.IsClassified = true; x.IsHRBClassified = true; });
+        SeedFull("c-lead", x => x.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("c-tru", x => x.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("c-hrb", x => x.SecrecyLevel = DocumentClassification.Hrb);
         var viewers = new (string Name, ViewerScope Scope, string[] Sees)[]
         {
             ("rank2", Rank2(), ["c-open"]),

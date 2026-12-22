@@ -86,7 +86,6 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         var scope = ViewerScope.From(viewer);
         var agency = scope.PartnerAgency;
         var isPartner = agency is not null;
-        var mayClassified = viewer.MayClassifiedRead();
         var mayAllTf = viewer.MayAllTaskforcesSee();
         var meId = viewer.GetAgentId();
 
@@ -123,7 +122,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
         var (members, photos) = await AuditSubjectsAsync(
-            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), mayAllTf, meId,
+            db, entityType, auditRows.Select(a => (a.EntityType, a.EntityId)).ToList(), scope,
             window is null, cancellationToken);
         foreach (var log in auditRows)
         {
@@ -137,8 +136,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 title = $"{title}: {member.Name}";
                 href = member.Href;
             }
+            // hidden person's details
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
-                href, window is null ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType) : null,
+                href, window is null && !member.Hidden
+                    ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType, withoutLevel: isPartner)
+                        // shown elsewhere
+                        .Where(c => log.EntityType != nameof(SapGrant) || c.Field != SapGrantService.RecordTypeField).ToList()
+                    : null,
                 ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
         }
 
@@ -183,7 +187,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
         }
         var sources = await sourceQuery
-            .Select(q => new { q.Id, q.Title, q.Type, q.CreatedAt, q.CreatedById })
+            .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
         {
@@ -191,10 +195,18 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             sources = sources.Where(q => q.Type != SourceType.Internal && q.Type != SourceType.Document).ToList();
             sources = await PartnerVisibility.FilterChildrenAsync(db, entityType, entityId, nameof(Source), sources, q => q.Id, agency!.Value, meId, cancellationToken);
         }
+        HashSet<(string Type, string Id)> hiddenTargets = isPartner ? [] : await SourceVisibility.HiddenTargetsAsync(db,
+            sources.Select(q => (q.TargetType, q.TargetId)), scope, cancellationToken);
         foreach (var q in sources)
         {
             Remember(actorIds, q.CreatedById);
-            var title = string.IsNullOrWhiteSpace(q.Title) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {q.Title}";
+            var closed = hiddenTargets.Points(q.TargetType, q.TargetId);
+            if (!closed)
+            {
+                NamedRecords.Note(q.TargetType, q.TargetId);
+            }
+            var named = closed ? SourceVisibility.HiddenTarget : q.Title;
+            var title = string.IsNullOrWhiteSpace(named) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {named}";
             raw.Add(new Raw(q.CreatedAt, TimelineCategory.Source, title,
                 SourceTypeDisplay.Name(q.Type), null, q.CreatedById, null, null));
         }
@@ -246,7 +258,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 => sourceType == entityType && sourceId == entityId ? (targetType, targetId) : (sourceType, sourceId);
 
             var refs = link.Select(v => Counterpart(v.SourceType, v.SourceId, v.TargetType, v.TargetId)).Distinct().ToList();
-            var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId);
+            var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope);
+            var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, cancellationToken);
             // groups and invites decide; a hidden one is left out like on the link list, label and all
             var presentationIds = refs.Where(r => r.Item1 == nameof(Presentation)).Select(r => r.Item2).ToList();
             var presentations = await PresentationVisibility.VisibleTitlesAsync(db, presentationIds, scope, cancellationToken);
@@ -272,14 +285,16 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                     continue;
                 }
                 var (name, href) = CounterpartDisplay(map, counterpart, "Akte");
+                // label may name
+                var label = hiddenRefs.Contains(counterpart) ? null : v.Label;
                 Remember(actorIds, v.CreatedById);
                 raw.Add(new Raw(v.CreatedAt, TimelineCategory.Link, $"Verknüpft mit {name}",
-                    v.Label, null, v.CreatedById, href, null));
+                    label, null, v.CreatedById, href, null));
                 if (v.IsDeleted && v.DeletedAt is { } removed)
                 {
                     Remember(actorIds, v.DeletedById);
                     raw.Add(new Raw(removed, TimelineCategory.Link, $"Verknüpfung mit {name} entfernt",
-                        v.Label, null, v.DeletedById, href, null));
+                        label, null, v.DeletedById, href, null));
                 }
             }
         }
@@ -323,14 +338,16 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 var refs = bez.Select(b => (nameof(Person), b.PersonAId == entityId ? b.PersonBId : b.PersonAId))
                     .Distinct().ToList();
-                var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId);
+                var map = await RecordsReference.ResolveAsync(db, refs, cancellationToken, mayAllTf, meId, scope);
+                var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, cancellationToken);
                 foreach (var b in bez)
                 {
                     var otherId = b.PersonAId == entityId ? b.PersonBId : b.PersonAId;
                     var (name, href) = CounterpartDisplay(map, (nameof(Person), otherId), "Person");
                     Remember(actorIds, b.CreatedById);
                     raw.Add(new Raw(b.CreatedAt, TimelineCategory.Relation,
-                        $"Beziehung ({RelationTypeDisplay.Name(b.Type)}): {name}", b.Note, null, b.CreatedById, href, null));
+                        $"Beziehung ({RelationTypeDisplay.Name(b.Type)}): {name}",
+                        hiddenRefs.Contains((nameof(Person), otherId)) ? null : b.Note, null, b.CreatedById, href, null));
                 }
             }
         }
@@ -521,6 +538,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             return all;
         }
+        if (RecordVisibility.CarriesLevel(type))
+        {
+            // keyed by record
+            all = all.Concat(refine(db.AuditLogs.Where(a => a.EntityType == nameof(SapGrant) && a.EntityId == id)));
+        }
         foreach (var (childType, ids) in AuditChildren(db, type, id))
         {
             var branchType = childType;
@@ -530,11 +552,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     }
 
     // the person behind a membership row and the photo behind a photo row; the audit row only carries ids
-    private static async Task<(Dictionary<(string, string), (string Name, string? Href)> Members, Dictionary<(string, string), string> Photos)>
+    private static async Task<(Dictionary<(string, string), (string Name, string? Href, bool Hidden)> Members, Dictionary<(string, string), string> Photos)>
         AuditSubjectsAsync(AppDbContext db, string recordType, IReadOnlyList<(string Type, string Id)> rows,
-            bool mayAllTf, string? meId, bool withPhotos, CancellationToken ct)
+            ViewerScope scope, bool withPhotos, CancellationToken ct)
     {
-        var members = new Dictionary<(string, string), (string Name, string? Href)>();
+        var members = new Dictionary<(string, string), (string Name, string? Href, bool Hidden)>();
         var photos = new Dictionary<(string, string), string>();
         var byType = rows.GroupBy(r => r.Type).ToDictionary(g => g.Key, g => g.Select(r => r.Id).Distinct().ToList());
         List<string> Ids(string type) => byType.TryGetValue(type, out var list) ? list : [];
@@ -558,11 +580,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             .Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.PersonId }).ToListAsync(ct)).Select(m => (m.Id, m.PersonId)).ToList());
         if (people.Count > 0)
         {
-            var map = await RecordsReference.ResolveAsync(db,
-                people.Select(m => (nameof(Person), m.PersonId)).Distinct().ToList(), ct, mayAllTf, meId);
+            var refs = people.Select(m => (nameof(Person), m.PersonId)).Distinct().ToList();
+            var map = await RecordsReference.ResolveAsync(db, refs, ct, viewer: scope);
+            var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db, Unresolved(refs, map), scope, ct);
             foreach (var m in people)
             {
-                members[(m.Type, m.Id)] = CounterpartDisplay(map, (nameof(Person), m.PersonId), "Person");
+                var (name, href) = CounterpartDisplay(map, (nameof(Person), m.PersonId), "Person");
+                members[(m.Type, m.Id)] = (name, href, hiddenRefs.Contains((nameof(Person), m.PersonId)));
             }
         }
 
@@ -594,6 +618,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return (members, photos);
     }
 
+    // hidden or gone
+    private static List<(string, string)> Unresolved(List<(string, string)> refs,
+        Dictionary<(string, string), RecordsReference.Resolution> map)
+        => refs.Where(r => !map.ContainsKey(r)).ToList();
+
     private static (string Name, string? Href) CounterpartDisplay(
         Dictionary<(string, string), RecordsReference.Resolution> map, (string, string) target, string covertNoun)
     {
@@ -601,7 +630,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             return ($"nicht verfügbare {covertNoun}", null);
         }
-        return on.Classified ? ($"verdeckte {covertNoun}", null) : (on.Display, on.Href);
+        return on.IsCovert ? ($"verdeckte {covertNoun}", null) : (on.Display, on.Href);
     }
 
     private static void Remember(HashSet<string> ids, string? id)

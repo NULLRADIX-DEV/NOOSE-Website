@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Data.Entities.Requests;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
@@ -200,7 +202,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id) && !p.IsDeleted
-                && !p.IsClassified && !p.IsTRUClassified && !p.IsHRBClassified)
+                && p.SecrecyLevel == DocumentClassification.None)
             .Select(p => p.Id)
             .ToQueryString();
 
@@ -763,11 +765,11 @@ public sealed class MySqlTranslationTests : IDisposable
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(f => ids.Contains(f.Id) && !f.IsDeleted
-                && !f.IsClassified && !f.IsTRUClassified && !f.IsHRBClassified)
+                && f.SecrecyLevel == DocumentClassification.None)
             .Select(f => f.Id)
             .ToQueryString();
 
-        Assert.Contains("IstVerschlusssache", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1083,7 +1085,8 @@ public sealed class MySqlTranslationTests : IDisposable
 
     /// <summary>The viewer scope the two publication-snapshot providers name their gate with.</summary>
     private static readonly ViewerScope Reader = new(
-        MayClassifiedRead: false, MayAllTaskforces: false, MeId: "agent-1", PartnerAgency: null);
+        MayClassifiedRead: false, MayAllTaskforces: false, MeId: "agent-1", PartnerAgency: null,
+        Clearance: ClearanceScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent)));
 
     [Fact]
     public void TheNoticeProviderJoin_TranslatesAndCarriesTheClassificationGate()
@@ -1092,14 +1095,14 @@ public sealed class MySqlTranslationTests : IDisposable
         var sql = (
             from f in _db.OeffentlicheFahndungen.AsNoTracking()
             where f.DisplayName.Contains("x") || (f.ChargeHtml != null && f.ChargeHtml.Contains("x"))
-            join p in _db.People.OnlyVisible(Reader) on f.PersonId equals p.Id
+            join p in _db.People.OnlyVisible(_db, Reader) on f.PersonId equals p.Id
             orderby f.PublishedAt descending
             select new { p.Id, p.Name, p.CaseNumber, f.Kind, f.Status, f.DisplayName })
             .Take(50)
             .ToQueryString();
 
         Assert.Contains("INNER JOIN", sql, StringComparison.Ordinal);
-        Assert.Contains("IstVerschlusssache", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1108,7 +1111,7 @@ public sealed class MySqlTranslationTests : IDisposable
         var sql = (
             from p in _db.OeffentlicheFraktionsprofile.AsNoTracking()
             where p.DisplayName.Contains("x") || (p.DescriptionHtml != null && p.DescriptionHtml.Contains("x"))
-            join f in _db.Factions.OnlyVisible(Reader) on p.FactionId equals f.Id
+            join f in _db.Factions.OnlyVisible(_db, Reader) on p.FactionId equals f.Id
             orderby p.PublishedAt descending
             select new { f.Id, f.Name, f.CaseNumber, p.DisplayName, p.Standing, p.Status })
             .Take(50)
@@ -1315,7 +1318,7 @@ public sealed class MySqlTranslationTests : IDisposable
         var ids = new List<string> { "p1" };
         var people = _db.People.IgnoreQueryFilters().AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .Select(p => new { p.Id, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
+            .Select(p => new { p.Id, p.SecrecyLevel })
             .ToQueryString();
 
         Assert.Contains("AufrufZaehler", notices, StringComparison.Ordinal);
@@ -1541,6 +1544,34 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_sap_list_of_a_record_translates()
+    {
+        var sql = SapGrantService.MembersQuery(_db, nameof(Person), "p1").ToQueryString();
+
+        Assert.Contains("EXISTS", sql, StringComparison.Ordinal);
+        Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("APPLY", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void The_clearance_grants_of_a_roster_translate()
+    {
+        var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+        var lead = new ClearanceGrantAudience(All: false, Rap: true, MeId: "me");
+
+        var sql = ClearanceGrantService.GrantsQuery(_db, ["a1", "a2"], lead, now).ToQueryString();
+
+        Assert.Contains("`Programm` = 2", sql, StringComparison.Ordinal);
+        Assert.Contains("`GueltigBis`", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("APPLY", sql, StringComparison.OrdinalIgnoreCase);
+
+        var log = _db.AuditLogs.OnlyReadable(_db, HiddenRecords.Of([], lead)).ToQueryString();
+        Assert.Contains("`AgentSicherheitsfreigaben`", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("`AgentSicherheitsfreigaben`",
+            _db.AuditLogs.OnlyReadable(_db, HiddenRecords.Of([])).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Person_list_page_translates()
     {
         var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(
@@ -1554,7 +1585,8 @@ public sealed class MySqlTranslationTests : IDisposable
             var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                 [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
             var q = new NOOSE_Website.Models.Lists.PersonListQuery(request, ArchiveFilter.Active,
-                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me");
+                Classification.ReviewCase, RecencyLevel.Stale, NOOSE_Website.Models.People.KeeperFilter.Mine, "me",
+                DocumentClassification.Sap);
             var sql = PersonService.ListQuery(_db, q, scope, cutoffs, now).Skip(50).Take(25).ToQueryString();
 
             Assert.Contains("LIMIT", sql, StringComparison.Ordinal);
@@ -1592,7 +1624,8 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality);
+                var q = new NOOSE_Website.Models.Lists.GroupListQuery(request, ArchiveFilter.Active, GroupsKind.Personality,
+                    DocumentClassification.Sap);
                 var ordered = PersonGroupService.ListQuery(_db, q, scope, cutoffs);
                 var page = ordered.Skip(50).Take(25);
 
@@ -1631,7 +1664,7 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active);
+                var q = new NOOSE_Website.Models.Lists.PartyListQuery(request, ArchiveFilter.Active, DocumentClassification.Sap);
                 var ordered = PartyService.ListQuery(_db, q, scope, cutoffs);
                 var page = ordered.Skip(50).Take(25);
 
@@ -1672,7 +1705,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.FactionListQuery(request, ArchiveFilter.Active,
-                    Classification.ReviewCase, RecencyLevel.Stale, true);
+                    Classification.ReviewCase, RecencyLevel.Stale, true, DocumentClassification.Sap);
                 var page = FactionService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1711,7 +1744,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.CaseListQuery(request, ArchiveFilter.Active, CaseStatus.Open,
-                    Classification.ReviewCase, RecencyLevel.Stale);
+                    Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
                 var page = CaseService.ListQuery(_db, q, scope, cutoffs).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1745,7 +1778,7 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
-                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale);
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
                 var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -1779,7 +1812,7 @@ public sealed class MySqlTranslationTests : IDisposable
             {
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
-                var q = new NOOSE_Website.Models.Lists.DrugRouteListQuery(request, ArchiveFilter.Active);
+                var q = new NOOSE_Website.Models.Lists.DrugRouteListQuery(request, ArchiveFilter.Active, DocumentClassification.Sap);
                 var ordered = DrugRouteService.ListQuery(_db, q, scope, PartnerContent.None);
                 var page = ordered.Skip(50).Take(25);
 
@@ -2246,5 +2279,258 @@ public sealed class MySqlTranslationTests : IDisposable
             at += needle.Length;
         }
         return count;
+    }
+
+    [Fact]
+    public void TheClearanceGate_TranslatesWithTheSapSubquery()
+    {
+        var scope = ClearanceScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent)
+            .WithDepartment(Department.Giu));
+
+        foreach (var sql in new[]
+        {
+            _db.People.OnlyVisible(_db, scope).ToQueryString(),
+            _db.Cases.OnlyVisible(_db, scope).ToQueryString(),
+            _db.LibraryFiles.OnlyVisible(_db, scope).ToQueryString(),
+            _db.Documents.OnlyVisible(_db, scope).ToQueryString(),
+        })
+        {
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+            Assert.Contains("EXISTS", sql, StringComparison.Ordinal);
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TheClearanceRecipientFilter_Translates()
+    {
+        var now = new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            var sql = _db.Users.WhoMaySee(_db, nameof(Person), "p1", level, now).Select(a => a.Id).ToQueryString();
+
+            Assert.Contains("SELECT", sql, StringComparison.Ordinal);
+        }
+        Assert.Contains("`SapFreigaben`",
+            _db.Users.WhoMaySee(_db, nameof(Person), "p1", DocumentClassification.Sap, now).ToQueryString(), StringComparison.Ordinal);
+        // document layers
+        var document = _db.Users.WhoMaySee(_db, nameof(NOOSE_Website.Data.Entities.Common.Document), "d1",
+            DocumentClassification.Tru, now).Select(a => a.Id).ToQueryString();
+        Assert.Contains("EXISTS", document, StringComparison.Ordinal);
+        Assert.Contains("`Abteilung`", document, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheClearanceReconcilerLoad_TranslatesForAllNineTypes()
+    {
+        foreach (var sql in new[]
+        {
+            ClearanceLegacyReconciler.LoadQuery(_db.People).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.Factions).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.PersonGroups).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.Parties).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.Operations).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.Cases).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.DrugRoutes).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.Documents).ToQueryString(),
+            ClearanceLegacyReconciler.LoadQuery(_db.LibraryFiles).ToQueryString(),
+        })
+        {
+            Assert.Contains("`IstVerschlusssacheTRU`", sql, StringComparison.Ordinal);
+            Assert.Contains("`IstVerschlusssacheHRB`", sql, StringComparison.Ordinal);
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+            // trashed rows included
+            Assert.DoesNotContain("`IstGeloescht`", sql, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A hidden list with rows of the given types, as the database would return them.</summary>
+    private static HiddenRecords Hidden(params string[] types)
+        => HiddenRecords.Of(types.SelectMany(type => new[] { "hidden-1", "hidden-2" }
+            .Select(id => new HiddenRecords.Reference { Type = type, Id = $"{type}-{id}" })));
+
+    [Fact]
+    public void TheHiddenList_TranslatesAsOneUnion()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.DeputySectionChief)
+            .WithDepartment(Department.Giu).Build());
+
+        var sql = LogVisibility.HiddenQuery(_db, scope).ToQueryString();
+
+        Assert.Equal(12, Occurrences(sql, "UNION ALL"));
+        Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        Assert.InRange(Occurrences(sql, "SELECT"), 13, 90);
+    }
+
+    [Fact]
+    public void TheLogGate_StaysSmallAndWritesTheHiddenIdsOut()
+    {
+        var everything = Hidden(nameof(Person), "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "LibraryFile",
+            "Document", "Warrant", "Informant", "EvidenceEntry", "AgentAbduction");
+
+        foreach (var sql in new[]
+        {
+            _db.AuditLogs.OnlyReadable(_db, everything).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AccessLogs.OnlyReadable(_db, everything).OrderByDescending(a => a.Timestamp).Take(50).ToQueryString(),
+            _db.AuditLogs.OnlyReadableHistory(_db, everything).ToQueryString(),
+        })
+        {
+            Assert.Contains("'Person-hidden-1'", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
+            // rule ran first
+            Assert.DoesNotContain("`Freigabe`", sql, StringComparison.Ordinal);
+            Assert.InRange(Occurrences(sql, "SELECT"), 1, 125);
+        }
+        // type:id export rows
+        Assert.Contains("SUBSTRING", _db.AccessLogs.OnlyReadable(_db, everything).ToQueryString(), StringComparison.Ordinal);
+
+        // shorter statement
+        Assert.InRange(Occurrences(_db.AuditLogs.OnlyReadable(_db, Hidden()).ToQueryString(), "SELECT"), 1, 80);
+        Assert.Equal(1, Occurrences(_db.AuditLogs.OnlyReadable(_db, HiddenRecords.None).ToQueryString(), "SELECT"));
+    }
+
+    [Fact]
+    public void TheReadableIds_TranslateForEveryTypeAndKeepTheTrash()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var ids = new List<string> { "a", "b" };
+
+        foreach (var type in new[]
+        {
+            nameof(Person), "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "LibraryFile", "Document",
+            nameof(PersonDoc), nameof(Observation), "Warrant", "Informant", "EvidenceEntry", "AgentAbduction",
+        })
+        {
+            Assert.True(LogVisibility.IsParent(type));
+            var sql = LogVisibility.ReadableIds(_db, type, scope)!.Where(id => ids.Contains(id)).ToQueryString();
+
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("`IstGeloescht`",
+            LogVisibility.ReadableIds(_db, nameof(Person), scope)!.ToQueryString(), StringComparison.Ordinal);
+        Assert.Null(LogVisibility.ReadableIds(_db, "Taskforce", scope));
+        Assert.False(LogVisibility.IsParent("Taskforce"));
+    }
+
+    [Fact]
+    public void ChildrenOfAPerson_TranslateThroughTheRecordGate()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var visible = _db.People.OnlyVisible(_db, scope).Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.Observations.Include(o => o.Person).Where(o => o.Person != null && visible.Contains(o.PersonId)).ToQueryString(),
+            _db.PersonDocs.Join(_db.People.OnlyVisible(_db, scope), d => d.PersonId, p => p.Id, (d, p) => new { d.Id, p.Name }).ToQueryString(),
+            _db.People.IgnoreQueryFilters().Where(p => p.IsDeleted).OnlyVisible(_db, scope).OrderByDescending(p => p.DeletedAt).ToQueryString(),
+        })
+        {
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void CountsOverReferences_DropTheHiddenRecordsWithoutAskingTheRule()
+    {
+        var hidden = Hidden(nameof(Person), "Faction", "Document");
+
+        foreach (var sql in new[]
+        {
+            _db.TagMappings.WithoutHidden(_db, hidden, z => z.EntityType, z => z.EntityId)
+                .GroupBy(z => z.TagId).Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            _db.Links.WithoutHidden(_db, hidden).GroupBy(l => new { l.SourceType, l.TargetType })
+                .Select(g => new { g.Key.SourceType, g.Key.TargetType, Count = g.Count() }).ToQueryString(),
+            _db.Followups.WithoutHidden(_db, hidden, w => w.EntityType, w => w.EntityId).Where(w => w.Done).ToQueryString(),
+            _db.ClassificationHistory.WithoutHidden(_db, hidden, h => h.EntityType, h => h.EntityId).ToQueryString(),
+        })
+        {
+            Assert.Contains("'Person-hidden-1'", sql, StringComparison.Ordinal);
+            Assert.Contains("`PersonId` IN", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("`Freigabe`", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
+            Assert.InRange(Occurrences(sql, "SELECT"), 1, 8);
+        }
+        // no counted trash
+        Assert.Contains("`IstGeloescht`", _db.Links.WithoutHidden(_db, hidden).ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("`IstGeloescht`",
+            _db.Followups.WithoutHidden(_db, hidden, w => w.EntityType, w => w.EntityId).ToQueryString(), StringComparison.Ordinal);
+        Assert.Equal(1, Occurrences(_db.TagMappings.WithoutHidden(_db, HiddenRecords.None, z => z.EntityType, z => z.EntityId)
+            .ToQueryString(), "SELECT"));
+    }
+
+    [Fact]
+    public void CountsThroughAVisibleRecord_Translate()
+    {
+        var scope = ViewerScope.From(ClaimsPrincipalBuilder.Agent("agent-1").WithRank(Rank.SpecialAgent).Build());
+        var people = _db.People.OnlyVisible(_db, scope.Clearance).Select(p => p.Id);
+        var readable = _db.People.IgnoreQueryFilters().OnlyVisible(_db, scope.Clearance).Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.PersonDocs.Where(d => people.Contains(d.PersonId)).GroupBy(d => d.Outcome)
+                .Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            _db.FactionMembers.Where(m => m.FactionId == "f" && people.Contains(m.PersonId)).Select(m => m.PersonId).Distinct().ToQueryString(),
+            _db.PersonRelations.Where(r => people.Contains(r.PersonAId) && people.Contains(r.PersonBId))
+                .GroupBy(r => r.Type).Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
+            // trash included
+            _db.People.IgnoreQueryFilters().Where(p => !readable.Contains(p.Id)).Select(p => new { p.Name, p.CaseNumber }).ToQueryString(),
+            _db.People.OnlyActive().OnlyVisible(_db, scope.Clearance).OnlyRestricted().ToQueryString(),
+        })
+        {
+            Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void WhatLeavesTheHouse_TranslatesThroughTheLevel()
+    {
+        var outside = default(ClearanceScope);
+        var ids = new List<string> { "a", "b" };
+        var open = _db.People.OnlyUnrestricted().Select(p => p.Id);
+
+        foreach (var sql in new[]
+        {
+            _db.People.OnlyPartnerVisible(_db, PartnerAgency.LSPD, "partner").ToQueryString(),
+            _db.Documents.OnlyPartnerVisible(_db, PartnerAgency.LSPD, "partner").ToQueryString(),
+            PartnerVisibility.ActiveShares(_db).Where(s => s.EntityType == nameof(Person) && open.Contains(s.EntityId)).ToQueryString(),
+            PublicNoticeNames.Closed(_db, outside).Where(f => ids.Contains(f.Id)).Select(f => f.Id).ToQueryString(),
+            InvestigationAccess.ClosedSuspects(_db, outside).Where(e => ids.Contains(e.InvestigationId)).ToQueryString(),
+            _db.People.OnlyActive().OnlyChannelSafe().Where(p => p.IsWanted || p.ThreatScore != null).ToQueryString(),
+        })
+        {
+            Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
+        }
+        // trash included
+        Assert.DoesNotContain("`IstGeloescht`",
+            PublicNoticeNames.Closed(_db, outside).Select(f => f.Id).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRecipientsOfANotice_Translate()
+    {
+        var ids = new List<string> { "a", "b" };
+        var quiet = new List<string> { "a" };
+        var accounts = RecipientScopes.Accounts(_db, ids).ToQueryString();
+
+        Assert.Contains("`Abteilung`", accounts, StringComparison.Ordinal);
+        // nothing personal
+        Assert.DoesNotContain("`Klarname`", accounts, StringComparison.Ordinal);
+        Assert.DoesNotContain("JSON_TABLE", accounts, StringComparison.Ordinal);
+        Assert.NotEmpty(_db.Notifications
+            .Where(n => ids.Contains(n.RecipientId) && n.Type == NotificationType.RecordModified && n.Href == "/personen/p"
+                && (n.ReadAt == null || quiet.Contains(n.RecipientId)))
+            .ToQueryString());
+        Assert.Contains("LIKE", PublicNoticeNames.QuotingInTheBody(_db, ids).Select(m => m.Id).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRecordsBehindAnEntry_TranslateForEveryEntryType()
+    {
+        foreach (var (type, owners) in ChildRecords.ByType)
+        {
+            Assert.True(owners(_db, "x").ToQueryString().Contains("WHERE", StringComparison.Ordinal), type);
+        }
     }
 }

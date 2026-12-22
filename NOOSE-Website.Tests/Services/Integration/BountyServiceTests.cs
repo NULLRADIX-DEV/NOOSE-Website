@@ -169,7 +169,7 @@ public sealed class BountyServiceTests
         var outcome = await host.Bounty.AddOfficialAsync(id, 500_000m, KassenKonto.Gruengeld, "Grund", Junior());
 
         Assert.Equal(BountyAddOutcome.Requested, outcome);
-        Assert.Equal(1, await host.Bounty.GetPendingRequestCountAsync());
+        Assert.Equal(1, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
         // a pending share is an open internal decision and must not show outside
         Assert.Null(await AdvertisedAsync(host, await CaseAsync(ctx, id)));
     }
@@ -196,7 +196,7 @@ public sealed class BountyServiceTests
 
         Assert.Equal(BountyAddOutcome.Committed, outcome);
         Assert.Equal(500_000m, await AdvertisedAsync(host, await CaseAsync(ctx, id)));
-        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync());
+        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class BountyServiceTests
         using var ctx = await SeededAsync();
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Bounty.AddPrivateAsync(id, 100m, Leader()));
     }
@@ -250,7 +250,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddPrivateAsync(id, 100m, Leader());
-        await ClassifyAsync(ctx, p => p.IsClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
 
         // not-found and not-allowed answer the same, or the panel becomes an existence oracle
         Assert.Empty(await host.Bounty.GetSharesAsync(id, Junior()));
@@ -348,7 +348,7 @@ public sealed class BountyServiceTests
         await host.Bounty.AddPrivateAsync(id, 250_000m, Leader());
         Assert.Equal(250_000m, await AdvertisedAsync(host, await CaseAsync(ctx, id)));
 
-        await ClassifyAsync(ctx, p => p.IsTRUClassified = true);
+        await ClassifyAsync(ctx, p => p.SecrecyLevel = DocumentClassification.Tru);
         host.Cache.Remove("OeffentlicheFahndungen");
 
         // the belt hides card and money together; the bounty is summed behind it, not beside it
@@ -543,12 +543,12 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500_000m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
 
         await host.Bounty.ApproveRequestAsync(request.RequestId, "ok", Leader());
 
         Assert.Equal(500_000m, await AdvertisedAsync(host, await CaseAsync(ctx, id)));
-        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync());
+        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
     }
 
     [Fact]
@@ -558,12 +558,12 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500_000m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
 
         await host.Bounty.RejectRequestAsync(request.RequestId, "nein", Leader());
 
         Assert.Null(await AdvertisedAsync(host, await CaseAsync(ctx, id)));
-        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync());
+        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
         var share = (await host.Bounty.GetSharesAsync(id, Leader())).Single();
         Assert.Equal(BountyShareStatus.Zurueckgezogen, share.Status);
     }
@@ -592,8 +592,8 @@ public sealed class BountyServiceTests
         await host.Bounty.WithdrawAsync(share.Id, "doch nicht", Junior());
 
         // a request nobody can decide any more would keep the badge counting
-        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync());
-        Assert.Empty(await host.Bounty.GetPendingRequestsAsync());
+        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
+        Assert.Empty(await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader())));
     }
 
     [Fact]
@@ -603,14 +603,14 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await DraftAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500m, KassenKonto.Gruengeld, "Grund", Junior());
-        Assert.Equal(1, await host.Bounty.GetPendingRequestCountAsync());
+        Assert.Equal(1, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
 
         await host.Wanted.DeleteAsync(id, Leader());
 
         // approving would answer "not found" from here on, so a badge that keeps counting it promises a decision
         // nobody can make
-        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync());
-        Assert.Empty(await host.Bounty.GetPendingRequestsAsync());
+        Assert.Equal(0, await host.Bounty.GetPendingRequestCountAsync(ViewerScope.From(Leader())));
+        Assert.Empty(await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader())));
     }
 
     [Fact]
@@ -620,7 +620,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => host.Bounty.ApproveRequestAsync(request.RequestId, null, OnlyReader()));
@@ -633,7 +633,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => host.Bounty.ApproveRequestAsync(request.RequestId, null, Junior()));
@@ -646,7 +646,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
         await host.Bounty.ApproveRequestAsync(request.RequestId, null, Leader());
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -660,7 +660,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
         await host.Bounty.AddOfficialAsync(id, 500m, KassenKonto.Gruengeld, "Grund", Junior());
-        var request = (await host.Bounty.GetPendingRequestsAsync()).Single();
+        var request = (await host.Bounty.GetPendingRequestsAsync(ViewerScope.From(Leader()))).Single();
 
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ctx.Connection).Options;
         var requests = new RequestService(new TestDbContextFactory(options),

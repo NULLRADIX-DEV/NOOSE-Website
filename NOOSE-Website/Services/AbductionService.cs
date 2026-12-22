@@ -24,13 +24,13 @@ public class AbductionService(
     /// <summary>Perpetrator record types a caller may link.</summary>
     private static readonly string[] PerpetratorTypes = { nameof(Faction), nameof(PersonGroup), nameof(Person) };
 
-    public async Task<List<AbductionDisplay>> GetListAsync(CancellationToken cancellationToken = default)
+    public async Task<List<AbductionDisplay>> GetListAsync(ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var list = await db.AgentAbductions
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
     public async Task<AgentAbduction?> GetAsync(string id, CancellationToken cancellationToken = default)
@@ -41,7 +41,7 @@ public class AbductionService(
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
-    public async Task<AbductionDisplay?> GetDisplayAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<AbductionDisplay?> GetDisplayAsync(string id, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var a = await db.AgentAbductions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -49,27 +49,31 @@ public class AbductionService(
         {
             return null;
         }
-        return (await ToDisplayAsync(db, new List<AgentAbduction> { a }, cancellationToken)).FirstOrDefault();
+        return (await ToDisplayAsync(db, new List<AgentAbduction> { a }, viewer, cancellationToken)).FirstOrDefault();
     }
 
-    public async Task<List<AbductionDisplay>> GetForVictimAsync(string agentId, CancellationToken cancellationToken = default)
+    public async Task<List<AbductionDisplay>> GetForVictimAsync(string agentId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var list = await db.AgentAbductions
             .Where(a => a.VictimAgentId == agentId)
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
-    public async Task<List<AbductionDisplay>> GetForPerpetratorAsync(string perpetratorType, string perpetratorId, CancellationToken cancellationToken = default)
+    public async Task<List<AbductionDisplay>> GetForPerpetratorAsync(string perpetratorType, string perpetratorId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if ((await RecordVisibility.HiddenRefsAsync(db, [(perpetratorType, perpetratorId)], viewer, cancellationToken)).Count > 0)
+        {
+            return new();
+        }
         var list = await db.AgentAbductions
             .Where(a => a.PerpetratorType == perpetratorType && a.PerpetratorId == perpetratorId)
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, list, cancellationToken);
+        return await ToDisplayAsync(db, list, viewer, cancellationToken);
     }
 
     public async Task<List<AgentAbduction>> GetTrashAsync(CancellationToken cancellationToken = default)
@@ -83,8 +87,20 @@ public class AbductionService(
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>Refuses a reference the actor may not open; hidden and missing give the same message.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, ClaimsPrincipal actor,
+        IReadOnlyCollection<(string Type, string Id)> targets, CancellationToken cancellationToken)
+    {
+        if ((await SourceVisibility.HiddenTargetsAsync(db, targets.Select(Ref), ViewerScope.From(actor), cancellationToken)).Count > 0)
+        {
+            throw new InvalidOperationException("Die verknüpfte Akte wurde nicht gefunden.");
+        }
+    }
+
+    private static (string? Type, string? Id) Ref((string Type, string Id) reference) => (reference.Type, reference.Id);
+
     /// <summary>Enrich abductions with victim codename, resolved perpetrator name/route and the active compromise count.</summary>
-    private static async Task<List<AbductionDisplay>> ToDisplayAsync(AppDbContext db, List<AgentAbduction> list, CancellationToken cancellationToken)
+    private static async Task<List<AbductionDisplay>> ToDisplayAsync(AppDbContext db, List<AgentAbduction> list, ViewerScope viewer, CancellationToken cancellationToken)
     {
         if (list.Count == 0)
         {
@@ -97,7 +113,8 @@ public class AbductionService(
             .ToDictionaryAsync(u => u.Id, u => u.Codename, cancellationToken);
 
         var refs = list.Select(a => (a.PerpetratorType, a.PerpetratorId)).Distinct().ToList();
-        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken);
+        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken, viewer.MayAllTaskforces, viewer.MeId, viewer);
+        var hidden = await SourceVisibility.HiddenTargetsAsync(db, refs.Where(r => !resolved.ContainsKey(r)).Select(Ref), viewer, cancellationToken);
 
         var ids = list.Select(a => a.Id).ToList();
         var activeCounts = (await db.AbductionCompromises
@@ -113,7 +130,8 @@ public class AbductionService(
                 ? cn : "(unbekannter Agent)";
             resolved.TryGetValue((a.PerpetratorType, a.PerpetratorId), out var perp);
             activeCounts.TryGetValue(a.Id, out var count);
-            return new AbductionDisplay(a, codename, perp.Display, perp.Href, count);
+            var closed = hidden.Contains((a.PerpetratorType, a.PerpetratorId));
+            return new AbductionDisplay(a, codename, closed ? SourceVisibility.HiddenTarget : perp.Display, perp.Href, count, closed);
         }).ToList();
     }
 
@@ -123,6 +141,8 @@ public class AbductionService(
         Validate(input);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await RequireOpenAsync(db, actor, [(input.PerpetratorType, input.PerpetratorId),
+            .. DesiredCompromises(input).Select(c => (c.TargetType, c.TargetId))], cancellationToken);
         // case-number allocation needs the caller's transaction so counter + record commit together
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var abduction = new AgentAbduction
@@ -171,6 +191,19 @@ public class AbductionService(
             ?? throw new InvalidOperationException($"Entführung '{id}' nicht gefunden.");
 
         var oldPerp = (a.PerpetratorType, a.PerpetratorId);
+        var existing = await db.AbductionCompromises
+            .Where(c => c.AbductionId == id)
+            .ToListAsync(cancellationToken);
+        var existingKeys = existing.Select(c => (c.TargetType, c.TargetId)).ToHashSet();
+        var desired = DesiredCompromises(input);
+        // stored may stay
+        await RequireOpenAsync(db, actor, desired.Select(c => (c.TargetType, c.TargetId)).Append((input.PerpetratorType, input.PerpetratorId))
+            .Where(t => t != oldPerp && !existingKeys.Contains(t)).ToList(), cancellationToken);
+        var viewer = ViewerScope.From(actor);
+        // purged stays removable
+        var hidden = viewer.Clearance.SeesAll ? []
+            : await SourceVisibility.HiddenTargetsAsync(db, existingKeys.Select(Ref), viewer, cancellationToken);
+
         a.VictimAgentId = input.VictimAgentId;
         a.PerpetratorType = input.PerpetratorType;
         a.PerpetratorId = input.PerpetratorId;
@@ -182,17 +215,13 @@ public class AbductionService(
         a.Notes = input.Notes.TrimToNull();
         ApplyLeak(a, input);
 
-        // reconcile compromises against the editor's list: add new, drop removed, keep the rest (status intact)
-        var desired = DesiredCompromises(input);
-        var existing = await db.AbductionCompromises
-            .Where(c => c.AbductionId == id)
-            .ToListAsync(cancellationToken);
+        // unseen targets survive
         var desiredKeys = desired.Select(c => (c.TargetType, c.TargetId)).ToHashSet();
-        foreach (var gone in existing.Where(c => !desiredKeys.Contains((c.TargetType, c.TargetId))))
+        foreach (var gone in existing.Where(c => !desiredKeys.Contains((c.TargetType, c.TargetId))
+            && !hidden.Contains((c.TargetType, c.TargetId))))
         {
             db.AbductionCompromises.Remove(gone);
         }
-        var existingKeys = existing.Select(c => (c.TargetType, c.TargetId)).ToHashSet();
         foreach (var add in desired.Where(c => !existingKeys.Contains((c.TargetType, c.TargetId))))
         {
             db.AbductionCompromises.Add(new AbductionCompromise
@@ -265,6 +294,7 @@ public class AbductionService(
         {
             throw new InvalidOperationException($"Entführung '{abductionId}' nicht gefunden.");
         }
+        await RequireOpenAsync(db, actor, [(targetType, targetId)], cancellationToken);
 
         // reactivate an existing entry rather than stacking duplicates
         var existing = await db.AbductionCompromises
@@ -299,6 +329,7 @@ public class AbductionService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var c = await db.AbductionCompromises.FirstOrDefaultAsync(x => x.Id == compromiseId, cancellationToken)
             ?? throw new InvalidOperationException($"Kompromittierung '{compromiseId}' nicht gefunden.");
+        await RequireOpenAsync(db, actor, [(c.TargetType, c.TargetId)], cancellationToken);
 
         c.Status = status;
         if (status == CompromiseStatus.Cleared)
@@ -324,11 +355,12 @@ public class AbductionService(
         {
             return;
         }
+        await RequireOpenAsync(db, actor, [(c.TargetType, c.TargetId)], cancellationToken);
         db.AbductionCompromises.Remove(c);
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<List<CompromisedRecord>> GetCompromisedRecordsAsync(bool activeOnly = true, CancellationToken cancellationToken = default)
+    public async Task<List<CompromisedRecord>> GetCompromisedRecordsAsync(ViewerScope viewer, bool activeOnly = true, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var query = db.AbductionCompromises
@@ -342,10 +374,10 @@ public class AbductionService(
         var rows = await query
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync(cancellationToken);
-        return await ResolveCompromisedAsync(db, rows, cancellationToken);
+        return await ResolveCompromisedAsync(db, rows, viewer, cancellationToken);
     }
 
-    public async Task<List<CompromisedRecord>> GetForTargetAsync(string targetType, string targetId, CancellationToken cancellationToken = default)
+    public async Task<List<CompromisedRecord>> GetForTargetAsync(string targetType, string targetId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.AbductionCompromises
@@ -353,14 +385,14 @@ public class AbductionService(
             .Where(c => c.TargetType == targetType && c.TargetId == targetId && c.Abduction != null)
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync(cancellationToken);
-        return await ResolveCompromisedAsync(db, rows, cancellationToken);
+        return await ResolveCompromisedAsync(db, rows, viewer, cancellationToken);
     }
 
-    public async Task<List<CompromisedRecord>> GetActiveForTargetAsync(string targetType, string targetId, CancellationToken cancellationToken = default)
+    public async Task<List<CompromisedRecord>> GetActiveForTargetAsync(string targetType, string targetId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await ActiveForTarget(db.AbductionCompromises, targetType, targetId).ToListAsync(cancellationToken);
-        return await ResolveCompromisedAsync(db, rows, cancellationToken);
+        return await ResolveCompromisedAsync(db, rows, viewer, cancellationToken);
     }
 
     /// <summary>The still compromised rows of one record with their abduction, newest first.</summary>
@@ -371,7 +403,7 @@ public class AbductionService(
                 && c.Status == CompromiseStatus.Compromised && c.Abduction != null)
             .OrderByDescending(c => c.CreatedAt);
 
-    public async Task<List<CompromisedRecord>> GetCompromisesForAbductionAsync(string abductionId, CancellationToken cancellationToken = default)
+    public async Task<List<CompromisedRecord>> GetCompromisesForAbductionAsync(string abductionId, ViewerScope viewer, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.AbductionCompromises
@@ -379,7 +411,7 @@ public class AbductionService(
             .Where(c => c.AbductionId == abductionId && c.Abduction != null)
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync(cancellationToken);
-        return await ResolveCompromisedAsync(db, rows, cancellationToken);
+        return await ResolveCompromisedAsync(db, rows, viewer, cancellationToken);
     }
 
     public async Task<HashSet<string>> GetCompromisedTargetIdsAsync(string targetType, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default)
@@ -399,21 +431,24 @@ public class AbductionService(
         return hits.ToHashSet();
     }
 
-    private static async Task<List<CompromisedRecord>> ResolveCompromisedAsync(AppDbContext db, List<AbductionCompromise> rows, CancellationToken cancellationToken)
+    private static async Task<List<CompromisedRecord>> ResolveCompromisedAsync(AppDbContext db, List<AbductionCompromise> rows, ViewerScope viewer, CancellationToken cancellationToken)
     {
         if (rows.Count == 0)
         {
             return new();
         }
         var refs = rows.Select(c => (c.TargetType, c.TargetId)).Distinct().ToList();
-        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken);
+        var resolved = await RecordsReference.ResolveAsync(db, refs, cancellationToken, viewer.MayAllTaskforces, viewer.MeId, viewer);
+        var hidden = await SourceVisibility.HiddenTargetsAsync(db, refs.Where(r => !resolved.ContainsKey(r)).Select(Ref), viewer, cancellationToken);
         return rows.Select(c =>
         {
             resolved.TryGetValue((c.TargetType, c.TargetId), out var target);
-            var display = string.IsNullOrWhiteSpace(target.Display) ? "(gelöschte Akte)" : target.Display;
+            var closed = hidden.Contains((c.TargetType, c.TargetId)) || (target.IsCovert && !viewer.MayClassifiedRead);
+            var display = closed ? SourceVisibility.HiddenTarget
+                : string.IsNullOrWhiteSpace(target.Display) ? "(gelöschte Akte)" : target.Display;
             return new CompromisedRecord(
                 c.Id, c.AbductionId, c.Abduction!.CaseNumber, c.TargetType, c.TargetId,
-                display, target.Href, c.Status, c.Note, c.CreatedAt);
+                display, closed ? null : target.Href, c.Status, closed ? null : c.Note, c.CreatedAt, closed);
         }).ToList();
     }
 

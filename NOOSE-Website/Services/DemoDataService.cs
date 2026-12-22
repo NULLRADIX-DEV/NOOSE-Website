@@ -101,6 +101,8 @@ public partial class DemoDataService(
         added += await SeedApplicationsAsync(db, restamps, cancellationToken);
 
         added += await SeedCasesAsync(db, people, factions, records, restamps, cancellationToken);
+        // before record history
+        added += await SeedClearancesAsync(db, people, records, restamps, cancellationToken);
         added += await SeedOperationsAsync(db, factions, records, restamps, cancellationToken);
         added += await SeedPartiesAndGroupsAsync(db, people, records, restamps, cancellationToken);
         added += await SeedTaskforcesAsync(db, records, restamps, cancellationToken);
@@ -186,7 +188,7 @@ public partial class DemoDataService(
                 Kind = spec.Kind,
                 RecognitionColor = spec.Color,
                 Classification = spec.Classification,
-                IsClassified = spec.Classified,
+                SecrecyLevel = spec.Classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 IsStateFaction = spec.StateFaction,
                 IsBadFaction = !spec.StateFaction,
                 ThreatScore = spec.ThreatScore,
@@ -256,7 +258,7 @@ public partial class DemoDataService(
                 Name = spec.Name,
                 Description = spec.Description,
                 Classification = spec.Classification,
-                IsClassified = spec.Classified,
+                SecrecyLevel = spec.Classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 LifeStatus = spec.LifeStatus,
                 ThreatScore = spec.ThreatScore,
                 ThreatConfidence = spec.ThreatScore is null ? null : 68,

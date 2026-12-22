@@ -40,7 +40,7 @@ public sealed class OperationLogServiceTests
             CaseNumber = "FIB-OP-2026-" + id,
             Title = "Operation " + id,
             Status = status,
-            IsClassified = classified,
+            SecrecyLevel = classified ? DocumentClassification.Leadership : DocumentClassification.None,
             Expiry = expiry,
             CreatedAt = T0,
         });

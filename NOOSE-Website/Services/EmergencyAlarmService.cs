@@ -338,6 +338,11 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var alarm = await FindConvertibleAsync(db, alarmId, actor, cancellationToken);
+        if (!EmergencyAlarmRules.MayCreateOperation(actor, alarm))
+        {
+            throw new UnauthorizedAccessException(
+                "Aus einem eingestuften Einsatzalarm legen nur das HRT, Inhaber einer RAP-Freigabe und das Board eine Operation an.");
+        }
         var coming = await ComingAsync(db, alarmId, cancellationToken);
 
         // title is one line
@@ -388,7 +393,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
         var operation = await db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == operationId, cancellationToken)
             ?? throw new InvalidOperationException("Diese Operation gibt es nicht.");
         // checked up front: with nobody new to allocate the allocation would never ask
-        Permission.RequireMaySeeClassified(actor, operation.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Operation), operation.Id, operation.SecrecyLevel, cancellationToken);
         if (!actor.IsLeadership() && !await db.OperationAgents.AnyAsync(
                 a => a.OperationId == operationId && a.AgentId == meId && a.IsInvestigationLead, cancellationToken))
         {
@@ -473,12 +478,14 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             rows.Count(r => r.Answer == EmergencyAlarmAnswer.NotComing),
             rows.Count(r => r.Answer is null));
 
+        var mayConvert = !isOpen && alarm.OperationId is null && alarm.Kind == EmergencyAlarmKind.Alarm && mayEnd;
         return new EmergencyAlarmDetail(summary, alarm.Location, alarm.Reason, alarm.Expiry,
             MayAnswer: isOpen && mine is not null && actor.MayWrite(),
             MyAnswer: mine?.Answer,
             MayReping: isOpen && alarm.RepingedAt is null && actor.MayWrite() && alarm.TriggeredById == meId,
             MayEnd: isOpen && mayEnd,
-            MayConvert: !isOpen && alarm.OperationId is null && alarm.Kind == EmergencyAlarmKind.Alarm && mayEnd,
+            MayConvert: mayConvert,
+            MayCreateOperation: mayConvert && EmergencyAlarmRules.MayCreateOperation(actor, alarm),
             Rows: rows);
     }
 

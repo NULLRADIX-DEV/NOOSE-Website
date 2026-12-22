@@ -38,7 +38,7 @@ public sealed class FindingWatchTests : IDisposable
         _prefs = new NavPreferencesService(_ctx.Factory, new MemoryCache(new MemoryCacheOptions()));
         _rules = new CounterIntelRuleService(_ctx.Factory);
         _watch = Watch(new NotificationService(_ctx.Factory, new NotificationBroadcaster(),
-            Substitute.For<IDiscordWebhookService>(), Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded));
+            Substitute.For<IDiscordWebhookService>(), Substitute.For<IDiscordDmService>(), Substitute.For<IDiscordDmQueue>(), Substitute.For<IWebPushQueue>(), DbFanOutGate.Unbounded, TestCache.Empty()));
         SeedRoster();
     }
 
@@ -74,6 +74,17 @@ public sealed class FindingWatchTests : IDisposable
         Assert.Equal("Gegenaufklärung: 1 neue Auffälligkeit (Massen)", notice.Title);
         Assert.DoesNotContain("a1", notice.Title, StringComparison.OrdinalIgnoreCase);
         Assert.Single(Ledger(), r => r.Key == id && r.AgentId == "a1" && r.ReportedAt != null);
+    }
+
+    [Fact]
+    public async Task A_finding_on_eap_files_rings_the_board_only()
+    {
+        SeedRule("Massen");
+        Reads("a1", 3, prefix: "eap", level: DocumentClassification.Leadership);
+
+        Assert.Equal(1, await _watch.RunAsync(DateTime.UtcNow));
+
+        Assert.Equal(["admin", "lead1"], AllNotices().Select(n => n.RecipientId).Order().ToList());
     }
 
     [Fact]
@@ -454,15 +465,22 @@ public sealed class FindingWatchTests : IDisposable
         return id;
     }
 
-    private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10)
+    // missing: not shared
+    private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10,
+        DocumentClassification level = DocumentClassification.None)
     {
         using var db = _ctx.NewContext();
         for (var i = 0; i < count; i++)
         {
+            var id = $"{prefix}{i}";
+            if (!db.People.Any(p => p.Id == id))
+            {
+                db.People.Add(Seed.Person(id, configure: p => p.SecrecyLevel = level));
+            }
             db.AccessLogs.Add(new AccessLog
             {
                 AgentId = agent, AgentName = agent, Timestamp = DateTime.UtcNow.AddMinutes(-minutesAgo).AddSeconds(i),
-                EntityType = "Person", EntityId = $"{prefix}{i}",
+                EntityType = "Person", EntityId = id,
             });
         }
         db.SaveChanges();

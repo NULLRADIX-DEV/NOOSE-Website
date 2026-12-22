@@ -23,9 +23,7 @@ namespace NOOSE_Website.Services;
 /// <summary>Which record types a batch write from the search page may touch, decided here and enforced by the services.</summary>
 /// <remarks>
 /// The search page only asks. <c>LinkService.CreateManyAsync</c>, <c>TagService.AddManyAsync</c> and
-/// <c>WatchlistService.FollowManyAsync</c> refuse any type outside these sets, because
-/// <see cref="Visibility.IsRecordVisibleAsync"/> answers an unknown type as visible - a set left open here
-/// would let a forged call write to a record nobody vetted.
+/// <c>WatchlistService.FollowManyAsync</c> refuse any type outside these sets.
 /// </remarks>
 public static class RecordBatch
 {

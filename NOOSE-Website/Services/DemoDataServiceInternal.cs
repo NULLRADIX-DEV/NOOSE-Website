@@ -143,7 +143,7 @@ public partial class DemoDataService
             return added;
         }
 
-        var owner = people.Values.FirstOrDefault(p => !p.IsClassified && !p.IsDeleted);
+        var owner = people.Values.FirstOrDefault(p => !p.IsRestricted && !p.IsDeleted);
 
         var deposit = new EvidenceEntry
         {
@@ -493,7 +493,7 @@ public partial class DemoDataService
         {
             return 0;
         }
-        var faction = factions.Values.FirstOrDefault(f => !f.IsClassified && !f.IsStateFaction);
+        var faction = factions.Values.FirstOrDefault(f => !f.IsRestricted && !f.IsStateFaction);
         if (faction is null)
         {
             return 0;
@@ -519,7 +519,7 @@ public partial class DemoDataService
         db.AgentAbductions.Add(abduction);
         var added = 1;
 
-        var target = people.Values.FirstOrDefault(p => !p.IsClassified && !p.IsDeleted);
+        var target = people.Values.FirstOrDefault(p => !p.IsRestricted && !p.IsDeleted);
         if (target is not null)
         {
             db.AbductionCompromises.Add(new AbductionCompromise
@@ -653,11 +653,11 @@ public partial class DemoDataService
         }
 
         var candidates = people.Values
-            .Where(p => !p.IsClassified && !p.IsDeleted)
+            .Where(p => !p.IsRestricted && !p.IsDeleted)
             .OrderBy(p => p.ThreatScore ?? 0)
             .Take(3)
             .ToList();
-        var faction = factions.Values.FirstOrDefault(f => !f.IsClassified && !f.IsStateFaction);
+        var faction = factions.Values.FirstOrDefault(f => !f.IsRestricted && !f.IsStateFaction);
 
         (InformantReliability Reliability, InformantStatus Status, string Description, string Contact, string[] Meetings)[] specs =
         [

@@ -9,7 +9,7 @@
 <PageTitle>Wiedervorlagen-Rückstand · FIB</PageTitle>
 
 <PageHeader Icon="@Icons.Material.Filled.PendingActions" Title="Wiedervorlagen-Rückstand"
-            Subtitle="@($"Alle offenen Wiedervorlagen der Behörde. Ab {FollowupPlanRules.EscalateAfterDays} Tagen Überfälligkeit meldet sich die Seite einmal bei der Führung.")" />
+            Subtitle="@($"Offene Wiedervorlagen zu allen Akten, die du sehen darfst. Ab {FollowupPlanRules.EscalateAfterDays} Tagen Überfälligkeit meldet sich die Seite einmal bei der Führung.")" />
 
 @if (_load)
 {
@@ -24,7 +24,7 @@ else
     <MudGrid Class="mb-2">
         <MudItem xs="6" md="3">
             <StatTile Icon="@Icons.Material.Filled.EventRepeat" Label="Offen" Value="@_all.Count.ToString()"
-                      Hint="Alle offenen Wiedervorlagen" />
+                      Hint="Offene Wiedervorlagen zu Akten, die du sehen darfst" />
         </MudItem>
         <MudItem xs="6" md="3">
             <StatTile Icon="@Icons.Material.Filled.EventBusy" Colour="Color.Error" Label="Überfällig"
@@ -52,7 +52,7 @@ else
     {
         <MudPaper Elevation="2">
             <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Kein Rückstand"
-                        Text="@(_onlyOverdue ? "Keine Wiedervorlage ist überfällig." : "Es gibt keine offene Wiedervorlage.")" />
+                        Text="@(_onlyOverdue ? "Zu den Akten, die du sehen darfst, ist keine Wiedervorlage überfällig." : "Zu den Akten, die du sehen darfst, gibt es keine offene Wiedervorlage.")" />
         </MudPaper>
     }
     else
@@ -192,7 +192,7 @@ else
             _all = _backlog.Items;
             ApplyFilter();
             var resolved = await MentionService.ResolveManyAsync(_all.Select(w => w.Note).ToList(),
-                _user.MayClassifiedRead(), _user.GetAgentId(), partnerAgency: _user.GetPartnerAgency());
+                ViewerScope.From(_user));
             _segments = _all.Select((w, i) => (w.Id, resolved[i])).ToDictionary(x => x.Id, x => x.Item2);
             _error = null;
         }

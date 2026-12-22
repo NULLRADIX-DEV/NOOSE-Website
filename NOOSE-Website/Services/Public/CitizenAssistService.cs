@@ -126,6 +126,7 @@ public sealed class CitizenAssistService(
                 h.Text,
                 h.Handover,
                 h.HandoverLocation,
+                h.WantedId,
                 WantedName = h.Wanted!.DisplayName,
                 WantedCaseNumber = h.Wanted.CaseNumber,
             })
@@ -147,7 +148,11 @@ public sealed class CitizenAssistService(
 
         var prompt = new StringBuilder();
         prompt.AppendLine($"Art: {TipKindDisplay.Name(tip.Kind)}");
-        prompt.AppendLine(tip.WantedName is { Length: > 0 } name
+        // citizen reads draft
+        var closed = await PublicNoticeNames.ClosedAsync(db, [tip.WantedId], PublicNoticeNames.Outside, cancellationToken);
+        prompt.AppendLine(closed.Count > 0
+            ? $"Bezug: {PublicNoticeNames.ForCitizen} ({tip.WantedCaseNumber})"
+            : tip.WantedName is { Length: > 0 } name
             ? $"Bezug: öffentliche Fahndung „{name}“ ({tip.WantedCaseNumber})"
             : "Bezug: keine bestimmte Fahndung");
         prompt.AppendLine($"Stand: {TipStatusDisplay.Name(tip.Status)}");
@@ -200,6 +205,7 @@ public sealed class CitizenAssistService(
                 e.Id,
                 e.Status,
                 e.Text,
+                e.WantedId,
                 WantedName = e.Wanted!.DisplayName,
                 WantedCaseNumber = e.Wanted.CaseNumber,
                 WantedStatus = e.Wanted.Status,
@@ -219,7 +225,8 @@ public sealed class CitizenAssistService(
         }
 
         var prompt = new StringBuilder();
-        prompt.AppendLine($"Ausschreibung: „{objection.WantedName}“ ({objection.WantedCaseNumber}), "
+        var closed = await PublicNoticeNames.ClosedAsync(db, [objection.WantedId], PublicNoticeNames.Outside, cancellationToken);
+        prompt.AppendLine($"Ausschreibung: „{(closed.Count > 0 ? PublicNoticeNames.ForCitizen : objection.WantedName)}“ ({objection.WantedCaseNumber}), "
             + $"Stand: {PublicWantedStatusDisplay.Name(objection.WantedStatus)}");
         prompt.AppendLine($"Entscheidung: {(outcome == ObjectionStatus.Angenommen
             ? "Dem Einspruch wird stattgegeben."

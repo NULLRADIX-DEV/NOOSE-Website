@@ -30,6 +30,7 @@ public partial class PublicLawCacheDisciplineTests
         ["PartnerShareService.cs"] = "Liest Paragrafen für die Partnerfreigabe; geschrieben wird die Freigabe.",
         ["WarrantService.cs"] = "Liest Paragrafen als Rechtsgrundlage einer Anordnung; geschrieben wird die Anordnung.",
         ["InvestigationLinkService.cs"] = "Liest Paragrafen als Verknüpfungsziel einer Ermittlung; geschrieben wird die Verknüpfung.",
+        ["LeadService.cs"] = "Prüft, ob ein Paragraf hinter einem Ermittlungshinweis noch steht; geschrieben wird nur, was ausgeblendet ist.",
     };
 
     private static string ProjectRoot([CallerFilePath] string here = "")

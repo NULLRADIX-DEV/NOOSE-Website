@@ -80,7 +80,7 @@ public sealed class PersonSearchProvider(IDbContextFactory<AppDbContext> dbFacto
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.People.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.People.OnlyVisible(scope);
+            : db.People.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -204,7 +204,7 @@ public sealed class FactionSearchProvider(IDbContextFactory<AppDbContext> dbFact
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.Factions.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Factions.OnlyVisible(scope);
+            : db.Factions.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -291,7 +291,7 @@ public sealed class PersonGroupSearchProvider(IDbContextFactory<AppDbContext> db
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.PersonGroups.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.PersonGroups.OnlyVisible(scope);
+            : db.PersonGroups.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -374,7 +374,7 @@ public sealed class PartySearchProvider(IDbContextFactory<AppDbContext> dbFactor
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.Parties.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Parties.OnlyVisible(scope);
+            : db.Parties.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -459,7 +459,7 @@ public sealed class DrugRouteSearchProvider(IDbContextFactory<AppDbContext> dbFa
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.DrugRoutes.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.DrugRoutes.OnlyVisible(scope);
+            : db.DrugRoutes.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -546,7 +546,7 @@ public sealed class OperationSearchProvider(IDbContextFactory<AppDbContext> dbFa
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.Operations.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Operations.OnlyVisible(scope);
+            : db.Operations.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)
@@ -632,7 +632,7 @@ public sealed class CaseSearchProvider(IDbContextFactory<AppDbContext> dbFactory
         var scope = query.Scope;
         var q = scope.PartnerAgency is { } agency
             ? db.Cases.OnlyPartnerVisible(db, agency, scope.MeId)
-            : db.Cases.OnlyVisible(scope);
+            : db.Cases.OnlyVisible(db, scope);
         // one line for both waves: SearchAsync, ResolveIdsAsync, QuickAsync and the fuzzy pass come through here
         q = query.IncludeArchived ? q : q.OnlyActive();
         if (query.HasTags)

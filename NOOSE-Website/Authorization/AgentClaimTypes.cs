@@ -20,4 +20,8 @@ public static class AgentClaimTypes
     public const string PartnerRank = "noose:partnerrang";
     public const string PartnerUnit = "noose:partnereinheit";
     public const string IsPartnerUnitLead = "noose:einheitsleitung";
+    public const string Clearance = "noose:freigabe";
+
+    /// <summary>Never in a cookie; marks a principal the bot built for an answer in a server channel.</summary>
+    public const string ReadsForChannel = "noose:kanal";
 }

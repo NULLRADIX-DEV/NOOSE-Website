@@ -82,7 +82,7 @@ public sealed class WatchlistServiceBatchTests
         {
             db.Jobs.Add(new Job { Id = "j1", Title = "Offen", CaseNumber = "FIB-A-2026-0001" });
             db.Documents.Add(new Document { Id = "doc1", Title = "Bericht" });
-            db.Cases.Add(Seed.Case("vs", "Verschlusssache", c => c.IsClassified = true));
+            db.Cases.Add(Seed.Case("vs", "Verschlusssache", c => c.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var svc = new WatchlistService(ctx.Factory);

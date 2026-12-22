@@ -104,6 +104,27 @@ public sealed class MentionServiceTests
         Assert.DoesNotContain(candidates, c => c.Id == "demo-agent");
     }
 
+    /// <summary>Source titles follow their target.</summary>
+    [Fact]
+    public async Task CandidatesAsync_OffersNoSourceWhoseTargetIsHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("parent", "Otto Offen"));
+            db.People.Add(Seed.Person("closed", "Gerd Geheim", p => p.SecrecyLevel = DocumentClassification.Tru));
+            db.Sources.Add(new Source
+            {
+                Id = "q1", EntityType = "Person", EntityId = "parent", Title = "Gerd Geheim", TargetType = "Person", TargetId = "closed",
+            });
+            db.SaveChanges();
+        }
+        var (svc, _) = NewService(ctx);
+
+        Assert.DoesNotContain(await svc.CandidatesAsync("Geheim", Viewer(mayRealName: false)), c => c.Type == "Source");
+        Assert.Contains(await svc.CandidatesAsync("Geheim", Viewer(mayRealName: true)), c => c.Type == "Source");
+    }
+
     // ---- ResolveAsync ------------------------------------------------------
 
     [Fact]
@@ -112,7 +133,7 @@ public sealed class MentionServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _) = NewService(ctx);
 
-        var result = await svc.ResolveAsync(null, isLeadership: false, meId: null);
+        var result = await svc.ResolveAsync(null, TestScopes.Junior);
 
         Assert.Empty(result);
     }
@@ -123,7 +144,7 @@ public sealed class MentionServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _) = NewService(ctx);
 
-        var result = await svc.ResolveAsync("nur reiner Text", isLeadership: false, meId: null);
+        var result = await svc.ResolveAsync("nur reiner Text", TestScopes.Junior);
 
         var seg = Assert.Single(result);
         Assert.False(seg.IsReference);
@@ -143,7 +164,7 @@ public sealed class MentionServiceTests
         var (svc, _) = NewService(ctx);
         var text = "Siehe " + MentionParser.Token("Person", PersonId) + " Ende";
 
-        var result = await svc.ResolveAsync(text, isLeadership: false, meId: null);
+        var result = await svc.ResolveAsync(text, TestScopes.Junior);
 
         Assert.Equal(3, result.Count);
         Assert.False(result[0].IsReference);
@@ -163,17 +184,17 @@ public sealed class MentionServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person(PersonId, "Max Mustermann", p => p.IsClassified = true));
+            db.People.Add(Seed.Person(PersonId, "Max Mustermann", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
         var (svc, _) = NewService(ctx);
 
-        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), isLeadership: false, meId: null);
+        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), TestScopes.Junior);
 
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
         Assert.True(seg.Hidden);
-        Assert.Equal("Verschlusssache", seg.Text);
+        Assert.Equal(SourceVisibility.HiddenTarget, seg.Text);
         Assert.Null(seg.Href);
     }
 
@@ -181,7 +202,7 @@ public sealed class MentionServiceTests
     public async Task ResolveAsync_ClassifiedTarget_Leadership_ShowsName()
     {
         using var ctx = new SqliteTestContext();
-        var person = Seed.Person(PersonId, "Max Mustermann", p => p.IsClassified = true);
+        var person = Seed.Person(PersonId, "Max Mustermann", p => p.SecrecyLevel = DocumentClassification.Leadership);
         using (var db = ctx.NewContext())
         {
             db.People.Add(person);
@@ -189,7 +210,7 @@ public sealed class MentionServiceTests
         }
         var (svc, _) = NewService(ctx);
 
-        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), isLeadership: true, meId: null);
+        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), TestScopes.Leader);
 
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
@@ -205,7 +226,7 @@ public sealed class MentionServiceTests
         var (svc, _) = NewService(ctx);
 
         // token points at a non-seeded id -> unresolved
-        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), isLeadership: true, meId: null);
+        var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId), TestScopes.Leader);
 
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
@@ -227,7 +248,7 @@ public sealed class MentionServiceTests
         var (svc, _) = NewService(ctx);
 
         var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId),
-            isLeadership: false, meId: null, partnerAgency: PartnerAgency.LSPD);
+            TestScopes.Partner(PartnerAgency.LSPD));
 
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
@@ -256,7 +277,7 @@ public sealed class MentionServiceTests
         var (svc, _) = NewService(ctx);
 
         var result = await svc.ResolveAsync(MentionParser.Token("Person", PersonId),
-            isLeadership: false, meId: null, partnerAgency: PartnerAgency.LSPD);
+            TestScopes.Partner(PartnerAgency.LSPD));
 
         var seg = Assert.Single(result);
         Assert.True(seg.IsReference);
@@ -284,7 +305,7 @@ public sealed class MentionServiceTests
             "dritter Text",
         };
 
-        var result = await svc.ResolveManyAsync(texts, isLeadership: false, meId: null);
+        var result = await svc.ResolveManyAsync(texts, TestScopes.Junior);
 
         Assert.Equal(3, result.Count);
         // [0] plain
@@ -309,7 +330,7 @@ public sealed class MentionServiceTests
         var (svc, _) = NewService(ctx);
         var texts = new string?[] { "hallo", null, "welt" };
 
-        var result = await svc.ResolveManyAsync(texts, isLeadership: false, meId: null);
+        var result = await svc.ResolveManyAsync(texts, TestScopes.Junior);
 
         Assert.Equal(3, result.Count);
         Assert.Equal("hallo", Assert.Single(result[0]).Text);

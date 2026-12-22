@@ -55,7 +55,7 @@ public sealed class PersonGroupServiceTests
             person ?? Substitute.For<IPersonService>(),
             threat ?? Substitute.For<IThreatScoreService>(),
             Substitute.For<INotificationService>(),
-            photo ?? PhotoStorage(), Substitute.For<IRecencyService>());
+            photo ?? PhotoStorage(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
     }
 
     private static PersonGroup Group(string id, string name = "Die Bande", Action<PersonGroup>? configure = null)
@@ -170,7 +170,7 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var trash = await svc.GetTrashAsync();
+        var trash = await svc.GetTrashAsync(TestScopes.Leader);
 
         Assert.Equal(new[] { "dead" }, trash.Select(g => g.Id).ToArray());
     }
@@ -190,7 +190,7 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync("Ballas", isLeadership: true);
+        var result = await svc.SearchAsync("Ballas", TestScopes.Leader);
 
         Assert.Equal(new[] { "Ballas Crew", "Ballas East" }, result.Select(g => g.Name).ToArray());
     }
@@ -207,8 +207,8 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var forMember = await svc.SearchAsync(null, isLeadership: false);
-        var forLeader = await svc.SearchAsync(null, isLeadership: true);
+        var forMember = await svc.SearchAsync(null, TestScopes.Junior);
+        var forLeader = await svc.SearchAsync(null, TestScopes.Leader);
 
         Assert.Equal(new[] { "open" }, forMember.Select(g => g.Id).ToArray());
         Assert.Equal(2, forLeader.Count);
@@ -228,7 +228,7 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var result = await svc.SearchAsync(null, isLeadership: true, max: 2);
+        var result = await svc.SearchAsync(null, TestScopes.Leader, max: 2);
 
         Assert.Equal(2, result.Count);
     }
@@ -583,7 +583,7 @@ public sealed class PersonGroupServiceTests
             db.PersonGroups.Add(Group("g1"));
             db.People.Add(Seed.Person("p1", "Bravo"));
             db.People.Add(Seed.Person("p2", "Alpha"));
-            db.People.Add(Seed.Person("p3", "Zulu", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p3", "Zulu", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.People.Add(Seed.Person("p4", "Deleted", p => p.IsDeleted = true));
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p1", IsLead = true });
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p2" });
@@ -607,7 +607,7 @@ public sealed class PersonGroupServiceTests
         {
             db.PersonGroups.Add(Group("g1"));
             db.People.Add(Seed.Person("p1", "Alpha"));
-            db.People.Add(Seed.Person("p2", "Bravo", p => p.IsClassified = true));
+            db.People.Add(Seed.Person("p2", "Bravo", p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p1" });
             db.PersonGroupMembers.Add(new PersonGroupMember { PersonGroupId = "g1", PersonId = "p2" });
             db.SaveChanges();
@@ -1057,7 +1057,7 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var history = await svc.GetHistoryAsync("g1", isLeadership: true);
+        var history = await svc.GetHistoryAsync("g1", TestScopes.Leader);
 
         var entry = Assert.Single(history);
         Assert.Equal("g1", entry.EntityId);
@@ -1079,7 +1079,7 @@ public sealed class PersonGroupServiceTests
         }
         var svc = NewService(ctx);
 
-        var history = await svc.GetHistoryAsync("g1", isLeadership: false);
+        var history = await svc.GetHistoryAsync("g1", TestScopes.Junior);
 
         Assert.Empty(history);
     }

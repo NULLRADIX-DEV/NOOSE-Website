@@ -16,5 +16,7 @@ public interface ICurrentLocation
     event Action? Changed;
 
     /// <summary>Starts following navigation for this viewer and completes once the current path is resolved.</summary>
-    Task InitializeAsync(ViewerScope scope);
+    /// <param name="scope">What the viewer may see now.</param>
+    /// <param name="renew">Asked again before each later path.</param>
+    Task InitializeAsync(ViewerScope scope, Func<ViewerScope>? renew = null);
 }

@@ -113,9 +113,8 @@ else
     @if (_isLeadership)
     {
         <MudItem xs="6" sm="6" md="3">
-            @* soft hyphen: on a phone the word breaks as Verschluss-sachen, invisible on one line *@
-            <StatTile Icon="@Icons.Material.Filled.Lock" Colour="Color.Error" Label="@("Verschluss­sachen")" Value="@Number(k => k.Classified)"
-                      Hint="Als Verschlusssache eingestufte Akten" />
+            <StatTile Icon="@Icons.Material.Filled.Lock" Colour="Color.Error" Label="Eingestufte Akten" Value="@Number(k => k.Classified)"
+                      Hint="Eingestufte Akten, die du lesen darfst, und Taskforces unter Verschluss" />
         </MudItem>
     }
     <MudItem xs="6" sm="6" md="3">

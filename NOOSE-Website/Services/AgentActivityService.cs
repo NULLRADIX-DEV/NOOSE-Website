@@ -87,8 +87,8 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
         }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
-            var factions = db.Factions.OnlyVisible(scope);
-            var groups = db.PersonGroups.OnlyVisible(scope);
+            var factions = db.Factions.OnlyVisible(db, scope);
+            var groups = db.PersonGroups.OnlyVisible(db, scope);
             activities = activities.Where(a => EF.Functions.Like(a.Title, pattern, ListSearch.Escape)
                 || (a.Kind != null && EF.Functions.Like(a.Kind, pattern, ListSearch.Escape))
                 || EF.Functions.Like(db.Users.Where(u => u.Id == a.CreatedById).Select(u => u.Codename).FirstOrDefault() ?? NoOwner,
@@ -117,10 +117,10 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
     {
         var links = db.AgentActivityLinks.Where(l => ids.Contains(l.AgentActivityId));
         var factions = links.Where(l => l.TargetType == nameof(Faction))
-            .Join(db.Factions.OnlyVisible(scope), l => l.TargetId, f => f.Id,
+            .Join(db.Factions.OnlyVisible(db, scope), l => l.TargetId, f => f.Id,
                 (l, f) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = f.Name });
         var groups = links.Where(l => l.TargetType == nameof(PersonGroup))
-            .Join(db.PersonGroups.OnlyVisible(scope), l => l.TargetId, g => g.Id,
+            .Join(db.PersonGroups.OnlyVisible(db, scope), l => l.TargetId, g => g.Id,
                 (l, g) => new OrgRaw { ActivityId = l.AgentActivityId, LinkId = l.Id, TargetType = l.TargetType, TargetId = l.TargetId, Name = g.Name });
         return factions.Concat(groups);
     }
@@ -405,7 +405,7 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
 
         if (factionIds.Count > 0)
         {
-            var rows = await db.Factions.OnlyVisible(scope)
+            var rows = await db.Factions.OnlyVisible(db, scope)
                 .Where(f => factionIds.Contains(f.Id))
                 .Select(f => new { f.Id, f.Name })
                 .ToListAsync(cancellationToken);
@@ -416,7 +416,7 @@ public class AgentActivityService(IDbContextFactory<AppDbContext> dbFactory, ITh
         }
         if (groupIds.Count > 0)
         {
-            var rows = await db.PersonGroups.OnlyVisible(scope)
+            var rows = await db.PersonGroups.OnlyVisible(db, scope)
                 .Where(g => groupIds.Contains(g.Id))
                 .Select(g => new { g.Id, g.Name })
                 .ToListAsync(cancellationToken);

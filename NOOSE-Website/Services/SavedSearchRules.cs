@@ -28,6 +28,8 @@ public static class SavedSearchRules
 
     private const int PreviewTitles = 3;
     private const int MaxTitle = 300;
+    private const string CountUnit = "Treffer";
+    private const string HitSeparator = " – ";
 
     /// <summary>The stored criteria, or null for an unreadable row.</summary>
     public static SearchCriteria? Parse(string? json)
@@ -100,7 +102,9 @@ public static class SavedSearchRules
             Bit(scope.MayClassifiedRead), Bit(scope.MayAllTaskforces), Bit(scope.IsTru), Bit(scope.IsHrb),
             Bit(scope.IsLeadership), Bit(scope.MayAgenda), Bit(scope.IsAdmin), Bit(scope.MayRealName),
             Bit(scope.IsInternalAgent), scope.Rank is { } rank ? ((int)rank).ToString() : "-",
-            scope.PartnerAgency is { } agency ? ((int)agency).ToString() : "-", CatalogStamp);
+            scope.PartnerAgency is { } agency ? ((int)agency).ToString() : "-",
+            Bit(scope.Clearance.SeesAll), Bit(scope.Clearance.HasRap), Bit(scope.Clearance.HasAap),
+            scope.Clearance.Department is { } department ? ((int)department).ToString() : "-", CatalogStamp);
 
     /// <summary>Marks a baseline that ran short and gets one more try; it never equals a real stamp.</summary>
     public static string RetryStamp(string stamp) => "~" + stamp;
@@ -178,12 +182,12 @@ public static class SavedSearchRules
     /// <summary>The bell line: the search's name, how many hits wait, and the first few of this run.</summary>
     public static string Title(string name, int unseen, IReadOnlyList<SearchHit> fresh)
     {
-        var count = unseen == 1 ? "1 neuer Treffer" : $"{unseen} neue Treffer";
+        var count = unseen == 1 ? $"1 neuer {CountUnit}" : $"{unseen} neue {CountUnit}";
         var titles = fresh.Select(h => h.Title.Trim()).Where(t => t.Length > 0).Distinct().ToList();
         var text = $"Gespeicherte Suche „{name.Trim()}“: {count}";
         if (titles.Count > 0)
         {
-            text += " – " + string.Join(", ", titles.Take(PreviewTitles));
+            text += HitSeparator + string.Join(", ", titles.Take(PreviewTitles));
             if (titles.Count > PreviewTitles)
             {
                 text += $" und {titles.Count - PreviewTitles} weitere";
@@ -191,6 +195,13 @@ public static class SavedSearchRules
         }
         return text.Length > MaxTitle ? text[..(MaxTitle - 1)] + "…" : text;
     }
+
+    /// <summary>A stored report without its hit titles when one of them names a record the reader may not open.</summary>
+    public static string WithoutHits(string title, HiddenNames hidden)
+        => title.IndexOf(CountUnit + HitSeparator, StringComparison.Ordinal) is var at and >= 0
+            && hidden.In(title[(at + CountUnit.Length)..])
+                ? title[..(at + CountUnit.Length)]
+                : title;
 
     private static string Bit(bool value) => value ? "1" : "0";
 

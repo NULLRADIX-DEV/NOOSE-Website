@@ -278,8 +278,7 @@
             {
                 // one batch for the whole thread, like the comment panel: one round trip instead of one per line
                 var resolved = await MentionService.ResolveManyAsync(
-                    _messages.Select(m => (string?)m.Text).ToList(), User.MayClassifiedRead(), User.GetAgentId(),
-                    partnerAgency: User.GetPartnerAgency());
+                    _messages.Select(m => (string?)m.Text).ToList(), ViewerScope.From(User));
                 _segments = _messages
                     .Select((m, i) => (m.Id, Segments: resolved[i]))
                     .ToDictionary(x => x.Id, x => x.Segments, StringComparer.Ordinal);

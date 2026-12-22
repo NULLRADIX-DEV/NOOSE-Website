@@ -20,7 +20,7 @@ public sealed class ArchiveWritePathTests
             threat,
             Substitute.For<INotificationService>(),
             Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static ClaimsPrincipal Junior(string id = "junior")
@@ -126,7 +126,7 @@ public sealed class ArchiveWritePathTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == "p1");
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
 
@@ -147,7 +147,7 @@ public sealed class ArchiveWritePathTests
         await using (var db = ctx.NewContext())
         {
             var person = await db.People.SingleAsync(p => p.Id == "p1");
-            person.IsClassified = true;
+            person.SecrecyLevel = DocumentClassification.Leadership;
             await db.SaveChangesAsync();
         }
 

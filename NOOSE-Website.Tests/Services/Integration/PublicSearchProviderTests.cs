@@ -53,7 +53,7 @@ public class PublicSearchProviderTests
             db.People.Add(Seed.Person("p-vs", "Vera Verschluss", p =>
             {
                 p.CaseNumber = "FIB-P-2026-0002";
-                p.IsClassified = true;
+                p.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
             {
@@ -150,7 +150,7 @@ public class PublicSearchProviderTests
         await using (var db = ctx.NewContext())
         {
             db.Factions.Add(Seed.Faction("f-open", "Offene Bande"));
-            db.Factions.Add(Seed.Faction("f-vs", "Geheime Bande", f => f.IsClassified = true));
+            db.Factions.Add(Seed.Faction("f-vs", "Geheime Bande", f => f.SecrecyLevel = DocumentClassification.Leadership));
             db.OeffentlicheFraktionsprofile.Add(new OeffentlichesFraktionsprofil
             {
                 Id = "p1", FactionId = "f-open", DisplayName = Needle + " offen",
@@ -488,5 +488,43 @@ public class PublicSearchProviderTests
             Assert.DoesNotContain(editorial, Categories(senior));
             Assert.Contains(editorial, Categories(lead));
         }
+    }
+
+    [Fact]
+    public async Task A_withheld_press_release_takes_no_place_among_the_hits()
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p", "Max Muster", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.OeffentlicheFahndungen.Add(new OeffentlicheFahndung
+            {
+                Id = "w", PersonId = "p", CaseNumber = "FIB-FA-2026-0007", DisplayName = "Max Muster", Status = PublicWantedStatus.Gefasst,
+            });
+            var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            db.Pressemitteilungen.Add(new Pressemitteilung
+            {
+                Id = "open", Title = Needle + " offen", Teaser = "x", Status = PressReleaseStatus.Entwurf, CreatedAt = start,
+            });
+            // over category size
+            for (var i = 1; i <= 8; i++)
+            {
+                db.Pressemitteilungen.Add(new Pressemitteilung
+                {
+                    Id = "zu" + i, Title = Needle + " zu", Teaser = "Zu FIB-FA-2026-0007.", Status = PressReleaseStatus.Entwurf,
+                    CreatedAt = start.AddDays(i),
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        var options = SearchTestHost.Settings();
+        options.PerCategory = 3;
+        async Task<List<string>> HitsAsync(Rank rank) => (await SearchTestHost.NewService(ctx, options: options).SearchAsync(Text(Needle),
+                ClaimsPrincipalBuilder.Agent("x").WithRank(rank).Build()))
+            .Groups.Where(g => g.Category == nameof(Pressemitteilung)).SelectMany(g => g.Hit).Select(h => h.TargetId).Order().ToList();
+
+        Assert.Equal(["open"], await HitsAsync(Rank.SectionChief));
+        // newest page
+        Assert.Equal(["zu6", "zu7", "zu8"], await HitsAsync(Rank.Director));
     }
 }

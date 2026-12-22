@@ -497,8 +497,7 @@ else if (_lastCost is { } cost)
         {
             return new Dictionary<string, string>();
         }
-        return await MentionService.HtmlLabelsAsync(html, _user.MayClassifiedRead(), _user.GetAgentId(),
-            partnerAgency: _user.GetPartnerAgency());
+        return await MentionService.HtmlLabelsAsync(html, ViewerScope.From(_user));
     }
 
     [JSInvokable]

@@ -25,7 +25,7 @@ public class SourceService(
             return new();
         }
 
-        var sources = await db.Sources
+        var sources = await db.Sources.AsNoTracking()
             .Where(q => q.EntityType == entityType && q.EntityId == entityId)
             .OrderByDescending(q => q.Pinned)
             .ThenByDescending(q => q.CreatedAt)
@@ -59,6 +59,25 @@ public class SourceService(
         {
             var myTaskforces = await SourceVisibility.MyTaskforceIdsAsync(db, scope, cancellationToken);
             sources = sources.OnlyVisible(entityType, entityId, scope, myTaskforces);
+        }
+
+        if (!scope.IsPartner)
+        {
+            var hidden = await SourceVisibility.HiddenTargetsAsync(db,
+                sources.Select(s => (s.TargetType, s.TargetId)), scope, cancellationToken);
+            foreach (var s in sources.Where(s => hidden.Points(s.TargetType, s.TargetId)))
+            {
+                // never saved
+                s.Title = SourceVisibility.HiddenTarget;
+                s.Description = null;
+                s.TargetType = null;
+                s.TargetId = null;
+            }
+        }
+        // title names target
+        foreach (var s in sources)
+        {
+            NamedRecords.Note(s.TargetType, s.TargetId);
         }
 
         return sources;
@@ -115,6 +134,12 @@ public class SourceService(
                 {
                     throw new InvalidOperationException("Bei einer internen Quelle ist eine Ziel-Akte erforderlich.");
                 }
+                // all read alike
+                if (!LinkService.KnownTypes.Contains(input.TargetType, StringComparer.Ordinal)
+                    || !await Visibility.IsRecordVisibleAsync(visDb, input.TargetType, input.TargetId, ViewerScope.From(actor), cancellationToken))
+                {
+                    throw new InvalidOperationException("Die gewählte Akte wurde nicht gefunden.");
+                }
                 source.TargetType = input.TargetType;
                 source.TargetId = input.TargetId;
                 break;
@@ -151,16 +176,9 @@ public class SourceService(
                     throw new InvalidOperationException("Bei einer Dokument-Quelle ist ein Ziel-Dokument erforderlich.");
                 }
                 // verify referenced document is visible; no existence leak of classified docs
-                await using (var checkDb = await dbFactory.CreateDbContextAsync(cancellationToken))
+                if (!await Visibility.IsRecordVisibleAsync(visDb, nameof(Document), input.TargetId, ViewerScope.From(actor), cancellationToken))
                 {
-                    var classifiedFlag = await checkDb.Documents
-                        .Where(d => d.Id == input.TargetId)
-                        .Select(d => (bool?)d.IsClassified)
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (classifiedFlag is null || (classifiedFlag == true && !actor.IsLeadership()))
-                    {
-                        throw new InvalidOperationException("Das gewählte Dokument wurde nicht gefunden.");
-                    }
+                    throw new InvalidOperationException("Das gewählte Dokument wurde nicht gefunden.");
                 }
                 source.TargetType = nameof(Document);
                 source.TargetId = input.TargetId;

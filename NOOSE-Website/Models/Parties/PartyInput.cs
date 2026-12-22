@@ -16,6 +16,9 @@ public class PartyInput
     /// <summary>Why the secrecy level is loosened; required by the service when the audience widens.</summary>
     public string? SecrecyReason { get; set; }
 
+    /// <summary>SAP list of the record; null leaves a stored list unchanged, an empty one is refused.</summary>
+    public IReadOnlyList<string>? SapAgentIds { get; set; }
+
     /// <summary>Initial members list.</summary>
     public List<PartyMemberInput> Members { get; set; } = new();
 }

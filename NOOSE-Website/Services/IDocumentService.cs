@@ -29,5 +29,5 @@ public interface IDocumentService
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Records this document is attached to as a source; foreign taskforces are hidden by meId.</summary>
-    Task<List<DocumentAttachment>> GetAttachmentsAsync(string documentId, bool isLeadership, string? meId, CancellationToken cancellationToken = default);
+    Task<List<DocumentAttachment>> GetAttachmentsAsync(string documentId, ViewerScope scope, CancellationToken cancellationToken = default);
 }

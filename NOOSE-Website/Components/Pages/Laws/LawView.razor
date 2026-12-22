@@ -187,7 +187,7 @@ else
 
     private async Task LinkAsync()
     {
-        var input = await LinkDialog.ShowAsync(DialogService, _user.IsLeadership());
+        var input = await LinkDialog.ShowAsync(DialogService);
         if (input is null)
         {
             return;

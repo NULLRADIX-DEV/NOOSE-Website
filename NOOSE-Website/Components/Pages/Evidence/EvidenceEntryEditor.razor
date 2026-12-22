@@ -275,7 +275,7 @@ else
 
         if (IsEdit)
         {
-            var display = await Evidence.GetEntryDisplayAsync(Id!);
+            var display = await Evidence.GetEntryDisplayAsync(Id!, ViewerScope.From(_user));
             if (display is not null)
             {
                 var e = display.Entry;
@@ -391,7 +391,7 @@ else
     {
         if (_ownerKind == nameof(Person))
         {
-            var people = await PersonService.SearchAsync(value, _isLeadership, 20, token);
+            var people = await PersonService.SearchAsync(value, ViewerScope.From(_user), 20, token);
             return people.Select(p => new AffiliationDialog.RecordHit(p.Id, p.Name, p.CaseNumber));
         }
         await Task.CompletedTask;
@@ -448,7 +448,7 @@ else
                 Snackbar.Add("Bitte einen Namen für die neue Personenakte angeben.", Severity.Warning);
                 return;
             }
-            if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, _newOwnerName, _isLeadership))
+            if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, _newOwnerName, ViewerScope.From(_user)))
             {
                 return;
             }

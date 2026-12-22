@@ -47,7 +47,7 @@ public sealed class PublicWantedNoticeSearchProvider(IDbContextFactory<AppDbCont
                 || (f.LastArea != null && f.LastArea.Contains(s))
                 || (f.VehicleText != null && f.VehicleText.Contains(s))
                 || (f.ChargeHtml != null && f.ChargeHtml.Contains(s))
-            join p in db.People.OnlyVisible(query.Scope) on f.PersonId equals p.Id
+            join p in db.People.OnlyVisible(db, query.Scope) on f.PersonId equals p.Id
             orderby f.PublishedAt descending
             select new
             {
@@ -94,7 +94,7 @@ public sealed class PublicFactionProfileSearchProvider(IDbContextFactory<AppDbCo
         var raw = await (
             from p in db.OeffentlicheFraktionsprofile.AsNoTracking()
             where p.DisplayName.Contains(s) || (p.DescriptionHtml != null && p.DescriptionHtml.Contains(s))
-            join f in db.Factions.OnlyVisible(query.Scope) on p.FactionId equals f.Id
+            join f in db.Factions.OnlyVisible(db, query.Scope) on p.FactionId equals f.Id
             orderby p.PublishedAt descending
             select new
             {
@@ -250,6 +250,7 @@ public sealed class ObjectionSearchProvider(IDbContextFactory<AppDbContext> dbFa
 }
 
 /// <summary>Press releases, drafts included — an internal search over the agency's own voice.</summary>
+/// <remarks>Releases quoting closed notices are omitted.</remarks>
 public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Pressemitteilung);
@@ -269,7 +270,7 @@ public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
 
-        // both bodies match, neither is projected: they carry base64 images, and fifty of them is megabytes a render
+        // unprojected bodies, over-fetch
         var raw = await db.Pressemitteilungen.AsNoTracking()
             .Where(m => m.Title.Contains(s) || m.Teaser.Contains(s)
                 || (m.CaseNumber != null && m.CaseNumber.Contains(s))
@@ -277,10 +278,13 @@ public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> d
                 || (m.ContentHtml != null && m.ContentHtml.Contains(s)))
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new { m.Id, m.CaseNumber, m.Title, m.Teaser, m.Status, m.CreatedAt })
-            .Take(query.PerCategory)
+            .Take(query.PerCategory * 4)
             .ToListAsync(cancellationToken);
+        var closed = await PublicNoticeNames.ClosedReleasesAsync(db, raw.Select(m => m.Id).ToList(), query.Scope.Clearance, cancellationToken);
 
         return raw
+            .Where(m => !closed.Contains(m.Id))
+            .Take(query.PerCategory)
             .Select(m => new SearchHit(nameof(Pressemitteilung), m.Id, m.Title,
                 $"{PressReleaseStatusDisplay.Name(m.Status)} · {m.Teaser}", m.CaseNumber ?? string.Empty)
             {

@@ -68,6 +68,7 @@
                     <MudSelectItem T="RecencyLevel?" Value="@e">@RecencyLevelDisplay.Name(e)</MudSelectItem>
                 }
             </MudSelect>
+            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-2 noose-filter-feld" />
             <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                        Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-2 noose-filter-feld">
                 <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
@@ -129,12 +130,9 @@
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.SecrecyLevel" />
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
@@ -199,7 +197,7 @@
         [nameof(OperationListRow.Status)] = "status",
         [nameof(OperationListRow.Start)] = "beginn",
         [nameof(OperationListRow.Classification)] = "einstufung",
-        [nameof(OperationListRow.IsClassified)] = "verschluss",
+        [nameof(OperationListRow.SecrecyLevel)] = "verschluss",
         [nameof(OperationListRow.Level)] = "aktualitaet",
         [nameof(OperationListRow.Reference)] = "zuletzt",
     };
@@ -208,7 +206,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("aktenzeichen", "Aktenzeichen"), ("titel", "Titel"), ("agenten", "Agenten"), ("typ", "Typ"), ("status", "Status"),
-        ("beginn", "Beginn"), ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"),
+        ("beginn", "Beginn"), ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"),
         ("zuletzt", "Zuletzt"),
     ];
 
@@ -238,7 +236,7 @@
     private string FilterGroupClass => _filtersOpen ? "d-contents" : "d-contents noose-filter-zu";
 
     private int ActiveFilters => (_statusFilter is null ? 0 : 1) + (_classification is null ? 0 : 1)
-        + (_recency is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1);
+        + (_recency is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1) + (_secrecy is null ? 0 : 1);
 
     /// <summary>The CSV export's columns: the grid's own, agents by codename only.</summary>
     private IReadOnlyList<ExportColumn<OperationListRow>> ExportColumns
@@ -254,7 +252,7 @@
         new("Status", r => OperationStatusDisplay.Name(r.Status)),
         new("Beginn", r => ExportText.Day(r.Start?.ToLocalTime())),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Freigabe", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
@@ -271,16 +269,20 @@
     private Classification? _classification;
     private RecencyLevel? _recency;
     private ArchiveFilter _archive = ArchiveFilter.Active;
+    private DocumentClassification? _secrecy;
+    private ClaimsPrincipal? _user;
 
     private bool HasFilter => !string.IsNullOrWhiteSpace(_search) || _statusFilter is not null
         || _classification is not null || _recency is not null
-        || _archive != ArchiveFilter.Active;
+        || _archive != ArchiveFilter.Active || _secrecy is not null;
 
     protected override async Task OnInitializedAsync()
     {
         // restore the view from the URL so back-navigation and shared links keep the filters
         ReadFilters(new Uri(Nav.Uri).Query);
-        _isPartner = (await AuthStateTask).User.IsPartner();
+        _user = (await AuthStateTask).User;
+        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
+        _isPartner = _user.IsPartner();
     }
 
     private void ReadFilters(string query)
@@ -290,6 +292,7 @@
         _classification = QueryState.ReadEnum<Classification>(query, "einstufung");
         _recency = QueryState.ReadEnum<RecencyLevel>(query, "aktualitaet");
         _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
+        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
     }
 
     // a saved view, the palette or the menu landing on this list while it shows: the instance is reused
@@ -304,7 +307,7 @@
         var request = state is null
             ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
-        return new OperationListQuery(request, _archive, _statusFilter, _classification, _recency);
+        return new OperationListQuery(request, _archive, _statusFilter, _classification, _recency, Secrecy: _secrecy);
     }
 
     private Task<GridData<OperationListRow>> LoadPageAsync(GridState<OperationListRow> state, CancellationToken ct)
@@ -352,6 +355,12 @@
         return ChangedAsync();
     }
 
+    private Task SecrecySelectedAsync(DocumentClassification? value)
+    {
+        _secrecy = value;
+        return ChangedAsync();
+    }
+
     private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
@@ -371,6 +380,7 @@
         _classification = null;
         _recency = null;
         _archive = ArchiveFilter.Active;
+        _secrecy = null;
         await ChangedAsync();
     }
 
@@ -382,6 +392,7 @@
         ("einstufung", _classification?.ToString()),
         ("aktualitaet", _recency?.ToString()),
         ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
+        ("freigabe", _secrecy?.ToString()),
     ];
 
     private Task PersistFiltersAsync() => QueryState.WriteAsync(JS, Nav, FilterState);

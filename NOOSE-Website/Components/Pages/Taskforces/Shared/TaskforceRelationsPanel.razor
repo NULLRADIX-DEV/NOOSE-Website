@@ -95,7 +95,7 @@
     private async Task AddAsync()
     {
         // Exclude already-linked targets and self
-        var choice = await LinkDialog.ShowAsync(DialogService, User.IsLeadership(),
+        var choice = await LinkDialog.ShowAsync(DialogService,
             allowedTypes: OrgTypes,
             excluded: LinkDialog.Exclusions(_list, nameof(Taskforce), TaskforceId),
             designation: "Verknüpfung",

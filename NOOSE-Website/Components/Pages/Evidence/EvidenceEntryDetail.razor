@@ -175,7 +175,7 @@ else
         try
         {
             // head and link
-            var head = Evidence.GetEntryDisplayAsync(id, run);
+            var head = Evidence.GetEntryDisplayAsync(id, ViewerScope.From(_user), run);
             var link = FoodRequests.GetByEvidenceEntryAsync(id, _user, run);
             await Task.WhenAll(head, link);
             display = await head;

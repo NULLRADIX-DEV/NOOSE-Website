@@ -21,6 +21,11 @@ public class RelationService(
     public async Task<List<RelationDisplay>> GetForPersonAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // follows both persons
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, scope.Clearance, cancellationToken))
+        {
+            return new();
+        }
         var raw = await db.PersonRelations
             .Include(b => b.PersonA)
             .Include(b => b.PersonB)
@@ -28,7 +33,9 @@ public class RelationService(
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        var isLeadership = scope.MayClassifiedRead;
+        var visible = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            raw.Select(b => b.PersonAId == personId ? b.PersonB : b.PersonA).OfType<Person>().Select(p => (p.Id, p.SecrecyLevel)),
+            scope.Clearance, cancellationToken);
         // partners: only relations to released persons
         HashSet<string>? releasedOthers = null;
         if (scope.PartnerAgency is { } agency)
@@ -45,7 +52,7 @@ public class RelationService(
             {
                 continue; // other side trashed
             }
-            if (other.IsClassified && !isLeadership)
+            if (!visible.Contains(other.Id))
             {
                 continue;
             }
@@ -66,7 +73,9 @@ public class RelationService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await db.People.AnyAsync(p => p.Id == personBId, cancellationToken))
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), personAId, cancellationToken);
+        // hidden equals missing
+        if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personBId, ClearanceScope.From(actor), cancellationToken))
         {
             throw new InvalidOperationException("Die gewählte Person wurde nicht gefunden.");
         }
@@ -101,6 +110,7 @@ public class RelationService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var relation = await db.PersonRelations.FindAsync([relationId], cancellationToken)
             ?? throw new InvalidOperationException("Beziehung nicht gefunden.");
+        await RequireMaySeeBothAsync(db, actor, relation, cancellationToken);
         if (relation.Type != type)
         {
             var duplicate = await db.PersonRelations.AnyAsync(r =>
@@ -135,6 +145,7 @@ public class RelationService(
         {
             return;
         }
+        await RequireMaySeeBothAsync(db, actor, b, cancellationToken);
         var personAId = b.PersonAId;
         var personBId = b.PersonBId;
         db.PersonRelations.Remove(b);
@@ -142,5 +153,12 @@ public class RelationService(
         // relation affects the score of both persons
         await threat.NewCalculatePersonScoreAsync(personAId, cancellationToken);
         await threat.NewCalculatePersonScoreAsync(personBId, cancellationToken);
+    }
+
+    private static async Task RequireMaySeeBothAsync(AppDbContext db, ClaimsPrincipal actor, PersonRelation relation,
+        CancellationToken cancellationToken)
+    {
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), relation.PersonAId, cancellationToken);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), relation.PersonBId, cancellationToken);
     }
 }

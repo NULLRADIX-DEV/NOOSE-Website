@@ -48,18 +48,18 @@ public class SearchPageParityTests
 
         // the six classifiable records: one open, one restricted at each audience
         db.People.Add(Seed.Person("p-open", "Otto Offen"));
-        db.People.Add(Seed.Person("p-vs", "Vera VS", p => p.IsClassified = true));
-        db.People.Add(Seed.Person("p-tru", "Tim TRU", p => { p.IsClassified = true; p.IsTRUClassified = true; }));
+        db.People.Add(Seed.Person("p-vs", "Vera VS", p => p.SecrecyLevel = DocumentClassification.Leadership));
+        db.People.Add(Seed.Person("p-tru", "Tim TRU", p => { p.SecrecyLevel = DocumentClassification.Tru; }));
         db.Factions.Add(Seed.Faction("f-open", "Offene Bande"));
-        db.Factions.Add(Seed.Faction("f-vs", "Geheimbund", f => f.IsClassified = true));
+        db.Factions.Add(Seed.Faction("f-vs", "Geheimbund", f => f.SecrecyLevel = DocumentClassification.Leadership));
         db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-open", Name = "Offene Gruppe", CaseNumber = "FIB-G-1" });
-        db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-vs", Name = "Geheime Gruppe", CaseNumber = "FIB-G-2", IsClassified = true });
+        db.PersonGroups.Add(new Data.Entities.Groups.PersonGroup { Id = "g-vs", Name = "Geheime Gruppe", CaseNumber = "FIB-G-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-open", Name = "Offene Partei", CaseNumber = "FIB-PA-1" });
-        db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-vs", Name = "Geheime Partei", CaseNumber = "FIB-PA-2", IsClassified = true });
+        db.Parties.Add(new Data.Entities.Parties.Party { Id = "pa-vs", Name = "Geheime Partei", CaseNumber = "FIB-PA-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-open", Title = "Offener Zugriff", CaseNumber = "FIB-O-1" });
-        db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-vs", Title = "Geheimer Zugriff", CaseNumber = "FIB-O-2", IsClassified = true });
+        db.Operations.Add(new Data.Entities.Operations.Operation { Id = "o-vs", Title = "Geheimer Zugriff", CaseNumber = "FIB-O-2", SecrecyLevel = DocumentClassification.Leadership });
         db.Cases.Add(Seed.Case("v-open", "Offener Vorgang"));
-        db.Cases.Add(Seed.Case("v-vs", "Geheimer Vorgang", v => v.IsClassified = true));
+        db.Cases.Add(Seed.Case("v-vs", "Geheimer Vorgang", v => v.SecrecyLevel = DocumentClassification.Leadership));
 
         // taskforces gate on membership, not classification
         db.Taskforces.Add(new Taskforce { Id = "t-mine", Name = "Meine Einheit", CaseNumber = "FIB-TF-1" });
@@ -68,7 +68,7 @@ public class SearchPageParityTests
 
         // documents: three independent layers
         db.Documents.Add(new Document { Id = "d-open", Title = "Offenes Dokument", ContentHtml = "<p>x</p>" });
-        db.Documents.Add(new Document { Id = "d-vs", Title = "VS-Dokument", ContentHtml = "<p>x</p>", IsClassified = true });
+        db.Documents.Add(new Document { Id = "d-vs", Title = "VS-Dokument", ContentHtml = "<p>x</p>", SecrecyLevel = DocumentClassification.Leadership });
         db.Documents.Add(new Document { Id = "d-tf", Title = "Taskforce-Dokument", ContentHtml = "<p>x</p>", OwnerTaskforceId = "t-other" });
         db.Documents.Add(new Document { Id = "d-excl", Title = "Entzogenes Dokument", ContentHtml = "<p>x</p>" });
         db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "d-excl", AgentId = "me" });
@@ -83,7 +83,7 @@ public class SearchPageParityTests
         db.LibraryFiles.Add(new LibraryFile
         {
             Id = "lib-vs", Title = "VS-Datei", OriginalName = "b.pdf", FileNameSaved = "b",
-            ContentType = "application/pdf", SizeBytes = 1, IsClassified = true,
+            ContentType = "application/pdf", SizeBytes = 1, SecrecyLevel = DocumentClassification.Leadership,
         });
 
         db.Informants.Add(new Informant { Id = "i-mine", CaseNumber = "FIB-VP-1", RealName = "Meine VP", HandlerId = "me" });
@@ -119,7 +119,7 @@ public class SearchPageParityTests
         return new(ctx.Factory, Substitute.For<IFileStorageService>(), Substitute.For<IProfileSuggestionService>(),
             Substitute.For<ICaseNumberService>(), threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static async Task<IReadOnlyList<string>> CanonicalAsync(
@@ -141,25 +141,26 @@ public class SearchPageParityTests
                 var factions = new FactionService(ctx.Factory, caseNo, suggest, People(ctx),
                     Substitute.For<IFactionPhotoStorageService>(), threat, notify,
                     Substitute.For<IPublicFactionProfileService>(), Substitute.For<IRecencyService>(),
-            Substitute.For<IDrugRouteService>());
+            Substitute.For<IDrugRouteService>(), new SapGrantService(ctx.Factory));
                 return (await factions.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Groups.PersonGroup):
                 var groups = new PersonGroupService(ctx.Factory, caseNo, People(ctx), threat, notify,
-                    Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>());
+                    Substitute.For<IPersonGroupPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await groups.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Parties.Party):
                 var parties = new PartyService(ctx.Factory, caseNo, suggest, People(ctx), threat, notify,
-                    Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>());
+                    Substitute.For<IPartyPhotoStorageService>(), Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await parties.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Operations.Operation):
-                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(), new MemoryCache(new MemoryCacheOptions()));
+                var operations = new OperationService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(),
+                    new MemoryCache(new MemoryCacheOptions()), new SapGrantService(ctx.Factory));
                 return (await operations.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Data.Entities.Cases.Case):
-                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>());
+                var cases = new CaseService(ctx.Factory, caseNo, suggest, notify, Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
                 return (await cases.GetListAsync(scope)).Select(x => x.Id).ToList();
 
             case nameof(Taskforce):
@@ -167,13 +168,13 @@ public class SearchPageParityTests
                 return (await taskforces.GetListAsync(scope.MayAllTaskforces, scope.MeId)).Select(x => x.Id).ToList();
 
             case nameof(Document):
-                return (await new DocumentService(ctx.Factory).GetListAsync(docScope)).Select(x => x.Id).ToList();
+                return (await new DocumentService(ctx.Factory, new SapGrantService(ctx.Factory)).GetListAsync(docScope)).Select(x => x.Id).ToList();
 
             case nameof(Law):
                 return (await new LawService(ctx.Factory, Substitute.For<IPublicLawService>(), NOOSE_Website.Tests.Infrastructure.RareDataTests.Fresh()).GetListAsync()).Select(x => x.Id).ToList();
 
             case nameof(LibraryFile):
-                var library = new LibraryService(ctx.Factory, Substitute.For<ILibraryStorageService>());
+                var library = new LibraryService(ctx.Factory, Substitute.For<ILibraryStorageService>(), new SapGrantService(ctx.Factory));
                 return (await library.GetListAsync(docScope)).Select(x => x.Id).ToList();
 
             case nameof(Informant):

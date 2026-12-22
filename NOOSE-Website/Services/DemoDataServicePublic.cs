@@ -208,7 +208,7 @@ public partial class DemoDataService
 
         // the suppression belt drops a notice whose person is classified, so such a row would seed data nobody sees
         var candidates = people.Values
-            .Where(p => !p.IsClassified && !p.IsTRUClassified && !p.IsHRBClassified && !p.IsDeleted)
+            .Where(p => !p.IsRestricted && !p.IsDeleted)
             .OrderByDescending(p => p.ThreatScore ?? 0)
             .ThenBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
@@ -282,7 +282,7 @@ public partial class DemoDataService
             }
 
             // one faction link so the internal side of the notice is not empty
-            var faction = factions.Values.FirstOrDefault(f => !f.IsClassified);
+            var faction = factions.Values.FirstOrDefault(f => !f.IsRestricted);
             if (faction is not null && spec.Kind == PublicWantedKind.Fahndung)
             {
                 notice.FactionId = faction.Id;

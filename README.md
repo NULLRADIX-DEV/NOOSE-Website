@@ -14,7 +14,7 @@ Live: **https://fibhq.com**. Eine Demo mit dem FIB-Stand gibt es nicht. `demo.no
 | Vorgänge und Einsätze | Vorgänge, Operationen, Observationen, Taskforces mit eigenem Chat, Aufgaben-Board, Kalender, Dienstbesprechungen |
 | Personal | Personalakten, Beförderungen, Abteilungen (CID, CTD, HRT) und Board, Abmeldungen, Dienst-Aktivitäten, Schusswaffengebrauch, Recruiting mit Bewerber-Portal und Eignungstest, Bestenliste |
 | Geld und Material | Kasse, Asservatenkammer, Finanzierungsanträge |
-| Wissen | Dokumente mit VS-Stufen, Datei-Bibliothek, Gesetzbuch, Schwarzes Brett, Informanten |
+| Wissen | Dokumente mit Freigabestufen, Datei-Bibliothek, Gesetzbuch, Schwarzes Brett, Informanten |
 | Suche und Analyse | Volltextsuche über alles Sichtbare, Beziehungsgraph mit Pfadsuche, Bedrohungs-Score, Dashboard, Statistik, Lageberichte |
 | FIBI | KI-Assistent, der über Lesewerkzeuge in der Aktendatenbank nachsieht und Änderungen nur vorschlägt, die der Agent selbst ausführt; Kurzbriefe je Akte, Schreibhilfe im Editor |
 | Partnerbehörden | Lesezugriff für DoJ, LSPD und LSMD auf ausdrücklich freigegebene Akten |

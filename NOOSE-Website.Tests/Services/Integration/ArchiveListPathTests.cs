@@ -19,7 +19,7 @@ public sealed class ArchiveListPathTests
             threat,
             Substitute.For<INotificationService>(),
             Substitute.For<NOOSE_Website.Services.Public.IPublicWantedService>(), Substitute.For<IRecencyService>(),
-            new InlineThreatScoreQueue(threat));
+            new InlineThreatScoreQueue(threat), new SapGrantService(ctx.Factory));
     }
 
     private static ViewerScope Leader
@@ -65,7 +65,7 @@ public sealed class ArchiveListPathTests
     public async Task SearchAsync_never_offers_an_archived_record()
     {
         using var ctx = await StockAsync();
-        var hits = await Build(ctx).SearchAsync("Akte", isLeadership: true);
+        var hits = await Build(ctx).SearchAsync("Akte", TestScopes.Leader);
         Assert.Equal(["aktiv"], hits.Select(p => p.Id));
     }
 
@@ -104,7 +104,7 @@ public sealed class ArchiveListPathTests
         }
 
         var service = Build(ctx);
-        Assert.Contains(await service.GetTrashAsync(), p => p.Id == "archiv");
+        Assert.Contains(await service.GetTrashAsync(TestScopes.Leader), p => p.Id == "archiv");
 
         await service.RestoreAsync("archiv", lead);
         await using (var db = ctx.NewContext())

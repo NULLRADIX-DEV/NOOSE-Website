@@ -20,18 +20,22 @@ public class ThreatStatisticsService(
 
     public async Task<ChartGrid> GetScoreHistogramAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:histogram:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:histogram:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
             // scores are small ints; pulling only the column keeps this cheap even at scale
             var personScores = await db.People.OnlyActive()
-                .Where(p => (scope.IncludeClassified || !p.IsClassified) && p.ThreatScore != null && p.ThreatScore > 0)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(p => p.ThreatScore != null && p.ThreatScore > 0)
                 .Select(p => p.ThreatScore!.Value)
                 .ToListAsync(cancellationToken);
             var factionScores = await db.Factions.OnlyActive()
-                .Where(f => (scope.IncludeClassified || !f.IsClassified) && f.ThreatScore != null && f.ThreatScore > 0)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(f => f.ThreatScore != null && f.ThreatScore > 0)
                 .Select(f => f.ThreatScore!.Value)
                 .ToListAsync(cancellationToken);
 
@@ -42,10 +46,13 @@ public class ThreatStatisticsService(
                 new ChartSeriesData("Fraktionen", Bucketise(factionScores)),
             ]);
         }) ?? ChartGrid.Empty;
+    }
 
     public async Task<ChartMatrix> GetBandOverTimeAsync(StatisticsScope scope, string entityType,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:bands:v1:{entityType}:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:bands:v1:{entityType}:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -91,6 +98,7 @@ public class ThreatStatisticsService(
                 cells.Select(c => (IReadOnlyList<int>)c).ToList(),
                 max);
         }) ?? ChartMatrix.Empty;
+    }
 
     public async Task<ChartGrid> GetComponentProfilesAsync(StatisticsScope scope, string entityType, int topN = 3,
         CancellationToken cancellationToken = default)
@@ -99,16 +107,16 @@ public class ThreatStatisticsService(
 
         var raw = entityType == nameof(Data.Entities.People.Person)
             ? await db.People.OnlyActive()
-                .Where(p => (scope.IncludeClassified || !p.IsClassified)
-                    && p.ThreatScore != null && p.ThreatScore > 0 && p.ThreatDetailJson != null)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(p => p.ThreatScore != null && p.ThreatScore > 0 && p.ThreatDetailJson != null)
                 .OrderByDescending(p => p.ThreatScore)
                 .ThenBy(p => p.Name)
                 .Take(topN)
                 .Select(p => new { p.Name, Json = p.ThreatDetailJson! })
                 .ToListAsync(cancellationToken)
             : await db.Factions.OnlyActive()
-                .Where(f => (scope.IncludeClassified || !f.IsClassified)
-                    && f.ThreatScore != null && f.ThreatScore > 0 && f.ThreatDetailJson != null)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(f => f.ThreatScore != null && f.ThreatScore > 0 && f.ThreatDetailJson != null)
                 .OrderByDescending(f => f.ThreatScore)
                 .ThenBy(f => f.Name)
                 .Take(topN)
@@ -140,13 +148,13 @@ public class ThreatStatisticsService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var people = await db.People.OnlyActive()
-            .Where(p => (scope.IncludeClassified || !p.IsClassified)
-                && p.ThreatScore != null && p.ThreatScore > 0 && p.ThreatConfidence != null)
+            .OnlyVisible(db, scope.Clearance)
+            .Where(p => p.ThreatScore != null && p.ThreatScore > 0 && p.ThreatConfidence != null)
             .Select(p => new { p.Id, p.Name, Score = p.ThreatScore!.Value, Confidence = p.ThreatConfidence!.Value })
             .ToListAsync(cancellationToken);
         var factions = await db.Factions.OnlyActive()
-            .Where(f => (scope.IncludeClassified || !f.IsClassified)
-                && f.ThreatScore != null && f.ThreatScore > 0 && f.ThreatConfidence != null)
+            .OnlyVisible(db, scope.Clearance)
+            .Where(f => f.ThreatScore != null && f.ThreatScore > 0 && f.ThreatConfidence != null)
             .Select(f => new { f.Id, f.Name, Score = f.ThreatScore!.Value, Confidence = f.ThreatConfidence!.Value })
             .ToListAsync(cancellationToken);
 
@@ -163,18 +171,22 @@ public class ThreatStatisticsService(
 
     public async Task<ThreatHeadline> GetHeadlineAsync(StatisticsScope scope,
         CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:threat:headline:v1:{scope.CacheToken}", async entry =>
+    {
+        scope = await scope.SharedAsync(dbFactory, cache, cancellationToken);
+        return await cache.GetOrCreateAsync($"stats:threat:headline:v1:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
             // two bounded queries rather than a UNION: Pomelo would have to reconcile two tables here
             var scores = await db.People.OnlyActive()
-                .Where(p => (scope.IncludeClassified || !p.IsClassified) && p.ThreatScore != null && p.ThreatScore > 0)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(p => p.ThreatScore != null && p.ThreatScore > 0)
                 .Select(p => new { Score = p.ThreatScore!.Value, p.ThreatConfidence })
                 .ToListAsync(cancellationToken);
             scores.AddRange(await db.Factions.OnlyActive()
-                .Where(f => (scope.IncludeClassified || !f.IsClassified) && f.ThreatScore != null && f.ThreatScore > 0)
+                .OnlyVisible(db, scope.Clearance)
+                .Where(f => f.ThreatScore != null && f.ThreatScore > 0)
                 .Select(f => new { Score = f.ThreatScore!.Value, f.ThreatConfidence })
                 .ToListAsync(cancellationToken));
 
@@ -191,14 +203,15 @@ public class ThreatStatisticsService(
                     .Select(s => (double)s.ThreatConfidence!.Value)
                     .DefaultIfEmpty(0).Average(), 1));
         }) ?? new ThreatHeadline(0, 0, 0, 0, 0);
+    }
 
     /// <summary>Ids of the parent records the viewer may see; the classification gate for the history table.</summary>
     private static async Task<List<string>> VisibleIdsAsync(AppDbContext db, StatisticsScope scope,
         string entityType, CancellationToken cancellationToken)
         => entityType == nameof(Data.Entities.People.Person)
-            ? await db.People.OnlyActive().Where(p => scope.IncludeClassified || !p.IsClassified)
+            ? await db.People.OnlyActive().OnlyVisible(db, scope.Clearance)
                 .Select(p => p.Id).ToListAsync(cancellationToken)
-            : await db.Factions.OnlyActive().Where(f => scope.IncludeClassified || !f.IsClassified)
+            : await db.Factions.OnlyActive().OnlyVisible(db, scope.Clearance)
                 .Select(f => f.Id).ToListAsync(cancellationToken);
 
     private ThreatScoreDetail? Parse(string json)

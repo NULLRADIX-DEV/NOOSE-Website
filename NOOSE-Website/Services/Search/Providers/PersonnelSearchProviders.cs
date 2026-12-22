@@ -145,10 +145,11 @@ public sealed class InformantSearchProvider(IDbContextFactory<AppDbContext> dbFa
                 || (i.Notes != null && i.Notes.Contains(s)));
         }
         // record access is all-or-nothing here, so the full detail may be shown once the viewer passed the gate
-        return await q.OrderBy(i => i.CaseNumber).Take(query.PerCategory)
+        var hits = await q.OrderBy(i => i.CaseNumber).Take(SearchEntryGate.Take(query))
             .Select(i => new SearchHit(nameof(Informant), i.Id, i.RealName ?? i.CaseNumber,
                 i.Description ?? string.Empty, i.CaseNumber))
             .ToListAsync(cancellationToken);
+        return await SearchEntryGate.KeepAsync(db, query, nameof(Informant), hits, h => h.TargetId, cancellationToken);
     }
 }
 
@@ -175,8 +176,9 @@ public sealed class InformantMeetingSearchProvider(IDbContextFactory<AppDbContex
             join i in db.Informants on m.InformantId equals i.Id
             orderby m.MeetingDate descending
             select new { m.Id, m.InformantId, m.Content, m.MeetingDate, i.RealName, i.CaseNumber })
-            .Take(query.PerCategory)
+            .Take(SearchEntryGate.Take(query))
             .ToListAsync(cancellationToken);
+        rows = await SearchEntryGate.KeepAsync(db, query, nameof(Informant), rows, m => m.InformantId, cancellationToken);
 
         return rows.Select(m => new SearchHit(nameof(InformantMeeting), m.InformantId,
                 m.RealName ?? m.CaseNumber, SearchSnippet.Around(HtmlCleanup.PlainText(m.Content), s),

@@ -80,6 +80,8 @@
 
     private bool IsPerpetratorView => !string.IsNullOrEmpty(PerpetratorId);
 
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private bool _load = true;
     private List<AbductionDisplay> _rows = new();
     private string? _key;
@@ -93,10 +95,11 @@
         }
         _key = key;
         _load = true;
+        var viewer = ViewerScope.From((await AuthStateTask).User);
         _rows = IsPerpetratorView
-            ? await AbductionService.GetForPerpetratorAsync(PerpetratorType!, PerpetratorId!)
+            ? await AbductionService.GetForPerpetratorAsync(PerpetratorType!, PerpetratorId!, viewer)
             : !string.IsNullOrEmpty(VictimAgentId)
-                ? await AbductionService.GetForVictimAsync(VictimAgentId)
+                ? await AbductionService.GetForVictimAsync(VictimAgentId, viewer)
                 : new();
         _load = false;
     }

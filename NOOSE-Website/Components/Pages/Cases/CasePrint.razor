@@ -20,7 +20,7 @@ else if (_case is null)
 else
 {
     <PrintFrame Title="@($"Vorgangsakte {_case.CaseNumber}")" BackHref="@($"/vorgaenge/{Id}")"
-                 PrintedBy="@_printBy" IsClassified="_case.IsClassified">
+                 PrintedBy="@_printBy" SecrecyLevel="_case.SecrecyLevel">
         <section>
             <h2>Stammdaten</h2>
             <table class="druck-felder">
@@ -119,7 +119,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();
 
         var scope = ViewerScope.From(user);
@@ -139,7 +138,7 @@ else
             if (!user.IsPartner())
             {
                 _links = await LinkService.GetForRecordAsync(nameof(Case), Id, scope);
-                _comments = await CommentService.GetForRecordAsync(nameof(Case), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(Case), Id, scope);
             }
             await AccessLog.LogViewAsync(nameof(Case), Id);
         }

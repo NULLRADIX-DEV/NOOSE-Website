@@ -49,7 +49,7 @@ public sealed class DiscordPingTests
     private static NotificationService NewService(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)
         => new(ctx.Factory, new NotificationBroadcaster(), discord, Dm(direct), queue ?? new RecordingQueue(),
-            new RecordingPushQueue(configured: false), DbFanOutGate.Unbounded);
+            new RecordingPushQueue(configured: false), DbFanOutGate.Unbounded, TestCache.Empty());
 
     private static PingDigestService NewDigest(SqliteTestContext ctx, IDiscordWebhookService discord,
         bool direct = false, RecordingQueue? queue = null)
@@ -178,7 +178,7 @@ public sealed class DiscordPingTests
             prefs.MutedPings.Add(nameof(NotificationType.Mention));
             seed.Users.Add(Seed.Agent(RecipientGuid, rank: Rank.Trainee,
                 configure: a => a.NavPreferencesJson = JsonSerializer.Serialize(prefs)));
-            seed.People.Add(Seed.Person(PersonGuid, "Ziel", p => p.IsClassified = false));
+            seed.People.Add(Seed.Person(PersonGuid, "Ziel"));
             seed.SaveChanges();
         }
         var discord = Substitute.For<IDiscordWebhookService>();

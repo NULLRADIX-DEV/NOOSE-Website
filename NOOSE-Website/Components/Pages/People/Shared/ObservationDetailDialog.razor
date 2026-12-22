@@ -82,7 +82,7 @@
 
     private async Task EditAsync()
     {
-        var input = await ObservationDialog.ShowToEditAsync(DialogService, Obs, User.IsLeadership(), OrgName, OrgCaseNumber);
+        var input = await ObservationDialog.ShowToEditAsync(DialogService, Obs, ViewerScope.From(User), OrgName, OrgCaseNumber);
         if (input is null)
         {
             return;

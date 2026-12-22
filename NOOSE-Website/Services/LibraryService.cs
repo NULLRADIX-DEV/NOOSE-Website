@@ -11,20 +11,21 @@ namespace NOOSE_Website.Services;
 /// <inheritdoc cref="ILibraryService" />
 public class LibraryService(
     IDbContextFactory<AppDbContext> dbFactory,
-    ILibraryStorageService storage) : ILibraryService
+    ILibraryStorageService storage,
+    ISapGrantService sapGrants) : ILibraryService
 {
     public async Task<List<LibraryFile>> GetListAsync(DocumentViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.LibraryFiles
-            .OnlyVisible(scope)
+            .OnlyVisible(db, scope)
             .OrderByDescending(d => d.ModifiedAt ?? d.CreatedAt)
             .ToListAsync(cancellationToken);
     }
 
     public async Task<LibraryFile> UploadAsync(string title, string? category, DocumentClassification classification,
         Stream content, string originalName, string contentType, long sizeBytes,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
     {
         Permission.RequireWriteAccess(actor);
         Permission.RequireMayAssignClassification(actor, classification);
@@ -43,26 +44,28 @@ public class LibraryService(
             throw new InvalidOperationException($"Die Datei ist zu groß (max. {storage.MaxBytes / (1024 * 1024)} MB).");
         }
 
-        var fileName = await storage.SaveAsync(content, originalName, cancellationToken);
         var file = new LibraryFile
         {
             Title = title,
             Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim(),
             OriginalName = originalName,
-            FileNameSaved = fileName,
             ContentType = contentType,
             SizeBytes = sizeBytes,
-            Classification = classification,
+            SecrecyLevel = classification,
         };
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         db.LibraryFiles.Add(file);
+        await sapGrants.SetInSaveAsync(db, nameof(LibraryFile), file.Id, file.SecrecyLevel, sapAgentIds, actor, cancellationToken);
+        // refusals come first
+        file.FileNameSaved = await storage.SaveAsync(content, originalName, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return file;
     }
 
     public async Task RefreshAsync(string id, string title, string? category, DocumentClassification classification,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, string? secrecyReason = null,
+        CancellationToken cancellationToken = default)
     {
         Permission.RequireWriteAccess(actor);
 
@@ -76,19 +79,14 @@ public class LibraryService(
         var file = await db.LibraryFiles.FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Datei nicht gefunden.");
 
-        // may edit only if allowed to see the current level
-        if (!DocumentViewerScope.From(actor).CanSee(file.Classification))
-        {
-            throw new UnauthorizedAccessException("Diese Datei ist eine Verschlusssache und dir nicht zugänglich.");
-        }
-        if (file.Classification != classification)
-        {
-            Permission.RequireMayAssignClassification(actor, classification);
-        }
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(LibraryFile), file.Id, file.SecrecyLevel, cancellationToken);
+        Permission.RequireMayAssignClassification(actor, file.SecrecyLevel, classification);
 
         file.Title = title;
         file.Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
-        file.Classification = classification;
+        CriticalChange.NoteSecrecy(db, nameof(LibraryFile), id, file.SecrecyLevel, classification, secrecyReason, actor);
+        file.SecrecyLevel = classification;
+        await sapGrants.SetInSaveAsync(db, nameof(LibraryFile), id, classification, sapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -99,6 +97,7 @@ public class LibraryService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var file = await db.LibraryFiles.FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Datei nicht gefunden.");
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(LibraryFile), file.Id, file.SecrecyLevel, cancellationToken);
 
         // soft-delete; physical file kept so DB restore stays possible
         db.LibraryFiles.Remove(file);
@@ -108,12 +107,7 @@ public class LibraryService(
     public async Task<LibraryFile?> GetForDownloadAsync(string id, DocumentViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var file = await db.LibraryFiles.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-        if (file is null || !scope.CanSee(file.Classification))
-        {
-            // no existence leak: missing or not visible -> null
-            return null;
-        }
-        return file;
+        // missing or hidden
+        return await db.LibraryFiles.OnlyVisible(db, scope).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 }

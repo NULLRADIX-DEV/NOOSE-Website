@@ -1,4 +1,5 @@
 using NOOSE_Website.Authorization;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Meetings;
@@ -229,13 +230,17 @@ public class VisibilityBatchHelpersTests
 
     // ---- LibraryVisibility.OnlyVisible ----
 
-    private static LibraryFile File(string id, bool classified = false, bool tru = false, bool hrb = false)
+    private static LibraryFile File(string id, DocumentClassification level = DocumentClassification.None)
         => new()
         {
             Id = id, Title = "Datei " + id, OriginalName = id + ".pdf", FileNameSaved = id,
             ContentType = "application/pdf", SizeBytes = 1,
-            IsClassified = classified, IsTRUClassified = tru, IsHRBClassified = hrb,
+            SecrecyLevel = level,
         };
+
+    private static void AddTiers(AppDbContext db)
+        => db.LibraryFiles.AddRange(File("open"), File("lead", DocumentClassification.Leadership),
+            File("tru", DocumentClassification.Tru), File("hrb", DocumentClassification.Hrb));
 
     [Fact]
     public async Task Library_plain_agent_sees_only_unclassified_files()
@@ -243,13 +248,13 @@ public class VisibilityBatchHelpersTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.LibraryFiles.AddRange(File("open"), File("lead", classified: true), File("tru", tru: true), File("hrb", hrb: true));
+            AddTiers(db);
             await db.SaveChangesAsync();
         }
-        var scope = new DocumentViewerScope(false, false, false, false, false, "me");
+        var scope = DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SpecialAgent));
 
         await using var read = ctx.NewContext();
-        var ids = read.LibraryFiles.OnlyVisible(scope).Select(f => f.Id).OrderBy(x => x).ToList();
+        var ids = read.LibraryFiles.OnlyVisible(read, scope).Select(f => f.Id).OrderBy(x => x).ToList();
 
         Assert.Equal(new[] { "open" }, ids.ToArray());
     }
@@ -260,13 +265,13 @@ public class VisibilityBatchHelpersTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.LibraryFiles.AddRange(File("open"), File("lead", classified: true), File("tru", tru: true), File("hrb", hrb: true));
+            AddTiers(db);
             await db.SaveChangesAsync();
         }
-        var scope = new DocumentViewerScope(false, true, false, false, false, "me");
+        var scope = DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SpecialAgent).AsTru());
 
         await using var read = ctx.NewContext();
-        var ids = read.LibraryFiles.OnlyVisible(scope).Select(f => f.Id).OrderBy(x => x).ToList();
+        var ids = read.LibraryFiles.OnlyVisible(read, scope).Select(f => f.Id).OrderBy(x => x).ToList();
 
         Assert.Equal(new[] { "open", "tru" }, ids.ToArray());
     }
@@ -277,13 +282,13 @@ public class VisibilityBatchHelpersTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.LibraryFiles.AddRange(File("open"), File("lead", classified: true), File("tru", tru: true), File("hrb", hrb: true));
+            AddTiers(db);
             await db.SaveChangesAsync();
         }
-        var scope = new DocumentViewerScope(true, false, false, true, false, "me");
+        var scope = DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.AssistantDirector));
 
         await using var read = ctx.NewContext();
-        var ids = read.LibraryFiles.OnlyVisible(scope).Select(f => f.Id).OrderBy(x => x).ToList();
+        var ids = read.LibraryFiles.OnlyVisible(read, scope).Select(f => f.Id).OrderBy(x => x).ToList();
 
         Assert.Equal(new[] { "hrb", "lead", "open", "tru" }, ids.ToArray());
     }

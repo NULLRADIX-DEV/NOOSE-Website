@@ -78,6 +78,7 @@ public sealed class LinkSearchProvider(IDbContextFactory<AppDbContext> dbFactory
             {
                 continue;
             }
+            NamedRecords.Note(v.TargetType, v.TargetId);
             hits.Add(new SearchHit(nameof(Link), source.Id, source.Title,
                 $"{v.Label} → {target.Title}", source.CaseNumber, source.Type));
             if (hits.Count >= query.PerCategory)
@@ -118,6 +119,25 @@ public sealed class CustomFieldValueSearchProvider(IDbContextFactory<AppDbContex
         return await SearchChildResolver.ResolveAsync(db, query, nameof(CustomFieldValue),
             raw.Select(v => (v.Id, v.EntityType, v.EntityId, $"{v.Label}: {v.Value}", (DateTime?)null)).ToList(),
             cancellationToken);
+    }
+}
+
+/// <summary>Record entries; Discord channels omit them.</summary>
+internal static class SearchEntryGate
+{
+    /// <summary>Rows to load for one page of hits; more where some drop out.</summary>
+    internal static int Take(SearchQuery query) => query.Scope.Clearance.ChannelOnly ? query.PerCategory * 4 : query.PerCategory;
+
+    /// <summary>These rows without the ones on a record the channel may not read; unchanged outside a channel.</summary>
+    internal static async Task<List<T>> KeepAsync<T>(AppDbContext db, SearchQuery query, string type, List<T> rows,
+        Func<T, string> id, CancellationToken cancellationToken)
+    {
+        if (!query.Scope.Clearance.ChannelOnly || rows.Count == 0)
+        {
+            return rows;
+        }
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, rows.Select(r => (type, id(r))).ToList(), query.Scope, cancellationToken);
+        return rows.Where(r => !hidden.Contains((type, id(r)))).Take(query.PerCategory).ToList();
     }
 }
 

@@ -9,11 +9,7 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services.Search.Providers;
 
 /// <summary>Change log. Leadership and the read-only supervision.</summary>
-/// <remarks>
-/// Invariant this relies on: <c>MayClassifiedRead</c> implies the viewer may see every record. That holds today
-/// because <c>MayAllTaskforcesSee</c> and <c>MayClassifiedRead</c> are the same rule. If the two ever diverge,
-/// this provider has to route its rows through <see cref="SearchParentResolver"/> instead.
-/// </remarks>
+/// <remarks>Rows of hidden records are omitted.</remarks>
 public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(AuditLog);
@@ -30,7 +26,8 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AuditLogs
+        var hidden = await LogVisibility.HiddenAsync(db, query.Scope, cancellationToken);
+        var rows = await db.AuditLogs.OnlyReadable(db, hidden)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s))
                 || l.EntityType.Contains(s)
                 || (l.ChangesJson != null && l.ChangesJson.Contains(s)))
@@ -50,7 +47,7 @@ public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFac
     }
 }
 
-/// <summary>Access log. Same gate and the same invariant as the change log.</summary>
+/// <summary>Access log. Same gate and the same row filter as the change log.</summary>
 public sealed class AccessLogSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(AccessLog);
@@ -67,7 +64,8 @@ public sealed class AccessLogSearchProvider(IDbContextFactory<AppDbContext> dbFa
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
-        var rows = await db.AccessLogs
+        var hidden = await LogVisibility.HiddenAsync(db, query.Scope, cancellationToken);
+        var rows = await db.AccessLogs.OnlyReadable(db, hidden)
             .Where(l => (l.AgentName != null && l.AgentName.Contains(s)) || l.EntityType.Contains(s))
             .OrderByDescending(l => l.Timestamp)
             .Take(query.PerCategory)
@@ -118,12 +116,10 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
         var features = oversight
             ? Enum.GetValues<LlmFeature>().Where(f => LlmFeatureDisplay.Name(f).Contains(s, StringComparison.OrdinalIgnoreCase)).ToList()
             : [];
-        var q = oversight
-            ? db.LlmRequests.Where(r => (r.AgentId == meId
-                    && ((r.Prompt != null && r.Prompt.Contains(s)) || (r.Answer != null && r.Answer.Contains(s))))
-                || features.Contains(r.Feature))
-            : db.LlmRequests.Where(r => r.AgentId == meId
-                && ((r.Prompt != null && r.Prompt.Contains(s)) || (r.Answer != null && r.Answer.Contains(s))));
+        // no withheld hits
+        var own = query.Scope.Clearance.ChannelOnly ? [] : await RequestLogText.MatchesAsync(db, db.LlmRequests.AsNoTracking().Where(r => r.AgentId == meId), s,
+            query.Scope, cancellationToken);
+        var q = db.LlmRequests.Where(r => own.Contains(r.Id) || (oversight && features.Contains(r.Feature)));
 
         var rows = await q.OrderByDescending(r => r.CreatedAt).Take(query.PerCategory)
             .Select(r => new { r.Id, r.AgentId, r.CreatedAt, r.Feature, r.Prompt })
@@ -131,7 +127,7 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
 
         return rows.Select(r => new SearchHit(nameof(LlmRequestLog), r.Id,
                 $"FIBI · {LlmFeatureDisplay.Name(r.Feature)}",
-                r.AgentId == meId ? SearchSnippet.Around(r.Prompt, s) : string.Empty,
+                own.Contains(r.Id) ? SearchSnippet.Around(r.Prompt, s) : string.Empty,
                 string.Empty)
             {
                 Timestamp = r.CreatedAt,

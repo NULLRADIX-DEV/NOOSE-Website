@@ -515,6 +515,7 @@ public static class SearchCatalog
             ["DivisionTransfer"] = "Versetzungsverlauf; die Personalakte ist durchsuchbar.",
             ["ServiceReference"] = "Dienstzeugnis; liest nur der Agent selbst und die Administration.",
             ["AgentRelationship"] = "Personalbeziehungen sind Privates, das nur die Administration kennt.",
+            ["AgentClearanceGrant"] = "Freigabe an einen Agenten; wer welche hält, ist kein Suchtreffer.",
             ["DecorationProposal"] = "Ehrungsvorschlag; die Ehrung selbst steht in der Personalakte.",
             ["ParliamentaryInquiry"] = "Parlamentarische Anfrage; gelesen wird sie in der Administration und vom Parlament.",
             ["FirearmUse"] = "Meldung eines Schusswaffengebrauchs; gelesen wird sie auf /schusswaffengebrauch und in der "
@@ -567,6 +568,7 @@ public static class SearchCatalog
             ["InvestigationNote"] = "Teil einer Ermittlungsakte mit eigenen Tab- und Eintragsrechten.",
             ["InvestigationLink"] = "Verknüpfung einer Ermittlung; beide Enden haben eigene Rechte, sie zu listen wäre ein Zugriffs-Orakel.",
             ["DocumentAccessExclusion"] = "Entzugs-Zeile; sie zu listen wäre ein Zugriffs-Orakel.",
+            ["SapGrant"] = "Zeile einer SAP-Liste; sie zu listen wäre ein Zugriffs-Orakel.",
             ["CustomFieldDefinition"] = "Feld-Definition; die Werte sind durchsuchbar, die Definition ist Konfiguration.",
 
             // --- graded material and stale replays ---

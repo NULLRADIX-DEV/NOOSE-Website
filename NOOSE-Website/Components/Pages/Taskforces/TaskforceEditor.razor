@@ -125,7 +125,7 @@ else
 
         if (IsEdit)
         {
-            var secrecyReason = await CriticalReasonPrompt.SecrecyAsync(DialogService, _loadedSecrecy, CriticalChange.TaskforceLevel(_input.IsClassified));
+            var secrecyReason = await CriticalReasonPrompt.TaskforceSecrecyAsync(DialogService, _loadedSecrecy, _input.IsClassified);
             if (secrecyReason is null)
             {
                 return;

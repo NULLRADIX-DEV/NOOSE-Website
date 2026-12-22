@@ -56,6 +56,7 @@
                         <MudSelectItem T="GroupsKind?" Value="@((GroupsKind?)a)">@GroupsKindDisplay.Name(a)</MudSelectItem>
                     }
                 </MudSelect>
+                <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
                 <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                            Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
                     <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
@@ -100,12 +101,9 @@
                     <ClassificationBadge Value="context.Item.Classification" />
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.IsClassified" Sortable="true" Title="Verschluss" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.SecrecyLevel)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.SecrecyLevel" />
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
@@ -154,7 +152,7 @@
         [nameof(GroupListRow.Kind)] = "kategorie",
         [nameof(GroupListRow.MemberCount)] = "mitglieder",
         [nameof(GroupListRow.Classification)] = "einstufung",
-        [nameof(GroupListRow.IsClassified)] = "verschluss",
+        [nameof(GroupListRow.SecrecyLevel)] = "verschluss",
         [nameof(GroupListRow.Level)] = "aktualitaet",
         [nameof(GroupListRow.Reference)] = "zuletzt",
     };
@@ -168,7 +166,7 @@
         new("Kategorie", r => GroupsKindDisplay.Name(r.Kind)),
         new("Mitglieder", r => r.MemberCount.ToString()),
         new("Einstufung", r => ClassificationDisplay.Name(r.Classification)),
-        new("Verschluss", r => ExportText.Secrecy(r.IsClassified, r.SecrecyLevel)),
+        new("Freigabe", r => ExportText.Secrecy(r.SecrecyLevel)),
         new("Aktualität", r => RecencyLevelDisplay.Name(r.Level)),
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
@@ -177,7 +175,7 @@
     private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
     [
         ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("kategorie", "Kategorie"), ("mitglieder", "Mitglieder"),
-        ("einstufung", "Einstufung"), ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
     ];
 
     /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
@@ -192,7 +190,7 @@
     // the filters behind "Filter (n)" on phones; from 600px up they always stand in the toolbar
     private bool _filtersOpen;
 
-    private int ActiveFilterCount => (_kindFilter is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1);
+    private int ActiveFilterCount => (_kindFilter is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1) + (_secrecy is null ? 0 : 1);
 
     private readonly ServerGridLoader<GroupListRow> _loader;
 
@@ -202,16 +200,21 @@
     }
 
     private ArchiveFilter _archive = ArchiveFilter.Active;
+    private DocumentClassification? _secrecy;
+    private ClaimsPrincipal? _user;
     private string _search = string.Empty;
     private GroupsKind? _kindFilter;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         // restore from URL
         var query = new Uri(Nav.Uri).Query;
         _search = QueryState.Read(query, "q") ?? string.Empty;
         _kindFilter = QueryState.ReadEnum<GroupsKind>(query, "art");
         _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
+        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
+        _user = (await AuthStateTask).User;
+        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
     }
 
     private GroupListQuery BuildQuery(GridState<GroupListRow>? state)
@@ -219,7 +222,7 @@
         var request = state is null
             ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
             : GridRequest.From(state, _search, SortKeys);
-        return new GroupListQuery(request, _archive, _kindFilter);
+        return new GroupListQuery(request, _archive, _kindFilter, Secrecy: _secrecy);
     }
 
     private Task<GridData<GroupListRow>> LoadPageAsync(GridState<GroupListRow> state, CancellationToken ct)
@@ -255,6 +258,12 @@
         return ChangedAsync();
     }
 
+    private Task SecrecySelectedAsync(DocumentClassification? value)
+    {
+        _secrecy = value;
+        return ChangedAsync();
+    }
+
     private Task ArchiveSelectedAsync(ArchiveFilter value)
     {
         _archive = value;
@@ -268,6 +277,7 @@
             ("q", _search),
             ("art", _kindFilter?.ToString()),
             ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
+            ("freigabe", _secrecy?.ToString()),
         ]);
         await ReloadAsync();
     }

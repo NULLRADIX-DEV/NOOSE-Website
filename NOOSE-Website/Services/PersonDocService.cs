@@ -39,7 +39,7 @@ public class PersonDocService(
         {
             docs = await PartnerVisibility.FilterChildrenAsync(db, nameof(Person), personId, nameof(PersonDoc), docs, d => d.Id, agency, scope.MeId, cancellationToken);
         }
-        return await ToDisplayAsync(db, docs, scope.MayClassifiedRead, cancellationToken);
+        return await ToDisplayAsync(db, docs, scope, cancellationToken);
     }
 
     public async Task<List<PersonDocDisplay>> GetForOrgAsync(string orgType, string orgId, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -51,7 +51,7 @@ public class PersonDocService(
             return new();
         }
         // subquery rather than a predicate on the navigation: the one gate is an IQueryable extension
-        var visiblePeople = db.People.OnlyVisible(scope).Select(p => p.Id);
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var docs = await db.PersonDocs
             .Include(d => d.Person)
             // null person trashed; the rest gate on the person's secrecy level
@@ -68,23 +68,25 @@ public class PersonDocService(
                 docs.Select(d => (nameof(Person), d.PersonId, d.Id)).ToList(), agency, scope.MeId, cancellationToken);
             docs = docs.Where(d => visibleDocs.Contains(d.Id)).ToList();
         }
-        return await ToDisplayAsync(db, docs, scope.MayClassifiedRead, cancellationToken);
+        return await ToDisplayAsync(db, docs, scope, cancellationToken);
     }
 
-    public async Task<List<PersonDocDisplay>> GetAllAsync(bool isLeadership, CancellationToken cancellationToken = default)
+    public async Task<List<PersonDocDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // shared gate
+        var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var docs = await db.PersonDocs
             .Include(d => d.Person)
             // soft-deleted parent surfaces as null → hide those
-            .Where(d => d.Person != null && (isLeadership || !d.Person.IsClassified))
+            .Where(d => d.Person != null && visiblePeople.Contains(d.PersonId))
             .OrderByDescending(d => d.Timestamp)
             .ToListAsync(cancellationToken);
-        return await ToDisplayAsync(db, docs, isLeadership, cancellationToken);
+        return await ToDisplayAsync(db, docs, scope, cancellationToken);
     }
 
     /// <summary>Enrich docs with their linked org's name/case number/route (classification-filtered); unresolved links get empty fields.</summary>
-    private static async Task<List<PersonDocDisplay>> ToDisplayAsync(AppDbContext db, List<PersonDoc> docs, bool isLeadership, CancellationToken cancellationToken)
+    private static async Task<List<PersonDocDisplay>> ToDisplayAsync(AppDbContext db, List<PersonDoc> docs, ViewerScope scope, CancellationToken cancellationToken)
     {
         var factionIds = docs.Where(d => d.OrgType == nameof(Faction) && d.OrgId is not null).Select(d => d.OrgId!).Distinct().ToList();
         var groupsIds = docs.Where(d => d.OrgType == nameof(PersonGroup) && d.OrgId is not null).Select(d => d.OrgId!).Distinct().ToList();
@@ -92,8 +94,8 @@ public class PersonDocService(
         var factions = new Dictionary<string, (string Name, string CaseNumber)>();
         if (factionIds.Count > 0)
         {
-            factions = await db.Factions
-                .Where(f => factionIds.Contains(f.Id) && (isLeadership || !f.IsClassified))
+            factions = await db.Factions.OnlyVisible(db, scope)
+                .Where(f => factionIds.Contains(f.Id))
                 .Select(f => new { f.Id, f.Name, f.CaseNumber })
                 .ToDictionaryAsync(f => f.Id, f => (f.Name, f.CaseNumber), cancellationToken);
         }
@@ -101,8 +103,8 @@ public class PersonDocService(
         var groups = new Dictionary<string, (string Name, string CaseNumber)>();
         if (groupsIds.Count > 0)
         {
-            groups = await db.PersonGroups
-                .Where(g => groupsIds.Contains(g.Id) && (isLeadership || !g.IsClassified))
+            groups = await db.PersonGroups.OnlyVisible(db, scope)
+                .Where(g => groupsIds.Contains(g.Id))
                 .Select(g => new { g.Id, g.Name, g.CaseNumber })
                 .ToDictionaryAsync(g => g.Id, g => (g.Name, g.CaseNumber), cancellationToken);
         }
@@ -136,10 +138,10 @@ public class PersonDocService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException($"Person '{personId}' nicht gefunden.");
-        // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-        Permission.RequireMaySeeClassified(actor, person.SecrecyLevel);
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), person.Id, person.SecrecyLevel, cancellationToken);
 
-        var doc = await CreateDocAsync(db, personId, input, cancellationToken);
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, default, actor, cancellationToken);
+        var doc = await CreateDocAsync(db, personId, input, org, cancellationToken);
         // measures feed both faction heat and the person score
         await threat.NewCalculateForPersonAsync(personId, cancellationToken);
         await threat.NewCalculatePersonScoreAsync(personId, cancellationToken);
@@ -154,10 +156,12 @@ public class PersonDocService(
             throw new InvalidOperationException("Für eine neue Akte ist ein Name erforderlich.");
         }
 
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // person not yet
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, default, actor, cancellationToken);
         // create the record via the person service (own context, already committed), then attach the doc
         var person = await personService.CreateAsync(new PersonInput { Name = name.Trim() }, actor, cancellationToken);
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var doc = await CreateDocAsync(db, person.Id, input, cancellationToken);
+        var doc = await CreateDocAsync(db, person.Id, input, org, cancellationToken);
         await threat.NewCalculateForPersonAsync(person.Id, cancellationToken);
         await threat.NewCalculatePersonScoreAsync(person.Id, cancellationToken);
         await NotifyMentionsAsync(null, MentionNotify.Scope(doc.Reason, doc.ReceivedInformation), person.Id, actor, cancellationToken);
@@ -174,8 +178,7 @@ public class PersonDocService(
 
         if (doc.Person is { } docPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, docPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), docPerson.Id, docPerson.SecrecyLevel, cancellationToken);
         }
 
         // capture old state before overwriting; status re-evaluation needs both
@@ -184,14 +187,12 @@ public class PersonDocService(
         var oldText = MentionNotify.Scope(doc.Reason, doc.ReceivedInformation);
         // a re-linked doc refreshes both the old and the new faction
         var altOrg = (doc.OrgType, doc.OrgId);
+        var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, altOrg, actor, cancellationToken);
 
         doc.Timestamp = input.Timestamp;
         doc.Reason = input.Reason.TrimToNull();
         doc.Faction = input.Faction.TrimToNull();
-        var aktOrgId = input.OrgId.TrimToNull();
-        doc.OrgId = aktOrgId;
-        // no orphan type without id
-        doc.OrgType = aktOrgId is null ? null : input.OrgType.TrimToNull();
+        (doc.OrgType, doc.OrgId) = org;
         doc.ReceivedInformation = input.ReceivedInformation.TrimToNull();
         doc.TruthSerum = input.TruthSerum;
         doc.Outcome = input.Outcome;
@@ -242,18 +243,17 @@ public class PersonDocService(
         }
     }
 
-    private async Task<PersonDoc> CreateDocAsync(AppDbContext db, string personId, PersonDocInput input, CancellationToken cancellationToken)
+    private static async Task<PersonDoc> CreateDocAsync(AppDbContext db, string personId, PersonDocInput input,
+        (string? Type, string? Id) org, CancellationToken cancellationToken)
     {
-        var orgId = input.OrgId.TrimToNull();
         var doc = new PersonDoc
         {
             PersonId = personId,
             Timestamp = input.Timestamp,
             Reason = input.Reason.TrimToNull(),
             Faction = input.Faction.TrimToNull(),
-            OrgId = orgId,
-            // no orphan type without id
-            OrgType = orgId is null ? null : input.OrgType.TrimToNull(),
+            OrgId = org.Id,
+            OrgType = org.Type,
             ReceivedInformation = input.ReceivedInformation.TrimToNull(),
             TruthSerum = input.TruthSerum,
             Outcome = input.Outcome,
@@ -305,8 +305,7 @@ public class PersonDocService(
         }
         if (doc.Person is { } docPerson)
         {
-            // classified record is writable by leadership or the record's own audience (TRU/HRB), not leadership alone
-            Permission.RequireMaySeeClassified(actor, docPerson.SecrecyLevel);
+            await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Person), docPerson.Id, docPerson.SecrecyLevel, cancellationToken);
         }
 
         // if this shot-doc set the current death window, undo the status on delete

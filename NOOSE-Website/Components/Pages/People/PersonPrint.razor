@@ -44,9 +44,9 @@ else
                 {
                     <text> · von @_printBy</text>
                 }
-                @if (_person.IsClassified)
+                @if (_person.IsRestricted)
                 {
-                    <span class="druck-vs">VERSCHLUSSSACHE – NUR FÜR DIE FÜHRUNG</span>
+                    <span class="druck-vs">@DocumentClassificationDisplay.Label(_person.SecrecyLevel)</span>
                 }
             </div>
         </header>
@@ -354,7 +354,6 @@ else
             return;
         }
         var user = (await AuthStateTask).User;
-        var isLeadership = user.IsLeadership();
         _printBy = user.GetCodename();
 
         var scope = ViewerScope.From(user);
@@ -379,7 +378,7 @@ else
                 _docs = await DocService.GetForPersonAsync(Id, scope);
                 _observations = await ObservationService.GetForPersonAsync(Id, scope);
                 _links = await LinkService.GetForRecordAsync(nameof(Person), Id, scope);
-                _comments = await CommentService.GetForRecordAsync(nameof(Person), Id, isLeadership);
+                _comments = await CommentService.GetForRecordAsync(nameof(Person), Id, scope);
             }
 
             // print view counts as record access

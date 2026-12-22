@@ -22,71 +22,60 @@ public sealed class ViewerScopeTests
         => new(mayClassifiedRead, mayAllTaskforces, meId, partnerAgency, isTru, isHrb, isLeadership, mayAgenda,
             IsAdministrationMember: isAdministrationMember);
 
-    // ---- CanSee: None arm ----
-
     [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
     [InlineData(true, true, true)]
-    public void CanSee_None_AlwaysTrue(bool mayClassifiedRead, bool isTru, bool isHrb)
+    [InlineData(false, false, false)]
+    public void CanSee_HandBuiltScope_SeesOnlyOpen(bool mayClassifiedRead, bool isTru, bool isHrb)
     {
-        var scope = Scope(mayClassifiedRead: mayClassifiedRead, isTru: isTru, isHrb: isHrb);
-        Assert.True(scope.CanSee(DocumentClassification.None));
+        // flags open nothing
+        var scope = Scope(mayClassifiedRead: mayClassifiedRead, isTru: isTru, isHrb: isHrb, isLeadership: true);
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(level == DocumentClassification.None, scope.CanSee(level));
+            Assert.Equal(level == DocumentClassification.None, scope.CanSee(level, onSapList: true));
+        }
     }
 
-    // ---- CanSee: Leadership arm (== MayClassifiedRead only) ----
+    public static TheoryData<string> Principals() => new() { "sa", "tru", "hrb", "giu", "ad", "admin", "partner" };
 
-    [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, false, false, false)]
-    [InlineData(false, true, true, false)]   // TRU/HRB flags do not unlock leadership-level docs
-    [InlineData(true, true, true, true)]
-    public void CanSee_Leadership_ReturnsMayClassifiedRead(bool mayClassifiedRead, bool isTru, bool isHrb, bool expected)
+    private static System.Security.Claims.ClaimsPrincipal Principal(string name)
     {
-        var scope = Scope(mayClassifiedRead: mayClassifiedRead, isTru: isTru, isHrb: isHrb);
-        Assert.Equal(expected, scope.CanSee(DocumentClassification.Leadership));
+        var sa = ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.SpecialAgent);
+        return name switch
+        {
+            "sa" => sa,
+            "tru" => sa.AsTru(),
+            "hrb" => sa.AsHrb(),
+            "giu" => sa.WithDepartment(Department.Giu),
+            "ad" => ClaimsPrincipalBuilder.Agent("me").WithRank(Rank.AssistantDirector),
+            "admin" => sa.AsAdmin(),
+            _ => ClaimsPrincipalBuilder.Agent("me").AsPartner(PartnerAgency.LSPD, PartnerRank.Member),
+        };
     }
 
-    // ---- CanSee: Tru arm (MayClassifiedRead || IsTru) ----
-
     [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, true, false, true)]
-    [InlineData(false, false, false, false)]
-    [InlineData(false, false, true, false)]  // HRB flag does not unlock TRU docs
-    [InlineData(true, true, false, true)]
-    public void CanSee_Tru_ReturnsClassifiedOrTru(bool mayClassifiedRead, bool isTru, bool isHrb, bool expected)
+    [MemberData(nameof(Principals))]
+    public void CanSee_FromPrincipal_AgreesWithTheClearanceScope(string name)
     {
-        var scope = Scope(mayClassifiedRead: mayClassifiedRead, isTru: isTru, isHrb: isHrb);
-        Assert.Equal(expected, scope.CanSee(DocumentClassification.Tru));
+        var user = Principal(name);
+        var scope = ViewerScope.From(user);
+        var clearance = ClearanceScope.From(user);
+
+        Assert.Equal(clearance, scope.Clearance);
+        foreach (var level in Enum.GetValues<DocumentClassification>())
+        {
+            Assert.Equal(clearance.CanSee(level), scope.CanSee(level));
+            Assert.Equal(clearance.CanSee(level, onSapList: true), scope.CanSee(level, onSapList: true));
+        }
     }
 
-    // ---- CanSee: Hrb arm (MayClassifiedRead || IsHrb) ----
-
     [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, false, true, true)]
-    [InlineData(false, false, false, false)]
-    [InlineData(false, true, false, false)]  // TRU flag does not unlock HRB docs
-    [InlineData(true, false, true, true)]
-    public void CanSee_Hrb_ReturnsClassifiedOrHrb(bool mayClassifiedRead, bool isTru, bool isHrb, bool expected)
-    {
-        var scope = Scope(mayClassifiedRead: mayClassifiedRead, isTru: isTru, isHrb: isHrb);
-        Assert.Equal(expected, scope.CanSee(DocumentClassification.Hrb));
-    }
-
-    // ---- CanSee: default arm (unknown / undefined level) ----
-
-    [Theory]
-    [InlineData(4)]
     [InlineData(99)]
     [InlineData(-1)]
     public void CanSee_UnknownLevel_ReturnsFalse(int raw)
     {
-        // Even a fully-privileged viewer cannot see an undefined classification value.
-        var scope = Scope(mayClassifiedRead: true, isTru: true, isHrb: true, isLeadership: true);
+        // even sees-all
+        var scope = ViewerScope.From(Principal("admin"));
         Assert.False(scope.CanSee((DocumentClassification)raw));
     }
 

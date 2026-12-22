@@ -3976,6 +3976,14 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     min-width: 0;
 }
 
+.noose-inline-knopf {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
 .noose-inline-stift {
     opacity: .4;
     font-size: 1rem !important;
@@ -4576,6 +4584,31 @@ button.noose-zeile {
         background: var(--mud-palette-primary-lighten);
         transition: transform var(--noose-dauer) var(--noose-kurve);
     }
+
+/* wide list toolbar */
+@media screen and (min-width: 960px) and (max-width: 1279.98px) {
+    .noose-filterleiste-voll .mud-table-toolbar {
+        flex-wrap: wrap;
+        row-gap: 8px;
+        height: auto;
+        min-height: var(--mud-internal-toolbar-height);
+        padding-block: 8px;
+    }
+
+    .noose-filterleiste-voll .mud-table-toolbar > .mud-input-control {
+        flex: 1 1 100%;
+    }
+
+    .noose-filterleiste-voll .mud-table-toolbar > .mud-select {
+        flex: 1 1 120px;
+        max-width: 180px;
+        min-width: 0;
+    }
+
+    .noose-filterleiste-voll .mud-table-toolbar > .flex-grow-1 {
+        display: none;
+    }
+}
 
 /* === Bewegung === */
 @media screen {

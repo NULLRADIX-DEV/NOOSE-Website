@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
 
@@ -183,16 +184,14 @@ public sealed class PublicKpiService(IDbContextFactory<AppDbContext> dbFactory) 
 
         // the record gate as a SECOND query, over the soft-delete filter, exactly as the management list resolves it
         var personIds = rows.Select(r => r.PersonId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var scope = ViewerScope.From(actor);
-        var visible = personIds.Count == 0
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : (await db.People.IgnoreQueryFilters().AsNoTracking()
-                    .Where(p => personIds.Contains(p.Id))
-                    .Select(p => new { p.Id, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified })
-                    .ToListAsync(ct))
-                .Where(p => RecordVisibility.IsVisible(scope, p.IsClassified, p.IsTRUClassified, p.IsHRBClassified))
-                .Select(p => p.Id)
-                .ToHashSet(StringComparer.Ordinal);
+        var gated = personIds.Count == 0
+            ? []
+            : await db.People.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => personIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.SecrecyLevel })
+                .ToListAsync(ct);
+        var visible = await RecordVisibility.VisibleLoadedIdsAsync(db, nameof(Person),
+            gated.Select(p => (p.Id, p.SecrecyLevel)), ClearanceScope.From(actor), ct);
 
         var kept = rows.Where(r => r.PersonId is null || visible.Contains(r.PersonId)).ToList();
         if (kept.Count == 0)

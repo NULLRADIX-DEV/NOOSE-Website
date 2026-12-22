@@ -2,6 +2,7 @@
 @page "/drogenrouten/{Id}/bearbeiten"
 @inject IDrugRouteService RouteService
 @inject IFactionService FactionService
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -27,7 +28,7 @@ else
 
     <MudForm @ref="_form">
         <DrugRouteForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                       IsLeadership="_isLeadership" SecrecyOptions="_secrecyOptions" />
+                       Viewer="_viewer" Clearance="_clearance" />
     </MudForm>
     @if (IsEdit)
     {
@@ -68,22 +69,20 @@ else
     // one draft scope
     private string DraftScope => IsEdit ? $"drogenroute:{Id}" : "drogenroute:neu";
     private bool _mayHighest;
-    private bool _isLeadership;
+    private ViewerScope _viewer;
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
-    // as loaded
-    private DocumentClassification _loadedSecrecy;
+    // level and list
+    private ClearanceDraft _clearance = default!;
     private string? _loadedFactionId;
     private string? _loadedFactionName;
-    private IReadOnlyList<DocumentClassification> _secrecyOptions = Array.Empty<DocumentClassification>();
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _isLeadership = _user.IsLeadership();
-        _secrecyOptions = DocumentViewerScope.AssignableOptions(_user);
+        _viewer = ViewerScope.From(_user);
     }
 
     // instance reused across routes
@@ -102,6 +101,7 @@ else
 
         if (!IsEdit)
         {
+            _clearance = ClearanceDraft.ForNew(_user);
             _input = new DrugRouteInput();
             await PreselectFactionAsync(_input);
             _load = false;
@@ -125,7 +125,10 @@ else
                 SecrecyLevel = r.SecrecyLevel,
             };
         }
-        _loadedSecrecy = _input?.SecrecyLevel ?? DocumentClassification.None;
+        if (_input is not null)
+        {
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, _input.SecrecyLevel, _user);
+        }
         _loadedFactionId = _input?.FactionId;
         _loadedFactionName = _input?.FactionName;
         _load = false;
@@ -164,15 +167,16 @@ else
             return;
         }
 
+        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
+        if (secrecyReason is null)
+        {
+            return;
+        }
+        _input.SecrecyReason = secrecyReason;
+        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
+
         if (IsEdit)
         {
-            var secrecyReason = await CriticalReasonPrompt.SecrecyAsync(DialogService, _loadedSecrecy, _input.SecrecyLevel);
-            if (secrecyReason is null)
-            {
-                return;
-            }
-            _input.SecrecyReason = secrecyReason;
-
             if (_loadedFactionId is not null && _input.FactionId is not null && _input.FactionId != _loadedFactionId)
             {
                 var handover = await DialogService.ShowMessageBoxAsync("Route übergeben?",
@@ -193,7 +197,7 @@ else
                 await RouteService.RefreshAsync(Id!, _input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/drogenrouten/{Id}");
+                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/drogenrouten" : $"/drogenrouten/{Id}");
             }
             else
             {

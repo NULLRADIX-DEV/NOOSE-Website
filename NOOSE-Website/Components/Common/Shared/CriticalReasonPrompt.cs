@@ -14,7 +14,7 @@ public static class CriticalReasonPrompt
         => ReasonDialog.ShowAsync(dialog, title, text + Trail, confirmText: "Löschen", label: "Grund",
             mandatoryReason: true, colour: Color.Error, maxLength: CriticalChange.MaxReasonLength);
 
-    /// <summary>Asks why a Verschlusssache is loosened; empty when the change needs no reason.</summary>
+    /// <summary>Asks why a clearance level is loosened; empty when the change needs no reason.</summary>
     public static async Task<string?> SecrecyAsync(IDialogService dialog, DocumentClassification old,
         DocumentClassification @new)
     {
@@ -22,12 +22,21 @@ public static class CriticalReasonPrompt
         {
             return string.Empty;
         }
-        return await ReasonDialog.ShowAsync(dialog, "Verschlusssache lockern?",
+        return await ReasonDialog.ShowAsync(dialog, "Freigabestufe lockern?",
             $"Die Stufe ändert sich von „{DocumentClassificationDisplay.Label(old)}“ auf "
-            + $"„{DocumentClassificationDisplay.Label(@new)}“; die Akte wird damit für mehr Agenten lesbar." + Trail,
+            + $"„{DocumentClassificationDisplay.Label(@new)}“; damit kann jemand die Akte lesen, der es bisher nicht durfte." + Trail,
             confirmText: "Speichern", label: "Grund", mandatoryReason: true, colour: Color.Warning,
             maxLength: CriticalChange.MaxReasonLength);
     }
+
+    /// <summary>Same for taskforce secrecy.</summary>
+    public static async Task<string?> TaskforceSecrecyAsync(IDialogService dialog, DocumentClassification old, bool classified)
+        => !CriticalChange.LoosensSecrecy(old, CriticalChange.TaskforceLevel(classified))
+            ? string.Empty
+            : await ReasonDialog.ShowAsync(dialog, "Verschlusssache aufheben?",
+                "Die Taskforce ist danach für jeden sichtbar, der sie ohne Verschluss sehen darf." + Trail,
+                confirmText: "Speichern", label: "Grund", mandatoryReason: true, colour: Color.Warning,
+                maxLength: CriticalChange.MaxReasonLength);
 
     /// <summary>Asks why a wanted flag is lifted.</summary>
     public static Task<string?> WantedLiftAsync(IDialogService dialog)

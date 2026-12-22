@@ -15,13 +15,13 @@ public interface IRequestService
         string justification, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Open requests for the inbox - only those whose target record is visible to the viewer.</summary>
-    Task<List<Request>> GetOpenAsync(bool isLeadership, CancellationToken cancellationToken = default);
+    Task<List<Request>> GetOpenAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Count of open requests visible to the viewer (nav badge).</summary>
-    Task<int> GetOpenCountAsync(bool isLeadership, CancellationToken cancellationToken = default);
+    Task<int> GetOpenCountAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>An agent's own requests (open + decided) for the profile view.</summary>
-    Task<List<Request>> GetMyAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<List<Request>> GetMyAsync(string agentId, ViewerScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>Decides a request; on approval sets the target's classification and logs it with the request reference.</summary>
     Task DecideAsync(string requestId, bool approved, string? note, ClaimsPrincipal actor,

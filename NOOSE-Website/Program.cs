@@ -285,6 +285,8 @@ builder.Services.AddSingleton(NOOSE_Website.Services.Import.PdfInspectorCommand.
 builder.Services.AddSingleton<NOOSE_Website.Services.Import.IPdfInspector, NOOSE_Website.Services.Import.IsolatedPdfInspector>();
 builder.Services.AddScoped<IDocumentTemplateService, DocumentTemplateService>();
 builder.Services.AddScoped<IDocumentAccessService, DocumentAccessService>();
+builder.Services.AddScoped<ISapGrantService, SapGrantService>();
+builder.Services.AddScoped<IClearanceGrantService, ClearanceGrantService>();
 builder.Services.AddScoped<IPlaceholderService, PlaceholderService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<NOOSE_Website.Infrastructure.RareData>();
@@ -796,6 +798,20 @@ using (var scope = app.Services.CreateScope())
     db.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
     await db.Database.MigrateAsync();
     db.Database.SetCommandTimeout((int?)null);
+
+    // backfill or stop
+    try
+    {
+        await using var clearanceDb = await scope.ServiceProvider
+            .GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        var reconciled = await NOOSE_Website.Infrastructure.ClearanceLegacyReconciler.RunAsync(clearanceDb, CancellationToken.None);
+        app.Logger.LogInformation("Freigabestufen mit den alten VS-Feldern abgeglichen: {Anzahl} Zeilen geändert.", reconciled);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogCritical(ex, "Abgleich der Freigabestufen fehlgeschlagen; der Start wird abgebrochen.");
+        throw;
+    }
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     if (!await roleManager.RoleExistsAsync("Admin"))

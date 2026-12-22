@@ -8,11 +8,7 @@ using NOOSE_Website.Services.Statistics;
 namespace NOOSE_Website.Services.Llm.Tools;
 
 /// <summary>Aggregate figures: how the records are distributed, how the threat picture stands, what moved.</summary>
-/// <remarks>
-/// The one thing that could leak here is the leadership flag. It is derived from the asking agent's scope and
-/// never passed as <c>true</c> — an aggregate built over classified records would report their existence in a
-/// number even though no tool would name them.
-/// </remarks>
+/// <remarks>Never a wider scope than the asker's.</remarks>
 public sealed class StatisticsTool(
     IStatisticsService statistics,
     IThreatStatisticsService threatStatistics,
@@ -42,22 +38,20 @@ public sealed class StatisticsTool(
 
     public async Task<NooseiToolResult> InvokeAsync(JsonElement arguments, NooseiToolContext context, CancellationToken cancellationToken = default)
     {
-        // derived, never asserted: this flag is the whole visibility contract of an aggregate
-        var mayClassified = context.Scope.MayClassifiedRead;
         var top = NooseiLimits.Count(arguments, "max", 5, 20);
 
         return NooseiLimits.Text(arguments, "bereich") switch
         {
-            "bedrohung" => await ThreatAsync(mayClassified, cancellationToken),
+            "bedrohung" => await ThreatAsync(context.Scope, cancellationToken),
             "bewegung" => await MoversAsync(context, top, NooseiLimits.Count(arguments, "tage", 30, 365), cancellationToken),
-            "ueberblick" => await OverviewAsync(context, mayClassified, top, cancellationToken),
+            "ueberblick" => await OverviewAsync(context.Scope, top, cancellationToken),
             _ => new NooseiToolResult("Bitte einen gültigen Bereich angeben: ueberblick, bedrohung oder bewegung.", null, true),
         };
     }
 
-    private async Task<NooseiToolResult> OverviewAsync(NooseiToolContext context, bool mayClassified, int top, CancellationToken cancellationToken)
+    private async Task<NooseiToolResult> OverviewAsync(ViewerScope viewer, int top, CancellationToken cancellationToken)
     {
-        var report = await statistics.GetReportAsync(mayClassified, context.Scope.MeId, top, cancellationToken);
+        var report = await statistics.GetReportAsync(viewer, top, cancellationToken);
         var m = report.Metrics;
 
         var sb = new StringBuilder();
@@ -66,8 +60,9 @@ public sealed class StatisticsTool(
             .Append(" | Fraktionen und Personengruppen: ").Append(m.FactionsAndGroups)
             .Append(" | Operationen: ").Append(m.Operations)
             .Append(" | offene Vorgänge: ").Append(m.OpenCases).AppendLine();
-        sb.Append("• Verschlusssachen: ").Append(m.Classified)
-            .Append(" | überfällige Akten: ").Append(m.StaleRecords).AppendLine();
+        // leadership only
+        sb.Append("• ").Append(viewer.MayClassifiedRead ? $"eingestufte Akten (ohne FAP): {m.Classified} | " : string.Empty)
+            .Append("überfällige Akten: ").Append(m.StaleRecords).AppendLine();
 
         Distribution(sb, "Personen nach Einstufung", report.PeopleByClassification);
         Distribution(sb, "Personen nach Gefährdung", report.PeopleByHazard);
@@ -76,19 +71,19 @@ public sealed class StatisticsTool(
         Distribution(sb, "Maßnahmen nach Ausgang", report.MeasureOutcomes);
         Distribution(sb, "Vorgänge nach Status", report.CasesByStatus);
 
-        Top(sb, "Personen mit dem höchsten Bedrohungs-Score", report.TopPeople);
-        Top(sb, "Fraktionen mit dem höchsten Bedrohungs-Score", report.TopFactions);
+        Top(sb, "Personen mit dem höchsten Bedrohungs-Score", "Person", report.TopPeople);
+        Top(sb, "Fraktionen mit dem höchsten Bedrohungs-Score", "Faction", report.TopFactions);
 
-        if (!mayClassified)
+        if (!viewer.Clearance.SeesAll)
         {
-            sb.AppendLine("Hinweis: Die Zahlen umfassen nur nicht eingestufte Akten.");
+            sb.AppendLine("Hinweis: Die Zahlen umfassen nur Akten, die du öffnen darfst.");
         }
         return new NooseiToolResult(NooseiLimits.Clip(sb.ToString()));
     }
 
-    private async Task<NooseiToolResult> ThreatAsync(bool mayClassified, CancellationToken cancellationToken)
+    private async Task<NooseiToolResult> ThreatAsync(ViewerScope viewer, CancellationToken cancellationToken)
     {
-        var scope = new StatisticsScope(mayClassified, StatisticsRange.Months12);
+        var scope = new StatisticsScope(viewer, StatisticsRange.Months12);
         var head = await threatStatistics.GetHeadlineAsync(scope, cancellationToken);
 
         var sb = new StringBuilder("Bedrohungslage:").AppendLine();
@@ -97,9 +92,9 @@ public sealed class StatisticsTool(
             .Append(" | kritisch: ").Append(head.Critical).AppendLine();
         sb.Append("• Durchschnitts-Score: ").Append(head.AverageScore.ToString("0.#"))
             .Append(" | Durchschnitts-Konfidenz: ").Append(head.AverageConfidence.ToString("0.#")).AppendLine();
-        if (!mayClassified)
+        if (!viewer.Clearance.SeesAll)
         {
-            sb.AppendLine("Hinweis: Die Zahlen umfassen nur nicht eingestufte Akten.");
+            sb.AppendLine("Hinweis: Die Zahlen umfassen nur Akten, die du öffnen darfst.");
         }
         return new NooseiToolResult(sb.ToString());
     }
@@ -137,7 +132,7 @@ public sealed class StatisticsTool(
             .AppendLine(string.Join(", ", segments.Select(s => $"{s.Designation} {s.Count}")));
     }
 
-    private static void Top(StringBuilder sb, string title, IReadOnlyList<StatisticsTopEntry> entries)
+    private static void Top(StringBuilder sb, string title, string type, IReadOnlyList<StatisticsTopEntry> entries)
     {
         if (entries.Count == 0)
         {
@@ -146,6 +141,7 @@ public sealed class StatisticsTool(
         sb.Append(title).AppendLine(":");
         foreach (var entry in entries)
         {
+            NamedRecords.Note(type, SituationReportRedaction.LastSegment(entry.Href));
             sb.Append("• ").Append(entry.Name)
                 .Append(" | Aktenzeichen: ").Append(string.IsNullOrWhiteSpace(entry.CaseNumber) ? "—" : entry.CaseNumber)
                 .Append(" | Score: ").Append(entry.Score).AppendLine();

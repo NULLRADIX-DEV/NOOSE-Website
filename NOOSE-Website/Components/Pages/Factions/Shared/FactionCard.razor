@@ -15,13 +15,7 @@
         }
     </Picture>
     <TitleMarkers>
-        @if (Faction.IsClassified)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Faction.SecrecyLevel)">
-                @DocumentClassificationDisplay.ChipLabel(Faction.SecrecyLevel)
-            </MudChip>
-        }
+        <ClearanceChip Level="Faction.SecrecyLevel" Class="ma-0" />
         @if (Faction.IsStateFaction)
         {
             <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.AccountBalance">Staatsfraktion</MudChip>

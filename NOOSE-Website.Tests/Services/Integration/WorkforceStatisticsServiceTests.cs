@@ -16,7 +16,7 @@ public sealed class WorkforceStatisticsServiceTests
     private static ClaimsPrincipal Leader()
         => ClaimsPrincipalBuilder.Agent().WithRank(Rank.SectionChief).Build();
 
-    private static StatisticsScope Scope() => new(true, StatisticsRange.Months12);
+    private static StatisticsScope Scope() => new(TestScopes.Leader, StatisticsRange.Months12);
 
     [Fact]
     public async Task GetRankPyramidAsync_ListsAllEightRanksTopDown_WithTheirHeadCount()

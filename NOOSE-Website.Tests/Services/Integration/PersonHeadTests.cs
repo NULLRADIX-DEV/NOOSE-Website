@@ -28,7 +28,7 @@ public sealed class PersonHeadTests : IDisposable
         return new PersonService(_ctx.Factory, Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(), threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(),
-            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat));
+            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat), new SapGrantService(_ctx.Factory));
     }
 
     private static readonly string DetailJson = JsonSerializer.Serialize(new ThreatScoreDetail
@@ -75,9 +75,7 @@ public sealed class PersonHeadTests : IDisposable
     {
         p.LifeStatus = LifeStatus.Dead;
         p.DeadUntil = new DateTime(2099, 7, 1, 0, 0, 0, DateTimeKind.Utc);
-        p.IsClassified = true;
-        p.IsTRUClassified = true;
-        p.IsHRBClassified = true;
+        p.SecrecyLevel = DocumentClassification.Tru;
         p.AgingDisabled = true;
         p.ScoreCalculatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
         p.DeputyId = "deputy";
@@ -133,9 +131,9 @@ public sealed class PersonHeadTests : IDisposable
     private (ViewerScope Scope, string Id) Arrange(string viewer, string kind)
     {
         SeedFull("p-visible");
-        SeedFull("p-vs", p => p.IsClassified = true);
-        SeedFull("p-vs-tru", p => { p.IsClassified = true; p.IsTRUClassified = true; });
-        SeedFull("p-vs-hrb", p => { p.IsClassified = true; p.IsHRBClassified = true; });
+        SeedFull("p-vs", p => p.SecrecyLevel = DocumentClassification.Leadership);
+        SeedFull("p-vs-tru", p => p.SecrecyLevel = DocumentClassification.Tru);
+        SeedFull("p-vs-hrb", p => p.SecrecyLevel = DocumentClassification.Hrb);
         SeedFull("p-deleted", p => p.IsDeleted = true);
         SeedShare("p-visible", PartnerAgency.LSPD);
         SeedShare("p-vs", PartnerAgency.LSPD);
@@ -201,7 +199,7 @@ public sealed class PersonHeadTests : IDisposable
     [InlineData("partner-unreleased")]
     public async Task Hidden_person_yields_nothing_from_every_part(string kind)
     {
-        SeedFull("p-vs", p => p.IsClassified = true);
+        SeedFull("p-vs", p => p.SecrecyLevel = DocumentClassification.Leadership);
         SeedFull("p-deleted", p => p.IsDeleted = true);
         SeedFull("p-open");
         using (var db = _ctx.NewContext())
@@ -341,13 +339,13 @@ public sealed class PersonHeadTests : IDisposable
     [Fact]
     public async Task Detail_runs_one_query_for_a_hidden_person()
     {
-        SeedFull("p-vs", p => p.IsClassified = true);
+        SeedFull("p-vs", p => p.SecrecyLevel = DocumentClassification.Leadership);
         var counter = new QueryCounter();
         var threat = Substitute.For<IThreatScoreService>();
         var svc = new PersonService(counter.FactoryFor(_ctx), Substitute.For<IFileStorageService>(),
             Substitute.For<IProfileSuggestionService>(), Substitute.For<ICaseNumberService>(), threat,
             Substitute.For<INotificationService>(), Substitute.For<IPublicWantedService>(),
-            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat));
+            Substitute.For<IRecencyService>(), new InlineThreatScoreQueue(threat), new SapGrantService(_ctx.Factory));
 
         Assert.Null(await svc.GetDetailAsync("p-vs", Rank2()));
 

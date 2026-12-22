@@ -34,7 +34,8 @@ public sealed class ListFirstPagePrefetcherTests
         recency.GetSettingsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new RecencySettings(30, 90, false));
         return new CaseService(ctx.Factory, Substitute.For<ICaseNumberService>(),
-            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency);
+            Substitute.For<IProfileSuggestionService>(), Substitute.For<INotificationService>(), recency,
+            new SapGrantService(ctx.Factory));
     }
 
     private static IRouteAccessService OpenAll()
@@ -59,7 +60,7 @@ public sealed class ListFirstPagePrefetcherTests
         db.Cases.AddRange(
             Seed.Case("shared", "Geteilt", c => c.CaseNumber = "FIB-V-1"),
             Seed.Case("open", "Offen", c => c.CaseNumber = "FIB-V-2"),
-            Seed.Case("vs", "Verschluss", c => { c.CaseNumber = "FIB-V-3"; c.IsClassified = true; }));
+            Seed.Case("vs", "Verschluss", c => { c.CaseNumber = "FIB-V-3"; c.SecrecyLevel = DocumentClassification.Leadership; }));
         db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Case), EntityId = "shared", Agency = PartnerAgency.Parlament });
         await db.SaveChangesAsync();
     }

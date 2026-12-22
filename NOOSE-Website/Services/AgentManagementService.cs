@@ -132,6 +132,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Erstmalige Freigabe");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
@@ -162,6 +164,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         Audit(agent, AuditAction.Modified, actor, $"Als Partner freigegeben ({UnitLabel(unit, isUnitLead)})");
         await Save(agent, newStamp: true);
 
@@ -221,6 +225,8 @@ public class AgentManagementService(
         agent.ReleasedById = actor.GetAgentId();
         agent.BlockedReason = null;
 
+        // no old grants
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
         HistoryEntryAdd(agent.Id, altRank, rank, actor, "Aus Bewerbung hochgestuft");
         await ProbationRules.OpenAsync(db, agent.Id, mentor, agent.ReleasedAt.Value);
         Audit(agent, AuditAction.Modified, actor,
@@ -625,6 +631,7 @@ public class AgentManagementService(
         agent.IsHRB = false;
         agent.IsTeamLead = false;
         agent.IsAdmin = false;
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor);
 
         Audit(agent, AuditAction.Modified, actor, $"Zugehörigkeit → Partner ({UnitLabel(unit, isUnitLead)})");
         await Save(agent, newStamp: true);
@@ -1045,6 +1052,8 @@ public class AgentManagementService(
         agent.TerminationReason = trimmed;
         // a dead account must not keep propping up the last-admin guard
         agent.IsAdmin = false;
+        // grants end too
+        await ClearanceGrantService.EndAllInSaveAsync(db, agent, actor, cancellationToken);
 
         if (createNote)
         {
@@ -1298,6 +1307,17 @@ public class AgentManagementService(
         await db.DecorationAwards.Where(x => x.AgentId == agentId).ExecuteDeleteAsync(cancellationToken);
         await db.DocumentAccessExclusions.IgnoreQueryFilters().Where(x => x.AgentId == agentId)
             .ExecuteDeleteAsync(cancellationToken);
+        await db.AgentClearanceGrants.IgnoreQueryFilters().Where(x => x.AgentId == agentId)
+            .ExecuteDeleteAsync(cancellationToken);
+        // kept as history
+        await db.AgentClearanceGrants.IgnoreQueryFilters().Where(x => x.GrantedById == agentId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
+        var sapSeats = await SapGrantService.SeatsAsync(db, agentId, cancellationToken);
+        await db.SapGrants.Where(x => x.AgentId == agentId).ExecuteDeleteAsync(cancellationToken);
+        var sapLog = await SapGrantService.SeatsClearedAsync(db, sapSeats, codename, actor, cancellationToken);
+        // kept as history
+        await db.SapGrants.Where(x => x.GrantedById == agentId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.GrantedById, (string?)null), cancellationToken);
         await db.MeetingAttendances.IgnoreQueryFilters().Where(x => x.AgentId == agentId)
             .ExecuteDeleteAsync(cancellationToken);
         await db.MeetingSignOffs.IgnoreQueryFilters().Where(x => x.AgentId == agentId)
@@ -1417,6 +1437,7 @@ public class AgentManagementService(
             Action = AuditAction.Deleted,
             ChangesJson = JsonSerializer.Serialize(new { deletedCodename = codename, discordId }),
         });
+        db.AuditLogs.AddRange(sapLog);
         await db.SaveChangesAsync(cancellationToken);
 
         await tx.CommitAsync(cancellationToken);

@@ -376,8 +376,7 @@ public sealed class RichTextImageFieldsTests
     [Fact]
     public async Task Every_registered_carrier_is_answered_by_the_record_gate()
     {
-        // Visibility treats an unknown type as visible, so a type that is not named there would answer every
-        // request with "yes" — this asserts each registered carrier decides, by failing on a non-existent row
+        // missing: hidden
         using var ctx = new SqliteTestContext();
         await using var db = ctx.NewContext();
         var scope = new ViewerScope(true, true, "ich", null, IsLeadership: true, MayAgenda: true, IsInternalAgent: true);

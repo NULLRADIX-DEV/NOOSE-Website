@@ -10,7 +10,7 @@ using NOOSE_Website.Services.Statistics;
 
 namespace NOOSE_Website.Components.Common;
 
-/// <summary>CSV export of the statistics page; data is classification-filtered per caller and each export is access-logged.</summary>
+/// <summary>Access-logged CSV export of the statistics page at the caller's clearance.</summary>
 public static class StatisticsExportEndpointRouteBuilderExtensions
 {
     public static IEndpointConventionBuilder MapNooseStatisticsExportEndpoints(this IEndpointRouteBuilder endpoints)
@@ -23,7 +23,7 @@ public static class StatisticsExportEndpointRouteBuilderExtensions
             HttpContext http,
             CancellationToken cancellationToken) =>
         {
-            var report = await statistics.GetReportAsync(http.User.IsLeadership(), http.User.GetAgentId(),
+            var report = await statistics.GetReportAsync(ViewerScope.From(http.User),
                 cancellationToken: cancellationToken);
 
             var rows = new List<IEnumerable<string>>();
@@ -59,7 +59,7 @@ public static class StatisticsExportEndpointRouteBuilderExtensions
             CancellationToken cancellationToken) =>
         {
             // full ranking, not page top-N
-            var report = await statistics.GetReportAsync(http.User.IsLeadership(), http.User.GetAgentId(),
+            var report = await statistics.GetReportAsync(ViewerScope.From(http.User),
                 topN: int.MaxValue, cancellationToken: cancellationToken);
             var bytes = CsvHelper.Generate(
                 new[] { "Name", "Aktenzeichen", "BedrohungsScore", "Gefährdungsstufe" },
@@ -74,7 +74,7 @@ public static class StatisticsExportEndpointRouteBuilderExtensions
             HttpContext http,
             CancellationToken cancellationToken) =>
         {
-            var report = await statistics.GetReportAsync(http.User.IsLeadership(), http.User.GetAgentId(),
+            var report = await statistics.GetReportAsync(ViewerScope.From(http.User),
                 topN: int.MaxValue, cancellationToken: cancellationToken);
             var bytes = CsvHelper.Generate(
                 new[] { "Name", "Aktenzeichen", "BedrohungsScore", "Gefährdungsstufe" },
@@ -179,7 +179,7 @@ public static class StatisticsExportEndpointRouteBuilderExtensions
 
     /// <summary>Scope from the caller's own claims plus the requested window; never trusts a visibility query parameter.</summary>
     private static StatisticsScope ScopeFor(HttpContext http, string? range)
-        => new(http.User.MayClassifiedRead(), StatisticsRangeDisplay.Parse(range));
+        => new(ViewerScope.From(http.User), StatisticsRangeDisplay.Parse(range));
 
     /// <summary>Flattens a labelled grid into one CSV row per label and series.</summary>
     private static void AddGrid(List<IEnumerable<string>> rows, string record, ChartGrid grid)

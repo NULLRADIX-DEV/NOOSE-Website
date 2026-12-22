@@ -221,15 +221,17 @@ internal static class GettingStartedChapter
                 <strong>Division</strong>: ID oder HRT, und ab Assistant Director das Board of Directors.
                 Drittens deine <strong>Kennzeichen</strong>: Admin und Administration Division.</p>
                 <p>Dazu kommt dein <strong>Department</strong> (DOA, GIU oder CIU), das jeder Agent ab Special Agent
-                bis Special Agent in Charge hat; die Führung ab Deputy Section Chief hat keines. Es sagt, wo du arbeitest, und schaltet selbst keine Rechte frei.</p>
+                bis Special Agent in Charge hat; die Führung ab Deputy Section Chief hat keines. Es sagt, wo du arbeitest, und öffnet dir die Akten, die nur für dein Department bestimmt sind.</p>
                 <p>Ein Kennzeichen ist <strong>technisch</strong> nichts anderes als ein eigenes Feld am Konto;
                 es entsteht nicht aus deinem Dienstgrad. Die Administration Division steht jedem Dienstgrad offen,
                 auch dem Trainee. Nur das <strong>HRT und ein Department gibt es erst ab Special Agent</strong>,
                 darunter lehnt die Seite beides ab; ein Department endet zudem beim Deputy Section Chief.</p>
                 <p>Ab <strong>Deputy Section Chief</strong> (im HRT <strong>Deputy Commanding Operator</strong>) zählst du zur <strong>Führung</strong>. Das
-                ist die Schwelle, ab der Verschlusssachen und die meisten Entscheidungen sichtbar
-                werden. Das Kennzeichen <strong>Admin</strong> überspringt jede Rangprüfung - ein Admin gilt
+                ist die Schwelle, ab der du die meisten Entscheidungen siehst und triffst. Akten jeder Freigabestufe liest
+                aber erst das Board, also ab Assistant Director. Das Kennzeichen <strong>Admin</strong> überspringt jede Rangprüfung - ein Admin gilt
                 überall als Führung, unabhängig von seinem Dienstgrad.</p>
+                <p>Einzelne Agenten können zusätzlich die Freigabe <strong>AAP</strong> oder <strong>RAP</strong> bekommen,
+                auch befristet. Was die Stufen bedeuten, steht unter <em>Freigabestufen</em>.</p>
                 <p>Es gibt zusätzlich Konten, die <strong>alles lesen, aber nichts schreiben</strong> dürfen -
                 die Aufsicht. Und Partnerkonten von LSPD, DoJ, LSMD und Parlament, die nur freigegebene Akten
                 sehen.</p>
@@ -429,7 +431,7 @@ internal static class GettingStartedChapter
                 Steps:
                 [
                     new Step("FilterList", "Filter einstellen",
-                        "Auf der Liste Einstufung, Aktualität, Status oder Suchbegriff wählen."),
+                        "Auf der Liste Einstufung, Freigabe, Aktualität, Status oder Suchbegriff wählen."),
                     new Step("BookmarkAdd", "Ansicht merken",
                         "Oben rechts „Ansichten“ öffnen, „Diese Ansicht merken“ wählen und einen Namen vergeben."),
                     new Step("Bolt", "Wieder öffnen",
