@@ -74,7 +74,7 @@ public sealed class AuditCoverageTests
 
         // the legacy flags stay out
         var level = Assert.Single(changes);
-        Assert.Equal("VS-Stufe", level.Field);
+        Assert.Equal("Freigabestufe", level.Field);
         Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), level.Alt);
         Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Hrb), level.New);
     }

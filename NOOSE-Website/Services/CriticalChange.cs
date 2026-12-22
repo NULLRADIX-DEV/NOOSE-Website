@@ -81,7 +81,7 @@ public static class CriticalChange
         db.AuditLogs.Add(Row(entityType, entityId, DowngradeField, note, actor, nameof(Classification), old, @new));
     }
 
-    /// <summary>Stages the reason row for a loosened Verschlusssache; throws when one is due and missing.</summary>
+    /// <summary>Stages the reason row for a loosened level; throws when one is due and missing.</summary>
     public static void NoteSecrecy(AppDbContext db, string entityType, string entityId,
         DocumentClassification old, DocumentClassification @new, string? reason, ClaimsPrincipal actor)
     {
@@ -89,7 +89,7 @@ public static class CriticalChange
         {
             return;
         }
-        var note = RequireReason(reason, "Das Lockern der Verschlusssache");
+        var note = RequireReason(reason, "Das Lockern der Freigabestufe");
         db.AuditLogs.Add(Row(entityType, entityId, SecrecyField, note, actor, SecrecyLevelField, old, @new));
     }
 

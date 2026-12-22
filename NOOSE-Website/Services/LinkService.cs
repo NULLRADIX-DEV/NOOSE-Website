@@ -431,7 +431,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         // a forged call must not name a target the actor cannot pick; hidden, missing and unknown read alike
         if (!await MayPickAsync(db, targetType, targetId, actor, cancellationToken))
         {
-            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (Verschlusssache oder nicht vorhanden).");
+            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (eingestuft oder nicht vorhanden).");
         }
 
         // prevent a duplicate active link of the same kind in either direction

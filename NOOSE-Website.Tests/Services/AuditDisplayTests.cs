@@ -561,6 +561,17 @@ public class AuditDisplayTests
         const string json = """{"SecrecyLevel":[1,0],"IsClassified":[true,false],"IsTRUClassified":[true,false],"IsHRBClassified":[true,false],"Name":["Alt","Neu"]}""";
 
         Assert.Equal("Neu", Assert.Single(AuditDisplay.Parse(json, withoutLevel: true)).New);
-        Assert.Contains(AuditDisplay.Parse(json), c => c.Field == "VS-Stufe");
+        Assert.Contains(AuditDisplay.Parse(json), c => c.Field == "Freigabestufe");
+    }
+
+    [Theory]
+    [InlineData("Taskforce", "Verschlusssache (Führung)", "keine Verschlusssache")]
+    [InlineData("Person", null, null)]
+    public void TheSecrecyOfATaskforce_IsNoLevel(string entityType, string? old, string? now)
+    {
+        var change = Assert.Single(AuditDisplay.Parse("""{"SecrecyLevel":[1,0]}""", entityType: entityType));
+
+        Assert.Equal(old ?? DocumentClassificationDisplay.Label(DocumentClassification.Leadership), change.Alt);
+        Assert.Equal(now ?? DocumentClassificationDisplay.Label(DocumentClassification.None), change.New);
     }
 }

@@ -477,7 +477,7 @@ public class FactionService(
         // the row itself so the state is honest and audited
         if (!wasRestricted && faction.IsRestricted)
         {
-            await publicProfiles.RetractForRecordAsync(id, "Akte als Verschlusssache eingestuft.", actor, cancellationToken);
+            await publicProfiles.RetractForRecordAsync(id, "Die Akte wurde eingestuft.", actor, cancellationToken);
         }
     }
 

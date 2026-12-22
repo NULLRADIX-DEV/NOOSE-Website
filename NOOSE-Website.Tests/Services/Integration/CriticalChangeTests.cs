@@ -138,7 +138,7 @@ public sealed class CriticalChangeTests
         Assert.Collection(changes,
             c =>
             {
-                Assert.Equal("VS-Stufe", c.Field);
+                Assert.Equal("Freigabestufe", c.Field);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Tru), c.Alt);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), c.New);
             },
@@ -469,7 +469,7 @@ public sealed class CriticalChangeTests
         Assert.Collection(AuditDisplay.Parse(row.ChangesJson),
             c =>
             {
-                Assert.Equal("VS-Stufe", c.Field);
+                Assert.Equal("Freigabestufe", c.Field);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.Leadership), c.Alt);
                 Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), c.New);
             },

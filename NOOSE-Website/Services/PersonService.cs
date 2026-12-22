@@ -487,7 +487,7 @@ public class PersonService(
         // this closes the row itself so the state is honest and audited
         if (!wasRestricted && person.IsRestricted)
         {
-            await publicWanted.RetractForRecordAsync(id, "Akte als Verschlusssache eingestuft.", actor, cancellationToken);
+            await publicWanted.RetractForRecordAsync(id, "Die Akte wurde eingestuft.", actor, cancellationToken);
         }
     }
 

@@ -179,7 +179,7 @@ public class InvestigationLinkService(IDbContextFactory<AppDbContext> dbFactory)
         if (await InvestigationReferences.ViewerAsync(db, ViewerScope.From(actor), cancellationToken) is not { } scope
             || !await IsVisibleAsync(db, recordType, recordId, scope, cancellationToken))
         {
-            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (Verschlusssache oder nicht vorhanden).");
+            throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (eingestuft oder nicht vorhanden).");
         }
 
         // one live row per pair; a file to file pair counts in either direction

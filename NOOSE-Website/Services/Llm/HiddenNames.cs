@@ -58,7 +58,7 @@ public sealed class HiddenNames
         "Stichworte", "Strafmaß", "Stream erlaubt", "Tage", "Tagesordnung", "Tags", "Taskforce", "Taskforce-Akte",
         "Taskforce-intern", "Tatort", "Team-Chat", "Teilscores", "Telefonnummern", "Termin", "Text", "Titel",
         "Tot bis", "Treffen", "Täter", "Unbekannt", "Unbekannte", "Unbekannte Person", "Unbekannte Täter",
-        "Unbekannter", "Unbekannter Täter", "Urheber", "VS-Stufe", "Verbindungen", "Verknüpfte Personenakte",
+        "Unbekannter", "Unbekannter Täter", "Urheber", "Freigabestufe", "VS-Stufe", "Verbindungen", "Verknüpfte Personenakte",
         "Verknüpfungen", "Verlauf", "Vermerke", "Verpflegungsanforderung", "Verschlusssache", "Veröffentlicht",
         "Vorerfahrung", "Vorgang", "Vorgangsakte", "Vorlagen & Kataloge", "Waffen", "Waffenbestände", "Wahrheitsserum",
         "Ware", "Weitere Felder", "Wichtig", "Wiedervorlagen", "Wortlaut", "Zeitpunkt", "Zeuge", "Ziele", "Zielgruppe",
