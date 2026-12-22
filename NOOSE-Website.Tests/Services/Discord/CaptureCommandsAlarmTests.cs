@@ -21,7 +21,7 @@ public sealed class CaptureCommandsAlarmTests
             .Returns("alarm-1");
         var summary = new EmergencyAlarmSummary("alarm-1", "Lage", null, "Lead", Start, true, 1, 0, 0, null, false);
         alarms.GetDetailAsync("alarm-1", Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
-            .Returns(new EmergencyAlarmDetail(summary, null, null, Start.AddMinutes(minutes), false, null, false, false, false, []));
+            .Returns(new EmergencyAlarmDetail(summary, null, null, Start.AddMinutes(minutes), false, null, false, false, false, false, []));
         var webhook = Substitute.For<IDiscordWebhookService>();
         webhook.GetConfigAsync(Arg.Any<CancellationToken>()).Returns(new DiscordWebhookConfig(true, "https://fib.test",
             new Dictionary<NotificationType, string?>(), new Dictionary<NotificationType, string?>(), false));

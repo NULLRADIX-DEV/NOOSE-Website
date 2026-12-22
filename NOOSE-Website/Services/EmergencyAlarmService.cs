@@ -338,6 +338,11 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var alarm = await FindConvertibleAsync(db, alarmId, actor, cancellationToken);
+        if (!EmergencyAlarmRules.MayCreateOperation(actor, alarm))
+        {
+            throw new UnauthorizedAccessException(
+                "Aus einem eingestuften Einsatzalarm legen nur das HRT, Inhaber einer RAP-Freigabe und das Board eine Operation an.");
+        }
         var coming = await ComingAsync(db, alarmId, cancellationToken);
 
         // title is one line
@@ -473,12 +478,14 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             rows.Count(r => r.Answer == EmergencyAlarmAnswer.NotComing),
             rows.Count(r => r.Answer is null));
 
+        var mayConvert = !isOpen && alarm.OperationId is null && alarm.Kind == EmergencyAlarmKind.Alarm && mayEnd;
         return new EmergencyAlarmDetail(summary, alarm.Location, alarm.Reason, alarm.Expiry,
             MayAnswer: isOpen && mine is not null && actor.MayWrite(),
             MyAnswer: mine?.Answer,
             MayReping: isOpen && alarm.RepingedAt is null && actor.MayWrite() && alarm.TriggeredById == meId,
             MayEnd: isOpen && mayEnd,
-            MayConvert: !isOpen && alarm.OperationId is null && alarm.Kind == EmergencyAlarmKind.Alarm && mayEnd,
+            MayConvert: mayConvert,
+            MayCreateOperation: mayConvert && EmergencyAlarmRules.MayCreateOperation(actor, alarm),
             Rows: rows);
     }
 

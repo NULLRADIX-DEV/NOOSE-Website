@@ -138,8 +138,11 @@ else
                                 Alle mit „Komme“ werden in der Operation als Beteiligte eingetragen.
                             </MudText>
                             <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Radar"
-                                           OnClick="ConvertAsync" Disabled="_busy">Operation anlegen</MudButton>
+                                @if (_alarm.MayCreateOperation)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Radar"
+                                               OnClick="ConvertAsync" Disabled="_busy">Operation anlegen</MudButton>
+                                }
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Link"
                                            OnClick="@(() => _attachOpen = !_attachOpen)" Disabled="_busy">An Operation hängen</MudButton>
                             </MudStack>
@@ -294,7 +297,7 @@ else
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Operation anlegen?",
             "Es entsteht eine laufende Operation mit der Lage als Titel. Alle mit „Komme“ werden Beteiligte.", "Anlegen");
         // a live update may have linked it meanwhile
-        if (!ok || _alarm is not { MayConvert: true })
+        if (!ok || _alarm is not { MayCreateOperation: true })
         {
             return;
         }

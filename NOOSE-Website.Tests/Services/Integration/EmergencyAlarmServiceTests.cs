@@ -84,6 +84,9 @@ public sealed class EmergencyAlarmServiceTests
 
     private static ClaimsPrincipal Junior(string id = "junior") => As(id, Rank.SpecialAgent);
 
+    private static ClaimsPrincipal Operator(string id)
+        => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SpecialAgent).WithCodename($"Codename-{id}").AsTru().Build();
+
     private static ClaimsPrincipal Partner(string id = "partner")
         => ClaimsPrincipalBuilder.Agent(id).AsPartner(PartnerAgency.LSPD, PartnerRank.Member).Build();
 
@@ -1028,14 +1031,46 @@ public sealed class EmergencyAlarmServiceTests
     public async Task Convert_Classified_OperationIsClassified()
     {
         using var ctx = new SqliteTestContext();
+        Agents(ctx, Agent("lead", Rank.SectionChief), Agent("board", Rank.AssistantDirector),
+            Agent("hrt1", division: Division.Hrt), Agent("hrt2", division: Division.Hrt));
+        var (svc, _, _) = Build(ctx);
+        var byLeadership = await EndedAlarmAsync(svc, Leader(), Input() with { IsClassified = true },
+            ("hrt1", EmergencyAlarmAnswer.Coming));
+        var byOperator = await EndedAlarmAsync(svc, Operator("hrt1"), Input(reason: "Eile") with { IsClassified = true },
+            ("hrt2", EmergencyAlarmAnswer.Coming));
+
+        Assert.True((await svc.GetDetailAsync(byLeadership, As("board", Rank.AssistantDirector)))!.MayCreateOperation);
+        Assert.True((await svc.GetDetailAsync(byOperator, Operator("hrt1")))!.MayCreateOperation);
+        var fromBoard = await svc.ConvertToOperationAsync(byLeadership, As("board", Rank.AssistantDirector));
+        var fromOperator = await svc.ConvertToOperationAsync(byOperator, Operator("hrt1"));
+
+        Assert.Equal(DocumentClassification.Tru, StoredOperation(ctx, fromBoard).SecrecyLevel);
+        Assert.Equal(DocumentClassification.Tru, StoredOperation(ctx, fromOperator).SecrecyLevel);
+    }
+
+    [Fact]
+    public async Task Convert_Classified_WithoutTheRightToAssignRap_StoresNothing()
+    {
+        using var ctx = new SqliteTestContext();
         Agents(ctx, Agent("lead", Rank.SectionChief), Agent("hrt1", division: Division.Hrt));
         var (svc, _, _) = Build(ctx);
         var id = await EndedAlarmAsync(svc, Leader(), Input() with { IsClassified = true },
             ("hrt1", EmergencyAlarmAnswer.Coming));
+        var open = await EndedAlarmAsync(svc, Leader(), Input());
 
-        var operationId = await svc.ConvertToOperationAsync(id, Leader());
+        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.ConvertToOperationAsync(id, Leader()));
 
-        Assert.Equal(DocumentClassification.Tru, StoredOperation(ctx, operationId).SecrecyLevel);
+        Assert.Contains("RAP-Freigabe", refused.Message);
+        Assert.Equal(0, OperationCount(ctx));
+        Assert.Null(Stored(ctx, id).OperationId);
+        // attaching stays open to leadership
+        var detail = (await svc.GetDetailAsync(id, Leader()))!;
+        Assert.True(detail.MayConvert);
+        Assert.False(detail.MayCreateOperation);
+        // an open alarm asks for no program
+        Assert.True((await svc.GetDetailAsync(open, Leader()))!.MayCreateOperation);
+        await svc.ConvertToOperationAsync(open, Leader());
+        Assert.Equal(1, OperationCount(ctx));
     }
 
     // ---------- races ----------
