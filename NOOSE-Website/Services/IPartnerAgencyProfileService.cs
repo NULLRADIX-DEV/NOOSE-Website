@@ -18,5 +18,5 @@ public interface IPartnerAgencyProfileService
 
     /// <summary>Replaces an agency's profile and rules in one save. Admin only.</summary>
     Task SaveAsync(PartnerAgency agency, PartnerFeature features, PartnerContent blocked, IReadOnlyList<PartnerRuleView> rules,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+        ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default);
 }

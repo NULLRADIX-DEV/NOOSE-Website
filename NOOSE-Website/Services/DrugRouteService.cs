@@ -352,7 +352,8 @@ public class DrugRouteService(
                 Remarks = input.Remarks.TrimToNull(),
                 FactionId = factionId,
                 Classification = input.Classification,
-                SecrecyLevel = input.SecrecyLevel,
+                SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(DrugRoute), actor, cancellationToken: cancellationToken),
             };
             if (input.Classification != Classification.Unknown)
             {
@@ -387,7 +388,8 @@ public class DrugRouteService(
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
-        Permission.RequireMayAssignClassification(actor, route.SecrecyLevel, input.SecrecyLevel);
+        var level = input.SecrecyLevel ?? route.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, route.SecrecyLevel, level);
 
         // an unchanged faction may stay even if the actor cannot open it
         var factionId = input.FactionId == route.FactionId
@@ -408,14 +410,14 @@ public class DrugRouteService(
             route.Description = input.Description.TrimToNull();
             route.Findings = input.Findings.TrimToNull();
             route.Remarks = input.Remarks.TrimToNull();
-            CriticalChange.NoteSecrecy(db, nameof(DrugRoute), id, route.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-            route.SecrecyLevel = input.SecrecyLevel;
+            CriticalChange.NoteSecrecy(db, nameof(DrugRoute), id, route.SecrecyLevel, level, input.SecrecyReason, actor);
+            route.SecrecyLevel = level;
             if (factionId != oldFactionId)
             {
                 route.FactionId = factionId;
                 await NoteFactionChangeAsync(db, route, oldFactionId, factionId, actor, cancellationToken);
             }
-            await sapGrants.SetInSaveAsync(db, nameof(DrugRoute), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+            await sapGrants.SetInSaveAsync(db, nameof(DrugRoute), id, level, input.SapAgentIds, actor, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         finally
@@ -971,9 +973,9 @@ public class DrugRouteService(
             .Select(f => new { f.Id, f.Name, f.SecrecyLevel })
             .ToListAsync(cancellationToken);
         string Name(string? id) => factions.FirstOrDefault(f => f.Id == id) is { } f
-            && f.SecrecyLevel == DocumentClassification.None ? f.Name : Unnamed;
+            && !DocumentClassificationRules.IsRestricted(f.SecrecyLevel) ? f.Name : Unnamed;
         // the faction history is read by everyone who sees the faction
-        var routeLabel = route.IsRestricted ? "eine eingestufte Route" : $"{route.Designation} ({route.CaseNumber})";
+        var routeLabel = DocumentClassificationRules.IsRestricted(route.SecrecyLevel) ? "eine eingestufte Route" : $"{route.Designation} ({route.CaseNumber})";
 
         if (fromId is not null)
         {

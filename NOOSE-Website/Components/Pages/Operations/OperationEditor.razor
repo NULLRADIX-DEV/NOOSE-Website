@@ -5,6 +5,7 @@
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -109,7 +110,7 @@ else
 
         if (!IsEdit)
         {
-            _clearance = ClearanceDraft.ForNew(_user);
+            _clearance = await ClearanceDefaults.ForNewAsync(nameof(Operation), _user);
             _input = new OperationInput();
             _prelinkName = await PrelinkNameAsync();
             _load = false;
@@ -124,7 +125,7 @@ else
         }
         if (_input is not null)
         {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, _input.SecrecyLevel, _user);
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
             _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _load = false;

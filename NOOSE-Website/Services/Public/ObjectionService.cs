@@ -371,7 +371,6 @@ public class ObjectionService(
             Title = string.IsNullOrWhiteSpace(title) ? $"Einspruch {row.CaseNumber}" : title.Trim(),
             Status = CaseStatus.Open,
             Classification = Classification.Unknown,
-            SecrecyLevel = DocumentClassification.None,
         }, actor, cancellationToken);
 
         // Compare-and-swap, not a tracked write: two tabs would otherwise open two cases and the last writer would

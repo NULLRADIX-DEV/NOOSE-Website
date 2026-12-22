@@ -16,8 +16,8 @@ public record PartnerUnitShareState(string UnitId, PartnerAgency Agency, bool In
 /// <summary>Selectable partner account for an individual release.</summary>
 public record PartnerAccountOption(string AgentId, string Codename, PartnerAgency Agency, string? UnitId);
 
-/// <summary>Release coverage of one record type for an agency: total records and how many are released agency-wide.</summary>
-public record PartnerTypeShareSummary(string TypeKey, string DisplayName, int TotalRecords, int SharedRecords);
+/// <summary>Release coverage of one record type: releasable, released and still on FAP.</summary>
+public record PartnerTypeShareSummary(string TypeKey, string DisplayName, int TotalRecords, int SharedRecords, int OnFap = 0);
 
 /// <summary>Leadership-only partner releases: one active row per (entity, agency, account), whole-record or per child.</summary>
 public interface IPartnerShareService
@@ -36,34 +36,34 @@ public interface IPartnerShareService
 
     /// <summary>Set/clear the release to one partner unit; validUntil applies when setExpiry (null = unlimited, past rejected). Leadership.</summary>
     Task SetUnitAsync(string entityType, string entityId, string partnerUnitId, bool released, bool includesChildren,
-        bool setExpiry, DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+        bool setExpiry, DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Active partner accounts that can receive an individual release.</summary>
     Task<IReadOnlyList<PartnerAccountOption>> GetSelectablePartnersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Set/clear the parent release for one agency; includesChildren = whole record.</summary>
-    Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Like <see cref="SetParentAsync(string, string, PartnerAgency, bool, bool, ClaimsPrincipal, CancellationToken)"/> but also sets the end date (null = unlimited); a past date is rejected.</summary>
-    Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren, DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Like <see cref="SetParentAsync(string, string, PartnerAgency, bool, bool, ClaimsPrincipal, bool, CancellationToken)"/> but also sets the end date (null = unlimited); a past date is rejected.</summary>
+    Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren, DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Set/clear the release of a single child item for one agency.</summary>
-    Task SetChildAsync(string childType, string childId, PartnerAgency agency, bool released, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task SetChildAsync(string childType, string childId, PartnerAgency agency, bool released, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Set/clear the parent release for a single partner account; agency is taken from the account.</summary>
-    Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Like <see cref="SetIndividualParentAsync(string, string, string, bool, bool, ClaimsPrincipal, CancellationToken)"/> but also sets the end date (null = unlimited); a past date is rejected.</summary>
-    Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren, DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Like <see cref="SetIndividualParentAsync(string, string, string, bool, bool, ClaimsPrincipal, bool, CancellationToken)"/> but also sets the end date (null = unlimited); a past date is rejected.</summary>
+    Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren, DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Extend, shorten or clear (null) the end date of an existing release; partnerAgentId null = the agency-wide one. A past date is rejected.</summary>
-    Task SetValidUntilAsync(string entityType, string entityId, PartnerAgency agency, string? partnerAgentId, DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task SetValidUntilAsync(string entityType, string entityId, PartnerAgency agency, string? partnerAgentId, DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Release coverage per releasable type for one agency (agency-wide shares only).</summary>
     Task<IReadOnlyList<PartnerTypeShareSummary>> GetTypeSummariesAsync(PartnerAgency agency, CancellationToken cancellationToken = default);
 
     /// <summary>Release or withdraw a whole record type for one agency at once; returns how many records were newly released (or withdrawn).</summary>
-    Task<int> SetTypeAsync(string entityType, PartnerAgency agency, bool released, bool includesChildren, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task<int> SetTypeAsync(string entityType, PartnerAgency agency, bool released, bool includesChildren, ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default);
 
     // ---- Request workflow (agents below leadership submit; leadership decides) ----
 
@@ -77,7 +77,7 @@ public interface IPartnerShareService
 
     /// <summary>Approve a pending partner-release request; creates the PartnerShare and marks the request Approved.</summary>
     Task ApprovePartnerShareRequestAsync(ClaimsPrincipal actor, string requestId, string? note,
-        CancellationToken cancellationToken = default);
+        bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Reject a pending partner-release request.</summary>
     Task RejectPartnerShareRequestAsync(ClaimsPrincipal actor, string requestId, string? note,
@@ -95,7 +95,7 @@ public interface IPartnerShareService
 
     /// <summary>Answers an inquiry by releasing one chosen record to the agency or the asking account; notifies the asker.</summary>
     Task ApprovePartnerInquiryAsync(ClaimsPrincipal actor, string requestId, string entityType, string entityId,
-        bool toAccountOnly, bool includesChildren, string? note, CancellationToken cancellationToken = default);
+        bool toAccountOnly, bool includesChildren, string? note, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Declines an inquiry; notifies the asker.</summary>
     Task RejectPartnerInquiryAsync(ClaimsPrincipal actor, string requestId, string? note,

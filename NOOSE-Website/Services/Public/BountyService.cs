@@ -505,7 +505,8 @@ public class BountyService(
     /// <summary>The record behind the notice, refusing the classified and the deleted — the publication gate itself.</summary>
     private static Task<Person> RequireOpenRecordAsync(AppDbContext db, OeffentlicheFahndung row,
         ClaimsPrincipal actor, CancellationToken cancellationToken)
-        => PublicWantedService.RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        => PublicWantedService.RequirePublishableRecordAsync(db, row, actor, cancellationToken,
+            forDraft: row.Status is PublicWantedStatus.Entwurf or PublicWantedStatus.Beantragt);
 
     /// <summary>Money on a live notice changes what is outside, so it answers to the board's own switch.</summary>
     private Task RequireLiveModuleAsync(OeffentlicheFahndung row, CancellationToken cancellationToken)

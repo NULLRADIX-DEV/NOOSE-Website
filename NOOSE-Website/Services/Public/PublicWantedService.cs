@@ -488,7 +488,7 @@ public class PublicWantedService(
 
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        await RequireOpenAsync(db, person, actor, cancellationToken);
+        await RequireOpenAsync(db, person, forDraft: true, actor, cancellationToken);
 
         // person kinds only: an advertised licence plate hangs off the same file and must not block the manhunt
         var live = await db.OeffentlicheFahndungen
@@ -564,7 +564,7 @@ public class PublicWantedService(
 
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        await RequireOpenAsync(db, person, actor, cancellationToken);
+        await RequireOpenAsync(db, person, forDraft: true, actor, cancellationToken);
 
         var name = Cut(subject.Trim(), MaxDisplayName);
         if (name.Length == 0)
@@ -705,7 +705,7 @@ public class PublicWantedService(
 
     /// <summary>A date picked in the editor is local midnight; outside it must mean "to the end of that day".</summary>
     public async Task<PublicWantedPublishOutcome> PublishAsync(string id, string? justification, ClaimsPrincipal actor,
-        CancellationToken cancellationToken = default)
+        bool openRecord = false, CancellationToken cancellationToken = default)
     {
         // first, so a read-only supervisor does not even learn whether any module is on
         Permission.RequirePublicWantedWrite(actor);
@@ -726,7 +726,7 @@ public class PublicWantedService(
             throw new InvalidOperationException("Eine Ausschreibung ohne Aktenbezug lässt sich nicht veröffentlichen.");
         }
 
-        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken, forDraft: true);
         // checked here as well so a request is never filed for content that approval would have to refuse; the
         // authoritative run is inside PublishRowAsync, which both entry points share
         RequirePublishableContent(row);
@@ -762,6 +762,7 @@ public class PublicWantedService(
             return PublicWantedPublishOutcome.Requested;
         }
 
+        await OpenForPublishingAsync(db, person, openRecord, actor, cancellationToken);
         await PublishRowAsync(db, row, person, actor, cancellationToken);
         return PublicWantedPublishOutcome.Published;
     }
@@ -863,7 +864,8 @@ public class PublicWantedService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.OeffentlicheFahndungen.FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new InvalidOperationException(NotFound);
-        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken,
+            forDraft: !PubliclyVisible.Contains(row.Status));
 
         // the one action that overrules the author again — that is what the button is for
         row.PublicHazardLevel = HazardLevelLogic.From(person.ThreatScore);
@@ -1167,7 +1169,7 @@ public class PublicWantedService(
             ?? throw new InvalidOperationException("Die Ausschreibung liegt nicht im Papierkorb.");
 
         // the file may have become a Verschlusssache while the notice sat in the bin
-        await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        await RequirePublishableRecordAsync(db, row, actor, cancellationToken, forDraft: true);
 
         row.IsDeleted = false;
         row.DeletedAt = null;
@@ -1201,7 +1203,7 @@ public class PublicWantedService(
     }
 
     public async Task ApprovePublicationRequestAsync(string requestId, string? note, ClaimsPrincipal actor,
-        CancellationToken cancellationToken = default)
+        bool openRecord = false, CancellationToken cancellationToken = default)
     {
         // the write guard first: approving publishes, and RequireHighestClassification alone admits the read-only
         // supervision and the demo principal, which would mint a case number and copy a photo before the
@@ -1213,7 +1215,8 @@ public class PublicWantedService(
         var (request, row) = await PendingRequestAsync(db, requestId, cancellationToken);
         // after the row for the same reason as the direct path: the kind decides which module has to be live
         await RequireModulesAsync(row.Kind, cancellationToken);
-        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        var person = await RequirePublishableRecordAsync(db, row, actor, cancellationToken, forDraft: true);
+        await OpenForPublishingAsync(db, person, openRecord, actor, cancellationToken);
 
         DecideRequest(request, approved: true, note, actor);
         await PublishRowAsync(db, row, person, actor, cancellationToken);
@@ -1453,7 +1456,7 @@ public class PublicWantedService(
     /// <summary>Loads the file behind a notice and refuses a classified or deleted one, rank-independently.</summary>
     /// <remarks>Internal rather than private: the bounty service names this gate instead of copying its predicate.</remarks>
     internal static async Task<Person> RequirePublishableRecordAsync(AppDbContext db, OeffentlicheFahndung row,
-        ClaimsPrincipal actor, CancellationToken cancellationToken)
+        ClaimsPrincipal actor, CancellationToken cancellationToken, bool forDraft = false)
     {
         if (row.PersonId is null)
         {
@@ -1463,14 +1466,30 @@ public class PublicWantedService(
         // no IgnoreQueryFilters: a soft-deleted file blocks publication the same way a missing one does
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == row.PersonId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        await RequireOpenAsync(db, person, actor, cancellationToken);
+        await RequireOpenAsync(db, person, forDraft, actor, cancellationToken);
         return person;
     }
 
-    /// <summary>Every level blocks, FAP and the Board included; the message depends on who is asking.</summary>
-    private static async Task RequireOpenAsync(AppDbContext db, Person person, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    /// <summary>Opens a FAP record on the way outside, only once that was confirmed.</summary>
+    private static async Task OpenForPublishingAsync(AppDbContext db, Person person, bool openRecord, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
     {
-        if (person.SecrecyLevel == DocumentClassification.None)
+        if (person.SecrecyLevel != DocumentClassification.Fap)
+        {
+            return;
+        }
+        if (!openRecord)
+        {
+            throw new ReleaseOpeningRequiredException();
+        }
+        await ReleaseOpening.StageAsync(db, nameof(Person), person.Id, "Öffentliche Fahndung", actor, cancellationToken);
+    }
+
+    /// <summary>Only Open may be live, a draft may sit on FAP; the message depends on the viewer.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, Person person, bool forDraft, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (person.SecrecyLevel == DocumentClassification.None
+            || (forDraft && person.SecrecyLevel == DocumentClassification.Fap && ClearanceScope.From(actor).CanSee(person.SecrecyLevel)))
         {
             return;
         }

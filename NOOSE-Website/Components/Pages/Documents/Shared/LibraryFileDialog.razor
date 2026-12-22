@@ -70,7 +70,7 @@
         || ((IsProcessing || _files.Count == 1) && string.IsNullOrWhiteSpace(_title));
     private string _title = string.Empty;
     private string? _category;
-    private DocumentClassification _classification;
+    private DocumentClassification? _classification;
 
     protected override void OnInitialized()
     {
@@ -115,7 +115,7 @@
         if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Clearance, _classification) is { } reason)
         {
             MudDialog.Close(DialogResult.Ok(new Result(string.IsNullOrWhiteSpace(_title) ? null : _title.Trim(), _category,
-                _classification, Clearance.ListToSend(_classification), reason, _files)));
+                _classification ?? Clearance.Stored, Clearance.ListToSend(_classification), reason, _files)));
         }
     }
 

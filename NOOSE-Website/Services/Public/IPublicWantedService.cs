@@ -92,7 +92,7 @@ public interface IPublicWantedService
 
     /// <summary>Publish directly (rank ≥ 3) or file a request (rank 1-2); refuses a classified or deleted file either way.</summary>
     Task<PublicWantedPublishOutcome> PublishAsync(string id, string? justification, ClaimsPrincipal actor,
-        CancellationToken cancellationToken = default);
+        bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Take a notice offline with a reason; works while the module is off.</summary>
     Task RetractAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -161,7 +161,7 @@ public interface IPublicWantedService
 
     /// <summary>Approve a pending request and publish through the same body a direct publication uses.</summary>
     Task ApprovePublicationRequestAsync(string requestId, string? note, ClaimsPrincipal actor,
-        CancellationToken cancellationToken = default);
+        bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Reject a pending request; the notice falls back to a draft.</summary>
     Task RejectPublicationRequestAsync(string requestId, string? note, ClaimsPrincipal actor,

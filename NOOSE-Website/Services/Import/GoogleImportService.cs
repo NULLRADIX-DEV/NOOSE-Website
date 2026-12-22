@@ -31,7 +31,7 @@ public sealed class GoogleDocImportInput
     /// <summary>Title; empty takes the title of the Google document.</summary>
     public string? Title { get; set; }
     public string? Category { get; set; }
-    public DocumentClassification Classification { get; set; }
+    public DocumentClassification? Classification { get; set; }
 
     /// <summary>SAP list of the new document; the importing agent is always on it.</summary>
     public IReadOnlyList<string>? SapAgentIds { get; set; }
@@ -91,7 +91,8 @@ public sealed partial class GoogleImportService(
 
             document.Title = Cap(TestEngine.Trim(input.Title) ?? conversion.Title ?? sourceName ?? "Google-Dokument", 300);
             document.Category = input.Category.TrimToNull() is { } category ? Cap(category, 120) : null;
-            document.SecrecyLevel = input.Classification;
+            document.SecrecyLevel = input.Classification
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Document), actor, cancellationToken: cancellationToken);
             document.ContentHtml = conversion.EditableHtml;
             document.ImportedHtml = input.Mode == GoogleImportMode.Original ? conversion.OriginalHtml : null;
             Stamp(document, sourceKind, sourceId, actor);

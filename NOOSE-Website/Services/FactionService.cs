@@ -315,7 +315,8 @@ public class FactionService(
             Targets = input.Targets.TrimToNull(),
             Description = input.Description.TrimToNull(),
             Classification = input.Classification,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Faction), actor, input.IsBadFaction && !input.IsStateFaction, cancellationToken: cancellationToken),
             IsStateFaction = input.IsStateFaction,
             IsBadFaction = input.IsBadFaction && !input.IsStateFaction,
             EstimatedMemberCount = input.EstimatedMemberCount,
@@ -378,6 +379,7 @@ public class FactionService(
             if (added.Count > 0)
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await ReleaseOpening.ForMembersAsync(db, added, actor, cancellationToken);
                 foreach (var pid in added)
                 {
                     await FactionColleaguesSyncAsync(db, pid, cancellationToken);
@@ -423,6 +425,8 @@ public class FactionService(
 
         var oldMentions = MentionScope(faction);
         var wasRestricted = faction.IsRestricted;
+        var wasBadFaction = faction.IsBadFaction;
+        var oldLevel = faction.SecrecyLevel;
         faction.Name = input.Name.Trim();
         faction.Kind = input.Kind.TrimToNull();
         faction.Radio = input.Radio.TrimToNull();
@@ -432,9 +436,10 @@ public class FactionService(
         faction.RecognitionColor = input.RecognitionColor.TrimToNull();
         faction.Targets = input.Targets.TrimToNull();
         faction.Description = input.Description.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, faction.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(Faction), id, faction.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        faction.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? faction.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, faction.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(Faction), id, faction.SecrecyLevel, level, input.SecrecyReason, actor);
+        faction.SecrecyLevel = level;
         faction.IsStateFaction = input.IsStateFaction;
         faction.IsBadFaction = input.IsBadFaction && !input.IsStateFaction;
         faction.EstimatedMemberCount = input.EstimatedMemberCount;
@@ -466,8 +471,12 @@ public class FactionService(
             }
         }
 
-        await sapGrants.SetInSaveAsync(db, nameof(Faction), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Faction), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        if (faction.IsBadFaction && level == oldLevel && !wasBadFaction)
+        {
+            await ReleaseOpening.ForFactionAsync(db, id, actor, cancellationToken);
+        }
         if (!StockSnapshot(faction).SequenceEqual(stockBefore, StringComparer.Ordinal))
         {
             await FactionRecency.StampAsync(db, id, FactionRecencyFacet.Stock, cancellationToken);
@@ -519,6 +528,7 @@ public class FactionService(
         faction.DeletedAt = null;
         faction.DeletedById = null;
         await db.SaveChangesAsync(cancellationToken);
+        await ReleaseOpening.ForFactionAsync(db, id, actor, cancellationToken);
     }
 
     public async Task ArchiveAsync(string id, string? reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -549,6 +559,7 @@ public class FactionService(
         db.AuditLogs.Add(ManualAudit.Row(nameof(Faction), id,
             archived ? AuditAction.Archived : AuditAction.Unarchived, actor, note));
         await db.SaveChangesAsync(cancellationToken);
+        await ReleaseOpening.ForFactionAsync(db, id, actor, cancellationToken);
     }
 
     public async Task ClassificationSetAsync(string id, Classification @new, string? justification, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -667,6 +678,7 @@ public class FactionService(
             oldFactionIds = await OtherFactionMembershipsEndAsync(db, personId, factionId, actor, cancellationToken);
         }
         await db.SaveChangesAsync(cancellationToken);
+        await ReleaseOpening.ForMembersAsync(db, [personId], actor, cancellationToken);
         await FactionColleaguesSyncAsync(db, personId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         await FactionRecency.StampAsync(db, factionId, FactionRecencyFacet.Members, cancellationToken);
@@ -798,6 +810,7 @@ public class FactionService(
         if (changed)
         {
             await db.SaveChangesAsync(cancellationToken);
+            await ReleaseOpening.ForMembersAsync(db, affected, actor, cancellationToken);
             foreach (var pid in affected)
             {
                 await FactionColleaguesSyncAsync(db, pid, cancellationToken);
@@ -870,6 +883,7 @@ public class FactionService(
         // Soft-delete keeps the membership as a history entry; colleague sync then sees only active members.
         db.FactionMembers.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
+        await ReleaseOpening.ForMembersAsync(db, [personId], actor, cancellationToken);
         await FactionColleaguesSyncAsync(db, personId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         await FactionRecency.StampAsync(db, factionId, FactionRecencyFacet.Members, cancellationToken);
@@ -1201,7 +1215,7 @@ public class FactionService(
     /// <summary>Stages stock designations into the shared suggestion catalog; classified factions are excluded, staged within the caller's SaveChanges.</summary>
     private async Task SuggestionsStageAsync(AppDbContext db, Faction faction, CancellationToken cancellationToken)
     {
-        if (faction.IsRestricted)
+        if (DocumentClassificationRules.IsRestricted(faction.SecrecyLevel))
         {
             return;
         }

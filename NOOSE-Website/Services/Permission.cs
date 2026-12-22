@@ -155,6 +155,15 @@ public static class Permission
         }
     }
 
+    /// <summary>Require classification permission for a chosen level; the default level needs none.</summary>
+    public static void RequireMayAssignClassification(ClaimsPrincipal actor, DocumentClassification? chosen)
+    {
+        if (chosen is { } level)
+        {
+            RequireMayAssignClassification(actor, level);
+        }
+    }
+
     /// <summary>Require the right to move a record to another level; an unchanged level needs none.</summary>
     /// <remarks>A listed agent below leadership edits a SAP record without being able to assign SAP.</remarks>
     public static void RequireMayAssignClassification(ClaimsPrincipal actor, DocumentClassification old,

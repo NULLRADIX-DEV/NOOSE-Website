@@ -69,11 +69,12 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
             Title = title,
             Category = input.Category.TrimToNull(),
             ContentHtml = HtmlCleanup.Clean(input.ContentHtml),
-            SecrecyLevel = input.Classification,
             OwnerTaskforceId = input.OwnerTaskforceId.TrimToNull(),
         };
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        document.SecrecyLevel = input.Classification
+            ?? await DefaultClearance.ForNewAsync(db, nameof(Document), actor, cancellationToken: cancellationToken);
         db.Documents.Add(document);
         await sapGrants.SetInSaveAsync(db, nameof(Document), document.Id, document.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -99,7 +100,8 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         }
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), document.Id, document.SecrecyLevel, cancellationToken);
-        Permission.RequireMayAssignClassification(actor, document.SecrecyLevel, input.Classification);
+        var level = input.Classification ?? document.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, document.SecrecyLevel, level);
 
         document.Title = title;
         document.Category = input.Category.TrimToNull();
@@ -109,9 +111,9 @@ public class DocumentService(IDbContextFactory<AppDbContext> dbFactory, ISapGran
         {
             document.ContentHtml = HtmlCleanup.Clean(input.ContentHtml);
         }
-        CriticalChange.NoteSecrecy(db, nameof(Document), id, document.SecrecyLevel, input.Classification, input.SecrecyReason, actor);
-        document.SecrecyLevel = input.Classification;
-        await sapGrants.SetInSaveAsync(db, nameof(Document), id, input.Classification, input.SapAgentIds, actor, cancellationToken);
+        CriticalChange.NoteSecrecy(db, nameof(Document), id, document.SecrecyLevel, level, input.SecrecyReason, actor);
+        document.SecrecyLevel = level;
+        await sapGrants.SetInSaveAsync(db, nameof(Document), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 

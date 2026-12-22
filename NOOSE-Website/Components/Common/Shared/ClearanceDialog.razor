@@ -16,22 +16,23 @@
 
     [Parameter, EditorRequired] public ClearanceDraft Draft { get; set; } = default!;
 
-    private DocumentClassification _level;
+    private DocumentClassification? _level;
 
     protected override void OnInitialized() => _level = Draft.Stored;
 
     private async Task SaveAsync()
     {
-        var agents = Draft.ListToSend(_level);
-        var untouched = _level == Draft.Stored && agents is null && Draft.Problem(_level) is null;
+        var level = _level ?? Draft.Stored;
+        var agents = Draft.ListToSend(level);
+        var untouched = level == Draft.Stored && agents is null && Draft.Problem(level) is null;
         if (untouched)
         {
             Cancel();
             return;
         }
-        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Draft, _level) is { } reason)
+        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Draft, level) is { } reason)
         {
-            MudDialog.Close(DialogResult.Ok(new Result(_level, agents, reason)));
+            MudDialog.Close(DialogResult.Ok(new Result(level, agents, reason)));
         }
     }
 

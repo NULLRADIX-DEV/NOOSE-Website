@@ -327,7 +327,9 @@ public sealed class DrugRouteServiceTests
         SqliteTestContext ctx, DrugRouteService svc, bool whole)
     {
         SeedFactions(ctx);
-        var route = await svc.CreateAsync(Input("Kokain Nord", "a"), Leader());
+        var input = Input("Kokain Nord", "a");
+        input.SecrecyLevel = DocumentClassification.None;
+        var route = await svc.CreateAsync(input, Leader());
         var released = await svc.StationAddAsync(route.Id, new() { Location = "Hafen" }, Leader());
         await svc.StationAddAsync(route.Id, new() { Location = "Labor" }, Leader());
         await svc.PhotoAddAsync(route.Id, null, null, new MemoryStream([1]), "a.jpg", "image/jpeg", 1, Leader());

@@ -35,7 +35,7 @@ public interface IPublicFactionProfileService
     Task UpdateSnapshotAsync(PublicFactionProfileInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Put a profile outside; refuses a classified or deleted faction file.</summary>
-    Task PublishAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    Task PublishAsync(string id, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default);
 
     /// <summary>Take a profile offline with a reason; works while the module is off.</summary>
     Task RetractAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

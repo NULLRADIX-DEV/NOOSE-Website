@@ -61,6 +61,17 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.NotEmpty(_db.People.OrderBy(level).ToQueryString());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Members_of_bad_factions_translate(bool includeFap)
+    {
+        var sql = ReleaseOpening.BadFactionPeople(_db, includeFap).Where(p => p.SecrecyLevel == DocumentClassification.Fap).ToQueryString();
+
+        Assert.Contains("EXISTS", sql, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe` = 4", sql, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Life_status_rank_translates()
     {

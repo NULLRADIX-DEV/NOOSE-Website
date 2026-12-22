@@ -222,7 +222,10 @@
         {
             await _editor.MarkSavedAsync();
         }
-        await Profiles.PublishAsync(_input.Id, User);
+        if (!await OpeningPrompt.RunAsync(DialogService, open => Profiles.PublishAsync(_input.Id, User, open)))
+        {
+            return;
+        }
         Snackbar.Add("Profil veröffentlicht.", Severity.Success);
     });
 

@@ -11,9 +11,9 @@
             @* dialog needs input *@
             <button type="button" class="noose-inline-aktiv noose-inline-kurz noose-inline-knopf" title="Zum Bearbeiten klicken"
                     aria-label="Freigabestufe bearbeiten" @onclick="EditClearance">
-                @if (Operation.SecrecyLevel == DocumentClassification.None)
+                @if (Operation.SecrecyLevel == DocumentClassification.Fap)
                 {
-                    <span class="noose-inline-leer">@DocumentClassificationDisplay.Label(DocumentClassification.None)</span>
+                    <span class="noose-inline-leer">@DocumentClassificationDisplay.Label(DocumentClassification.Fap)</span>
                 }
                 else
                 {

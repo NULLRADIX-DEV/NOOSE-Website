@@ -15,8 +15,8 @@ public class DocumentInput
     /// <see cref="ContentHtml"/> carries, also when the document was converted in the meantime.</summary>
     public bool KeepContent { get; set; }
 
-    /// <summary>Classification level; the service checks the actor may set it.</summary>
-    public DocumentClassification Classification { get; set; }
+    /// <summary>Clearance level; null takes the default on a new document and keeps a stored one.</summary>
+    public DocumentClassification? Classification { get; set; }
 
     /// <summary>Why the secrecy level is loosened; required by the service when the audience widens.</summary>
     public string? SecrecyReason { get; set; }

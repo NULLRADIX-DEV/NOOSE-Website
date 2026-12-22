@@ -123,7 +123,7 @@ public class PublicFactionProfileService(
         var faction = await db.Factions.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == factionId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        await RequireOpenAsync(db, faction, actor, cancellationToken);
+        await RequireOpenAsync(db, faction, forDraft: true, actor, cancellationToken);
 
         // One live profile per faction, checked over the living rows instead of by a unique index: with soft delete an
         // index would block the faction forever. The query filter drops the deleted rows, which is exactly right —
@@ -185,7 +185,7 @@ public class PublicFactionProfileService(
         await SaveAndInvalidateAsync(db, cancellationToken);
     }
 
-    public async Task PublishAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task PublishAsync(string id, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         // first, so a read-only supervisor does not even learn whether the module is on
         Permission.RequirePublicFactionProfileWrite(actor);
@@ -200,10 +200,15 @@ public class PublicFactionProfileService(
             throw new InvalidOperationException("Das Profil ist bereits veröffentlicht.");
         }
 
-        var faction = await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        var faction = await RequirePublishableRecordAsync(db, row, actor, cancellationToken, forDraft: true);
+        if (faction.SecrecyLevel == DocumentClassification.Fap && !openRecord)
+        {
+            throw new ReleaseOpeningRequiredException();
+        }
         // cleaned here as well as on save: this is the moment the markup becomes anonymously reachable
         row.DescriptionHtml = HtmlCleanup.Clean(row.DescriptionHtml);
         RequirePublishableContent(row);
+        await ReleaseOpening.StageAsync(db, nameof(Faction), faction.Id, "Öffentliches Profil", actor, cancellationToken);
 
         row.Status = PublicProfileStatus.Veroeffentlicht;
         row.PublishedAt = DateTime.UtcNow;
@@ -249,7 +254,8 @@ public class PublicFactionProfileService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.OeffentlicheFraktionsprofile.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new InvalidOperationException(NotFound);
-        var faction = await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        var faction = await RequirePublishableRecordAsync(db, row, actor, cancellationToken,
+            forDraft: row.Status != PublicProfileStatus.Veroeffentlicht);
 
         row.PublicHazardLevel = HazardLevelLogic.From(faction.ThreatScore);
         await SaveAndInvalidateAsync(db, cancellationToken);
@@ -328,7 +334,7 @@ public class PublicFactionProfileService(
         }
 
         // the file may have become a Verschlusssache while the profile sat in the bin
-        await RequirePublishableRecordAsync(db, row, actor, cancellationToken);
+        await RequirePublishableRecordAsync(db, row, actor, cancellationToken, forDraft: true);
 
         row.IsDeleted = false;
         row.DeletedAt = null;
@@ -472,20 +478,21 @@ public class PublicFactionProfileService(
 
     /// <summary>Loads the file behind a profile and refuses a classified or deleted one, rank-independently.</summary>
     private static async Task<Faction> RequirePublishableRecordAsync(AppDbContext db,
-        OeffentlichesFraktionsprofil row, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        OeffentlichesFraktionsprofil row, ClaimsPrincipal actor, CancellationToken cancellationToken, bool forDraft = false)
     {
         // no IgnoreQueryFilters: a soft-deleted file blocks publication the same way a missing one does
         var faction = await db.Factions.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == row.FactionId, cancellationToken)
             ?? throw new InvalidOperationException(RecordNotFound);
-        await RequireOpenAsync(db, faction, actor, cancellationToken);
+        await RequireOpenAsync(db, faction, forDraft, actor, cancellationToken);
         return faction;
     }
 
-    /// <summary>Every level blocks, FAP and the Board included; the message depends on who is asking.</summary>
-    private static async Task RequireOpenAsync(AppDbContext db, Faction faction, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    /// <summary>Only Open may be live, a draft may sit on FAP; the message depends on the viewer.</summary>
+    private static async Task RequireOpenAsync(AppDbContext db, Faction faction, bool forDraft, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
-        if (faction.SecrecyLevel == DocumentClassification.None)
+        if (faction.SecrecyLevel == DocumentClassification.None
+            || (forDraft && faction.SecrecyLevel == DocumentClassification.Fap && ClearanceScope.From(actor).CanSee(faction.SecrecyLevel)))
         {
             return;
         }

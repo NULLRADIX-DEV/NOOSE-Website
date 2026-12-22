@@ -354,7 +354,7 @@ public class EmergencyAlarmService(IDbContextFactory<AppDbContext> dbFactory, Em
             Status = OperationStatus.Running,
             Location = alarm.Location,
             // inherit secrecy
-            SecrecyLevel = alarm.IsClassified ? DocumentClassification.Tru : DocumentClassification.None,
+            SecrecyLevel = alarm.IsClassified ? DocumentClassification.Tru : null,
             // already UTC, must not shift
             Start = DateTime.SpecifyKind(alarm.TriggeredAt, DateTimeKind.Utc),
         }, actor, cancellationToken);

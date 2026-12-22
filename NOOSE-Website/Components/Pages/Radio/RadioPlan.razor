@@ -142,7 +142,7 @@ else
                             <MudText Typo="Typo.body1" Style="font-family:var(--mud-typography-monospace,monospace);">
                                 <b>@context.Frequency</b>
                             </MudText>
-                            @if (context.SecrecyLevel != DocumentClassification.None)
+                            @if (DocumentClassificationRules.IsRestricted(context.SecrecyLevel))
                             {
                                 <MudTooltip Text="@DocumentClassificationDisplay.Label(context.SecrecyLevel)">
                                     <MudIcon Icon="@Icons.Material.Filled.Lock" Color="@ClearanceChip.Tone(context.SecrecyLevel)" Size="Size.Small" />

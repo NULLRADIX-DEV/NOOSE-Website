@@ -1,5 +1,6 @@
 @* Leadership-only: release a single child item to partner agencies (DoJ/LSPD/LSMD). *@
 @inject IPartnerShareService ShareService
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -7,6 +8,7 @@
         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
             Geben Sie diesen einzelnen Eintrag gezielt für Partnerbehörden frei. Wirksam, sobald die
             übergeordnete Akte als Hülle (ohne „Ganze Akte") für die jeweilige Behörde freigegeben ist.
+            Steht die Akte auf FAP, wird sie mit der Freigabe auf „Offen“ gestuft.
         </MudText>
         @if (_load)
         {
@@ -70,7 +72,7 @@
     {
         try
         {
-            await ShareService.SetChildAsync(ChildType, ChildId, st.Agency, released, _user);
+            await OpeningPrompt.RunAsync(DialogService, open => ShareService.SetChildAsync(ChildType, ChildId, st.Agency, released, _user, open));
             await ReloadAsync();
         }
         catch (Exception ex)

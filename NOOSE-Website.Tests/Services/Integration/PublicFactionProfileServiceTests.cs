@@ -8,6 +8,7 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
+using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 using NOOSE_Website.Tests.Infrastructure;
 
@@ -219,7 +220,6 @@ public sealed class PublicFactionProfileServiceTests
     // ---- the classification gate ----
 
     [Theory]
-    [InlineData(DocumentClassification.Fap)]
     [InlineData(DocumentClassification.Leadership)]
     [InlineData(DocumentClassification.Tru)]
     [InlineData(DocumentClassification.Hrb)]
@@ -231,7 +231,23 @@ public sealed class PublicFactionProfileServiceTests
 
         await ClassifyAsync(ctx, f => f.SecrecyLevel = level);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, Leader(), openRecord: true));
+    }
+
+    [Fact]
+    public async Task Publishing_a_fap_faction_asks_first_and_then_opens_it()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await DraftAsync(host);
+        await ClassifyAsync(ctx, f => f.SecrecyLevel = DocumentClassification.Fap);
+
+        await Assert.ThrowsAsync<ReleaseOpeningRequiredException>(() => host.Service.PublishAsync(id, Leader()));
+        await host.Service.PublishAsync(id, Leader(), openRecord: true);
+
+        await using var db = ctx.NewContext();
+        Assert.Equal(PublicProfileStatus.Veroeffentlicht, db.OeffentlicheFraktionsprofile.Single(p => p.Id == id).Status);
+        Assert.All(db.Factions.ToList(), f => Assert.Equal(DocumentClassification.None, f.SecrecyLevel));
     }
 
     [Fact]

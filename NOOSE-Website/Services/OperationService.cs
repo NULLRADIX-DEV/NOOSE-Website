@@ -320,7 +320,8 @@ public class OperationService(
             InvolvedAgencies = input.InvolvedAgencies.TrimToNull(),
             Evidence = input.Evidence.TrimToNull(),
             Classification = input.Classification,
-            SecrecyLevel = input.SecrecyLevel,
+            SecrecyLevel = input.SecrecyLevel
+                ?? await DefaultClearance.ForNewAsync(db, nameof(Operation), actor, cancellationToken: cancellationToken),
         };
 
         if (input.Classification != Classification.Unknown)
@@ -328,7 +329,7 @@ public class OperationService(
             db.ClassificationHistory.Add(ClassificationHelper.Entry(nameof(Operation), operation.Id, input.Classification, input.ClassificationJustification, actor));
         }
 
-        await SuggestionsStageAsync(db, operation.IsRestricted, input.Type, cancellationToken);
+        await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(operation.SecrecyLevel), input.Type, cancellationToken);
 
         db.Operations.Add(operation);
         await sapGrants.SetInSaveAsync(db, nameof(Operation), operation.Id, operation.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
@@ -458,12 +459,13 @@ public class OperationService(
         operation.Legitimation = input.Legitimation.TrimToNull();
         operation.InvolvedAgencies = input.InvolvedAgencies.TrimToNull();
         operation.Evidence = input.Evidence.TrimToNull();
-        Permission.RequireMayAssignClassification(actor, operation.SecrecyLevel, input.SecrecyLevel);
-        CriticalChange.NoteSecrecy(db, nameof(Operation), id, operation.SecrecyLevel, input.SecrecyLevel, input.SecrecyReason, actor);
-        operation.SecrecyLevel = input.SecrecyLevel;
+        var level = input.SecrecyLevel ?? operation.SecrecyLevel;
+        Permission.RequireMayAssignClassification(actor, operation.SecrecyLevel, level);
+        CriticalChange.NoteSecrecy(db, nameof(Operation), id, operation.SecrecyLevel, level, input.SecrecyReason, actor);
+        operation.SecrecyLevel = level;
 
-        await SuggestionsStageAsync(db, operation.IsRestricted, input.Type, cancellationToken);
-        await sapGrants.SetInSaveAsync(db, nameof(Operation), id, input.SecrecyLevel, input.SapAgentIds, actor, cancellationToken);
+        await SuggestionsStageAsync(db, DocumentClassificationRules.IsRestricted(operation.SecrecyLevel), input.Type, cancellationToken);
+        await sapGrants.SetInSaveAsync(db, nameof(Operation), id, level, input.SapAgentIds, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         if (oldHeat != (operation.Status, operation.Type, operation.Start))

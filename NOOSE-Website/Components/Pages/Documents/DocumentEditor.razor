@@ -6,6 +6,7 @@
 @inject IDocumentService DocumentService
 @inject IGoogleImportService GoogleImport
 @inject ISapGrantService SapGrants
+@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
 @inject IDocumentTemplateService TemplateService
 @inject IPlaceholderService Placeholder
@@ -150,7 +151,7 @@ else
 
     private string _title = string.Empty;
     private string? _category;
-    private DocumentClassification _classification;
+    private DocumentClassification? _classification;
     // level and list
     private ClearanceDraft _clearance = default!;
     private string? _contentHtml;
@@ -166,7 +167,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _clearance = ClearanceDraft.ForNew(_user);
+        _clearance = await ClearanceDefaults.ForNewAsync(nameof(Document), _user);
         _edit = !string.IsNullOrEmpty(Id);
 
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);

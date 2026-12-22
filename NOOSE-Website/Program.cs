@@ -286,6 +286,7 @@ builder.Services.AddSingleton<NOOSE_Website.Services.Import.IPdfInspector, NOOSE
 builder.Services.AddScoped<IDocumentTemplateService, DocumentTemplateService>();
 builder.Services.AddScoped<IDocumentAccessService, DocumentAccessService>();
 builder.Services.AddScoped<ISapGrantService, SapGrantService>();
+builder.Services.AddScoped<IClearanceDefaults, ClearanceDefaults>();
 builder.Services.AddScoped<IClearanceGrantService, ClearanceGrantService>();
 builder.Services.AddScoped<IPlaceholderService, PlaceholderService>();
 builder.Services.AddMemoryCache();

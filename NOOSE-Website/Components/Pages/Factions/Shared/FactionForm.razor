@@ -40,9 +40,9 @@
         {
             <ClearancePicker @bind-Value="Input.SecrecyLevel" Draft="Clearance" Class="mb-2" />
         }
-        <MudSwitch T="bool" Value="Input.IsStateFaction" ValueChanged="@((bool v) => { Input.IsStateFaction = v; if (v) { Input.IsBadFaction = false; } })"
+        <MudSwitch T="bool" Value="Input.IsStateFaction" ValueChanged="@((bool v) => { Input.IsStateFaction = v; if (v) { Input.IsBadFaction = false; Clearance.SetBadFaction(false); } })"
                    Color="Color.Info" Label="Staatsfraktion (wird nie als veraltet markiert)" />
-        <MudSwitch T="bool" Value="Input.IsBadFaction" ValueChanged="@((bool v) => { Input.IsBadFaction = v; if (v) { Input.IsStateFaction = false; } })"
+        <MudSwitch T="bool" Value="Input.IsBadFaction" ValueChanged="@((bool v) => { Input.IsBadFaction = v; Clearance.SetBadFaction(v); if (v) { Input.IsStateFaction = false; } })"
                    Color="Color.Error" Label="Badfrak (kriminelle Fraktion)" />
     </MudItem>
 

@@ -107,7 +107,6 @@ public class TipTakeoverService(
             Title = string.IsNullOrWhiteSpace(title) ? $"Bürgerhinweis {tip.CaseNumber}" : title.Trim(),
             Status = CaseStatus.Open,
             Classification = Classification.Unknown,
-            SecrecyLevel = DocumentClassification.None,
         }, actor, cancellationToken);
 
         try

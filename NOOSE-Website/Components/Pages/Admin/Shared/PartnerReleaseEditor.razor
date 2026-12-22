@@ -1,11 +1,12 @@
 @* Which records a partner agency may see; the agency selector lives on the parent panel. *@
 @inject IPartnerShareService ShareService
 @inject IPartnerAgencyProfileService Profiles
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
     Gib alle Akten eines Typs auf einen Klick frei. Das legt behördenweite Freigaben an – der Partner
-    sieht damit alle Akten dieses Typs mit der Freigabestufe „Offen“.
+    sieht damit alle Akten dieses Typs, die nicht eingestuft sind. Akten auf FAP werden dabei auf „Offen“ gestuft.
 </MudText>
 <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-6">
     Hinweis: Später neu angelegte Akten musst du erneut freigeben – außer bei einer automatischen Freigabe
@@ -27,7 +28,7 @@ else
                         <div class="noose-eintrag-titel">
                             <MudText Typo="Typo.subtitle1">@t.DisplayName</MudText>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @t.SharedRecords von @t.TotalRecords für @PartnerAgencyDisplay.Name(Agency) freigegeben
+                                @t.SharedRecords von @t.TotalRecords für @PartnerAgencyDisplay.Name(Agency) freigegeben@(t.OnFap > 0 ? $", {t.OnFap} auf FAP" : "")
                             </MudText>
                             @if (_profile?.RuleFor(t.TypeKey) is { } rule)
                             {
@@ -98,7 +99,12 @@ else
         try
         {
             var whole = _wholeRecord.GetValueOrDefault(typeKey);
-            var count = await ShareService.SetTypeAsync(typeKey, Agency, released, whole, _user);
+            var count = 0;
+            if (!await OpeningPrompt.RunAsync(DialogService, async open =>
+                    count = await ShareService.SetTypeAsync(typeKey, Agency, released, whole, _user, open)))
+            {
+                return;
+            }
             var name = _summaries.FirstOrDefault(s => s.TypeKey == typeKey)?.DisplayName ?? typeKey;
             Snackbar.Add(released
                 ? $"{count} {name} für {PartnerAgencyDisplay.Name(Agency)} freigegeben."

@@ -253,7 +253,10 @@ else
                 var rules = _rules.Where(kv => kv.Value.Scope is not null)
                     .Select(kv => new PartnerRuleView(kv.Key, kv.Value.Scope!.Value, kv.Value.IncludesChildren))
                     .ToList();
-                await Units.SaveRulesAsync(id, rules, _user);
+                if (!await OpeningPrompt.RunAsync(DialogService, open => Units.SaveRulesAsync(id, rules, _user, open)))
+                {
+                    return;
+                }
             }
             Snackbar.Add("Einheit gespeichert.", Severity.Success);
             await LoadAsync();

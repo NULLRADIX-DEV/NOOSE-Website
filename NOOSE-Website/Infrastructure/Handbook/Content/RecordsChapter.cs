@@ -46,7 +46,7 @@ internal static class RecordsChapter
                 Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Kommentare,
                 Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
                 bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
-                nicht. Bei der Freigabestufe gilt die strengere der beiden. Sind beide eingestuft, aber auf
+                nicht. Bei der Freigabestufe gilt die strengere der beiden, nur Offen und FAP ergeben zusammen Offen. Sind beide eingestuft, aber auf
                 verschiedenen Stufen, wird daraus EAP, bis das Board die Stufe neu setzt.</p>
                 """,
                 DiagramKey: "personenakte",
@@ -115,12 +115,13 @@ internal static class RecordsChapter
                 """
                 <p>Die <strong>Freigabestufe</strong> bestimmt, wer eine Akte lesen darf. Es gibt sie an Personen,
                 Fraktionen, Personengruppen, Parteien, Operationen, Vorgängen, Routen, Dokumenten und Dateien der
-                Bibliothek. Eine neue Akte steht auf <em>Offen</em>. Die neun Stufen und ihre Leser:</p>
+                Bibliothek. Eine neue Akte steht auf <em>FAP</em>, es sei denn, eine automatische Freigabe für
+                Partnerbehörden trifft sie, dann steht sie auf <em>Offen</em>. Die neun Stufen und ihre Leser:</p>
                 <ul>
-                <li><strong>Offen</strong> - alle Agenten des FIB. Nur offene Akten lassen sich für
-                Partnerbehörden freigeben oder öffentlich ausschreiben.</li>
+                <li><strong>Offen</strong> - alle Agenten des FIB. Nur offene Akten sehen
+                Partnerbehörden und die Öffentlichkeit, deshalb sind sie in den Listen gekennzeichnet.</li>
                 <li><strong>FAP</strong> (Federal Access Program) - alle Agenten des FIB, nie Partnerbehörden oder
-                die Öffentlichkeit.</li>
+                die Öffentlichkeit. Das ist der Normalfall.</li>
                 <li><strong>EAP</strong> (Executive Access Program) - das Board of Directors.</li>
                 <li><strong>RAP</strong> (Rescue Access Program) - das HRT und Agenten, denen RAP einzeln vergeben
                 wurde.</li>
@@ -136,6 +137,10 @@ internal static class RecordsChapter
                 <p><strong>Wer die Stufe setzt:</strong> Offen und FAP setzt jeder mit Schreibrecht. RAP, AAP und die
                 Stufe eines Departments setzt, wer sie selbst liest. SAP geht ab Deputy Section Chief, EAP nur im
                 Board. Admins setzen jede Stufe. Das Formular bietet dir nur an, was du setzen darfst.</p>
+                <p><strong>Wenn eine FAP-Akte nach außen geht:</strong> Gibst du sie für Partner frei, schreibst sie
+                öffentlich aus oder beantragst in einer Ermittlung eine Anordnung gegen die Person, wird sie auf
+                <em>Offen</em> gestuft. Die Seite fragt dich vorher und schreibt den Grund in den Verlauf. Endet die
+                Freigabe, bleibt die Akte offen, bis jemand sie umstuft. Eingestufte Akten gehen nie nach außen.</p>
                 <p><strong>Die SAP-Liste:</strong> Bei SAP wählst du gleich die Agenten aus, du selbst kommst
                 automatisch dazu. Die Liste steht oben auf der Akte. Wer auf ihr steht und schreiben darf, ändert sie
                 mit <em>Liste ändern</em>, ebenso das Board und Admins. Mindestens ein aktiver Agent muss darauf

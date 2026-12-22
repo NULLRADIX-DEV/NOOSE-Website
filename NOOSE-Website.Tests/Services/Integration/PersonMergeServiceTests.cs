@@ -523,7 +523,7 @@ public sealed class PersonMergeServiceTests
 
     [Theory]
     [InlineData(DocumentClassification.None, DocumentClassification.Tru, DocumentClassification.Tru)]
-    [InlineData(DocumentClassification.Fap, DocumentClassification.None, DocumentClassification.Fap)]
+    [InlineData(DocumentClassification.Fap, DocumentClassification.None, DocumentClassification.None)]
     [InlineData(DocumentClassification.DepartmentGiu, DocumentClassification.Fap, DocumentClassification.DepartmentGiu)]
     [InlineData(DocumentClassification.Tru, DocumentClassification.Hrb, DocumentClassification.Leadership)]
     public async Task MergeAsync_KeepsTheStricterLevel(DocumentClassification source, DocumentClassification target,

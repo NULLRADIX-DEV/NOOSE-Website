@@ -54,6 +54,9 @@ public sealed class ClearanceOutsideTests : IDisposable
     public static TheoryData<DocumentClassification> EveryLevelButOpen
         => new(Enum.GetValues<DocumentClassification>().Where(l => l != DocumentClassification.None));
 
+    public static TheoryData<DocumentClassification> RestrictedLevels
+        => new(Enum.GetValues<DocumentClassification>().Where(DocumentClassificationRules.IsRestricted));
+
     private void AddPerson(string id, DocumentClassification level, string? name = null)
     {
         using var db = _ctx.NewContext();
@@ -93,7 +96,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         Assert.False(await Visibility.IsRecordVisibleAsync(db, nameof(Person), "fap", TestScopes.Partner(Agency)));
         // counts included
         var summary = (await Shares().GetTypeSummariesAsync(Agency)).Single(s => s.TypeKey == nameof(Person));
-        Assert.Equal((1, 1), (summary.TotalRecords, summary.SharedRecords));
+        Assert.Equal((2, 1, 1), (summary.TotalRecords, summary.SharedRecords, summary.OnFap));
     }
 
     [Theory]
@@ -142,8 +145,8 @@ public sealed class ClearanceOutsideTests : IDisposable
     }
 
     [Theory]
-    [MemberData(nameof(EveryLevelButOpen))]
-    public async Task A_record_on_any_level_takes_no_release_and_keeps_its_way_out(DocumentClassification level)
+    [MemberData(nameof(RestrictedLevels))]
+    public async Task A_record_on_any_restricted_level_takes_no_release_and_keeps_its_way_out(DocumentClassification level)
     {
         AddPerson("p", level);
         using (var db = _ctx.NewContext())
@@ -540,7 +543,10 @@ public sealed class ClearanceOutsideTests : IDisposable
             Assert.Equal(PublicWantedStatus.Veroeffentlicht, (await db.OeffentlicheFahndungen.SingleAsync()).Status);
         }
         await service.RetractAsync(id, "Test", Board());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.PublishAsync(id, null, Board()));
+        await Assert.ThrowsAsync<ReleaseOpeningRequiredException>(() => service.PublishAsync(id, null, Board()));
+        await service.PublishAsync(id, null, Board(), openRecord: true);
+        cache.Remove("OeffentlicheFahndungen");
+        Assert.Single((await service.GetBoardAsync()).Cards);
     }
 
     // ---- channels ----

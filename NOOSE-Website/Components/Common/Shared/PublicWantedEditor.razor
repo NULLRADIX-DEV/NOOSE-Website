@@ -447,7 +447,11 @@ else
         {
             await _editor.MarkSavedAsync();
         }
-        var outcome = await Wanted.PublishAsync(Id, justification, User);
+        var outcome = PublicWantedPublishOutcome.Published;
+        if (!await OpeningPrompt.RunAsync(DialogService, async open => outcome = await Wanted.PublishAsync(Id, justification, User, open)))
+        {
+            return;
+        }
         Snackbar.Add(outcome == PublicWantedPublishOutcome.Published
             ? "Ausschreibung veröffentlicht."
             : "Veröffentlichung beantragt.", Severity.Success);

@@ -1,5 +1,6 @@
 @* What an agency sees automatically and what it never sees; the agency selector lives on the parent panel. *@
 @inject IPartnerAgencyProfileService Profiles
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
@@ -189,7 +190,11 @@ else
                 .Where(r => r.Value.Scope is not null)
                 .Select(r => new PartnerRuleView(r.Key, r.Value.Scope!.Value, r.Value.IncludesChildren))
                 .ToList();
-            await Profiles.SaveAsync(_shownAgency, _features, _blocked, rules, _user);
+            if (!await OpeningPrompt.RunAsync(DialogService, open =>
+                    Profiles.SaveAsync(_shownAgency, _features, _blocked, rules, _user, open)))
+            {
+                return;
+            }
             Snackbar.Add("Behördenzugang gespeichert – wirksam beim nächsten Seitenwechsel.", Severity.Success);
             await LoadAsync();
             await OnSaved.InvokeAsync();

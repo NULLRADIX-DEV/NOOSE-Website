@@ -279,7 +279,7 @@ public static partial class DossierContextBuilder
         await AppendAffiliationsAsync(sb, db, id, view, ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Person), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted, Level: p.SecrecyLevel);
+        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(p.SecrecyLevel), Level: p.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildFactionAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -367,7 +367,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Faction), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{f.Name} ({f.CaseNumber})", sb.ToString(), f.IsRestricted, Level: f.SecrecyLevel);
+        return new DossierContext($"{f.Name} ({f.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(f.SecrecyLevel), Level: f.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildPersonGroupAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -417,7 +417,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(PersonGroup), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{g.Name} ({g.CaseNumber})", sb.ToString(), g.IsRestricted, Level: g.SecrecyLevel);
+        return new DossierContext($"{g.Name} ({g.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(g.SecrecyLevel), Level: g.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildPartyAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -463,7 +463,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Party), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), p.IsRestricted, Level: p.SecrecyLevel);
+        return new DossierContext($"{p.Name} ({p.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(p.SecrecyLevel), Level: p.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildDrugRouteAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -547,7 +547,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(DrugRoute), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{r.Designation} ({r.CaseNumber})", sb.ToString(), r.IsRestricted, Level: r.SecrecyLevel);
+        return new DossierContext($"{r.Designation} ({r.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(r.SecrecyLevel), Level: r.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildOperationAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -583,7 +583,7 @@ public static partial class DossierContextBuilder
             "Ermittlungsleiter", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Operation), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{o.Title} ({o.CaseNumber})", sb.ToString(), o.IsRestricted, Level: o.SecrecyLevel);
+        return new DossierContext($"{o.Title} ({o.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(o.SecrecyLevel), Level: o.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildCaseAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -614,7 +614,7 @@ public static partial class DossierContextBuilder
             "Fallführer", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Case), id, includeClassificationHistory: true, view, ct);
-        return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), c.IsRestricted, Level: c.SecrecyLevel);
+        return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(c.SecrecyLevel), Level: c.SecrecyLevel);
     }
 
     static async Task<DossierContext?> BuildTaskforceAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
@@ -700,7 +700,7 @@ public static partial class DossierContextBuilder
         }
 
         await AppendAttachmentsAsync(sb, db, nameof(Document), id, includeClassificationHistory: false, view, ct);
-        return new DossierContext(d.Title, sb.ToString(), d.IsRestricted, Level: d.SecrecyLevel);
+        return new DossierContext(d.Title, sb.ToString(), DocumentClassificationRules.IsRestricted(d.SecrecyLevel), Level: d.SecrecyLevel);
     }
 
     /// <summary>A statute. The only stock with no classification at all, so the viewer scope is only ever used to

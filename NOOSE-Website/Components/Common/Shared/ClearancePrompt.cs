@@ -10,7 +10,7 @@ public static class ClearancePrompt
 {
     /// <summary>Checks the list, warns before the own access goes, asks for the reason; null stops the save.</summary>
     public static async Task<string?> BeforeSaveAsync(IDialogService dialog, ISnackbar snackbar, ClearanceDraft draft,
-        DocumentClassification level)
+        DocumentClassification? level)
     {
         if (draft.Problem(level) is { } problem)
         {
@@ -22,6 +22,6 @@ public static class ClearancePrompt
         {
             return null;
         }
-        return await CriticalReasonPrompt.SecrecyAsync(dialog, draft.Stored, level);
+        return draft.IsNew ? string.Empty : await CriticalReasonPrompt.SecrecyAsync(dialog, draft.Stored, level ?? draft.Stored);
     }
 }

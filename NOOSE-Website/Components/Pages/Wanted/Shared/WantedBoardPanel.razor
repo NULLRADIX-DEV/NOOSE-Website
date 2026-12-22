@@ -67,7 +67,7 @@ else
                         <MudStack Spacing="2">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
                                 <MudText Typo="Typo.subtitle1" Style="font-weight:600;">@r.Name</MudText>
-                                @if (r.SecrecyLevel != DocumentClassification.None)
+                                @if (DocumentClassificationRules.IsRestricted(r.SecrecyLevel))
                                 {
                                     <MudTooltip Text="@DocumentClassificationDisplay.Label(r.SecrecyLevel)">
                                         <MudIcon Icon="@Icons.Material.Filled.Lock" Color="@ClearanceChip.Tone(r.SecrecyLevel)" Size="Size.Small" />

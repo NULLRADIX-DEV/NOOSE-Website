@@ -84,7 +84,7 @@ public static class OperationFieldFormat
         OperationField.Legitimation => InlineEditingRules.Normalize(i.Legitimation),
         OperationField.InvolvedAgencies => InlineEditingRules.Normalize(i.InvolvedAgencies),
         OperationField.Evidence => InlineEditingRules.Normalize(i.Evidence),
-        OperationField.SecrecyLevel => i.SecrecyLevel.ToString(),
+        OperationField.SecrecyLevel => i.SecrecyLevel?.ToString(),
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -106,7 +106,7 @@ public static class OperationFieldFormat
             case OperationField.Legitimation: i.Legitimation = text; break;
             case OperationField.InvolvedAgencies: i.InvolvedAgencies = text; break;
             case OperationField.Evidence: i.Evidence = text; break;
-            case OperationField.SecrecyLevel: i.SecrecyLevel = ParseEnum<DocumentClassification>(text); break;
+            case OperationField.SecrecyLevel: i.SecrecyLevel = text is null ? null : ParseEnum<DocumentClassification>(text); break;
             default: throw new ArgumentOutOfRangeException(nameof(field));
         }
     }

@@ -165,7 +165,6 @@ public sealed class PublicWantedServiceTests
     }
 
     [Theory]
-    [InlineData(DocumentClassification.Fap)]
     [InlineData(DocumentClassification.Tru)]
     [InlineData(DocumentClassification.Hrb)]
     [InlineData(DocumentClassification.Sap)]
@@ -177,7 +176,7 @@ public sealed class PublicWantedServiceTests
         var id = await DraftAsync(host);
         await ClassifyAsync(ctx, p => p.SecrecyLevel = level);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, null, Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, null, Leader(), openRecord: true));
     }
 
     [Fact]

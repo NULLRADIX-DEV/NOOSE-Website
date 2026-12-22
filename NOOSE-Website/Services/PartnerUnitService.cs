@@ -112,7 +112,7 @@ public class PartnerUnitService(IDbContextFactory<AppDbContext> dbFactory, IMemo
             .ToListAsync(cancellationToken);
     }
 
-    public async Task SaveRulesAsync(string unitId, IReadOnlyList<PartnerRuleView> rules, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task SaveRulesAsync(string unitId, IReadOnlyList<PartnerRuleView> rules, ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireAdmin(actor);
         foreach (var rule in rules)
@@ -129,6 +129,11 @@ public class PartnerUnitService(IDbContextFactory<AppDbContext> dbFactory, IMemo
             throw new KeyNotFoundException("Einheit nicht gefunden.");
         }
         var existing = await db.PartnerUnitReleaseRules.Where(r => r.PartnerUnitId == unitId).ToListAsync(cancellationToken);
+        var wider = rules.Where(r => existing.All(e => e.EntityType != r.EntityType || e.Scope != r.Scope)).ToList();
+        if (!openRecords)
+        {
+            await ReleaseOpening.RequireNoneOnFapAsync(db, wider, cancellationToken);
+        }
         foreach (var rule in rules)
         {
             var row = existing.FirstOrDefault(r => r.EntityType == rule.EntityType);
@@ -147,7 +152,13 @@ public class PartnerUnitService(IDbContextFactory<AppDbContext> dbFactory, IMemo
         }
         // rule rows are real deletes; the unique index would not tolerate dead rows
         db.PartnerUnitReleaseRules.RemoveRange(existing.Where(r => rules.All(n => n.EntityType != r.EntityType)));
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var rule in wider)
+        {
+            await ReleaseOpening.ForRuleAsync(db, rule.EntityType, rule.Scope, actor, cancellationToken);
+        }
+        await tx.CommitAsync(cancellationToken);
     }
 
     /// <summary>Reads every unit with its live account count.</summary>

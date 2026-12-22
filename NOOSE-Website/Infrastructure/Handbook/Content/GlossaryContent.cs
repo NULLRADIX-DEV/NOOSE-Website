@@ -309,7 +309,7 @@ internal static class GlossaryContent
             "Bestimmt, wer eine Akte lesen darf: Offen, FAP, EAP, RAP, AAP, SAP oder die Stufe eines Departments.",
             Synonyms: "Freigabestufen, VS-Stufe", ArticleKey: "art-verschlusssachen"),
         new("beg-fap", "FAP",
-            "Federal Access Program - die Grundfreigabe jedes FIB-Agenten. Eine FAP-Akte lesen alle im FIB, aber nie Partnerbehörden oder die Öffentlichkeit.",
+            "Federal Access Program - die Grundfreigabe jedes FIB-Agenten und die Stufe neuer Akten. Eine FAP-Akte lesen alle im FIB, aber nie Partnerbehörden oder die Öffentlichkeit.",
             Synonyms: "Federal Access Program", ArticleKey: "art-verschlusssachen"),
         new("beg-eap", "EAP",
             "Executive Access Program - die Stufe des Board of Directors.",

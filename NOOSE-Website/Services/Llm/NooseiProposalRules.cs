@@ -90,7 +90,7 @@ public static class NooseiProposalRules
         }
         var resolved = await RecordsReference.ResolveAsync(db, [(type, id)], cancellationToken, scope.MayAllTaskforces, scope.MeId, scope);
         return resolved.TryGetValue((type, id), out var hit) && !string.IsNullOrWhiteSpace(hit.Display)
-            ? new Target(type, id, hit.Display, hit.Classified)
+            ? new Target(type, id, hit.Display, hit.Classified && hit.Level != DocumentClassification.Fap)
             : null;
     }
 

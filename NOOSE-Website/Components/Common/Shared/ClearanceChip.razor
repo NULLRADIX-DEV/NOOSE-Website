@@ -1,15 +1,24 @@
-@if (Level != DocumentClassification.None)
+@if (Level != DocumentClassification.Fap && !_partner)
 {
     <MudChip T="string" Size="Size.Small" Color="@Tone(Level)" Variant="Variant.Outlined" Class="@Class"
              Icon="@(DocumentClassificationRules.IsRestricted(Level) ? Icons.Material.Filled.Lock : null)"
-             title="@DocumentClassificationDisplay.Label(Level)">@DocumentClassificationDisplay.ChipLabel(Level)</MudChip>
+             title="@(Level == DocumentClassification.None ? OpenHint : DocumentClassificationDisplay.Label(Level))">@(Level == DocumentClassification.None ? "Offen" : DocumentClassificationDisplay.ChipLabel(Level))</MudChip>
 }
 
 @code {
+    private const string OpenHint = "Offen: Die Akte darf an Partner und nach außen.";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private bool _partner;
+
     [Parameter, EditorRequired] public DocumentClassification Level { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>One colour rule: a restricted level warns, FAP stays neutral.</summary>
+    protected override async Task OnInitializedAsync()
+        => _partner = AuthStateTask is not null && (await AuthStateTask).User.IsPartner();
+
+    /// <summary>One colour rule: a restricted level warns, Open stays neutral.</summary>
     public static Color Tone(DocumentClassification level)
         => DocumentClassificationRules.IsRestricted(level) ? Color.Warning : Color.Default;
 }

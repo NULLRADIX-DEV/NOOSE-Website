@@ -75,7 +75,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
     }
 
     public async Task SetUnitAsync(string entityType, string entityId, string partnerUnitId, bool released, bool includesChildren,
-        bool setExpiry, DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        bool setExpiry, DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         var now = DateTime.UtcNow;
@@ -88,7 +88,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.PartnerUnitId == partnerUnitId, cancellationToken);
         if (released)
         {
-            await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
+            await RequireOpenRecordAsync(db, entityType, entityId, label, openRecord, actor, cancellationToken);
             if (row is null)
             {
                 db.PartnerUnitShares.Add(new PartnerUnitShare
@@ -140,59 +140,59 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
     }
 
     public Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => SetParentCoreAsync(entityType, entityId, agency, released, includesChildren, ExpiryChange.Keep, actor, cancellationToken);
+        ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
+        => SetParentCoreAsync(entityType, entityId, agency, released, includesChildren, ExpiryChange.Keep, openRecord, actor, cancellationToken);
 
     public Task SetParentAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren,
-        DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => SetParentCoreAsync(entityType, entityId, agency, released, includesChildren, ExpiryChange.To(validUntil), actor, cancellationToken);
+        DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
+        => SetParentCoreAsync(entityType, entityId, agency, released, includesChildren, ExpiryChange.To(validUntil), openRecord, actor, cancellationToken);
 
     private async Task SetParentCoreAsync(string entityType, string entityId, PartnerAgency agency, bool released, bool includesChildren,
-        ExpiryChange expiry, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        ExpiryChange expiry, bool openRecord, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         Permission.RequireLeadership(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await UpsertAsync(db, entityType, entityId, agency, partnerAgentId: null, released, includesChildren, expiry, actor, cancellationToken);
+        await UpsertAsync(db, entityType, entityId, agency, partnerAgentId: null, released, includesChildren, expiry, openRecord, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SetChildAsync(string childType, string childId, PartnerAgency agency, bool released,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await UpsertAsync(db, childType, childId, agency, partnerAgentId: null, released, includesChildren: false, ExpiryChange.Keep, actor, cancellationToken);
+        await UpsertAsync(db, childType, childId, agency, partnerAgentId: null, released, includesChildren: false, ExpiryChange.Keep, openRecord, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => SetIndividualCoreAsync(entityType, entityId, partnerAgentId, released, includesChildren, ExpiryChange.Keep, actor, cancellationToken);
+        ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
+        => SetIndividualCoreAsync(entityType, entityId, partnerAgentId, released, includesChildren, ExpiryChange.Keep, openRecord, actor, cancellationToken);
 
     public Task SetIndividualParentAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren,
-        DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
-        => SetIndividualCoreAsync(entityType, entityId, partnerAgentId, released, includesChildren, ExpiryChange.To(validUntil), actor, cancellationToken);
+        DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
+        => SetIndividualCoreAsync(entityType, entityId, partnerAgentId, released, includesChildren, ExpiryChange.To(validUntil), openRecord, actor, cancellationToken);
 
     private async Task SetIndividualCoreAsync(string entityType, string entityId, string partnerAgentId, bool released, bool includesChildren,
-        ExpiryChange expiry, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        ExpiryChange expiry, bool openRecord, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         Permission.RequireLeadership(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // agency derived from the account
         var agency = await db.Users.Where(a => a.Id == partnerAgentId).Select(a => a.PartnerAgency).FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Das gewählte Konto ist kein Partner-Konto.");
-        await UpsertAsync(db, entityType, entityId, agency, partnerAgentId, released, includesChildren, expiry, actor, cancellationToken);
+        await UpsertAsync(db, entityType, entityId, agency, partnerAgentId, released, includesChildren, expiry, openRecord, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SetValidUntilAsync(string entityType, string entityId, PartnerAgency agency, string? partnerAgentId,
-        DateTime? validUntil, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        DateTime? validUntil, ClaimsPrincipal actor, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         var now = DateTime.UtcNow;
         var end = PartnerShareExpiry.Require(validUntil, now);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
+        await RequireOpenRecordAsync(db, entityType, entityId, await LabelAsync(db, agency, partnerAgentId, cancellationToken), openRecord, actor, cancellationToken);
         var row = await PartnerVisibility.ActiveShares(db)
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken)
             ?? throw new InvalidOperationException("Diese Freigabe gibt es nicht (mehr).");
@@ -220,13 +220,14 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             var shared = open is null
                 ? 0
                 : await shares.CountAsync(s => s.EntityType == type.TypeKey && open.Contains(s.EntityId), cancellationToken);
-            result.Add(new PartnerTypeShareSummary(type.TypeKey, type.DisplayName, total, shared));
+            var fap = await ReleaseOpening.CountAsync(db, type.TypeKey, cancellationToken);
+            result.Add(new PartnerTypeShareSummary(type.TypeKey, type.DisplayName, total + fap, shared, fap));
         }
         return result;
     }
 
     public async Task<int> SetTypeAsync(string entityType, PartnerAgency agency, bool released, bool includesChildren,
-        ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+        ClaimsPrincipal actor, bool openRecords = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         if (!PartnerVisibility.IsReleasableType(entityType))
@@ -247,6 +248,15 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             return rows.Count;
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (openRecords)
+        {
+            await ReleaseOpening.AllAsync(db, entityType, OpeningReason(PartnerAgencyDisplay.Name(agency)), actor, cancellationToken);
+        }
+        else if (await ReleaseOpening.CountAsync(db, entityType, cancellationToken) is > 0 and var fap)
+        {
+            throw new ReleaseOpeningRequiredException(fap);
+        }
         var allIds = OpenIds(db, entityType) is { } open ? await open.ToListAsync(cancellationToken) : [];
         var existing = await db.PartnerShares
             .Where(s => s.EntityType == entityType && s.Agency == agency && s.PartnerAgentId == null)
@@ -280,6 +290,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             }
         }
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return added;
     }
 
@@ -301,11 +312,34 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         };
 
     /// <summary>One refusal keeps cases indistinguishable.</summary>
-    public const string NotReleasable = "Diese Akte lässt sich nicht an Partner freigeben: Partner sehen nur Akten mit der Freigabestufe „Offen“.";
+    public const string NotReleasable = "Diese Akte lässt sich nicht an Partner freigeben: eingestufte Akten bleiben im Haus.";
 
-    /// <summary>Partners get open records only.</summary>
-    private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, ClaimsPrincipal actor,
-        CancellationToken cancellationToken)
+    private static string OpeningReason(string recipient) => $"Freigabe an {recipient}";
+
+    /// <summary>Partners get open records only; a confirmed FAP one opens in the same save.</summary>
+    private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, string recipient, bool openRecord,
+        ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var record = await RequireReleasableAsync(db, entityType, entityId, actor, cancellationToken);
+        if (record.Level != DocumentClassification.Fap)
+        {
+            return;
+        }
+        if (!openRecord)
+        {
+            throw new ReleaseOpeningRequiredException();
+        }
+        await ReleaseOpening.StageAsync(db, record.Type, record.Id, OpeningReason(recipient), actor, cancellationToken);
+    }
+
+    private static async Task<(string Type, string Id, DocumentClassification? Level)> RequireReleasableAsync(AppDbContext db,
+        string entityType, string entityId, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        => await ReleasableAsync(db, entityType, entityId, actor, cancellationToken)
+            ?? throw new InvalidOperationException(NotReleasable);
+
+    /// <summary>The record behind a release, or null when it may not go to partners at all.</summary>
+    private static async Task<(string Type, string Id, DocumentClassification? Level)?> ReleasableAsync(AppDbContext db,
+        string entityType, string entityId, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var (type, id) = (entityType, entityId);
         // comment, entry, person
@@ -315,11 +349,12 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         }
         // sight first
         if (!PartnerVisibility.IsReleasableType(type)
-            || !await Visibility.IsRecordVisibleAsync(db, type, id, ViewerScope.From(actor), cancellationToken)
-            || await RecordVisibility.StoredLevelAsync(db, type, id, cancellationToken) is not (null or DocumentClassification.None))
+            || !await Visibility.IsRecordVisibleAsync(db, type, id, ViewerScope.From(actor), cancellationToken))
         {
-            throw new InvalidOperationException(NotReleasable);
+            return null;
         }
+        var level = await RecordVisibility.StoredLevelAsync(db, type, id, cancellationToken);
+        return level is { } stored && DocumentClassificationRules.IsRestricted(stored) ? null : (type, id, level);
     }
 
     /// <summary>What a single entry hangs on; null for a record itself.</summary>
@@ -356,7 +391,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
     }
 
     private static async Task UpsertAsync(AppDbContext db, string entityType, string entityId, PartnerAgency agency, string? partnerAgentId,
-        bool released, bool includesChildren, ExpiryChange expiry, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        bool released, bool includesChildren, ExpiryChange expiry, bool openRecord, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var end = expiry.Set ? PartnerShareExpiry.Require(expiry.Value, now) : null;
@@ -364,7 +399,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             .FirstOrDefaultAsync(s => s.EntityType == entityType && s.EntityId == entityId && s.Agency == agency && s.PartnerAgentId == partnerAgentId, cancellationToken);
         if (released)
         {
-            await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
+            await RequireOpenRecordAsync(db, entityType, entityId, await LabelAsync(db, agency, partnerAgentId, cancellationToken), openRecord, actor, cancellationToken);
             if (row is null)
             {
                 db.PartnerShares.Add(new PartnerShare
@@ -452,7 +487,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        await RequireOpenRecordAsync(db, entityType, entityId, actor, cancellationToken);
+        await RequireReleasableAsync(db, entityType, entityId, actor, cancellationToken);
 
         // block if already released agency-wide (also covers an individual target)
         if (await PartnerVisibility.ActiveShares(db).AnyAsync(s =>
@@ -513,7 +548,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
     }
 
     public async Task ApprovePartnerShareRequestAsync(ClaimsPrincipal actor, string requestId, string? note,
-        CancellationToken cancellationToken = default)
+        bool openRecord = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -529,7 +564,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         await UpsertAsync(db, request.TargetType, request.TargetId,
             request.FreigabeAgency!.Value, request.FreigabePartnerAgentId,
             released: true, request.FreigabeIncludesChildren,
-            request.FreigabeValidUntil is null ? ExpiryChange.Keep : ExpiryChange.To(request.FreigabeValidUntil), actor, cancellationToken);
+            request.FreigabeValidUntil is null ? ExpiryChange.Keep : ExpiryChange.To(request.FreigabeValidUntil), openRecord, actor, cancellationToken);
 
         request.Status = RequestStatus.Approved;
         request.DeciderName = actor.GetCodename();
@@ -658,7 +693,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
     }
 
     public async Task ApprovePartnerInquiryAsync(ClaimsPrincipal actor, string requestId, string entityType, string entityId,
-        bool toAccountOnly, bool includesChildren, string? note, CancellationToken cancellationToken = default)
+        bool toAccountOnly, bool includesChildren, string? note, bool openRecord = false, CancellationToken cancellationToken = default)
     {
         Permission.RequireLeadership(actor);
         if (!PartnerVisibility.IsReleasableType(entityType))
@@ -678,7 +713,7 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
         // never narrows an existing release
         includesChildren |= await PartnerVisibility.ActiveShares(db).AnyAsync(s => s.EntityType == entityType && s.EntityId == entityId
             && s.Agency == request.FreigabeAgency && s.PartnerAgentId == target && s.IncludesChildren, cancellationToken);
-        await UpsertAsync(db, entityType, entityId, request.FreigabeAgency!.Value, target, released: true, includesChildren, ExpiryChange.Keep, actor, cancellationToken);
+        await UpsertAsync(db, entityType, entityId, request.FreigabeAgency!.Value, target, released: true, includesChildren, ExpiryChange.Keep, openRecord, actor, cancellationToken);
 
         // answer names a record
         request.TargetType = entityType;
