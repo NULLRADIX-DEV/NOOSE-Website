@@ -1,0 +1,37 @@
+@* Clearance level of a record and, on SAP, the agents who may read it. *@
+<MudStack Spacing="2" Class="@Class">
+    <MudSelect T="DocumentClassification" Value="Value" ValueChanged="ValueChanged" Label="Freigabestufe"
+               Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
+               Disabled="Disabled"
+               HelperText="@(Value == DocumentClassification.None ? HelperText : DocumentClassificationDisplay.ViolationHint)">
+        @foreach (var level in Draft.Options)
+        {
+            <MudSelectItem T="DocumentClassification" Value="@level">@DocumentClassificationDisplay.Label(level)</MudSelectItem>
+        }
+    </MudSelect>
+    @if (Draft.IsOneWay(Value))
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning">
+            „@DocumentClassificationDisplay.Label(Draft.Stored)“ kannst du danach nicht wieder einstellen.
+        </MudText>
+    }
+    @if (Value == DocumentClassification.Sap)
+    {
+        <SapAgentSelect Draft="Draft" Disabled="Disabled" />
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public DocumentClassification Value { get; set; }
+    [Parameter] public EventCallback<DocumentClassification> ValueChanged { get; set; }
+
+    /// <summary>Stored level, options and SAP list; the editor saves from the same object.</summary>
+    [Parameter, EditorRequired] public ClearanceDraft Draft { get; set; } = default!;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Line under an open record; every other level shows the legal note instead.</summary>
+    [Parameter] public string HelperText { get; set; } = "Bestimmt, wer die Akte sehen darf.";
+
+    [Parameter] public string? Class { get; set; }
+}

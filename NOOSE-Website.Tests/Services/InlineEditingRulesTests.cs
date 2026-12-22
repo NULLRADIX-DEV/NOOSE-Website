@@ -77,16 +77,4 @@ public class InlineEditingRulesTests
     [InlineData("  Text ", "Text")]
     public void Normalize_WhitespaceIsNull(string? input, string? expected)
         => Assert.Equal(expected, InlineEditingRules.Normalize(input));
-
-    [Fact]
-    public void SecrecyBefore_TakesTheExpectedValue_NotTheStalePage()
-        => Assert.Equal(DocumentClassification.Tru,
-            InlineEditingRules.SecrecyBefore("Tru", DocumentClassification.Leadership));
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("Unsinn")]
-    public void SecrecyBefore_UnreadableExpected_FallsBack(string? expected)
-        => Assert.Equal(DocumentClassification.Leadership,
-            InlineEditingRules.SecrecyBefore(expected, DocumentClassification.Leadership));
 }

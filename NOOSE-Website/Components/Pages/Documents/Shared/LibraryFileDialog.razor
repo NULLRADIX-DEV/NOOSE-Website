@@ -1,5 +1,7 @@
 @* Upload/edit dialog for the file library. Editing changes only metadata, not the file. *@
 @inject ILibraryStorageService Storage
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <DialogContent>
@@ -30,27 +32,20 @@
             else
             {
                 <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                    @_files.Count Dateien – Titel je Datei = Dateiname; Kategorie und Verschluss-Stufe gelten für alle.
+                    @_files.Count Dateien – Titel je Datei = Dateiname; Kategorie und Freigabestufe gelten für alle.
                 </MudAlert>
             }
             <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined"
                           Placeholder="z. B. Formular, SOP, Vorlage" />
-            @if (_options.Count > 1)
+            @if (Clearance.HasChoice)
             {
-                <MudSelect T="DocumentClassification" @bind-Value="_classification" Label="Verschluss-Stufe"
-                           Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-                           HelperText="Bestimmt, wer die Datei sehen darf.">
-                    @foreach (var option in _options)
-                    {
-                        <MudSelectItem T="DocumentClassification" Value="@option">@DocumentClassificationDisplay.Label(option)</MudSelectItem>
-                    }
-                </MudSelect>
+                <ClearancePicker @bind-Value="_classification" Draft="Clearance" HelperText="Bestimmt, wer die Datei sehen darf." />
             }
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
                    Disabled="@SaveDisabled">
             Speichern
         </MudButton>
@@ -60,7 +55,8 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public IReadOnlyList<DocumentClassification> ClassificationOptions { get; set; } = Array.Empty<DocumentClassification>();
+    /// <summary>Level options and SAP list of the file, or of the new ones.</summary>
+    [Parameter, EditorRequired] public ClearanceDraft Clearance { get; set; } = default!;
     [Parameter] public LibraryFile? Preset { get; set; }
 
     private bool IsProcessing => Preset is not null;
@@ -75,25 +71,14 @@
     private string _title = string.Empty;
     private string? _category;
     private DocumentClassification _classification;
-    // Assignable levels plus the already-set level when editing, so it stays selectable even if not re-assignable.
-    private List<DocumentClassification> _options = new();
 
-    protected override void OnParametersSet()
+    protected override void OnInitialized()
     {
-        _options = ClassificationOptions.ToList();
-        if (_options.Count == 0)
-        {
-            _options.Add(DocumentClassification.None);
-        }
-        if (Preset is not null && string.IsNullOrEmpty(_title))
+        if (Preset is not null)
         {
             _title = Preset.Title;
             _category = Preset.Category;
             _classification = Preset.SecrecyLevel;
-        }
-        if (!_options.Contains(_classification))
-        {
-            _options.Add(_classification);
         }
     }
 
@@ -125,20 +110,26 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Save()
-        => MudDialog.Close(DialogResult.Ok(new Result(
-            string.IsNullOrWhiteSpace(_title) ? null : _title.Trim(), _category, _classification, _files)));
+    private async Task SaveAsync()
+    {
+        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Clearance, _classification) is { } reason)
+        {
+            MudDialog.Close(DialogResult.Ok(new Result(string.IsNullOrWhiteSpace(_title) ? null : _title.Trim(), _category,
+                _classification, Clearance.ListToSend(_classification), reason, _files)));
+        }
+    }
 
-    /// <summary>Dialog result: shared metadata plus the chosen files (upload only).</summary>
-    public sealed record Result(string? Title, string? Category, DocumentClassification Classification, IReadOnlyList<IBrowserFile> Files);
+    /// <summary>Dialog result: shared metadata, SAP list to send, loosening reason and the chosen files (upload only).</summary>
+    public sealed record Result(string? Title, string? Category, DocumentClassification Classification,
+        IReadOnlyList<string>? SapAgentIds, string SecrecyReason, IReadOnlyList<IBrowserFile> Files);
 
     /// <summary>Shows the dialog; returns the result or <c>null</c> if cancelled.</summary>
-    public static async Task<Result?> ShowAsync(IDialogService dialog, string title,
-        IReadOnlyList<DocumentClassification> classificationOptions, LibraryFile? preset = null)
+    public static async Task<Result?> ShowAsync(IDialogService dialog, string title, ClearanceDraft clearance,
+        LibraryFile? preset = null)
     {
         var parameters = new DialogParameters<LibraryFileDialog>
         {
-            { x => x.ClassificationOptions, classificationOptions },
+            { x => x.Clearance, clearance },
             { x => x.Preset, preset },
         };
         var reference = await dialog.ShowAsync<LibraryFileDialog>(title, parameters,

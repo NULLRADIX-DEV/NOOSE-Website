@@ -25,7 +25,7 @@
 else if (_operation is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Operation nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
+        Operation nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
     </MudAlert>
 }
 else
@@ -54,7 +54,7 @@ else
     }
 
         <OperationCard Operation="_operation" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
-                       Inline="_mayInline" Save="PatchAsync" SecrecyOptions="_secrecyOptions"
+                       Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
             @if (_header is not null)
@@ -97,6 +97,11 @@ else
             </AuthorizeView>
             </Actions>
         </OperationCard>
+
+    @if (_operation.SecrecyLevel == DocumentClassification.Sap)
+    {
+        <SapMembersPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Changed="NewLoadAsync" Version="_sapVersion" />
+    }
 
     @if (_renderTabs.Count == 0)
     {
@@ -243,7 +248,7 @@ else
     private bool _hasChannels;
     private bool _leadLoaded;
     private bool _mayInline;
-    private IReadOnlyList<(string Value, string Label)> _secrecyOptions = [];
+    private int _sapVersion;
     // editor's draft scope
     private string EditorDraftScope => $"operation:{Id}";
     private Operation? _operation;
@@ -420,8 +425,6 @@ else
         var onSapList = operation.SecrecyLevel == DocumentClassification.Sap
             && (await SapGrants.GetAsync(nameof(Operation), operation.Id, _user)).Any(m => m.AgentId == _user.GetAgentId());
         _mayInline = !_isPartner && InlineEditingRules.MayInline(mode, _user, operation.SecrecyLevel, onSapList);
-        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions().Append(operation.SecrecyLevel).Distinct()
-            .Select(c => (c.ToString(), DocumentClassificationDisplay.Label(c))).ToList();
     }
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
@@ -493,21 +496,36 @@ else
         {
             return InlineSaveOutcome.Aborted;
         }
-        string? reason = null;
-        if (field == OperationField.SecrecyLevel
-            && Enum.TryParse<DocumentClassification>(value, out var level))
-        {
-            var before = InlineEditingRules.SecrecyBefore(expected, _operation.SecrecyLevel);
-            reason = await CriticalReasonPrompt.SecrecyAsync(DialogService, before, level);
-            if (reason is null)
-            {
-                return InlineSaveOutcome.Aborted;
-            }
-        }
         var result = await OperationService.PatchFieldAsync(_operation.Id,
-            new FieldPatch<OperationField>(field, expected, value), reason, _user);
+            new FieldPatch<OperationField>(field, expected, value), null, _user);
         await NewLoadAsync();
         return result.Saved ? InlineSaveOutcome.Ok : new InlineSaveOutcome(false, result.Conflicts[0].Current);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_operation is not { } shown)
+        {
+            return;
+        }
+        var draft = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), shown.Id, shown.SecrecyLevel, _user);
+        if (await ClearanceDialog.ShowAsync(DialogService, draft) is not { } choice)
+        {
+            return;
+        }
+        try
+        {
+            var result = await OperationService.PatchFieldAsync(shown.Id, new FieldPatch<OperationField>(OperationField.SecrecyLevel,
+                draft.Stored.ToString(), choice.Level.ToString()), choice.Reason, _user, choice.SapAgentIds);
+            Snackbar.Add(result.Saved ? "Freigabestufe gespeichert." : "Die Stufe wurde inzwischen von jemand anderem geändert.",
+                result.Saved ? Severity.Success : Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _sapVersion++;
+        await NewLoadAsync();
     }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)

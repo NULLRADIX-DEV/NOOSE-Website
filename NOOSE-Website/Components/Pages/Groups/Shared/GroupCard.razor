@@ -13,13 +13,7 @@
         }
     </Picture>
     <TitleMarkers>
-        @if (Group.IsRestricted)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Group.SecrecyLevel)">
-                @DocumentClassificationDisplay.ChipLabel(Group.SecrecyLevel)
-            </MudChip>
-        }
+        <ClearanceChip Level="Group.SecrecyLevel" Class="ma-0" />
     </TitleMarkers>
     <Markers>
         <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Filled" Class="ma-0"

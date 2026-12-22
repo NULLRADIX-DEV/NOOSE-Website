@@ -24,10 +24,6 @@ public static class InlineEditingRules
         && ClearanceScope.From(user).CanSee(secrecy, onSapList);
 
     /// <summary>Stored switch value; anything unknown means off.</summary>
-    /// <summary>Secrecy the agent saw; falls back when unreadable.</summary>
-    public static DocumentClassification SecrecyBefore(string? expected, DocumentClassification fallback)
-        => Enum.TryParse<DocumentClassification>(expected, out var level) ? level : fallback;
-
     public static InlineEditingMode Parse(string? stored)
         => Enum.TryParse<InlineEditingMode>(stored, ignoreCase: false, out var mode) && Enum.IsDefined(mode)
             ? mode

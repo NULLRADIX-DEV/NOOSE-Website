@@ -8,27 +8,23 @@
     <TitleMarkers>
         @if (Inline)
         {
-            <InlineField Bare="true" Editable="true" Label="VS-Stufe" Kind="InlineFieldKind.Select" Options="SecrecyOptions"
-                         Value="@Of(OperationField.SecrecyLevel)" Save="@(SaveOf(OperationField.SecrecyLevel))">
-                <Display>
-                    @if (Operation.IsRestricted)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                                 Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)</MudChip>
-                    }
-                    else
-                    {
-                        <span class="noose-inline-leer">keine VS</span>
-                    }
-                </Display>
-            </InlineField>
+            @* a dialog instead of a field: SAP needs a list, loosening a reason *@
+            <button type="button" class="noose-inline-aktiv noose-inline-kurz noose-inline-knopf" title="Zum Bearbeiten klicken"
+                    aria-label="Freigabestufe bearbeiten" @onclick="EditClearance">
+                @if (Operation.SecrecyLevel == DocumentClassification.None)
+                {
+                    <span class="noose-inline-leer">@DocumentClassificationDisplay.Label(DocumentClassification.None)</span>
+                }
+                else
+                {
+                    <ClearanceChip Level="Operation.SecrecyLevel" Class="ma-0" />
+                }
+                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="noose-inline-stift" />
+            </button>
         }
-        else if (Operation.IsRestricted)
+        else
         {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Operation.SecrecyLevel)">
-                @DocumentClassificationDisplay.ChipLabel(Operation.SecrecyLevel)
-            </MudChip>
+            <ClearanceChip Level="Operation.SecrecyLevel" Class="ma-0" />
         }
     </TitleMarkers>
     <Markers>
@@ -106,7 +102,8 @@
     /// <summary>Saves one field: field, expected, new value.</summary>
     [Parameter] public Func<OperationField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
 
-    [Parameter] public IReadOnlyList<(string Value, string Label)> SecrecyOptions { get; set; } = [];
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
 
     private static readonly IReadOnlyList<(string Value, string Label)> StatusOptions =
         OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();

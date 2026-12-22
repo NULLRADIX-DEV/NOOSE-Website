@@ -36,16 +36,9 @@
                         Variant="Variant.Outlined" Placeholder="z. B. #71614A" Clearable="true" />
     </MudItem>
     <MudItem xs="12" md="6" Class="d-flex flex-column justify-center">
-        @if (SecrecyOptions.Count > 1)
+        @if (Clearance.HasChoice)
         {
-            <MudSelect T="DocumentClassification" @bind-Value="Input.SecrecyLevel" Label="Verschluss-Stufe"
-                       Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-                       HelperText="Bestimmt, wer die Akte sehen darf." Class="mb-2">
-                @foreach (var o in SecrecyOptions)
-                {
-                    <MudSelectItem T="DocumentClassification" Value="@o">@DocumentClassificationDisplay.Label(o)</MudSelectItem>
-                }
-            </MudSelect>
+            <ClearancePicker @bind-Value="Input.SecrecyLevel" Draft="Clearance" Class="mb-2" />
         }
         <MudSwitch T="bool" Value="Input.IsStateFaction" ValueChanged="@((bool v) => { Input.IsStateFaction = v; if (v) { Input.IsBadFaction = false; } })"
                    Color="Color.Info" Label="Staatsfraktion (wird nie als veraltet markiert)" />
@@ -176,8 +169,8 @@
     [Parameter] public bool MayHighest { get; set; }
     [Parameter] public ViewerScope Viewer { get; set; }
     [Parameter] public bool ShowMembers { get; set; }
-    /// <summary>Secrecy levels the current user may assign (ClearanceScope.AssignableOptions).</summary>
-    [Parameter] public IReadOnlyList<DocumentClassification> SecrecyOptions { get; set; } = Array.Empty<DocumentClassification>();
+    /// <summary>Level options and SAP list, shared with the save.</summary>
+    [Parameter, EditorRequired] public ClearanceDraft Clearance { get; set; } = default!;
 
     private MudColor? _colour;
     private IReadOnlyList<string> _kindSuggestions = Array.Empty<string>();

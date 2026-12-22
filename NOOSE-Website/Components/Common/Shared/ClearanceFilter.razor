@@ -1,0 +1,34 @@
+@* List filter by clearance level; hidden from a viewer who only sees open records. *@
+@if (_options.Count > 1)
+{
+    <MudSelect T="DocumentClassification?" Value="Value" ValueChanged="ValueChanged" Label="Freigabe" Dense="true"
+               Clearable="true" Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="@Class">
+        <MudSelectItem T="DocumentClassification?" Value="@(null)">Alle</MudSelectItem>
+        @foreach (var level in _options)
+        {
+            <MudSelectItem T="DocumentClassification?" Value="@level">@Name(level)</MudSelectItem>
+        }
+    </MudSelect>
+}
+
+@code {
+    [Parameter] public DocumentClassification? Value { get; set; }
+    [Parameter] public EventCallback<DocumentClassification?> ValueChanged { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private IReadOnlyList<DocumentClassification> _options = [];
+
+    protected override async Task OnInitializedAsync()
+        => _options = ClearanceScope.From((await AuthStateTask).User).ReadableOptions();
+
+    /// <summary>A level from the address, dropped when this viewer cannot read it; unknown viewers keep it.</summary>
+    public static DocumentClassification? Readable(DocumentClassification? level, ClaimsPrincipal? user)
+        => level is { } wanted && user is not null && !ClearanceScope.From(user).ReadableOptions().Contains(wanted) ? null : level;
+
+    /// <summary>Same rule for a list that is already in memory.</summary>
+    public static bool Matches(DocumentClassification? filter, DocumentClassification level) => filter is null || filter == level;
+
+    private static string Name(DocumentClassification level)
+        => level == DocumentClassification.None ? DocumentClassificationDisplay.Label(level) : DocumentClassificationDisplay.ChipLabel(level);
+}

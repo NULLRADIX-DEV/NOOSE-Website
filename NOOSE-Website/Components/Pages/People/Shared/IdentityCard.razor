@@ -18,13 +18,7 @@
         }
     </Picture>
     <TitleMarkers>
-        @if (Person.IsRestricted)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@Icons.Material.Filled.Lock" title="@DocumentClassificationDisplay.Label(Person.SecrecyLevel)">
-                @DocumentClassificationDisplay.ChipLabel(Person.SecrecyLevel)
-            </MudChip>
-        }
+        <ClearanceChip Level="Person.SecrecyLevel" Class="ma-0" />
         @if (_informant is not null)
         {
             <MudTooltip Text="@($"Als Informant geführt · {InformantEnumDisplay.Status(_informant.Status)} · {_informant.CaseNumber}")">

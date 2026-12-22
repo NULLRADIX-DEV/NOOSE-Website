@@ -4,6 +4,7 @@
 @inject ILinkService LinkService
 @inject IFactionService FactionService
 @inject IPersonGroupService GroupService
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -34,7 +35,7 @@ else
     }
     <MudForm @ref="_form">
         <OperationForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                       IsLeadership="_isLeadership" SecrecyOptions="_secrecyOptions" />
+                       IsLeadership="_isLeadership" Clearance="_clearance" />
     </MudForm>
     @if (IsEdit)
     {
@@ -82,16 +83,14 @@ else
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
-    // level as loaded; loosening it asks for a reason
-    private DocumentClassification _loadedSecrecy;
-    private IReadOnlyList<DocumentClassification> _secrecyOptions = Array.Empty<DocumentClassification>();
+    // level and list
+    private ClearanceDraft _clearance = default!;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
         _isLeadership = _user.IsLeadership();
-        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions();
     }
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
@@ -110,6 +109,7 @@ else
 
         if (!IsEdit)
         {
+            _clearance = ClearanceDraft.ForNew(_user);
             _input = new OperationInput();
             _prelinkName = await PrelinkNameAsync();
             _load = false;
@@ -122,7 +122,11 @@ else
             _input = OperationInput.From(o);
             _loaded = OperationInput.From(o);
         }
-        _loadedSecrecy = _input?.SecrecyLevel ?? DocumentClassification.None;
+        if (_input is not null)
+        {
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, _input.SecrecyLevel, _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
+        }
         _load = false;
     }
 
@@ -182,15 +186,13 @@ else
             return;
         }
 
-        if (IsEdit)
+        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
+        if (secrecyReason is null)
         {
-            var secrecyReason = await CriticalReasonPrompt.SecrecyAsync(DialogService, _loadedSecrecy, _input.SecrecyLevel);
-            if (secrecyReason is null)
-            {
-                return;
-            }
-            _input.SecrecyReason = secrecyReason;
+            return;
         }
+        _input.SecrecyReason = secrecyReason;
+        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
 
         _saves = true;
         try
@@ -205,7 +207,7 @@ else
                 }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/operationen/{Id}");
+                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/operationen" : $"/operationen/{Id}");
             }
             else
             {
@@ -234,7 +236,8 @@ else
             var now = OperationInput.From(fresh);
             OperationFieldFormat.Rebase(_input, _loaded ?? now, now);
             _loaded = now;
-            _loadedSecrecy = fresh.SecrecyLevel;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
         }
         _saves = false;
     }

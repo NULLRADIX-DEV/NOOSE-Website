@@ -23,7 +23,7 @@
 else if (_group is null)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Personengruppe nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
+        Personengruppe nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
     </MudAlert>
 }
 else
@@ -96,6 +96,11 @@ else
             </AuthorizeView>
             </Actions>
         </GroupCard>
+
+    @if (_group.SecrecyLevel == DocumentClassification.Sap)
+    {
+        <SapMembersPanel EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Changed="NewLoadAsync" />
+    }
 
     @if (_renderTabs.Count == 0)
     {

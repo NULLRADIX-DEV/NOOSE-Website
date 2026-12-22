@@ -44,7 +44,7 @@ else
                     <MudText Typo="Typo.body2">@context.Doc.Person?.Name</MudText>
                     @if (context.Doc.Person is { IsRestricted: true } restricted)
                     {
-                        <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(restricted.SecrecyLevel)" />
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Color="@ClearanceChip.Tone(restricted.SecrecyLevel)" Size="Size.Small" Title="@DocumentClassificationDisplay.Label(restricted.SecrecyLevel)" />
                     }
                 </MudStack>
             </MudTd>

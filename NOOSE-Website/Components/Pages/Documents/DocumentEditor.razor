@@ -5,6 +5,7 @@
 @using NOOSE_Website.Services.Import
 @inject IDocumentService DocumentService
 @inject IGoogleImportService GoogleImport
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject IDocumentTemplateService TemplateService
 @inject IPlaceholderService Placeholder
@@ -68,16 +69,9 @@ else
                 </MudSelect>
             }
 
-            @if (_classificationOptions.Count > 1)
+            @if (_clearance.HasChoice)
             {
-                <MudSelect T="DocumentClassification" @bind-Value="_classification" Label="Verschluss-Stufe"
-                           Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-                           HelperText="Bestimmt, wer das Dokument sehen darf.">
-                    @foreach (var option in _classificationOptions)
-                    {
-                        <MudSelectItem T="DocumentClassification" Value="@option">@DocumentClassificationDisplay.Label(option)</MudSelectItem>
-                    }
-                </MudSelect>
+                <ClearancePicker @bind-Value="_classification" Draft="_clearance" HelperText="Bestimmt, wer das Dokument sehen darf." />
             }
 
             @if (_original is not null)
@@ -85,7 +79,7 @@ else
                 @* the text of an imported original lives in Google: editing here would have to drop its formatting *@
                 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
                     Dieses Dokument ist ein Original aus Google Docs. Den Text änderst du in Google und holst ihn mit
-                    <b>Aktualisieren</b> neu; Titel, Kategorie und Verschluss-Stufe speicherst du hier. Erst eine
+                    <b>Aktualisieren</b> neu; Titel, Kategorie und Freigabestufe speicherst du hier. Erst eine
                     <b>bearbeitbare Kopie</b> lässt sich im Editor ändern - dabei geht Formatierung verloren, die der
                     Editor nicht kennt (Schriften, Abstände, Spalten).
                 </MudAlert>
@@ -157,7 +151,8 @@ else
     private string _title = string.Empty;
     private string? _category;
     private DocumentClassification _classification;
-    private IReadOnlyList<DocumentClassification> _classificationOptions = Array.Empty<DocumentClassification>();
+    // level and list
+    private ClearanceDraft _clearance = default!;
     private string? _contentHtml;
 
     private List<DocumentTemplate> _templates = new();
@@ -171,7 +166,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _classificationOptions = ClearanceScope.From(_user).AssignableOptions();
+        _clearance = ClearanceDraft.ForNew(_user);
         _edit = !string.IsNullOrEmpty(Id);
 
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
@@ -192,6 +187,7 @@ else
                 _title = document.Title;
                 _category = document.Category;
                 _classification = document.SecrecyLevel;
+                _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Document), Id!, document.SecrecyLevel, _user);
                 _contentHtml = document.ContentHtml;
                 _original = document.ImportedHtml;
                 _importKind = document.ImportSourceKind;
@@ -256,6 +252,11 @@ else
             Snackbar.Add("Bitte einen Titel angeben.", Severity.Warning);
             return;
         }
+        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _classification);
+        if (secrecyReason is null)
+        {
+            return;
+        }
 
         _saves = true;
         try
@@ -272,6 +273,8 @@ else
                 // the text was shown locked: whatever happened to it since must not be replaced by this old copy
                 KeepContent = _edit && _original is not null,
                 Classification = _classification,
+                SecrecyReason = secrecyReason,
+                SapAgentIds = _clearance.ListToSend(_classification),
                 OwnerTaskforceId = isTaskforceDoc ? _entityId : null,
             };
 
@@ -311,7 +314,7 @@ else
                 await _editor.MarkSavedAsync();
             }
             Snackbar.Add("Dokument gespeichert.", Severity.Success);
-            Nav.NavigateTo(TargetBySave(id));
+            Nav.NavigateTo(_clearance.LosesAccess(_classification) ? "/dokumente" : TargetBySave(id));
         }
         catch (Exception ex)
         {

@@ -145,7 +145,7 @@ else
                             @if (context.SecrecyLevel != DocumentClassification.None)
                             {
                                 <MudTooltip Text="@DocumentClassificationDisplay.Label(context.SecrecyLevel)">
-                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" />
+                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="@ClearanceChip.Tone(context.SecrecyLevel)" Size="Size.Small" />
                                 </MudTooltip>
                             }
                         </MudStack>

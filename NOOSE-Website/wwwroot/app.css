@@ -3976,6 +3976,14 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     min-width: 0;
 }
 
+.noose-inline-knopf {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
 .noose-inline-stift {
     opacity: .4;
     font-size: 1rem !important;

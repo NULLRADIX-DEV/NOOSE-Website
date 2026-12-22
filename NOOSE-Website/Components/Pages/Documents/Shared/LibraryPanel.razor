@@ -1,12 +1,14 @@
 @* File library: searchable store of uploaded files, embedded as a tab in the document library. *@
 @inject ILibraryService LibraryService
 @inject ILibraryStorageService Storage
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 noose-filterleiste">
     <MudTextField @bind-Value="_search" Placeholder="Suchen (Titel, Kategorie, Dateiname)…" Immediate="true"
                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Class="mt-0 noose-filter-feld" />
+    <ClearanceFilter @bind-Value="_secrecy" Class="noose-filter-feld" />
     <MudSpacer />
     <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
@@ -27,7 +29,7 @@ else
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.Category)">Kategorie</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.SizeBytes)">Größe</MudTableSortLabel></MudTh>
             <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.ModifiedAt ?? x.CreatedAt)" InitialDirection="SortDirection.Descending">Zuletzt</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.SecrecyLevel)">Verschluss</MudTableSortLabel></MudTh>
+            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="LibraryFile" SortBy="@(x => x.SecrecyLevel)">Freigabe</MudTableSortLabel></MudTh>
             <MudTh Style="text-align:right;">Aktion</MudTh>
         </HeaderContent>
         <RowTemplate>
@@ -54,15 +56,18 @@ else
             <MudTd DataLabel="Zuletzt" Class="noose-mobil-aus">
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@((context.ModifiedAt ?? context.CreatedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</MudText>
             </MudTd>
-            <MudTd DataLabel="Verschluss" Class="noose-mobil-aus">
-                @if (context.IsRestricted)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                             Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.SecrecyLevel)</MudChip>
-                }
+            <MudTd DataLabel="Freigabe" Class="noose-mobil-aus">
+                <ClearanceChip Level="context.SecrecyLevel" />
             </MudTd>
             <MudTd DataLabel="Aktion" Style="text-align:right;">
                 <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
+                    @if (context.SecrecyLevel == DocumentClassification.Sap)
+                    {
+                        <MudTooltip Text="SAP-Liste">
+                            <MudIconButton Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Color="Color.Default"
+                                           OnClick="@(() => OpenSapListAsync(context))" aria-label="SAP-Liste ansehen" />
+                        </MudTooltip>
+                    }
                     <MudTooltip Text="Herunterladen">
                         <MudIconButton Icon="@Icons.Material.Filled.Download" Size="Size.Small" Color="Color.Default"
                                        Href="@($"/dateien/bibliothek/{context.Id}")" Target="_blank" aria-label="Datei herunterladen" />
@@ -95,14 +100,17 @@ else
 
     private bool _load = true;
     private string _search = string.Empty;
+    private DocumentClassification? _secrecy;
     private List<LibraryFile> _files = new();
     private ClaimsPrincipal _user = default!;
 
     private IEnumerable<LibraryFile> _filtered => string.IsNullOrWhiteSpace(_search)
-        ? _files
-        : _files.Where(d => d.Title.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+        ? OfLevel
+        : OfLevel.Where(d => d.Title.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
                            || (d.Category?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)
                            || d.OriginalName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<LibraryFile> OfLevel => _files.Where(d => ClearanceFilter.Matches(_secrecy, d.SecrecyLevel));
 
     protected override async Task OnInitializedAsync()
     {
@@ -119,7 +127,7 @@ else
 
     private async Task UploadAsync()
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", ClearanceScope.From(_user).AssignableOptions());
+        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", ClearanceDraft.ForNew(_user));
         if (result is null || result.Files.Count == 0)
         {
             return;
@@ -140,7 +148,7 @@ else
                     ? result.Title!
                     : Path.GetFileNameWithoutExtension(file.Name);
                 await LibraryService.UploadAsync(title, result.Category, result.Classification,
-                    buffer, file.Name, file.ContentType, file.Size, _user);
+                    buffer, file.Name, file.ContentType, file.Size, _user, result.SapAgentIds);
                 uploaded++;
             }
             Snackbar.Add(uploaded == 1 ? "Datei hochgeladen." : $"{uploaded} Dateien hochgeladen.", Severity.Success);
@@ -154,20 +162,30 @@ else
 
     private async Task EditAsync(LibraryFile file)
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Datei bearbeiten", ClearanceScope.From(_user).AssignableOptions(), file);
+        var clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(LibraryFile), file.Id, file.SecrecyLevel, _user);
+        var result = await LibraryFileDialog.ShowAsync(DialogService, "Datei bearbeiten", clearance, file);
         if (result is null)
         {
             return;
         }
         try
         {
-            await LibraryService.RefreshAsync(file.Id, result.Title ?? file.Title, result.Category, result.Classification, _user);
+            await LibraryService.RefreshAsync(file.Id, result.Title ?? file.Title, result.Category, result.Classification, _user,
+                result.SapAgentIds, result.SecrecyReason);
             Snackbar.Add("Gespeichert.", Severity.Success);
             await LoadAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task OpenSapListAsync(LibraryFile file)
+    {
+        if (await SapListDialog.ShowAsync(DialogService, file.Title, nameof(LibraryFile), file.Id, _user))
+        {
+            await LoadAsync();
         }
     }
 

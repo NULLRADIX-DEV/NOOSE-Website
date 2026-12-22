@@ -1,6 +1,7 @@
 @page "/personen/neu"
 @page "/personen/{Id}/bearbeiten"
 @inject IPersonService PersonService
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -55,17 +56,10 @@ else
                     </MudSelect>
                 </MudItem>
             }
-            @if (_secrecyOptions.Count > 1)
+            @if (_clearance.HasChoice)
             {
                 <MudItem xs="12" md="6">
-                    <MudSelect T="DocumentClassification" @bind-Value="_input.SecrecyLevel" Label="Verschluss-Stufe"
-                               Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-                               HelperText="Bestimmt, wer die Akte sehen darf.">
-                        @foreach (var o in _secrecyOptions)
-                        {
-                            <MudSelectItem T="DocumentClassification" Value="@o">@DocumentClassificationDisplay.Label(o)</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
                 </MudItem>
             }
         </MudGrid>
@@ -114,15 +108,13 @@ else
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
-    // level as loaded; loosening it asks for a reason
-    private DocumentClassification _loadedSecrecy;
-    private IReadOnlyList<DocumentClassification> _secrecyOptions = Array.Empty<DocumentClassification>();
+    // level and list
+    private ClearanceDraft _clearance = default!;
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _secrecyOptions = ClearanceScope.From(_user).AssignableOptions();
     }
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
@@ -141,6 +133,7 @@ else
 
         if (!IsEdit)
         {
+            _clearance = ClearanceDraft.ForNew(_user);
             _input = new PersonInput();
             _load = false;
             return;
@@ -164,7 +157,10 @@ else
                 Weapons = p.Weapons.Select(w => new WeaponInput { Text = w.Text }).ToList(),
             };
         }
-        _loadedSecrecy = _input?.SecrecyLevel ?? DocumentClassification.None;
+        if (_input is not null)
+        {
+            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, _input.SecrecyLevel, _user);
+        }
         _load = false;
     }
 
@@ -180,15 +176,13 @@ else
             return;
         }
 
-        if (IsEdit)
+        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
+        if (secrecyReason is null)
         {
-            var secrecyReason = await CriticalReasonPrompt.SecrecyAsync(DialogService, _loadedSecrecy, _input.SecrecyLevel);
-            if (secrecyReason is null)
-            {
-                return;
-            }
-            _input.SecrecyReason = secrecyReason;
+            return;
         }
+        _input.SecrecyReason = secrecyReason;
+        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
 
         _saves = true;
         try
@@ -198,7 +192,7 @@ else
                 await PersonService.RefreshAsync(Id!, _input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/personen/{Id}");
+                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/personen" : $"/personen/{Id}");
             }
             else
             {

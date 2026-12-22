@@ -33,7 +33,7 @@ else
                     <tr><th>Status</th><td>@OperationStatusDisplay.Name(_operation.Status)</td></tr>
                     @if (_operation.IsRestricted)
                     {
-                        <tr><th>Verschluss</th><td>@DocumentClassificationDisplay.Label(_operation.SecrecyLevel)</td></tr>
+                        <tr><th>Freigabestufe</th><td>@DocumentClassificationDisplay.Label(_operation.SecrecyLevel)</td></tr>
                     }
                     @if (TabOn("einstufung"))
                     {

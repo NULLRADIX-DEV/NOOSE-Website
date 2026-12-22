@@ -10,7 +10,7 @@
 
 @* ShowHelp off: the hand-built header this replaces had no help button, and the desktop stays as it was *@
 <PageHeader Icon="@Icons.Material.Filled.MenuBook" Title="Dokumenten-Bibliothek" ShowHelp="false"
-            Subtitle="Zentrale Bibliothek formatierter Dokumente und hochgeladener Dateien (Formulare, SOPs, Vorlagen). Ein Dokument kann an beliebig viele Akten als Quelle angehängt werden. Verschlusssachen sind je nach Stufe nur der Führung, dem HRT oder der Administration Division sichtbar.">
+            Subtitle="Zentrale Bibliothek formatierter Dokumente und hochgeladener Dateien (Formulare, SOPs, Vorlagen). Ein Dokument kann an beliebig viele Akten als Quelle angehängt werden. Eingestufte Einträge siehst du nur mit der passenden Freigabe.">
     <MoreActions>
         @if (_mayImport)
         {
@@ -40,7 +40,7 @@
 }
 else
 {
-    @if (_pinned.Count > 0)
+    @if (PinnedShown.Count > 0)
     {
         <MudPaper Class="pa-3 mb-4" Elevation="2">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
@@ -48,7 +48,7 @@ else
                 <MudText Typo="Typo.subtitle2">Angepinnt</MudText>
             </MudStack>
             <MudStack Spacing="1">
-                @foreach (var p in _pinned)
+                @foreach (var p in PinnedShown)
                 {
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
                         <MudIcon Icon="@Icons.Material.Filled.Article" Color="Color.Default" Size="Size.Small" />
@@ -57,11 +57,7 @@ else
                         {
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.Category</MudText>
                         }
-                        @if (p.IsRestricted)
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small"
-                                     Title="@DocumentClassificationDisplay.Label(p.Classification)" />
-                        }
+                        <ClearanceChip Level="p.Classification" />
                         <MudSpacer />
                         @if (_isLeadership)
                         {
@@ -82,6 +78,7 @@ else
         <ToolBarContent>
             <MudTextField @bind-Value="_search" Placeholder="Suchen (Titel, Kategorie)…" Immediate="true"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
+            <ClearanceFilter @bind-Value="_secrecy" Class="ml-sm-2 noose-filter-feld" />
             <MobileColumnPicker ListKey="dokumente" Columns="PhoneColumns" Defaults="PhoneDefaults"
                                 VisibleChanged="@(v => _phoneColumns = v)" />
         </ToolBarContent>
@@ -112,13 +109,9 @@ else
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(context.Item.Category) ? "—" : context.Item.Category)</MudText>
                 </CellTemplate>
             </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" SortBy="x => x.Classification" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
+            <TemplateColumn Sortable="true" Title="Freigabe" SortBy="x => x.Classification" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
                 <CellTemplate>
-                    @if (context.Item.IsRestricted)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                                 Icon="@Icons.Material.Filled.Lock">@DocumentClassificationDisplay.ChipLabel(context.Item.Classification)</MudChip>
-                    }
+                    <ClearanceChip Level="context.Item.Classification" />
                 </CellTemplate>
             </TemplateColumn>
             <PropertyColumn Property="x => x.Refreshed" Title="Zuletzt" Format="dd.MM.yyyy HH:mm" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")" />
@@ -162,13 +155,14 @@ else
     private bool _isLeadership;
     private bool _isPartner;
     private string _search = string.Empty;
+    private DocumentClassification? _secrecy;
     private ClaimsPrincipal _user = default!;
     private bool _mayImport;
 
     /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
     private static readonly IReadOnlyList<(string Key, string Label)> AllPhoneColumns =
     [
-        ("anpinnen", "Anpinnen"), ("titel", "Titel"), ("kategorie", "Kategorie"), ("verschluss", "Verschluss"),
+        ("anpinnen", "Anpinnen"), ("titel", "Titel"), ("kategorie", "Kategorie"), ("verschluss", "Freigabe"),
         ("zuletzt", "Zuletzt"),
     ];
 
@@ -195,6 +189,8 @@ else
     }
     private List<DocumentListItem> _rows = new();      // Nicht angepinnte – im Grid darunter.
     private List<DocumentListItem> _pinned = new();   // Angepinnte – im Block oben.
+
+    private List<DocumentListItem> PinnedShown => _pinned.Where(d => ClearanceFilter.Matches(_secrecy, d.Classification)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -229,6 +225,10 @@ else
 
     private bool Filter(DocumentListItem z)
     {
+        if (!ClearanceFilter.Matches(_secrecy, z.Classification))
+        {
+            return false;
+        }
         if (string.IsNullOrWhiteSpace(_search))
         {
             return true;
