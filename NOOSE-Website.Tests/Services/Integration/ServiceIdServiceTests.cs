@@ -18,7 +18,7 @@ public sealed class ServiceIdServiceTests
     private static Agent Holder(string id, Action<Agent>? configure = null)
         => Seed.Agent(id, Rank.SpecialAgent, configure: a =>
         {
-            a.BadgeNumber = "4";
+            a.BadgeNumber = "04";
             a.Codename = "Falke";
             a.RealName = "Klara Klarname";
             configure?.Invoke(a);
@@ -63,9 +63,9 @@ public sealed class ServiceIdServiceTests
         Assert.Equal(ServiceIdAccess.Allowed, result.Access);
         var card = result.Card!;
         Assert.Equal("Falke", card.DisplayName);
-        Assert.Equal("4", card.Number);
+        Assert.Equal("04", card.Number);
         Assert.Equal(RankDisplay.Name(Rank.SpecialAgent), card.RankName);
-        Assert.Equal("fibhq.com/ausweis/4", card.VerifyAddress);
+        Assert.Equal("fibhq.com/ausweis/04", card.VerifyAddress);
         Assert.Contains("<svg", card.QrSvg, StringComparison.Ordinal);
         Assert.Equal("/dateien/agenten/profilbild/bild.jpg", card.PhotoUrl);
         Assert.True(card.CheckOnline);
