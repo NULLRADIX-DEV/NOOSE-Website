@@ -12,8 +12,8 @@ using NOOSE_Website.Data;
 namespace NOOSE_Website.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222024409_Phase153_Sicherheitsfreigaben")]
-    partial class Phase153_Sicherheitsfreigaben
+    [Migration("20261222024409_Phase154_Sicherheitsfreigaben")]
+    partial class Phase154_Sicherheitsfreigaben
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

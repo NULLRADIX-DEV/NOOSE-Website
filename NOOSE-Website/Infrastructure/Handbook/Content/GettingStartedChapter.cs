@@ -169,7 +169,7 @@ internal static class GettingStartedChapter
                 hinter deinem Codenamen, in jeder Division und jedem Department. Ein Trainee, die Aufsicht und die
                 Partnerbehörden sehen ihn nicht. Nach außen geht er nur, wenn du dich
                 auf die öffentliche Mitarbeiterliste setzt.</p>
-                <p>Daneben steht deine <strong>Dienstnummer</strong> - eine römische Zahl von I bis XL. Sie ist
+                <p>Daneben steht deine <strong>Dienstnummer</strong> - eine Zahl von 1 bis 40. Sie ist
                 die interne Kennung, vor allem im Funk, und jede ist nur einmal vergeben. Ändern lässt sie die
                 Führung; unterhalb davon stellst du einen Änderungswunsch.</p>
                 <p>Weiter unten richtest du dir die Seite selbst ein. Zu jedem dieser Abschnitte gibt es einen

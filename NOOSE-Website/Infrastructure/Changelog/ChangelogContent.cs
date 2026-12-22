@@ -1112,26 +1112,28 @@ public static class ChangelogContent
             Besser("3.2.42-degradierung", "Eine Herabstufung über einen Antrag heißt im Dienstgrad-Verlauf und am Antrag "
                 + "jetzt Degradierung, mit Pfeil nach unten.", "Personal"),
             Besser("3.2.43-ui-verbessert", "Die Oberfläche wurde verbessert.", "Bedienung"),
-            Neu("3.2.44-freigabestufen", "Akten, Dokumente und Dateien haben jetzt neun Freigabestufen: Offen, FAP, EAP, "
+            Besser("3.2.44-dienstnummer-zahl", "Die Dienstnummer ist jetzt eine normale Zahl von 1 bis 40 statt einer "
+                + "römischen. Vorhandene Nummern sind umgestellt, gedruckte Ausweise bitte neu drucken.", "Personal"),
+            Neu("3.2.45-freigabestufen", "Akten, Dokumente und Dateien haben jetzt neun Freigabestufen: Offen, FAP, EAP, "
                 + "RAP, AAP, SAP und je eine interne Stufe für DOA, GIU und CIU. Die Stufe bestimmt, wer die Akte lesen "
                 + "darf.", "Akten"),
-            Besser("3.2.45-eap", "„VS – Führung“ heißt jetzt EAP und gilt nur noch für das Board. „VS – HRT“ heißt RAP, "
+            Besser("3.2.46-eap", "„VS – Führung“ heißt jetzt EAP und gilt nur noch für das Board. „VS – HRT“ heißt RAP, "
                 + "„VS – Administration“ heißt AAP. Section Chief und Deputy Section Chief lesen diese Stufen nur, wenn "
                 + "sie selbst dazugehören.", "Akten"),
-            Neu("3.2.46-sap-liste", "Bei der Stufe SAP wählst du einzeln aus, wer die Akte lesen darf. Die Liste steht "
+            Neu("3.2.47-sap-liste", "Bei der Stufe SAP wählst du einzeln aus, wer die Akte lesen darf. Die Liste steht "
                 + "oben auf der Akte und lässt sich dort ändern. Das Board liest immer mit.", "Akten"),
-            Neu("3.2.47-einzelvergabe", "AAP und RAP lassen sich einzelnen Agenten geben, auch befristet. AAP vergibt die "
+            Neu("3.2.48-einzelvergabe", "AAP und RAP lassen sich einzelnen Agenten geben, auch befristet. AAP vergibt die "
                 + "Führung der Administration Division, RAP die Leitung des HRT, das Board beides. In der Personalakte "
                 + "steht es unter Sicherheitsfreigaben.", "Personal"),
-            Besser("3.2.48-discord-stufen", "In Discord-Kanäle gehören offene Akten und FAP. Akten auf anderen Stufen "
+            Besser("3.2.49-discord-stufen", "In Discord-Kanäle gehören offene Akten und FAP. Akten auf anderen Stufen "
                 + "zeigt dir der Bot in der Direktnachricht, soweit du sie lesen darfst.", "Discord"),
-            Neu("3.2.49-filter-freigabe", "Alle Aktenlisten, die Dokumente und die Dateien der Bibliothek lassen sich nach "
+            Neu("3.2.50-filter-freigabe", "Alle Aktenlisten, die Dokumente und die Dateien der Bibliothek lassen sich nach "
                 + "Freigabestufe filtern.", "Akten"),
-            Besser("3.2.50-lockern-dokumente", "Wer die Freigabestufe eines Dokuments oder einer Datei der Bibliothek "
+            Besser("3.2.51-lockern-dokumente", "Wer die Freigabestufe eines Dokuments oder einer Datei der Bibliothek "
                 + "lockert, gibt jetzt auch dort einen Grund an.", "Dokumente"),
-            Besser("3.2.51-stufen-ueberall", "FIBI, Statistik und die Protokolle unter Nachweis richten sich nach den neuen "
+            Besser("3.2.52-stufen-ueberall", "FIBI, Statistik und die Protokolle unter Nachweis richten sich nach den neuen "
                 + "Freigabestufen.", "Akten"),
-            Besser("3.2.52-alarm-operation", "Eine Operation aus einem Einsatzalarm unter Verschluss bekommt die Stufe RAP. "
+            Besser("3.2.53-alarm-operation", "Eine Operation aus einem Einsatzalarm unter Verschluss bekommt die Stufe RAP. "
                 + "Wer sie daraus anlegt, muss selbst RAP lesen dürfen.", "Dienstbetrieb"),
         ]),
     ];

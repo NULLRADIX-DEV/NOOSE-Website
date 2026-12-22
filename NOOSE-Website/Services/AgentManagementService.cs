@@ -1518,7 +1518,7 @@ public class AgentManagementService(
                 && string.Equals(BadgeNumbers.Normalize(agent.PendingBadgeNumber), badgeNumber, StringComparison.OrdinalIgnoreCase));
         if (!BadgeNumbers.IsAllowed(badgeNumber) && !(allowLegacyValue && isLegacyValue))
         {
-            throw new InvalidOperationException("Die Dienstnummer muss eine römische Zahl zwischen I und XL sein.");
+            throw new InvalidOperationException("Die Dienstnummer muss eine Zahl zwischen 1 und 40 sein.");
         }
 
         // the agent's own value is no conflict with itself: without this, a legacy duplicate

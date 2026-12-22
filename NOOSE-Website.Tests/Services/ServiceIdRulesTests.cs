@@ -10,7 +10,7 @@ public class ServiceIdRulesTests
     private static Agent Holder(string id = "holder", Action<Agent>? configure = null)
         => Seed.Agent(id, Rank.SpecialAgent, configure: a =>
         {
-            a.BadgeNumber = "IV";
+            a.BadgeNumber = "4";
             configure?.Invoke(a);
         });
 
@@ -115,14 +115,14 @@ public class ServiceIdRulesTests
     // ---- who holds one ----
 
     [Fact]
-    public void An_active_agent_with_a_roman_numeral_holds_a_card()
+    public void An_active_agent_with_a_listed_number_holds_a_card()
         => Assert.True(ServiceIdRules.IsHolder(Holder()));
 
     [Fact]
-    public void The_number_is_the_canonical_numeral()
+    public void The_number_is_trimmed()
     {
-        Assert.Equal("XL", ServiceIdRules.Number(Holder(configure: a => a.BadgeNumber = " xl ")));
-        Assert.True(ServiceIdRules.IsHolder(Holder(configure: a => a.BadgeNumber = "iv")));
+        Assert.Equal("40", ServiceIdRules.Number(Holder(configure: a => a.BadgeNumber = " 40 ")));
+        Assert.True(ServiceIdRules.IsHolder(Holder(configure: a => a.BadgeNumber = "4")));
     }
 
     [Theory]

@@ -28,7 +28,7 @@ public sealed class PublicServiceIdService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.Users.AsNoTracking()
-            .Where(a => a.BadgeNumber != null && a.BadgeNumber.ToUpper() == canonical)
+            .Where(a => a.BadgeNumber == canonical)
             .Where(a => !a.IsTeamLead && a.PartnerAgency == null && !a.HiddenFromPublicRoster)
             .Where(a => a.Status == AgentStatus.Active || a.Status == AgentStatus.Terminated)
             .Select(a => new Row(a.Status, a.Codename, a.Rank))
@@ -50,7 +50,7 @@ public sealed class PublicServiceIdService(
         return rows.Count > 0 ? new PublicServiceIdCheck(false, null, null) : null;
     }
 
-    /// <summary>The upper-case badge number when it is one of the allowed numerals, else null.</summary>
+    /// <summary>The badge number when it is one of the allowed ones, else null.</summary>
     private static string? Canonical(string? number)
     {
         var trimmed = number?.Trim();
@@ -58,7 +58,7 @@ public sealed class PublicServiceIdService(
         {
             return null;
         }
-        return BadgeNumbers.All.FirstOrDefault(x => string.Equals(x, trimmed, StringComparison.OrdinalIgnoreCase));
+        return BadgeNumbers.All.Contains(trimmed, StringComparer.Ordinal) ? trimmed : null;
     }
 
     /// <summary>Module on and kill switch off; an unreachable snapshot reads as off.</summary>
