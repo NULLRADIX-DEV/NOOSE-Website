@@ -61,7 +61,7 @@
             { x => x.User, user },
         };
         var reference = await dialog.ShowAsync<SapMembersDialog>("SAP-Liste ändern", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

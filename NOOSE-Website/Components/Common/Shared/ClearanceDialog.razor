@@ -45,7 +45,7 @@
     {
         var parameters = new DialogParameters<ClearanceDialog> { { x => x.Draft, draft } };
         var reference = await dialog.ShowAsync<ClearanceDialog>("Freigabestufe ändern", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         var result = await reference.Result;
         return result is { Canceled: false, Data: Result choice } ? choice : null;
     }
