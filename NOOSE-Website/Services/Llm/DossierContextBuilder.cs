@@ -514,6 +514,36 @@ public static partial class DossierContextBuilder
             }
         }
 
+        // never for partners
+        if (!view.IsPartner)
+        {
+            var (sightings, sightingsTotal) = await TakeAsync(
+                db.DrugRouteSightings.AsNoTracking().Where(x => x.DrugRouteId == id)
+                    .OrderByDescending(x => x.SeenAt).Select(x => new
+                    {
+                        x.SeenAt, x.PersonCount, x.Note, x.StationId,
+                        Location = db.DrugRouteStations.Where(s => s.Id == x.StationId).Select(s => s.Location).FirstOrDefault(),
+                    }), ct);
+            if (sightingsTotal > 0)
+            {
+                var all = db.DrugRouteSightings.AsNoTracking().Where(x => x.DrugRouteId == id);
+                sb.AppendLine($"— Sichtungen ({sightingsTotal}) —");
+                Line(sb, "Personen je Sichtung im Durchschnitt", (await all.AverageAsync(x => x.PersonCount, ct)).ToString("0.0"));
+                Line(sb, "Höchstwert", (await all.MaxAsync(x => x.PersonCount, ct)).ToString());
+                foreach (var s in sightings)
+                {
+                    sb.Append("• ").Append(DateTime.SpecifyKind(s.SeenAt, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                        .Append(" | Personen: ").Append(s.PersonCount)
+                        .Append(" | Ort: ").Append(s.StationId is null ? DrugRouteRules.WholeRoute : s.Location is null ? "Station entfernt" : Free(s.Location));
+                    if (Free(s.Note) is { Length: > 0 } note)
+                    {
+                        sb.Append(" — ").Append(note);
+                    }
+                    sb.AppendLine();
+                }
+            }
+        }
+
         // role column reused
         var members = Readable(db.People, db, view);
         var people = db.DrugRoutePeople.AsNoTracking().Where(x => x.DrugRouteId == id && members.Contains(x.PersonId))

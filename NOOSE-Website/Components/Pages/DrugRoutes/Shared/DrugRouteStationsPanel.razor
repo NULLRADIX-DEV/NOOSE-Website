@@ -68,6 +68,10 @@
 
                     @if (_mayWrite)
                     {
+                        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Visibility"
+                                   OnClick="@(() => SightingAsync(s))" Disabled="@_busy" Class="align-self-start">
+                            Sichtung eintragen
+                        </MudButton>
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="@(files => UploadAsync(s, files))" Accept="image/*" MaximumFileCount="10">
                             <CustomContent>
                                 <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.AddAPhoto"
@@ -202,6 +206,25 @@
             await RouteService.StationAddAsync(RouteId, input, User);
             Snackbar.Add("Station hinzugefügt.", Severity.Success);
             await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SightingAsync(DrugRouteStation s)
+    {
+        var input = await DrugRouteSightingDialog.ShowAsync(DialogService, _stations, s.Id);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await RouteService.SightingAddAsync(RouteId, input, User);
+            Snackbar.Add("Sichtung eingetragen.", Severity.Success);
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {

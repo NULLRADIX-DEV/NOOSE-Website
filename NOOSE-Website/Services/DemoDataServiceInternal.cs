@@ -582,7 +582,19 @@ public partial class DemoDataService
                 }
             }
             db.DrugRoutes.Add(route);
-            added += 1 + route.Stations.Count + route.People.Count;
+            foreach (var (daysAgo, hour, station, count, note) in spec.Sightings)
+            {
+                db.DrugRouteSightings.Add(new DrugRouteSighting
+                {
+                    DrugRouteId = route.Id,
+                    StationId = station is { } index ? route.Stations[index].Id : null,
+                    SeenAt = DateTime.UtcNow.Date.AddDays(-daysAgo).AddHours(hour),
+                    PersonCount = count,
+                    Note = note,
+                    CreatedById = DemoIdentity.AgentId,
+                });
+            }
+            added += 1 + route.Stations.Count + route.People.Count + spec.Sightings.Length;
         }
         return added;
     }

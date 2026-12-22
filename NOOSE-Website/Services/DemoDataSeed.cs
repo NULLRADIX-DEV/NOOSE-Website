@@ -409,7 +409,8 @@ internal static class DemoDataSeed
     internal sealed record DrugRouteSpec(
         string Designation, string Faction, string Substance, string Description, string? Findings,
         (DrugRouteStationKind Kind, string Location, string? Description)[] Stations,
-        (string Person, string Role)[] People);
+        (string Person, string Role)[] People,
+        (int DaysAgo, int Hour, int? Station, int Count, string? Note)[] Sightings);
 
     public static readonly DrugRouteSpec[] DrugRoutes =
     [
@@ -426,6 +427,16 @@ internal static class DemoDataSeed
                 ("Hector Rodriguez", "Organisator"),
                 ("Miguel Rodriguez", "Fahrer"),
                 ("Ricardo Mendez", "Verkäufer"),
+            ],
+            [
+                (24, 2, 0, 6, "Boot am Steg, zwei Fahrzeuge."),
+                (19, 20, 3, 4, null),
+                (15, 21, 3, 7, null),
+                (11, 3, 0, 5, "Ein Vorausfahrzeug wartet an der Zufahrt."),
+                (8, 13, 1, 0, "Niemand vor Ort."),
+                (5, 20, 3, 9, null),
+                (2, 19, 2, 3, null),
+                (1, 21, null, 11, "Kolonne auf der ganzen Strecke."),
             ]),
     ];
 }

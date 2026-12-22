@@ -52,6 +52,22 @@ public class DrugRouteStationInput
     public string? Description { get; set; }
 }
 
+/// <summary>Add/edit one sighting.</summary>
+public class DrugRouteSightingInput
+{
+    /// <summary>Null means the whole route.</summary>
+    public string? StationId { get; set; }
+
+    /// <summary>UTC time of the sighting.</summary>
+    public DateTime SeenAt { get; set; } = DateTime.UtcNow;
+    public int PersonCount { get; set; }
+    public string? Note { get; set; }
+}
+
+/// <summary>One sighting as the record shows it.</summary>
+public sealed record DrugRouteSightingRow(string Id, DateTime SeenAt, int PersonCount, string? StationId, string Station,
+    string? Note, string? AgentId, string? AgentName);
+
 /// <summary>Add a person to a route.</summary>
 public class DrugRoutePersonInput
 {

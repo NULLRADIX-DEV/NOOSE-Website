@@ -173,6 +173,13 @@ else
             <DrugRouteStationsPanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
         </RecordSection>
         }
+        @* never for partners *@
+        @if (!_isPartner && TabOn("aktivitaet"))
+        {
+        <RecordSection Group="Route" Slug="aktivitaet" Label="Aktivität" Icon="@Icons.Material.Filled.QueryStats">
+            <DrugRouteActivityPanel RouteId="@_route.Id" User="_user" Changed="NewLoadAsync" />
+        </RecordSection>
+        }
         @if (TabOn("personen"))
         {
         <RecordSection Group="Route" Slug="personen" Label="Beteiligte Personen" Icon="@Icons.Material.Filled.Group">
@@ -250,7 +257,7 @@ else
     // section slugs
     private static readonly string[] _tabs =
     {
-        "uebersicht", "einstufung", "stationen", "personen", "verknuepfungen", "kommentare", "historie",
+        "uebersicht", "einstufung", "stationen", "aktivitaet", "personen", "verknuepfungen", "kommentare", "historie",
     };
 
     // null = unrestricted

@@ -501,6 +501,7 @@ public static class SearchCatalog
             ["FactionWeaponStock"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["FactionDrugRoute"] = "Bestandszeile; die Fraktionsakte trägt den Text.",
             ["DrugRouteStation"] = "Station einer Route; die Route ist die Kategorie, Ort und Beschreibung sind kein eigener Treffer.",
+            ["DrugRouteSighting"] = "Sichtung auf einer Route; Zahl und Notiz stehen in der Routenakte.",
             ["DrugRoutePerson"] = "Beteiligung; die Person und die Route sind je eigene Kategorien.",
             ["DrugRoutePhoto"] = "Binärdatei ohne Text.",
             ["ClassificationHistory"] = "Einstufungs-Verlauf; die Akte selbst ist durchsuchbar.",

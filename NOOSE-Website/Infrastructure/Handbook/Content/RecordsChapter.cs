@@ -264,6 +264,11 @@ internal static class RecordsChapter
                 und eigene Beweisbilder. Mit dem Stern machst du ein Bild zum Titelbild der Akte. Entfernst du
                 eine Station, bleiben ihre Bilder unter „Ohne Station“ erhalten. Dort stehen auch ältere Fotos,
                 die noch zu keiner Station gehören.</p>
+                <p>Unter <em>Aktivität</em> trägst du mit <em>Sichtung eintragen</em> ein, wie viele Personen gerade auf
+                der Route oder an einer Station sind. Auch eine 0 zählt, wenn niemand da war. Die Akte zeigt daraus
+                Durchschnitt, Höchstwert, Verlauf und Stoßzeiten. Den Vergleich aller Routen findest du in der
+                Statistik unter <em>Routen</em>. Ändern und löschen kann eine Sichtung nur, wer sie eingetragen hat,
+                oder die Führung. Partnerbehörden sehen Sichtungen nie.</p>
                 <p>Personen, die an der Route beteiligt sind, verknüpfst du mit ihrer Personenakte und gibst
                 ihnen eine Rolle wie Fahrer oder Verkäufer.</p>
                 <p>Eine Route gehört <strong>höchstens einer Fraktion</strong>. Solange unklar ist, wer sie

@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using NOOSE_Website.Authorization;
+
 namespace NOOSE_Website.Services;
 
 /// <summary>What makes two drug routes the same route; one active record per route.</summary>
@@ -8,6 +11,21 @@ public static class DrugRouteRules
         => string.Join(' ', (designation ?? string.Empty)
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             .ToLowerInvariant();
+
+    /// <summary>Highest head count one sighting may carry.</summary>
+    public const int MaxSighted = 500;
+
+    public const int MaxSightingNote = 1000;
+
+    /// <summary>Label of a sighting that names no station.</summary>
+    public const string WholeRoute = "Ganze Route";
+
+    /// <summary>Author or leadership; the page and the service ask the same rule.</summary>
+    public static bool MayChangeSighting(string? authorId, ClaimsPrincipal actor)
+        => actor.MayWrite() && (actor.IsLeadership() || (authorId is not null && authorId == actor.GetAgentId()));
+
+    /// <summary>Station label of a sighting; a removed station keeps its name.</summary>
+    public static string StationLabel(string location, bool removed) => removed ? $"{location} (entfernt)" : location;
 
     /// <summary>Heading for routes without a substance.</summary>
     public const string NoSubstance = "Ohne Ware";

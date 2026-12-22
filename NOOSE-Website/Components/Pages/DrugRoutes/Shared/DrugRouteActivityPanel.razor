@@ -1,0 +1,228 @@
+@inject IDrugRouteService RouteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    <SectionHeader Title="Aktivität">
+        <Actions>
+            @if (_mayWrite)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAsync">
+                    Sichtung eintragen
+                </MudButton>
+            }
+        </Actions>
+    </SectionHeader>
+
+    <StatisticsFilterBar Range="@_range" RangeChanged="RangeChangedAsync" />
+
+    @if (_load)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Keine Sichtung in diesem Zeitraum. Trage ein, wie viele Personen gerade auf der Route oder an einer Station sind.
+        </MudText>
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Visibility" Label="Sichtungen" Value="@_activity.Total.Sightings.ToString()" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Group" Label="Ø Personen" Value="@DrugRouteActivityCalculator.Average(_activity.Total)"
+                          Hint="Durchschnitt je Sichtung" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.VerticalAlignTop" Label="Höchstwert" Value="@DrugRouteActivityCalculator.Peak(_activity.Total)"
+                          Hint="Meiste Personen in einer Sichtung" />
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <StatTile Icon="@Icons.Material.Filled.Schedule" Label="Zuletzt" Value="@LastShort" Hint="@DrugRouteActivityCalculator.Last(_activity.Total)" />
+            </MudItem>
+            <MudItem xs="12" md="6" Class="d-flex">
+                <TrendChart Title="Verlauf" Subtitle="Personen je Sichtung, Zeiten ohne Sichtung fehlen"
+                            Dates="@_activity.Dates" Series="@_activity.Trend" Granularity="@StatisticsRangeDisplay.Granularity(_range)"
+                            YAxisTitle="Personen" Height="260px" />
+            </MudItem>
+            <MudItem xs="12" md="6" Class="d-flex">
+                <MatrixHeatmap Title="Stoßzeiten" Subtitle="Durchschnittliche Personenzahl nach Wochentag und Stunde"
+                               Matrix="@_activity.Busy" Unit="Personen" Height="260px" />
+            </MudItem>
+        </MudGrid>
+
+        <MudText Typo="Typo.subtitle1">Nach Station</MudText>
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead>
+                <tr>
+                    <th>Station</th>
+                    <th style="text-align:right;">Sichtungen</th>
+                    <th style="text-align:right;">Ø Personen</th>
+                    <th style="text-align:right;">Höchstwert</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in _activity.Groups)
+                {
+                    <tr @key="@(g.Key ?? string.Empty)">
+                        <td>@g.Name</td>
+                        <td style="text-align:right;">@g.Figures.Sightings</td>
+                        <td style="text-align:right;">@DrugRouteActivityCalculator.Average(g.Figures)</td>
+                        <td style="text-align:right;">@DrugRouteActivityCalculator.Peak(g.Figures)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+
+        <MudText Typo="Typo.subtitle1">Protokoll</MudText>
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead>
+                <tr>
+                    <th>Zeit</th>
+                    <th>Station</th>
+                    <th style="text-align:right;">Personen</th>
+                    <th>Notiz</th>
+                    <th>Agent</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _rows.Take(_shown))
+                {
+                    <tr @key="row.Id">
+                        <td style="white-space:nowrap;">@DrugRouteActivityCalculator.Local(row.SeenAt).ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@row.Station</td>
+                        <td style="text-align:right;">@row.PersonCount</td>
+                        <td style="white-space:pre-line;">@row.Note</td>
+                        <td><AgentLabel Name="@row.AgentName" AgentId="@row.AgentId" Fallback="Unbekannt" /></td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            @if (DrugRouteRules.MayChangeSighting(row.AgentId, User))
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                               OnClick="@(() => EditAsync(row))" aria-label="Sichtung bearbeiten" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                               OnClick="@(() => RemoveAsync(row))" aria-label="Sichtung löschen" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        @if (_rows.Count > _shown)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="align-self-start" OnClick="@(() => _shown += PageSize)">
+                Weitere anzeigen (@(_rows.Count - _shown))
+            </MudButton>
+        }
+    }
+</MudStack>
+
+@code {
+    private const int PageSize = 25;
+
+    [Parameter, EditorRequired] public string RouteId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private int _shown = PageSize;
+    private StatisticsRange _range = StatisticsRange.Days30;
+    private List<DrugRouteSightingRow> _rows = new();
+    private DrugRouteActivity _activity = DrugRouteActivity.Empty;
+
+    private string LastShort => _activity.Total.LastAt is { } at ? DrugRouteActivityCalculator.Local(at).ToString("dd.MM. HH:mm") : "—";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var viewer = ViewerScope.From(User);
+        var scope = new StatisticsScope(viewer, _range);
+        var now = DateTime.UtcNow;
+        _rows = await RouteService.GetSightingsAsync(RouteId, scope.StartUtc(now), viewer);
+        _activity = DrugRouteActivityCalculator.Build(
+            _rows.Select(r => new SightingPoint(r.SeenAt, r.PersonCount, r.StationId, r.Station)), scope, now);
+        _load = false;
+    }
+
+    private async Task RangeChangedAsync(StatisticsRange range)
+    {
+        _range = range;
+        _shown = PageSize;
+        await LoadAsync();
+    }
+
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            var stations = await RouteService.GetStationsAsync(RouteId, ViewerScope.From(User));
+            var input = await DrugRouteSightingDialog.ShowAsync(DialogService, stations);
+            if (input is null)
+            {
+                return;
+            }
+            await RouteService.SightingAddAsync(RouteId, input, User);
+            Snackbar.Add("Sichtung eingetragen.", Severity.Success);
+            await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EditAsync(DrugRouteSightingRow row)
+    {
+        try
+        {
+            var stations = await RouteService.GetStationsAsync(RouteId, ViewerScope.From(User));
+            var input = await DrugRouteSightingDialog.ShowAsync(DialogService, stations, initial: row);
+            if (input is null)
+            {
+                return;
+            }
+            await RouteService.SightingChangeAsync(row.Id, input, User);
+            Snackbar.Add("Sichtung gespeichert.", Severity.Success);
+            await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(DrugRouteSightingRow row)
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Sichtung löschen?",
+            $"Die Sichtung vom {DrugRouteActivityCalculator.Local(row.SeenAt):dd.MM.yyyy HH:mm} zählt danach nicht mehr in der Statistik.");
+        if (!ok)
+        {
+            return;
+        }
+        try
+        {
+            await RouteService.SightingRemoveAsync(row.Id, User);
+            Snackbar.Add("Sichtung gelöscht.", Severity.Success);
+            await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

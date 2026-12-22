@@ -2231,6 +2231,16 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void DrugRoute_sighting_comparison_translates()
+    {
+        var sql = NOOSE_Website.Services.Statistics.DrugRouteStatisticsService
+            .Query(_db, TestScopes.Junior, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)).ToQueryString();
+
+        Assert.Contains("`DrogenroutenSichtungen`", sql, StringComparison.Ordinal);
+        Assert.Contains("`IstArchiviert`", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DrugRoute_body_projection_translates()
     {
         var sql = DrugRouteService.BodyProjection(_db.DrugRoutes.Where(r => r.Id == "r1")).ToQueryString();

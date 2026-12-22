@@ -41,6 +41,10 @@
             <NetworkPanel />
         </RecordSection>
 
+        <RecordSection Slug="routen" Label="Routen" Icon="@Icons.Material.Filled.Route">
+            <DrugRouteStatisticsPanel />
+        </RecordSection>
+
         <AuthorizeView Policy="@Policies.LeadershipPage" Context="kasseSection">
             <RecordSection Slug="kasse" Label="Kasse" Icon="@Icons.Material.Filled.AccountBalanceWallet">
                 <KasseStatisticsPanel />

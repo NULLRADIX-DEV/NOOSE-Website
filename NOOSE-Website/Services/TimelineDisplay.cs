@@ -84,6 +84,10 @@ public static class TimelineDisplay
         {
             return (TimelineCategory.Membership, $"Beteiligte Person {Verb("aufgenommen", "entfernt")}");
         }
+        if (entityType == nameof(DrugRouteSighting))
+        {
+            return (TimelineCategory.Change, $"Sichtung {Verb("eingetragen", "entfernt")}");
+        }
         if (entityType == nameof(DrugRouteStation))
         {
             return (TimelineCategory.Change, $"Station {Verb("angelegt", "entfernt")}");

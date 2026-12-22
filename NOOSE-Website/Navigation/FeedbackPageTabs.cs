@@ -97,6 +97,7 @@ public static class FeedbackPageTabs
         new("bedrohung", "Bedrohungslage"),
         new("entfuehrungen", "Entführungen"),
         new("netzwerk", "Netzwerk"),
+        new("routen", "Routen"),
         new("kasse", "Kasse"),
         new("finanzierung", "Finanzierungen"),
         new("verpflegung", "Verpflegung"),

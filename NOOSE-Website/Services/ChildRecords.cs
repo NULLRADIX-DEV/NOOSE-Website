@@ -68,6 +68,7 @@ internal static class ChildRecords
             [nameof(DrugRoutePerson)] = (db, id) => db.DrugRoutePeople.Where(x => x.Id == id)
                 .Select(x => new Owners { Type = nameof(DrugRoute), Id = x.DrugRouteId, OtherType = nameof(Person), OtherId = x.PersonId }),
             [nameof(DrugRouteStation)] = (db, id) => db.DrugRouteStations.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(DrugRoute), Id = x.DrugRouteId }),
+            [nameof(DrugRouteSighting)] = (db, id) => db.DrugRouteSightings.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(DrugRoute), Id = x.DrugRouteId }),
             [nameof(DrugRoutePhoto)] = (db, id) => db.DrugRoutePhotos.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(DrugRoute), Id = x.DrugRouteId }),
 
             [nameof(OperationAgent)] = (db, id) => db.OperationAgents.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.OperationId }),
