@@ -27,13 +27,15 @@ public sealed class PersonDocSearchProvider(IDbContextFactory<AppDbContext> dbFa
         var deep = query.Deep;
         var tagIds = query.TagIds;
         var hasTags = query.HasTags;
+        var people = db.People.OnlyVisible(db, query.Scope);
+        people = query.IncludeArchived ? people : people.OnlyActive();
 
         // explicit join on People rather than Include: the required navigation is soft-delete filtered
         return await (
             from d in db.PersonDocs
             where (d.Reason != null && d.Reason.Contains(s)) || (d.ReceivedInformation != null && d.ReceivedInformation.Contains(s))
                 || (deep && d.Faction != null && d.Faction.Contains(s))
-            join p in db.People.OnlyVisible(db, query.Scope) on d.PersonId equals p.Id
+            join p in people on d.PersonId equals p.Id
             where !hasTags || db.TagMappings.Any(z => z.EntityType == nameof(Person) && z.EntityId == p.Id && tagIds.Contains(z.TagId))
             orderby d.Timestamp descending
             // TargetId is the person's, so the target type must say so

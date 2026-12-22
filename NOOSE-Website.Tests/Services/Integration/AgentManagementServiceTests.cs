@@ -2136,6 +2136,21 @@ public class AgentManagementServiceTests
     }
 
     [Fact]
+    public async Task DeleteAccountAsync_ReadOnlySupervisionIsRefusedByTheWriteGuard()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("t", AgentStatus.Active));
+        var supervision = ClaimsPrincipalBuilder.Agent("aufsicht").WithRank(Rank.Director).AsTeamLead().Build();
+
+        var refusal = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => f.Svc.DeleteAccountAsync("t", supervision));
+
+        Assert.Contains("Nur-Lese", refusal.Message);
+        using var db = f.Ctx.NewContext();
+        Assert.True(db.Users.Any(u => u.Id == "t"));
+    }
+
+    [Fact]
     public async Task DeleteAccountAsync_RemovesUser_WritesAudit()
     {
         using var f = Make();
