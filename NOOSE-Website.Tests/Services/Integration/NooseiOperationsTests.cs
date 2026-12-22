@@ -165,7 +165,12 @@ public sealed class NooseiOperationsTests
     public async Task TurnTimeout_HandsOverThePartialAnswer_InsteadOfThrowing()
     {
         using var ctx = new SqliteTestContext();
-        var (gateway, llm) = await BuildAsync(ctx, o => o.TurnTimeoutSeconds = 5);
+        var (gateway, llm) = await BuildAsync(ctx, o =>
+        {
+            o.TurnTimeoutSeconds = 5;
+            // turn expires first
+            o.ToolTimeoutSeconds = 60;
+        });
         var round = 0;
         llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(_ => ++round == 1
@@ -196,7 +201,12 @@ public sealed class NooseiOperationsTests
     public async Task TurnTimeout_WithoutAnyTextYet_StillThrows()
     {
         using var ctx = new SqliteTestContext();
-        var (gateway, llm) = await BuildAsync(ctx, o => o.TurnTimeoutSeconds = 5);
+        var (gateway, llm) = await BuildAsync(ctx, o =>
+        {
+            o.TurnTimeoutSeconds = 5;
+            // turn expires first
+            o.ToolTimeoutSeconds = 60;
+        });
         llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(_ => Result(null, 0.001m, "tool_calls", new LlmToolCall("c1", "suche_akten", "{}")));
 
