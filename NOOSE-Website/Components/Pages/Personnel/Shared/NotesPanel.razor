@@ -84,18 +84,17 @@
             <MudPaper Class="pa-3" Elevation="1">
                 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start">
                     <div style="flex:1;" class="noose-eintrag-titel">
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">📝 Eintrag</MudText>
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2" Wrap="Wrap.Wrap">
                             <MudChip T="string" Size="Size.Small" Color="@AgentNoteKindDisplay.ChipColor(v.Kind)"
                                      Variant="Variant.Text" Icon="@Icons.Material.Filled.Label">@v.ArtLabel</MudChip>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                📅 @v.EntryDate.ToString("dd.MM.yyyy HH:mm")
+                                @v.EntryDate.ToString("dd.MM.yyyy HH:mm")
                             </MudText>
                         </MudStack>
                         <RichHtml Html="@v.Text" />
                         @if (ExecutorNames(v) is { Length: > 0 } exec)
                         {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">👮 @exec</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">Ausgeführt von @exec</MudText>
                         }
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">
                             @(string.IsNullOrWhiteSpace(v.AuthorName) ? "—" : v.AuthorName) · erfasst @v.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")

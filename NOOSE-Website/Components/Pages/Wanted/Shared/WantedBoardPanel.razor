@@ -63,7 +63,7 @@ else
             {
                 <MudItem xs="12" sm="6" md="4" lg="3">
                     <MudPaper Elevation="2" Class="pa-4 cursor-pointer" @onclick="@(() => Open(r))"
-                              Style="@($"border-top:3px solid var(--mud-palette-{BorderSlot(r)});height:100%;")">
+                              Style="height:100%;">
                         <MudStack Spacing="2">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
                                 <MudText Typo="Typo.subtitle1" Style="font-weight:600;">@r.Name</MudText>
@@ -188,20 +188,6 @@ else
     }
 
     private void Open(WantedRow r) => Nav.NavigateTo($"/personen/{r.Id}");
-
-    // manually-wanted (unclassified) gets a red accent; otherwise follow the classification
-    private static string BorderSlot(WantedRow r) => r.IsWanted && r.Classification == Classification.Unknown
-        ? "error"
-        : PaletteSlot(r.Classification);
-
-    // top-border accent per classification
-    private static string PaletteSlot(Classification c) => c switch
-    {
-        Classification.SecuredStateThreatening => "error",
-        Classification.SuspicionCase => "warning",
-        Classification.ReviewCase => "info",
-        _ => "lines-default",
-    };
 
     private static Color DangerColour(HazardLevel s) => s switch
     {

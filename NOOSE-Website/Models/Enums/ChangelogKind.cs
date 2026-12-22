@@ -28,7 +28,7 @@ public static class ChangelogKindDisplay
 
     public static string Icon(ChangelogKind kind) => kind switch
     {
-        ChangelogKind.Neu => Icons.Material.Filled.AutoAwesome,
+        ChangelogKind.Neu => Icons.Material.Filled.FiberNew,
         ChangelogKind.Verbessert => Icons.Material.Filled.TrendingUp,
         ChangelogKind.Behoben => Icons.Material.Filled.BuildCircle,
         _ => Icons.Material.Filled.Circle,

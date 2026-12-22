@@ -41,6 +41,26 @@ internal static class PersonnelChapter
                 """,
                 NavKey: "personal"),
 
+            new Article("art-personal-board", "personal-board", "Das Personal-Board",
+                "Alle Agenten als Karten - und wer sie verschieben darf.",
+                """
+                <p>Unter <em>Personal</em> steht jeder Agent des FIB als <strong>Karte</strong> in einer Spalte. Über dem
+                Board wählst du, wonach die Spalten geordnet sind: <em>Dienstgrad</em>, <em>Department</em> oder
+                <em>Abteilung</em>. Mit <em>Liste</em> wechselst du zur Tabelle. Die Seite merkt sich deine Wahl. Ein
+                Klick auf eine Karte öffnet die Personalakte.</p>
+                <p>Wer den Wert ändern darf, zieht die Karte in eine andere Spalte oder wählt das Ziel im Menü
+                <em>⋮</em> der Karte, auf dem Handy immer dort:</p>
+                <ul>
+                <li><strong>Dienstgrad</strong>: das Board of Directors, dazu Section Chief und Deputy Section Chief in
+                der eigenen Abteilung bis Special Agent in Charge.</li>
+                <li><strong>Department</strong>: die Administration Division und das Board of Directors, für Agenten von
+                Special Agent bis Special Agent in Charge.</li>
+                <li><strong>Abteilung</strong>: das Board of Directors. Das HRT ist ab Special Agent möglich.</li>
+                </ul>
+                <p>Vor jeder Änderung fragt die Seite nach. Danach wird der Agent abgemeldet und meldet sich neu
+                an.</p>
+                """),
+
             new Article("art-dienstausweis", "dienstausweis", "Der Dienstausweis",
                 "Der gedruckte Ausweis, was draufsteht und wie jemand von außen seine Echtheit prüft.",
                 """

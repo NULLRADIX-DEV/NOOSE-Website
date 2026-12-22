@@ -86,6 +86,9 @@ public interface INavPreferencesService
     /// <exception cref="ArgumentException">No list key, or no column left after dropping blanks and duplicates.</exception>
     Task SetMobileColumnsAsync(string agentId, string listKey, IReadOnlyList<string> columns, CancellationToken cancellationToken = default);
 
+    /// <summary>Remembers table or board on the personnel page and how the board groups its columns.</summary>
+    Task SetPersonnelViewAsync(string agentId, bool asList, PersonnelBoardGrouping grouping, CancellationToken cancellationToken = default);
+
     /// <summary>Records a look at "Meine Schicht" and returns where its "since your last visit" block starts.</summary>
     Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc, CancellationToken cancellationToken = default);
 

@@ -18,9 +18,9 @@
 else
 {
     <div class="noosei-chat">
-        <MudPaper Elevation="0" Class="pa-2 noosei-chat-liste">
+        <div class="noosei-chat-liste">
             <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" Disabled="_busy">
+                       OnClick="StartNew" Disabled="_busy">
                 Neue Unterhaltung
             </MudButton>
             <div class="noosei-chat-liste-scroll mt-2">
@@ -28,11 +28,10 @@ else
                     @foreach (var row in _conversations)
                     {
                         <MudListItem T="string" OnClick="() => OpenAsync(row.Id)"
-                                     Icon="@Icons.Material.Filled.ChatBubbleOutline"
-                                     Class="@(row.Id == _conversationId ? "mud-selected-item" : null)">
+                                     Class="@(row.Id == _conversationId ? "noosei-offen" : null)">
                             <div class="d-flex align-center" style="gap:4px;">
                                 <div class="flex-grow-1" style="min-width:0;">
-                                    <MudText Typo="Typo.body2">@row.Title</MudText>
+                                    <span class="noosei-titel" title="@row.Title">@row.Title</span>
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                                         @row.LastMessageAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                                     </MudText>
@@ -54,50 +53,33 @@ else
                 @if (_conversations.Count == 0)
                 {
                     <MudText Typo="Typo.caption" Class="mud-text-secondary pa-2">
-                        Noch keine Unterhaltungen. Unterhaltungen sind privat — nur du siehst sie.
+                        Noch keine Unterhaltungen. Was du hier fragst, siehst nur du.
                     </MudText>
                 }
             </div>
-        </MudPaper>
+        </div>
 
         <div class="noosei-chat-haupt">
             @if (_quota is { } quota)
             {
-                <div class="d-flex align-center justify-space-between mb-2" style="gap:12px;">
-                    <div class="d-flex align-center flex-wrap" style="gap:6px;">
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@QuotaColour(quota)"
-                                 Icon="@Icons.Material.Filled.Token">
-                            @quota.Remaining.ToString("N0") Token
-                        </MudChip>
-                        @if (_gifted)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary"
-                                     Icon="@Icons.Material.Filled.Redeem">Geschenkt</MudChip>
-                        }
-                    </div>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @* tokens only: an agent budgets in quota, never in money *@
-                        @if (_lastGifted)
-                        {
-                            <text>letzte Antwort: geschenkt · </text>
-                        }
-                        else if (_lastCost is { } cost)
-                        {
-                            <text>letzte Antwort: @cost.ToString("N0") Token · </text>
-                        }
-                        @quota.PeriodLabel
+                @* tokens only, never money *@
+                <div class="noosei-stand">
+                    <MudText Typo="Typo.body2" Color="@QuotaColour(quota)">
+                        @quota.Remaining.ToString("N0") Token übrig in @quota.PeriodLabel
                     </MudText>
+                    @if (_gifted && !Locked)
+                    {
+                        <MudText Typo="Typo.body2">Gerade geschenkt: Fragen kosten dich nichts, und FIBI läuft auf einem stärkeren Modell.</MudText>
+                    }
+                    @if (_lastGifted)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Letzte Antwort: geschenkt</MudText>
+                    }
+                    else if (_lastCost is { } cost)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Letzte Antwort: @cost.ToString("N0") Token</MudText>
+                    }
                 </div>
-            }
-
-            @if (_gifted && !Locked)
-            {
-                @* no money shown *@
-                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mb-2"
-                          Icon="@Icons.Material.Filled.Redeem">
-                    Dein Kontingent ist gerade geschenkt: FIBI läuft auf einem sehr starken Modell, und deine Fragen
-                    ziehen nichts von deinen Token ab.
-                </MudAlert>
             }
 
             @if (_quota?.IsBlocked == true)
@@ -115,76 +97,57 @@ else
                 @* a different state entirely: the week is fine, only today is spent *@
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
                     Du hast heute @_quota.ConsumedToday.ToString("N0") von @_quota.DailyLimit.ToString("N0") Token
-                    verbraucht. Die Tagesgrenze schützt dein Wochenkontingent — ab morgen früh geht es weiter.
+                    verbraucht. Die Tagesgrenze schützt dein Wochenkontingent, ab morgen früh geht es weiter.
                     Diese Woche bleiben dir @_quota.Remaining.ToString("N0") Token.
                 </MudAlert>
             }
 
             @* newest stays visible *@
-            <MudPaper Class="pa-4 mb-3 noosei-chat-verlauf" Elevation="1">
-                <div style="margin-bottom:auto;">
+            <div class="noosei-chat-verlauf">
+                <div class="noosei-protokoll">
                 @if (_messages.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        @if (_isPartner)
-                        {
-                            <text>Frag nach den Gesetzbüchern — FIBI sucht die passenden Paragrafen selbst.
-                            Zum Beispiel: „Welche Strafe steht auf Geiselnahme?"</text>
-                        }
-                        else
-                        {
-                            <text>Frag nach der Aktenlage — FIBI durchsucht die Datenbank selbst.
-                            Zum Beispiel: „Was weißt du über die Ballas und wer führt sie?"</text>
-                        }
-                    </MudText>
-                    <div class="d-flex flex-wrap mt-3" style="gap:6px;">
+                    <div class="noosei-beginn">
+                        <MudText Typo="Typo.h6">@(_isPartner ? "Frag nach den Gesetzbüchern" : "Frag nach der Aktenlage")</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                            @(_isPartner
+                                ? "FIBI sucht die passenden Paragrafen und nennt sie in der Antwort."
+                                : "FIBI liest dafür die Akten, die du selbst öffnen darfst, und nennt sie unter der Antwort.")
+                        </MudText>
                         @foreach (var start in _isPartner ? LegalStarterQuestions : StarterQuestions)
                         {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                                     Icon="@Icons.Material.Filled.NorthEast" OnClick="() => Suggest(start)">
-                                @start
-                            </MudChip>
+                            <button type="button" class="noosei-frage" @onclick="() => Suggest(start)">@start</button>
                         }
                     </div>
                 }
                 @foreach (var m in _messages)
                 {
-                    <MudStack Row="true" Justify="@(m.FromUser ? Justify.FlexEnd : Justify.FlexStart)" Class="my-2">
-                        <MudPaper Class="pa-3" Elevation="0"
-                                  Style="@($"max-width:80%;background:{(m.FromUser ? "rgba(113,97,74,0.18)" : "rgba(255,255,255,0.05)")};border-radius:10px;")">
+                    <article class="noosei-beitrag">
+                        <div class="noosei-wer">
+                            <span>@(m.FromUser ? "Du" : "FIBI")</span>
                             @if (!m.FromUser)
                             {
-                                <MudText Typo="Typo.overline" Class="mud-text-secondary">FIBI · ungeprüft</MudText>
+                                <span class="noosei-ungeprueft">ungeprüft</span>
                             }
+                        </div>
+                        <div class="@(m.FromUser ? "noosei-text noosei-text-frage" : "noosei-text")">
                             @if (m.Html is { } html)
                             {
                                 <div class="dokument-html noosei-antwort">@((MarkupString)html)</div>
                             }
                             else
                             {
-                                @* the agent's own wording stays verbatim; only NOOSEI answers in Markdown *@
+                                @* own wording stays verbatim *@
                                 <MudText Typo="Typo.body2"><MentionDisplay Text="@m.Text" /></MudText>
                             }
-                            @if (m.Truncated || m.Degraded || m.UnsupportedNote is { Length: > 0 })
+                            @if (m.Truncated || m.Degraded)
                             {
-                                @* stored, not a snackbar: a reopened conversation has to show the same caveats *@
-                                <div class="d-flex flex-wrap mt-2" style="gap:4px;">
-                                    @if (m.Truncated)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                                                 Icon="@Icons.Material.Filled.ContentCut">Antwort gekürzt</MudChip>
-                                    }
-                                    @if (m.Degraded)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                                                 Icon="@Icons.Material.Filled.FolderOff">ohne Aktenzugriff</MudChip>
-                                    }
-                                </div>
-                                @if (m.UnsupportedNote is { Length: > 0 } note)
-                                {
-                                    @* says "not evidenced", never "does not exist" — NOOSEI only sees part of the stock *@
-                                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@note</MudAlert>
-                                }
+                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-2">@Caveat(m)</MudText>
+                            }
+                            @if (m.UnsupportedNote is { Length: > 0 } note)
+                            {
+                                @* unproven, not nonexistent *@
+                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-2">@note</MudText>
                             }
                             @if (m.Proposals is { Count: > 0 } cards)
                             {
@@ -198,102 +161,84 @@ else
                             }
                             @if (m.Sources.Count > 0)
                             {
-                                @* what NOOSEI read, not a claim about what every sentence rests on *@
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">Gelesen:</MudText>
-                                <div class="d-flex flex-wrap" style="gap:4px;">
+                                @* what was read *@
+                                <div class="noosei-quellen">
+                                    <span>Gelesen:</span>
                                     @foreach (var source in m.Sources)
                                     {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                 Color="Color.Default" Href="@SearchNavigation.For(source.Type, source.Id)">
-                                            @source.Name
-                                        </MudChip>
+                                        <a href="@SearchNavigation.For(source.Type, source.Id)">@source.Name</a>
                                     }
                                 </div>
                             }
                             @if (m.Tools.Count > 0)
                             {
-                                @* folded away by default: it explains an answer, it is not part of it *@
-                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" Class="mt-1"
-                                           StartIcon="@(_openTraces.Contains(m.Id) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                                           OnClick="() => ToggleTrace(m.Id)">
-                                    FIBI hat @ToolCount(m) @(ToolCount(m) == 1 ? "Werkzeug" : "Werkzeuge") benutzt
-                                </MudButton>
-                                <MudCollapse Expanded="@_openTraces.Contains(m.Id)">
-                                    <div class="d-flex flex-wrap mt-1" style="gap:4px;">
+                                <button type="button" class="noosei-schritte" aria-expanded="@(_openTraces.Contains(m.Id) ? "true" : "false")"
+                                        @onclick="() => ToggleTrace(m.Id)">
+                                    @(_openTraces.Contains(m.Id) ? "Schritte ausblenden" : $"{ToolCount(m)} {(ToolCount(m) == 1 ? "Schritt" : "Schritte")} anzeigen")
+                                </button>
+                                @if (_openTraces.Contains(m.Id))
+                                {
+                                    <ul class="noosei-schrittliste">
                                         @foreach (var tool in m.Tools)
                                         {
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
-                                                     Icon="@Icons.Material.Filled.Build">
-                                                @tool.Label@(tool.Count > 1 ? $" ×{tool.Count}" : string.Empty)
-                                            </MudChip>
+                                            <li>@tool.Label@(tool.Count > 1 ? $" ({tool.Count}-mal)" : string.Empty)</li>
                                         }
-                                    </div>
-                                </MudCollapse>
+                                    </ul>
+                                }
                             }
-                        </MudPaper>
-                    </MudStack>
+                        </div>
+                    </article>
                 }
                 @if (!_busy && FollowUps() is { Count: > 0 } followUps)
                 {
-                    @* derived from what the answer read, so a suggestion costs nothing until it is sent *@
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3 d-block">Weiterfragen:</MudText>
-                    <div class="d-flex flex-wrap" style="gap:6px;">
-                        @foreach (var followUp in followUps)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                                     Icon="@Icons.Material.Filled.NorthEast" OnClick="() => Suggest(followUp)">
-                                @followUp
-                            </MudChip>
-                        }
+                    <div class="noosei-beitrag">
+                        <div class="noosei-wer"><span>Weiter</span></div>
+                        <div class="noosei-text">
+                            @foreach (var followUp in followUps)
+                            {
+                                <button type="button" class="noosei-frage" @onclick="() => Suggest(followUp)">@followUp</button>
+                            }
+                        </div>
                     </div>
                 }
                 @if (_busy)
                 {
-                    <div class="mt-2">
-                        @foreach (var step in _steps)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@step</MudText>
-                        }
-                        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-1" />
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@_elapsed s</MudText>
+                    <div class="noosei-beitrag" role="status">
+                        <div class="noosei-wer"><span>FIBI</span><span class="noosei-ungeprueft">@_elapsed s</span></div>
+                        <div class="noosei-text">
+                            @foreach (var step in _steps)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@step</MudText>
+                            }
+                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
+                        </div>
                     </div>
                 }
                 </div>
-            </MudPaper>
+            </div>
 
-            <div class="d-flex align-start" style="gap:8px;">
+            <div class="noosei-eingabe">
                 @* picker stays inside *@
-                <div style="flex:1 1 auto;min-width:0;">
-                    <MentionInput @bind-Text="_input" Placeholder="Frage an FIBI …" Lines="2" AutoGrow="true" MaxLines="10"
+                <div class="noosei-eingabe-feld">
+                    <MentionInput @bind-Text="_input" Placeholder="Frage stellen" Lines="2" AutoGrow="true" MaxLines="10"
                                   MentionSource="MentionSource.Assistant" OnSubmit="SendAsync"
                                   Disabled="@(_busy || Locked)" />
                 </div>
                 @if (_busy)
                 {
-                    <MudTooltip Text="Abbrechen">
-                        <MudIconButton Icon="@Icons.Material.Filled.Stop" Variant="Variant.Filled" Color="Color.Default"
-                                       Style="margin-top:12px;" OnClick="Cancel" aria-label="Abbrechen" />
-                    </MudTooltip>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel">Abbrechen</MudButton>
                 }
                 else
                 {
-                    <MudTooltip Text="Senden (Strg+Enter)">
-                        <MudIconButton Icon="@Icons.Material.Filled.Send" Variant="Variant.Filled" Color="Color.Primary"
-                                       Style="margin-top:12px;" OnClick="SendAsync" aria-label="Senden"
-                                       Disabled="@(string.IsNullOrWhiteSpace(_input) || Locked)" />
-                    </MudTooltip>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SendAsync"
+                               Disabled="@(string.IsNullOrWhiteSpace(_input) || Locked)">Senden</MudButton>
                 }
             </div>
-            <div class="d-flex flex-wrap justify-space-between mt-1" style="gap:4px 16px;">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Strg+Enter sendet@(_isPartner ? string.Empty : " · " + MentionInput.Hint)
-                </MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @(_isPartner
-                        ? "FIBI beantwortet hier nur Rechtsfragen zu den Gesetzbüchern. Antworten sind KI-generiert und ungeprüft."
-                        : "FIBI sieht nur, was du sehen darfst. Antworten sind KI-generiert und ungeprüft.")
-                </MudText>
-            </div>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1 d-block">
+                Strg+Enter sendet. @(_isPartner
+                    ? "FIBI beantwortet hier nur Rechtsfragen zu den Gesetzbüchern."
+                    : $"{MentionInput.Hint} FIBI sieht nur, was du sehen darfst.")
+            </MudText>
         </div>
     </div>
 }
@@ -350,12 +295,19 @@ else
     private static Color QuotaColour(LlmQuotaStatus quota)
         => quota.IsBlocked || quota.UsedShare >= 0.9 ? Color.Error
             : quota.IsDayBlocked || quota.UsedShare >= 0.7 ? Color.Warning
-            : Color.Success;
+            : Color.Default;
 
     /// <summary>Either ceiling stops a question; the alert above says which one.</summary>
     private bool Locked => _quota is { } quota && (quota.IsBlocked || quota.IsDayBlocked);
 
     private static int ToolCount(NooseiChatMessage message) => message.Tools.Sum(t => t.Count);
+
+    private static string Caveat(NooseiChatMessage message)
+        => string.Join(" ", new[]
+        {
+            message.Truncated ? "Die Antwort wurde gekürzt." : null,
+            message.Degraded ? "FIBI hatte dabei keinen Zugriff auf die Akten." : null,
+        }.Where(s => s is not null));
 
     private void ToggleTrace(string messageId)
     {

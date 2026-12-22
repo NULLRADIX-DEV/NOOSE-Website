@@ -1111,7 +1111,8 @@ public static class ChangelogContent
                 + "Antrag, ohne ihn danach noch zu genehmigen.", "Personal"),
             Besser("3.2.42-degradierung", "Eine Herabstufung über einen Antrag heißt im Dienstgrad-Verlauf und am Antrag "
                 + "jetzt Degradierung, mit Pfeil nach unten.", "Personal"),
-            Besser("3.2.43-dienstnummer-zahl", "Die Dienstnummer ist jetzt eine normale Zahl von 1 bis 40 statt einer "
+            Besser("3.2.43-ui-verbessert", "Die Oberfläche wurde verbessert.", "Bedienung"),
+            Besser("3.2.44-dienstnummer-zahl", "Die Dienstnummer ist jetzt eine normale Zahl von 1 bis 40 statt einer "
                 + "römischen. Vorhandene Nummern sind umgestellt, gedruckte Ausweise bitte neu drucken.", "Personal"),
         ]),
     ];

@@ -37,4 +37,9 @@ public class BadgeNumbersTests
     [InlineData(" ", null)]
     public void Normalize_Trims(string value, string? expected)
         => Assert.Equal(expected, BadgeNumbers.Normalize(value));
+
+    [Fact]
+    public void SortKey_OrdersByNumberAndPutsOtherValuesLast()
+        => Assert.Equal(["2", "10", "legacy"],
+            new[] { "10", "legacy", "2" }.OrderBy(BadgeNumbers.SortKey));
 }

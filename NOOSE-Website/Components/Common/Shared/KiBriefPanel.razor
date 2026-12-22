@@ -24,25 +24,25 @@
 }
 else if (_view is null)
 {
-    <EmptyState Icon="@Icons.Material.Filled.AutoAwesome" Text="Kein Zugriff auf diese Akte." />
+    <EmptyState Icon="@Icons.Material.Filled.SmartToy" Text="Kein Zugriff auf diese Akte." />
 }
 else if (!_view.Exists)
 {
     @if (!_view.Configured)
     {
-        <EmptyState Icon="@Icons.Material.Filled.AutoAwesome"
+        <EmptyState Icon="@Icons.Material.Filled.SmartToy"
                     Text="FIBI ist nicht konfiguriert. Ein Admin muss Endpoint, Modell und Schlüssel hinterlegen." />
     }
     else
     {
         <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="0" Style="gap:12px;">
-            <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Color="Color.Primary" Size="Size.Large" />
+            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" Size="Size.Large" />
             <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
                 Für diese Akte wurde noch kein FIBI-Kurzbrief erstellt.
             </MudText>
             @if (_canGenerate)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AutoAwesome"
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.SmartToy"
                            OnClick="() => GenerateAsync(false)" Disabled="_busy">Kurzbrief erstellen</MudButton>
             }
         </MudPaper>
@@ -74,7 +74,7 @@ else if (_view.Brief is { } brief)
         @if (!string.IsNullOrWhiteSpace(brief.Tldr))
         {
             <MudPaper Elevation="0" Class="pa-4 ki-brief-tldr">
-                <MudText Typo="Typo.overline" Color="Color.Primary">TL;DR</MudText>
+                <MudText Typo="Typo.overline" Color="Color.Primary">Kurzfassung</MudText>
                 <MudText Typo="Typo.body1">@brief.Tldr</MudText>
             </MudPaper>
         }

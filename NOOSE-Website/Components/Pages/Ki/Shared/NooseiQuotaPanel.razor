@@ -12,50 +12,42 @@
 }
 else
 {
-    <MudGrid Spacing="2">
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.Savings" Label="Grundkontingent"
-                      Value="@_status.BaseWeekly.ToString("N0")"
-                      Hint="@(_status.IsOverride ? "individuell gesetzt" : _status.Rank is null ? "nach Behörde" : "nach Dienstgrad")" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.MoveDown" Label="Übertrag aus Vorwoche"
-                      Value="@_status.CarryIn.ToString("N0")"
-                      Hint="@($"{_status.CarryPercent} % des Restes, höchstens {_status.CarryCap:N0}")" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.TrendingDown" Label="Verbraucht"
-                      Value="@_status.Consumed.ToString("N0")" />
-        </MudItem>
-        <MudItem xs="6" md="3">
-            <StatTile Icon="@Icons.Material.Filled.AccountBalanceWallet" Label="Rest"
-                      Colour="@(_status.IsBlocked ? Color.Error : Color.Success)"
-                      Value="@_status.Remaining.ToString("N0")"
-                      Hint="@_status.PeriodLabel" />
-        </MudItem>
-    </MudGrid>
-
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-        @if (_status.NextResetLocal is { } reset)
-        {
-            <text>Nächste Zurücksetzung: @reset.ToString("dddd, dd.MM.yyyy HH:mm") Uhr. </text>
-        }
-        @* the token/cent rate stays in the settings; an agent's page names no money at all *@
-        Lange Antworten mit vielen Aktenzugriffen kosten mehr Kontingent als eine kurze Rückfrage.
+    <MudText Typo="Typo.h6">@_status.Remaining.ToString("N0") von @_status.Available.ToString("N0") Token übrig</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        @_status.PeriodLabel@(_status.NextResetLocal is { } reset ? $", neues Kontingent ab {reset:dddd, dd.MM.yyyy HH:mm} Uhr" : string.Empty)
     </MudText>
+    <MudProgressLinear Value="@(_status.UsedShare * 100)" Color="@(_status.IsBlocked ? Color.Error : Color.Primary)" Size="Size.Medium"
+                       Class="my-3" Style="max-width:34rem;" aria-label="Verbrauchter Anteil" />
 
-    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Class="mt-2"
-              Icon="@Icons.Material.Filled.AddCircleOutline">
-        Reicht dein Kontingent für einen bestimmten Einsatz nicht aus, kannst du im Einzelfall bei
-        <b>Atze</b> mehr anfragen.
-    </MudAlert>
+    <MudSimpleTable Dense="true" Elevation="0" Style="max-width:34rem;">
+        <tbody>
+            <tr>
+                <td>Grundkontingent @(_status.IsOverride ? "(individuell gesetzt)" : _status.Rank is null ? "(nach Behörde)" : "(nach Dienstgrad)")</td>
+                <td style="text-align:right;">@_status.BaseWeekly.ToString("N0")</td>
+            </tr>
+            <tr>
+                <td>Übertrag aus der Vorwoche (@_status.CarryPercent&nbsp;% des Restes, höchstens @_status.CarryCap.ToString("N0"))</td>
+                <td style="text-align:right;">@_status.CarryIn.ToString("N0")</td>
+            </tr>
+            <tr>
+                <td>Verbraucht</td>
+                <td style="text-align:right;">@_status.Consumed.ToString("N0")</td>
+            </tr>
+        </tbody>
+    </MudSimpleTable>
+
+    @* no money named *@
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3" Style="max-width:46rem;">
+        Lange Antworten mit vielen Aktenzugriffen kosten mehr als eine kurze Rückfrage. Reicht dein Kontingent für einen
+        bestimmten Einsatz nicht aus, frag im Einzelfall bei <b>Atze</b> nach mehr.
+    </MudText>
 
     @if (_trend.Count > 1)
     {
-        <MudPaper Elevation="0" Class="pa-3 mt-4">
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Verbrauch der letzten Wochen</MudText>
+        <div class="mt-5">
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Verbrauch der letzten Wochen</MudText>
             <MudChart ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_labels" ChartOptions="_chartOptions" Height="220px" />
-        </MudPaper>
+        </div>
     }
 
     <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Meine letzten Anfragen</MudText>
@@ -72,7 +64,7 @@ else
                 @context.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                 @if (!context.Success)
                 {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text" Class="noose-nur-handy">Fehler</MudChip>
+                    <MudText Typo="Typo.caption" Color="Color.Error" Class="noose-nur-handy">Fehler</MudText>
                 }
             </MudTd>
             <MudTd DataLabel="Funktion">@LlmFeatureDisplay.Name(context.Feature)</MudTd>
@@ -80,7 +72,7 @@ else
             <MudTd DataLabel="Status" Class="noose-mobil-aus">
                 @if (!context.Success)
                 {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">Fehler</MudChip>
+                    <MudText Typo="Typo.body2" Color="Color.Error">Fehler</MudText>
                 }
             </MudTd>
         </RowTemplate>
