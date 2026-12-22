@@ -55,7 +55,7 @@ public sealed class DossierSummaryService(
         {
             return null;
         }
-        // written for agents of the FIB
+        // FIB agents only
         if (scope.IsPartner)
         {
             return new DossierSummaryView(IsConfigured, false, null, null, false);
@@ -73,7 +73,7 @@ public sealed class DossierSummaryService(
         var context = await DossierContextBuilder.BuildAsync(db, entityType, entityId, null, cancellationToken);
         var stale = context is null || Hash(PromptRedactor.Clip(context.Value.Text)) != row.ContentHash;
         var view = View(row, stale);
-        // an up-to-date one fits its readers; an old one was written under other levels
+        // stale: other levels
         return stale && view.Brief is { } brief && await ClosedAsync(db, brief, scope, cancellationToken)
             ? new DossierSummaryView(IsConfigured, false, null, null, false)
             : view;
@@ -111,7 +111,7 @@ public sealed class DossierSummaryService(
         // Unchanged source and no force → reuse, no model call.
         if (!force && existing is not null && existing.ContentHash == hash && existing.BriefJson is not null)
         {
-            // same text, same records: a brief from before the list gets it here
+            // backfill old brief
             if (View(existing, stale: false).Brief is { Read: null } older)
             {
                 existing.BriefJson = JsonSerializer.Serialize(older with { Read = context.Named ?? [] }, DossierBrief.Json);

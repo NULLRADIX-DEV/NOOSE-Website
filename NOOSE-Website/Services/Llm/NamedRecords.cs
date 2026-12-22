@@ -6,14 +6,10 @@ namespace NOOSE_Website.Services;
 public sealed record RecordRef(string Type, string Id);
 
 /// <summary>Collects the records whose names reach a FIBI answer or brief while a collection is running.</summary>
-/// <remarks>
-/// A stored text outlives the rights it was written under. Its names are plain text, so what may be shown later is
-/// decided by this list, stored next to it. Whoever puts a name into FIBI's text notes the record here; without a
-/// running collection that does nothing. Naming one too many withholds a text too early, never too late.
-/// </remarks>
+/// <remarks>Names shown in stored text; over-noting is safe.</remarks>
 public sealed class NamedRecords : IDisposable
 {
-    // threading a list through every builder and service would touch them all for one reader
+    // avoids threading lists
     private static readonly AsyncLocal<NamedRecords?> Current = new();
 
     private readonly ConcurrentDictionary<RecordRef, byte> _records = new();
@@ -30,7 +26,7 @@ public sealed class NamedRecords : IDisposable
     /// <summary>Makes this the running collection of a flow that has none.</summary>
     public void Resume()
     {
-        // inside a flow that already collects, the inner one feeds this
+        // feeds outer collection
         Current.Value ??= this;
     }
 

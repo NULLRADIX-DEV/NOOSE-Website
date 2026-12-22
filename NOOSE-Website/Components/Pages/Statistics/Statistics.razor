@@ -121,7 +121,7 @@
     /// <summary>Scope is what the viewer may see AND what the filter bar asks for.</summary>
     private void Rebuild()
     {
-        // a grant may have run out since
+        // grants may expire
         var viewer = ViewerScope.From(_user);
         _mayReadClassified = viewer.Clearance.SeesRestricted;
         _scope = StatisticsScope.For(viewer, _range, _includeClassified);

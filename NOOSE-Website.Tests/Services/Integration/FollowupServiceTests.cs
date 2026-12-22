@@ -161,7 +161,7 @@ public sealed class FollowupServiceTests
 
         await svc.CreateAsync("Person", "p9", new FollowupInput(due, "Notiz", null), Junior("me"));
 
-        // host record, never the Followup itself
+        // host record
         await notifications.Received(1).NotifyMentionedDeltaAsync(
             Arg.Is<string?>(s => s == null), Arg.Is<string?>(s => s == "Notiz"),
             Arg.Any<string>(), Arg.Any<string?>(),
@@ -557,7 +557,7 @@ public sealed class FollowupServiceTests
 
     // ---------- hidden record ----------
 
-    // EAP: above a Section Chief
+    // above Section Chief
     private static string SeedOnHiddenRecord(SqliteTestContext ctx, Action<Followup> configure)
     {
         var f = MakeFollowup("Person", "vs", configure);
@@ -581,7 +581,7 @@ public sealed class FollowupServiceTests
     public async Task RefreshAsync_Throws_WhenTheRecordIsHidden()
     {
         using var ctx = new SqliteTestContext();
-        // creator and responsible alike
+        // creator and responsible
         var id = SeedOnHiddenRecord(ctx, x => { x.CreatedById = "me"; x.ResponsibleAgentId = "me"; x.Note = "alt"; });
         var svc = Build(ctx);
 

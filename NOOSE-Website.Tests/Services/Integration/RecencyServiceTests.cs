@@ -374,7 +374,7 @@ public sealed class RecencyServiceTests : IDisposable
             db.People.Add(Seed.Person("p-1", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
             db.SaveChanges();
         }
-        // leadership, but no EAP
+        // no EAP
         var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(

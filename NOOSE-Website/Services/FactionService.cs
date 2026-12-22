@@ -1022,7 +1022,7 @@ public class FactionService(
         ids.UnionWith(relationIds);
         var types = new[] { nameof(Faction), nameof(FactionMember), nameof(FactionAgent), nameof(Link), nameof(SapGrant) };
 
-        // a member, an entry or a link may name a record above the reader
+        // links may leak
         var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
         return await db.AuditLogs.OnlyReadableHistory(db, hidden)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))

@@ -17,7 +17,7 @@ namespace NOOSE_Website.Services;
 /// <summary>Loads the short detail line for chronicle child events. Only ever called for one page of events.</summary>
 public static class ChronikDetails
 {
-    /// <summary>A detail line: finished text, or prefix/suffix around a record name; a reference must be vetted first either way.</summary>
+    /// <summary>Vet any reference before showing.</summary>
     public readonly record struct Detail(
         string? Text,
         (string Type, string Id)? Reference = null,
@@ -55,7 +55,7 @@ public static class ChronikDetails
                 var kind = SourceTypeDisplay.Name(x.Type);
                 map[(nameof(Source), x.Id)] = new Detail(
                     string.IsNullOrWhiteSpace(x.Title) ? kind : $"{kind}: {x.Title}",
-                    // the title mostly repeats the target's name
+                    // title repeats name
                     x.TargetType is { } type && x.TargetId is { } id ? (type, id) : null, $"{kind}: ");
             }
         }

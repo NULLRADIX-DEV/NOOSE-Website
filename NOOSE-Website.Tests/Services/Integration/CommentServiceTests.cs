@@ -140,8 +140,6 @@ public sealed class CommentServiceTests
         Assert.Empty(result);
     }
 
-    // ---------- GetForRecordAsync on a record with a level ----------
-
     [Fact]
     public async Task GetForRecordAsync_ReturnsComments_WhenTheBoardReadsTheLevel()
     {

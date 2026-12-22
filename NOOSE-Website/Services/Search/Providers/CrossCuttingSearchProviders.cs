@@ -122,7 +122,7 @@ public sealed class CustomFieldValueSearchProvider(IDbContextFactory<AppDbContex
     }
 }
 
-/// <summary>Entries that hang on a record: the site shows them with the counterpart masked, a Discord channel not at all.</summary>
+/// <summary>Record entries; Discord channels omit them.</summary>
 internal static class SearchEntryGate
 {
     /// <summary>Rows to load for one page of hits; more where some drop out.</summary>

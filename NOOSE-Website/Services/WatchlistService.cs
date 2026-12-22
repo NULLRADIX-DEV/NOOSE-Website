@@ -195,12 +195,12 @@ public class WatchlistService(IDbContextFactory<AppDbContext> dbFactory) : IWatc
         var result = new List<FollowedRecord>(entries.Count);
         foreach (var e in entries)
         {
-            // unresolved = trashed, unknown or above the clearance
+            // unresolved: hidden
             var accessible = resolved.TryGetValue((e.EntityType, e.EntityId), out var a)
                 && (e.EntityType == nameof(Agent)
                     ? scope.MayClassifiedRead || scope.IsAdministrationMember
                     : !a.IsCovert || scope.MayClassifiedRead)
-                // a release may be gone
+                // release may vanish
                 && (!scope.IsPartner || await Visibility.IsRecordVisibleAsync(db, e.EntityType, e.EntityId, scope, cancellationToken));
             result.Add(new FollowedRecord(
                 e.EntityType, e.EntityId,

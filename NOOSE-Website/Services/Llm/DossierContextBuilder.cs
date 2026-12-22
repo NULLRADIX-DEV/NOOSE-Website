@@ -484,7 +484,7 @@ public static partial class DossierContextBuilder
         Line(sb, "Freigabestufe", Secrecy(r.SecrecyLevel));
         Line(sb, "Archiviert", r.IsArchived);
 
-        // named only where the viewer may open its file
+        // only if viewable
         if (r.FactionId is not null)
         {
             LinkedLine(sb, "Fraktion", nameof(Faction), r.FactionId, await db.Factions.AsNoTracking().OnlyVisible(db, view.Clearance)
@@ -514,7 +514,7 @@ public static partial class DossierContextBuilder
             }
         }
 
-        // reuses the member projection: the role stands in the role column
+        // role column reused
         var members = Readable(db.People, db, view);
         var people = db.DrugRoutePeople.AsNoTracking().Where(x => x.DrugRouteId == id && members.Contains(x.PersonId))
             .Select(x => new MemberProj
@@ -624,7 +624,7 @@ public static partial class DossierContextBuilder
         {
             return null;
         }
-        // members of every rank read it
+        // all ranks read
         var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
         var sb = new StringBuilder();
@@ -904,7 +904,7 @@ public static partial class DossierContextBuilder
             sb.AppendLine($"— Quellen ({sourcesTotal}) —");
             foreach (var s in sources)
             {
-                // the title mostly repeats the target
+                // title repeats target
                 if (closed.Points(s.TargetType, s.TargetId))
                 {
                     sb.Append("• ").Append(SourceTypeDisplay.Name(s.Type)).Append(": ").AppendLine(SourceVisibility.HiddenTarget);
@@ -963,7 +963,7 @@ public static partial class DossierContextBuilder
             }
         }
 
-        // counted after the gate: the total would give a hidden one away
+        // total would leak
         var links = (await db.Links.AsNoTracking()
                 .Where(l => (l.SourceType == type && l.SourceId == id) || (l.TargetType == type && l.TargetId == id))
                 .OrderByDescending(l => l.CreatedAt)
@@ -979,7 +979,7 @@ public static partial class DossierContextBuilder
             foreach (var l in links.Take(Cap(50)))
             {
                 var label = string.IsNullOrWhiteSpace(l.Label) ? "Verknüpfung" : Free(l.Label);
-                // never surface a raw type+GUID
+                // no raw ids
                 sb.Append("• ").Append(label).Append(": ")
                     .AppendLine(names[l.Other] ?? $"{GermanType(l.Other.Item1)} (unbekannt)");
             }

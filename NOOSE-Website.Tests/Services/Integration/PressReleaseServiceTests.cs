@@ -628,8 +628,6 @@ public sealed class PressReleaseServiceTests
         host.Cache.Remove("Pressemitteilungen");
     }
 
-    // ---- a release about a restricted file ----
-
     [Theory]
     [InlineData(DocumentClassification.Fap)]
     [InlineData(DocumentClassification.Leadership)]
@@ -699,7 +697,7 @@ public sealed class PressReleaseServiceTests
         edit.Id = id;
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.SaveDraftAsync(edit, chief));
 
-        // the Board reads it, the public never will
+        // never public
         Assert.Contains(await host.Service.GetAllAsync(Leader()), r => r.Title == "Gefasst: Max Muster" && !r.Withheld);
         Assert.NotNull(await host.Service.GetDraftAsync(id, Leader()));
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.PublishAsync(id, Leader()));

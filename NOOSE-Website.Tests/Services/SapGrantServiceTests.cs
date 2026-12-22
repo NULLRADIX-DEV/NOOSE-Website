@@ -98,8 +98,6 @@ public sealed class SapGrantServiceTests : IDisposable
         return db.AuditLogs.Where(a => a.EntityType == nameof(SapGrant)).ToList();
     }
 
-    // ---------- the list of a SAP record ----------
-
     [Fact]
     public async Task Sap_list_may_not_become_empty()
     {
@@ -255,7 +253,7 @@ public sealed class SapGrantServiceTests : IDisposable
     [Fact]
     public async Task Seeing_the_new_level_is_not_enough_to_leave_a_hidden_one()
     {
-        // RAP holder, EAP record
+        // RAP, EAP record
         SeedPerson(DocumentClassification.Leadership);
         ClaimsPrincipal rap = ClaimsPrincipalBuilder.Agent("a1").WithRank(Rank.SpecialAgent).AsTru();
 
@@ -312,8 +310,6 @@ public sealed class SapGrantServiceTests : IDisposable
 
         Assert.Equal([("a1", true), ("blocked", false)], members.Select(m => (m.AgentId, m.Selectable)));
     }
-
-    // ---------- the list on its own ----------
 
     [Fact]
     public async Task A_listed_agent_changes_the_list_without_touching_the_record()
@@ -525,7 +521,7 @@ public sealed class SapGrantServiceTests : IDisposable
         var changes = AuditDisplay.Parse(row.ChangesJson);
         Assert.Equal("Codename-a2", Assert.Single(changes, c => c.Field == SapGrantService.AddedField).New);
         Assert.Equal("Codename-ssa", Assert.Single(changes, c => c.Field == SapGrantService.RemovedField).Alt);
-        // the id alone does not tell the kind of record
+        // id lacks kind
         Assert.Equal(AuditEntityDisplay.Label(nameof(Person)), Assert.Single(changes, c => c.Field == SapGrantService.RecordTypeField).New);
     }
 
@@ -568,7 +564,7 @@ public sealed class SapGrantServiceTests : IDisposable
             new PersonInput { Name = "Max", SecrecyLevel = DocumentClassification.Sap, SapAgentIds = ["a2"] }, Board());
 
         Assert.Equal(["a2"], Listed());
-        // only the named one
+        // named one only
         var row = Assert.Single(SapRows());
         Assert.Equal(Id, row.EntityId);
         // still stamped

@@ -104,7 +104,7 @@ public class ClearanceGrantClaimTests
         Assert.Equal("1|", AgentPrincipalExtensions.ClearanceClaimValue(ClearanceProgram.Aap, null));
         Assert.Equal("2|2026-12-21T09:30:00.0000000Z",
             AgentPrincipalExtensions.ClearanceClaimValue(ClearanceProgram.Rap, new DateTime(2026, 12, 21, 9, 30, 0, DateTimeKind.Utc)));
-        // a column read back from the database carries no kind
+        // stored without kind
         Assert.Equal("2|2026-12-21T09:30:00.0000000Z",
             AgentPrincipalExtensions.ClearanceClaimValue(ClearanceProgram.Rap, new DateTime(2026, 12, 21, 9, 30, 0, DateTimeKind.Unspecified)));
         Assert.Equal("noose:freigabe", AgentClaimTypes.Clearance);

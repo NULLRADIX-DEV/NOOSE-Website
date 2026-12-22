@@ -6,7 +6,7 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Authorization;
 
 /// <summary>The claims that decide what an account may read and do, derived from its row.</summary>
-/// <remarks>Shared by the login and by checks on accounts that are not signed in, so the two cannot drift apart.</remarks>
+/// <remarks>Also used for signed-out accounts.</remarks>
 public static class AgentAccessClaims
 {
     /// <summary>One claim per set field; a missing rank, division, department or agency has none.</summary>
@@ -14,7 +14,7 @@ public static class AgentAccessClaims
     {
         yield return Flag(AgentClaimTypes.IsAdmin, agent.IsAdmin);
         yield return new Claim(AgentClaimTypes.Status, agent.Status.ToString());
-        // TRU follows the division, so a row from before the division column reads the same
+        // TRU follows division
         var unit = DivisionRules.Of(agent);
         yield return Flag(AgentClaimTypes.IsTRU, DivisionRules.IsTru(unit));
         yield return Flag(AgentClaimTypes.IsHRB, agent.IsHRB);

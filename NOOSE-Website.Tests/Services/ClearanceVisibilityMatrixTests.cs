@@ -78,7 +78,7 @@ public class ClearanceVisibilityMatrixTests
             a.PartnerAgency = PartnerAgency.LSPD;
             a.PartnerRank = PartnerRank.Member;
         }),
-        // stored flag says TRU, division says no
+        // stale TRU flag
         "stale-tru" => Member(viewer, Rank.SpecialAgent, a => { a.Division = Division.Id; a.IsTRU = true; }),
         "hrt-unflagged" => Member(viewer, Rank.SpecialAgent, a => { a.Division = Division.Hrt; a.IsTRU = false; }),
         // pre-division rows

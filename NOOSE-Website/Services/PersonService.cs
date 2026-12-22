@@ -326,7 +326,7 @@ public class PersonService(
             .ToList();
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // the warning dialog names what it finds
+        // dialog names matches
         var visible = db.People.OnlyVisible(db, scope);
 
         var best = new Dictionary<string, (DuplicateReason Reason, string? Alias)>();
@@ -387,7 +387,7 @@ public class PersonService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // a hidden match yields a "create new" (minor duplicate), never a leak
+        // duplicate beats leak
         return await db.People
             .OnlyVisible(db, scope)
             .Where(p => set.Contains(p.Name.ToLower()))
@@ -687,7 +687,7 @@ public class PersonService(
         {
             return new();
         }
-        // IgnoreQueryFilters fetches ended memberships but disables ALL filters → re-apply trash manually
+        // filters off: re-filter
         var factions = await (
             from m in db.FactionMembers.IgnoreQueryFilters()
             where m.PersonId == personId && m.IsDeleted
@@ -793,7 +793,6 @@ public class PersonService(
             return new();
         }
 
-        // 3. resolve visible partner orgs
         var partnerFactionIds = partner.Where(p => p.PartnerType == nameof(Faction)).Select(p => p.PartnerId).Distinct().ToList();
         var partnerGroupsIds = partner.Where(p => p.PartnerType == nameof(PersonGroup)).Select(p => p.PartnerId).Distinct().ToList();
         var partnerPartyIds = partner.Where(p => p.PartnerType == nameof(Party)).Select(p => p.PartnerId).Distinct().ToList();
@@ -860,7 +859,6 @@ public class PersonService(
             return new();
         }
 
-        // 6. resolve visible persons
         var personIds = candidates.Keys.Select(k => k.PersonId).Distinct().ToList();
         var people = (await db.People.OnlyVisible(db, scope)
             .Where(p => personIds.Contains(p.Id))
@@ -1001,7 +999,7 @@ public class PersonService(
         var ids = new HashSet<string>(docIds) { personId };
         var types = new[] { nameof(Person), nameof(PersonDoc), nameof(SapGrant) };
 
-        // a member, an entry or a link may name a record above the reader
+        // links may leak
         var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
         return await db.AuditLogs.OnlyReadableHistory(db, hidden)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))

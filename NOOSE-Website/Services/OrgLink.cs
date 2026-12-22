@@ -14,7 +14,7 @@ internal static class OrgLink
     public static async Task<(string? Type, string? Id)> RequireVisibleAsync(AppDbContext db, string? orgType,
         string? orgId, (string? Type, string? Id) stored, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
-        // no orphan type without id
+        // no orphan type
         if (orgId.TrimToNull() is not { } id)
         {
             return (null, null);

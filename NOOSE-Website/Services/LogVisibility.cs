@@ -28,14 +28,7 @@ using NOOSE_Website.Models.Abstractions;
 namespace NOOSE_Website.Services;
 
 /// <summary>Which change-log and access-log rows a viewer may read: never further than the record behind a row.</summary>
-/// <remarks>
-/// <para>Leadership reads both logs, a wider circle than the audience of a restricted record, and the field values of
-/// a change are the record's content. A row of a child follows its record; the child's own table says which.</para>
-/// <para>A child that carries record content and is gone from its table resolves to nothing and stays hidden. A plain
-/// agent assignment carries none, so its rows stay once it is gone. Types that follow no record are left alone.</para>
-/// <para>What is hidden is loaded first and written into the statement: asking the rule per child type made it grow
-/// to hundreds of subqueries.</para>
-/// </remarks>
+/// <remarks>Hides log rows of records above the reader.</remarks>
 public static class LogVisibility
 {
     /// <summary>One reference a child row makes to a record; an empty one hides nothing.</summary>
@@ -110,7 +103,7 @@ public static class LogVisibility
     }
 
     /// <summary>Ids of one type the viewer may read, trashed ones included; null for a type that follows no record.</summary>
-    /// <remarks>Covers the nine record types and the entries on them that carry links, sources or comments of their own.</remarks>
+    /// <remarks>Includes entries with own links or comments.</remarks>
     public static IQueryable<string>? ReadableIds(AppDbContext db, string type, ViewerScope scope)
         => Parents(db, scope).GetValueOrDefault(type);
 
@@ -120,8 +113,7 @@ public static class LogVisibility
             or nameof(Informant) or nameof(EvidenceEntry) or nameof(AgentAbduction);
 
     /// <summary>Rows of any table whose reference is no hidden record and no entry on a hidden person.</summary>
-    /// <remarks>For counts over links, tags and the like. A reference to anything else stays, a missing one too.
-    /// Live rows only, and no other soft-deleted table may join the same statement.</remarks>
+    /// <remarks>Live rows only; no other soft-deleted joins.</remarks>
     public static IQueryable<T> WithoutHidden<T>(this IQueryable<T> rows, AppDbContext db, HiddenRecords hidden,
         Expression<Func<T, string>> type, Expression<Func<T, string>> id)
     {
@@ -142,7 +134,6 @@ public static class LogVisibility
         var people = hidden.Ids(nameof(Person));
         if (people.Count > 0)
         {
-            // the trashed entries below switch the filter off for the whole statement
             if (typeof(ISoftDelete).IsAssignableFrom(typeof(T)))
             {
                 var row = type.Parameters[0];
@@ -164,7 +155,7 @@ public static class LogVisibility
 
     private static Dictionary<string, IQueryable<string>> Records(AppDbContext db, ViewerScope scope)
     {
-        // the trash keeps its audience
+        // trash keeps audience
         IQueryable<string> Ids<T>(IQueryable<T> set) where T : class, IClassifiableRecord
             => set.IgnoreQueryFilters().OnlyVisible(db, scope.Clearance).Select(x => x.Id);
 
@@ -191,7 +182,7 @@ public static class LogVisibility
         var factions = records[nameof(Faction)];
         var groups = records[nameof(PersonGroup)];
         var cases = records[nameof(Case)];
-        // as InvestigationAccess: leadership reads every investigation
+        // leadership reads all
         var allInvestigations = !scope.IsPartner && scope.MayAllTaskforces;
         return new Dictionary<string, IQueryable<string>>(records, StringComparer.Ordinal)
         {
@@ -231,13 +222,13 @@ public static class LogVisibility
     };
 
     /// <summary>The entries a reference is looked up for in their table: many per person, or deletable for good.</summary>
-    /// <remarks>Everything else is only ever soft-deleted, so an id that is not hidden is a readable one.</remarks>
+    /// <remarks>Unhidden soft-deletable ids are readable.</remarks>
     private static Dictionary<string, IQueryable<string>> Entries(AppDbContext db, HiddenRecords hidden)
     {
         var evidence = hidden.Ids(nameof(EvidenceEntry));
         var left = new Dictionary<string, IQueryable<string>>(StringComparer.Ordinal)
         {
-            // a cancelled food issue removes its entry
+            // cancelled removes entry
             [nameof(EvidenceEntry)] = db.EvidenceEntries.IgnoreQueryFilters().Where(x => !evidence.Contains(x.Id)).Select(x => x.Id),
         };
         var people = hidden.Ids(nameof(Person));
@@ -274,7 +265,6 @@ public static class LogVisibility
                 db.AgentClearanceGrants.IgnoreQueryFilters().OnlyReadable(hidden.Grants).Select(g => g.Id));
         }
 
-        // ---- the records and entries themselves; one that is gone for good stays hidden ----
         foreach (var (type, ids) in Tables(db))
         {
             var gone = hidden.Ids(type);
@@ -284,7 +274,6 @@ public static class LogVisibility
             .Follow(nameof(PersonDoc), db.PersonDocs.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(Observation), db.Observations.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id));
 
-        // ---- fixed parent; a membership names two records ----
         rows = rows
             .Follow(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(x => !people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(PersonRelation), db.PersonRelations.IgnoreQueryFilters()
@@ -309,11 +298,10 @@ public static class LogVisibility
                 .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(OperationLogEntry), db.OperationLogEntries.IgnoreQueryFilters()
                 .Where(x => !operations.Contains(x.OperationId)).Select(x => x.Id))
-            // its text became the operation's title
+            // title copies text
             .Follow(nameof(EmergencyAlarm), db.EmergencyAlarms
                 .Where(x => x.OperationId == null || !operations.Contains(x.OperationId)).Select(x => x.Id));
 
-        // ---- entries of an entry ----
         var suspects = db.InvestigationPeople.IgnoreQueryFilters()
             .Where(x => x.PersonId == null || !people.Contains(x.PersonId)).Select(x => x.Id);
         rows = rows
@@ -325,7 +313,6 @@ public static class LogVisibility
             .Follow(nameof(InvestigationInterrogation), db.InvestigationInterrogations.IgnoreQueryFilters()
                 .Where(x => x.InvestigationPersonId == null || suspects.Contains(x.InvestigationPersonId)).Select(x => x.Id));
 
-        // ---- public notices and what hangs on them ----
         var notices = db.OeffentlicheFahndungen.IgnoreQueryFilters()
             .Where(x => (x.PersonId == null || !people.Contains(x.PersonId)) && (x.FactionId == null || !factions.Contains(x.FactionId)))
             .Select(x => x.Id);
@@ -335,7 +322,6 @@ public static class LogVisibility
             .Follow(nameof(Hinweis), db.Hinweise.IgnoreQueryFilters()
                 .Where(x => x.WantedId == null || notices.Contains(x.WantedId)).Select(x => x.Id));
 
-        // ---- carry no content: hidden only while the hidden record is known ----
         var hiddenNotices = db.OeffentlicheFahndungen.IgnoreQueryFilters()
             .Where(x => people.Contains(x.PersonId!) || factions.Contains(x.FactionId!)).Select(x => x.Id);
         var anyNotice = people.Count > 0 || factions.Count > 0;
@@ -354,7 +340,6 @@ public static class LogVisibility
             .Except(anyNotice, nameof(HinweisBelohnung), db.HinweisBelohnungen
                 .Where(x => hiddenNotices.Contains(x.Share!.WantedId)).Select(x => x.Id));
 
-        // ---- polymorphic; a link and a source may name two records ----
         var entries = Entries(db, hidden);
         var listed = Tables(db).Keys.Where(type => !entries.ContainsKey(type) && hidden.Ids(type).Count > 0).ToList();
         IQueryable<string> Open(IQueryable<ChildRef> refs)

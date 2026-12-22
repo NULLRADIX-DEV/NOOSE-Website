@@ -69,7 +69,7 @@ public class PressReleaseService(
     private static bool QuotesAny(PublicPressView release, IReadOnlyList<string> closedNumbers)
         => PublicNoticeNames.Quotes(closedNumbers, release.Title, release.Teaser, release.Html);
 
-    /// <summary>Drops the snapshot, so a release about a file that was just restricted is gone at once.</summary>
+    /// <summary>Drops the snapshot at once.</summary>
     internal static void Forget(IMemoryCache cache) => cache.Remove(CacheKey);
 
     public async Task<IReadOnlyList<PressEdit>> GetAllAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -188,7 +188,7 @@ public class PressReleaseService(
                   ?? throw new InvalidOperationException(NotFound);
 
         await RequireOpenAsync(db, id, actor, cancellationToken);
-        // the pages would withhold it
+        // pages withhold it
         if ((await PublicNoticeNames.ClosedReleasesAsync(db, [id], PublicNoticeNames.Outside, cancellationToken)).Count > 0)
         {
             throw new InvalidOperationException("Diese Mitteilung nennt eine Ausschreibung zu einer Akte, die nicht die Freigabestufe „Offen“ hat, und kann nicht veröffentlicht werden.");

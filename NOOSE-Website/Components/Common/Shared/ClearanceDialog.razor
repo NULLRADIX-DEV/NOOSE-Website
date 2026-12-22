@@ -1,4 +1,3 @@
-@* Changes the clearance level of an open record in place. *@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -38,7 +37,7 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    /// <summary>The chosen level, the SAP list to send (null leaves it alone) and the reason, empty when none is due.</summary>
+    /// <summary>SapAgentIds null keeps the list.</summary>
     public sealed record Result(DocumentClassification Level, IReadOnlyList<string>? SapAgentIds, string Reason);
 
     /// <summary>Shows the dialog; null when nothing changed.</summary>

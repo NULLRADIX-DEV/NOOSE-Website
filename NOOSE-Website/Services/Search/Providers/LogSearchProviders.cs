@@ -9,10 +9,7 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services.Search.Providers;
 
 /// <summary>Change log. Leadership and the read-only supervision.</summary>
-/// <remarks>
-/// This audience sees every taskforce, but not every clearance level: rows of a record the viewer may not open are
-/// left out by <see cref="LogVisibility"/>, exactly as on the log page.
-/// </remarks>
+/// <remarks>Rows of hidden records are omitted.</remarks>
 public sealed class AuditLogSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(AuditLog);
@@ -119,7 +116,7 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
         var features = oversight
             ? Enum.GetValues<LlmFeature>().Where(f => LlmFeatureDisplay.Name(f).Contains(s, StringComparison.OrdinalIgnoreCase)).ToList()
             : [];
-        // an own answer the chat withholds is no hit either; a channel gets no prompt at all
+        // no withheld hits
         var own = query.Scope.Clearance.ChannelOnly ? [] : await RequestLogText.MatchesAsync(db, db.LlmRequests.AsNoTracking().Where(r => r.AgentId == meId), s,
             query.Scope, cancellationToken);
         var q = db.LlmRequests.Where(r => own.Contains(r.Id) || (oversight && features.Contains(r.Feature)));

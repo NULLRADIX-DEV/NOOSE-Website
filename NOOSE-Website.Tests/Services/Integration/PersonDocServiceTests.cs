@@ -313,7 +313,7 @@ public sealed class PersonDocServiceTests
 
     // ---------- linked organisation ----------
 
-    // f-vs is EAP, f1 open
+    // one EAP file
     private static void SeedOrgs(SqliteTestContext ctx, params PersonDoc[] docs)
     {
         using var db = ctx.NewContext();
@@ -342,7 +342,7 @@ public sealed class PersonDocServiceTests
         }
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateForNewPersonAsync("Neuzugang", OnFaction("f-vs"), Junior()));
 
-        // no person left behind
+        // no person leftover
         await person.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!);
         using var check = ctx.NewContext();
         Assert.Equal(0, await check.PersonDocs.CountAsync());

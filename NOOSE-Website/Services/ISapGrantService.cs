@@ -13,15 +13,12 @@ public interface ISapGrantService
         CancellationToken cancellationToken = default);
 
     /// <summary>Stages the list on the record's own save; null agentIds leave a stored list unchanged.</summary>
-    /// <remarks>
-    /// The caller has checked the old and the new level. A record that newly becomes SAP takes the actor along; an
-    /// empty list for a record that stays SAP is refused; every other level drops the list.
-    /// </remarks>
+    /// <remarks>SAP takes the actor along; empty lists are refused.</remarks>
     Task SetInSaveAsync(AppDbContext db, string entityType, string entityId, DocumentClassification newLevel,
         IReadOnlyList<string>? agentIds, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Saves a changed list on its own; the record itself stays untouched.</summary>
-    /// <remarks>Only the difference between the two lists is applied, so a change made meanwhile survives.</remarks>
+    /// <remarks>Applies only the difference, keeping concurrent changes.</remarks>
     Task UpdateAsync(string entityType, string entityId, IReadOnlyList<string> before, IReadOnlyList<string> after,
         ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

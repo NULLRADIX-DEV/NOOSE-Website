@@ -49,7 +49,7 @@ public static class HeadAsserts
         }
         foreach (var prop in rows[0].GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            // no level sets all
+            // no level: all
             if (prop.GetIndexParameters().Length > 0 || skip.Contains(prop.Name) || SecrecyMirror.IsLegacyFlag(rows[0], prop.Name))
             {
                 continue;

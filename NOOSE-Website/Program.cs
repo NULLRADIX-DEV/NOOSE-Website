@@ -799,7 +799,7 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     db.Database.SetCommandTimeout((int?)null);
 
-    // backfill or no start
+    // backfill or stop
     try
     {
         await using var clearanceDb = await scope.ServiceProvider

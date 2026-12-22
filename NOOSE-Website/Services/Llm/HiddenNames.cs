@@ -6,15 +6,7 @@ using NOOSE_Website.Models.Abstractions;
 namespace NOOSE_Website.Services;
 
 /// <summary>Names and case numbers of the records one viewer may not open, to look for in stored FIBI text.</summary>
-/// <remarks>
-/// <para>The fallback for a text without a source list (<see cref="NamedRecords"/>). It is a guess in both directions:
-/// an abbreviation, a nickname or a skipped one-word name slips through, and a namesake of a hidden person withholds a
-/// harmless text.</para>
-/// <para>Matched as whole words, case included, a genitive ending allowed after a name of several words. One word is
-/// enough only for a faction, a group or a party, where it is a proper name; a person, a document, a file, a case, an
-/// operation or a route with a one-word name is found by its case number alone. Words FIBI's own text uses as labels
-/// are never looked for.</para>
-/// </remarks>
+/// <remarks>Fallback name guessing for texts without source lists.</remarks>
 public sealed class HiddenNames
 {
     private const int MinLength = 4;
@@ -66,7 +58,7 @@ public sealed class HiddenNames
         "Zweck",
     };
 
-    // a match may carry a genitive ending
+    // genitive allowed
     private readonly List<(string Text, bool Inflects)> _names;
 
     private HiddenNames(IEnumerable<(string Text, bool Inflects)> names) => _names = names.Distinct().ToList();
@@ -139,7 +131,7 @@ public sealed class HiddenNames
         return false;
     }
 
-    /// <summary>True if a word ends here; an apostrophe ends one too, so "Max Voss' Akte" matches by itself.</summary>
+    /// <summary>An apostrophe ends a word too.</summary>
     private static bool Ends(string text, int at, bool inflects)
     {
         bool Boundary(int i) => i >= text.Length || !char.IsLetterOrDigit(text[i]);

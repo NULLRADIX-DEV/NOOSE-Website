@@ -21,7 +21,7 @@ public class RelationService(
     public async Task<List<RelationDisplay>> GetForPersonAsync(string personId, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // a relation follows both persons
+        // follows both persons
         if (!await RecordVisibility.IsVisibleAsync(db, nameof(Person), personId, scope.Clearance, cancellationToken))
         {
             return new();

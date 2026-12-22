@@ -93,8 +93,8 @@ public static class DocumentClassificationRules
     /// <summary>Every level but Open and FAP.</summary>
     public static bool IsRestricted(DocumentClassification level) => level is not (DocumentClassification.None or DocumentClassification.Fap);
 
-    /// <summary>Level of two merged records: Open below FAP below the rest, two different restricted levels give EAP.</summary>
-    /// <remarks>The restricted levels are siblings, so only the Board surely may read both sources.</remarks>
+    /// <summary>Merged level; two different restricted levels give EAP.</summary>
+    /// <remarks>Restricted levels are siblings.</remarks>
     public static DocumentClassification Stricter(DocumentClassification a, DocumentClassification b)
     {
         if (a == b)

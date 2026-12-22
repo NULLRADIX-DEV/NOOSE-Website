@@ -293,7 +293,7 @@ public sealed class FilterRecordsTool(
                     + (string.IsNullOrWhiteSpace(a.Kind) ? "" : " | Art: " + a.Kind)
                     + (string.IsNullOrWhiteSpace(a.OwnerName) ? "" : " | " + a.OwnerName)))
             .ToList(),
-        // open to every internal agent; a hidden perpetrator is not even hinted at
+        // no perpetrator hint
         nameof(Data.Entities.Abductions.AgentAbduction) => (await abductions.GetListAsync(scope, cancellationToken))
             .Select(a => new Row(a.Abduction.Id, "Entführung " + a.VictimCodename, a.Abduction.CaseNumber, null,
                 DocumentClassification.None, null, a.Abduction.ModifiedAt, a.Abduction.CreatedAt,

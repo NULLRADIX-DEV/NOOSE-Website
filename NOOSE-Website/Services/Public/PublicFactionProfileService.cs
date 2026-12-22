@@ -489,8 +489,7 @@ public class PublicFactionProfileService(
         {
             return;
         }
-        // without clearance the refusal reads exactly like a missing file — otherwise pressing publish would tell the
-        // actor that the record has since been restricted
+        // refusal mimics missing
         throw new InvalidOperationException(await RecordVisibility.CanSeeLoadedAsync(db, nameof(Faction), faction.Id,
             faction.SecrecyLevel, ClearanceScope.From(actor), cancellationToken) ? Classified : RecordNotFound);
     }

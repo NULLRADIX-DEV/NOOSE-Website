@@ -101,7 +101,7 @@ public partial class DemoDataService(
         added += await SeedApplicationsAsync(db, restamps, cancellationToken);
 
         added += await SeedCasesAsync(db, people, factions, records, restamps, cancellationToken);
-        // before the record history
+        // before record history
         added += await SeedClearancesAsync(db, people, records, restamps, cancellationToken);
         added += await SeedOperationsAsync(db, factions, records, restamps, cancellationToken);
         added += await SeedPartiesAndGroupsAsync(db, people, records, restamps, cancellationToken);

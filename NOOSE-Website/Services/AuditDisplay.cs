@@ -82,7 +82,6 @@ public static class AuditDisplay
         ["LifeStatus"] = "Lebensstatus", ["DeadUntil"] = "Tot-Fenster",
         ["Classification"] = "Einstufung", ["IsClassified"] = "Verschlusssache",
         ["IsTRUClassified"] = "VS-Stufe HRT", ["IsHRBClassified"] = "VS-Stufe Administration",
-        // written by hand next to a loosened level, see CriticalChange
         ["SecrecyLevel"] = "Freigabestufe", ["RetractedReason"] = "Rückzugsgrund",
         ["IsWanted"] = "Zur Fahndung", ["WantedReason"] = "Fahndungsgrund",
         ["AgingDisabled"] = "Aktualitäts-Ausnahme",
@@ -309,7 +308,7 @@ public static class AuditDisplay
         // before the generic arm: else a person's level
         "Audience" when IsRegulationType(entityType) => RegulationAudienceDisplay.Label((RegulationAudience)n),
         "Einstufung" or "Classification" => ClassificationDisplay.Name((Classification)n),
-        // a taskforce knows no levels
+        // no levels
         "SecrecyLevel" when entityType == "Taskforce" => n == 0 ? "keine Verschlusssache" : "Verschlusssache (Führung)",
         "SecrecyLevel" => DocumentClassificationDisplay.Label((DocumentClassification)n),
         "Lebensstatus" or "LifeStatus" => LifeStatusDisplay.Name((LifeStatus)n),

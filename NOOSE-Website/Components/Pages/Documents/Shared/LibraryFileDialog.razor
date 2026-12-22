@@ -119,7 +119,7 @@
         }
     }
 
-    /// <summary>Dialog result: shared metadata, SAP list to send, loosening reason and the chosen files (upload only).</summary>
+    /// <summary>Upload fills Files.</summary>
     public sealed record Result(string? Title, string? Category, DocumentClassification Classification,
         IReadOnlyList<string>? SapAgentIds, string SecrecyReason, IReadOnlyList<IBrowserFile> Files);
 

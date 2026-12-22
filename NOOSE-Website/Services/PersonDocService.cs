@@ -74,7 +74,7 @@ public class PersonDocService(
     public async Task<List<PersonDocDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // subquery: the one gate is an IQueryable extension
+        // shared gate
         var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var docs = await db.PersonDocs
             .Include(d => d.Person)
@@ -157,7 +157,7 @@ public class PersonDocService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // before the person exists
+        // person not yet
         var org = await OrgLink.RequireVisibleAsync(db, input.OrgType, input.OrgId, default, actor, cancellationToken);
         // create the record via the person service (own context, already committed), then attach the doc
         var person = await personService.CreateAsync(new PersonInput { Name = name.Trim() }, actor, cancellationToken);

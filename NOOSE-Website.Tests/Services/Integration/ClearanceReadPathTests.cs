@@ -34,7 +34,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services.Integration;
 
-/// <summary>Lists, search, links, logs and timelines show each viewer exactly the levels the clearance rule allows.</summary>
+/// <summary>Every read path follows the clearance rule.</summary>
 public sealed class ClearanceReadPathTests
 {
     private const string OnList = "sap-member";
@@ -131,7 +131,7 @@ public sealed class ClearanceReadPathTests
         {
             Assert.Equal(Expected(viewer, prefix), Sorted(hits.Where(h => h.Category == type).Select(h => h.TargetId)));
         }
-        // no other category names a hidden one
+        // no hidden names
         foreach (var level in Levels.Except(Readable(viewer)))
         {
             Assert.DoesNotContain(hits, h => $"{h.Title} {h.Snippet}".Contains($"L{(int)level}", StringComparison.Ordinal));
@@ -229,7 +229,7 @@ public sealed class ClearanceReadPathTests
         }
         Assert.Single(messages);
 
-        // offered ones still work
+        // offered still work
         await Link(nameof(Agent), "colleague", "sa-giu");
         await Link(nameof(Law), "law", "sa-giu");
         await Link(nameof(PersonDoc), "pd-sap", OnList);
@@ -270,8 +270,6 @@ public sealed class ClearanceReadPathTests
 
     private static LinkService Links(SqliteTestContext ctx) => new(ctx.Factory, Substitute.For<IThreatScoreService>());
 
-    // ---- children of a person ----
-
     [Theory]
     [MemberData(nameof(Viewers))]
     public async Task Docs_observations_and_calendar_follow_their_record(string viewer)
@@ -298,7 +296,7 @@ public sealed class ClearanceReadPathTests
         {
             var shown = Readable(viewer).Contains(level);
             Assert.Equal(shown, hrefs.Contains($"/operationen/{Id("o", level)};", StringComparison.Ordinal));
-            // an observation shows only the person's address
+            // address only
             Assert.Equal(shown, hrefs.Contains($"/personen/{Id("p", level)};", StringComparison.Ordinal));
             Assert.Equal(shown, hrefs.Contains($"Person L{(int)level}", StringComparison.Ordinal));
         }
@@ -325,7 +323,7 @@ public sealed class ClearanceReadPathTests
     {
         using var ctx = await SeededAsync(db =>
         {
-            // a ticket is named to nobody here, a trashed record to nobody at all
+            // never named
             db.Tickets.Add(new Ticket { Id = "t1", CaseNumber = "FIB-T-1", Subject = "Streifenkontrolle" });
             db.People.Add(Seed.Person("bin-sap", "Weg", p => { p.IsDeleted = true; p.SecrecyLevel = DocumentClassification.Sap; }));
             db.SapGrants.Add(new SapGrant { EntityType = nameof(Person), EntityId = "bin-sap", AgentId = OnList });
@@ -385,7 +383,7 @@ public sealed class ClearanceReadPathTests
                 Id = "s1", EntityType = nameof(Case), EntityId = "c0", Type = kind, TargetType = type, TargetId = id,
                 Title = title, Description = "Falke", CreatedAt = Now,
             });
-            // no target, so nothing to hide
+            // nothing to hide
             db.Sources.Add(new Source { Id = "s2", EntityType = nameof(Case), EntityId = "c0", Type = SourceType.FreeText, Title = "Nadel offen", CreatedAt = Now });
             db.AuditLogs.Add(new AuditLog
             {
@@ -428,7 +426,7 @@ public sealed class ClearanceReadPathTests
             Assert.Contains("Nadel offen", hits);
         }
 
-        // reading and pinning leave the stored target alone
+        // target stays stored
         await sources.PinSetAsync("s1", true, Viewer("dsc"));
         await using var check = ctx.NewContext();
         var stored = check.Sources.Single(s => s.Id == "s1");
@@ -507,14 +505,14 @@ public sealed class ClearanceReadPathTests
             db.People.Add(Seed.Person("x", "X"));
             db.People.Add(Seed.Person("y", "Y"));
             db.SapGrants.Add(new SapGrant { EntityType = nameof(Person), EntityId = "s", AgentId = OnList });
-            // a and b share c, d and the hidden s; x and y share c and s
+            // shared contacts
             foreach (var (one, other) in new[] { ("a", "c"), ("a", "d"), ("a", "s"), ("b", "c"), ("b", "d"), ("b", "s"), ("x", "c"), ("x", "s"), ("y", "c"), ("y", "s") })
             {
                 db.PersonRelations.Add(new PersonRelation { PersonAId = one, PersonBId = other, CreatedAt = Now });
             }
             db.SaveChanges();
         }
-        // one service, so the shared cache serves both
+        // shared cache
         var svc = new LeadService(ctx.Factory, new MemoryCache(new MemoryCacheOptions()));
         async Task<List<Lead>> For(string viewer) => (await svc.GetFeedAsync(Viewer(viewer))).SelectMany(g => g.Leads)
             .Where(l => l.Kind == LeadKind.LinkPrediction).ToList();
@@ -528,12 +526,10 @@ public sealed class ClearanceReadPathTests
         var outsider = await For("dsc");
         Assert.Equal(2, Pair(outsider, "a", "b")!.Score);
         Assert.Contains("2 gemeinsame", Pair(outsider, "a", "b")!.Detail);
-        // one visible contact is no lead
+        // single contact
         Assert.Null(Pair(outsider, "x", "y"));
         Assert.DoesNotContain(outsider, l => l.PrimaryId == "s" || l.SecondaryId == "s");
     }
-
-    // ---- change log and access log ----
 
     private static void Log(AppDbContext db, string type, string id)
         => db.AuditLogs.Add(new AuditLog { EntityType = type, EntityId = id, Action = AuditAction.Modified, Timestamp = Now });
@@ -573,7 +569,7 @@ public sealed class ClearanceReadPathTests
                 .Select(r => r.EntityId[(type.Length + 1)..])));
         }
         Assert.Single(views.Rows, r => r.EntityType == "Statistik");
-        // the count tells no more
+        // count tells nothing
         Assert.Equal(changes.Rows.Count, changes.TotalCount);
         Assert.Equal(views.Rows.Count, views.TotalCount);
     }
@@ -600,12 +596,12 @@ public sealed class ClearanceReadPathTests
             Both(nameof(Link), (id, p) => db.Links.Add(new Link { Id = id, SourceType = nameof(Case), SourceId = Id("c", open), TargetType = nameof(Person), TargetId = p }));
             db.Links.Add(new Link { Id = "link-from-eap", SourceType = nameof(Person), SourceId = Id("p", eap), TargetType = nameof(Case), TargetId = Id("c", open) });
             Log(db, nameof(Link), "link-from-eap");
-            // a comment on a person entry
+            // comment on entry
             db.Comments.Add(new Comment { Id = "on-doc", EntityType = nameof(PersonDoc), EntityId = "PersonDoc-eap", Text = "x" });
             Log(db, nameof(Comment), "on-doc");
-            // purged, so nothing tells whose it was
+            // purged, owner unknown
             Log(db, nameof(CustomFieldValue), "purged");
-            // no record behind it
+            // no record
             Log(db, nameof(Agent), "somebody");
             // carries no content
             Log(db, nameof(FactionAgent), "gone");
@@ -649,10 +645,10 @@ public sealed class ClearanceReadPathTests
             Both(nameof(InvestigationLink), (id, p) => db.InvestigationLinks.Add(new InvestigationLink { Id = id, InvestigationId = "i", RecordType = nameof(Person), RecordId = p }));
             Both(nameof(EmergencyAlarm), (id, p) => db.EmergencyAlarms.Add(new EmergencyAlarm { Id = id, Situation = "x", OperationId = p == "p0" ? "o0" : "o1" }));
             Both(nameof(Warrant), (id, p) => db.Warrants.Add(WarrantOn(id, p)));
-            // the case hides it as well
+            // case hides too
             db.Warrants.Add(WarrantOn("w-case", "p0", "c1"));
             Log(db, nameof(Warrant), "w-case");
-            // a comment on an entry on a hidden person, a link to one, an export of one
+            // entries on hidden
             db.Comments.Add(new Comment { Id = "on-evidence", EntityType = nameof(EvidenceEntry), EntityId = "EvidenceEntry-eap", Text = "x" });
             Log(db, nameof(Comment), "on-evidence");
             db.Links.Add(new Link { Id = "to-warrant", SourceType = nameof(Case), SourceId = "c0", TargetType = nameof(Warrant), TargetId = "Warrant-eap" });
@@ -679,7 +675,7 @@ public sealed class ClearanceReadPathTests
 
         Assert.Equal(Sorted([.. types.Select(t => $"{t}-open"), "nameless", "own-stock", "no-operation"]), Sorted(changes));
         Assert.Equal(Sorted(types.Select(t => $"{t}-open")), Sorted(views));
-        // the Board reads them all
+        // Board reads all
         Assert.Equal((types.Length * 2) + 6, (await log.QueryChangesAsync(new AuditLogFilter(), Viewer("ad"))).TotalCount);
     }
 
@@ -688,7 +684,7 @@ public sealed class ClearanceReadPathTests
     {
         using var ctx = await SeededAsync(db =>
         {
-            // a cancelled food issue removes its entry; the comment and the rows stay behind
+            // rows stay behind
             Log(db, nameof(EvidenceEntry), "cancelled");
             db.Comments.Add(new Comment { Id = "on-cancelled", EntityType = nameof(EvidenceEntry), EntityId = "cancelled", Text = "x" });
             Log(db, nameof(Comment), "on-cancelled");
@@ -702,7 +698,7 @@ public sealed class ClearanceReadPathTests
 
         counter.Reset();
         var changes = await log.QueryChangesAsync(new AuditLogFilter(), Viewer("dsc"));
-        // hidden ids, count, page
+        // constant queries
         Assert.Equal(3, counter.Commands);
         Assert.Equal("p0", Assert.Single(changes.Rows).EntityId);
         Assert.Equal("p0", Assert.Single((await log.QueryAccessAsync(new AuditLogFilter(), Viewer("dsc"))).Rows).EntityId);
@@ -726,7 +722,7 @@ public sealed class ClearanceReadPathTests
                 Log(db, nameof(Link), $"l-{suffix}");
             }
             Log(db, nameof(PersonGroup), "g5");
-            // the reader is on the list, so its changes are theirs to see
+            // listed, so visible
             Log(db, nameof(SapGrant), "g5");
         });
         var groups = new PersonGroupService(ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IPersonService>(),
@@ -764,7 +760,7 @@ public sealed class ClearanceReadPathTests
         {
             db.Links.Add(new Link { SourceType = nameof(Case), SourceId = "c0", TargetType = nameof(Person), TargetId = "p5", Label = "Tarnname Falke", CreatedAt = Now });
             db.PersonRelations.Add(new PersonRelation { PersonAId = "p0", PersonBId = "p5", Note = "Bruder von Falke", CreatedAt = Now });
-            // entries on the hidden person
+            // on hidden person
             db.PersonDocs.Add(new PersonDoc { Id = "pd5", PersonId = "p5", Timestamp = Now });
             db.Warrants.Add(WarrantOn("w5", "p5"));
             db.Warrants.Add(WarrantOn("w-case", "p0", "c5"));
@@ -881,7 +877,7 @@ public sealed class ClearanceReadPathTests
         Assert.Null(shown.PersonId);
         Assert.Null(shown.FactionId);
 
-        // the form as this viewer got it
+        // as shown
         await svc.UpdateAsync("i1", new InformantInput(shown.Name, shown.PersonId, shown.FactionId, "neu",
             InformantReliability.B, InformantStatus.Active, "handler", null, null), Viewer("dsc"));
 
@@ -892,7 +888,7 @@ public sealed class ClearanceReadPathTests
             Assert.Null(row.RealName);
         }
         Assert.Equal("Nadel Person L5", (await svc.GetDetailAsync("i1", Viewer(OnList)))!.Name);
-        // someone who sees them can still take them off
+        // still removable
         await svc.UpdateAsync("i1", new InformantInput("Deckname", null, null, "neu",
             InformantReliability.B, InformantStatus.Active, "handler", null, null), Viewer(OnList));
         await using var after = ctx.NewContext();
@@ -917,7 +913,7 @@ public sealed class ClearanceReadPathTests
         };
 
         Assert.Equal(stamps.Length, stamps.Distinct(StringComparer.Ordinal).Count());
-        // the column holds 64
+        // column holds 64
         Assert.All(stamps, s => Assert.InRange(SavedSearchRules.RetryStamp(s).Length, 1, 64));
     }
 }

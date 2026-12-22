@@ -279,7 +279,7 @@ public sealed class SourceServiceTests
             new SourceInput { Type = SourceType.Internal, Title = "Verweis", TargetType = type, TargetId = id }, Junior()));
 
         var hidden = Assert.IsType<InvalidOperationException>(await Refusal("Person", "vs"));
-        // unknown and misspelled types too
+        // unknown types too
         foreach (var (type, id) in new[] { ("Person", "ghost"), ("person", "vs"), ("Widget", "w1") })
         {
             Assert.Equal(hidden.Message, Assert.IsType<InvalidOperationException>(await Refusal(type, id)).Message);
@@ -287,7 +287,7 @@ public sealed class SourceServiceTests
 
         using var check = ctx.NewContext();
         Assert.False(await check.Sources.AnyAsync());
-        // the Board sees it
+        // Board sees it
         await svc.CreateAsync("Person", "c5",
             new SourceInput { Type = SourceType.Internal, Title = "Verweis", TargetType = "Person", TargetId = "vs" }, Leader());
         Assert.Equal("vs", (await check.Sources.SingleAsync()).TargetId);

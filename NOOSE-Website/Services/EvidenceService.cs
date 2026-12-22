@@ -466,7 +466,7 @@ public class EvidenceService(
 
         // available stock is computed without this entry's own (old) lines
         await EnsureWithdrawalWithinStockAsync(db, input, id, cancellationToken);
-        // a stored owner may stay
+        // stored may stay
         if (input.OwnerType != entry.OwnerType || input.OwnerId.TrimToNull() != entry.OwnerId)
         {
             await RequireOpenOwnerAsync(db, input, actor, cancellationToken);

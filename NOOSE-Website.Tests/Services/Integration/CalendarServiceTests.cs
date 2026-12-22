@@ -199,7 +199,7 @@ public sealed class CalendarServiceTests
         Assert.Null(wv.Href);
     }
 
-    /// <summary>A note may repeat what the taskforce is about, so it goes with the name.</summary>
+    /// <summary>The note leaves with the name.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

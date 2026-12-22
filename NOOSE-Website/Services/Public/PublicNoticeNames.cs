@@ -6,7 +6,7 @@ using NOOSE_Website.Data.Entities.Public;
 namespace NOOSE_Website.Services.Public;
 
 /// <summary>Whether a notice may still be called by its name: only while the reader may see its file.</summary>
-/// <remarks>The notice keeps its own copy of the name, and tips, objections and press releases point at it for years.</remarks>
+/// <remarks>Name copies here outlive restrictions.</remarks>
 public static class PublicNoticeNames
 {
     /// <summary>What a citizen reads in place of the name.</summary>
@@ -42,9 +42,8 @@ public static class PublicNoticeNames
     public static bool Quotes(IReadOnlyList<string> numbers, params string?[] texts)
         => numbers.Any(n => texts.Any(t => t is not null && t.Contains(n, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>Of these press releases, the ones whose draft or published text quotes a notice closed to the reader.</summary>
-    /// <remarks>Titles and teasers decide first; a body is loaded only for a release they leave open, and only when it
-    /// carries some notice number.</remarks>
+    /// <summary>Releases whose text quotes a closed notice.</summary>
+    /// <remarks>Loads bodies only when titles and teasers pass.</remarks>
     public static async Task<HashSet<string>> ClosedReleasesAsync(AppDbContext db, IReadOnlyCollection<string> releaseIds,
         ClearanceScope reader, CancellationToken cancellationToken = default)
     {

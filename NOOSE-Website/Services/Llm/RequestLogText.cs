@@ -59,7 +59,7 @@ internal static class RequestLogText
     public static async Task<bool> ClosedAsync(AppDbContext db, ViewerScope scope, LlmFeature feature, string? answer,
         string? contextRefsJson, CancellationToken cancellationToken = default)
     {
-        // the law chat never read a record
+        // law chat: none
         if (feature == LlmFeature.LegalChat)
         {
             return false;

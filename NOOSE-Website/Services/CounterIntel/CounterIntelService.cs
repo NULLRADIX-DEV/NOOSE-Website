@@ -6,7 +6,7 @@ using NOOSE_Website.Models.CounterIntel;
 namespace NOOSE_Website.Services;
 
 /// <summary>Counter-intelligence cockpit: read-only aggregation over the access log. Leadership-only (not read-only supervisors).</summary>
-/// <remarks>Nobody sees more than the records behind the log rows: a reader below the Board gets figures and findings without the hidden ones.</remarks>
+/// <remarks>Readers below Board get no hidden records.</remarks>
 public interface ICounterIntelService
 {
     Task<CounterIntelOverview> GetOverviewAsync(ClaimsPrincipal actor, int days = 30, CancellationToken cancellationToken = default);

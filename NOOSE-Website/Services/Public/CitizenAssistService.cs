@@ -148,7 +148,7 @@ public sealed class CitizenAssistService(
 
         var prompt = new StringBuilder();
         prompt.AppendLine($"Art: {TipKindDisplay.Name(tip.Kind)}");
-        // the citizen reads the draft
+        // citizen reads draft
         var closed = await PublicNoticeNames.ClosedAsync(db, [tip.WantedId], PublicNoticeNames.Outside, cancellationToken);
         prompt.AppendLine(closed.Count > 0
             ? $"Bezug: {PublicNoticeNames.ForCitizen} ({tip.WantedCaseNumber})"

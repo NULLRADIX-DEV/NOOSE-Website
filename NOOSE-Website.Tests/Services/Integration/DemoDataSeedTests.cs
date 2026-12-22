@@ -104,7 +104,7 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.MeetingMeasures.AnyAsync());
         Assert.True(await db.AgentRankHistories.AnyAsync(h => h.AgentId == "demo-agent-wolf"));
 
-        // the late people have a history too
+        // history for latecomers
         var late = await db.People.Where(p => p.SecrecyLevel == DocumentClassification.DepartmentCiu).Select(p => p.Id).SingleAsync();
         Assert.True(await db.ClassificationHistory.AnyAsync(h => h.EntityId == late));
 

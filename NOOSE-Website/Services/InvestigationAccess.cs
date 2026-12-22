@@ -308,7 +308,7 @@ public static class InvestigationAccess
     }
 
     /// <summary>Suspects linked to a person file above this clearance, and their interrogations; the trash included.</summary>
-    /// <remarks>The entry carries its own copy of the name, so it goes with the file, whoever runs the investigation.</remarks>
+    /// <remarks>The copied name goes with the file.</remarks>
     private static async Task<List<(string InvestigationId, string ItemType, string ItemId)>> ClosedItemIdsAsync(AppDbContext db,
         IReadOnlyCollection<string> investigationIds, IReadOnlyCollection<string> itemTypes, ClearanceScope clearance,
         CancellationToken cancellationToken)
@@ -342,7 +342,7 @@ public static class InvestigationAccess
         return items;
     }
 
-    /// <summary>Ids of every such suspect in all investigations, for a picker that has to leave them out before its cut.</summary>
+    /// <summary>For pickers, before their cut.</summary>
     internal static async Task<List<string>> ClosedSuspectIdsAsync(AppDbContext db, ClearanceScope clearance,
         CancellationToken cancellationToken = default)
         => clearance.SeesAll ? [] : await ClosedSuspects(db, clearance).Select(e => e.Id).ToListAsync(cancellationToken);
@@ -356,8 +356,7 @@ public static class InvestigationAccess
             .Where(e => e.PersonId != null && db.People.Any(p => p.Id == e.PersonId) && !readable.Contains(e.PersonId!));
     }
 
-    /// <summary>Batch twin of <see cref="HiddenItemIdsAsync(AppDbContext, string, string, InvestigationAccessView, CancellationToken)"/>:
-    /// the (file, type, entry) triples one viewer may not see, a fixed number of queries for all files and types.</summary>
+    /// <summary>Batch twin with a fixed number of queries.</summary>
     /// <remarks>Every view must belong to the same viewer; a file missing from the map counts as not seen at all and is not asked for.</remarks>
     public static async Task<HashSet<(string InvestigationId, string ItemType, string ItemId)>> HiddenItemIdsAsync(AppDbContext db,
         IReadOnlyDictionary<string, InvestigationAccessView> accessByFile, IReadOnlyCollection<string> itemTypes,

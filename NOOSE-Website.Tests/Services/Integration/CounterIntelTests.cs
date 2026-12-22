@@ -229,7 +229,7 @@ public sealed class CounterIntelTests
         Assert.Equal("open", Assert.Single(await rules.SearchRecordsAsync(chief, ["Person"], "Geheim")).Id);
         Assert.Equal(3, (await rules.SearchRecordsAsync(Leader(), ["Person"], "Geheim")).Count);
 
-        // a rule keeps the id it cannot name
+        // keeps unnameable id
         var described = await rules.DescribeRecordsAsync(chief, ["open", "s1"]);
         Assert.Equal(SourceVisibility.HiddenTarget, described.Single(r => r.Id == "s1").Label);
         Assert.Contains("Geheimrat Offen", described.Single(r => r.Id == "open").Label);

@@ -492,8 +492,6 @@ public sealed class PersonMergeServiceTests
         Assert.Equal(DocumentClassification.Leadership, target.SecrecyLevel);
     }
 
-    // ---- clearance levels and SAP lists ----------------------------------
-
     private static void SeedPair(SqliteTestContext ctx, DocumentClassification source, DocumentClassification target,
         string[]? sourceList = null, string[]? targetList = null)
     {
@@ -519,7 +517,7 @@ public sealed class PersonMergeServiceTests
     {
         using var db = ctx.NewContext();
         Assert.Equal(2, db.People.Count());
-        // no bulk write either
+        // no bulk write
         Assert.Equal("src", db.PersonDocs.Single().PersonId);
     }
 
@@ -598,7 +596,7 @@ public sealed class PersonMergeServiceTests
     {
         using var ctx = new SqliteTestContext();
         SeedPair(ctx, DocumentClassification.Tru, DocumentClassification.Hrb);
-        // reads both, assigns no EAP
+        // no EAP assigning
         var chief = ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).AsTru().AsHrb().Build();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewService(ctx).MergeAsync("src", "dst", chief));
@@ -610,7 +608,7 @@ public sealed class PersonMergeServiceTests
     public async Task MergeAsync_IgnoresLeftoverRowsOfANonSapFile()
     {
         using var ctx = new SqliteTestContext();
-        // leftovers on the open target
+        // open target leftovers
         SeedPair(ctx, DocumentClassification.Sap, DocumentClassification.None, ["a1", "a2"], ["a2", "old"]);
 
         await NewService(ctx).MergeAsync("src", "dst", Boss());
@@ -618,7 +616,7 @@ public sealed class PersonMergeServiceTests
         Assert.Equal(["a1", "a2"], Listed(ctx, "dst"));
         Assert.Empty(Listed(ctx, "src"));
 
-        // and on the open source
+        // and open source
         using var other = new SqliteTestContext();
         SeedPair(other, DocumentClassification.None, DocumentClassification.Sap, ["old"], ["a1"]);
 

@@ -51,7 +51,7 @@ public sealed class ChannelCardCommands(
         }
         var wanted = (NotificationType)type;
         var suffix = "/" + recordId;
-        // own rights here, the place below
+        // own rights here
         var row = (await notifications.GetOwnAsync(call.Actor.Uncapped ?? call.User, OwnWindow, call.Ct))
             .Where(n => n.Type == wanted && PathOf(n.Href).EndsWith(suffix, StringComparison.Ordinal))
             .OrderByDescending(n => n.CreatedAt)
@@ -60,12 +60,12 @@ public sealed class ChannelCardCommands(
         {
             return Nothing();
         }
-        // names without a link
+        // names without link
         if (!call.Context.IsDm && wanted is (NotificationType.SavedSearchHit or NotificationType.PublicWantedExpired))
         {
             return BotReply.Info(BotRecords.NotShown(call));
         }
-        // title outlives the right
+        // title outlives right
         if (LinkedRecords.Of(row.Href) is { } record && !await records.MayShowAsync(record.Type, record.Id, call))
         {
             return BotReply.Info(BotRecords.NotShown(call));

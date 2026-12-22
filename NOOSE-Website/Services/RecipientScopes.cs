@@ -51,8 +51,7 @@ public static class RecipientScopes
             AgentAccessClaims.Of(account, grants).Append(new Claim(ClaimTypes.NameIdentifier, account.Id)))));
 
     /// <summary>Of these accounts, the active ones who may open the record now, in the order of the database.</summary>
-    /// <remarks>A record with a level takes a fixed number of queries for all in-house accounts; a partner is checked
-    /// against their own release, any other type account by account through <see cref="Visibility"/>.</remarks>
+    /// <remarks>Fixed query count for in-house accounts.</remarks>
     public static async Task<List<string>> WhoMaySeeAsync(AppDbContext db, string entityType, string entityId,
         IReadOnlyCollection<string> accountIds, DateTime utcNow, CancellationToken cancellationToken = default)
     {

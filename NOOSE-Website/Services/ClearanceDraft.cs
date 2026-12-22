@@ -31,7 +31,7 @@ public sealed class ClearanceDraft
     /// <summary>Agents picked in the form.</summary>
     public IReadOnlyList<string> AgentIds { get; set; }
 
-    /// <summary>The editor may stand on a list; set by the agent picker, which knows who is selectable.</summary>
+    /// <summary>Set by the agent picker.</summary>
     public bool EditorSelectable { get; set; }
 
     /// <summary>Levels the picker offers: what the editor may assign, plus the stored one.</summary>

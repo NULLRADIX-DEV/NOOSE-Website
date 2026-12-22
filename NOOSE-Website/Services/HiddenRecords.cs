@@ -1,10 +1,7 @@
 namespace NOOSE_Website.Services;
 
 /// <summary>The records and entries one viewer may not read, loaded once per call and never changed.</summary>
-/// <remarks>
-/// Built by <see cref="LogVisibility.HiddenAsync"/>. Entries on a person are not listed: a file can hold hundreds, and
-/// the hidden person says it already.
-/// </remarks>
+/// <remarks>Person entries are not listed; the person suffices.</remarks>
 public sealed class HiddenRecords
 {
     /// <summary>One hidden row.</summary>

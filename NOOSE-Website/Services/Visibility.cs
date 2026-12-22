@@ -79,12 +79,12 @@ public static class Visibility
         {
             return await FoodVisibility.IsVisibleAsync(db, entityId, scope.MayClassifiedRead, scope.MeId, cancellationToken);
         }
-        // warrants: never further than their person and case; explicit, no parent rule fits
+        // capped by parents
         if (entityType == nameof(Warrant))
         {
             return await WarrantVisibility.IsVisibleAsync(db, entityId, scope, cancellationToken);
         }
-        // investigations: participants only (plus leadership and supervision); explicit, no parent rule fits
+        // participants and leadership
         if (entityType == nameof(Data.Entities.Investigations.Investigation))
         {
             return await InvestigationAccess.IsVisibleAsync(db, entityId, scope, cancellationToken);
@@ -94,13 +94,13 @@ public static class Visibility
         {
             return await DocumentVisibility.IsVisibleAsync(db, entityId, scope.AsDocumentScope(), cancellationToken);
         }
-        // audience of its own
+        // own audience
         if (entityType == nameof(RegulationParagraph))
         {
             return await RegulationVisibility.IsVisibleAsync(db, entityId, scope, cancellationToken);
         }
 
-        // classified record types: the clearance gate
+        // clearance gate
         if (entityType is nameof(Person) or nameof(Faction) or nameof(PersonGroup)
             or nameof(Party) or nameof(DrugRoute) or nameof(Operation) or nameof(Case) or nameof(LibraryFile))
         {
@@ -142,7 +142,7 @@ public static class Visibility
             case nameof(Presentation):
                 return await PresentationVisibility.OnlyVisible(db.Presentations, db, scope)
                     .AnyAsync(p => p.Id == entityId, cancellationToken);
-            // a person's file entries reach as far as the person
+            // follows the person
             case nameof(PersonDoc):
                 return await db.PersonDocs
                     .Where(d => d.Id == entityId)
@@ -169,7 +169,7 @@ public static class Visibility
             case nameof(Bewertungsbogen):
                 return scope.MayRecruiting
                     && await db.Bewertungsboegen.AnyAsync(b => b.Id == entityId, cancellationToken);
-            // Administration workspace: the workspace itself and its registers
+            // workspace and registers
             case nameof(AdministrationWorkspace):
                 return scope.MayAdministration && !scope.IsPartner
                     && entityId == AdministrationWorkspace.SingletonId;
@@ -216,7 +216,7 @@ public static class Visibility
             }
             case nameof(AdministrationChatRead):
                 return false;
-            // access rows, never addressed
+            // never addressed
             case nameof(SapGrant):
                 return false;
             case nameof(AgentClearanceGrant):
@@ -247,11 +247,10 @@ public static class Visibility
             case nameof(Hinweis):
                 return scope.IsInternalAgent
                     && await db.Hinweise.AnyAsync(h => h.Id == entityId, cancellationToken);
-            // Citizen tickets: the desk, or the one agent attached to this row — TicketVisibility owns that rule,
-            // this is only its scope-shaped caller.
+            // TicketVisibility's rule
             case nameof(Ticket):
                 return await TicketVisibility.MayReadAsync(db, entityId, scope, cancellationToken);
-            // Investigation entries: file, tab and entry restriction, exactly as the file itself shows them.
+            // as the file
             case nameof(Data.Entities.Investigations.InvestigationCharge)
                 or nameof(Data.Entities.Investigations.InvestigationPerson)
                 or nameof(Data.Entities.Investigations.InvestigationEvidence)
@@ -268,7 +267,7 @@ public static class Visibility
                 return false;
         }
 
-        // open to every internal agent
+        // internal agents
         return entityType switch
         {
             nameof(Law) => await db.Laws.AnyAsync(g => g.Id == entityId, cancellationToken),
@@ -283,7 +282,7 @@ public static class Visibility
             // would make nameof() yield the alias instead of the CLR name
             nameof(Data.Entities.Feedback.Feedback) =>
                 await db.Feedbacks.AnyAsync(f => f.Id == entityId, cancellationToken),
-            // entry of a record, else closed
+            // record entry else
             _ => await ChildRecords.IsVisibleAsync(db, entityType, entityId, scope, cancellationToken),
         };
     }

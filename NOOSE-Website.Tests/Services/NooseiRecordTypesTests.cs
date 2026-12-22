@@ -118,7 +118,7 @@ public class NooseiRecordTypesTests
     [Fact]
     public void Clr_WithACapability_RefusesATypeTheToolCannotHandle()
     {
-        // a type without a Read flag has no dossier behind it
+        // no dossier
         Assert.Equal("Taskforce", NooseiRecordTypes.Clr("Taskforce", NooseiUse.Read));
         Assert.Equal("Job", NooseiRecordTypes.Clr("Aufgabe", NooseiUse.Read));
 

@@ -720,7 +720,7 @@ public sealed class OperationServiceTests
     {
         using var ctx = new SqliteTestContext();
         var (svc, _) = Build(ctx);
-        // a2 joined after loading
+        // joined after loading
         SeedSapOp(ctx, "a1", "a2");
         var loaded = OperationInput.From(await Stored(ctx));
         loaded.SapAgentIds = ["a1"];

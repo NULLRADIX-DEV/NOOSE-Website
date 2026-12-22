@@ -252,7 +252,7 @@ public class NotificationService(
 
         // active recipients only
         var visible = await MentionableAsync(db, agentIds, targetType, targetId, childType, cancellationToken);
-        // link may lead elsewhere
+        // link may differ
         var told = (await LinkedRecords.MayBeToldAsync(db, LinkedRecords.Of(href) == (targetType, targetId) ? null : href,
             visible, DateTime.UtcNow, cancellationToken)).ToHashSet(StringComparer.Ordinal);
 
@@ -441,8 +441,7 @@ public class NotificationService(
     }
 
     /// <summary>Channel post plus pings for who wants them now, as DM or in the channel, and as phone push.</summary>
-    /// <remarks>Without <paramref name="toChannel"/> only DMs go out, never a channel. The caller has already dropped
-    /// everyone who may not be told about the linked record.</remarks>
+    /// <remarks>The caller already filtered recipients; toChannel adds channels.</remarks>
     private async Task PushAsync(AppDbContext db, NotificationType type, string? href,
         IReadOnlyCollection<string> recipientIds, string? headline, string bellTitle, CancellationToken cancellationToken,
         bool toChannel = true)
@@ -634,7 +633,7 @@ public class NotificationService(
     }
 
     /// <summary>A line about a record its reader may no longer open keeps neither the name nor the link.</summary>
-    /// <remarks>The stored row stays as it is, so the line comes back once the record may be read again.</remarks>
+    /// <remarks>The stored row stays unchanged.</remarks>
     private async Task BlankWithdrawnAsync(AppDbContext db, List<Notification> own, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
     {
@@ -643,19 +642,19 @@ public class NotificationService(
         HashSet<(string Type, string Id)> withdrawn;
         if (scope.IsPartner)
         {
-            // one query per type
+            // one per type
             var released = await SearchParentResolver.ResolveVisibleAsync(db, refs,
                 new SearchViewer(actor, scope, null, DateTime.UtcNow), null, cancellationToken, includeArchived: true);
             withdrawn = refs.Where(r => !released.ContainsKey(r)).ToHashSet();
         }
         else
         {
-            // reads all: only exclusions
+            // exclusions only
             var asked = scope.Clearance.SeesAll ? refs.Where(r => r.Type == nameof(Document)).ToList() : refs;
             withdrawn = await RecordVisibility.HiddenRefsAsync(db, asked, scope, cancellationToken);
             if (scope.Clearance.SeesAll && withdrawn.Count > 0)
             {
-                // purged, nothing to hide
+                // purged, harmless
                 var ids = withdrawn.Select(r => r.Id).ToList();
                 var kept = await db.Documents.IgnoreQueryFilters().Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync(cancellationToken);
                 withdrawn.RemoveWhere(r => !kept.Contains(r.Id));
@@ -671,7 +670,7 @@ public class NotificationService(
             return;
         }
 
-        // names without a link
+        // names without link
         if (own.Any(n => n.Type == NotificationType.PublicWantedExpired))
         {
             var closed = await PublicNoticeNames.ClosedNumbersAsync(db, scope.Clearance, cancellationToken);

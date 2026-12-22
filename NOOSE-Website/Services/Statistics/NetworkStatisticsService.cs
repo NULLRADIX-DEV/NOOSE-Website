@@ -119,7 +119,7 @@ public class NetworkStatisticsService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        // a hidden member does not count
+        // hidden members excluded
         var people = db.People.OnlyVisible(db, scope.Clearance);
         var factions = await db.Factions.OnlyActive()
             .OnlyVisible(db, scope.Clearance)

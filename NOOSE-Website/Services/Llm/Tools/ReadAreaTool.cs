@@ -530,8 +530,7 @@ public sealed class ReadAreaTool(
 
     private async Task KeywordsAsync(StringBuilder sb, int max, ViewerScope scope, CancellationToken ct)
     {
-        // the Stichworte admin page is leadership-gated, so keep the global list to leadership;
-        // the tags of one record stay readable via lies_akteninhalt
+        // leadership-only global list
         if (!scope.MayClassifiedRead)
         {
             return;
@@ -552,12 +551,12 @@ public sealed class ReadAreaTool(
         var actor = context.Actor;
         // always the asking agent's own, by construction of the service — never anyone else's
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        // an old title outlives the right to its record
+        // titles outlive rights
         var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
         bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
             => n.Title == LinkedRecords.Withdrawn || (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record))
                 || hidden.In(n.Title)
-                // channel search leaves it out too
+                // channels skip it
                 || (context.Scope.Clearance.ChannelOnly && n.Type == NotificationType.SavedSearchHit);
         var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
         var linked = page.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();

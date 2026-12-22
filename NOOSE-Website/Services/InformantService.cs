@@ -158,7 +158,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
 
         if (string.IsNullOrWhiteSpace(input.PersonId) && await IsHiddenAsync(db, nameof(Person), inf.PersonId, actor, cancellationToken))
         {
-            // the form never showed the link, so it cannot have removed it; the name must not surface either
+            // never shown, keep
             inf.RealName = input.RealName.TrimToNull() is { } typed && typed != inf.CaseNumber ? typed : null;
         }
         else
@@ -208,7 +208,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         {
             return new List<InformantTrashItem>();
         }
-        // leadership does not reach every level
+        // not every level
         var personIds = rows.Where(r => r.PersonId != null).Select(r => r.PersonId!).Distinct().ToList();
         var people = await db.People.AsNoTracking().OnlyVisible(db, scope).Where(p => personIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Name })
@@ -378,7 +378,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         return (null, realName);
     }
 
-    // A stored link to a record above the actor's clearance; a trashed one the actor could read is not hidden.
+    // hidden, not trashed
     private static async Task<bool> IsHiddenAsync(
         AppDbContext db, string recordType, string? recordId, ClaimsPrincipal actor, CancellationToken ct)
         => recordId is not null
@@ -392,7 +392,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         var factionId = string.IsNullOrWhiteSpace(rawFactionId) ? null : rawFactionId.Trim();
         if (factionId is null)
         {
-            // the form never showed a hidden one
+            // form hid it
             return await IsHiddenAsync(db, nameof(Faction), storedFactionId, actor, ct) ? storedFactionId : null;
         }
         if (!await RecordVisibility.IsVisibleAsync(db, nameof(Faction), factionId, ClearanceScope.From(actor), ct))
@@ -419,7 +419,7 @@ public class InformantService(IDbContextFactory<AppDbContext> dbFactory, ICaseNu
         return rows.ToDictionary(p => p.Id);
     }
 
-    // Resolve linked faction ids to their names, under the same clearance gate as people.
+    // same clearance gate
     private static async Task<Dictionary<string, string>> LinkedFactionsAsync(
         AppDbContext db, IEnumerable<string?> factionIds, ClaimsPrincipal actor, CancellationToken ct)
     {

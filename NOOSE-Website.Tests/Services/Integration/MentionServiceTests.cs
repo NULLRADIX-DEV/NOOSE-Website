@@ -104,7 +104,7 @@ public sealed class MentionServiceTests
         Assert.DoesNotContain(candidates, c => c.Id == "demo-agent");
     }
 
-    /// <summary>The dialog names a source after its target, so the title goes with the right to read that.</summary>
+    /// <summary>Source titles follow their target.</summary>
     [Fact]
     public async Task CandidatesAsync_OffersNoSourceWhoseTargetIsHidden()
     {

@@ -131,7 +131,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         Assert.DoesNotContain(inv, r => r.Display.Contains(SecretName));
 
         Assert.Equal(3, (await _svc.GetForInvestigationAsync(W.Inv, Board())).Count);
-        // full access to the file, but EAP belongs to the Board
+        // EAP: Board only
         var chief = await _svc.GetForInvestigationAsync(W.Inv, W.Viewer("chief"));
         Assert.Equal([Open, Shared], chief.Select(r => r.Id).Order().ToArray());
 
@@ -253,7 +253,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
     [Fact]
     public async Task The_history_names_the_kind_of_record_never_its_title()
     {
-        // the Board reads the classified person and has full access to the file; the lead reads its history
+        // lead reads history
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.CreateAsync(W.Inv, "Person", Secret, null, W.Viewer("chief")));
         var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, Board());
         await _svc.RemoveAsync(id, Board());
@@ -273,7 +273,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
         Assert.DoesNotContain(history, h => (h.What + h.Changes).Contains(SecretName) || (h.What + h.Changes).Contains(Secret));
     }
 
-    // same account, promoted to the Board
+    // promoted to Board
     private static ClaimsPrincipal Board() => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.AssistantDirector).Build();
 
     private InvestigationService Investigations() => new(new TestDbContextFactory(_audited), Substitute.For<ICaseNumberService>(),
@@ -302,7 +302,7 @@ public sealed class InvestigationLinkServiceTests : IDisposable
     public async Task The_history_never_shows_a_link_label()
     {
         const string label = "V-Person, Deckname K.";
-        // the Board links the classified person; inv reads every tab of Inv but not the person
+        // person stays hidden
         var id = await _svc.CreateAsync(W.Inv, "Person", Secret, null, Board());
         await _svc.UpdateLabelAsync(id, label, Board());
 

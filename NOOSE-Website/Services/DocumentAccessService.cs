@@ -35,9 +35,7 @@ public class DocumentAccessService(IDbContextFactory<AppDbContext> dbFactory, Do
         await RequireManageAsync(db, doc.CreatedById, doc.OwnerTaskforceId, actor, cancellationToken);
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Document), documentId, cancellationToken);
 
-        // diverges from DocumentViewerScope on purpose: read-only supervision can read the file but is
-        // never listed anywhere, so this answers "who is listed", not "who can read"
-        // the clearance layer alone: an excluded agent has to stay on the list to be let in again
+        // listed, not readable
         var q = RecordVisibility.ByLevel(db.Users.AsNoTracking().OnlySelectable(), db, nameof(Document), documentId,
             doc.SecrecyLevel, DateTime.UtcNow);
 

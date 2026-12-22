@@ -45,7 +45,7 @@ public sealed class ResolveMentionTool(IMentionService mentions) : INooseiTool
         var sb = new StringBuilder();
         foreach (var segment in segments)
         {
-            // closed and gone read alike
+            // closed reads gone
             sb.Append(segment.Hidden ? MentionService.MissingLabel : segment.Text);
         }
 

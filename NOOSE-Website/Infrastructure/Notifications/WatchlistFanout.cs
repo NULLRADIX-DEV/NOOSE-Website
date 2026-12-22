@@ -50,7 +50,7 @@ public sealed class WatchlistFanout(IDbContextFactory<AppDbContext> dbFactory, I
                     .ToListAsync(cancellationToken)).ToHashSet();
             }
 
-            // the notice summarises the record, so a follower who silenced it keeps one read row per record
+            // silencers keep one
             await notifications.NotifyManyOnceInAppAsync(told.Where(f => !alreadyOpen.Contains(f)).ToList(),
                 NotificationType.RecordModified, $"„{aufl.Display}“ wurde aktualisiert.", aufl.Href, actorId, cancellationToken);
         }

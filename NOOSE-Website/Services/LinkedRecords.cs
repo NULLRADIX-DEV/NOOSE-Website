@@ -13,7 +13,7 @@ using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>The classified record behind an in-app link, for notices that outlive the right to it or leave the site.</summary>
+/// <summary>The classified record behind an in-app link.</summary>
 public static class LinkedRecords
 {
     /// <summary>What a stored line reads once its record is closed to the reader or gone for good.</summary>
@@ -58,8 +58,8 @@ public static class LinkedRecords
                 : href;
     }
 
-    /// <summary>Of these accounts, who may be told about the record behind the link, in the bell or outside the site.</summary>
-    /// <remarks>An open record and any other target keep everyone; from FAP on the recipient's own clearance decides.</remarks>
+    /// <summary>Who may hear of the linked record.</summary>
+    /// <remarks>From FAP on the recipient's clearance decides.</remarks>
     public static async Task<IReadOnlyCollection<string>> MayBeToldAsync(AppDbContext db, string? href,
         IReadOnlyCollection<string> recipientIds, DateTime utcNow, CancellationToken cancellationToken = default)
     {

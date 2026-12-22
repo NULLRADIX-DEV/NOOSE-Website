@@ -75,9 +75,9 @@ public class SituationReportService(
             }
         }
 
-        // all leaders read it
+        // leadership report
         var report = await statistics.GetReportAsync(ViewerScope.SharedLeadership, cancellationToken: cancellationToken);
-        // for partners: Open only
+        // Open only
         var released = await statistics.GetReportAsync(default, cancellationToken: cancellationToken);
         var financing = await financingStatistics.GetMonthAsync(year, month, cancellationToken);
         var title = $"Lagebericht {new DateTime(year, month, 1).ToString("MMMM yyyy", DeDe)}";
@@ -215,7 +215,7 @@ public class SituationReportService(
         };
     }
 
-    /// <summary>Drops the named records this viewer may not open; an older snapshot was frozen with every level in it.</summary>
+    /// <summary>Older snapshots hold every level.</summary>
     private async Task<SituationReportDisplay?> WithoutHiddenAsync(SituationReportDisplay? display, ViewerScope viewer,
         CancellationToken cancellationToken)
     {

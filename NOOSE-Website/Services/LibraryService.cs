@@ -107,7 +107,7 @@ public class LibraryService(
     public async Task<LibraryFile?> GetForDownloadAsync(string id, DocumentViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // missing or hidden: null
+        // missing or hidden
         return await db.LibraryFiles.OnlyVisible(db, scope).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 }

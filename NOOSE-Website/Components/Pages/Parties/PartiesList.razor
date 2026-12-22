@@ -45,7 +45,7 @@
             <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true" DebounceInterval="300"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
             <MudSpacer />
-            @* two filters need no "Filter (n)" fold: on phones each takes its own row under the search *@
+            @* no filter fold *@
             <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
             <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
                        Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">

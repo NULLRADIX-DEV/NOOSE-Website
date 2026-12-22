@@ -1,4 +1,3 @@
-@* Clearances of one agent with their source, plus ended single grants; the service decides who reads which. *@
 @inject IClearanceGrantService Clearances
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -79,7 +78,7 @@ else
     private bool _failed;
     private bool _busy;
 
-    // new row after reload
+    // new row after
     protected override async Task OnParametersSetAsync()
     {
         if (ReferenceEquals(_loadedFor, Agent))

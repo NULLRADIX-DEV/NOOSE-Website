@@ -29,7 +29,7 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<
     public async Task<IReadOnlyList<SapMemberView>> GetAsync(string entityType, string entityId, ClaimsPrincipal viewer,
         CancellationToken cancellationToken = default)
     {
-        // no level, no list
+        // no list
         if (!RecordVisibility.CarriesLevel(entityType))
         {
             return [];
@@ -171,7 +171,7 @@ public class SapGrantService(IDbContextFactory<AppDbContext> dbFactory, ILogger<
             return;
         }
 
-        // elsewhere rows are leftovers
+        // leftover rows
         var kept = await IsStoredSapAsync(db, entityType, targetId, cancellationToken) ? target : [];
         var held = AgentIds(kept).ToHashSet(StringComparer.Ordinal);
         var moved = await IsStoredSapAsync(db, entityType, sourceId, cancellationToken)

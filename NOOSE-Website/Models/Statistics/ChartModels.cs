@@ -231,10 +231,7 @@ public static class StatisticsBuckets
 }
 
 /// <summary>What the current viewer may see plus the window they selected; the parameter every chart service takes.</summary>
-/// <remarks>
-/// <paramref name="Viewer"/> already carries the filter-bar toggle, so a service never has to consult the principal
-/// again. The services read the clearance and the hidden records from it and nothing else, and both are in the cache key.
-/// </remarks>
+/// <remarks>Viewer carries the filter toggle and the cache key.</remarks>
 public record StatisticsScope(ViewerScope Viewer, StatisticsRange Range)
 {
     /// <summary>The viewer's own figures, or those every agent reads when the restricted records are switched off.</summary>

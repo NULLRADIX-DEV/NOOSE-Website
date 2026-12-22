@@ -10,12 +10,7 @@ using NOOSE_Website.Models.Threat;
 namespace NOOSE_Website.Services.Llm.Tools;
 
 /// <summary>Explains how a threat score came about, from the breakdown the score run already persisted.</summary>
-/// <remarks>
-/// The one thing here that is not just a number is <see cref="ThreatPartialScore.Driver" />: it names the records
-/// that drove a partial score — members, conflicts, abductions — and it was written at score time, against nobody's
-/// scope. So it is withheld unless the asker reads every level; the numbers stay, and the note that says so
-/// is unconditional, so its presence cannot be read as evidence about this particular record.
-/// </remarks>
+/// <remarks>Driver names records; full readers only.</remarks>
 public sealed class ExplainThreatScoreTool(IDbContextFactory<AppDbContext> dbFactory) : INooseiTool
 {
     public string Name => "erklaere_bedrohungsscore";

@@ -242,9 +242,7 @@ public sealed class LinkCitizenContactTests
     [Fact]
     public async Task RecordsReference_marks_a_ticket_classified()
     {
-        // TimelineService.CounterpartDisplay takes no rank: a covert reference reads "verdeckte Akte" for every
-        // viewer. Flipping this to false would write the ticket number onto the timeline of every internal agent,
-        // which is precisely what this resolver cannot decide — it has no participant list
+        // no participant list
         using var ctx = new SqliteTestContext();
         SeedRows(ctx, nameof(Ticket), "t1");
         using var db = ctx.NewContext();

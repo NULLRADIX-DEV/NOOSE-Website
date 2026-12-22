@@ -12,7 +12,7 @@ namespace NOOSE_Website.Authorization;
 /// <param name="MayAssignEap">May put a record on EAP.</param>
 /// <param name="MaySetSap">May put a record on SAP.</param>
 /// <param name="MeId">Agent id of the viewer.</param>
-/// <param name="MayWrite">May write at all; trailing and false by default, so a bare scope offers only Open.</param>
+/// <param name="MayWrite">May write; false offers only Open.</param>
 /// <param name="ChannelOnly">Reads on behalf of a Discord channel: a SAP list the agent is on counts for nothing.</param>
 public readonly record struct ClearanceScope(
     bool SeesAll, bool IsInternal, bool HasRap, bool HasAap, Department? Department,
@@ -33,7 +33,7 @@ public readonly record struct ClearanceScope(
     ];
 
     /// <summary>Any agent of the FIB without a program, department or list: Open and FAP only.</summary>
-    /// <remarks>For a figure without a viewer. One that reaches partners or the public takes the default scope, Open only.</remarks>
+    /// <remarks>Partner or public figures need the default scope.</remarks>
     public static ClearanceScope Everyone { get; } = new(false, IsInternal: true, false, false, null, false, false, null);
 
     /// <summary>Reads some level beyond FAP; a SAP list the viewer is on is not known here.</summary>
@@ -61,7 +61,7 @@ public readonly record struct ClearanceScope(
         {
             return Everyone with
             {
-                // whoever sees all keeps FAP, rank or not
+                // SeesAll keeps FAP
                 IsInternal = (user.IsInternalAgent() && user.GetRank() is not null) || user.IsAdmin() || user.IsOnlyReader(),
                 MeId = meId,
                 MayWrite = user.MayWrite(),
@@ -84,7 +84,7 @@ public readonly record struct ClearanceScope(
     public static ClearanceScope From(ClaimsPrincipal user) => From(user, DateTime.UtcNow);
 
     /// <summary>True if the viewer may read this level; SAP also needs the viewer on the record's list.</summary>
-    /// <remarks>Only SeesAll reaches past IsInternal, so no restricted level is wider than FAP.</remarks>
+    /// <remarks>Restricted levels never exceed FAP.</remarks>
     public bool CanSee(DocumentClassification level, bool onSapList = false) => level switch
     {
         DocumentClassification.None => true,
@@ -99,7 +99,7 @@ public readonly record struct ClearanceScope(
     };
 
     /// <summary>True if the viewer may put a record on this level; the write right itself is the caller's check.</summary>
-    /// <remarks>An account that is neither internal nor sees all gets only Open; a rank-less admin keeps the full set.</remarks>
+    /// <remarks>Outsiders get only Open.</remarks>
     public bool MayAssign(DocumentClassification level)
     {
         // fail closed

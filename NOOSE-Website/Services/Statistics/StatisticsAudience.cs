@@ -11,8 +11,7 @@ internal static class StatisticsAudience
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
 
     /// <summary>The scope reduced to its clearance, without the agent id unless the agent is on a SAP list.</summary>
-    /// <remarks>Only for a chart that reads nothing but the clearance. One built on the hidden records also depends on
-    /// taskforces, document exclusions and investigations of the agent, and keeps its own key.</remarks>
+    /// <remarks>Only for charts reading the clearance alone.</remarks>
     public static async Task<StatisticsScope> SharedAsync(this StatisticsScope scope,
         IDbContextFactory<AppDbContext> dbFactory, IMemoryCache cache, CancellationToken cancellationToken = default)
     {

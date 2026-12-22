@@ -331,8 +331,6 @@ public sealed class RelationServiceTests
         await threat.DidNotReceive().NewCalculatePersonScoreAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    // ---- a hidden person on either end ----
-
     [Theory]
     [InlineData("open", "secret")]
     [InlineData("secret", "open")]

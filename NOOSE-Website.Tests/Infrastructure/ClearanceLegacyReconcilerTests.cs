@@ -47,7 +47,7 @@ public sealed class ClearanceLegacyReconcilerTests : IDisposable
             db.People.Add(Seed.Person("p1"));
             db.Factions.Add(Seed.Faction("f1"));
         });
-        // flag combinations the mirror never writes
+        // never mirrored
         Execute("UPDATE Personen SET IstVerschlusssacheHRB = 1");
         Execute("UPDATE Fraktionen SET IstVerschlusssache = 1, IstVerschlusssacheTRU = 1, IstVerschlusssacheHRB = 1");
 

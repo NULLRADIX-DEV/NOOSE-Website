@@ -120,7 +120,7 @@ public static class WatchlistRecordRollup
             case Data.Entities.Administration.DivisionTransfer:
             case Data.Entities.Administration.ServiceReference:
             case Data.Entities.Administration.AgentRelationship:
-            // a grant is access, not casework; followers of a file never hear of it
+            // access, not casework
             case Data.Entities.Agents.AgentClearanceGrant:
             case SapGrant:
             case Data.Entities.Administration.DecorationProposal:

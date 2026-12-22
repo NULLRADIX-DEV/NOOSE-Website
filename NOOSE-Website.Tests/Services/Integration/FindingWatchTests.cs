@@ -465,7 +465,7 @@ public sealed class FindingWatchTests : IDisposable
         return id;
     }
 
-    // the files exist: a read of a missing one is nobody's shared finding
+    // missing: not shared
     private void Reads(string agent, int count, string prefix = "p", int minutesAgo = 10,
         DocumentClassification level = DocumentClassification.None)
     {

@@ -80,7 +80,7 @@ public partial class DemoDataService
             added += 2 + AddSapList(db, nameof(Case), item.Id, Habicht, Eule);
         }
 
-        // an ended one stays the only one
+        // keep ended one
         if (!await db.AgentClearanceGrants.IgnoreQueryFilters().AnyAsync(g => g.AgentId == Habicht, ct))
         {
             db.AgentClearanceGrants.Add(new AgentClearanceGrant

@@ -113,7 +113,7 @@ public class RequestService(IDbContextFactory<AppDbContext> dbFactory, INotifica
             .Where(a => a.CreatedById == agentId)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync(cancellationToken);
-        // the stored name outlives the right; an inquiry carries the asker's own words
+        // stored name lingers
         var named = mine.Where(a => a.Type != RequestType.PartnerAnfrage).ToList();
         var hidden = await RecordVisibility.HiddenRefsAsync(db, named.Select(a => (a.TargetType, a.TargetId)).ToList(), scope, cancellationToken);
         foreach (var request in named.Where(a => hidden.Contains((a.TargetType, a.TargetId))))

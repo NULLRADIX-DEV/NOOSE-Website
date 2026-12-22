@@ -7,8 +7,8 @@ using NOOSE_Website.Data.Entities.Warrants;
 
 namespace NOOSE_Website.Services;
 
-/// <summary>What the records at the other end are called for one viewer; one that viewer may not open is missing.</summary>
-/// <remarks>FIBI neither names nor counts a hidden record, so a caller drops the line of a missing key and counts what is left.</remarks>
+/// <summary>Counterpart labels; hidden ones are missing.</summary>
+/// <remarks>Callers drop lines with missing keys.</remarks>
 internal static class OpenCounterparts
 {
     /// <summary>Known types <see cref="RecordsReference"/> has no name for; the line stays, without one.</summary>
@@ -34,7 +34,7 @@ internal static class OpenCounterparts
             }
         }
 
-        // groups and invites decide
+        // groups, invites decide
         foreach (var (id, title) in await PresentationVisibility.VisibleTitlesAsync(db,
             all.Where(r => r.Type == nameof(Presentation)).Select(r => r.Id).ToList(), view, cancellationToken))
         {
@@ -48,7 +48,7 @@ internal static class OpenCounterparts
             names[key] = null;
         }
 
-        // a shared brief has no reader to check
+        // no reader
         if (view.MeId is null && !view.Clearance.SeesAll)
         {
             var documents = names.Keys.Where(k => k.Type == nameof(Document)).Select(k => k.Id).ToList();

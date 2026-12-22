@@ -224,7 +224,7 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
         var types = CustomFieldRecordTypes.All.Select(t => t.TypeName).ToList();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var found = await LookupAsync(db, ViewerScope.From(actor), types, query: null, entityIds, perType: entityIds.Count, cancellationToken);
-        // still part of the rule: hidden or gone read alike
+        // hidden reads gone
         found.AddRange(entityIds.Except(found.Select(r => r.Id), StringComparer.Ordinal)
             .Select(id => new RecordOption(string.Empty, id, SourceVisibility.HiddenTarget)));
         return found;
@@ -272,7 +272,7 @@ public class CounterIntelRuleService(IDbContextFactory<AppDbContext> dbFactory) 
 
     private static string Shorten(string name) => name.Length <= 150 ? name : name[..150];
 
-    // object initializer keeps filters translatable
+    // stays translatable
     private sealed class Named
     {
         public string Id { get; init; } = string.Empty;

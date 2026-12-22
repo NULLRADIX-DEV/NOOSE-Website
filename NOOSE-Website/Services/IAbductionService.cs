@@ -6,8 +6,7 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 /// <summary>Documents abductions of NOOSE agents and the records they compromised.</summary>
-/// <remarks>The incidents are open to every agent. A perpetrator or a compromised record the viewer may not open keeps its
-/// line, without name and link.</remarks>
+/// <remarks>Hidden targets keep their line, unnamed.</remarks>
 public interface IAbductionService
 {
     Task<List<AbductionDisplay>> GetListAsync(ViewerScope viewer, CancellationToken cancellationToken = default);

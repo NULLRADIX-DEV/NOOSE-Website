@@ -296,7 +296,7 @@ public sealed class ReadRecordContentTool(
                     .OrderByDescending(d => d.Doc.Timestamp)
                     .Select(d =>
                     {
-                        // an organisation lists the entries of its members
+                        // lists member entries
                         NamedRecords.Note(nameof(Person), d.Doc.PersonId);
                         var sb = new StringBuilder(Fmt(d.Doc.Timestamp));
                         sb.Append(" | ").Append(MeasureOutcomeDisplay.Name(d.Doc.Outcome));

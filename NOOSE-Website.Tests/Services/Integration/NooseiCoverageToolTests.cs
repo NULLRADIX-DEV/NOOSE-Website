@@ -260,7 +260,7 @@ public sealed class NooseiCoverageToolTests
                 p.SecrecyLevel = DocumentClassification.Leadership;
             }));
             db.Users.Add(Seed.Agent("sc", Rank.SectionChief));
-            // p2 is gone, p3 closed to a Section Chief
+            // gone and closed
             db.Watchlists.AddRange(new[] { "p1", "p2", "p3" }
                 .Select(id => new WatchlistEntry { AgentId = "sc", EntityType = "Person", EntityId = id }));
             db.SaveChanges();

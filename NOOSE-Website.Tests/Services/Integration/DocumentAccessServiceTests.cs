@@ -188,7 +188,7 @@ public sealed class DocumentAccessServiceTests
         AddDocument(ctx, "d1", d => d.SecrecyLevel = DocumentClassification.Leadership);
         AddAgent(ctx, "plain");
         AddAgent(ctx, "boss", rank: Rank.AssistantDirector);
-        // leadership alone does not reach EAP
+        // leadership misses EAP
         AddAgent(ctx, "chief", rank: Rank.SectionChief);
         AddAgent(ctx, "adm", configure: a => a.IsAdmin = true);
         // read-only supervision can read the file, it is just never listed anywhere
@@ -432,7 +432,7 @@ public sealed class DocumentAccessServiceTests
         using (var db = ctx.NewContext())
         {
             db.Users.Add(Seed.Agent("t1"));
-            // revoked for the creator
+            // revoked creator
             db.DocumentAccessExclusions.Add(new DocumentAccessExclusion { DocumentId = "own", AgentId = "creator1", CreatedAt = Ts });
             db.SaveChanges();
         }

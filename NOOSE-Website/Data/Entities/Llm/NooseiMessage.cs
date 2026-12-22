@@ -32,8 +32,7 @@ public class NooseiMessage
     [Column("WerkzeugName")]
     public string? ToolName { get; set; }
 
-    /// <summary>The chips under this answer and every record its evidence named, see NooseiSources. Only on assistant
-    /// rows; older ones hold the chips alone.</summary>
+    /// <summary>Answer chips plus evidence records; old rows: chips.</summary>
     [Column("Quellen")]
     public string? SourcesJson { get; set; }
 

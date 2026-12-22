@@ -21,7 +21,7 @@ public sealed record DossierBrief(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    /// <summary>Every record the source text named; written by the service, never by the model. Null on an older brief.</summary>
+    /// <summary>Records named by the source text; null if old.</summary>
     [JsonPropertyName("_gelesen")]
     public IReadOnlyList<Services.RecordRef>? Read { get; init; }
 

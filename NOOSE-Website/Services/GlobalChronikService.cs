@@ -473,7 +473,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
             records[(nameof(Presentation), id)] = new RecordRef(title, false);
         }
 
-        // label, role, note and source title were written about the record they point at
+        // texts name targets
         var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db,
             details.Values.Select(d => d.Reference).OfType<(string, string)>().Where(r => !records.ContainsKey(r)).ToList(), scope, ct);
         hiddenRefs.UnionWith(await SourceVisibility.HiddenTargetsAsync(db,
@@ -613,7 +613,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
         var result = new Dictionary<(string, string), RecordRef>();
         List<string> Ids(string type) => byType.TryGetValue(type, out var s) ? s.ToList() : new List<string>();
 
-        // in memory: delete filter off
+        // delete filter off
         Task<HashSet<string>> SeenAsync(string type, IEnumerable<(string Id, DocumentClassification Level)> rows)
             => RecordVisibility.VisibleLoadedIdsAsync(db, type, rows, scope.Clearance, ct);
 

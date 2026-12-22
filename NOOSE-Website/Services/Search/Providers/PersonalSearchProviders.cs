@@ -48,9 +48,7 @@ public sealed class NooseiConversationSearchProvider(IDbContextFactory<AppDbCont
 }
 
 /// <summary>The viewer's own notifications, without those about a record they may not see here and now.</summary>
-/// <remarks>A title outlives the right to its record, and in a Discord channel fewer records may be named at all. A
-/// saved-search report names its hits without a link: on the site the closed names are cut as in the bell, a channel
-/// leaves the report out, because <see cref="HiddenNames"/> misses one-word and cut-off names.</remarks>
+/// <remarks>Titles may outlive rights; channels omit saved-search reports.</remarks>
 public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Notification);
@@ -73,13 +71,13 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
             var s = query.Text;
             q = q.Where(n => n.Title.Contains(s));
         }
-        // over-fetched: hidden ones drop out below
+        // over-fetch
         var rows = await q.OrderByDescending(n => n.CreatedAt).Take(query.PerCategory * 4)
             .Select(n => new { n.Id, n.Type, n.Title, n.CreatedAt, n.Href })
             .ToListAsync(cancellationToken);
         var hidden = await RecordVisibility.HiddenRefsAsync(db,
             rows.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().ToList(), query.Scope, cancellationToken);
-        // an expired notice is named without a link to its file
+        // no file link
         var closed = rows.Count == 0 ? [] : await PublicNoticeNames.ClosedNumbersAsync(db, query.Scope.Clearance, cancellationToken);
         var names = rows.Any(n => n.Type == NotificationType.SavedSearchHit)
             ? await HiddenNames.LoadAsync(db, query.Scope, cancellationToken)
@@ -90,7 +88,7 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
             .Select(n => (Row: n, Shown: names is not null && n.Type == NotificationType.SavedSearchHit
                 ? SavedSearchRules.WithoutHits(n.Title, names)
                 : n.Title))
-            // matched only the cut names
+            // matched cut names
             .Where(n => n.Shown == n.Row.Title || !query.HasText || n.Shown.Contains(query.Text, StringComparison.OrdinalIgnoreCase))
             .Take(query.PerCategory)
             .Select(n => new SearchHit(nameof(Notification), n.Row.Id, n.Shown, string.Empty, string.Empty)
@@ -102,7 +100,7 @@ public sealed class NotificationSearchProvider(IDbContextFactory<AppDbContext> d
     }
 }
 
-/// <summary>The viewer's own saved searches, by name; never in a Discord channel. The stored criteria are not a match field.</summary>
+/// <summary>Own saved searches; never in Discord.</summary>
 public sealed class SavedSearchSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(SavedSearch);
@@ -130,7 +128,7 @@ public sealed class SavedSearchSearchProvider(IDbContextFactory<AppDbContext> db
     }
 }
 
-/// <summary>The viewer's own graph layouts, by name; never in a Discord channel. The layout JSON holds record ids and is not a match field.</summary>
+/// <summary>Own graph layouts; never in Discord.</summary>
 public sealed class GraphCanvasLayoutSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(GraphCanvasLayout);
@@ -215,11 +213,7 @@ public sealed class WatchlistEntrySearchProvider(IDbContextFactory<AppDbContext>
 }
 
 /// <summary>The viewer's own text snippets, by name and by the phrase itself.</summary>
-/// <remarks>
-/// Unlike the saved search's stored criteria, the text IS a match field: it is what the agent typed, and it is the
-/// only way back to a snippet whose name they have forgotten. The preview is clipped after the query rather than
-/// inside it, so the row stays a plain projection no provider has to translate. Never in a Discord channel.
-/// </remarks>
+/// <remarks>Text is searchable; never in Discord.</remarks>
 public sealed class TextSnippetSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     /// <summary>Longest preview a result row carries.</summary>

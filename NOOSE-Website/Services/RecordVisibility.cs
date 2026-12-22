@@ -104,7 +104,7 @@ public static class RecordVisibility
         };
 
     /// <summary>Of a candidate id set, those the viewer may see. Absent = hidden.</summary>
-    /// <remarks>Documents are routed to DocumentVisibility, so they keep their taskforce and exclusion layers.</remarks>
+    /// <remarks>Documents keep their taskforce and exclusion layers.</remarks>
     public static async Task<HashSet<string>> VisibleIdsAsync<T>(AppDbContext db, IReadOnlyCollection<string> ids,
         ClearanceScope scope, CancellationToken cancellationToken = default)
         where T : class, IClassifiableRecord
@@ -147,7 +147,7 @@ public static class RecordVisibility
         CancellationToken cancellationToken = default)
     {
         var loaded = rows.ToList();
-        // list only matters there
+        // SAP only
         List<string> sapIds = scope.SeesAll || !scope.IsInternal
             ? []
             : loaded.Where(r => r.Level == DocumentClassification.Sap).Select(r => r.Id).Distinct().ToList();
@@ -168,7 +168,7 @@ public static class RecordVisibility
             or nameof(Operation) or nameof(Case) or nameof(Document) or nameof(LibraryFile);
 
     /// <summary>A known type without a level that carries links, tags, comments, fields or an aging exemption.</summary>
-    /// <remarks>Compared exactly, so a misspelled type is neither this nor <see cref="CarriesLevel"/>.</remarks>
+    /// <remarks>Exact match; misspellings are neither.</remarks>
     public static bool IsLevelFree(string entityType)
         => entityType is nameof(Taskforce) or nameof(Agent) or nameof(Job) or nameof(Appointment) or nameof(Law)
             or nameof(Meeting) or nameof(MeetingAgendaItem) or nameof(PersonDoc) or nameof(Observation)
@@ -237,13 +237,13 @@ public static class RecordVisibility
         }
         var onSap = set.IgnoreQueryFilters().Where(x => ids.Contains(x.Id) && x.SecrecyLevel == DocumentClassification.Sap);
         var moved = await onSap.Select(x => x.Id).ToListAsync(cancellationToken);
-        // both levels mirror alike
+        // mirrors alike
         await onSap.ExecuteUpdateAsync(s => s.SetProperty(
             x => EF.Property<DocumentClassification>(x, nameof(IClassifiableRecord.SecrecyLevel)), DocumentClassification.Leadership), cancellationToken);
         return moved;
     }
 
-    /// <summary>Of these references, the ones on a record or an entry of one the viewer may not see, trashed included.</summary>
+    /// <summary>References on hidden records or their entries.</summary>
     /// <remarks>For a line that outlives its target. A missing row counts as hidden, any other type is left out.</remarks>
     public static async Task<HashSet<(string Type, string Id)>> HiddenRefsAsync(AppDbContext db,
         IReadOnlyCollection<(string Type, string Id)> refs, ViewerScope scope, CancellationToken cancellationToken = default)
@@ -263,11 +263,7 @@ public static class RecordVisibility
     }
 
     /// <summary>Agents who may read a record at this level: the same rule as <see cref="OnlyVisible{T}(IQueryable{T}, AppDbContext, ClearanceScope)"/> in agent terms.</summary>
-    /// <remarks>
-    /// Only active in-house accounts. TRU follows the division exactly as the login claim derives it, so a stale
-    /// stored flag answers the same here as at sign-in. A document also needs its taskforce and exclusion layers,
-    /// and a document that is missing or trashed has no recipients.
-    /// </remarks>
+    /// <remarks>Active in-house accounts; TRU follows the division.</remarks>
     public static IQueryable<Agent> WhoMaySee(this IQueryable<Agent> agents, AppDbContext db, string entityType,
         string entityId, DocumentClassification level, DateTime utcNow)
     {
@@ -277,7 +273,7 @@ public static class RecordVisibility
         {
             return cleared;
         }
-        // DocumentVisibility layers 2 and 3
+        // document layers 2+3
         var leadership = RankRules.LeadershipFloor;
         return cleared
             .Where(a => db.Documents.Any(d => d.Id == entityId && (d.OwnerTaskforceId == null

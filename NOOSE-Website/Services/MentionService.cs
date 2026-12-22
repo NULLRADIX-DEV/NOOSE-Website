@@ -142,7 +142,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
         return map;
     }
 
-    /// <summary>Marks the records that exist but stay closed to the viewer, so the chip can say so without a name.</summary>
+    /// <summary>Marks closed records for unnamed chips.</summary>
     private static async Task WithholdAsync(AppDbContext db, IReadOnlyCollection<(string Type, string Id)> refs,
         Dictionary<(string, string), RecordsReference.Resolution> map, ViewerScope viewer, CancellationToken cancellationToken)
     {
@@ -151,7 +151,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
         foreach (var key in (await RecordsReference.ResolveAsync(db, open, cancellationToken, viewer.MayAllTaskforces, viewer.MeId))
             .Keys.Where(k => open.Contains(k)))
         {
-            // no level, no link: covert for everyone
+            // covert for everyone
             map[key] = new RecordsReference.Resolution(ClassifiedLabel, true, null);
         }
     }
@@ -352,7 +352,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
             // taskforce parents must respect membership, not just classification
             var parentsMap = await RecordsReference.ResolveAsync(db, parentsRefs, cancellationToken,
                 viewer.MayAllTaskforces, viewer.MeId, viewer);
-            // the title repeats the target
+            // title repeats target
             var hidden = await SourceVisibility.HiddenTargetsAsync(db, sourcesRaw.Select(q => (q.TargetType, q.TargetId)), viewer, cancellationToken);
             var count = 0;
             foreach (var q in sourcesRaw)
@@ -360,7 +360,7 @@ public class MentionService(IDbContextFactory<AppDbContext> dbFactory, ISearchSe
                 if (!parentsMap.TryGetValue((q.EntityType, q.EntityId), out var e) || (e.IsCovert && !viewer.MayClassifiedRead)
                     || hidden.Points(q.TargetType, q.TargetId))
                 {
-                    continue; // parent or target closed
+                    continue; // closed parent
                 }
                 hit.Add(new MentionHit(nameof(Source), q.Id, string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title, e.Display));
                 if (++count >= CandidatesPerGroup)

@@ -196,11 +196,11 @@ public class AbductionService(
             .ToListAsync(cancellationToken);
         var existingKeys = existing.Select(c => (c.TargetType, c.TargetId)).ToHashSet();
         var desired = DesiredCompromises(input);
-        // what is stored may stay
+        // stored may stay
         await RequireOpenAsync(db, actor, desired.Select(c => (c.TargetType, c.TargetId)).Append((input.PerpetratorType, input.PerpetratorId))
             .Where(t => t != oldPerp && !existingKeys.Contains(t)).ToList(), cancellationToken);
         var viewer = ViewerScope.From(actor);
-        // a target that is gone for good stays removable at the top
+        // purged stays removable
         var hidden = viewer.Clearance.SeesAll ? []
             : await SourceVisibility.HiddenTargetsAsync(db, existingKeys.Select(Ref), viewer, cancellationToken);
 
@@ -215,8 +215,7 @@ public class AbductionService(
         a.Notes = input.Notes.TrimToNull();
         ApplyLeak(a, input);
 
-        // reconcile compromises against the editor's list: add new, drop removed, keep the rest (status intact);
-        // one the editor cannot see is not theirs to drop
+        // unseen targets survive
         var desiredKeys = desired.Select(c => (c.TargetType, c.TargetId)).ToHashSet();
         foreach (var gone in existing.Where(c => !desiredKeys.Contains((c.TargetType, c.TargetId))
             && !hidden.Contains((c.TargetType, c.TargetId))))

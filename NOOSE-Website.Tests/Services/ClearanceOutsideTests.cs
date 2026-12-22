@@ -35,7 +35,7 @@ using NSubstitute;
 
 namespace NOOSE_Website.Tests.Services;
 
-/// <summary>What leaves the house: partners and the public read open records, a channel FAP too, a DM what its reader may see.</summary>
+/// <summary>Outsiders read only what their audience may see.</summary>
 public sealed class ClearanceOutsideTests : IDisposable
 {
     private const PartnerAgency Agency = PartnerAgency.LSPD;
@@ -242,7 +242,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var line = Assert.Single(await bell.GetOwnAsync(partner));
         Assert.DoesNotContain("Muster", line.Title);
         Assert.Null(line.Href);
-        // shown differently, stored as it was
+        // display only
         await using var check = _ctx.NewContext();
         Assert.Contains("Max Muster", (await check.Notifications.SingleAsync()).Title);
     }
@@ -276,14 +276,14 @@ public sealed class ClearanceOutsideTests : IDisposable
             Substitute.For<IInvestigationPhotoStorageService>());
         var partner = ClaimsPrincipalBuilder.Agent("sid").AsPartnerUnit(PartnerAgency.DoJ, PartnerUnits.DojSid).Build();
 
-        // FAP: the house reads it, the partner agency does not, not even as lead of the file
+        // no partner access
         Assert.Equal(3, (await service.GetAsync("inv", Field()))!.People.Count);
         var outside = (await service.GetAsync("inv", partner))!;
         Assert.Equal(["s-free", "s-open"], outside.People.Select(p => p.Id).Order());
         Assert.Equal(["v-open"], outside.Interrogations.Select(v => v.Id));
         await using (var db = _ctx.NewContext())
         {
-            // no name oracle in the picker
+            // no name oracle
             Assert.Empty(await InvestigationReferences.CandidatesAsync(db, "Verdeckt", ViewerScope.From(partner), "inv"));
             Assert.NotEmpty(await InvestigationReferences.CandidatesAsync(db, "Verdeckt", ViewerScope.From(Field()), "inv"));
         }
@@ -346,7 +346,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var lines = await bell.GetOwnAsync(ClaimsPrincipalBuilder.Agent("partner").AsPartner(Agency, PartnerRank.Member).Build());
 
         Assert.Equal("/personen/p0", Assert.Single(lines, l => l.Href is not null).Href);
-        // the list and the people
+        // list and people
         Assert.Equal(2, counter.Commands.Count);
     }
 
@@ -364,7 +364,7 @@ public sealed class ClearanceOutsideTests : IDisposable
             {
                 Id = "v-open", InvestigationId = "inv", Name = "Muster offen", InvestigationPersonId = "s-open", CreatedAt = start,
             });
-            // newer, and more than one page
+            // over one page
             for (var i = 1; i <= 15; i++)
             {
                 db.InvestigationPeople.Add(new InvestigationPerson
@@ -421,7 +421,7 @@ public sealed class ClearanceOutsideTests : IDisposable
     private PressReleaseService Press(IMemoryCache cache) => new(_ctx.Factory, new PublicModuleService(_ctx.Factory, cache),
         Substitute.For<ICaseNumberService>(), Substitute.For<IDiscordWebhookService>(), cache);
 
-    /// <summary>A captured notice of this person, the release that quotes it, and a citizen's tip and objection to it.</summary>
+    /// <summary>Notice with release, tip and objection.</summary>
     private async Task SeedNoticeTrailAsync(string personId)
     {
         await using var db = _ctx.NewContext();
@@ -455,7 +455,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var info = new CurrentUserInfo("board", "Warden", false, false, false);
         user.Get().Returns(info);
         user.GetAsync().Returns(info);
-        // the trash instead of a hard delete
+        // soft delete
         var factory = new TestDbContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_ctx.Connection)
             .ConfigureWarnings(w => w.Ignore(RelationalEventId.AmbientTransactionWarning))
             .AddInterceptors(new AuditSaveChangesInterceptor(user)).Options);
@@ -527,11 +527,11 @@ public sealed class ClearanceOutsideTests : IDisposable
         var (service, cache) = Wanted(_ctx);
         var id = await service.CreateDraftFromPersonAsync("p", Board());
         await service.PublishAsync(id, null, Board());
-        // the board is cached now
+        // board is cached
         Assert.Single((await service.GetBoardAsync()).Cards);
 
         Raise("p", DocumentClassification.Fap);
-        // only the snapshot expires: the notice row is untouched
+        // only snapshot expires
         cache.Remove("OeffentlicheFahndungen");
 
         Assert.Empty((await service.GetBoardAsync()).Cards);
@@ -656,7 +656,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var inDm = await search.SearchAsync(criteria, Actor(Board(), null).Principal);
         var inChannel = await search.SearchAsync(criteria, Actor(Board(), Guild).Principal);
 
-        // each of them does hold the name
+        // name really held
         foreach (var category in new[]
                  {
                      nameof(Person), nameof(Notification), nameof(Pressemitteilung), nameof(NooseiConversation), nameof(LlmRequestLog),
@@ -668,7 +668,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         }
         Assert.Empty(inChannel.Groups.SelectMany(g => g.Hit).Select(h => $"{h.Category}: {h.Title}"));
 
-        // and the page the bot prints
+        // printed bot page
         var scratch = new BotScratch(new MemoryCache(new MemoryCacheOptions()));
         var call = Call(Board(), Guild);
         var page = await Commands(Substitute.For<IPersonService>(), search, scratch)
@@ -682,7 +682,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         AddPerson("p", DocumentClassification.None, "Max Muster");
         using (var db = _ctx.NewContext())
         {
-            // more hidden lines than one page holds
+            // over one page
             AddLines(db, "/personen/p", "Max Muster geändert", 120, DateTime.UtcNow);
             AddLines(db, "/aufgaben/1", "Aufgabe Muster", 1, DateTime.UtcNow.AddDays(-1));
             db.SaveChanges();
@@ -724,7 +724,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         Assert.Empty(await read.People.OnlyVisible(read, guild).ToListAsync());
         Assert.False(guild.CanSee(DocumentClassification.Sap, onSapList: true));
         Assert.True(await Visibility.IsRecordVisibleAsync(read, nameof(Person), "p", direct));
-        // no shared cache row between the two
+        // separate cache rows
         Assert.NotEqual(guild.RecordKey, direct.RecordKey);
     }
 
@@ -748,7 +748,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         Assert.Empty(reply.Files);
         await people.DidNotReceiveWithAnyArgs().GetDetailAsync(default!, default, default);
 
-        // whoever may not open it gets no preview, as for a link to nothing
+        // like missing link
         Assert.True((await commands.PreviewAsync(nameof(Person), "p", Call(Field(), Guild))).IsError);
         Assert.True((await commands.PreviewAsync(nameof(Person), "gibt-es-nicht", Call(Board(), Guild))).IsError);
     }
@@ -779,7 +779,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         var href = await LinkedRecords.ForChannelAsync(db, "/personen/p?tab=akte");
 
         Assert.Equal(level is DocumentClassification.None or DocumentClassification.Fap ? "/personen/p?tab=akte" : null, href);
-        // anything but a record stays
+        // non-records stay
         Assert.Equal("/aufgaben/1", await LinkedRecords.ForChannelAsync(db, "/aufgaben/1"));
     }
 
@@ -802,7 +802,7 @@ public sealed class ClearanceOutsideTests : IDisposable
 
         Assert.Equal(["giu"], direct.ReceivedCalls().SelectMany(c => c.GetArguments()).OfType<DiscordDmJob>().Select(j => j.AgentId));
 
-        // the bot's own answers in a DM follow the same rule
+        // same in DMs
         await using var read = _ctx.NewContext();
         async Task<bool> Shows(Department department) => await Visibility.IsRecordVisibleAsync(read, nameof(Person), "p", ViewerScope.From(
             Actor(ClaimsPrincipalBuilder.Agent("x").WithRank(Rank.SpecialAgent).WithDepartment(department).Build(), null).Principal));

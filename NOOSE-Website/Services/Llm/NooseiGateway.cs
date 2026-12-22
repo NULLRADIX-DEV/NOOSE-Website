@@ -42,7 +42,7 @@ public sealed record NooseiCall(
     IReadOnlyList<LlmContextRef>? ContextRefs = null,
     bool RequireCapableProviders = false,
     bool CountsAsUse = true,
-    // asked when the log row is written; null for a call that reads no record
+    // read at logging
     Func<NooseiSources>? Evidence = null);
 
 /// <summary>What one request produced, plus what it cost the agent's weekly quota.</summary>

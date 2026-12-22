@@ -67,14 +67,14 @@ public class SourceService(
                 sources.Select(s => (s.TargetType, s.TargetId)), scope, cancellationToken);
             foreach (var s in sources.Where(s => hidden.Points(s.TargetType, s.TargetId)))
             {
-                // display copy, never saved
+                // never saved
                 s.Title = SourceVisibility.HiddenTarget;
                 s.Description = null;
                 s.TargetType = null;
                 s.TargetId = null;
             }
         }
-        // the title names the target
+        // title names target
         foreach (var s in sources)
         {
             NamedRecords.Note(s.TargetType, s.TargetId);
@@ -134,7 +134,7 @@ public class SourceService(
                 {
                     throw new InvalidOperationException("Bei einer internen Quelle ist eine Ziel-Akte erforderlich.");
                 }
-                // hidden, missing, unknown alike
+                // all read alike
                 if (!LinkService.KnownTypes.Contains(input.TargetType, StringComparer.Ordinal)
                     || !await Visibility.IsRecordVisibleAsync(visDb, input.TargetType, input.TargetId, ViewerScope.From(actor), cancellationToken))
                 {

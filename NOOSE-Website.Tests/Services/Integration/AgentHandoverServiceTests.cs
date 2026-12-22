@@ -504,7 +504,7 @@ public sealed class AgentHandoverServiceTests
                 Id = "f-application", EntityType = nameof(Bewerbung), EntityId = "b-1", ResponsibleAgentId = Gone,
                 DueAt = new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc),
             });
-            // settings row, never a follow-up target
+            // never follow-up target
             db.Followups.Add(new Followup
             {
                 Id = "f-partner", EntityType = "PartnerAgencyProfile", EntityId = "x", ResponsibleAgentId = Gone,
@@ -513,7 +513,7 @@ public sealed class AgentHandoverServiceTests
             await db.SaveChangesAsync();
         }
         var svc = Build(ctx).Svc;
-        // leadership sees the application, its page belongs to staffing
+        // page is staffing's
         var sectionChief = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SectionChief).WithCodename("Codename-lead").Build();
 
         var withoutRight = await svc.GetAsync(Gone, sectionChief);

@@ -8,7 +8,7 @@ namespace NOOSE_Website.Services;
 public static class RequestInbox
 {
     /// <summary>Ids of these requests without the ones about a record the viewer may not see.</summary>
-    /// <remarks>A request stores its target's name, so a record raised after the request takes its line along.</remarks>
+    /// <remarks>Records restricted later drop their requests.</remarks>
     public static async Task<List<string>> VisibleIdsAsync(AppDbContext db, IQueryable<Request> open, ViewerScope scope,
         CancellationToken cancellationToken = default)
     {

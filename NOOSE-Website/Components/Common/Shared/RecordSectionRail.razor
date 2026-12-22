@@ -111,7 +111,7 @@ else
     /// <summary>Render the lone remaining section without the rail; for pages whose others are gated away.</summary>
     [Parameter] public bool HideRailWhenSingle { get; set; }
 
-    /// <summary>Runs before a section is swapped in, so the page can renew what that section will load with.</summary>
+    /// <summary>Lets the page renew section inputs.</summary>
     [Parameter] public EventCallback Opening { get; set; }
 
     private readonly List<RecordSection> _sections = [];

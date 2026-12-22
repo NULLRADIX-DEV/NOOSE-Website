@@ -15,7 +15,7 @@ public class AbductionStatisticsService(
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
     private const int TopN = 8;
 
-    // the incidents are open to every agent; only the name of the perpetrator follows the viewer
+    // names follow viewer
     public async Task<AbductionStatistics> GetAsync(StatisticsScope scope, CancellationToken cancellationToken = default)
         => await cache.GetOrCreateAsync($"stats:abductions:v1:{scope.CacheToken}", async entry =>
         {
@@ -56,7 +56,7 @@ public class AbductionStatisticsService(
             var hidden = await RecordVisibility.HiddenRefsAsync(db,
                 rows.Select(r => (r.PerpetratorType, r.PerpetratorId)).ToList(), scope.Viewer, cancellationToken);
             var top = rows
-                // one bar for all hidden ones
+                // one hidden bar
                 .GroupBy(r => hidden.Contains((r.PerpetratorType, r.PerpetratorId))
                     ? (PerpetratorType: string.Empty, PerpetratorId: string.Empty)
                     : (r.PerpetratorType, r.PerpetratorId))

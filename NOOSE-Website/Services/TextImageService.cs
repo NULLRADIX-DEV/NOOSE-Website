@@ -88,14 +88,7 @@ public class TextImageService(
     }
 
     /// <summary>Whether the viewer may see the record the picture hangs on; the token itself grants nothing.</summary>
-    /// <remarks>
-    /// Routed through <see cref="RecordsReference"/> so a new record type inherits the gate instead of needing one:
-    /// a reference that does not resolve — soft-deleted, or a taskforce the viewer is not in — is a miss, and a
-    /// classified record needs the viewer's clearance. Two types cannot answer through it: a library document adds its
-    /// owning taskforce and per-agent revocation, and a personal file carries no flag at all although only
-    /// leadership may read it. A rich-text carrier answers through <see cref="Visibility"/> instead, and only
-    /// when its type is registered — anything else is a miss rather than a fall-through.
-    /// </remarks>
+    /// <remarks>Library documents, personnel files and rich-text carriers need own rules.</remarks>
     private static async Task<bool> MaySeeOwnerAsync(AppDbContext db, string entityType, string entityId,
         ClaimsPrincipal user, CancellationToken cancellationToken)
     {
@@ -115,7 +108,7 @@ public class TextImageService(
 
         var map = await RecordsReference.ResolveAsync(db, [(entityType, entityId)], cancellationToken,
             mayAllTaskforces: user.IsLeadership(), meId: user.GetAgentId(), viewer: ViewerScope.From(user));
-        // a level passed the clearance
+        // level passed
         return map.TryGetValue((entityType, entityId), out var owner)
             && (!owner.IsCovert || user.MayClassifiedRead());
     }

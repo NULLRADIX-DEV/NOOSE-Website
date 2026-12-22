@@ -136,11 +136,11 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 title = $"{title}: {member.Name}";
                 href = member.Href;
             }
-            // rank and role belong to the hidden person
+            // hidden person's details
             raw.Add(new Raw(log.Timestamp, kat, title, null, hidden ? null : log.AgentName, hidden ? null : log.AgentId,
                 href, window is null && !member.Hidden
                     ? AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType, withoutLevel: isPartner)
-                        // its own page says it
+                        // shown elsewhere
                         .Where(c => log.EntityType != nameof(SapGrant) || c.Field != SapGrantService.RecordTypeField).ToList()
                     : null,
                 ImageUrl: photos.GetValueOrDefault((log.EntityType, log.EntityId))));
@@ -285,7 +285,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                     continue;
                 }
                 var (name, href) = CounterpartDisplay(map, counterpart, "Akte");
-                // the label may name it
+                // label may name
                 var label = hiddenRefs.Contains(counterpart) ? null : v.Label;
                 Remember(actorIds, v.CreatedById);
                 raw.Add(new Raw(v.CreatedAt, TimelineCategory.Link, $"Verknüpft mit {name}",
@@ -618,7 +618,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         return (members, photos);
     }
 
-    // hidden, trashed or gone
+    // hidden or gone
     private static List<(string, string)> Unresolved(List<(string, string)> refs,
         Dictionary<(string, string), RecordsReference.Resolution> map)
         => refs.Where(r => !map.ContainsKey(r)).ToList();

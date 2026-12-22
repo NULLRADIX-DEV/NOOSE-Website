@@ -43,7 +43,7 @@ public class PersonMergeService(
         var mergedLevel = DocumentClassificationRules.Stricter(source.SecrecyLevel, target.SecrecyLevel);
         Permission.RequireMayAssignClassification(actor, target.SecrecyLevel, mergedLevel);
 
-        // content and level together
+        // content and level
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // ---- children with no duplicate risk: reassign wholesale (bulk) ----
@@ -359,7 +359,7 @@ public class PersonMergeService(
             .Where(p => p.LinkedPersonId == sourceId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.LinkedPersonId, targetId), cancellationToken);
 
-        // notices, tips and press still point at it
+        // still referenced
         source.SecrecyLevel = mergedLevel;
 
         // ---- send source record to the trash (interceptor soft-deletes) ----

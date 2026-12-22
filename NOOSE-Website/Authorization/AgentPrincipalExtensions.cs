@@ -54,7 +54,7 @@ public static class AgentPrincipalExtensions
     public static bool IsHRB(this ClaimsPrincipal user)
         => string.Equals(user.FindFirstValue(AgentClaimTypes.IsHRB), "true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Value of one clearance grant claim: program number, a pipe, then the end in round-trip form or nothing.</summary>
+    /// <summary>Claim value: program number, pipe, optional end.</summary>
     public static string ClearanceClaimValue(ClearanceProgram program, DateTime? validUntil)
     {
         var end = validUntil is { } until
@@ -63,7 +63,7 @@ public static class AgentPrincipalExtensions
         return $"{(int)program}|{end}";
     }
 
-    /// <summary>Holds a single-agent grant of this program that has not ended at the given time; malformed claims count for nothing.</summary>
+    /// <summary>Unexpired single grant; malformed claims never count.</summary>
     public static bool HoldsProgram(this ClaimsPrincipal user, ClearanceProgram program, DateTime utcNow)
     {
         foreach (var claim in user.FindAll(AgentClaimTypes.Clearance))

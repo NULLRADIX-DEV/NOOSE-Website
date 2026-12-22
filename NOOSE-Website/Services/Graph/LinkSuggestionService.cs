@@ -74,7 +74,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
         }
 
         // ---- signal 2: same faction ----
-        // the reason names the faction
+        // reason names faction
         var visibleFactions = db.Factions.OnlyVisible(db, scope.Clearance).Select(f => f.Id);
         var factionIds = await db.FactionMembers.Where(m => m.PersonId == entityId && visibleFactions.Contains(m.FactionId))
             .Select(m => m.FactionId).Distinct().ToListAsync(cancellationToken);
@@ -167,7 +167,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
                 }
             }
         }
-        // a hidden neighbour explains nothing
+        // hidden explains nothing
         foreach (var (type, id) in await RecordVisibility.HiddenRefsAsync(db,
             neighborIds.SelectMany(n => n.Value.Select(id => (n.Key, id))).ToList(), scope, cancellationToken))
         {

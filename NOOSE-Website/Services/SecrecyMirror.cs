@@ -6,11 +6,7 @@ using NOOSE_Website.Models.Enums;
 namespace NOOSE_Website.Services;
 
 /// <summary>Maps a clearance level onto the three legacy secrecy flags and back.</summary>
-/// <remarks>
-/// The flags stay in the schema so a rollback build can still read them: it sees SAP and the department levels as
-/// leadership-only and FAP as open. Records and documents read the same three columns differently, so each has its
-/// own pair of functions.
-/// </remarks>
+/// <remarks>Legacy flags stay for rollback builds.</remarks>
 public static class SecrecyMirror
 {
     /// <summary>Legacy flags of a record (classified, TRU, HRB); TRU and HRB imply classified.</summary>
@@ -51,7 +47,7 @@ public static class SecrecyMirror
     };
 
     /// <summary>A legacy flag of one of the nine record types; the change log records the level instead.</summary>
-    /// <remarks>Taskforce, radio channel and alarm keep their own <c>IsClassified</c>, which is still logged.</remarks>
+    /// <remarks>Other IsClassified columns are still logged.</remarks>
     public static bool IsLegacyFlag(object entity, string property)
         => (entity is IClassifiableRecord or Document or LibraryFile) && LegacyFlags.Contains(property);
 }

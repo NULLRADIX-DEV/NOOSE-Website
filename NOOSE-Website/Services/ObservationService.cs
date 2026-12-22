@@ -44,7 +44,7 @@ public class ObservationService(
     public async Task<List<ObservationDisplay>> GetAllAsync(ViewerScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        // subquery: the one gate is an IQueryable extension
+        // shared gate
         var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var entries = await db.Observations
             .Include(o => o.Person)
@@ -66,7 +66,7 @@ public class ObservationService(
         var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         var entries = await db.Observations
             .Include(o => o.Person)
-            // null person = trashed; the rest gate on the person's secrecy level
+            // trashed person dropped
             .Where(o => o.OrgType == orgType && o.OrgId == orgId
                 && o.Person != null && visiblePeople.Contains(o.PersonId))
             .OrderByDescending(o => o.Start)

@@ -13,12 +13,7 @@ using NOOSE_Website.Models.Llm;
 namespace NOOSE_Website.Services.Llm.Tools;
 
 /// <summary>Lists everything one record is connected to, as far as the asking agent may open the other end.</summary>
-/// <remarks>
-/// A hidden counterpart is left out entirely, count included: a masked line would still say that it exists.
-/// Connections live in three separate places, and only the third is a link row: memberships
-/// (person ↔ faction/group/party), typed person-to-person relations, and hand-made links between any two
-/// records. Reading only the link table made NOOSEI blind to exactly the connection agents ask about most.
-/// </remarks>
+/// <remarks>Hidden counterparts are omitted, count included.</remarks>
 public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) : INooseiTool
 {
     public string Name => "zeige_verbindungen";
@@ -231,7 +226,7 @@ public sealed class ListRelatedTool(IDbContextFactory<AppDbContext> dbFactory) :
         StringBuilder sb, AppDbContext db, string type, string id, int max,
         ViewerScope scope, List<LlmContextRef> refs, CancellationToken ct)
     {
-        // counted after the gate: the total would give a hidden one away
+        // total would leak
         var links = (await db.Links.AsNoTracking()
                 .Where(l => (l.SourceType == type && l.SourceId == id) || (l.TargetType == type && l.TargetId == id))
                 .OrderByDescending(l => l.CreatedAt)

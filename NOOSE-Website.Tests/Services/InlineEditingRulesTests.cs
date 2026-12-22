@@ -56,7 +56,7 @@ public class InlineEditingRulesTests
     {
         Assert.False(InlineEditingRules.MayInline(InlineEditingMode.Alle, Agent, DocumentClassification.Sap));
         Assert.True(InlineEditingRules.MayInline(InlineEditingMode.Alle, Agent, DocumentClassification.Sap, onSapList: true));
-        // the list opens SAP only
+        // SAP list only
         Assert.False(InlineEditingRules.MayInline(InlineEditingMode.Alle, Agent, DocumentClassification.Leadership, onSapList: true));
     }
 

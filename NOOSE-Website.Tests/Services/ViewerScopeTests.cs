@@ -22,8 +22,6 @@ public sealed class ViewerScopeTests
         => new(mayClassifiedRead, mayAllTaskforces, meId, partnerAgency, isTru, isHrb, isLeadership, mayAgenda,
             IsAdministrationMember: isAdministrationMember);
 
-    // ---- CanSee: delegates to the clearance ----
-
     [Theory]
     [InlineData(true, true, true)]
     [InlineData(false, false, false)]

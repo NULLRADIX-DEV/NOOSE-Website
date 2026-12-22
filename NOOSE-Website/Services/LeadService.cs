@@ -85,7 +85,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         {
             return lead;
         }
-        // a hidden contact must not count
+        // hidden never counts
         var shared = raw.Shared.Count(visible.Contains);
         return shared < MinSharedContacts
             ? null
@@ -124,7 +124,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                 nameof(Operation) => await RecordVisibility.VisibleIdsAsync<Operation>(db, ids, scope.Clearance, ct),
                 nameof(Case) => await RecordVisibility.VisibleIdsAsync<Case>(db, ids, scope.Clearance, ct),
                 nameof(Document) => await DocumentVisibility.VisibleIdsAsync(db, ids, scope.AsDocumentScope(), ct),
-                // each follows its own rule
+                // own rules
                 nameof(Law) => await IdsAsync(db.Laws.Select(g => g.Id), ids, ct),
                 nameof(PersonDoc) => await IdsAsync(db.PersonDocs
                     .Join(db.People.OnlyVisible(db, scope), d => d.PersonId, p => p.Id, (d, p) => d.Id), ids, ct),
@@ -133,7 +133,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                 nameof(Warrant) => await IdsAsync(db.Warrants.OnlyVisible(db, scope).Select(w => w.Id), ids, ct),
                 nameof(Job) => await IdsAsync(db.Jobs.OnlyVisible(db, scope.MayClassifiedRead, scope.MeId).Select(j => j.Id), ids, ct),
                 nameof(Taskforce) => await TaskforceVisibility.VisibleIdsAsync(db, ids, scope.MayAllTaskforces, scope.MeId, ct),
-                // few of these, and each type has its own rule
+                // per-type rules
                 _ => await OneByOneAsync(db, group.Key, ids, scope, ct),
             };
             visible.UnionWith(seen.Select(id => Key(group.Key, id)));
@@ -150,7 +150,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in ids)
         {
-            // everyone knows the roster
+            // roster is public
             if (type == nameof(Agent) || await Visibility.IsRecordVisibleAsync(db, type, id, scope, ct))
             {
                 seen.Add(id);
@@ -197,7 +197,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // viewer-independent candidate set (cached); clearance + dismissal are applied per request
+    // cached; filtered later
     private async Task<List<RawLead>> ComputeRawAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -411,7 +411,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
             }
             var an = Display(a.Name, a.CaseNumber);
             var bn = Display(b.Name, b.CaseNumber);
-            // a super-hub was not counted
+            // super-hub not counted
             var shared = adj[kv.Key.A].Intersect(adj[kv.Key.B]).Where(n => adj[n].Count <= HubDegreeCap).ToList();
             leads.Add(new RawLead(new Lead(
                 LeadKind.LinkPrediction,
@@ -460,7 +460,7 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
             .Where(v => !v.Automatic && v.Kind == LinkKind.Conflict && v.CreatedAt >= since)
             .Select(v => new { v.Id, v.SourceType, v.SourceId, v.TargetType, v.TargetId, v.CreatedAt })
             .ToListAsync(ct);
-        // organisations and records only; a conflict names both ends
+        // conflicts name both
         conflicts = conflicts.Where(c => HonestConflictType(c.SourceType) && HonestConflictType(c.TargetType)).ToList();
         if (conflicts.Count == 0)
         {

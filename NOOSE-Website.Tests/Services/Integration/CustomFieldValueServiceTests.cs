@@ -13,7 +13,7 @@ public sealed class CustomFieldValueServiceTests
     private static CustomFieldValueService Build(SqliteTestContext ctx)
         => new(ctx.Factory, Substitute.For<INotificationService>());
 
-    // Board and admin: sees every record.
+    // sees every record
     private static ClaimsPrincipal Actor()
         => ClaimsPrincipalBuilder.Agent("author").AsAdmin().WithRank(Rank.Director).Build();
 

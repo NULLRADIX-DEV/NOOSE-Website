@@ -250,7 +250,7 @@ public sealed class ObjectionSearchProvider(IDbContextFactory<AppDbContext> dbFa
 }
 
 /// <summary>Press releases, drafts included — an internal search over the agency's own voice.</summary>
-/// <remarks>One that quotes a notice about a file above the reader's clearance is left out, as it is withheld outside.</remarks>
+/// <remarks>Releases quoting closed notices are omitted.</remarks>
 public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> dbFactory) : ISearchProvider
 {
     public string Category => nameof(Pressemitteilung);
@@ -270,8 +270,7 @@ public sealed class PressReleaseSearchProvider(IDbContextFactory<AppDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
 
-        // both bodies match, neither is projected: they carry base64 images, and fifty of them is megabytes a render
-        // over-fetched: withheld ones drop out below
+        // unprojected bodies, over-fetch
         var raw = await db.Pressemitteilungen.AsNoTracking()
             .Where(m => m.Title.Contains(s) || m.Teaser.Contains(s)
                 || (m.CaseNumber != null && m.CaseNumber.Contains(s))

@@ -27,7 +27,7 @@ public static class DocumentVisibility
                 || (meId != null && db.TaskforceAgents.Any(ta => ta.TaskforceId == d.OwnerTaskforceId && ta.AgentId == meId)))
             // per-agent revocation (admins always retain access)
             .Where(d => isAdmin || meId == null
-                // explicit: callers may switch filters off
+                // filters maybe off
                 || !db.DocumentAccessExclusions.Any(x => x.DocumentId == d.Id && x.AgentId == meId && !x.IsDeleted));
     }
 

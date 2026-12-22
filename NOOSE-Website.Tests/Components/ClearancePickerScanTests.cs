@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace NOOSE_Website.Tests.Components;
 
 /// <summary>Every place that sets, shows or filters a clearance level goes through the shared parts.</summary>
-/// <remarks>No test renders Razor here, so the wiring is read from the source.</remarks>
+/// <remarks>Reads the source.</remarks>
 public sealed partial class ClearancePickerScanTests
 {
     /// <summary>Markup files with a level field, each with the file that saves it.</summary>

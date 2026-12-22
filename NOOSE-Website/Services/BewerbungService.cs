@@ -492,7 +492,7 @@ public class BewerbungService(
         {
             return null;
         }
-        // a file above the reader's clearance stays unnamed
+        // hidden stays unnamed
         if (!await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), person.Id, person.SecrecyLevel,
                 ClearanceScope.From(actor), cancellationToken))
         {

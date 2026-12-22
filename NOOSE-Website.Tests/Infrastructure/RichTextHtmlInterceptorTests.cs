@@ -376,7 +376,7 @@ public sealed class RichTextImageFieldsTests
     [Fact]
     public async Task Every_registered_carrier_is_answered_by_the_record_gate()
     {
-        // a missing row is never visible
+        // missing: hidden
         using var ctx = new SqliteTestContext();
         await using var db = ctx.NewContext();
         var scope = new ViewerScope(true, true, "ich", null, IsLeadership: true, MayAgenda: true, IsInternalAgent: true);

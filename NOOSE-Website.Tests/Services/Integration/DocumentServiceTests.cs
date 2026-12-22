@@ -33,11 +33,11 @@ public sealed class DocumentServiceTests
 
     // ---- scopes ------------------------------------------------------------
 
-    // Board: sees every level
+    // sees every level
     private static DocumentViewerScope PrivilegedScope(string meId = "me")
         => DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.AssistantDirector));
 
-    // no id: bare scope
+    // bare scope
     private static DocumentViewerScope PlainScope(string? meId = "me")
         => meId is null ? default : DocumentViewerScope.From(ClaimsPrincipalBuilder.Agent(meId).WithRank(Rank.SpecialAgent));
 

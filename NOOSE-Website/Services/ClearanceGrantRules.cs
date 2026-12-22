@@ -41,11 +41,11 @@ public readonly record struct ClearanceGrantStanding(bool IsAdmin, Rank? Rank, b
 /// <summary>Whose single grants a viewer may know of; the default knows none.</summary>
 /// <param name="All">Board, admin, supervision and the Administration Division.</param>
 /// <param name="Rap">The lead of the HRT reads the RAP grants of everyone.</param>
-/// <param name="MeId">The viewer, who always reads their own.</param>
+/// <param name="MeId">The viewer's own always show.</param>
 public readonly record struct ClearanceGrantAudience(bool All, bool Rap, string? MeId)
 {
     public static ClearanceGrantAudience Of(ViewerScope scope)
-        // never in a channel
+        // never in channels
         => !scope.IsInternalAgent || scope.Clearance.ChannelOnly
             ? default
             : new(scope.MayAdministration, scope.IsTru && RankRules.IsDivisionLead(scope.Rank), scope.MeId);

@@ -51,10 +51,7 @@ public sealed record NooseiSources(IReadOnlyList<NooseiSource> Chips, IReadOnlyL
 }
 
 /// <summary>Decides which stored answers their owner may still read.</summary>
-/// <remarks>
-/// The source list is the exact signal. Names are searched only in an answer without a complete one. A record that is
-/// gone for good counts as hidden, because nobody can tell its level any more.
-/// </remarks>
+/// <remarks>Records purged for good count as hidden.</remarks>
 internal sealed class StoredAnswerGate
 {
     private readonly HashSet<(string Type, string Id)> _hidden;

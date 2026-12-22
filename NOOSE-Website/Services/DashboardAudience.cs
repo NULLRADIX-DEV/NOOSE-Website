@@ -3,7 +3,7 @@ using NOOSE_Website.Authorization;
 namespace NOOSE_Website.Services;
 
 /// <summary>Everything the shared figures depend on; agents with the same one share a cache entry.</summary>
-/// <remarks>The loads get only this, never the viewer behind it, so an entry cannot hold more than its key says.</remarks>
+/// <remarks>Loads get only the key, never the viewer.</remarks>
 public readonly record struct DashboardAudience(bool LeadershipRead, ClearanceScope Clearance)
 {
     /// <summary>The audience of a viewer; the agent id stays in only for someone on a SAP list.</summary>

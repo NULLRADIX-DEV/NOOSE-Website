@@ -9,7 +9,7 @@ namespace NOOSE_Website.Services;
 /// <summary>Shared helpers for faction and person-group member maintenance.</summary>
 internal static class MemberHelper
 {
-    /// <summary>Returns the existing person id, visible to the actor, or creates a fresh person record from a new name.</summary>
+    /// <summary>Returns a visible person id or creates one.</summary>
     public static async Task<string> PersonIdDetermineAsync(AppDbContext db, IPersonService personService,
         string? personId, string? newName, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {

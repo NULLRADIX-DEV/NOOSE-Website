@@ -72,7 +72,7 @@ public sealed class AuditCoverageTests
         // audit meta must not surface as user-facing field changes
         Assert.DoesNotContain(changes, c => c.Field is "ModifiedAt" or "ModifiedById");
 
-        // the legacy flags stay out
+        // no legacy flags
         var level = Assert.Single(changes);
         Assert.Equal("Freigabestufe", level.Field);
         Assert.Equal(DocumentClassificationDisplay.Label(DocumentClassification.None), level.Alt);

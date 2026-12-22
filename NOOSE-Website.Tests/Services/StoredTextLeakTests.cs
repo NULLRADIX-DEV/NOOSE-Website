@@ -103,7 +103,7 @@ public sealed class StoredTextLeakTests
         SeedLog(ctx);
         if (!listed)
         {
-            // an old row without references falls back to the names
+            // falls back: names
             using var db = ctx.NewContext();
             db.LlmRequests.Single(r => r.Id == "r-sc").ContextRefsJson = null;
             db.SaveChanges();
@@ -125,7 +125,7 @@ public sealed class StoredTextLeakTests
         Assert.Equal(0, page.TotalCount);
         Assert.Equal(0, page.TotalQuotaTokens);
         Assert.Empty(await SearchLogAsync(ctx, "Ballas"));
-        // the question is the asker's own text
+        // asker's own text
         Assert.Equal(1, (await log.QueryAsync(new LlmRequestFilter { Text = "Eapwald" }, SectionChief())).TotalCount);
         Assert.Contains("Ballas", (await log.GetAsync("r-sc", Board()))!.Answer);
         Assert.Equal(2, (await log.QueryAsync(onlyInAnswer, Board())).TotalCount);
@@ -141,9 +141,7 @@ public sealed class StoredTextLeakTests
     private static Task<IReadOnlyList<SearchHit>> SearchLogAsync(SqliteTestContext ctx, string text)
         => new LlmRequestLogSearchProvider(ctx.Factory).SearchAsync(Query(text, SectionChief()));
 
-    // ---- what the evidence names ----
-
-    /// <summary>The title of a source names its target, so an answer from it has to close with the target.</summary>
+    /// <summary>Source answers close with their target.</summary>
     [Fact]
     public async Task A_source_notes_the_record_it_points_at_on_every_way_to_fibi()
     {
@@ -174,7 +172,7 @@ public sealed class StoredTextLeakTests
             Assert.True((await NamedAsync(read)).Contains(target), name);
         }
 
-        // a hidden target is not printed, so it closes nothing
+        // unprinted closes nothing
         Restrict(ctx, "p-rap");
         foreach (var (name, read) in ways)
         {
@@ -249,7 +247,7 @@ public sealed class StoredTextLeakTests
         Assert.Equal("Wer führt die Ballas?", closed[0].Text);
         Assert.Equal(NooseiChatService.WithheldAnswer, closed[1].Text);
         Assert.Empty(closed[1].Sources);
-        // the holder of the program still reads it, and the stored row is untouched
+        // holder still reads
         var cleared = ClaimsPrincipalBuilder.Agent("a").WithRank(Rank.SpecialAgent).AsTru().Build();
         Assert.Equal("Dort führt die Rosi.", (await chat.GetMessagesAsync(id, cleared))[1].Text);
 
@@ -273,7 +271,7 @@ public sealed class StoredTextLeakTests
         Assert.All(texts, t => Assert.Equal(NooseiChatService.WithheldAnswer, t));
     }
 
-    /// <summary>With one turn of history the third question never sees the first answer, so it stays readable.</summary>
+    /// <summary>Unsent turns are not inherited.</summary>
     [Theory]
     [InlineData(1, "Dort führt die Rosi.")]
     [InlineData(8, NooseiChatService.WithheldAnswer)]
@@ -384,8 +382,6 @@ public sealed class StoredTextLeakTests
         Assert.True(labels.Count > 100);
         Assert.DoesNotContain(labels, l => !HiddenNames.LabelWords.Contains(l));
     }
-
-    // ---- notifications read by FIBI ----
 
     [Theory]
     [InlineData("/personen/p1?tab=doks", "Person", "p1")]
@@ -502,7 +498,7 @@ public sealed class StoredTextLeakTests
 
     // ---- expiring grants ----
 
-    /// <summary>The rail reports before it swaps a section in, so its panel loads with a scope of that moment.</summary>
+    /// <summary>Section switches renew the scope.</summary>
     [Fact]
     public void Opening_a_section_of_the_statistics_renews_the_scope()
     {
@@ -512,7 +508,7 @@ public sealed class StoredTextLeakTests
         Assert.Equal(2, Regex.Matches(rail, @"await Opening\.InvokeAsync\(\);\s+SetActive\(").Count);
     }
 
-    /// <summary>A grant ends while the page is open, so the scope is built per load and never kept.</summary>
+    /// <summary>Scopes are built per load.</summary>
     [Theory]
     [InlineData("Components/Pages/Statistics/Statistics.razor")]
     [InlineData("Components/Common/Shared/MentionInput.razor")]

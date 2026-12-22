@@ -251,7 +251,7 @@ public sealed class ClearanceGrantServiceTests : IDisposable
     public async Task Past_valid_until_is_refused()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => GrantAsync("ad", ClearanceProgram.Rap, until: InDays(-1)));
-        // now counts as past
+        // now is past
         await Assert.ThrowsAsync<InvalidOperationException>(() => GrantAsync("ad", ClearanceProgram.Rap, until: DateTime.UtcNow));
         Assert.Empty(Rows());
     }
@@ -355,7 +355,7 @@ public sealed class ClearanceGrantServiceTests : IDisposable
         await service.RevokeAsync(Assert.Single(Rows()).Id, Login("ad"));
         Assert.Empty(probe.Reported);
 
-        // same stamps, real change
+        // same stamps
         await using var db = factory.CreateDbContext();
         var row = await db.Users.SingleAsync(u => u.Id == "agent");
         row.SecurityStamp = "new";
@@ -379,7 +379,7 @@ public sealed class ClearanceGrantServiceTests : IDisposable
         Assert.True(row.IsDeleted);
         Assert.NotNull(row.DeletedAt);
         Assert.NotEqual(before, Stamps("agent").Security);
-        // one row per action
+        // one per action
         var log = Log();
         Assert.Equal([AuditAction.Created, AuditAction.Deleted], log.Select(l => l.Action));
         Assert.All(log, l => Assert.Equal((nameof(AgentClearanceGrant), id), (l.EntityType, l.EntityId)));

@@ -132,7 +132,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         var w = await db.Followups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
             ?? throw new InvalidOperationException("Wiedervorlage nicht gefunden.");
         RequireEdit(w, actor);
-        // own ones stay closable
+        // own stay closable
         if (!IsResponsible(w.ResponsibleAgentId, actor))
         {
             await RequireVisibleParentAsync(db, w, actor, cancellationToken);
@@ -217,11 +217,11 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
         {
             if (!resolved.TryGetValue((r.EntityType, r.EntityId), out var a))
             {
-                continue; // record hidden, trashed or unknown
+                continue; // hidden or gone
             }
             if (a.IsCovert && !isLeadership)
             {
-                continue; // no level, leadership only
+                continue; // no level
             }
             result.Add(new FollowupDashboardItem(r.Id, a.Display, a.Href, r.DueAt, r.Note));
         }
@@ -340,7 +340,7 @@ public class FollowupService(IDbContextFactory<AppDbContext> dbFactory, INotific
                 continue; // record trashed or unknown
             }
             var visible = parent.State == ParentState.Visible;
-            // own ones stay, unnamed
+            // own stay unnamed
             if (!visible && !IsResponsible(r.ResponsibleAgentId, actor))
             {
                 continue;

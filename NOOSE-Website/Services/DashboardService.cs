@@ -49,7 +49,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     private async Task<SharedMetrics> LoadSharedMetricsAsync(DashboardAudience audience, CancellationToken cancellationToken)
     {
         var counts = Leaf(() => CountRecordsAsync(audience.Clearance, cancellationToken), cancellationToken);
-        // leadership and supervision only
+        // leadership, supervision only
         var classified = audience.LeadershipRead
             ? Leaf(() => CountClassifiedAsync(audience.Clearance, cancellationToken), cancellationToken)
             : Task.FromResult(0);
@@ -65,7 +65,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        // The gate mirrors each list view so the tile matches its hit count.
+        // matches list view
         var people = await db.People.OnlyActive().OnlyVisible(db, clearance).CountAsync(cancellationToken);
         var factions = await db.Factions.OnlyActive().OnlyVisible(db, clearance).CountAsync(cancellationToken);
         var groups = await db.PersonGroups.OnlyActive().OnlyVisible(db, clearance).CountAsync(cancellationToken);
@@ -480,7 +480,7 @@ public class DashboardService(IDbContextFactory<AppDbContext> dbFactory, IReques
             .Select(e => new DistributionSegment(ClassificationDisplay.Name(e), classificationCount.GetValueOrDefault(e)))
             .ToList();
 
-        // Person-doc outcomes follow the parent person; a deleted one takes its docs along.
+        // follows parent person
         var people = db.People.OnlyVisible(db, clearance).Select(p => p.Id);
         var outcomeCount = (await db.PersonDocs
                 .Where(d => people.Contains(d.PersonId))

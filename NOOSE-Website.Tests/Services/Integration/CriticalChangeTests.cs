@@ -303,9 +303,7 @@ public sealed class CriticalChangeTests
         Assert.False(read.People.Single(p => p.Id == "dst").IsWanted);
     }
 
-    // ---------- clearance of the record itself ----------
-
-    // leadership below the Board: may delete, reads no EAP
+    // deletes, no EAP
     private static ClaimsPrincipal Chief()
         => ClaimsPrincipalBuilder.Agent("chief").WithRank(Rank.SectionChief).Build();
 
@@ -331,7 +329,7 @@ public sealed class CriticalChangeTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RestoreAsync(ctx, type, Chief()));
 
-        // still in the trash
+        // still trashed
         Assert.False(Exists(ctx, type));
     }
 

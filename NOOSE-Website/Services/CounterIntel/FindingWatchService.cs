@@ -350,7 +350,7 @@ public sealed class FindingWatchService(
         var byRule = active.ToDictionary(r => r.Id);
         foreach (var (recipientId, prefsJson, seesAll) in recipients)
         {
-            // below the Board only what the cockpit shows
+            // cockpit view only
             bool Shows(string key, string agentId)
                 => seesAll || shared is null || shared.Contains(FindingWatchRules.Slot(key, agentId));
 

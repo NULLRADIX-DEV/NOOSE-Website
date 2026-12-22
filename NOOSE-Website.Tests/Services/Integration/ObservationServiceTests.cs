@@ -416,7 +416,7 @@ public sealed class ObservationServiceTests
 
     // ---------- linked organisation ----------
 
-    // f-vs is EAP, f1 open
+    // one EAP file
     private static void SeedOrgs(SqliteTestContext ctx, params Observation[] observations)
     {
         using var db = ctx.NewContext();

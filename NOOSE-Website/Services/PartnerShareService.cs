@@ -300,10 +300,10 @@ public class PartnerShareService(IDbContextFactory<AppDbContext> dbFactory, INot
             _ => null,
         };
 
-    /// <summary>The one refusal for a restricted, hidden or missing record, so none tells them apart.</summary>
+    /// <summary>One refusal keeps cases indistinguishable.</summary>
     public const string NotReleasable = "Diese Akte lässt sich nicht an Partner freigeben: Partner sehen nur Akten mit der Freigabestufe „Offen“.";
 
-    /// <summary>Partners read open records only, so nothing on a level is released, nor an entry of such a record.</summary>
+    /// <summary>Partners get open records only.</summary>
     private static async Task RequireOpenRecordAsync(AppDbContext db, string entityType, string entityId, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
     {

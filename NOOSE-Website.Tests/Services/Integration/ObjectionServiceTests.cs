@@ -680,8 +680,6 @@ public sealed class ObjectionServiceTests
         Assert.Equal(2, (await host.Service.GetOwnAsync(Citizen())).Count);
     }
 
-    // ---- the notice behind an objection was restricted ----
-
     [Fact]
     public async Task AnObjectionLosesTheNameOfItsNotice_OnceTheFileIsRestricted()
     {

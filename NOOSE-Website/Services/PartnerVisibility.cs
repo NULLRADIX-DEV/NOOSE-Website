@@ -358,8 +358,6 @@ public static class PartnerVisibility
             .Select(s => s.EntityId)
             .Concat(ActiveUnitShares(db, partnerAgentId).Where(s => s.EntityType == entityType).Select(s => s.EntityId));
 
-    // ---- list predicates: released (share or rule; agency, unit or account) and on no level ----
-
     public static IQueryable<Person> OnlyPartnerVisible(this IQueryable<Person> query, AppDbContext db, PartnerAgency agency, string? partnerAgentId)
     {
         var rules = RuleScopes(db, agency, partnerAgentId, nameof(Person));

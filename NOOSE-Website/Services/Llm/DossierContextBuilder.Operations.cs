@@ -234,7 +234,7 @@ public static partial class DossierContextBuilder
         {
             subjects.Add((nameof(Faction), factionId));
         }
-        // the notice names its record
+        // notice names record
         if (h.WantedCaseNumber is { Length: > 0 } notice
             && (await RecordVisibility.HiddenRefsAsync(db, subjects, view, ct)).Count == 0)
         {
@@ -956,7 +956,7 @@ public static partial class DossierContextBuilder
         }
         var view = scope ?? DossierScope.ForRecord(DocumentClassification.None);
 
-        // the requester reads the request even when the record has closed since
+        // requester keeps access
         var closed = (await SourceVisibility.HiddenTargetsAsync(db, [(r.TargetType, r.TargetId)], view, ct)).Count > 0;
         var target = closed ? SourceVisibility.HiddenTarget : Free(r.TargetDesignation);
 

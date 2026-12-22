@@ -425,7 +425,7 @@ public sealed class SituationReportServiceTests
         var row = await svc.GenerateMonthAsync(2026, 3, replaceExisting: false, triggerId: null);
 
         Assert.NotNull(row!.ReleasedSnapshotJson);
-        // the internal one is read by all of leadership, so it counts what every agent may open
+        // open records only
         await statistics.Received(1).GetReportAsync(ViewerScope.SharedLeadership, Arg.Any<int>(), Arg.Any<CancellationToken>());
         await statistics.Received(1).GetReportAsync(Arg.Is<ViewerScope>(v => v == default), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }

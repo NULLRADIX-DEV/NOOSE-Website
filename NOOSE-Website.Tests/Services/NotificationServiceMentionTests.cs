@@ -224,7 +224,7 @@ public sealed class NotificationServiceMentionTests : IDisposable
         var gated = new GatedFactory(_db);
         var svc = NewService(gated, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
 
-        // a law has no level, so each reader is asked
+        // asked per reader
         await svc.NotifyMentionedAsync(Text([.. ids]), "t", "/x", nameof(Law), PersonId, Trigger())
             .WaitAsync(TimeSpan.FromSeconds(60));
 

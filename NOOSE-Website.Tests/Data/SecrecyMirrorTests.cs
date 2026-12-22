@@ -47,7 +47,7 @@ public class SecrecyMirrorTests
     [InlineData(DocumentClassification.Fap, false)]
     public void New_levels_mirror_as_expected(DocumentClassification level, bool classified)
     {
-        // an old build sees leadership-only, FAP as open
+        // old build's view
         Assert.Equal((classified, false, false), SecrecyMirror.ForRecord(level));
         Assert.Equal((classified, false, false), SecrecyMirror.ForDocument(level));
     }
@@ -59,7 +59,7 @@ public class SecrecyMirrorTests
         Assert.Equal(DocumentClassification.Hrb, SecrecyMirror.FromLegacyRecord(false, false, true));
         Assert.Equal(DocumentClassification.Leadership, SecrecyMirror.FromLegacyRecord(true, false, false));
 
-        // on documents the leadership flag wins
+        // leadership wins
         Assert.Equal(DocumentClassification.Leadership, SecrecyMirror.FromLegacyDocument(true, true, false));
         Assert.Equal(DocumentClassification.Tru, SecrecyMirror.FromLegacyDocument(false, true, true));
         Assert.Equal(DocumentClassification.None, SecrecyMirror.FromLegacyDocument(false, false, false));
@@ -74,7 +74,7 @@ public class SecrecyMirrorTests
         Assert.True(SecrecyMirror.IsLegacyFlag(new LibraryFile(), "LegacyClassified"));
         Assert.False(SecrecyMirror.IsLegacyFlag(new Person(), nameof(Person.SecrecyLevel)));
 
-        // keeps its own meaning
+        // own meaning
         Assert.False(SecrecyMirror.IsLegacyFlag(new Taskforce(), "IsClassified"));
     }
 
@@ -90,7 +90,7 @@ public class SecrecyMirrorTests
             var level = entity.FindProperty(nameof(Person.SecrecyLevel));
             Assert.NotNull(level);
             Assert.Equal("Freigabe", level.GetColumnName());
-            // loading must not run the mirror
+            // load skips mirror
             Assert.Equal("_secrecyLevel", level.FieldInfo?.Name);
             Assert.Equal(PropertyAccessMode.PreferField, level.GetPropertyAccessMode());
         }

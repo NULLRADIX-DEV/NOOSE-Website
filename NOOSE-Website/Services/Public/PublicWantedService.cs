@@ -915,7 +915,7 @@ public class PublicWantedService(
         {
             await RetractRowAsync(db, row, reason, cancellationToken);
         }
-        // press may quote it
+        // press may quote
         await SaveAndInvalidateAsync(db, cancellationToken);
         PressReleaseService.Forget(cache);
     }
@@ -1474,8 +1474,7 @@ public class PublicWantedService(
         {
             return;
         }
-        // without clearance the refusal reads exactly like a missing file — otherwise pressing publish would tell the
-        // actor that the record has since been restricted
+        // refusal mimics missing
         throw new InvalidOperationException(await RecordVisibility.CanSeeLoadedAsync(db, nameof(Person), person.Id,
             person.SecrecyLevel, ClearanceScope.From(actor), cancellationToken) ? Classified : RecordNotFound);
     }

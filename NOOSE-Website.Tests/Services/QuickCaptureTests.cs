@@ -81,9 +81,9 @@ public class QuickCaptureTests
 
     [Theory]
     [InlineData(nameof(Document))]        // gated properly, but carries no comment section: the note would be written and invisible for good
-    [InlineData(nameof(HandbookArticle))] // no record for Visibility, and its hit carries the slug instead of an id
-    [InlineData(nameof(GlossaryTerm))]    // the same, and the term has no page of its own at all
-    [InlineData(nameof(RadioChannel))]    // the same: no comment section
+    [InlineData(nameof(HandbookArticle))] // no Visibility record
+    [InlineData(nameof(GlossaryTerm))] // no own page
+    [InlineData(nameof(RadioChannel))] // no comment section
     [InlineData(nameof(Agent))]           // the quick search offers the personnel file to everyone, Visibility gives it to leadership
     public void OnlyDropsAQuickCategoryThatIsNoNoteTarget(string category)
     {

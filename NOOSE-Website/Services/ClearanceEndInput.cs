@@ -25,7 +25,7 @@ public readonly record struct ClearanceEndInput(bool Unlimited, DateTime? Date, 
             : new(true, null, DefaultTime);
     }
 
-    /// <summary>End in UTC; null without one or while something is missing, so ask <see cref="Problem"/> first.</summary>
+    /// <summary>Check Problem first.</summary>
     public DateTime? EndUtc
         => !Unlimited && !Unreadable && Date is { } day && Time is { } time ? MeetingTime.ToUtc(day.Date + time) : null;
 

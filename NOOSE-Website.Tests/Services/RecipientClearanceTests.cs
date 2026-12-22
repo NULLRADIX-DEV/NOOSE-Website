@@ -219,8 +219,6 @@ public sealed class RecipientClearanceTests : IDisposable
         Assert.Equal([Chief], Told("p"));
     }
 
-    // ---- what an old line still says ----
-
     private static ClaimsPrincipal GiuAgent()
         => ClaimsPrincipalBuilder.Agent(Giu).WithRank(Rank.SpecialAgent).WithDepartment(Department.Giu).Build();
 
@@ -233,7 +231,7 @@ public sealed class RecipientClearanceTests : IDisposable
         db.SaveChanges();
     }
 
-    /// <summary>The bell and the inbox page of a reader, which must say the same.</summary>
+    /// <summary>Bell and inbox must agree.</summary>
     private async Task<List<(string Title, string? Href)>> LinesAsync(ClaimsPrincipal reader)
     {
         var bell = Bell(_ctx.Factory);
@@ -331,7 +329,7 @@ public sealed class RecipientClearanceTests : IDisposable
 
         Assert.Empty(await FoundAsync("Muster", GiuAgent()));
         var cut = Assert.Single(await FoundAsync("Kuriere", GiuAgent()));
-        // the same line as in the bell
+        // same as bell
         Assert.Equal(Assert.Single(await LinesAsync(GiuAgent())).Title, cut);
         Assert.Equal([title], await FoundAsync("Muster", Board()));
     }
@@ -339,7 +337,7 @@ public sealed class RecipientClearanceTests : IDisposable
     [Fact]
     public async Task A_channel_finds_no_saved_search_line_at_all()
     {
-        // one word, which no list of names catches
+        // unlisted single word
         AddPerson("p", DocumentClassification.Leadership, "Nachtfalke");
         var title = SavedSearchRules.Title("Kuriere", 1, [new SearchHit(nameof(Person), "p", "Nachtfalke", string.Empty, "FIB-P-1")]);
         AddLine(Chief, NotificationType.SavedSearchHit, title, SavedSearchRules.Href("s"));
@@ -374,7 +372,7 @@ public sealed class RecipientClearanceTests : IDisposable
         Assert.DoesNotContain("Muster", Assert.Single(await bell.GetOwnAsync(ciu)).Title);
         Assert.DoesNotContain(counter.Commands, c => c.Contains("\"Personen\"", StringComparison.Ordinal));
 
-        // never another reader's list
+        // own list only
         Assert.Contains("Max Muster", Assert.Single(await bell.GetOwnAsync(GiuAgent())).Title);
     }
 

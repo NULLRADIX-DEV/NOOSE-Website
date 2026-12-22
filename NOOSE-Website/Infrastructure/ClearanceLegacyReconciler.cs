@@ -7,10 +7,7 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Infrastructure;
 
 /// <summary>Sets the clearance level to what the legacy flags say where only the flags were written.</summary>
-/// <remarks>
-/// Runs at startup. The first run fills the new column from the old flags; later runs catch a rollback build that
-/// wrote only the flags. A row whose flags read as open is never touched, so FAP and an unmirrored SAP stay put.
-/// </remarks>
+/// <remarks>Fills the level from legacy flags, also after rollbacks.</remarks>
 public static class ClearanceLegacyReconciler
 {
     private const string Classified = nameof(Person.LegacyClassified);

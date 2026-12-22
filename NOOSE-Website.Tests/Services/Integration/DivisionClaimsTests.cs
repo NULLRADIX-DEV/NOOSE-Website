@@ -145,7 +145,7 @@ public class DivisionClaimsTests
             IsDeleted = deleted,
         };
 
-    /// <summary>A day ahead at whole seconds, so the claim text can be compared exactly after the database round trip.</summary>
+    /// <summary>Whole seconds survive the database.</summary>
     private static DateTime Tomorrow()
     {
         var at = DateTime.UtcNow.AddDays(1);

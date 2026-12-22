@@ -8,9 +8,7 @@ using NOOSE_Website.Models.Llm;
 namespace NOOSE_Website.Services;
 
 /// <summary>Reads the NOOSEI request log: figures for leadership, full text for the Board and the asker alone.</summary>
-/// <remarks>A prompt, an answer and the list of touched records say what the asker could open, so they go no further
-/// than the asker and who reads every level. Never read-only supervision: agents demonstrably paste real names into
-/// prompts, and supervision must never see those.</remarks>
+/// <remarks>Never for supervision: prompts may hold real names.</remarks>
 public interface ILlmRequestLogService
 {
     /// <summary>Rows with their figures. A full-text filter reaches foreign rows only for who reads every level.</summary>
@@ -82,7 +80,7 @@ public sealed class LlmRequestLogService(
             }
             else
             {
-                // a foreign hit would confirm the word
+                // no word confirmation
                 var meId = actor.GetAgentId();
                 var ids = await RequestLogText.MatchesAsync(db, q.Where(x => x.AgentId == meId), text, ViewerScope.From(actor), cancellationToken);
                 q = q.Where(x => ids.Contains(x.Id));
@@ -130,7 +128,7 @@ public sealed class LlmRequestLogService(
         {
             return null;
         }
-        // the chat withholds the same answer
+        // chat withholds too
         if (row.Open && !everyText
             && await RequestLogText.ClosedAsync(db, ViewerScope.From(actor), row.Row.Feature, row.Answer, row.Refs, cancellationToken))
         {

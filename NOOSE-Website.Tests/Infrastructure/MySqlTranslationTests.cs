@@ -2378,14 +2378,14 @@ public sealed class MySqlTranslationTests : IDisposable
         {
             Assert.Contains("'Person-hidden-1'", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
-            // the clearance rule ran before
+            // rule ran first
             Assert.DoesNotContain("`Freigabe`", sql, StringComparison.Ordinal);
             Assert.InRange(Occurrences(sql, "SELECT"), 1, 125);
         }
-        // an export is logged as type:id
+        // type:id export rows
         Assert.Contains("SUBSTRING", _db.AccessLogs.OnlyReadable(_db, everything).ToQueryString(), StringComparison.Ordinal);
 
-        // fewer hidden types, shorter statement
+        // shorter statement
         Assert.InRange(Occurrences(_db.AuditLogs.OnlyReadable(_db, Hidden()).ToQueryString(), "SELECT"), 1, 80);
         Assert.Equal(1, Occurrences(_db.AuditLogs.OnlyReadable(_db, HiddenRecords.None).ToQueryString(), "SELECT"));
     }
@@ -2451,7 +2451,7 @@ public sealed class MySqlTranslationTests : IDisposable
             Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.Ordinal);
             Assert.InRange(Occurrences(sql, "SELECT"), 1, 8);
         }
-        // the trash of the counted rows stays out
+        // no counted trash
         Assert.Contains("`IstGeloescht`", _db.Links.WithoutHidden(_db, hidden).ToQueryString(), StringComparison.Ordinal);
         Assert.Contains("`IstGeloescht`",
             _db.Followups.WithoutHidden(_db, hidden, w => w.EntityType, w => w.EntityId).ToQueryString(), StringComparison.Ordinal);
@@ -2473,7 +2473,7 @@ public sealed class MySqlTranslationTests : IDisposable
             _db.FactionMembers.Where(m => m.FactionId == "f" && people.Contains(m.PersonId)).Select(m => m.PersonId).Distinct().ToQueryString(),
             _db.PersonRelations.Where(r => people.Contains(r.PersonAId) && people.Contains(r.PersonBId))
                 .GroupBy(r => r.Type).Select(g => new { g.Key, Count = g.Count() }).ToQueryString(),
-            // names of what stays closed, trash included
+            // trash included
             _db.People.IgnoreQueryFilters().Where(p => !readable.Contains(p.Id)).Select(p => new { p.Name, p.CaseNumber }).ToQueryString(),
             _db.People.OnlyActive().OnlyVisible(_db, scope.Clearance).OnlyRestricted().ToQueryString(),
         })
@@ -2502,7 +2502,7 @@ public sealed class MySqlTranslationTests : IDisposable
         {
             Assert.Contains("`Freigabe`", sql, StringComparison.Ordinal);
         }
-        // the notice and its file, trash included
+        // trash included
         Assert.DoesNotContain("`IstGeloescht`",
             PublicNoticeNames.Closed(_db, outside).Select(f => f.Id).ToQueryString(), StringComparison.Ordinal);
     }
@@ -2515,7 +2515,7 @@ public sealed class MySqlTranslationTests : IDisposable
         var accounts = RecipientScopes.Accounts(_db, ids).ToQueryString();
 
         Assert.Contains("`Abteilung`", accounts, StringComparison.Ordinal);
-        // nothing personal is loaded
+        // nothing personal
         Assert.DoesNotContain("`Klarname`", accounts, StringComparison.Ordinal);
         Assert.DoesNotContain("JSON_TABLE", accounts, StringComparison.Ordinal);
         Assert.NotEmpty(_db.Notifications

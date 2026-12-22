@@ -52,17 +52,17 @@ public static class SourceVisibility
     public const string HiddenTarget = "nicht sichtbare Akte";
 
     /// <summary>Of these source targets, the ones the viewer may not open.</summary>
-    /// <remarks>The dialog names a source after its target, so the title must not outlive the right to read it.</remarks>
+    /// <remarks>Titles must not outlive target access.</remarks>
     public static async Task<HashSet<(string Type, string Id)>> HiddenTargetsAsync(AppDbContext db,
         IEnumerable<(string? Type, string? Id)> targets, ViewerScope scope, CancellationToken cancellationToken = default)
     {
         var refs = targets.Where(t => !string.IsNullOrEmpty(t.Type) && !string.IsNullOrEmpty(t.Id))
             .Select(t => (Type: t.Type!, Id: t.Id!)).Distinct().ToList();
         var hidden = await RecordVisibility.HiddenRefsAsync(db, refs, scope, cancellationToken);
-        // everyone knows the roster
+        // roster is public
         foreach (var (type, id) in refs.Where(r => r.Type != nameof(Agent) && !LogVisibility.IsParent(r.Type)))
         {
-            // the picker offers none of these, so there are few
+            // few such refs
             if (!await Visibility.IsRecordVisibleAsync(db, type, id, scope, cancellationToken))
             {
                 hidden.Add((type, id));

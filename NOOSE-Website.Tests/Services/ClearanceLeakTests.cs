@@ -129,7 +129,7 @@ public sealed class ClearanceLeakTests
         Assert.Equal(visible, report.Metrics.People);
         Assert.Equal(visible, report.PeopleByClassification.Sum(s => s.Count));
 
-        // FIBI: the dossier of the open faction, and the counting tool
+        // FIBI dossier, counting
         string dossier;
         await using (var db = ctx.NewContext())
         {
@@ -144,7 +144,7 @@ public sealed class ClearanceLeakTests
         {
             Assert.All(closed, r => Assert.DoesNotContain(r.Name, text));
             Assert.All(open, id => Assert.Contains(Restricted.Single(r => r.Id == id).Name, text));
-            // no hint that something is missing
+            // no hint
             Assert.DoesNotContain("(Verschlusssache)", text);
         }
         Assert.Contains(FapName, dossier);
@@ -237,7 +237,7 @@ public sealed class ClearanceLeakTests
         var hidden = (await service.GetCompromisesForAbductionAsync("ab", chief)).Single(c => c.CompromiseId == "c-sap");
         Assert.True(hidden.TargetHidden);
         Assert.DoesNotContain("Sven", JsonSerializer.Serialize(hidden));
-        // asking by the hidden record must not confirm it
+        // no confirming
         Assert.Empty(await service.GetForPerpetratorAsync(nameof(Person), "p-eap", chief));
 
         var board = ViewerScope.From(Board());
@@ -263,7 +263,7 @@ public sealed class ClearanceLeakTests
         using var ctx = new SqliteTestContext();
         SeedAbduction(ctx);
 
-        // the open one is dropped, the hidden one was never on the form
+        // never on form
         await Abductions(ctx).UpdateAsync("ab", Edit("p-eap"), SectionChief());
 
         using var db = ctx.NewContext();
@@ -323,7 +323,7 @@ public sealed class ClearanceLeakTests
         Assert.Equal(SourceVisibility.HiddenTarget, entry.OwnerDisplay);
         Assert.Null(entry.OwnerHref);
         Assert.Empty(await service.GetEntriesForOwnerAsync(nameof(Person), "p-eap", chief));
-        // a member list that shows a stranger's evidence would give the member away
+        // member stays secret
         Assert.Equal("e-open", Assert.Single(await service.GetEntriesForFactionMembersAsync("fac", chief)).Entry.Id);
 
         var board = ViewerScope.From(Board());
@@ -403,7 +403,7 @@ public sealed class ClearanceLeakTests
         using var ctx = new SqliteTestContext();
         SeedLevels(ctx);
         await using var db = ctx.NewContext();
-        // rows from before the source list
+        // pre source list
         var gate = await StoredAnswerGate.LoadAsync(db, ViewerScope.From(SectionChief()), [NooseiSources.Parse(null)]);
         static NooseiHistoryRow Row(string role, string content) => new(role, content, null, null, null, false);
         List<NooseiHistoryRow> rows =
@@ -414,7 +414,7 @@ public sealed class ClearanceLeakTests
 
         var kept = NooseiChatService.WithoutHiddenTurns(rows, gate);
 
-        // the owner's own words are no evidence
+        // own words
         Assert.Equal(rows.Skip(2), kept);
     }
 }

@@ -72,7 +72,7 @@ public sealed record NooseiAnchor(string EntityType, string EntityId)
     }
 
     /// <summary>An anchor must be a record NOOSEI can open, because the system line tells it to do exactly that.</summary>
-    /// <remarks>Accepts the CLR name too, so a caller can pass <c>nameof(Person)</c> without translating.</remarks>
+    /// <remarks>Accepts CLR names too.</remarks>
     private static string? Readable(string candidate)
         => NooseiRecordTypes.Clr(candidate, NooseiUse.Read)
             ?? NooseiRecordTypes.Clr(NooseiRecordTypes.German(candidate), NooseiUse.Read);
@@ -235,7 +235,7 @@ public sealed class NooseiChatService(
 
         var history = new List<LlmMessage>();
         var scopeChanged = false;
-        // what this turn reads by itself; the turns sent along are kept apart, or the list would grow with every question
+        // this turn only
         using var named = NamedRecords.Collect();
         IReadOnlyList<NooseiSources> sentAlong = [];
         if (conversationId is not null)
@@ -288,7 +288,7 @@ public sealed class NooseiChatService(
             actor,
             cancellationToken);
 
-        // the tools' own references, beside the names noted on the way
+        // tool references too
         foreach (var reference in answer.Refs ?? [])
         {
             named.Add(reference.Kind, reference.Id);
@@ -351,7 +351,7 @@ public sealed class NooseiChatService(
     private async Task<NooseiToolOutcome> RunToolAsync(LlmToolCall call, NooseiToolContext context, NooseiChatMode mode,
         NooseiProposalTray proposals, NamedRecords named, IProgress<string>? progress, CancellationToken cancellationToken)
     {
-        // the gateway may run its tools in a flow of its own
+        // own tool flow
         named.Resume();
         var tool = tools.Find(call.Name, mode);
         if (tool is null)
@@ -503,7 +503,7 @@ public sealed class NooseiChatService(
 
     /// <summary>Replays the recent history. Tool results are dropped when the owner's scope changed since:
     /// their text was authorised under rights that may since have been taken away.</summary>
-    /// <returns>The wire history, whether that rights change cost it its tool results, and the sources of the turns in it.</returns>
+    /// <returns>Wire history, rights change flag and sources.</returns>
     private async Task<(List<LlmMessage> Messages, bool ScopeChanged, IReadOnlyList<NooseiSources> Sources)> ReplayAsync(
         AppDbContext db, NooseiConversation conversation, string stamp, ViewerScope scope, CancellationToken cancellationToken)
     {
@@ -516,7 +516,7 @@ public sealed class NooseiChatService(
                 m.Role, m.Content, m.ToolName, m.ToolCallId, m.ToolCallsJson, m.IsError, m.SourcesJson))
             .ToListAsync(cancellationToken);
         rows.Reverse();
-        // the law chat never read a record
+        // law chat: none
         var replayed = conversation.Mode == NooseiChatMode.Legal ? rows
             : WithoutHiddenTurns(rows, await StoredAnswerGate.LoadAsync(db, scope,
                 rows.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList(), cancellationToken));
@@ -529,15 +529,14 @@ public sealed class NooseiChatService(
     }
 
     /// <summary>Leaves out every turn that rests on a record the owner may no longer open.</summary>
-    /// <remarks>The stamp only notices a change of the owner's rights. A record that was restricted since, or a SAP list
-    /// the owner has left, changes no right of theirs, and the answer itself would survive a changed stamp.</remarks>
+    /// <remarks>The rights stamp misses later record restrictions.</remarks>
     internal static List<NooseiHistoryRow> WithoutHiddenTurns(List<NooseiHistoryRow> rows, StoredAnswerGate gate)
     {
         var kept = new List<NooseiHistoryRow>(rows.Count);
         var turn = new List<NooseiHistoryRow>();
         void Close()
         {
-            // the answer carries the sources of its turn
+            // turn's sources
             var sources = NooseiSources.Parse(turn.LastOrDefault(r => r.Role == "assistant")?.SourcesJson);
             if (!gate.Closed(sources, turn.Where(r => r.Role != "user").SelectMany(r => new[] { r.Content, r.ToolCallsJson })))
             {

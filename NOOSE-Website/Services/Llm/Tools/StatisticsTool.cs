@@ -8,10 +8,7 @@ using NOOSE_Website.Services.Statistics;
 namespace NOOSE_Website.Services.Llm.Tools;
 
 /// <summary>Aggregate figures: how the records are distributed, how the threat picture stands, what moved.</summary>
-/// <remarks>
-/// The one thing that could leak here is the scope. It is the asking agent's own and never a wider one: an aggregate
-/// built over records they may not open would report their existence in a number even though no tool would name them.
-/// </remarks>
+/// <remarks>Never a wider scope than the asker's.</remarks>
 public sealed class StatisticsTool(
     IStatisticsService statistics,
     IThreatStatisticsService threatStatistics,
@@ -63,7 +60,7 @@ public sealed class StatisticsTool(
             .Append(" | Fraktionen und Personengruppen: ").Append(m.FactionsAndGroups)
             .Append(" | Operationen: ").Append(m.Operations)
             .Append(" | offene Vorgänge: ").Append(m.OpenCases).AppendLine();
-        // counted for leadership only
+        // leadership only
         sb.Append("• ").Append(viewer.MayClassifiedRead ? $"eingestufte Akten (ohne FAP): {m.Classified} | " : string.Empty)
             .Append("überfällige Akten: ").Append(m.StaleRecords).AppendLine();
 

@@ -156,7 +156,7 @@ public sealed class DossierSummaryServiceTests
         await Calls(gateway, 1);
     }
 
-    /// <summary>The brief never says "Vagos", but it was made of a file that did; the namesake of its Ballas is another matter.</summary>
+    /// <summary>Stale briefs follow their source list.</summary>
     [Fact]
     public async Task Get_StaleBrief_FollowsItsSourceList()
     {
@@ -187,7 +187,7 @@ public sealed class DossierSummaryServiceTests
         Assert.True((await svc.GetAsync(nameof(Person), "p1", Leader()))!.Exists);
     }
 
-    /// <summary>A brief from before the source list; it names the Ballas, who everybody could read then.</summary>
+    /// <summary>A brief without source list.</summary>
     [Fact]
     public async Task Get_StaleBrief_IsWithheldFromAReaderWhoMayNoLongerReadARecordInIt()
     {

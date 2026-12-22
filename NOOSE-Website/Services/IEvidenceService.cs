@@ -30,7 +30,7 @@ public interface IEvidenceService
     Task<Dictionary<string, int>> GetOnHandManyAsync(IReadOnlyCollection<string> itemIds, CancellationToken cancellationToken = default);
 
     // ---- entries (ledger) ----
-    // an owner the viewer may not open keeps the entry, without name and link
+    // hidden owner unnamed
     /// <summary>Ledger entries; category keeps an entry when any of its positions carries that item category.</summary>
     Task<List<EvidenceEntryDisplay>> GetEntriesAsync(ViewerScope viewer, EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default);
     Task<EvidenceEntry?> GetEntryAsync(string id, CancellationToken cancellationToken = default);

@@ -29,7 +29,7 @@ public static class CriticalReasonPrompt
             maxLength: CriticalChange.MaxReasonLength);
     }
 
-    /// <summary>The same for the secrecy switch of a taskforce, which knows no levels.</summary>
+    /// <summary>Same for taskforce secrecy.</summary>
     public static async Task<string?> TaskforceSecrecyAsync(IDialogService dialog, DocumentClassification old, bool classified)
         => !CriticalChange.LoosensSecrecy(old, CriticalChange.TaskforceLevel(classified))
             ? string.Empty

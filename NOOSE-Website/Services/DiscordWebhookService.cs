@@ -70,7 +70,7 @@ public partial class DiscordWebhookService(
             }
             if (href is not null && await ChannelHrefAsync(href, cancellationToken) is null)
             {
-                // the headline may name it
+                // headline may name
                 (href, headline) = (null, null);
             }
             var (shown, pings, payloads) = await TextPostAsync(type, config, href, recipientAgentIds, headline, cancellationToken);
@@ -94,7 +94,7 @@ public partial class DiscordWebhookService(
         }
     }
 
-    /// <summary>The link without its target when that is a record above FAP; the post then leads to the category page.</summary>
+    /// <summary>Drops targets above FAP.</summary>
     private async Task<string?> ChannelHrefAsync(string? href, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

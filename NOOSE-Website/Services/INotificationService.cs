@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Notifications;
 namespace NOOSE_Website.Services;
 
 /// <summary>In-app notifications (bell). Best-effort: created in a separate context after the action so a failed notification never rolls back the core action.</summary>
-/// <remarks>Whatever list a caller hands over: a link to a record above Open only reaches who may open that record.</remarks>
+/// <remarks>Links above Open reach only who may read them.</remarks>
 public interface INotificationService
 {
     /// <summary>Create a notification for one recipient (no-op on empty recipient id).</summary>

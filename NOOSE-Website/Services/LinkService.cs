@@ -105,7 +105,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
                     OtherId: isBy ? v.TargetId : v.SourceId);
         }).ToList();
 
-        // resolve what the viewer may see per type, merged into one lookup map; the rest stays out
+        // viewable targets only
         var targets = new Dictionary<(string Type, string Id), (string Designation, string? Href)>();
 
         var personIds = pairs.Where(p => p.OtherType == nameof(Person)).Select(p => p.OtherId).Distinct().ToList();
@@ -168,7 +168,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
         }
 
-        // taskforces: membership, and a classified one for leadership only
+        // members; classified: leadership
         var taskforceIds = pairs.Where(p => p.OtherType == nameof(Taskforce)).Select(p => p.OtherId).Distinct().ToList();
         if (taskforceIds.Count > 0)
         {
@@ -250,8 +250,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
         }
 
-        // citizen tickets: the case number only — the subject is written by the citizen and can name them. Resolved
-        // for the desk and for an agent attached to the row, exactly TicketVisibility.
+        // as TicketVisibility
         var ticketIds = pairs.Where(p => p.OtherType == nameof(Ticket)).Select(p => p.OtherId).Distinct().ToList();
         var readableTickets = ticketIds.Count > 0
             ? await TicketVisibility.ReadableIdsAsync(db, ticketIds, scope, cancellationToken)
@@ -265,7 +264,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
         }
 
-        // library documents: clearance, owning taskforce and per-agent revocation
+        // clearance, taskforce, revocation
         var documentIds = pairs.Where(p => p.OtherType == nameof(Document)).Select(p => p.OtherId).Distinct().ToList();
         if (documentIds.Count > 0)
         {
@@ -393,7 +392,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
             }
             else if (KnownTypes.Contains(p.OtherType))
             {
-                // known type but unresolved (hidden/trashed/unknown) -> hide
+                // unresolved: hide
             }
             else
             {
@@ -428,7 +427,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await RequireMaySeeEndAsync(db, actor, sourceType, sourceId, cancellationToken);
 
-        // a forged call must not name a target the actor cannot pick; hidden, missing and unknown read alike
+        // no forged targets
         if (!await MayPickAsync(db, targetType, targetId, actor, cancellationToken))
         {
             throw new UnauthorizedAccessException("Auf diese Akte darfst du nicht verlinken (eingestuft oder nicht vorhanden).");
@@ -460,7 +459,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
     }
 
     /// <summary>True if the link picker would offer this target to the actor.</summary>
-    /// <remarks>An agent is offered from the roster, not from the personnel file, which most agents may not open.</remarks>
+    /// <remarks>Agents come from the roster.</remarks>
     private static async Task<bool> MayPickAsync(AppDbContext db, string targetType, string targetId, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
         => targetType == nameof(Agent)

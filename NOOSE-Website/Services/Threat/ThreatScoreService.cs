@@ -615,7 +615,7 @@ public class ThreatScoreService(
             return;
         }
 
-        // the title names the record, and leadership below the Board does not read every level
+        // title names record
         var leadershipIds = await db.Users.OnlySelectable()
             .Where(u => u.IsAdmin || (u.Rank != null && u.Rank >= RankRules.LeadershipFloor))
             .WhoMaySee(db, entityType, entityId, level, DateTime.UtcNow)

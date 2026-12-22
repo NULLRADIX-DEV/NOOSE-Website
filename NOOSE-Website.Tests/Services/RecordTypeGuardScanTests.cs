@@ -9,17 +9,14 @@ using NOOSE_Website.Services;
 namespace NOOSE_Website.Tests.Services;
 
 /// <summary>Structural guard: the by-id clearance guard must know every record type the panels hand it.</summary>
-/// <remarks>
-/// It refuses a type it does not know. A record page that gains a comment, tag, link or field panel without an
-/// entry in <see cref="RecordVisibility.IsLevelFree"/> would refuse every write there, and only at runtime.
-/// </remarks>
+/// <remarks>Unknown types would fail only at runtime.</remarks>
 public sealed partial class RecordTypeGuardScanTests
 {
     [Fact]
     public async Task Every_type_the_panels_pass_is_known_to_the_guard()
     {
         var scanned = Scanned();
-        // else the guard went blind
+        // guard went blind
         Assert.Contains("KassenBuchung", scanned);
 
         using var ctx = new SqliteTestContext();
@@ -30,7 +27,7 @@ public sealed partial class RecordTypeGuardScanTests
                      .Concat(LinkService.KnownTypes)
                      .Concat(QuickCapture.CommentTargets)
                      .Concat(RecordBatch.Taggable)
-                     // passed through a constant or in code
+                     // constant or code
                      .Append(nameof(AdministrationWorkspace)).Append(nameof(Appointment))
                      .Distinct().Order(StringComparer.Ordinal))
         {

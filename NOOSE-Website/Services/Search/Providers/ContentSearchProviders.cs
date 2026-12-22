@@ -112,7 +112,7 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
             {
                 continue; // parent invisible, trashed, or of a type the resolver does not know
             }
-            // a hit would confirm the hidden target's name
+            // no name confirmation
             if (hiddenTargets.Points(r.TargetType, r.TargetId))
             {
                 continue;

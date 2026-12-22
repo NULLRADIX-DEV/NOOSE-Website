@@ -173,7 +173,7 @@ public class ClearanceScopeTests
         }
     }
 
-    /// <summary>A rank-less admin sees every level already, so it keeps the full set instead of falling to Open.</summary>
+    /// <summary>Keeps every level.</summary>
     [Fact]
     public void An_admin_without_a_rank_keeps_every_level()
     {

@@ -2173,7 +2173,7 @@ public class AgentManagementServiceTests
         await f.Svc.DeleteAccountAsync("t", Admin("keepadmin"));
 
         using var db = f.Ctx.NewContext();
-        // the Board alone reads both before and after
+        // Board, before, after
         Assert.Equal(DocumentClassification.Leadership, db.People.Single(p => p.Id == "alone").SecrecyLevel);
         Assert.Equal(DocumentClassification.Sap, db.People.Single(p => p.Id == "shared").SecrecyLevel);
         Assert.Equal("stays", db.SapGrants.Single().AgentId);

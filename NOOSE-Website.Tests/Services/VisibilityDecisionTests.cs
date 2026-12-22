@@ -31,7 +31,7 @@ public sealed partial class VisibilityDecisionTests
         int Rules(string table) => (own.Contains(table) ? 1 : 0) + (ChildRecords.ByType.ContainsKey(table) ? 1 : 0)
             + (ChildRecords.NeverAddressed.Contains(table) ? 1 : 0);
 
-        // a new table needs a rule in Visibility or ChildRecords
+        // needs a rule
         var undecided = tables.Where(t => Rules(t) != 1).ToList();
         Assert.Empty(undecided);
         Assert.Empty(ChildRecords.NeverAddressed.Except(tables));
@@ -69,7 +69,7 @@ public sealed partial class VisibilityDecisionTests
             new FactionMember { Id = "m-eap", FactionId = "f", PersonId = "eap" });
         db.Comments.AddRange(
             new Comment { Id = "c-eap", EntityType = nameof(Person), EntityId = "eap", Text = "x" },
-            // an entry of an entry
+            // nested entry
             new Comment { Id = "c-nested", EntityType = nameof(Comment), EntityId = "c-eap", Text = "x" });
         await db.SaveChangesAsync();
 

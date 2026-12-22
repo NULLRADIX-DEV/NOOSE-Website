@@ -95,7 +95,7 @@ internal static class ChildRecords
                 .Select(x => new Owners { Type = x.SourceType, Id = x.SourceId, OtherType = x.TargetType, OtherId = x.TargetId }),
         };
 
-    /// <summary>Types nobody asks for by id: assignments, settings, logs, public texts and the machinery of other records.</summary>
+    /// <summary>Types never addressed by id.</summary>
     /// <remarks>Named so that a new table forces a decision; each of them answers "not visible".</remarks>
     internal static readonly IReadOnlySet<string> NeverAddressed = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -109,7 +109,6 @@ internal static class ChildRecords
         "AgentTestAssignment", "AgentTestDrawnQuestion", "BewerbungTestAnswer", "BewerbungTestAssignment",
         "BewerbungTestDrawRule", "BewerbungTestOption", "BewerbungTestQuestion", "DecorationAward", "FirearmUse",
         "PersonnelTemplate", "TrainingModuleDocument",
-        // ---- parts of other records ----
         "AgentActivityLink", "AnnouncementAcknowledgment", "ClassificationHistory", "EmergencyAlarm",
         "EmergencyAlarmRecipient", "FinancingBudgetPeriod", "FinancingRequestLine", "FoodRequestLine",
         "MeetingAttendance", "MeetingSignOff", "PresentationFile", "PresentationInvite", "RegulationAcknowledgment",

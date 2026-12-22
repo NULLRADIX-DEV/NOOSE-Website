@@ -1774,8 +1774,6 @@ public sealed class TipServiceTests
         Assert.Empty(await host.Service.SearchForLinkAsync(null, Agent()));
     }
 
-    // ---- the notice behind a tip was restricted ----
-
     [Fact]
     public async Task ATipKeepsItsNumberButLosesTheName_OnceTheFileIsRestricted()
     {
@@ -1791,11 +1789,11 @@ public sealed class TipServiceTests
             await db.SaveChangesAsync();
         }
 
-        // outside every level closes it
+        // closes it
         var row = Assert.Single(await host.Service.GetOwnAsync(Citizen()));
         Assert.Equal((notice, PublicNoticeNames.ForCitizen), (row.WantedCaseNumber, row.WantedDisplayName));
         Assert.Equal(PublicNoticeNames.ForCitizen, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.WantedDisplayName);
-        // the desk reads FAP
+        // desk reads FAP
         var id = await TipIdAsync(host, caseNumber);
         Assert.Equal("Max Mustermann", (await host.Service.GetAsync(id, Agent()))!.WantedDisplayName);
 

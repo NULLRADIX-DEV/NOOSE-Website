@@ -56,13 +56,13 @@ public static class RecordsReference
                 .ToListAsync(ct);
             var parentsRefs = sources.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
             await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, viewer, ct);
-            // the title mostly repeats the target's name
+            // title repeats target
             HashSet<(string Type, string Id)> hiddenTargets = viewer is { } reader
                 ? await SourceVisibility.HiddenTargetsAsync(db, sources.Select(q => (q.TargetType, q.TargetId)), reader, ct)
                 : [];
             foreach (var q in sources)
             {
-                // hidden parent hides it
+                // parent hides
                 if (!map.TryGetValue((q.EntityType, q.EntityId), out var parents) && viewer is not null)
                 {
                     continue;
@@ -95,7 +95,7 @@ public static class RecordsReference
             await ResolveRecordsAsync(db, carrierRefs, map, mayAllTaskforces, meId, viewer, ct);
             foreach (var b in images)
             {
-                // hidden carrier hides it
+                // carrier hides
                 if (!map.TryGetValue((b.EntityType, b.EntityId), out var carrier) && viewer is not null)
                 {
                     continue;
@@ -105,7 +105,7 @@ public static class RecordsReference
             }
         }
 
-        // without a viewer the map holds closed records too
+        // map includes closed
         if (viewer is not null)
         {
             NamedRecords.Note(map.Keys);
@@ -300,11 +300,7 @@ public static class RecordsReference
             }
         }
 
-        // citizen tickets: case number only, never the subject, which the citizen wrote and which can name them.
-        // Flagged classified on purpose: this resolver carries no participant list, only meId, so it cannot tell an
-        // attached agent from an uninvolved one. Flagged without a level it renders as "verdeckte Akte" for EVERY viewer
-        // (CounterpartDisplay takes no rank), so a cross-reference never names a ticket. The case number is shown by
-        // the link panel alone, which asks TicketVisibility per row.
+        // never name tickets
         var ticketIds = OpenIds(nameof(Ticket));
         if (ticketIds.Count > 0)
         {

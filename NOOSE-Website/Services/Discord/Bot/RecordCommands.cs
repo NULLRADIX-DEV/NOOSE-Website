@@ -350,7 +350,7 @@ public sealed class RecordCommands(
     }
 
     /// <summary>One page of a running search; category null means all.</summary>
-    /// <remarks>Searched again on every page, so a record restricted meanwhile is gone on the next click.</remarks>
+    /// <remarks>Searches again on every page.</remarks>
     public async Task<BotReply> SearchPageAsync(string key, int page, string? category, BotCall call)
     {
         var state = scratch.Get<SearchState>(key);

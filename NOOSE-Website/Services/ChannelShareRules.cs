@@ -29,7 +29,7 @@ public static class ChannelShareRules
     private const int MaxPostedNameChars = 120;
     private const int MaxPostedNoteChars = 650;
 
-    /// <summary>The one refusal for a record that is missing, out of sight or restricted, so none tells them apart.</summary>
+    /// <summary>One refusal for missing, unseen or restricted.</summary>
     public const string Refused =
         "Diese Akte lässt sich nicht teilen: In Kanäle gehen nur offene Akten und FAP, eingestufte und Akten außerhalb deiner Sicht bleiben im Haus.";
 
@@ -56,7 +56,7 @@ public static class ChannelShareRules
     /// <summary>Access-log id of one share, in the shape the export uses.</summary>
     public static string LogEntry(string recordType, string recordId) => $"{recordType}:{recordId}";
 
-    /// <summary>Whether the record is on a level no channel may show, so it is never shared.</summary>
+    /// <summary>Levels no channel may show.</summary>
     public static bool IsRestricted(IClassifiableRecord record)
         => !DocumentClassificationRules.IsChannelSafe(record.SecrecyLevel);
 

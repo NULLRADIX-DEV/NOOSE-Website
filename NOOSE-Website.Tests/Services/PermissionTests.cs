@@ -172,22 +172,22 @@ public sealed class PermissionTests
     }
 
     [Theory]
-    // EAP: the Board only
+    // Board only
     [InlineData(DocumentClassification.Leadership, false, false, Rank.SpecialAgent, false)]
     [InlineData(DocumentClassification.Leadership, true, true, Rank.SpecialAgent, false)]
     [InlineData(DocumentClassification.Leadership, false, false, Rank.SectionChief, false)]
     [InlineData(DocumentClassification.Leadership, false, false, Rank.AssistantDirector, true)]
-    // RAP: its holders and the Board
+    // holders and Board
     [InlineData(DocumentClassification.Tru, false, false, Rank.SpecialAgent, false)]
     [InlineData(DocumentClassification.Tru, true, false, Rank.SpecialAgent, true)]
     [InlineData(DocumentClassification.Tru, false, false, Rank.SectionChief, false)]
     [InlineData(DocumentClassification.Tru, false, false, Rank.AssistantDirector, true)]
-    // AAP: its holders and the Board
+    // holders and Board
     [InlineData(DocumentClassification.Hrb, false, false, Rank.SpecialAgent, false)]
     [InlineData(DocumentClassification.Hrb, false, true, Rank.SpecialAgent, true)]
     [InlineData(DocumentClassification.Hrb, false, false, Rank.SectionChief, false)]
     [InlineData(DocumentClassification.Hrb, false, false, Rank.AssistantDirector, true)]
-    // no rank, no level
+    // no rank
     [InlineData(DocumentClassification.Tru, true, false, null, false)]
     [InlineData(DocumentClassification.Hrb, false, true, null, false)]
     public void RequireMayAssignClassification_higherLevels_gatedByViewerScope(
@@ -277,7 +277,7 @@ public sealed class PermissionTests
 
     [Fact]
     public async Task RequireMaySeeClassified_onlyReader_seesLeadershipLevel()
-        // read-only supervision reads all
+        // supervision reads all
         => Assert.Null(await SeeAsync(ClaimsPrincipalBuilder.Agent().AsTeamLead(), DocumentClassification.Leadership));
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class PermissionTests
         using var db = ctx.NewContext();
         db.People.Add(Seed.Person("open"));
         db.People.Add(Seed.Person("eap", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
-        // trash keeps its level
+        // trash keeps level
         db.People.Add(Seed.Person("trashed", configure: p =>
         {
             p.SecrecyLevel = DocumentClassification.Leadership;
@@ -309,7 +309,7 @@ public sealed class PermissionTests
 
         await Guard(nameof(Person), "open");
         await Guard(nameof(Person), "missing");
-        // type without a level
+        // no level
         await Guard("Taskforce", "eap");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Guard(nameof(Person), "eap"));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Guard(nameof(Person), "trashed"));
@@ -327,7 +327,7 @@ public sealed class PermissionTests
     {
         using var ctx = new SqliteTestContext();
         using var db = ctx.NewContext();
-        // rank does not help
+        // rank irrelevant
         ClaimsPrincipal board = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsAdmin();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -356,7 +356,7 @@ public sealed class PermissionTests
     [Fact]
     public void RequireSapListEdit_onlyReader_throws()
     {
-        // sees all, writes nothing
+        // read only
         ClaimsPrincipal actor = ClaimsPrincipalBuilder.Agent().WithRank(Rank.Director).AsTeamLead();
         AssertDenied(() => Permission.RequireSapListEdit(actor, onSapList: true));
     }

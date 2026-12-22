@@ -88,10 +88,10 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
             foreach (var w in wvs)
             {
                 map.TryGetValue((w.EntityType, w.EntityId), out var parents);
-                // always show; never name a hidden parent
+                // never name hidden
                 var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
                 var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
-                // the note was written about the hidden record; a foreign or missing taskforce has no name here
+                // note reveals record
                 var mayNote = !hidden.Contains((w.EntityType, w.EntityId))
                     && (w.EntityType != nameof(Taskforce) || map.ContainsKey((w.EntityType, w.EntityId)));
                 var title = mayNote && !string.IsNullOrWhiteSpace(w.Note) ? $"{@base} · {w.Note}" : @base;
@@ -182,7 +182,7 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
                 nameof(Operation), o.Id));
         }
 
-        // observations and docs follow their person
+        // children follow person
         var visiblePeople = db.People.OnlyVisible(db, scope).Select(p => p.Id);
         foreach (var ob in await db.Observations
             .Where(ob => visiblePeople.Contains(ob.PersonId)

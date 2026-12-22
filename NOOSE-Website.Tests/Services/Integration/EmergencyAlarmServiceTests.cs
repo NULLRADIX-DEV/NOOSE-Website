@@ -1063,11 +1063,11 @@ public sealed class EmergencyAlarmServiceTests
         Assert.Contains("RAP-Freigabe", refused.Message);
         Assert.Equal(0, OperationCount(ctx));
         Assert.Null(Stored(ctx, id).OperationId);
-        // attaching stays open to leadership
+        // leadership may attach
         var detail = (await svc.GetDetailAsync(id, Leader()))!;
         Assert.True(detail.MayConvert);
         Assert.False(detail.MayCreateOperation);
-        // an open alarm asks for no program
+        // no program needed
         Assert.True((await svc.GetDetailAsync(open, Leader()))!.MayCreateOperation);
         await svc.ConvertToOperationAsync(open, Leader());
         Assert.Equal(1, OperationCount(ctx));

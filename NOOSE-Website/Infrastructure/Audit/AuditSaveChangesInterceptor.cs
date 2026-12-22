@@ -244,7 +244,7 @@ public class AuditSaveChangesInterceptor(ICurrentUserService currentUserService)
                     // a redacted field still counts as changed; only its value stays out
                     if (prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue)
                         && !AuditRedaction.Hides(type, prop.Metadata.Name)
-                        // logged once, as the level
+                        // logged as level
                         && !SecrecyMirror.IsLegacyFlag(entry.Entity, prop.Metadata.Name))
                     {
                         _changes[prop.Metadata.Name] = new[] { prop.OriginalValue, prop.CurrentValue };

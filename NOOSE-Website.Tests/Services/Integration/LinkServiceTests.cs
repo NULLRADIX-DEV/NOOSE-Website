@@ -552,8 +552,6 @@ public sealed class LinkServiceTests
         await threat.DidNotReceive().NewCalculateAsync(Arg.Any<string>());
     }
 
-    // ---- a hidden record on either end ----
-
     [Theory]
     [InlineData("Person", "p1", "Faction", "f1")]
     [InlineData("Faction", "f1", "Person", "p1")]
