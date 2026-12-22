@@ -1147,6 +1147,8 @@ public static class ChangelogContent
                 "Suche"),
             Besser("3.2.58-neuerungen-nach-updates", "Die Neuerungen sind nach Updates sortiert: das neueste steht "
                 + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
+            Besser("3.2.59-dienstnummern-99", "Dienstnummern gehen jetzt von 01 bis 99. Aus einer einstelligen Nummer wie "
+                + "4 wird 04, gedruckte Ausweise bleiben gültig.", "Personal"),
         ]),
     ];
 }

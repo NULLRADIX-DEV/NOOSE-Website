@@ -351,11 +351,12 @@ public class AgentManagementService(
                 throw new InvalidOperationException("Für diesen Agent liegt kein Namensänderungs-Antrag vor.");
             }
 
-            await ValidateBadgeNumberAsync(agent, agent.PendingBadgeNumber, allowLegacyValue: true, ownValueIsPending: false);
+            var pendingBadgeNumber = BadgeNumbers.Normalize(agent.PendingBadgeNumber);
+            await ValidateBadgeNumberAsync(agent, pendingBadgeNumber, allowLegacyValue: true, ownValueIsPending: false);
 
             agent.Codename = agent.PendingCodename ?? string.Empty;
             agent.RealName = agent.PendingRealName;
-            agent.BadgeNumber = agent.PendingBadgeNumber;
+            agent.BadgeNumber = pendingBadgeNumber;
             PendingNameChangeEmpty(agent);
 
             Audit(agent, AuditAction.Modified, actor, $"Namensänderung genehmigt (Codename: {agent.Codename})");
@@ -1519,7 +1520,7 @@ public class AgentManagementService(
                 && string.Equals(BadgeNumbers.Normalize(agent.PendingBadgeNumber), badgeNumber, StringComparison.OrdinalIgnoreCase));
         if (!BadgeNumbers.IsAllowed(badgeNumber) && !(allowLegacyValue && isLegacyValue))
         {
-            throw new InvalidOperationException("Die Dienstnummer muss eine Zahl zwischen 1 und 40 sein.");
+            throw new InvalidOperationException("Die Dienstnummer muss eine Zahl zwischen 01 und 99 sein.");
         }
 
         // the agent's own value is no conflict with itself: without this, a legacy duplicate

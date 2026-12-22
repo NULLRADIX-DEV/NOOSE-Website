@@ -620,7 +620,7 @@ internal static class GlossaryContent
             "Die Pflicht, im Dienst über Funk erreichbar zu sein. Den Wortlaut regelt die Dienstverordnung.",
             ArticleKey: "art-funkplan"),
         new("beg-dienstnummer", "Dienstnummer",
-            "Deine interne Kennung als Zahl von 1 bis 40, vor allem für den Funk.",
+            "Deine interne Kennung als Zahl von 01 bis 99, vor allem für den Funk.",
             ArticleKey: "art-profil"),
         new("beg-jailbreak-handy", "Jailbreak-Handy",
             "Ein Kommunikationsgerät im Dienst. Den Wortlaut regelt die Dienstverordnung.",

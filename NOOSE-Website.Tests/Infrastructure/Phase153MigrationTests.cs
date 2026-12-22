@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using NOOSE_Website.Data.Migrations;
 using NOOSE_Website.Models.Enums;
-using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
@@ -38,7 +37,7 @@ public sealed class Phase153MigrationTests
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
         {
-            db.Users.AddRange(BadgeNumbers.All.Select(n =>
+            db.Users.AddRange(Enumerable.Range(1, 40).Select(n => $"{n}").Select(n =>
                 Seed.Agent("a" + n, Rank.SpecialAgent, configure: a => a.BadgeNumber = n)));
             await db.SaveChangesAsync();
         }

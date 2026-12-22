@@ -67,7 +67,7 @@ internal static class PersonnelChapter
             new Article("art-dienstausweis", "dienstausweis", "Der Dienstausweis",
                 "Der gedruckte Ausweis, was draufsteht und wie jemand von außen seine Echtheit prüft.",
                 """
-                <p>Jeder aktive Agent mit einer <strong>Dienstnummer</strong> von 1 bis 40 hat einen
+                <p>Jeder aktive Agent mit einer <strong>Dienstnummer</strong> von 01 bis 99 hat einen
                 <strong>Dienstausweis</strong>. Du druckst ihn in deinem <em>Profil</em> mit
                 <em>Dienstausweis drucken</em>; die Führung und die Administration Division finden denselben Knopf
                 oben in der <em>Personalakte</em> und drucken ihn für jeden Agenten. Teamleitungen, Partner und
