@@ -1147,21 +1147,23 @@ public static class ChangelogContent
                 "Suche"),
             Besser("3.2.58-neuerungen-nach-updates", "Die Neuerungen sind nach Updates sortiert: das neueste steht "
                 + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
-            Besser("3.2.59-fap-vorgabe", "Neue Akten, Dokumente und Dateien stehen von Anfang an auf FAP. Nur was eine "
+            Besser("3.2.59-dienstnummern-99", "Dienstnummern gehen jetzt von 01 bis 99. Aus einer einstelligen Nummer wie "
+                + "4 wird 04, gedruckte Ausweise bleiben gültig.", "Personal"),
+            Besser("3.2.60-fap-vorgabe", "Neue Akten, Dokumente und Dateien stehen von Anfang an auf FAP. Nur was eine "
                 + "automatische Freigabe für Partnerbehörden trifft, startet offen. Bestehende offene Akten ohne "
                 + "Freigabe nach außen sind ebenfalls auf FAP gestellt.", "Akten"),
-            Neu("3.2.60-freigabe-oeffnet", "Gibst du eine Akte auf FAP für Partner frei oder schreibst sie öffentlich "
+            Neu("3.2.61-freigabe-oeffnet", "Gibst du eine Akte auf FAP für Partner frei oder schreibst sie öffentlich "
                 + "aus, fragt die Seite nach und stuft sie auf Offen. Dasselbe gilt für eine Anordnung aus einer "
                 + "Ermittlung.", "Akten"),
-            Besser("3.2.61-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
+            Besser("3.2.62-offen-gekennzeichnet", "In den Listen sind jetzt die offenen Akten gekennzeichnet, weil sie nach "
                 + "außen dürfen. FAP ist der Normalfall und hat kein Zeichen mehr.", "Akten"),
-            Neu("3.2.62-befoerderungssperre", "Befördern geht nur noch mit einer Beurteilung, die höchstens 14 Tage alt und "
+            Neu("3.2.63-befoerderungssperre", "Befördern geht nur noch mit einer Beurteilung, die höchstens 14 Tage alt und "
                 + "nicht mangelhaft oder ungenügend ist. Das Board und Admins können mit Begründung eine Ausnahme machen.",
                 "Personal"),
-            Neu("3.2.63-person-fraktion-direkt", "Personen- und Fraktionsakten lassen sich Feld für Feld direkt in der "
+            Neu("3.2.64-person-fraktion-direkt", "Personen- und Fraktionsakten lassen sich Feld für Feld direkt in der "
                 + "Akte bearbeiten, auch Aliasse, Fahrzeuge, Ränge und Bestände, sobald die Leitung das einschaltet.",
                 "Bedienung"),
-            Fix("3.2.64-person-fraktion-ohne-ueberschreiben", "Wer eine Person oder Fraktion über Bearbeiten speichert, "
+            Fix("3.2.65-person-fraktion-ohne-ueberschreiben", "Wer eine Person oder Fraktion über Bearbeiten speichert, "
                 + "überschreibt nicht mehr still, was ein Kollege inzwischen geändert hat. Betroffene Felder werden "
                 + "genannt, deine Eingaben bleiben stehen.", "Bedienung"),
         ]),
