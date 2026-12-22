@@ -22,8 +22,7 @@ public sealed class PersonDocServiceTests
     private static ClaimsPrincipal Junior()
         => ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.Trainee).Build();
 
-    private static ViewerScope LeaderScope()
-        => new(MayClassifiedRead: true, MayAllTaskforces: true, MeId: "lead", PartnerAgency: null, IsLeadership: true);
+    private static ViewerScope LeaderScope() => TestScopes.Leader;
 
     private static ViewerScope AgentScope()
         => new(MayClassifiedRead: false, MayAllTaskforces: false, MeId: "me", PartnerAgency: null);

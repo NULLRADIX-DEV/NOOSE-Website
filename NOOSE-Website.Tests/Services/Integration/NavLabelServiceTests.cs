@@ -16,7 +16,7 @@ public sealed class NavLabelServiceTests : IDisposable
     private static ViewerScope Regular() => new(false, false, "me", null);
 
     // classified-read (leadership) viewer
-    private static ViewerScope Leadership() => new(true, true, "me", null);
+    private static ViewerScope Leadership() => TestScopes.Board("me");
 
     public void Dispose() => _ctx.Dispose();
 

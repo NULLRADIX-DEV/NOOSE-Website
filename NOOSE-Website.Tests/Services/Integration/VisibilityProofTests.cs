@@ -9,7 +9,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Tests for <see cref="VisibilityProof"/> on SQLite.</summary>
 public sealed class VisibilityProofTests : IDisposable
 {
-    private static readonly ViewerScope Leader = new(true, true, "agent-1", null);
+    private static readonly ViewerScope Leader = TestScopes.Board("agent-1");
     private static readonly ViewerScope Plain = new(false, false, "agent-1", null);
     private static readonly ViewerScope Partner = new(false, false, "agent-1", PartnerAgency.LSPD);
 

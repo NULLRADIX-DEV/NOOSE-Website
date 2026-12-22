@@ -32,7 +32,8 @@ public sealed partial class VisibilityDecisionTests
             + (ChildRecords.NeverAddressed.Contains(table) ? 1 : 0);
 
         // a new table needs a rule in Visibility or ChildRecords
-        Assert.Empty(tables.Where(t => Rules(t) != 1));
+        var undecided = tables.Where(t => Rules(t) != 1).ToList();
+        Assert.Empty(undecided);
         Assert.Empty(ChildRecords.NeverAddressed.Except(tables));
         Assert.Empty(ChildRecords.ByType.Keys.Except(tables));
     }

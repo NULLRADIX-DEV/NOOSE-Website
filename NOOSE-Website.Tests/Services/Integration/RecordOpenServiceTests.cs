@@ -12,7 +12,7 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class RecordOpenServiceTests : IDisposable
 {
     private static readonly CurrentUserInfo Falke = new("agent-1", "Falke", false, false, false);
-    private static readonly ViewerScope Leader = new(true, true, "agent-1", null);
+    private static readonly ViewerScope Leader = TestScopes.Board("agent-1");
     private static readonly ViewerScope Plain = new(false, false, "agent-1", null);
 
     private readonly SqliteTestContext _ctx = new();
