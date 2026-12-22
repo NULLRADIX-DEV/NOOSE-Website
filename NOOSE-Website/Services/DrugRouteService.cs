@@ -759,7 +759,8 @@ public class DrugRouteService(
         ids.UnionWith(relationIds);
         var types = new[] { nameof(DrugRoute), nameof(DrugRouteStation), nameof(DrugRoutePerson), nameof(Link), nameof(SapGrant) };
 
-        return await db.AuditLogs
+        // a member, an entry or a link may name a record above the reader
+        return await db.AuditLogs.OnlyReadableHistory(db, scope)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);

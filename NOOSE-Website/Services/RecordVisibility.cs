@@ -197,7 +197,7 @@ public static class RecordVisibility
             .Select(x => (DocumentClassification?)x.SecrecyLevel)
             .FirstOrDefaultAsync(cancellationToken);
 
-    /// <summary>Of these references, the ones on a record or person entry the viewer may not see, trashed included.</summary>
+    /// <summary>Of these references, the ones on a record or an entry of one the viewer may not see, trashed included.</summary>
     /// <remarks>For a line that outlives its target. A missing row counts as hidden, any other type is left out.</remarks>
     public static async Task<HashSet<(string Type, string Id)>> HiddenRefsAsync(AppDbContext db,
         IReadOnlyCollection<(string Type, string Id)> refs, ViewerScope scope, CancellationToken cancellationToken = default)

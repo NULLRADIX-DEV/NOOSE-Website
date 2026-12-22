@@ -13,7 +13,11 @@ namespace NOOSE_Website.Tests.Services.Integration;
 public sealed class RecordExportServiceTests
 {
     private static readonly ClaimsPrincipal Leader =
-        ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.AssistantDirector).WithCodename("Hawk");
+        ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.SectionChief).WithCodename("Hawk");
+
+    /// <summary>Reads every level.</summary>
+    private static readonly ClaimsPrincipal Board =
+        ClaimsPrincipalBuilder.Agent("board").WithRank(Rank.AssistantDirector).WithCodename("Eagle");
 
     private static readonly ClaimsPrincipal Supervision =
         ClaimsPrincipalBuilder.Agent("sup").WithRank(Rank.SpecialAgent).AsTeamLead().WithCodename("Owl");
@@ -164,8 +168,9 @@ public sealed class RecordExportServiceTests
         var id = SeedPerson(ctx, p => p.SecrecyLevel = DocumentClassification.Leadership);
         var (service, _) = Create(ctx);
 
-        var file = await service.DossierAsync(nameof(Person), id, Leader);
+        var file = await service.DossierAsync(nameof(Person), id, Board);
 
+        Assert.Null(await service.DossierAsync(nameof(Person), id, Leader));
         Assert.Contains("> Personenakte · Verschlusssache", Encoding.UTF8.GetString(file!.Content));
     }
 

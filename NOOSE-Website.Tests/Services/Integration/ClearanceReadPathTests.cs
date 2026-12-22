@@ -3,15 +3,21 @@ using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Data.Entities.Informants;
+using NOOSE_Website.Data.Entities.Investigations;
+using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Warrants;
+using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Calendar;
@@ -79,8 +85,13 @@ public sealed class ClearanceReadPathTests
             db.DrugRoutes.Add(new DrugRoute { Id = Id("r", level), CaseNumber = $"FIB-R-{n}", Designation = $"Nadel Route L{n}", CreatedAt = Now, SecrecyLevel = level });
             db.Operations.Add(new Operation { Id = Id("o", level), CaseNumber = $"FIB-O-{n}", Title = $"Nadel Einsatz L{n}", CreatedAt = Now, Start = Now, SecrecyLevel = level });
             db.Documents.Add(new Document { Id = Id("d", level), Title = $"Nadel Dokument L{n}", ContentHtml = "<p>x</p>", CreatedAt = Now, SecrecyLevel = level });
+            db.LibraryFiles.Add(new LibraryFile
+            {
+                Id = Id("b", level), Title = $"Nadel Datei L{n}", OriginalName = "x.pdf", FileNameSaved = $"b{n}",
+                ContentType = "application/pdf", SizeBytes = 1, CreatedAt = Now, SecrecyLevel = level,
+            });
         }
-        foreach (var (type, prefix) in Types)
+        foreach (var (type, prefix) in AllTypes)
         {
             db.SapGrants.Add(new SapGrant { EntityType = type, EntityId = Id(prefix, DocumentClassification.Sap), AgentId = OnList });
         }
@@ -95,6 +106,15 @@ public sealed class ClearanceReadPathTests
         (nameof(Party), "y"), (nameof(DrugRoute), "r"), (nameof(Operation), "o"), (nameof(Document), "d"),
     ];
 
+    /// <summary>The nine types; a library file cannot be linked.</summary>
+    private static readonly (string Type, string Prefix)[] AllTypes = [.. Types, (nameof(LibraryFile), "b")];
+
+    private static Warrant WarrantOn(string id, string personId, string? caseId = null) => new()
+    {
+        Id = id, CaseNumber = $"FIB-AN-{id}", Type = WarrantType.Arrest, Status = WarrantStatus.Signed,
+        PersonId = personId, CaseId = caseId, Subject = "Wohnung", CreatedAt = Now,
+    };
+
     // ---- search ----
 
     [Theory]
@@ -106,7 +126,7 @@ public sealed class ClearanceReadPathTests
         var results = await SearchTestHost.NewService(ctx).SearchAsync(new SearchCriteria { Text = "Nadel" }, Viewer(viewer));
 
         var hits = results.Groups.SelectMany(g => g.Hit).ToList();
-        foreach (var (type, prefix) in Types)
+        foreach (var (type, prefix) in AllTypes)
         {
             Assert.Equal(Expected(viewer, prefix), Sorted(hits.Where(h => h.Category == type).Select(h => h.TargetId)));
         }
@@ -217,6 +237,36 @@ public sealed class ClearanceReadPathTests
         Assert.Equal(4, check.Links.Count());
     }
 
+    [Theory]
+    [InlineData(nameof(PersonDoc), "pd-sap")]
+    [InlineData(nameof(Observation), "ob-sap")]
+    [InlineData(nameof(Warrant), "w-sap")]
+    public async Task A_link_cannot_be_made_relabelled_or_removed_from_a_hidden_entry(string type, string id)
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            db.PersonDocs.Add(new PersonDoc { Id = "pd-sap", PersonId = "p5", Timestamp = Now });
+            db.Observations.Add(new Observation { Id = "ob-sap", PersonId = "p5", Start = Now });
+            db.Warrants.Add(WarrantOn("w-sap", "p5"));
+            db.Links.Add(new Link { Id = "l1", SourceType = type, SourceId = id, TargetType = nameof(Case), TargetId = "c0", Label = "alt" });
+        });
+        var svc = Links(ctx);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.CreateAsync(type, id, nameof(Faction), "f0", null, Viewer("sa-giu")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.UpdateLabelAsync("l1", "neu", Viewer("sa-giu")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.RemoveAsync("l1", Viewer("sa-giu")));
+        await using (var db = ctx.NewContext())
+        {
+            Assert.Equal("alt", db.Links.Single().Label);
+        }
+
+        await svc.CreateAsync(type, id, nameof(Faction), "f0", null, Viewer(OnList));
+        await svc.UpdateLabelAsync("l1", "neu", Viewer(OnList));
+        await using var after = ctx.NewContext();
+        Assert.Equal("neu", after.Links.Single(l => l.Id == "l1").Label);
+        Assert.Equal(2, after.Links.Count());
+    }
+
     private static LinkService Links(SqliteTestContext ctx) => new(ctx.Factory, Substitute.For<IThreatScoreService>());
 
     // ---- children of a person ----
@@ -253,7 +303,144 @@ public sealed class ClearanceReadPathTests
         }
     }
 
+    [Fact]
+    public async Task A_followup_on_a_hidden_record_keeps_its_note_to_itself()
+    {
+        using var ctx = await SeededAsync(db => db.Followups.AddRange(
+            new Followup { Id = "w-dsc", EntityType = nameof(Person), EntityId = "p5", ResponsibleAgentId = "dsc", DueAt = Now, Note = "Falke anrufen" },
+            new Followup { Id = "w-list", EntityType = nameof(Person), EntityId = "p5", ResponsibleAgentId = OnList, DueAt = Now, Note = "Falke anrufen" }));
+        async Task<CalendarEntry> For(string viewer) => Assert.Single(
+            await new CalendarService(ctx.Factory).GetEntriesAsync(Now.AddDays(-1), Now.AddDays(1), Viewer(viewer), CalendarMode.My),
+            e => e.Source == CalendarSource.Followup);
+
+        Assert.Equal("Wiedervorlage fällig", (await For("dsc")).Title);
+        var shown = (await For(OnList)).Title;
+        Assert.Contains("Nadel Person L5", shown);
+        Assert.Contains("Falke anrufen", shown);
+    }
+
+    // ---- sources ----
+
+    [Theory]
+    [InlineData(SourceType.Internal, nameof(Person), "p5", "Nadel Person L5")]
+    [InlineData(SourceType.Internal, nameof(Case), "c5", "Nadel Vorgang L5")]
+    [InlineData(SourceType.Document, nameof(Document), "d5", "Nadel Dokument L5")]
+    public async Task A_source_names_its_target_only_to_who_may_open_it(SourceType kind, string type, string id, string title)
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            db.Sources.Add(new Source
+            {
+                Id = "s1", EntityType = nameof(Case), EntityId = "c0", Type = kind, TargetType = type, TargetId = id,
+                Title = title, Description = "Falke", CreatedAt = Now,
+            });
+            // no target, so nothing to hide
+            db.Sources.Add(new Source { Id = "s2", EntityType = nameof(Case), EntityId = "c0", Type = SourceType.FreeText, Title = "Nadel offen", CreatedAt = Now });
+            db.AuditLogs.Add(new AuditLog
+            {
+                EntityType = nameof(Source), EntityId = "s1", Action = AuditAction.Modified, Timestamp = Now,
+                ChangesJson = $$"""{"Title":["{{title}}","{{title}} neu"]}""",
+            });
+            Log(db, nameof(Source), "s2");
+        });
+        var sources = new SourceService(ctx.Factory, Substitute.For<ISourcesStorageService>(), Substitute.For<INotificationService>());
+        var window = new ChronikQuery(Now.AddDays(-2), Now.AddDays(1), null, null);
+
+        foreach (var viewer in new[] { "dsc", OnList })
+        {
+            var user = Viewer(viewer);
+            var sees = viewer == OnList;
+
+            var listed = (await sources.GetForRecordAsync(nameof(Case), "c0", ViewerScope.From(user))).Single(s => s.Id == "s1");
+            Assert.Equal(sees ? (title, "Falke", id) : ("nicht sichtbare Akte", null, null), (listed.Title, listed.Description, listed.TargetId));
+
+            await using (var db = ctx.NewContext())
+            {
+                var map = await RecordsReference.ResolveAsync(db, [(nameof(Source), "s1")], viewer: DocumentViewerScope.From(user));
+                Assert.Equal(sees ? title : "nicht sichtbare Akte", map[(nameof(Source), "s1")].Display);
+            }
+
+            var timeline = (await new TimelineService(ctx.Factory).GetTimelineAsync(nameof(Case), "c0", user))
+                .Where(e => e.Category == TimelineCategory.Source).Select(e => e.Title).ToList();
+            Assert.Contains($"Quelle hinzugefügt: {(sees ? title : "nicht sichtbare Akte")}", timeline);
+            Assert.Contains("Quelle hinzugefügt: Nadel offen", timeline);
+
+            var events = (await new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded).GetEventsAsync(window, user)).Events;
+            var told = string.Join('|', events.Select(e => $"{e.Detail} {string.Join(',', (e.Changes ?? []).Select(c => $"{c.Alt} {c.New}"))}"));
+            Assert.Equal(sees, told.Contains(title, StringComparison.Ordinal));
+            Assert.Equal(!sees, told.Contains("nicht sichtbare Akte", StringComparison.Ordinal));
+            Assert.Contains("Nadel offen", told);
+
+            var hits = (await SearchTestHost.NewService(ctx).SearchAsync(new SearchCriteria { Text = "Nadel" }, user))
+                .Groups.SelectMany(g => g.Hit).Where(h => h.Category == nameof(Source)).Select(h => h.Snippet).ToList();
+            Assert.Equal(sees, hits.Contains(title));
+            Assert.Contains("Nadel offen", hits);
+        }
+
+        // reading and pinning leave the stored target alone
+        await sources.PinSetAsync("s1", true, Viewer("dsc"));
+        await using var check = ctx.NewContext();
+        var stored = check.Sources.Single(s => s.Id == "s1");
+        Assert.Equal((title, "Falke", type, id, true), (stored.Title, stored.Description, stored.TargetType, stored.TargetId, stored.Pinned));
+    }
+
+    [Fact]
+    public async Task The_change_log_hides_a_source_whose_target_is_hidden()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            foreach (var (id, target) in new[] { ("to-open", "p0"), ("to-eap", "p1") })
+            {
+                db.Sources.Add(new Source { Id = id, EntityType = nameof(Case), EntityId = "c0", Type = SourceType.Internal, TargetType = nameof(Person), TargetId = target, Title = target });
+                Log(db, nameof(Source), id);
+            }
+            db.Sources.Add(new Source { Id = "to-nothing", EntityType = nameof(Case), EntityId = "c0", Type = SourceType.FreeText, Title = "x" });
+            Log(db, nameof(Source), "to-nothing");
+        });
+
+        var rows = (await new AuditLogQueryService(ctx.Factory).QueryChangesAsync(new AuditLogFilter(), Viewer("dsc"))).Rows;
+
+        Assert.Equal(["to-nothing", "to-open"], Sorted(rows.Select(r => r.EntityId)));
+    }
+
     // ---- leads ----
+
+    [Fact]
+    public async Task Shared_laws_and_docs_are_checked_in_one_query_each()
+    {
+        async Task<(int Commands, int Score)> RunAsync(int count)
+        {
+            using var ctx = new SqliteTestContext();
+            using (var db = ctx.NewContext())
+            {
+                db.People.AddRange(Seed.Person("a", "A"), Seed.Person("b", "B"));
+                for (var i = 0; i < count; i++)
+                {
+                    db.Laws.Add(new Law { Id = $"law{i}", Paragraph = $"§ {i}", Title = "x", LawBook = "StGB" });
+                    db.PersonDocs.Add(new PersonDoc { Id = $"doc{i}", PersonId = "a", Timestamp = Now });
+                    db.Observations.Add(new Observation { Id = $"ob{i}", PersonId = "a", Start = Now });
+                    foreach (var person in new[] { "a", "b" })
+                    {
+                        db.Links.Add(new Link { SourceType = nameof(Person), SourceId = person, TargetType = nameof(Law), TargetId = $"law{i}" });
+                        db.Links.Add(new Link { SourceType = nameof(Person), SourceId = person, TargetType = nameof(PersonDoc), TargetId = $"doc{i}" });
+                        db.Links.Add(new Link { SourceType = nameof(Person), SourceId = person, TargetType = nameof(Observation), TargetId = $"ob{i}" });
+                    }
+                }
+                db.SaveChanges();
+            }
+            var counter = new QueryCounter();
+            var svc = new LeadService(counter.FactoryFor(ctx), new MemoryCache(new MemoryCacheOptions()));
+            counter.Reset();
+            var lead = (await svc.GetFeedAsync(Viewer("dsc"))).SelectMany(g => g.Leads).Single(l => l.Key == "LP|a|b");
+            return (counter.Commands, lead.Score);
+        }
+
+        var few = await RunAsync(1);
+        var many = await RunAsync(4);
+
+        Assert.Equal((3, 12), (few.Score, many.Score));
+        Assert.Equal(few.Commands, many.Commands);
+    }
 
     [Fact]
     public async Task A_predicted_link_counts_only_contacts_the_viewer_may_read()
@@ -312,7 +499,7 @@ public sealed class ClearanceReadPathTests
         {
             foreach (var level in Levels)
             {
-                foreach (var (type, prefix) in Types)
+                foreach (var (type, prefix) in AllTypes)
                 {
                     Log(db, type, Id(prefix, level));
                     Read(db, type, Id(prefix, level));
@@ -326,7 +513,7 @@ public sealed class ClearanceReadPathTests
         var changes = await svc.QueryChangesAsync(new AuditLogFilter(), Viewer(viewer));
         var views = await svc.QueryAccessAsync(new AuditLogFilter(), Viewer(viewer));
 
-        foreach (var (type, prefix) in Types)
+        foreach (var (type, prefix) in AllTypes)
         {
             Assert.Equal(Expected(viewer, prefix), Sorted(changes.Rows.Where(r => r.EntityType == type).Select(r => r.EntityId)));
             Assert.Equal(Expected(viewer, prefix), Sorted(views.Rows.Where(r => r.EntityType == type).Select(r => r.EntityId)));
@@ -383,6 +570,95 @@ public sealed class ClearanceReadPathTests
     }
 
     [Fact]
+    public async Task An_entry_that_points_at_a_hidden_record_is_no_row_in_either_log()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            void Both(string type, Action<string, string> add)
+            {
+                foreach (var (suffix, person) in new[] { ("open", "p0"), ("eap", "p1") })
+                {
+                    add($"{type}-{suffix}", person);
+                    Log(db, type, $"{type}-{suffix}");
+                    Read(db, type, $"{type}-{suffix}");
+                }
+            }
+            Both(nameof(Informant), (id, p) => db.Informants.Add(new Informant { Id = id, CaseNumber = id, PersonId = p }));
+            Both(nameof(InformantMeeting), (id, p) => db.InformantMeetings.Add(new InformantMeeting { Id = id, InformantId = p == "p0" ? "Informant-open" : "Informant-eap" }));
+            Both(nameof(EvidenceEntry), (id, p) => db.EvidenceEntries.Add(new EvidenceEntry { Id = id, CaseNumber = id, OwnerType = nameof(Person), OwnerId = p, Timestamp = Now }));
+            Both(nameof(AgentAbduction), (id, p) => db.AgentAbductions.Add(new AgentAbduction { Id = id, CaseNumber = id, PerpetratorType = nameof(Person), PerpetratorId = p, Timestamp = Now }));
+            Both(nameof(AbductionCompromise), (id, p) => db.AbductionCompromises.Add(new AbductionCompromise { Id = id, AbductionId = "AgentAbduction-open", TargetType = nameof(Person), TargetId = p }));
+            Both(nameof(TextImage), (id, p) => db.TextImages.Add(new TextImage { Id = id, EntityType = nameof(Person), EntityId = p, FileNameSaved = id, ContentType = "image/png" }));
+            Both(nameof(PartnerShare), (id, p) => db.PartnerShares.Add(new PartnerShare { Id = id, EntityType = nameof(Person), EntityId = p, Agency = PartnerAgency.LSPD }));
+            Both(nameof(PartnerUnitShare), (id, p) => db.PartnerUnitShares.Add(new PartnerUnitShare { Id = id, EntityType = nameof(Person), EntityId = p, PartnerUnitId = "u" }));
+            Both(nameof(WatchlistEntry), (id, p) => db.Watchlists.Add(new WatchlistEntry { Id = id, AgentId = "x", EntityType = nameof(Person), EntityId = p }));
+            Both(nameof(NooseiConversation), (id, p) => db.NooseiConversations.Add(new NooseiConversation { Id = id, AgentId = "x", Title = "x", AnchorEntityType = nameof(Person), AnchorEntityId = p }));
+            Both(nameof(InvestigationPerson), (id, p) => db.InvestigationPeople.Add(new InvestigationPerson { Id = id, InvestigationId = "i", Name = p, PersonId = p }));
+            Both(nameof(InvestigationInterrogation), (id, p) => db.InvestigationInterrogations.Add(new InvestigationInterrogation { Id = id, InvestigationId = "i", Name = p, InvestigationPersonId = p == "p0" ? "InvestigationPerson-open" : "InvestigationPerson-eap" }));
+            Both(nameof(InvestigationLink), (id, p) => db.InvestigationLinks.Add(new InvestigationLink { Id = id, InvestigationId = "i", RecordType = nameof(Person), RecordId = p }));
+            Both(nameof(EmergencyAlarm), (id, p) => db.EmergencyAlarms.Add(new EmergencyAlarm { Id = id, Situation = "x", OperationId = p == "p0" ? "o0" : "o1" }));
+            Both(nameof(Warrant), (id, p) => db.Warrants.Add(WarrantOn(id, p)));
+            // the case hides it as well
+            db.Warrants.Add(WarrantOn("w-case", "p0", "c1"));
+            Log(db, nameof(Warrant), "w-case");
+            // a comment on an entry on a hidden person, a link to one, an export of one
+            db.Comments.Add(new Comment { Id = "on-evidence", EntityType = nameof(EvidenceEntry), EntityId = "EvidenceEntry-eap", Text = "x" });
+            Log(db, nameof(Comment), "on-evidence");
+            db.Links.Add(new Link { Id = "to-warrant", SourceType = nameof(Case), SourceId = "c0", TargetType = nameof(Warrant), TargetId = "Warrant-eap" });
+            Log(db, nameof(Link), "to-warrant");
+            Read(db, "Export", "Warrant:Warrant-eap");
+            // nobody behind them
+            db.Informants.Add(new Informant { Id = "nameless", CaseNumber = "nameless", RealName = "x" });
+            Log(db, nameof(Informant), "nameless");
+            db.EvidenceEntries.Add(new EvidenceEntry { Id = "own-stock", CaseNumber = "own-stock", OwnerType = "NOOSE", Timestamp = Now });
+            Log(db, nameof(EvidenceEntry), "own-stock");
+            db.EmergencyAlarms.Add(new EmergencyAlarm { Id = "no-operation", Situation = "x" });
+            Log(db, nameof(EmergencyAlarm), "no-operation");
+        });
+        string[] types =
+        [
+            nameof(Informant), nameof(InformantMeeting), nameof(EvidenceEntry), nameof(AgentAbduction), nameof(AbductionCompromise),
+            nameof(TextImage), nameof(PartnerShare), nameof(PartnerUnitShare), nameof(WatchlistEntry), nameof(NooseiConversation),
+            nameof(InvestigationPerson), nameof(InvestigationInterrogation), nameof(InvestigationLink), nameof(EmergencyAlarm), nameof(Warrant),
+        ];
+        var log = new AuditLogQueryService(ctx.Factory);
+
+        var changes = (await log.QueryChangesAsync(new AuditLogFilter(), Viewer("dsc"))).Rows.Select(r => r.EntityId);
+        var views = (await log.QueryAccessAsync(new AuditLogFilter(), Viewer("dsc"))).Rows.Select(r => r.EntityId);
+
+        Assert.Equal(Sorted([.. types.Select(t => $"{t}-open"), "nameless", "own-stock", "no-operation"]), Sorted(changes));
+        Assert.Equal(Sorted(types.Select(t => $"{t}-open")), Sorted(views));
+        // the Board reads them all
+        Assert.Equal((types.Length * 2) + 6, (await log.QueryChangesAsync(new AuditLogFilter(), Viewer("ad"))).TotalCount);
+    }
+
+    [Fact]
+    public async Task A_record_history_leaves_out_hidden_members_and_links()
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            foreach (var (suffix, person) in new[] { ("open", "p0"), ("eap", "p1") })
+            {
+                db.PersonGroupMembers.Add(new PersonGroupMember { Id = $"m-{suffix}", PersonGroupId = "g5", PersonId = person });
+                Log(db, nameof(PersonGroupMember), $"m-{suffix}");
+                db.Links.Add(new Link { Id = $"l-{suffix}", SourceType = nameof(PersonGroup), SourceId = "g5", TargetType = nameof(Person), TargetId = person, Label = "Falke" });
+                Log(db, nameof(Link), $"l-{suffix}");
+            }
+            Log(db, nameof(PersonGroup), "g5");
+            // the reader is on the list, so its changes are theirs to see
+            Log(db, nameof(SapGrant), "g5");
+        });
+        var groups = new PersonGroupService(ctx.Factory, Substitute.For<ICaseNumberService>(), Substitute.For<IPersonService>(),
+            Substitute.For<IThreatScoreService>(), Substitute.For<INotificationService>(), Substitute.For<IPersonGroupPhotoStorageService>(),
+            Substitute.For<IRecencyService>(), new SapGrantService(ctx.Factory));
+
+        var rows = await groups.GetHistoryAsync("g5", ViewerScope.From(Viewer(OnList)));
+
+        Assert.Equal(["g5", "g5", "l-open", "m-open"], Sorted(rows.Select(r => r.EntityId)));
+        Assert.Equal(6, (await groups.GetHistoryAsync("g5", ViewerScope.From(Viewer("ad")))).Count);
+    }
+
+    [Fact]
     public async Task The_change_log_keeps_a_trashed_record_hidden_and_an_open_one_visible()
     {
         using var ctx = await SeededAsync(db =>
@@ -407,6 +683,14 @@ public sealed class ClearanceReadPathTests
         {
             db.Links.Add(new Link { SourceType = nameof(Case), SourceId = "c0", TargetType = nameof(Person), TargetId = "p5", Label = "Tarnname Falke", CreatedAt = Now });
             db.PersonRelations.Add(new PersonRelation { PersonAId = "p0", PersonBId = "p5", Note = "Bruder von Falke", CreatedAt = Now });
+            // entries on the hidden person
+            db.PersonDocs.Add(new PersonDoc { Id = "pd5", PersonId = "p5", Timestamp = Now });
+            db.Warrants.Add(WarrantOn("w5", "p5"));
+            db.Warrants.Add(WarrantOn("w-case", "p0", "c5"));
+            foreach (var (type, id) in new[] { (nameof(PersonDoc), "pd5"), (nameof(Warrant), "w5"), (nameof(Warrant), "w-case") })
+            {
+                db.Links.Add(new Link { SourceType = nameof(Case), SourceId = "c0", TargetType = type, TargetId = id, Label = $"Falke {id}", CreatedAt = Now });
+            }
         });
         var svc = new TimelineService(ctx.Factory);
         static string Text(IEnumerable<TimelineEntry> entries) => string.Join('|', entries.Select(e => $"{e.Title} {e.Detail} {e.Href}"));
@@ -422,7 +706,43 @@ public sealed class ClearanceReadPathTests
             var shown = Text(await svc.GetTimelineAsync(type, id, Viewer(OnList)));
             Assert.Contains("Falke", shown, StringComparison.Ordinal);
             Assert.Contains("L5", shown, StringComparison.Ordinal);
+            if (type == nameof(Case))
+            {
+                Assert.All(new[] { "pd5", "w5", "w-case" }, link => Assert.Contains($"Falke {link}", shown, StringComparison.Ordinal));
+            }
         }
+    }
+
+    [Theory]
+    [InlineData(nameof(Person), "p5")]
+    [InlineData(nameof(PersonDoc), "pd5")]
+    [InlineData(nameof(Observation), "ob5")]
+    [InlineData(nameof(Warrant), "w5")]
+    public async Task The_chronicle_and_the_change_log_drop_the_label_of_a_link_to_a_hidden_entry(string type, string id)
+    {
+        using var ctx = await SeededAsync(db =>
+        {
+            db.PersonDocs.Add(new PersonDoc { Id = "pd5", PersonId = "p5", Timestamp = Now });
+            db.Observations.Add(new Observation { Id = "ob5", PersonId = "p5", Start = Now });
+            db.Warrants.Add(WarrantOn("w5", "p5"));
+            db.Links.Add(new Link { Id = "l1", SourceType = nameof(Case), SourceId = "c0", TargetType = type, TargetId = id, Label = "Falke" });
+            db.AuditLogs.Add(new AuditLog
+            {
+                EntityType = nameof(Link), EntityId = "l1", Action = AuditAction.Modified, Timestamp = Now,
+                ChangesJson = """{"Label":["","Falke"]}""",
+            });
+        });
+        var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+        var window = new ChronikQuery(Now.AddDays(-2), Now.AddDays(1), null, null);
+
+        var hidden = Assert.Single((await svc.GetEventsAsync(window, Viewer("dsc"))).Events);
+        Assert.Equal("mit nicht sichtbare Akte", hidden.Detail);
+        Assert.Null(hidden.Changes);
+        Assert.Contains("Falke", Assert.Single((await svc.GetEventsAsync(window, Viewer(OnList))).Events).Detail);
+
+        var log = new AuditLogQueryService(ctx.Factory);
+        Assert.Empty((await log.QueryChangesAsync(new AuditLogFilter(), Viewer("dsc"))).Rows);
+        Assert.Single((await log.QueryChangesAsync(new AuditLogFilter(), Viewer("ad"))).Rows);
     }
 
     [Fact]
@@ -438,7 +758,7 @@ public sealed class ClearanceReadPathTests
             db.AuditLogs.Add(new AuditLog
             {
                 EntityType = nameof(FactionMember), EntityId = "m1", Action = AuditAction.Modified, Timestamp = Now,
-                ChangesJson = """{"Role":{"alt":"","neu":"Waffenmeister"}}""",
+                ChangesJson = """{"Rank":["","Waffenmeister"]}""",
             });
         });
         var svc = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
@@ -458,6 +778,7 @@ public sealed class ClearanceReadPathTests
             else
             {
                 Assert.Contains("Nadel Person L5", member.Detail);
+                Assert.Contains(member.Changes!, c => c.New == "Waffenmeister");
             }
         }
     }

@@ -473,6 +473,13 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
             records[(nameof(Presentation), id)] = new RecordRef(title, false);
         }
 
+        // label, role, note and source title were written about the record they point at
+        var hiddenRefs = await RecordVisibility.HiddenRefsAsync(db,
+            details.Values.Select(d => d.Reference).OfType<(string, string)>().Where(r => !records.ContainsKey(r)).ToList(), scope, ct);
+        hiddenRefs.UnionWith(await SourceVisibility.HiddenTargetsAsync(db,
+            details.Where(d => d.Key.Type == nameof(Source)).Select(d => d.Value.Reference).OfType<(string, string)>()
+                .Select(r => ((string?)r.Item1, (string?)r.Item2)), scope, ct));
+
         // ---- 7) build ----
         var events = new List<ChronikEvent>(pending.Count + classRows.Count + scoreRows.Count);
 
@@ -488,9 +495,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
                 continue;
             }
             var (category, title) = TimelineDisplay.MapAudit(p.Row.EntityType, p.Row.Action);
-            // label, role and note were written about the hidden record
-            var covered = hasDetail && d.Reference is { } other && RecordVisibility.CarriesLevel(other.Type)
-                && !records.ContainsKey(other);
+            var covered = hasDetail && d.Reference is { } other && hiddenRefs.Contains(other);
             var detail = !hasDetail ? null : covered ? $"{d.Prefix}{HiddenRecord}" : Render(d, records);
             // the feed reads at a glance; the full before/after stays in the audit log view
             var changes = covered ? [] : AuditDisplay.Parse(p.Row.ChangesJson, maxValueLength: 90, entityType: p.Row.EntityType);
@@ -551,7 +556,7 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
 
     private static string? Render(ChronikDetails.Detail detail, Dictionary<(string, string), RecordRef> records)
     {
-        if (detail.Reference is not { } reference)
+        if (detail.Text is not null || detail.Reference is not { } reference)
         {
             return detail.Text;
         }

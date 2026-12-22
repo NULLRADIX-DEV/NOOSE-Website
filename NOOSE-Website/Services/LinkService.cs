@@ -425,7 +425,7 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await Permission.RequireMaySeeClassifiedAsync(db, actor, sourceType, sourceId, cancellationToken);
+        await RequireMaySeeEndAsync(db, actor, sourceType, sourceId, cancellationToken);
 
         // a forged call must not name a target the actor cannot pick; hidden, missing and unknown read alike
         if (!await MayPickAsync(db, targetType, targetId, actor, cancellationToken))
@@ -643,7 +643,19 @@ public class LinkService(IDbContextFactory<AppDbContext> dbFactory, IThreatScore
     private static async Task RequireMaySeeEndsAsync(AppDbContext db, ClaimsPrincipal actor, Link link,
         CancellationToken cancellationToken)
     {
-        await Permission.RequireMaySeeClassifiedAsync(db, actor, link.SourceType, link.SourceId, cancellationToken);
-        await Permission.RequireMaySeeClassifiedAsync(db, actor, link.TargetType, link.TargetId, cancellationToken);
+        await RequireMaySeeEndAsync(db, actor, link.SourceType, link.SourceId, cancellationToken);
+        await RequireMaySeeEndAsync(db, actor, link.TargetType, link.TargetId, cancellationToken);
+    }
+
+    /// <summary>A record by its level, an entry on a record by the record it follows.</summary>
+    private static async Task RequireMaySeeEndAsync(AppDbContext db, ClaimsPrincipal actor, string type, string id,
+        CancellationToken cancellationToken)
+    {
+        await Permission.RequireMaySeeClassifiedAsync(db, actor, type, id, cancellationToken);
+        if (type is nameof(PersonDoc) or nameof(Observation) or nameof(Warrant)
+            && !await Visibility.IsRecordVisibleAsync(db, type, id, ViewerScope.From(actor), cancellationToken))
+        {
+            throw new UnauthorizedAccessException("Diese Akte ist für dich nicht zugänglich.");
+        }
     }
 }

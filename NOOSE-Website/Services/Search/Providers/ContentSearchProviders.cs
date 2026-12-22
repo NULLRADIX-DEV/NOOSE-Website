@@ -66,7 +66,8 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
             .OrderByDescending(source => source.CreatedAt)
             .Select(source => new
             {
-                source.Id, source.EntityType, source.EntityId, source.Title, source.Type, source.TargetId, source.IsInternalOnly,
+                source.Id, source.EntityType, source.EntityId, source.Title, source.Type, source.TargetType, source.TargetId,
+                source.IsInternalOnly,
             })
             .Take(query.PerCategory * 4)
             .ToListAsync(cancellationToken);
@@ -82,6 +83,7 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
         var myTaskforces = await SourceVisibility.MyTaskforceIdsAsync(db, query.Scope, cancellationToken);
         HashSet<string>? released = null;
         HashSet<string>? visibleDocuments = null;
+        var hiddenTargets = new HashSet<(string Type, string Id)>();
         if (query.Scope.PartnerAgency is { } agency)
         {
             released = await PartnerVisibility.VisibleChildIdsAsync(db, nameof(Source),
@@ -96,6 +98,12 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
                         .Where(d => documentIds.Contains(d.Id)).Select(d => d.Id).ToListAsync(cancellationToken))
                     .ToHashSet(StringComparer.Ordinal);
         }
+        else
+        {
+            hiddenTargets = await SourceVisibility.HiddenTargetsAsync(db,
+                raw.Where(r => parents.ContainsKey((r.EntityType, r.EntityId))).Select(r => (r.TargetType, r.TargetId)),
+                query.Scope, cancellationToken);
+        }
 
         var hits = new List<SearchHit>();
         foreach (var r in raw)
@@ -103,6 +111,11 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
             if (!parents.TryGetValue((r.EntityType, r.EntityId), out var parent))
             {
                 continue; // parent invisible, trashed, or of a type the resolver does not know
+            }
+            // a hit would confirm the hidden target's name
+            if (hiddenTargets.Points(r.TargetType, r.TargetId))
+            {
+                continue;
             }
             if (r.IsInternalOnly && !SourceVisibility.MaySee(
                     new Source { IsInternalOnly = true }, r.EntityType, r.EntityId, query.Scope, myTaskforces))

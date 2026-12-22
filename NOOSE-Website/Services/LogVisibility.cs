@@ -1,11 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities.Abductions;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
+using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Informants;
+using NOOSE_Website.Data.Entities.Investigations;
+using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
@@ -13,6 +18,7 @@ using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Data.Entities.Warrants;
+using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 
@@ -27,12 +33,12 @@ namespace NOOSE_Website.Services;
 /// </remarks>
 public static class LogVisibility
 {
-    /// <summary>One reference a child row makes to a record.</summary>
+    /// <summary>One reference a child row makes to a record; an empty one hides nothing.</summary>
     private sealed class ChildRef
     {
         public string Id { get; init; } = string.Empty;
-        public string RecordType { get; init; } = string.Empty;
-        public string RecordId { get; init; } = string.Empty;
+        public string? RecordType { get; init; }
+        public string? RecordId { get; init; }
     }
 
     /// <summary>Audit rows without the ones that name a SAP list, unless the viewer sees every level.</summary>
@@ -43,6 +49,10 @@ public static class LogVisibility
     public static IQueryable<AuditLog> OnlyReadable(this IQueryable<AuditLog> rows, AppDbContext db, ViewerScope scope)
         => scope.Clearance.SeesAll ? rows : Filter(rows.WithoutSapLists(scope.Clearance), db, scope);
 
+    /// <summary>The same for the history of one record the viewer already sees; its own SAP list rows stay.</summary>
+    public static IQueryable<AuditLog> OnlyReadableHistory(this IQueryable<AuditLog> rows, AppDbContext db, ViewerScope scope)
+        => scope.Clearance.SeesAll ? rows : Filter(rows, db, scope);
+
     /// <summary>Access-log rows of records the viewer may open, exports and shares of a record included.</summary>
     public static IQueryable<AccessLog> OnlyReadable(this IQueryable<AccessLog> rows, AppDbContext db, ViewerScope scope)
     {
@@ -50,7 +60,7 @@ public static class LogVisibility
         {
             return rows;
         }
-        foreach (var (type, readable) in Records(db, scope))
+        foreach (var (type, readable) in Parents(db, scope))
         {
             // logged as type:id
             var prefix = type + ":";
@@ -61,9 +71,14 @@ public static class LogVisibility
     }
 
     /// <summary>Ids of one type the viewer may read, trashed ones included; null for a type that follows no record.</summary>
-    /// <remarks>Covers the nine record types and the two person entries that carry links of their own.</remarks>
+    /// <remarks>Covers the nine record types and the entries on them that carry links, sources or comments of their own.</remarks>
     public static IQueryable<string>? ReadableIds(AppDbContext db, string type, ViewerScope scope)
-        => Parents(db, Records(db, scope)).GetValueOrDefault(type);
+        => Parents(db, scope).GetValueOrDefault(type);
+
+    /// <summary>True for a type <see cref="ReadableIds"/> covers.</summary>
+    public static bool IsParent(string type)
+        => RecordVisibility.CarriesLevel(type) || type is nameof(PersonDoc) or nameof(Observation) or nameof(Warrant)
+            or nameof(Informant) or nameof(EvidenceEntry) or nameof(AgentAbduction);
 
     private static Dictionary<string, IQueryable<string>> Records(AppDbContext db, ViewerScope scope)
     {
@@ -86,21 +101,39 @@ public static class LogVisibility
         };
     }
 
-    /// <summary>The records plus the person entries that polymorphic children hang on as well.</summary>
-    private static Dictionary<string, IQueryable<string>> Parents(AppDbContext db, Dictionary<string, IQueryable<string>> records)
+    /// <summary>The records plus the entries that follow them and have children of their own.</summary>
+    private static Dictionary<string, IQueryable<string>> Parents(AppDbContext db, ViewerScope scope)
     {
+        var records = Records(db, scope);
         var people = records[nameof(Person)];
+        var factions = records[nameof(Faction)];
+        var groups = records[nameof(PersonGroup)];
+        var cases = records[nameof(Case)];
+        // as InvestigationAccess: leadership reads every investigation
+        var allInvestigations = !scope.IsPartner && scope.MayAllTaskforces;
         return new Dictionary<string, IQueryable<string>>(records, StringComparer.Ordinal)
         {
             [nameof(PersonDoc)] = db.PersonDocs.IgnoreQueryFilters().Where(d => people.Contains(d.PersonId)).Select(d => d.Id),
             [nameof(Observation)] = db.Observations.IgnoreQueryFilters().Where(o => people.Contains(o.PersonId)).Select(o => o.Id),
+            [nameof(Warrant)] = db.Warrants.IgnoreQueryFilters()
+                .Where(w => people.Contains(w.PersonId) && (w.CaseId == null || cases.Contains(w.CaseId))
+                    && (allInvestigations || w.InvestigationId == null)).Select(w => w.Id),
+            [nameof(Informant)] = db.Informants.IgnoreQueryFilters()
+                .Where(i => (i.PersonId == null || people.Contains(i.PersonId)) && (i.FactionId == null || factions.Contains(i.FactionId)))
+                .Select(i => i.Id),
+            [nameof(EvidenceEntry)] = db.EvidenceEntries.IgnoreQueryFilters()
+                .Where(e => e.OwnerType != nameof(Person) || people.Contains(e.OwnerId!)).Select(e => e.Id),
+            [nameof(AgentAbduction)] = db.AgentAbductions.IgnoreQueryFilters()
+                .Where(a => (a.PerpetratorType != nameof(Person) || people.Contains(a.PerpetratorId))
+                    && (a.PerpetratorType != nameof(Faction) || factions.Contains(a.PerpetratorId))
+                    && (a.PerpetratorType != nameof(PersonGroup) || groups.Contains(a.PerpetratorId))).Select(a => a.Id),
         };
     }
 
     private static IQueryable<T> Filter<T>(IQueryable<T> rows, AppDbContext db, ViewerScope scope)
         where T : class, IRecordLogRow
     {
-        var parents = Parents(db, Records(db, scope));
+        var parents = Parents(db, scope);
         foreach (var (type, readable) in parents)
         {
             rows = rows.Follow(type, readable);
@@ -120,8 +153,6 @@ public static class LogVisibility
             .Follow(nameof(PersonPhoto), db.PersonPhotos.IgnoreQueryFilters().Where(x => people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(PersonRelation), db.PersonRelations.IgnoreQueryFilters()
                 .Where(x => people.Contains(x.PersonAId) && people.Contains(x.PersonBId)).Select(x => x.Id))
-            .Follow(nameof(Warrant), db.Warrants.IgnoreQueryFilters()
-                .Where(x => people.Contains(x.PersonId) && (x.CaseId == null || cases.Contains(x.CaseId))).Select(x => x.Id))
             .Follow(nameof(FactionMember), db.FactionMembers.IgnoreQueryFilters()
                 .Where(x => factions.Contains(x.FactionId) && people.Contains(x.PersonId)).Select(x => x.Id))
             .Follow(nameof(FactionPhoto), db.FactionPhotos.IgnoreQueryFilters().Where(x => factions.Contains(x.FactionId)).Select(x => x.Id))
@@ -141,7 +172,24 @@ public static class LogVisibility
             .Follow(nameof(DrugRoutePhoto), db.DrugRoutePhotos.IgnoreQueryFilters()
                 .Where(x => routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(OperationLogEntry), db.OperationLogEntries.IgnoreQueryFilters()
-                .Where(x => operations.Contains(x.OperationId)).Select(x => x.Id));
+                .Where(x => operations.Contains(x.OperationId)).Select(x => x.Id))
+            // its text became the operation's title
+            .Follow(nameof(EmergencyAlarm), db.EmergencyAlarms
+                .Where(x => x.OperationId == null || operations.Contains(x.OperationId)).Select(x => x.Id));
+
+        // ---- entries of an entry ----
+        var informants = parents[nameof(Informant)];
+        var abductions = parents[nameof(AgentAbduction)];
+        var suspects = db.InvestigationPeople.IgnoreQueryFilters()
+            .Where(x => x.PersonId == null || people.Contains(x.PersonId)).Select(x => x.Id);
+        rows = rows
+            .Follow(nameof(InformantMeeting), db.InformantMeetings.IgnoreQueryFilters()
+                .Where(x => informants.Contains(x.InformantId)).Select(x => x.Id))
+            .Follow(nameof(AbductionCompromise), db.AbductionCompromises
+                .Where(x => abductions.Contains(x.AbductionId)).Select(x => x.Id))
+            .Follow(nameof(InvestigationPerson), suspects)
+            .Follow(nameof(InvestigationInterrogation), db.InvestigationInterrogations.IgnoreQueryFilters()
+                .Where(x => x.InvestigationPersonId == null || suspects.Contains(x.InvestigationPersonId)).Select(x => x.Id));
 
         // ---- public notices and what hangs on them ----
         var notices = db.OeffentlicheFahndungen.IgnoreQueryFilters()
@@ -167,12 +215,12 @@ public static class LogVisibility
             .Except(nameof(FahndungKopfgeldAnteil), db.FahndungKopfgeldAnteile.Where(x => !notices.Contains(x.WantedId)).Select(x => x.Id))
             .Except(nameof(HinweisBelohnung), db.HinweisBelohnungen.Where(x => !notices.Contains(x.Share!.WantedId)).Select(x => x.Id));
 
-        // ---- polymorphic; a link names two records ----
+        // ---- polymorphic; a link and a source may name two records ----
         IQueryable<string> Open(IQueryable<ChildRef> refs)
         {
             foreach (var (type, readable) in parents)
             {
-                refs = refs.Where(r => r.RecordType != type || readable.Contains(r.RecordId));
+                refs = refs.Where(r => r.RecordType != type || readable.Contains(r.RecordId!));
             }
             return refs.Select(r => r.Id);
         }
@@ -181,6 +229,22 @@ public static class LogVisibility
                 .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
             .Follow(nameof(Source), Open(db.Sources.IgnoreQueryFilters()
                 .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
+            .Follow(nameof(Source), Open(db.Sources.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.TargetType, RecordId = x.TargetId })))
+            .Follow(nameof(TextImage), Open(db.TextImages.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
+            .Follow(nameof(PartnerShare), Open(db.PartnerShares.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
+            .Follow(nameof(PartnerUnitShare), Open(db.PartnerUnitShares.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
+            .Follow(nameof(WatchlistEntry), Open(db.Watchlists.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
+            .Follow(nameof(NooseiConversation), Open(db.NooseiConversations.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.AnchorEntityType, RecordId = x.AnchorEntityId })))
+            .Follow(nameof(AbductionCompromise), Open(db.AbductionCompromises
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.TargetType, RecordId = x.TargetId })))
+            .Follow(nameof(InvestigationLink), Open(db.InvestigationLinks.IgnoreQueryFilters()
+                .Select(x => new ChildRef { Id = x.Id, RecordType = x.RecordType, RecordId = x.RecordId })))
             .Follow(nameof(Followup), Open(db.Followups.IgnoreQueryFilters()
                 .Select(x => new ChildRef { Id = x.Id, RecordType = x.EntityType, RecordId = x.EntityId })))
             .Follow(nameof(CustomFieldValue), Open(db.CustomFieldValues

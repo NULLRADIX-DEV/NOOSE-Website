@@ -2344,9 +2344,10 @@ public sealed class MySqlTranslationTests : IDisposable
         foreach (var type in new[]
         {
             nameof(Person), "Faction", "PersonGroup", "Party", "DrugRoute", "Operation", "Case", "LibraryFile", "Document",
-            nameof(PersonDoc), nameof(Observation),
+            nameof(PersonDoc), nameof(Observation), "Warrant", "Informant", "EvidenceEntry", "AgentAbduction",
         })
         {
+            Assert.True(LogVisibility.IsParent(type));
             var sql = LogVisibility.ReadableIds(_db, type, scope)!.Where(id => ids.Contains(id)).ToQueryString();
 
             Assert.Contains("`SapFreigaben`", sql, StringComparison.Ordinal);
@@ -2354,6 +2355,7 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.DoesNotContain("`IstGeloescht`",
             LogVisibility.ReadableIds(_db, nameof(Person), scope)!.ToQueryString(), StringComparison.Ordinal);
         Assert.Null(LogVisibility.ReadableIds(_db, "Taskforce", scope));
+        Assert.False(LogVisibility.IsParent("Taskforce"));
     }
 
     [Fact]

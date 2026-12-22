@@ -997,7 +997,8 @@ public class PersonService(
         var ids = new HashSet<string>(docIds) { personId };
         var types = new[] { nameof(Person), nameof(PersonDoc), nameof(SapGrant) };
 
-        return await db.AuditLogs
+        // a member, an entry or a link may name a record above the reader
+        return await db.AuditLogs.OnlyReadableHistory(db, scope)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);

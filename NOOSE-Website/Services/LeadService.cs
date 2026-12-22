@@ -9,11 +9,13 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Jobs;
 using NOOSE_Website.Data.Entities.Leads;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
+using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Leads;
 
@@ -122,6 +124,14 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
                 nameof(Operation) => await RecordVisibility.VisibleIdsAsync<Operation>(db, ids, scope.Clearance, ct),
                 nameof(Case) => await RecordVisibility.VisibleIdsAsync<Case>(db, ids, scope.Clearance, ct),
                 nameof(Document) => await DocumentVisibility.VisibleIdsAsync(db, ids, scope.AsDocumentScope(), ct),
+                // each follows its own rule
+                nameof(Law) => await IdsAsync(db.Laws.Select(g => g.Id), ids, ct),
+                nameof(PersonDoc) => await IdsAsync(db.PersonDocs
+                    .Join(db.People.OnlyVisible(db, scope), d => d.PersonId, p => p.Id, (d, p) => d.Id), ids, ct),
+                nameof(Observation) => await IdsAsync(db.Observations
+                    .Join(db.People.OnlyVisible(db, scope), o => o.PersonId, p => p.Id, (o, p) => o.Id), ids, ct),
+                nameof(Warrant) => await IdsAsync(db.Warrants.OnlyVisible(db, scope).Select(w => w.Id), ids, ct),
+                nameof(Job) => await IdsAsync(db.Jobs.OnlyVisible(db, scope.MayClassifiedRead, scope.MeId).Select(j => j.Id), ids, ct),
                 nameof(Taskforce) => await TaskforceVisibility.VisibleIdsAsync(db, ids, scope.MayAllTaskforces, scope.MeId, ct),
                 // few of these, and each type has its own rule
                 _ => await OneByOneAsync(db, group.Key, ids, scope, ct),
@@ -130,6 +140,9 @@ public class LeadService(IDbContextFactory<AppDbContext> dbFactory, IMemoryCache
         }
         return visible;
     }
+
+    private static async Task<HashSet<string>> IdsAsync(IQueryable<string> visible, List<string> ids, CancellationToken ct)
+        => (await visible.Where(id => ids.Contains(id)).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
     private static async Task<HashSet<string>> OneByOneAsync(AppDbContext db, string type, List<string> ids, ViewerScope scope,
         CancellationToken ct)

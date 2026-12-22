@@ -183,7 +183,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
         }
         var sources = await sourceQuery
-            .Select(q => new { q.Id, q.Title, q.Type, q.CreatedAt, q.CreatedById })
+            .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
         {
@@ -191,10 +191,13 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             sources = sources.Where(q => q.Type != SourceType.Internal && q.Type != SourceType.Document).ToList();
             sources = await PartnerVisibility.FilterChildrenAsync(db, entityType, entityId, nameof(Source), sources, q => q.Id, agency!.Value, meId, cancellationToken);
         }
+        HashSet<(string Type, string Id)> hiddenTargets = isPartner ? [] : await SourceVisibility.HiddenTargetsAsync(db,
+            sources.Select(q => (q.TargetType, q.TargetId)), scope, cancellationToken);
         foreach (var q in sources)
         {
             Remember(actorIds, q.CreatedById);
-            var title = string.IsNullOrWhiteSpace(q.Title) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {q.Title}";
+            var named = hiddenTargets.Points(q.TargetType, q.TargetId) ? SourceVisibility.HiddenTarget : q.Title;
+            var title = string.IsNullOrWhiteSpace(named) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {named}";
             raw.Add(new Raw(q.CreatedAt, TimelineCategory.Source, title,
                 SourceTypeDisplay.Name(q.Type), null, q.CreatedById, null, null));
         }

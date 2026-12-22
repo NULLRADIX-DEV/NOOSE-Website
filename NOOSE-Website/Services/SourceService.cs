@@ -25,7 +25,7 @@ public class SourceService(
             return new();
         }
 
-        var sources = await db.Sources
+        var sources = await db.Sources.AsNoTracking()
             .Where(q => q.EntityType == entityType && q.EntityId == entityId)
             .OrderByDescending(q => q.Pinned)
             .ThenByDescending(q => q.CreatedAt)
@@ -59,6 +59,20 @@ public class SourceService(
         {
             var myTaskforces = await SourceVisibility.MyTaskforceIdsAsync(db, scope, cancellationToken);
             sources = sources.OnlyVisible(entityType, entityId, scope, myTaskforces);
+        }
+
+        if (!scope.IsPartner)
+        {
+            var hidden = await SourceVisibility.HiddenTargetsAsync(db,
+                sources.Select(s => (s.TargetType, s.TargetId)), scope, cancellationToken);
+            foreach (var s in sources.Where(s => hidden.Points(s.TargetType, s.TargetId)))
+            {
+                // display copy, never saved
+                s.Title = SourceVisibility.HiddenTarget;
+                s.Description = null;
+                s.TargetType = null;
+                s.TargetId = null;
+            }
         }
 
         return sources;

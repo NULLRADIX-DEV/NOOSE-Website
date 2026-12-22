@@ -52,10 +52,17 @@ public static class RecordsReference
         if (sourceIds.Count > 0)
         {
             var sources = await db.Sources.Where(q => sourceIds.Contains(q.Id))
-                .Select(q => new { q.Id, q.Title, q.Type, q.Url, q.EntityType, q.EntityId })
+                .Select(q => new { q.Id, q.Title, q.Type, q.Url, q.EntityType, q.EntityId, q.TargetType, q.TargetId })
                 .ToListAsync(ct);
             var parentsRefs = sources.Select(q => (q.EntityType, q.EntityId)).Distinct().ToList();
             await ResolveRecordsAsync(db, parentsRefs, map, mayAllTaskforces, meId, viewer, ct);
+            // apart from the map: nobody asked for the targets
+            var targets = new Dictionary<(string, string), Resolution>();
+            if (viewer is not null)
+            {
+                await ResolveRecordsAsync(db, sources.Where(q => q.TargetType != null && q.TargetId != null)
+                    .Select(q => (q.TargetType!, q.TargetId!)).Distinct().ToList(), targets, mayAllTaskforces, meId, viewer, ct);
+            }
             foreach (var q in sources)
             {
                 // hidden parent hides it
@@ -69,8 +76,11 @@ public static class RecordsReference
                     SourceType.Link => string.IsNullOrWhiteSpace(q.Url) ? null : q.Url,
                     _ => parents.Href is { } h ? $"{h}?tab=quellen" : null,
                 };
+                // the title mostly repeats the target's name
+                var targetHidden = viewer is not null && q.TargetType is { } type && q.TargetId is { } id
+                    && RecordVisibility.CarriesLevel(type) && !targets.ContainsKey((type, id));
                 map[(nameof(Source), q.Id)] = new Resolution(
-                    string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,
+                    targetHidden ? SourceVisibility.HiddenTarget : string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,
                     parents.Classified, href, parents.Level);
             }
         }

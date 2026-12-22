@@ -89,7 +89,8 @@ public class CalendarService(IDbContextFactory<AppDbContext> dbFactory) : ICalen
                 // always show; never name a hidden parent
                 var mayName = parents.Display is not null && !(parents.IsCovert && !scope.MayClassifiedRead);
                 var @base = mayName ? $"Wiedervorlage: {parents.Display}" : "Wiedervorlage fällig";
-                var title = string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
+                // the note was written about the record
+                var title = !mayName || string.IsNullOrWhiteSpace(w.Note) ? @base : $"{@base} · {w.Note}";
                 entries.Add(new CalendarEntry($"wv:{w.Id}", title, Local(w.DueAt), null,
                     false, CalendarSource.Followup, mayName ? parents.Href : null,
                     // same gate as the title and the link: a classified parent is not named, not linked, not referenced

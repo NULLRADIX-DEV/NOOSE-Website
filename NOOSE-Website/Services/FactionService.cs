@@ -1018,7 +1018,8 @@ public class FactionService(
         ids.UnionWith(relationIds);
         var types = new[] { nameof(Faction), nameof(FactionMember), nameof(FactionAgent), nameof(Link), nameof(SapGrant) };
 
-        return await db.AuditLogs
+        // a member, an entry or a link may name a record above the reader
+        return await db.AuditLogs.OnlyReadableHistory(db, scope)
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
