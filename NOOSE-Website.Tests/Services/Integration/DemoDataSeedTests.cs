@@ -104,6 +104,10 @@ public sealed class DemoDataSeedTests
         Assert.True(await db.MeetingMeasures.AnyAsync());
         Assert.True(await db.AgentRankHistories.AnyAsync(h => h.AgentId == "demo-agent-wolf"));
 
+        // the late people have a history too
+        var late = await db.People.Where(p => p.SecrecyLevel == DocumentClassification.DepartmentCiu).Select(p => p.Id).SingleAsync();
+        Assert.True(await db.ClassificationHistory.AnyAsync(h => h.EntityId == late));
+
         // every level once
         var levels = await db.People.Select(p => p.SecrecyLevel).Distinct().ToListAsync();
         Assert.Equal(Enum.GetValues<DocumentClassification>().Order(), levels.Order());
