@@ -1145,6 +1145,8 @@ public static class ChangelogContent
             Fix("3.2.57-archiv-suche", "Doks archivierter Personen erscheinen in der Suche nur noch, wenn du das Archiv "
                 + "einschließt. Archivierte Akten fehlen jetzt auch bei den größten Bewegungen im Bedrohungs-Score.",
                 "Suche"),
+            Besser("3.2.58-neuerungen-nach-updates", "Die Neuerungen sind nach Updates sortiert: das neueste steht "
+                + "aufgeklappt oben, und was du noch nicht gelesen hast, ist gekennzeichnet.", "Bedienung"),
         ]),
     ];
 }
