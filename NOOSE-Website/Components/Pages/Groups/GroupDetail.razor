@@ -7,6 +7,8 @@
 @inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -54,6 +56,7 @@ else
         <GroupCard Group="_group" Progress="_progress" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" Settled="_progressLoaded" ShowProgress="@(!_isPartner)"
                    TitleImagePhotoId="@RecordAvatar.ProfileId(_group.Photos)"
                    User="_user" Changed="NewLoadAsync"
+                   Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                    Footer="@(_isPartner ? null : Tags)">
             <Actions>
             @if (_header is not null)
@@ -99,7 +102,7 @@ else
 
     @if (_group.SecrecyLevel == DocumentClassification.Sap)
     {
-        <SapMembersPanel EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Changed="NewLoadAsync" />
+        <SapMembersPanel EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
     }
 
     @if (_renderTabs.Count == 0)
@@ -125,21 +128,25 @@ else
             else
             {
                 <MudStack Spacing="3">
-                    @if (!string.IsNullOrWhiteSpace(_body.Targets))
+                    @foreach (var (field, icon) in Texts)
                     {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Ziele</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Targets" /></MudText>
-                        </div>
+                        <InlineField @key="field" Label="@PersonGroupFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
+                                     DraftKey="@(DraftKeys.In($"personengruppe:{_group.Id}", field.ToString().ToLowerInvariant()))"
+                                     ImageOwnerType="@nameof(PersonGroup)" ImageOwnerId="@_group.Id" Save="@(SaveOf(field))" />
                     }
-                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    @if (_mayInline)
                     {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Description" /></MudText>
-                        </div>
+                        <section class="noose-aktentext">
+                            <span class="noose-aktenkopf-label">
+                                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                @PersonGroupFieldDisplay.Label(PersonGroupField.EstimatedMemberCount)
+                            </span>
+                            <InlineField Bare="true" Editable="true" Label="@PersonGroupFieldDisplay.Label(PersonGroupField.EstimatedMemberCount)"
+                                         Kind="InlineFieldKind.Text" Value="@Of(PersonGroupField.EstimatedMemberCount)"
+                                         Save="@(SaveOf(PersonGroupField.EstimatedMemberCount))" />
+                        </section>
                     }
-                    @if (string.IsNullOrWhiteSpace(_body.Targets) && string.IsNullOrWhiteSpace(_body.Description))
+                    @if (!_mayInline && string.IsNullOrWhiteSpace(_body.Targets) && string.IsNullOrWhiteSpace(_body.Description))
                     {
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
                     }
@@ -259,6 +266,9 @@ else
     };
 
     private bool _isPartner;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
     // slot reserved early
     private bool _hasChannels;
     private bool _leadLoaded;
@@ -342,9 +352,10 @@ else
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(PersonGroup), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels);
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -361,6 +372,11 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _group is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         if (_group is not null && TabOn("historie"))
         {
@@ -393,9 +409,10 @@ else
         var scope = ViewerScope.From(_user);
         var head = GroupService.GetHeadAsync(id, scope, run);
         var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(head, tabs);
+            await Task.WhenAll(head, tabs, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -408,6 +425,11 @@ else
         var fresh = await head;
         _group = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -493,6 +515,50 @@ else
     }
 
     public void Dispose() => _phases.Dispose();
+
+    private static readonly (PersonGroupField Field, string Icon)[] Texts =
+    [
+        (PersonGroupField.Targets, Icons.Material.Filled.TrackChanges),
+        (PersonGroupField.Description, Icons.Material.Filled.Notes),
+    ];
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _group is { } record
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(PersonGroup), record.Id, record.SecrecyLevel);
+
+    // body loads later
+    private string? Of(PersonGroupField field)
+    {
+        var input = PersonGroupInput.From(_group!);
+        input.Targets = _body.Targets;
+        input.Description = _body.Description;
+        return PersonGroupFieldFormat.Of(field, input);
+    }
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonGroupField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(PersonGroupField field, string? expected, string? value)
+    {
+        if (_group is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await GroupService.PatchFieldAsync(_group.Id, new FieldPatch<PersonGroupField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_group is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(PersonGroup), shown.Id,
+                shown.SecrecyLevel, PersonGroupField.SecrecyLevel, _user, (patch, reason, list) => GroupService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
+    }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

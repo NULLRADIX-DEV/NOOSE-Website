@@ -7,6 +7,8 @@
 @inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -62,6 +64,7 @@ else
     }
 
         <CaseCard Case="_case" CaseLead="_caseLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
+                  Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                   Footer="@(_isPartner ? null : Tags)">
             <Actions>
             <ActionDrops>
@@ -103,7 +106,7 @@ else
 
     @if (_case.SecrecyLevel == DocumentClassification.Sap)
     {
-        <SapMembersPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Changed="NewLoadAsync" />
+        <SapMembersPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
     }
 
     @if (_renderTabs.Count == 0)
@@ -129,19 +132,13 @@ else
             else
             {
                 <MudStack Spacing="3">
-                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    @foreach (var (field, icon) in Texts)
                     {
-                        <RecordTextBlock Label="Sachverhalt / Beschreibung" Icon="@Icons.Material.Filled.Notes" Text="@_body.Description" />
+                        <InlineField @key="field" Label="@CaseFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
+                                     DraftKey="@(DraftKeys.In($"vorgang:{_case.Id}", field.ToString().ToLowerInvariant()))"
+                                     ImageOwnerType="@nameof(Case)" ImageOwnerId="@_case.Id" Save="@(SaveOf(field))" />
                     }
-                    @if (!string.IsNullOrWhiteSpace(_body.Summary))
-                    {
-                        <RecordTextBlock Label="Aktueller Stand" Icon="@Icons.Material.Filled.Update" Text="@_body.Summary" />
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_body.ClosingNote))
-                    {
-                        <RecordTextBlock Label="Abschlussvermerk" Icon="@Icons.Material.Filled.TaskAlt" Text="@_body.ClosingNote" />
-                    }
-                    @if (string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Summary) && string.IsNullOrWhiteSpace(_body.ClosingNote))
+                    @if (!_mayInline && string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Summary) && string.IsNullOrWhiteSpace(_body.ClosingNote))
                     {
                         <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
                     }
@@ -235,6 +232,9 @@ else
     };
 
     private bool _isPartner;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
     // slot reserved early
     private bool _hasChannels;
     private bool _leadLoaded;
@@ -313,9 +313,10 @@ else
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(Case), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels);
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -332,6 +333,11 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _case is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         if (_case is not null && TabOn("historie"))
         {
@@ -364,9 +370,10 @@ else
         var scope = ViewerScope.From(_user);
         var head = CaseService.GetHeadAsync(id, scope, run);
         var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(head, tabs);
+            await Task.WhenAll(head, tabs, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -379,6 +386,11 @@ else
         var fresh = await head;
         _case = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -449,6 +461,52 @@ else
     }
 
     public void Dispose() => _phases.Dispose();
+
+    private static readonly (CaseField Field, string Icon)[] Texts =
+    [
+        (CaseField.Description, Icons.Material.Filled.Notes),
+        (CaseField.Summary, Icons.Material.Filled.Update),
+        (CaseField.ClosingNote, Icons.Material.Filled.TaskAlt),
+    ];
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _case is { } record
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Case), record.Id, record.SecrecyLevel);
+
+    // body loads later
+    private string? Of(CaseField field)
+    {
+        var input = CaseInput.From(_case!);
+        input.Description = _body.Description;
+        input.Summary = _body.Summary;
+        input.ClosingNote = _body.ClosingNote;
+        return CaseFieldFormat.Of(field, input);
+    }
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(CaseField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(CaseField field, string? expected, string? value)
+    {
+        if (_case is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await CaseService.PatchFieldAsync(_case.Id, new FieldPatch<CaseField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_case is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Case), shown.Id,
+                shown.SecrecyLevel, CaseField.SecrecyLevel, _user, (patch, reason, list) => CaseService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
+    }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

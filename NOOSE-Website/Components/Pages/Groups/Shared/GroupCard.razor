@@ -1,6 +1,7 @@
 @* Person group record head: kind, lead, capture progress and freshness. *@
 <RecordHead Kind="Personengruppe" Title="@Group.Name" CaseNumber="@Group.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Group.Classification)" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Group.Classification)" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? TitleField : null)">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -13,11 +14,18 @@
         }
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Group.SecrecyLevel" Class="ma-0" />
+        <InlineClearance Level="Group.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
     </TitleMarkers>
     <Markers>
-        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Filled" Class="ma-0"
-                 Icon="@KindIcon(Group.Kind)">@GroupsKindDisplay.Name(Group.Kind)</MudChip>
+        @if (Inline)
+        {
+            <InlineField Bare="true" Editable="true" Label="Kategorie" Kind="InlineFieldKind.Select" Options="KindOptions"
+                         Value="@Of(PersonGroupField.Kind)" Save="@(SaveOf(PersonGroupField.Kind))" Display="KindChip" />
+        }
+        else
+        {
+            @KindChip
+        }
         <ClassificationBadge Value="Group.Classification" />
     </Markers>
     <Facts>
@@ -79,6 +87,31 @@
 
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<PersonGroupField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
+    // renamed labels apply
+    private static IReadOnlyList<(string Value, string Label)> KindOptions
+        => GroupsKindDisplay.All.Select(k => (k.ToString(), GroupsKindDisplay.Name(k))).ToList();
+
+    private string? Of(PersonGroupField field) => PersonGroupFieldFormat.Of(field, PersonGroupInput.From(Group));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PersonGroupField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
+
+    private RenderFragment TitleField => @<InlineField Bare="true" Editable="true" Required="true" Label="Name"
+                                                       Kind="InlineFieldKind.Text" Value="@Of(PersonGroupField.Name)"
+                                                       Save="@(SaveOf(PersonGroupField.Name))" />;
+
+    private RenderFragment KindChip => @<MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Filled" Class="ma-0"
+                                                 Icon="@KindIcon(Group.Kind)">@GroupsKindDisplay.Name(Group.Kind)</MudChip>;
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
 

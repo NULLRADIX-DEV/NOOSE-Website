@@ -7,6 +7,8 @@
 @inject PrefetchCache Prefetch
 @inject ITimelineService TimelineService
 @inject IRecordHeaderService HeaderService
+@inject ISystemSettingService Settings
+@inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -53,6 +55,7 @@ else
         <DrugRouteCard Route="_route" StationCount="@(_isPartner ? null : _stationCount)" PersonCount="@(_isPartner ? null : _personCount)" CountsLoading="@(!_isPartner)"
                        TitleImagePhotoId="@RecordAvatar.ProfileId(_route.Photos)"
                        User="_user" Changed="NewLoadAsync"
+                       Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
                        Footer="@(_isPartner ? null : Tags)">
             <Actions>
             <ActionDrops>
@@ -94,7 +97,7 @@ else
 
     @if (_route.SecrecyLevel == DocumentClassification.Sap)
     {
-        <SapMembersPanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Changed="NewLoadAsync" />
+        <SapMembersPanel EntityType="@nameof(DrugRoute)" EntityId="@_route.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
     }
 
     @if (_renderTabs.Count == 0)
@@ -116,7 +119,15 @@ else
             <MudStack Spacing="3">
                 <div>
                     <MudText Typo="Typo.subtitle2">Ware</MudText>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</MudText>
+                    @if (_mayInline)
+                    {
+                        <InlineField Bare="true" Editable="true" Label="Ware" Kind="InlineFieldKind.Text"
+                                     Value="@Of(DrugRouteField.Substance)" Save="@(SaveOf(DrugRouteField.Substance))" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</MudText>
+                    }
                 </div>
                 <div>
                     <MudText Typo="Typo.subtitle2">Fraktion</MudText>
@@ -135,28 +146,13 @@ else
                 }
                 else
                 {
-                    @if (!string.IsNullOrWhiteSpace(_body.Description))
+                    @foreach (var (field, icon) in Texts)
                     {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Beschreibung</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Description" /></MudText>
-                        </div>
+                        <InlineField @key="field" Label="@DrugRouteFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
+                                     DraftKey="@(DraftKeys.In($"drogenroute:{_route.Id}", field.ToString().ToLowerInvariant()))"
+                                     ImageOwnerType="@nameof(DrugRoute)" ImageOwnerId="@_route.Id" Save="@(SaveOf(field))" />
                     }
-                    @if (!string.IsNullOrWhiteSpace(_body.Findings))
-                    {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Erkenntnisse</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Findings" /></MudText>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_body.Remarks))
-                    {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary"><MentionDisplay Text="@_body.Remarks" /></MudText>
-                        </div>
-                    }
-                    @if (string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Findings) && string.IsNullOrWhiteSpace(_body.Remarks))
+                    @if (!_mayInline && string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Findings) && string.IsNullOrWhiteSpace(_body.Remarks))
                     {
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung und keine Erkenntnisse erfasst.</MudText>
                     }
@@ -225,6 +221,9 @@ else
     };
 
     private bool _isPartner;
+    private bool _mayInline;
+    // list panel reloads
+    private int _sapVersion;
     // slot reserved early
     private bool _hasChannels;
     private DrugRoute? _route;
@@ -303,9 +302,10 @@ else
         var tabs = VisibleTabsAsync(id, run);
         var followed = HeaderService.IsFollowedAsync(nameof(DrugRoute), id, _user, run);
         var channels = HeaderService.HasShareChannelsAsync(_user, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(opened, tabs, followed, channels);
+            await Task.WhenAll(opened, tabs, followed, channels, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -322,6 +322,11 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _route is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         if (_route is not null && TabOn("historie"))
         {
@@ -354,9 +359,10 @@ else
         var scope = ViewerScope.From(_user);
         var head = RouteService.GetHeadAsync(id, scope, run);
         var tabs = VisibleTabsAsync(id, run);
+        var settings = Settings.GetAsync();
         try
         {
-            await Task.WhenAll(head, tabs);
+            await Task.WhenAll(head, tabs, settings);
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
@@ -369,6 +375,11 @@ else
         var fresh = await head;
         _route = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
+        await ApplyInlineModeAsync((await settings).InlineEditing);
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
         RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
@@ -424,6 +435,52 @@ else
     }
 
     public void Dispose() => _phases.Dispose();
+
+    private static readonly (DrugRouteField Field, string Icon)[] Texts =
+    [
+        (DrugRouteField.Description, Icons.Material.Filled.Notes),
+        (DrugRouteField.Findings, Icons.Material.Filled.Lightbulb),
+        (DrugRouteField.Remarks, Icons.Material.Filled.StickyNote2),
+    ];
+
+    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
+        => _mayInline = _route is { } record
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(DrugRoute), record.Id, record.SecrecyLevel);
+
+    // body loads later
+    private string? Of(DrugRouteField field)
+    {
+        var input = DrugRouteInput.From(_route!);
+        input.Description = _body.Description;
+        input.Findings = _body.Findings;
+        input.Remarks = _body.Remarks;
+        return DrugRouteFieldFormat.Of(field, input);
+    }
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(DrugRouteField field)
+        => (expected, value) => PatchAsync(field, expected, value);
+
+    private async Task<InlineSaveOutcome> PatchAsync(DrugRouteField field, string? expected, string? value)
+    {
+        if (_route is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await RouteService.PatchFieldAsync(_route.Id, new FieldPatch<DrugRouteField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_route is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(DrugRoute), shown.Id,
+                shown.SecrecyLevel, DrugRouteField.SecrecyLevel, _user, (patch, reason, list) => RouteService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
+    }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)
     {

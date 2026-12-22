@@ -38,6 +38,10 @@ else
     }
 
     @* pinned to the bottom of the screen below 960px; from 960px up the left-aligned row as before *@
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
@@ -55,6 +59,9 @@ else
 
     private MudForm _form = default!;
     private PersonGroupInput? _input;
+    // state at load
+    private PersonGroupInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -87,6 +94,8 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = null;
+        _conflict = null;
 
         if (!IsEdit)
         {
@@ -99,20 +108,13 @@ else
         var g = await GroupService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (g is not null)
         {
-            _input = new PersonGroupInput
-            {
-                Name = g.Name,
-                Description = g.Description,
-                Targets = g.Targets,
-                Kind = g.Kind,
-                Classification = g.Classification,
-                EstimatedMemberCount = g.EstimatedMemberCount,
-                SecrecyLevel = g.SecrecyLevel,
-            };
+            _input = PersonGroupInput.From(g);
+            _loaded = PersonGroupInput.From(g);
         }
         if (_input is not null)
         {
             _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(PersonGroup), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _load = false;
     }
@@ -142,7 +144,12 @@ else
         {
             if (IsEdit)
             {
-                await GroupService.RefreshAsync(Id!, _input, _user);
+                var result = await GroupService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/personengruppen" : $"/personengruppen/{Id}");
@@ -160,5 +167,22 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<PersonGroupField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => PersonGroupFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await GroupService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = PersonGroupInput.From(fresh);
+            PersonGroupFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(PersonGroup), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
     }
 }

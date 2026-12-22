@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Groups;
 using NOOSE_Website.Models.Lists;
@@ -334,11 +335,69 @@ public class PersonGroupService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var group = await db.PersonGroups.FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<PersonGroupField>> RefreshAsync(string id, PersonGroupInput input, PersonGroupInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(PersonGroupFieldFormat.All, f => PersonGroupFieldFormat.Of(f, loaded), f => PersonGroupFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, PersonGroupField.SecrecyLevel, PersonGroupFieldFormat.Of(PersonGroupField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<PersonGroupField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<PersonGroupField>> PatchFieldAsync(string id, FieldPatch<PersonGroupField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<PersonGroupField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<PersonGroupField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var group = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = PersonGroupInput.From(group);
+        var conflicts = FieldPatches.Conflicts(patches, f => PersonGroupFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<PersonGroupField>(conflicts);
+        }
+        FieldPatches.RequireLengths(patches, PersonGroupFieldFormat.MaxLength, PersonGroupFieldDisplay.Label);
+        foreach (var patch in patches)
+        {
+            PersonGroupFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, group, input, actor, cancellationToken);
+        return FieldPatchResult<PersonGroupField>.Ok;
+    }
+
+    private static async Task<PersonGroup> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var group = await db.PersonGroups.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Personengruppe '{id}' nicht gefunden.");
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(PersonGroup), group.Id, group.SecrecyLevel, cancellationToken);
+        return group;
+    }
 
+    private async Task ApplyAsync(AppDbContext db, PersonGroup group, PersonGroupInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            throw new ArgumentException("Der Name darf nicht leer sein.");
+        }
+
+        var id = group.Id;
         var oldMentions = MentionScope(group);
         group.Name = input.Name.Trim();
         group.Description = input.Description.TrimToNull();

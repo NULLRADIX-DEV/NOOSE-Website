@@ -20,6 +20,19 @@ public static class FieldPatches
             .Select(x => new FieldConflict<TField>(x.Patch.Field, x.Current))
             .ToList();
 
+    /// <summary>Refuses a changed text its column cannot hold.</summary>
+    public static void RequireLengths<TField>(IEnumerable<FieldPatch<TField>> patches, Func<TField, int?> maxLength, Func<TField, string> label)
+        where TField : struct, Enum
+    {
+        foreach (var patch in patches)
+        {
+            if (maxLength(patch.Field) is { } max && InlineEditingRules.Normalize(patch.Value) is { } text && text.Length > max)
+            {
+                throw new ArgumentException($"{label(patch.Field)}: höchstens {max} Zeichen, eingegeben sind {text.Length}.");
+            }
+        }
+    }
+
     /// <summary>The SAP list to save; null when it equals the loaded one.</summary>
     public static IReadOnlyList<string>? ChangedSapList(IReadOnlyList<string>? edited, IReadOnlyList<string>? loaded)
         => edited is not null && loaded is not null && edited.ToHashSet(StringComparer.Ordinal).SetEquals(loaded) ? null : edited;

@@ -36,6 +36,10 @@ else
         </MudText>
     }
 
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
@@ -53,6 +57,9 @@ else
 
     private MudForm _form = default!;
     private CaseInput? _input;
+    // state at load
+    private CaseInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -85,6 +92,8 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = null;
+        _conflict = null;
 
         if (!IsEdit)
         {
@@ -97,21 +106,13 @@ else
         var v = await CaseService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (v is not null)
         {
-            _input = new CaseInput
-            {
-                Title = v.Title,
-                Type = v.Type,
-                Status = v.Status,
-                Description = v.Description,
-                Summary = v.Summary,
-                ClosingNote = v.ClosingNote,
-                Classification = v.Classification,
-                SecrecyLevel = v.SecrecyLevel,
-            };
+            _input = CaseInput.From(v);
+            _loaded = CaseInput.From(v);
         }
         if (_input is not null)
         {
             _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _load = false;
     }
@@ -141,7 +142,12 @@ else
         {
             if (IsEdit)
             {
-                await CaseService.RefreshAsync(Id!, _input, _user);
+                var result = await CaseService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/vorgaenge" : $"/vorgaenge/{Id}");
@@ -159,5 +165,22 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<CaseField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => CaseFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await CaseService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = CaseInput.From(fresh);
+            CaseFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Case), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
     }
 }

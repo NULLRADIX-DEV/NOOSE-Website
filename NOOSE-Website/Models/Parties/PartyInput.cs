@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Parties;
@@ -21,6 +22,17 @@ public class PartyInput
 
     /// <summary>Initial members list.</summary>
     public List<PartyMemberInput> Members { get; set; } = new();
+
+    /// <summary>Form model of a stored record.</summary>
+    public static PartyInput From(Party r) => new()
+    {
+        Name = r.Name,
+        Targets = r.Targets,
+        Description = r.Description,
+        Remarks = r.Remarks,
+        Classification = r.Classification,
+        SecrecyLevel = r.SecrecyLevel,
+    };
 }
 
 /// <summary>Add/edit party membership.</summary>

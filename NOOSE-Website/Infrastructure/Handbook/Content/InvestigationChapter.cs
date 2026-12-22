@@ -43,6 +43,8 @@ internal static class InvestigationChapter
                 des Vorgangs: eine Stelle, an der der ganze Fall steht.</p>
                 <p>Setze den Status <em>Ruhend</em> statt abzuschließen, wenn ihr auf etwas wartet. Ein
                 abgeschlossener Vorgang, der wieder aufgemacht wird, verliert seinen Abschlusszeitpunkt.</p>
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, änderst du Titel, Typ, Status
+                und die Texte mit einem Klick auf das Feld, genau wie bei einer Operation.</p>
                 """,
                 NavKey: "vorgaenge"),
 

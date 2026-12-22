@@ -81,6 +81,10 @@ public sealed partial class ClearancePickerScanTests
                      ("Operations/Shared/OperationCard.razor", "Operations/OperationDetail.razor"),
                      ("People/Shared/IdentityCard.razor", "People/PersonDetail.razor"),
                      ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
+                     ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
+                     ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
+                     ("Parties/Shared/PartyCard.razor", "Parties/PartyDetail.razor"),
+                     ("DrugRoutes/Shared/DrugRouteCard.razor", "DrugRoutes/DrugRouteDetail.razor"),
                  })
         {
             Assert.DoesNotContain("Field.SecrecyLevel", Page(card), StringComparison.Ordinal);

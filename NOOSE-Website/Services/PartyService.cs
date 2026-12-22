@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.Parties;
@@ -327,11 +328,69 @@ public class PartyService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<PartyField>> RefreshAsync(string id, PartyInput input, PartyInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(PartyFieldFormat.All, f => PartyFieldFormat.Of(f, loaded), f => PartyFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, PartyField.SecrecyLevel, PartyFieldFormat.Of(PartyField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<PartyField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<PartyField>> PatchFieldAsync(string id, FieldPatch<PartyField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<PartyField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<PartyField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var party = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = PartyInput.From(party);
+        var conflicts = FieldPatches.Conflicts(patches, f => PartyFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<PartyField>(conflicts);
+        }
+        FieldPatches.RequireLengths(patches, PartyFieldFormat.MaxLength, PartyFieldDisplay.Label);
+        foreach (var patch in patches)
+        {
+            PartyFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, party, input, actor, cancellationToken);
+        return FieldPatchResult<PartyField>.Ok;
+    }
+
+    private static async Task<Party> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var party = await db.Parties.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Partei '{id}' nicht gefunden.");
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Party), party.Id, party.SecrecyLevel, cancellationToken);
+        return party;
+    }
 
+    private async Task ApplyAsync(AppDbContext db, Party party, PartyInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name))
+        {
+            throw new ArgumentException("Der Name darf nicht leer sein.");
+        }
+
+        var id = party.Id;
         var oldMentions = MentionScope(party);
         party.Name = input.Name.Trim();
         party.Description = input.Description.TrimToNull();
