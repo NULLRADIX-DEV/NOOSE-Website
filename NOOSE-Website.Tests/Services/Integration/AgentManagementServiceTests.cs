@@ -223,17 +223,17 @@ public class AgentManagementServiceTests
         Persist(f.Ctx,
             NewAgent("target", AgentStatus.Active, cfg: a => { a.BadgeNumber = "legacy"; a.PendingBadgeNumber = " 4 "; }),
             NewAgent("assigned", AgentStatus.Active, cfg: a => a.BadgeNumber = " 2 "),
-            NewAgent("pending", AgentStatus.Active, cfg: a => a.PendingBadgeNumber = "5"));
+            NewAgent("pending", AgentStatus.Active, cfg: a => a.PendingBadgeNumber = "05"));
 
         var options = await f.Svc.GetAvailableBadgeNumbersAsync("target");
 
-        Assert.DoesNotContain("2", options);
-        Assert.DoesNotContain("5", options);
-        Assert.Contains("4", options);
+        Assert.DoesNotContain("02", options);
+        Assert.DoesNotContain("05", options);
+        Assert.Contains("04", options);
         Assert.DoesNotContain(" 4 ", options);
         Assert.Contains("legacy", options);
-        Assert.Contains("1", options);
-        Assert.Equal(38, options.Count(x => BadgeNumbers.All.Contains(x, StringComparer.OrdinalIgnoreCase)));
+        Assert.Contains("01", options);
+        Assert.Equal(97, options.Count(x => BadgeNumbers.All.Contains(x, StringComparer.OrdinalIgnoreCase)));
     }
 
     [Fact]
@@ -242,18 +242,18 @@ public class AgentManagementServiceTests
         using var f = Make();
         Persist(f.Ctx,
             NewAgent("t", AgentStatus.Active),
-            NewAgent("leaver", AgentStatus.Active, cfg: a => { a.BadgeNumber = "2"; a.PendingBadgeNumber = "3"; }));
+            NewAgent("leaver", AgentStatus.Active, cfg: a => { a.BadgeNumber = "02"; a.PendingBadgeNumber = "03"; }));
 
-        Assert.DoesNotContain("2", await f.Svc.GetAvailableBadgeNumbersAsync("t"));
+        Assert.DoesNotContain("02", await f.Svc.GetAvailableBadgeNumbersAsync("t"));
         await f.Svc.TerminateAsync("leaver", "weg", createNote: false, postDiscord: false, Admin());
 
         var options = await f.Svc.GetAvailableBadgeNumbersAsync("t");
-        Assert.Contains("2", options);
-        Assert.Contains("3", options);
+        Assert.Contains("02", options);
+        Assert.Contains("03", options);
         await f.Svc.MasterDataChangeAsync("t", null, "Neu", "2", Admin());
-        Assert.Equal("2", Reload(f, "t").BadgeNumber);
+        Assert.Equal("02", Reload(f, "t").BadgeNumber);
         // the file keeps the old number for the record
-        Assert.Equal("2", Reload(f, "leaver").BadgeNumber);
+        Assert.Equal("02", Reload(f, "leaver").BadgeNumber);
     }
 
     [Fact]
@@ -261,26 +261,26 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx,
-            NewAgent("gone", AgentStatus.Terminated, Rank.SpecialAgent, a => a.BadgeNumber = "2"),
-            NewAgent("new", AgentStatus.Active, Rank.SpecialAgent, a => a.BadgeNumber = "2"));
+            NewAgent("gone", AgentStatus.Terminated, Rank.SpecialAgent, a => a.BadgeNumber = "02"),
+            NewAgent("new", AgentStatus.Active, Rank.SpecialAgent, a => a.BadgeNumber = "02"));
 
         await f.Svc.TerminationRevokeAsync("gone", Admin());
 
         Assert.Null(Reload(f, "gone").BadgeNumber);
-        Assert.Equal("2", Reload(f, "new").BadgeNumber);
+        Assert.Equal("02", Reload(f, "new").BadgeNumber);
         using var db = f.Ctx.NewContext();
-        Assert.True(db.AuditLogs.Any(l => l.EntityId == "gone" && l.ChangesJson!.Contains("Dienstnummer 2")));
+        Assert.True(db.AuditLogs.Any(l => l.EntityId == "gone" && l.ChangesJson!.Contains("Dienstnummer 02")));
     }
 
     [Fact]
     public async Task TerminationRevokeAsync_KeepsBadgeNumberStillFree()
     {
         using var f = Make();
-        Persist(f.Ctx, NewAgent("gone", AgentStatus.Terminated, Rank.SpecialAgent, a => a.BadgeNumber = "2"));
+        Persist(f.Ctx, NewAgent("gone", AgentStatus.Terminated, Rank.SpecialAgent, a => a.BadgeNumber = "02"));
 
         await f.Svc.TerminationRevokeAsync("gone", Admin());
 
-        Assert.Equal("2", Reload(f, "gone").BadgeNumber);
+        Assert.Equal("02", Reload(f, "gone").BadgeNumber);
     }
 
     // ---- release / reject ----
@@ -559,7 +559,7 @@ public class AgentManagementServiceTests
         var a = Reload(f, "t");
         Assert.Equal("Ghost", a.Codename);
         Assert.Equal("John", a.RealName);
-        Assert.Equal("9", a.BadgeNumber);
+        Assert.Equal("09", a.BadgeNumber);
     }
 
     [Fact]
@@ -569,10 +569,10 @@ public class AgentManagementServiceTests
         Persist(f.Ctx,
             NewAgent("target", AgentStatus.Active),
             NewAgent("assigned", AgentStatus.Active, cfg: a => a.BadgeNumber = " 4 "),
-            NewAgent("pending", AgentStatus.Active, cfg: a => a.PendingBadgeNumber = "5"));
+            NewAgent("pending", AgentStatus.Active, cfg: a => a.PendingBadgeNumber = "05"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            f.Svc.MasterDataChangeAsync("target", null, "Target", "99", Admin()));
+            f.Svc.MasterDataChangeAsync("target", null, "Target", "100", Admin()));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             f.Svc.MasterDataChangeAsync("target", null, "Target", "4", Admin()));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -595,14 +595,14 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx,
-            NewAgent("a", AgentStatus.Active, cfg: x => x.BadgeNumber = "5"),
-            NewAgent("b", AgentStatus.Active, cfg: x => x.BadgeNumber = "5"));
+            NewAgent("a", AgentStatus.Active, cfg: x => x.BadgeNumber = "05"),
+            NewAgent("b", AgentStatus.Active, cfg: x => x.BadgeNumber = "05"));
 
         await f.Svc.MasterDataChangeAsync("a", "Real", "Changed", "5", Admin());
 
         var a = Reload(f, "a");
         Assert.Equal("Changed", a.Codename);
-        Assert.Equal("5", a.BadgeNumber);
+        Assert.Equal("05", a.BadgeNumber);
     }
 
     [Fact]
@@ -610,8 +610,8 @@ public class AgentManagementServiceTests
     {
         using var f = Make();
         Persist(f.Ctx,
-            NewAgent("a", AgentStatus.Active, cfg: x => x.BadgeNumber = "5"),
-            NewAgent("b", AgentStatus.Active, cfg: x => x.BadgeNumber = "9"));
+            NewAgent("a", AgentStatus.Active, cfg: x => x.BadgeNumber = "05"),
+            NewAgent("b", AgentStatus.Active, cfg: x => x.BadgeNumber = "09"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => f.Svc.MasterDataChangeAsync("a", null, "A", "9", Admin()));

@@ -58,7 +58,8 @@ public sealed class PublicServiceIdService(
         {
             return null;
         }
-        return BadgeNumbers.All.Contains(trimmed, StringComparer.Ordinal) ? trimmed : null;
+        var normalized = BadgeNumbers.Normalize(trimmed);
+        return BadgeNumbers.All.Contains(normalized, StringComparer.Ordinal) ? normalized : null;
     }
 
     /// <summary>Module on and kill switch off; an unreachable snapshot reads as off.</summary>

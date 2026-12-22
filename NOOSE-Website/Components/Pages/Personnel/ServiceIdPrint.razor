@@ -15,7 +15,7 @@ else if (_card is null)
         @(_access switch
         {
             ServiceIdAccess.Forbidden => "Diesen Dienstausweis darfst du nicht drucken.",
-            ServiceIdAccess.NotIssuable => "Für diesen Agenten gibt es keinen Dienstausweis: er braucht den aktiven Dienst, einen Dienstgrad und eine Dienstnummer von 1 bis 40.",
+            ServiceIdAccess.NotIssuable => "Für diesen Agenten gibt es keinen Dienstausweis: er braucht den aktiven Dienst, einen Dienstgrad und eine Dienstnummer von 01 bis 99.",
             _ => "Diesen Dienstausweis gibt es nicht.",
         })
     </MudAlert>
