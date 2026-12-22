@@ -2,6 +2,7 @@
 using System.Text.Json;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Calendar;
 using NOOSE_Website.Models.Common;
@@ -258,19 +259,14 @@ public sealed class NooseiCoverageToolTests
                 p.CaseNumber = "P-3";
                 p.SecrecyLevel = DocumentClassification.Leadership;
             }));
+            db.Users.Add(Seed.Agent("sc", Rank.SectionChief));
+            // p2 is gone, p3 closed to a Section Chief
+            db.Watchlists.AddRange(new[] { "p1", "p2", "p3" }
+                .Select(id => new WatchlistEntry { AgentId = "sc", EntityType = "Person", EntityId = id }));
             db.SaveChanges();
         }
-        var watchlist = Substitute.For<IWatchlistService>();
-        watchlist.GetFollowedResolvedAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new List<FollowedRecord>
-            {
-                new("Person", "p1", "Otto Offen", "/personen/p1", new DateTime(2026, 7, 1), true),
-                new("Person", "p2", "(nicht mehr zugänglich)", null, new DateTime(2026, 7, 2), false),
-                // open for the list, closed for the asking Section Chief
-                new("Person", "p3", "Gerd Geheim", "/personen/p3", new DateTime(2026, 7, 3), true),
-            }));
 
-        var result = await new MyRecordsTool(ctx.Factory, watchlist)
+        var result = await new MyRecordsTool(new WatchlistService(ctx.Factory))
             .InvokeAsync(Args("{}"), NooseiToolContext.From(ClaimsPrincipalBuilder.Agent("sc").WithRank(Rank.SectionChief).Build()));
 
         Assert.Contains("Beobachtungsliste (1)", result.Text);
@@ -279,6 +275,7 @@ public sealed class NooseiCoverageToolTests
         // a watchlist keeps what an agent once had access to; naming or counting the rest is an existence oracle
         Assert.DoesNotContain("nicht mehr zugänglich", result.Text);
         Assert.DoesNotContain("p2", result.Text);
+        Assert.DoesNotContain("p3", result.Text);
         Assert.DoesNotContain("Gerd Geheim", result.Text);
         Assert.Single(result.Refs!);
     }
@@ -300,7 +297,7 @@ public sealed class NooseiCoverageToolTests
                 new("PersonDoc", "d1", "Vernehmung Mustermann", "/personen/p1?tab=doks", new DateTime(2026, 7, 1), true),
             }));
 
-        var result = await new MyRecordsTool(ctx.Factory, watchlist)
+        var result = await new MyRecordsTool(watchlist)
             .InvokeAsync(Args("{}"), NooseiToolContext.From(Junior()));
 
         // a dok is read through the person it sits in, so it never carries an id of its own
@@ -316,7 +313,7 @@ public sealed class NooseiCoverageToolTests
         watchlist.GetFollowedResolvedAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<FollowedRecord>()));
 
-        var result = await new MyRecordsTool(ctx.Factory, watchlist)
+        var result = await new MyRecordsTool(watchlist)
             .InvokeAsync(Args("{}"), NooseiToolContext.From(Junior()));
 
         Assert.Contains("Keine Akten auf der Beobachtungsliste", result.Text);

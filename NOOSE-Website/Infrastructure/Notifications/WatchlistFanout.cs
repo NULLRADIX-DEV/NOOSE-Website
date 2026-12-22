@@ -34,11 +34,8 @@ public sealed class WatchlistFanout(IDbContextFactory<AppDbContext> dbFactory, I
                 continue;
             }
 
-            var follower = await db.Users
-                .Where(u => followerIds.Contains(u.Id) && u.Status == AgentStatus.Active)
-                .Select(u => new { u.Id, u.IsAdmin, u.Rank })
-                .ToListAsync(cancellationToken);
-            if (follower.Count == 0)
+            var told = await RecipientScopes.WhoMaySeeAsync(db, type, id, followerIds, DateTime.UtcNow, cancellationToken);
+            if (told.Count == 0)
             {
                 continue;
             }
@@ -48,26 +45,14 @@ public sealed class WatchlistFanout(IDbContextFactory<AppDbContext> dbFactory, I
             {
                 alreadyOpen = (await db.Notifications
                     .Where(n => n.Type == NotificationType.RecordModified && n.Href == aufl.Href
-                                && n.ReadAt == null && followerIds.Contains(n.RecipientId))
+                                && n.ReadAt == null && told.Contains(n.RecipientId))
                     .Select(n => n.RecipientId)
                     .ToListAsync(cancellationToken)).ToHashSet();
             }
 
-            var title = $"„{aufl.Display}“ wurde aktualisiert.";
-            foreach (var f in follower)
-            {
-                if (alreadyOpen.Contains(f.Id))
-                {
-                    continue;
-                }
-                var isLeadership = f.IsAdmin || f.Rank is >= RankRules.LeadershipFloor;
-                if (!await Visibility.IsRecordVisibleAsync(db, type, id, isLeadership, cancellationToken, f.Id))
-                {
-                    continue;
-                }
-                // the notice summarises the record, so a follower who silenced it keeps one read row per record
-                await notifications.NotifyOnceAsync(f.Id, NotificationType.RecordModified, title, aufl.Href, cancellationToken);
-            }
+            // the notice summarises the record, so a follower who silenced it keeps one read row per record
+            await notifications.NotifyManyOnceInAppAsync(told.Where(f => !alreadyOpen.Contains(f)).ToList(),
+                NotificationType.RecordModified, $"„{aufl.Display}“ wurde aktualisiert.", aufl.Href, actorId, cancellationToken);
         }
     }
 }

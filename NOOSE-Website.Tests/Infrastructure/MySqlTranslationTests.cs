@@ -2476,4 +2476,31 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.DoesNotContain("`IstGeloescht`",
             PublicNoticeNames.Closed(_db, outside).Select(f => f.Id).ToQueryString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TheRecipientsOfANotice_Translate()
+    {
+        var ids = new List<string> { "a", "b" };
+        var quiet = new List<string> { "a" };
+        var accounts = RecipientScopes.Accounts(_db, ids).ToQueryString();
+
+        Assert.Contains("`Abteilung`", accounts, StringComparison.Ordinal);
+        // nothing personal is loaded
+        Assert.DoesNotContain("`Klarname`", accounts, StringComparison.Ordinal);
+        Assert.DoesNotContain("JSON_TABLE", accounts, StringComparison.Ordinal);
+        Assert.NotEmpty(_db.Notifications
+            .Where(n => ids.Contains(n.RecipientId) && n.Type == NotificationType.RecordModified && n.Href == "/personen/p"
+                && (n.ReadAt == null || quiet.Contains(n.RecipientId)))
+            .ToQueryString());
+        Assert.Contains("LIKE", PublicNoticeNames.QuotingANotice(_db, ids).Select(m => m.Id).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRecordsBehindAnEntry_TranslateForEveryEntryType()
+    {
+        foreach (var (type, owners) in ChildRecords.ByType)
+        {
+            Assert.True(owners(_db, "x").ToQueryString().Contains("WHERE", StringComparison.Ordinal), type);
+        }
+    }
 }

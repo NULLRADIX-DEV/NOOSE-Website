@@ -126,22 +126,7 @@ public sealed class FollowupDueWorker(IServiceScopeFactory scopeFactory, ILogger
                 recipientIds.Add(followerId);
             }
 
-            var allowed = new List<string>();
-            if (recipientIds.Count > 0)
-            {
-                var active = await db.Users
-                    .Where(u => recipientIds.Contains(u.Id) && u.Status == AgentStatus.Active)
-                    .Select(u => new { u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead })
-                    .ToListAsync(cancellationToken);
-                foreach (var u in active)
-                {
-                    var viewer = FollowupService.ReminderScope(u.Id, u.IsAdmin, u.Rank, u.PartnerAgency, u.IsHRB, u.IsTeamLead);
-                    if (await Visibility.IsRecordVisibleAsync(db, w.EntityType, w.EntityId, viewer, cancellationToken))
-                    {
-                        allowed.Add(u.Id);
-                    }
-                }
-            }
+            var allowed = await RecipientScopes.WhoMaySeeAsync(db, w.EntityType, w.EntityId, recipientIds, now, cancellationToken);
 
             // claim; a postpone wins
             if (!await ClaimAsync(db, w.Id, now) || allowed.Count == 0)

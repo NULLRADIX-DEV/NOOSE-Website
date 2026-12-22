@@ -1,7 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using NOOSE_Website.Data;
 using NOOSE_Website.Models.Llm;
 
 namespace NOOSE_Website.Services.Llm.Tools;
@@ -12,7 +10,7 @@ namespace NOOSE_Website.Services.Llm.Tools;
 /// what an agent once had access to, so counting or naming the rest would turn their own list into an existence
 /// oracle for records that have since been classified.
 /// </remarks>
-public sealed class MyRecordsTool(IDbContextFactory<AppDbContext> dbFactory, IWatchlistService watchlist) : INooseiTool
+public sealed class MyRecordsTool(IWatchlistService watchlist) : INooseiTool
 {
     public string Name => "meine_akten";
 
@@ -34,10 +32,7 @@ public sealed class MyRecordsTool(IDbContextFactory<AppDbContext> dbFactory, IWa
     {
         var max = NooseiLimits.Count(arguments, "max", 25);
         var followed = await watchlist.GetFollowedResolvedAsync(context.Actor, cancellationToken);
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var open = await OpenCounterparts.ResolveAsync(db, followed.Where(f => f.Accessible).Select(f => (f.Type, f.Id)),
-            context.Scope, cancellationToken);
-        var rows = followed.Where(f => f.Accessible && open.ContainsKey((f.Type, f.Id))).Take(max).ToList();
+        var rows = followed.Where(f => f.Accessible).Take(max).ToList();
         if (rows.Count == 0)
         {
             return NooseiToolResult.Empty("Akten auf der Beobachtungsliste");

@@ -16,11 +16,13 @@ public sealed record BotContext(ulong UserId, string UserName, ulong? GuildId, u
 /// <summary>A resolved FIB agent with the principal built fresh for this interaction.</summary>
 /// <param name="Principal">What the agent may read in this place: on a server only Open and FAP.</param>
 /// <param name="Own">The agent's own view, only to tell a restricted record from a missing one.</param>
-public sealed record DiscordActor(Agent Agent, ClaimsPrincipal Principal, ViewerScope Own = default)
+/// <param name="Uncapped">The agent's own principal, for their own rows; what comes out still needs the place's check.</param>
+public sealed record DiscordActor(Agent Agent, ClaimsPrincipal Principal, ViewerScope Own = default,
+    ClaimsPrincipal? Uncapped = null)
 {
     /// <summary>The actor as the place allows; a private answer on a server counts as the channel too.</summary>
     public static DiscordActor For(Agent agent, ClaimsPrincipal principal, BotContext context)
-        => new(agent, context.IsDm ? principal : principal.ForChannel(), ViewerScope.From(principal));
+        => new(agent, context.IsDm ? principal : principal.ForChannel(), ViewerScope.From(principal), principal);
 }
 
 /// <summary>Why the bot refused before running anything; the text is all the user gets.</summary>

@@ -51,7 +51,8 @@ public sealed class ChannelCardCommands(
         }
         var wanted = (NotificationType)type;
         var suffix = "/" + recordId;
-        var row = (await notifications.GetOwnAsync(call.User, OwnWindow, call.Ct))
+        // own rights here, the place below
+        var row = (await notifications.GetOwnAsync(call.Actor.Uncapped ?? call.User, OwnWindow, call.Ct))
             .Where(n => n.Type == wanted && PathOf(n.Href).EndsWith(suffix, StringComparison.Ordinal))
             .OrderByDescending(n => n.CreatedAt)
             .FirstOrDefault();

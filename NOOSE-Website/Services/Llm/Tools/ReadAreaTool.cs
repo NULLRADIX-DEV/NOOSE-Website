@@ -555,7 +555,8 @@ public sealed class ReadAreaTool(
         // an old title outlives the right to its record
         var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
         bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
-            => (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record)) || hidden.In(n.Title);
+            => n.Title == LinkedRecords.Withdrawn || (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record))
+                || hidden.In(n.Title);
         var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
         var linked = page.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
         var closed = context.Scope.Clearance.SeesAll ? [] : await RecordVisibility.HiddenRefsAsync(db, linked, context.Scope, ct);

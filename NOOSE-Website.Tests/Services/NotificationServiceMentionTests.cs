@@ -218,18 +218,50 @@ public sealed class NotificationServiceMentionTests : IDisposable
         using (var seed = _db.CreateDbContext())
         {
             seed.Users.AddRange(ids.Select(id => Seed.Agent(id, Rank.Trainee)));
-            seed.People.Add(Seed.Person(PersonId, "Ziel"));
+            seed.Laws.Add(new Law { Id = PersonId, LawBook = "StGB", Paragraph = "§ 1", Title = "Ziel" });
             seed.SaveChanges();
         }
         var gated = new GatedFactory(_db);
         var svc = NewService(gated, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
 
-        await svc.NotifyMentionedAsync(Text([.. ids]), "t", "/x", "Person", PersonId, Trigger())
+        // a law has no level, so each reader is asked
+        await svc.NotifyMentionedAsync(Text([.. ids]), "t", "/x", nameof(Law), PersonId, Trigger())
             .WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.True(gated.Overlapped);
         Assert.True(gated.Gated >= ids.Count - 1);
         Assert.Equal(8, Notified().Count);
+    }
+
+    [Fact]
+    public async Task Mentions_on_a_record_with_a_level_share_one_check()
+    {
+        var ids = Enumerable.Range(10, 8).Select(Id).ToList();
+        using (var seed = _db.CreateDbContext())
+        {
+            seed.Users.AddRange(ids.Select(id => Seed.Agent(id, Rank.Director)));
+            seed.People.Add(Seed.Person(PersonId, "Ziel", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            seed.SaveChanges();
+        }
+        var contexts = new CallCountingFactory(_db);
+        var svc = NewService(contexts, new NotificationBroadcaster(), Substitute.For<IDiscordWebhookService>());
+
+        await svc.NotifyMentionedAsync(Text([.. ids]), "t", "/x", "Person", PersonId, Trigger());
+
+        Assert.Equal(8, Notified().Count);
+        Assert.Equal(1, contexts.Created);
+    }
+
+    /// <summary>Counts how many contexts a call opens.</summary>
+    private sealed class CallCountingFactory(IDbContextFactory<AppDbContext> inner) : IDbContextFactory<AppDbContext>
+    {
+        public int Created { get; private set; }
+
+        public AppDbContext CreateDbContext()
+        {
+            Created++;
+            return inner.CreateDbContext();
+        }
     }
 
     [Fact]

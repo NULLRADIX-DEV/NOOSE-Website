@@ -181,6 +181,8 @@ public class ClearanceVisibilityMatrixTests
     {
         public SqliteTestContext Ctx { get; } = ctx;
 
+        public ViewerScope Login(string viewer) => ViewerScope.From(principals[viewer]);
+
         public ClearanceScope Scope(string viewer) => ClearanceScope.From(principals[viewer], Now);
 
         public bool Expected(string viewer, DocumentClassification level)
@@ -468,5 +470,42 @@ public class ClearanceVisibilityMatrixTests
         Assert.True(forGiu.TryGetValue((nameof(TextImage), "img1"), out var image));
         Assert.Equal(DocumentClassification.DepartmentGiu, image.Level);
         Assert.True(image.Classified);
+    }
+
+    [Fact]
+    public async Task An_absent_account_is_judged_by_the_scope_its_login_gives()
+    {
+        using var seeded = await SeededAsync(nameof(Person));
+        await using var db = seeded.Ctx.NewContext();
+
+        var recipients = await RecipientScopes.LoadAsync(db, Viewers);
+
+        Assert.Equal(Viewers.Order(StringComparer.Ordinal), recipients.Select(r => r.Id).Order(StringComparer.Ordinal));
+        Assert.All(recipients, r => Assert.Equal(seeded.Login(r.Id), r.Scope));
+    }
+
+    [Theory]
+    [MemberData(nameof(Types))]
+    public async Task Whoever_is_told_about_a_record_is_whoever_may_open_it(string type)
+    {
+        using var seeded = await SeededAsync(type);
+        await using var db = seeded.Ctx.NewContext();
+
+        foreach (var level in Levels)
+        {
+            var expected = new List<string>();
+            foreach (var viewer in Viewers)
+            {
+                if (await Visibility.IsRecordVisibleAsync(db, type, RecordId(level), seeded.Login(viewer)))
+                {
+                    expected.Add(viewer);
+                }
+            }
+
+            var told = await RecipientScopes.WhoMaySeeAsync(db, type, RecordId(level), Viewers, Now);
+
+            Assert.Equal(expected.Order(StringComparer.Ordinal), told.Order(StringComparer.Ordinal));
+        }
+        Assert.Empty(await RecipientScopes.WhoMaySeeAsync(db, type, "gibt-es-nicht", Viewers, Now));
     }
 }
