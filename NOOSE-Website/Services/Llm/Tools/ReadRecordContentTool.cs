@@ -296,6 +296,8 @@ public sealed class ReadRecordContentTool(
                     .OrderByDescending(d => d.Doc.Timestamp)
                     .Select(d =>
                     {
+                        // an organisation lists the entries of its members
+                        NamedRecords.Note(nameof(Person), d.Doc.PersonId);
                         var sb = new StringBuilder(Fmt(d.Doc.Timestamp));
                         sb.Append(" | ").Append(MeasureOutcomeDisplay.Name(d.Doc.Outcome));
                         if (d.Doc.TruthSerum) { sb.Append(" | Wahrheitsserum"); }
@@ -315,6 +317,7 @@ public sealed class ReadRecordContentTool(
                     .OrderByDescending(o => o.Obs.Start)
                     .Select(o =>
                     {
+                        NamedRecords.Note(nameof(Person), o.Obs.PersonId);
                         var sb = new StringBuilder(Fmt(o.Obs.Start));
                         if (o.Obs.End is { } end) { sb.Append(" – ").Append(Fmt(end)); }
                         if (Free(o.Obs.Location) is { Length: > 0 } place) { sb.Append(" | ").Append(place); }

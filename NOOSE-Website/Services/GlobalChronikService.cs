@@ -504,7 +504,8 @@ public class GlobalChronikService(IDbContextFactory<AppDbContext> dbFactory, DbF
             var hidden = TipAnonymity.HidesActor(p.Row.EntityType);
             events.Add(new ChronikEvent(p.Row.Timestamp, category, p.ParentType, p.ParentId, record.Name, title,
                 detail, hidden ? null : p.Row.AgentName, Href(p.ParentType, p.ParentId), record.Deleted,
-                changes.Count == 0 ? null : changes, hidden ? null : p.Row.AgentId));
+                changes.Count == 0 ? null : changes, hidden ? null : p.Row.AgentId,
+                hasDetail && !covered ? d.Reference : null));
         }
 
         foreach (var c in classRows)

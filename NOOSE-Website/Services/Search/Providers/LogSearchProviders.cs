@@ -119,12 +119,10 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
         var features = oversight
             ? Enum.GetValues<LlmFeature>().Where(f => LlmFeatureDisplay.Name(f).Contains(s, StringComparison.OrdinalIgnoreCase)).ToList()
             : [];
-        var q = oversight
-            ? db.LlmRequests.Where(r => (r.AgentId == meId
-                    && ((r.Prompt != null && r.Prompt.Contains(s)) || (r.Answer != null && r.Answer.Contains(s))))
-                || features.Contains(r.Feature))
-            : db.LlmRequests.Where(r => r.AgentId == meId
-                && ((r.Prompt != null && r.Prompt.Contains(s)) || (r.Answer != null && r.Answer.Contains(s))));
+        // an own answer the chat withholds is no hit either
+        var own = await RequestLogText.MatchesAsync(db, db.LlmRequests.AsNoTracking().Where(r => r.AgentId == meId), s,
+            query.Scope, cancellationToken);
+        var q = db.LlmRequests.Where(r => own.Contains(r.Id) || (oversight && features.Contains(r.Feature)));
 
         var rows = await q.OrderByDescending(r => r.CreatedAt).Take(query.PerCategory)
             .Select(r => new { r.Id, r.AgentId, r.CreatedAt, r.Feature, r.Prompt })
@@ -132,7 +130,7 @@ public sealed class LlmRequestLogSearchProvider(IDbContextFactory<AppDbContext> 
 
         return rows.Select(r => new SearchHit(nameof(LlmRequestLog), r.Id,
                 $"FIBI · {LlmFeatureDisplay.Name(r.Feature)}",
-                r.AgentId == meId ? SearchSnippet.Around(r.Prompt, s) : string.Empty,
+                own.Contains(r.Id) ? SearchSnippet.Around(r.Prompt, s) : string.Empty,
                 string.Empty)
             {
                 Timestamp = r.CreatedAt,

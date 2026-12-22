@@ -41,7 +41,9 @@ public sealed record NooseiCall(
     string? ConversationId = null,
     IReadOnlyList<LlmContextRef>? ContextRefs = null,
     bool RequireCapableProviders = false,
-    bool CountsAsUse = true);
+    bool CountsAsUse = true,
+    // asked when the log row is written; null for a call that reads no record
+    Func<NooseiSources>? Evidence = null);
 
 /// <summary>What one request produced, plus what it cost the agent's weekly quota.</summary>
 /// <remarks><paramref name="Truncated" /> means the token cap cut the answer off; callers that parse a fixed
@@ -486,7 +488,7 @@ public class NooseiGateway(
             error,
             call.LoggedPrompt,
             success ? last?.Text : null,
-            refs,
+            RequestLogText.WithEvidence(refs, call.Evidence?.Invoke()),
             trace,
             gifted);
 

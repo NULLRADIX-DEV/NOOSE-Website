@@ -196,7 +196,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         foreach (var q in sources)
         {
             Remember(actorIds, q.CreatedById);
-            var named = hiddenTargets.Points(q.TargetType, q.TargetId) ? SourceVisibility.HiddenTarget : q.Title;
+            var closed = hiddenTargets.Points(q.TargetType, q.TargetId);
+            if (!closed)
+            {
+                NamedRecords.Note(q.TargetType, q.TargetId);
+            }
+            var named = closed ? SourceVisibility.HiddenTarget : q.Title;
             var title = string.IsNullOrWhiteSpace(named) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {named}";
             raw.Add(new Raw(q.CreatedAt, TimelineCategory.Source, title,
                 SourceTypeDisplay.Name(q.Type), null, q.CreatedById, null, null));

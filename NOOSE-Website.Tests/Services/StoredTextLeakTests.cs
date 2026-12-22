@@ -11,12 +11,16 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Llm;
 using NOOSE_Website.Models.Statistics;
 using NOOSE_Website.Models.Threat;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Llm.Tools;
+using NOOSE_Website.Services.Search;
+using NOOSE_Website.Services.Search.Providers;
 using NOOSE_Website.Services.Statistics;
 using NOOSE_Website.Tests.Infrastructure;
 using NSubstitute;
@@ -41,6 +45,7 @@ public sealed class StoredTextLeakTests
     {
         using var db = ctx.NewContext();
         db.Users.AddRange(Seed.Agent("sc", Rank.SectionChief), Seed.Agent("board", Rank.Director));
+        db.People.Add(Seed.Person("p-eap", "Emil Eapwald"));
         foreach (var agent in new[] { "sc", "board" })
         {
             db.LlmRequests.Add(new LlmRequestLog
@@ -88,10 +93,106 @@ public sealed class StoredTextLeakTests
         Assert.Equal(2, (await Log(ctx).QueryAsync(filter, Board())).TotalCount);
     }
 
+    /// <summary>An answer the chat withholds is not to be read, nor confirmed, on the page next door.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_own_logged_answer_closes_with_its_record(bool listed)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedLog(ctx);
+        if (!listed)
+        {
+            // an old row without references falls back to the names
+            using var db = ctx.NewContext();
+            db.LlmRequests.Single(r => r.Id == "r-sc").ContextRefsJson = null;
+            db.SaveChanges();
+        }
+        var log = Log(ctx);
+        var onlyInAnswer = new LlmRequestFilter { Text = "Ballas" };
+        Assert.Contains("Ballas", (await log.GetAsync("r-sc", SectionChief()))!.Answer);
+        Assert.Equal(1, (await log.QueryAsync(onlyInAnswer, SectionChief())).TotalCount);
+        Assert.Single(await SearchLogAsync(ctx, "Ballas"));
+
+        Restrict(ctx, "p-eap");
+
+        var closed = (await log.GetAsync("r-sc", SectionChief()))!;
+        Assert.Equal(NooseiChatService.WithheldAnswer, closed.Answer);
+        Assert.Equal("Wer ist Emil Eapwald?", closed.Prompt);
+        Assert.Empty(closed.ContextRefs);
+        var page = await log.QueryAsync(onlyInAnswer, SectionChief());
+        Assert.Empty(page.Rows);
+        Assert.Equal(0, page.TotalCount);
+        Assert.Equal(0, page.TotalQuotaTokens);
+        Assert.Empty(await SearchLogAsync(ctx, "Ballas"));
+        // the question is the asker's own text
+        Assert.Equal(1, (await log.QueryAsync(new LlmRequestFilter { Text = "Eapwald" }, SectionChief())).TotalCount);
+        Assert.Contains("Ballas", (await log.GetAsync("r-sc", Board()))!.Answer);
+        Assert.Equal(2, (await log.QueryAsync(onlyInAnswer, Board())).TotalCount);
+    }
+
+    private static SearchQuery Query(string text, ClaimsPrincipal user) => new()
+    {
+        Text = text,
+        PerCategory = 10,
+        Viewer = new SearchViewer(user, ViewerScope.From(user), null, DateTime.UtcNow),
+    };
+
+    private static Task<IReadOnlyList<SearchHit>> SearchLogAsync(SqliteTestContext ctx, string text)
+        => new LlmRequestLogSearchProvider(ctx.Factory).SearchAsync(Query(text, SectionChief()));
+
+    // ---- what the evidence names ----
+
+    /// <summary>The title of a source names its target, so an answer from it has to close with the target.</summary>
+    [Fact]
+    public async Task A_source_notes_the_record_it_points_at_on_every_way_to_fibi()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedFaction(ctx);
+        using (var db = ctx.NewContext())
+        {
+            db.Sources.Add(new Source
+            {
+                Id = "s1", Type = SourceType.Internal, EntityType = nameof(Faction), EntityId = "fac",
+                TargetType = nameof(Person), TargetId = "p-rap", Title = "Akte Rosa Rapfeld",
+            });
+            db.SaveChanges();
+        }
+        var agent = ClaimsPrincipalBuilder.Agent("a").WithRank(Rank.SpecialAgent).Build();
+        var scope = ViewerScope.From(agent);
+        var target = new RecordRef(nameof(Person), "p-rap");
+        var ways = new Dictionary<string, Func<Task>>
+        {
+            ["Quellen"] = () => new SourceService(ctx.Factory, Substitute.For<ISourcesStorageService>(), Substitute.For<INotificationService>())
+                .GetForRecordAsync(nameof(Faction), "fac", scope),
+            ["Verlauf"] = () => new TimelineService(ctx.Factory).GetTimelineAsync(nameof(Faction), "fac", agent),
+            ["Suche"] = () => new SourceSearchProvider(ctx.Factory).SearchAsync(Query("Rapfeld", agent)),
+        };
+
+        foreach (var (name, read) in ways)
+        {
+            Assert.True((await NamedAsync(read)).Contains(target), name);
+        }
+
+        // a hidden target is not printed, so it closes nothing
+        Restrict(ctx, "p-rap");
+        foreach (var (name, read) in ways)
+        {
+            Assert.False((await NamedAsync(read)).Contains(target), name);
+        }
+    }
+
+    private static async Task<IReadOnlyList<RecordRef>> NamedAsync(Func<Task> read)
+    {
+        using var named = NamedRecords.Collect();
+        await read();
+        return named.ToList();
+    }
+
     // ---- chat ----
 
     /// <summary>A chat whose model opens the faction file and then answers with a nickname.</summary>
-    private static NooseiChatService Chat(SqliteTestContext ctx, List<IReadOnlyList<LlmMessage>> sent, bool readsFile = true)
+    private static NooseiChatService Chat(SqliteTestContext ctx, List<IReadOnlyList<LlmMessage>> sent, bool readsFile = true, int turns = 8)
     {
         var gateway = Substitute.For<INooseiGateway>();
         gateway.IsConfigured.Returns(true);
@@ -111,7 +212,7 @@ public sealed class StoredTextLeakTests
         settings.GetAddendumAsync(Arg.Any<CancellationToken>()).Returns((string?)null);
         return new NooseiChatService(ctx.Factory, gateway, settings,
             new NooseiToolRegistry([new ReadRecordTool(ctx.Factory, Substitute.For<IAccessLogService>())]),
-            Options.Create(new LlmOptions()), NullLogger<NooseiChatService>.Instance);
+            Options.Create(new LlmOptions { HistoryTurns = turns }), NullLogger<NooseiChatService>.Instance);
     }
 
     private static void SeedFaction(SqliteTestContext ctx)
@@ -170,6 +271,44 @@ public sealed class StoredTextLeakTests
 
         var texts = (await chat.GetMessagesAsync(id, agent)).Where(m => !m.FromUser).Select(m => m.Text);
         Assert.All(texts, t => Assert.Equal(NooseiChatService.WithheldAnswer, t));
+    }
+
+    /// <summary>With one turn of history the third question never sees the first answer, so it stays readable.</summary>
+    [Theory]
+    [InlineData(1, "Dort führt die Rosi.")]
+    [InlineData(8, NooseiChatService.WithheldAnswer)]
+    public async Task Only_the_own_records_of_the_turns_sent_along_are_inherited(int turns, string third)
+    {
+        using var ctx = new SqliteTestContext();
+        SeedFaction(ctx);
+        var chat = Chat(ctx, [], turns: turns);
+        var agent = ClaimsPrincipalBuilder.Agent("a").WithRank(Rank.SpecialAgent).Build();
+        var id = (await chat.AskAsync(null, "Wer führt die Ballas?", agent)).ConversationId;
+        await chat.AskAsync(id, "Noch einmal bitte.", agent);
+        await chat.AskAsync(id, "Und sonst?", agent);
+
+        using (var db = ctx.NewContext())
+        {
+            var second = NooseiSources.Parse(db.NooseiMessages.Where(m => m.ConversationId == id && m.Role == "assistant")
+                .OrderBy(m => m.Sequence).Select(m => m.SourcesJson).ToList()[1]);
+            Assert.Empty(second.Read);
+            Assert.Contains(new RecordRef(nameof(Person), "p-rap"), second.Inherited!);
+        }
+
+        Restrict(ctx, "p-rap");
+
+        var texts = (await chat.GetMessagesAsync(id, agent)).Where(m => !m.FromUser).Select(m => m.Text).ToList();
+        Assert.Equal([NooseiChatService.WithheldAnswer, NooseiChatService.WithheldAnswer, third], texts);
+    }
+
+    [Fact]
+    public async Task A_source_list_from_before_the_split_stays_readable()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedHidden(ctx);
+
+        Assert.Equal(NooseiChatService.WithheldAnswer, await OldAnswerAsync(ctx, "Dazu gibt es eine Akte.",
+            """{"Chips":[],"Read":[{"Type":"Person","Id":"p-eap"}],"Complete":true}"""));
     }
 
     private static async Task<string> OldAnswerAsync(SqliteTestContext ctx, string answer, string? sources = null)
@@ -362,6 +501,16 @@ public sealed class StoredTextLeakTests
     }
 
     // ---- expiring grants ----
+
+    /// <summary>The rail reports before it swaps a section in, so its panel loads with a scope of that moment.</summary>
+    [Fact]
+    public void Opening_a_section_of_the_statistics_renews_the_scope()
+    {
+        Assert.Contains("<RecordSectionRail Opening=\"Rebuild\">",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components/Pages/Statistics/Statistics.razor")));
+        var rail = File.ReadAllText(Path.Combine(SourceRoot(), "Components/Common/Shared/RecordSectionRail.razor"));
+        Assert.Equal(2, Regex.Matches(rail, @"await Opening\.InvokeAsync\(\);\s+SetActive\(").Count);
+    }
 
     /// <summary>A grant ends while the page is open, so the scope is built per load and never kept.</summary>
     [Theory]

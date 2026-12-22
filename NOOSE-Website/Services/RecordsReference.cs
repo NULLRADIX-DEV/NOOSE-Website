@@ -73,6 +73,10 @@ public static class RecordsReference
                     SourceType.Link => string.IsNullOrWhiteSpace(q.Url) ? null : q.Url,
                     _ => parents.Href is { } h ? $"{h}?tab=quellen" : null,
                 };
+                if (viewer is not null && q.TargetType is not null && !hiddenTargets.Points(q.TargetType, q.TargetId))
+                {
+                    NamedRecords.Note(q.TargetType, q.TargetId);
+                }
                 map[(nameof(Source), q.Id)] = new Resolution(
                     hiddenTargets.Points(q.TargetType, q.TargetId) ? SourceVisibility.HiddenTarget
                         : string.IsNullOrWhiteSpace(q.Title) ? "Quelle" : q.Title,

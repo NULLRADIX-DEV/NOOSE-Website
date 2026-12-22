@@ -65,6 +65,10 @@ public sealed class RecentChangesTool(IGlobalChronikService chronik) : INooseiTo
                 sb.Append(" (").Append(e.ActorName).Append(')');
             }
             sb.Append(" | id=").AppendLine(e.EntityId);
+            if (e.Counterpart is { } other)
+            {
+                NamedRecords.Note(other.Type, other.Id);
+            }
             refs.Add(new LlmContextRef(e.EntityType, e.EntityId, e.Name));
         }
 

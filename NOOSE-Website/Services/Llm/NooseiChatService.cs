@@ -238,14 +238,22 @@ public sealed class NooseiChatService(
 
         var history = new List<LlmMessage>();
         var scopeChanged = false;
-        // everything the answer can draw on, the replayed turns included
+        // what this turn reads by itself; the turns sent along are kept apart, or the list would grow with every question
         using var named = NamedRecords.Collect();
-        var complete = true;
+        IReadOnlyList<NooseiSources> sentAlong = [];
         if (conversationId is not null)
         {
-            (history, scopeChanged, var replayed) = await ReplayAsync(db, conversation, stamp, context.Scope, cancellationToken);
-            complete = replayed.All(a => a.Complete);
-            NamedRecords.Note(replayed.SelectMany(a => a.Records()));
+            (history, scopeChanged, sentAlong) = await ReplayAsync(db, conversation, stamp, context.Scope, cancellationToken);
+        }
+        NooseiSources Sources(IReadOnlyList<NooseiSource> chips)
+        {
+            if (mode == NooseiChatMode.Legal)
+            {
+                return new NooseiSources(chips, [], true);
+            }
+            var own = named.ToList();
+            var inherited = sentAlong.SelectMany(a => a.Own()).Select(r => new RecordRef(r.Type, r.Id)).Distinct().Except(own).ToList();
+            return new NooseiSources(chips, own, true, inherited, sentAlong.All(a => a.Complete));
         }
 
         var messages = new List<LlmMessage>(history.Count + 4)
@@ -278,7 +286,8 @@ public sealed class NooseiChatService(
                 ToolExecutor: (call, ct) => RunToolAsync(call, context, mode, proposals, named, progress, ct),
                 ConversationId: conversation.Id,
                 EntityType: conversation.AnchorEntityType,
-                EntityId: conversation.AnchorEntityId),
+                EntityId: conversation.AnchorEntityId,
+                Evidence: () => Sources([])),
             actor,
             cancellationToken);
 
@@ -309,7 +318,7 @@ public sealed class NooseiChatService(
             answer.Transcript.Skip(sent).ToList(),
             answer.BarrenTools ?? [],
             answer.Charge.QuotaTokens,
-            new NooseiSources(Sources(answer.Refs), mode == NooseiChatMode.Legal ? [] : named.ToList(), complete),
+            Sources(Chips(answer.Refs)),
             answer.Truncated,
             answer.Degraded,
             NooseiCitations.Notice(unsupported),
@@ -497,7 +506,7 @@ public sealed class NooseiChatService(
 
     /// <summary>Replays the recent history. Tool results are dropped when the owner's scope changed since:
     /// their text was authorised under rights that may since have been taken away.</summary>
-    /// <returns>The wire history, whether that rights change cost it its tool results, and the sources behind it.</returns>
+    /// <returns>The wire history, whether that rights change cost it its tool results, and the sources of the turns in it.</returns>
     private async Task<(List<LlmMessage> Messages, bool ScopeChanged, IReadOnlyList<NooseiSources> Sources)> ReplayAsync(
         AppDbContext db, NooseiConversation conversation, string stamp, ViewerScope scope, CancellationToken cancellationToken)
     {
@@ -515,11 +524,11 @@ public sealed class NooseiChatService(
             : WithoutHiddenTurns(rows, await StoredAnswerGate.LoadAsync(db, scope,
                 rows.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList(), cancellationToken));
 
-        var window = NooseiHistoryWindow.Build(replayed, sameScope, _o.HistoryTokenBudget, _o.HistoryTurns);
+        var window = NooseiHistoryWindow.Build(replayed, sameScope, _o.HistoryTokenBudget, _o.HistoryTurns, out var sent);
         // only worth reporting when the change actually took evidence away
         var lost = !sameScope && rows.Any(r => r.Role is "tool" or NooseiHistoryWindow.ToolCallRole);
         return (window, lost, conversation.Mode == NooseiChatMode.Legal ? []
-            : replayed.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList());
+            : sent.Where(r => r.Role == "assistant").Select(r => NooseiSources.Parse(r.SourcesJson)).ToList());
     }
 
     /// <summary>Leaves out every turn that rests on a record the owner may no longer open.</summary>
@@ -575,7 +584,7 @@ public sealed class NooseiChatService(
     /// <remarks>The per-tool entries the gateway adds carry no id and drop out here; they belong in the request
     /// log, not under an answer. A type without a real route drops out too — the person fallback in
     /// <see cref="SearchNavigation.Route"/> would send the reader into the wrong record.</remarks>
-    private static List<NooseiSource> Sources(IReadOnlyList<LlmContextRef>? refs)
+    private static List<NooseiSource> Chips(IReadOnlyList<LlmContextRef>? refs)
     {
         if (refs is not { Count: > 0 })
         {

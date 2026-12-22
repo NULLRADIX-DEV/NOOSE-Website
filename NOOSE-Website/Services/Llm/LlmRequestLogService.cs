@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -76,14 +75,18 @@ public sealed class LlmRequestLogService(
         if (!string.IsNullOrWhiteSpace(filter.Text))
         {
             var text = filter.Text.Trim();
-            if (!ReadsEveryText(actor))
+            if (ReadsEveryText(actor))
+            {
+                q = q.Where(x => (x.Prompt != null && EF.Functions.Like(x.Prompt, $"%{text}%"))
+                    || (x.Answer != null && EF.Functions.Like(x.Answer, $"%{text}%")));
+            }
+            else
             {
                 // a foreign hit would confirm the word
                 var meId = actor.GetAgentId();
-                q = q.Where(x => x.AgentId == meId);
+                var ids = await RequestLogText.MatchesAsync(db, q.Where(x => x.AgentId == meId), text, ViewerScope.From(actor), cancellationToken);
+                q = q.Where(x => ids.Contains(x.Id));
             }
-            q = q.Where(x => (x.Prompt != null && EF.Functions.Like(x.Prompt, $"%{text}%"))
-                || (x.Answer != null && EF.Functions.Like(x.Answer, $"%{text}%")));
         }
 
         var total = await q.CountAsync(cancellationToken);
@@ -123,7 +126,19 @@ public sealed class LlmRequestLogService(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : new LlmRequestDetail(row.Row, row.Prompt, row.Answer, Refs(row.Refs), !row.Open);
+        if (row is null)
+        {
+            return null;
+        }
+        // the chat withholds the same answer
+        if (row.Open && !everyText
+            && await RequestLogText.ClosedAsync(db, ViewerScope.From(actor), row.Row.Feature, row.Answer, row.Refs, cancellationToken))
+        {
+            return new LlmRequestDetail(row.Row, RequestLogText.OwnWords(row.Row.Feature) ? row.Prompt : null,
+                row.Answer is null ? null : NooseiChatService.WithheldAnswer, []);
+        }
+        return new LlmRequestDetail(row.Row, row.Prompt, row.Answer,
+            RequestLogText.Refs(row.Refs).Where(r => !r.Noted).ToList(), !row.Open);
     }
 
     public async Task<LlmRequestFilterOptions> GetFilterOptionsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -300,7 +315,7 @@ public sealed class LlmRequestLogService(
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var payload in payloads)
         {
-            foreach (var reference in Refs(payload))
+            foreach (var reference in RequestLogText.Refs(payload))
             {
                 // only the gateway's own tool entries; a record reference carries a name that has no place in a chart
                 if (reference.Kind == "tool" && reference.Name is { Length: > 0 } name)
@@ -341,20 +356,4 @@ public sealed class LlmRequestLogService(
 
     /// <summary>Whether prompts, answers and touched records of others are open to this account.</summary>
     private static bool ReadsEveryText(ClaimsPrincipal actor) => ClearanceScope.From(actor).SeesAll;
-
-    private static IReadOnlyList<LlmContextRef> Refs(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-        try
-        {
-            return JsonSerializer.Deserialize<List<LlmContextRef>>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }

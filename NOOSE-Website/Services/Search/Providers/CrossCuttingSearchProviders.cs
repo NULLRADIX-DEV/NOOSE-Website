@@ -78,6 +78,7 @@ public sealed class LinkSearchProvider(IDbContextFactory<AppDbContext> dbFactory
             {
                 continue;
             }
+            NamedRecords.Note(v.TargetType, v.TargetId);
             hits.Add(new SearchHit(nameof(Link), source.Id, source.Title,
                 $"{v.Label} → {target.Title}", source.CaseNumber, source.Type));
             if (hits.Count >= query.PerCategory)

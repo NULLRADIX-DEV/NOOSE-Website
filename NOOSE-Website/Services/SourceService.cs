@@ -74,6 +74,11 @@ public class SourceService(
                 s.TargetId = null;
             }
         }
+        // the title names the target
+        foreach (var s in sources)
+        {
+            NamedRecords.Note(s.TargetType, s.TargetId);
+        }
 
         return sources;
     }

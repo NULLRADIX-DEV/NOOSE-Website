@@ -115,4 +115,7 @@ public sealed record LlmRequestTrace(
 }
 
 /// <summary>A record or tool NOOSEI touched; the reference is logged, never the injected text.</summary>
-public sealed record LlmContextRef(string Kind, string? Id, string? Name);
+/// <param name="Noted">Only named in what FIBI read; decides who may read the answer later and is never shown.</param>
+public sealed record LlmContextRef(string Kind, string? Id, string? Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Noted = false);

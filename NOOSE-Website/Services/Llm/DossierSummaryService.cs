@@ -120,7 +120,8 @@ public sealed class DossierSummaryService(
             return View(existing, stale: false);
         }
 
-        var (brief, briefModel) = await RequestBriefAsync(entityType, entityId, context.Title, userPrompt, actor, cancellationToken);
+        var (brief, briefModel) = await RequestBriefAsync(entityType, entityId, context.Title, userPrompt,
+            context.Named ?? [], actor, cancellationToken);
         if (brief is null)
         {
             throw new InvalidOperationException(
@@ -160,7 +161,8 @@ public sealed class DossierSummaryService(
     /// and then wrote nonsense will do it again on the next provider, and the agent pays twice for nothing.
     /// </remarks>
     private async Task<(DossierBrief? Brief, string? Model)> RequestBriefAsync(
-        string entityType, string entityId, string title, string userPrompt, ClaimsPrincipal actor, CancellationToken cancellationToken)
+        string entityType, string entityId, string title, string userPrompt, IReadOnlyList<RecordRef> named,
+        ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var provider = (await providerService.GetStateAsync(cancellationToken)).Active;
         var rungs = Rungs(provider).ToList();
@@ -182,7 +184,8 @@ public sealed class DossierSummaryService(
                         EntityId: entityId,
                         ContextRefs: [new LlmContextRef(entityType, entityId, title)],
                         RequireCapableProviders: requireCapable,
-                        CountsAsUse: false),
+                        CountsAsUse: false,
+                        Evidence: () => new NooseiSources([], named, true)),
                     actor,
                     cancellationToken);
 

@@ -134,6 +134,7 @@ public sealed class SourceSearchProvider(IDbContextFactory<AppDbContext> dbFacto
                     continue;
                 }
             }
+            NamedRecords.Note(r.TargetType, r.TargetId);
             hits.Add(new SearchHit(nameof(Source), parent.Id, parent.Title, r.Title, parent.CaseNumber, parent.Type));
             if (hits.Count >= query.PerCategory)
             {

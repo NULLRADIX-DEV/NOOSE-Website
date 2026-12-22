@@ -265,6 +265,24 @@ public sealed class NooseiOperationsTests
     }
 
     [Fact]
+    public async Task TheLogRow_KeepsTheRecordsFibiOnlyReadAbout_AndTheAnswerDoesNotShowThem()
+    {
+        using var ctx = new SqliteTestContext();
+        var (gateway, llm) = await BuildAsync(ctx);
+        llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Result("Fertig"));
+
+        var answer = await gateway.AskAsync(Call() with
+        {
+            Evidence = () => new NooseiSources([], [new RecordRef("Person", "p-named")], true),
+        }, Agent());
+
+        await using var db = ctx.NewContext();
+        Assert.Contains("p-named", Assert.Single(await db.LlmRequests.ToListAsync()).ContextRefsJson);
+        Assert.DoesNotContain(answer.Refs ?? [], r => r.Id == "p-named");
+    }
+
+    [Fact]
     public async Task AFeatureWithoutTools_ReportsNoWithdrawalAtAll()
     {
         using var ctx = new SqliteTestContext();
