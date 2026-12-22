@@ -12,7 +12,7 @@ namespace NOOSE_Website.Services;
 
 /// <inheritdoc cref="IPersonalakteService" />
 public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDiscordWebhookService discord,
-    IWebPushQueue pushes)
+    IWebPushQueue pushes, INotificationService notifications)
     : IPersonnelFileService
 {
     public async Task<List<AgentRankHistory>> GetRankHistoryAsync(string agentId, CancellationToken cancellationToken = default)
@@ -201,6 +201,29 @@ public class PersonnelFileService(IDbContextFactory<AppDbContext> dbFactory, IDi
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await EvaluationRules.PromotionBlocksAsync(db, readable, cancellationToken);
+    }
+
+    public async Task RequestEvaluationAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequirePersonnelWrite(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var agent = await db.Users.AsNoTracking().OnlySelectable().FirstOrDefaultAsync(u => u.Id == agentId, cancellationToken)
+            ?? throw new InvalidOperationException("Beurteilungen gibt es nur für aktive FIB-Agents.");
+        await PersonalRelationRules.RequireNotRelatedAsync(db, actor, agentId, cancellationToken);
+        if ((await EvaluationRules.PromotionBlocksAsync(db, [agentId], cancellationToken)).Count == 0)
+        {
+            throw new InvalidOperationException("Es gibt schon eine gültige Beurteilung.");
+        }
+        var recipients = await EvaluationRules.EvaluatorIdsAsync(db, agent, actor.GetAgentId(), cancellationToken);
+        if (recipients.Count == 0)
+        {
+            throw new InvalidOperationException("Gerade ist niemand da, der die Beurteilung schreiben kann.");
+        }
+        // no grade here
+        await notifications.NotifyManyOnceInAppAsync(recipients, NotificationType.EvaluationRequested,
+            $"Beurteilung für {agent.Codename} angefordert", $"/personal/{agentId}?tab=beurteilungen", actor.GetAgentId(),
+            cancellationToken);
     }
 
     public async Task<int> CountOpenPromotionRequestsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)

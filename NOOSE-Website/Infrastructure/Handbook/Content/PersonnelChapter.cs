@@ -192,6 +192,10 @@ internal static class PersonnelChapter
                 alt und nicht mangelhaft oder ungenügend sein. Der Grund steht am Antrag, beantragen kannst du
                 trotzdem. Das Board und Admins können die Sperre mit einer Begründung aufheben, sie landet im
                 Protokoll. Erstfreigabe und Degradierung sind davon nicht betroffen.</p>
+                <p>Fehlt die Beurteilung, forderst du sie mit <em>Beurteilung anfordern</em> an, in der Personalakte,
+                in den <em>Freigaben</em> oder gleich im Antrag. Die Administration Division und die Leitung der
+                Division des Agenten bekommen eine Meldung. Wartet eine Beförderung darauf, steht der Agent in der
+                Übersicht der Beurteilungen ganz oben.</p>
                 <p>Darfst du den Zieldienstgrad selbst vergeben, entfällt der Umweg über die Genehmigung: Der
                 Knopf im Antrag heißt dann <em>Befördern</em>, die Begründung ist Pflicht und wird zum
                 Beförderungsgrund, und die Beförderung gilt sofort. Scheitert sie, etwa an einem laufenden

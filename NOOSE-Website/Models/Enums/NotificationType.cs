@@ -235,6 +235,9 @@ public enum NotificationType
 
     /// <summary>A food request was filed, decided or issued. Bell only.</summary>
     Food = 69,
+
+    /// <summary>A promotion waits for a fresh evaluation of an agent. Bell only.</summary>
+    EvaluationRequested = 70,
 }
 
 /// <summary>Display labels and icons.</summary>
@@ -312,6 +315,7 @@ public static class NotificationTypeDisplay
         NotificationType.ParliamentInquiryReceived => "Parlamentarische Anfrage",
         NotificationType.ParliamentInquiryAnswered => "Anfrage beantwortet",
         NotificationType.DecorationProposed => "Ehrungsvorschlag",
+        NotificationType.EvaluationRequested => "Beurteilung angefordert",
         _ => "Benachrichtigung",
     };
 
@@ -388,6 +392,7 @@ public static class NotificationTypeDisplay
         NotificationType.ParliamentInquiryReceived => Icons.Material.Filled.AccountBalance,
         NotificationType.ParliamentInquiryAnswered => Icons.Material.Filled.AccountBalance,
         NotificationType.DecorationProposed => Icons.Material.Filled.MilitaryTech,
+        NotificationType.EvaluationRequested => Icons.Material.Filled.RateReview,
         _ => Icons.Material.Filled.Notifications,
     };
 }

@@ -11,9 +11,10 @@ namespace NOOSE_Website.Tests.Services.Integration;
 /// <summary>Integration tests for PersonnelFileService against in-memory SQLite.</summary>
 public sealed class PersonnelFileServiceTests
 {
-    private static PersonnelFileService NewService(SqliteTestContext ctx, IDiscordWebhookService? discord = null)
+    private static PersonnelFileService NewService(SqliteTestContext ctx, IDiscordWebhookService? discord = null,
+        INotificationService? notifications = null)
         => new(ctx.Factory, discord ?? Substitute.For<IDiscordWebhookService>(),
-            Substitute.For<IWebPushQueue>());
+            Substitute.For<IWebPushQueue>(), notifications ?? Substitute.For<INotificationService>());
 
     private static ClaimsPrincipal Leadership(string id = "lead-1", string codename = "Falcon")
         => ClaimsPrincipalBuilder.Agent(id).WithRank(Rank.SectionChief).WithCodename(codename).Build();
@@ -429,6 +430,106 @@ public sealed class PersonnelFileServiceTests
         Assert.Equal(4, await service.CountOpenPromotionRequestsAsync(Claims("ad-1", Rank.AssistantDirector)));
         Assert.Equal(2, await service.CountOpenPromotionRequestsAsync(Claims("sc-id", Rank.SectionChief)));
         Assert.Equal(1, await service.CountOpenPromotionRequestsAsync(Claims("sc-hrt", Rank.SectionChief)));
+    }
+
+    // ---- RequestEvaluationAsync ----
+
+    private static SqliteTestContext EvaluationRoster(EvaluationGrade? grade = null, int daysAgo = 0)
+    {
+        var ctx = new SqliteTestContext();
+        using var db = ctx.NewContext();
+        db.Users.AddRange(
+            Seed.Agent("target", Rank.SpecialAgent, configure: a => a.Division = Division.Id),
+            Seed.Agent("lead-1", Rank.SectionChief, configure: a => a.Division = Division.Id),
+            Seed.Agent("dsc-id", Rank.DeputySectionChief, configure: a => a.Division = Division.Id),
+            Seed.Agent("sc-hrt", Rank.SectionChief, configure: a => a.Division = Division.Hrt),
+            Seed.Agent("hrb", Rank.Trainee, configure: a => a.IsHRB = true),
+            Seed.Agent("hrb-gone", Rank.Trainee, AgentStatus.Terminated, a => a.IsHRB = true),
+            Seed.Agent("related", Rank.SpecialAgent, configure: a => a.IsHRB = true),
+            Seed.Agent("supervision", Rank.Director, configure: a => a.IsTeamLead = true),
+            Seed.Agent("board", Rank.Director));
+        db.AgentRelationships.Add(new NOOSE_Website.Data.Entities.Administration.AgentRelationship { AgentAId = "related", AgentBId = "target" });
+        if (grade is { } g)
+        {
+            db.AgentEvaluations.Add(new AgentEvaluation
+            {
+                AgentId = "target", Title = "B", Text = "T", Grade = g, EntryDate = DateTime.Now.AddDays(-daysAgo),
+            });
+        }
+        db.SaveChanges();
+        return ctx;
+    }
+
+    private static (List<string> Ids, string Title)? Rung(INotificationService notifications)
+    {
+        var call = notifications.ReceivedCalls().SingleOrDefault();
+        if (call is null)
+        {
+            return null;
+        }
+        Assert.Equal(nameof(INotificationService.NotifyManyOnceInAppAsync), call.GetMethodInfo().Name);
+        var args = call.GetArguments();
+        Assert.Equal(NotificationType.EvaluationRequested, args[1]);
+        Assert.Equal("/personal/target?tab=beurteilungen", args[3]);
+        return (((IReadOnlyCollection<string>)args[0]!).Order().ToList(), (string)args[2]!);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(EvaluationGrade.Poor, 1)]
+    [InlineData(EvaluationGrade.Good, 20)]
+    public async Task RequestEvaluationAsync_AsksAdministrationAndOwnDivision(EvaluationGrade? grade, int daysAgo)
+    {
+        using var ctx = EvaluationRoster(grade, daysAgo);
+        var bell = Substitute.For<INotificationService>();
+
+        await NewService(ctx, notifications: bell).RequestEvaluationAsync("target", Leadership());
+
+        var (ids, title) = Rung(bell)!.Value;
+        Assert.Equal(["dsc-id", "hrb"], ids);
+        Assert.Equal("Beurteilung für Codename-target angefordert", title);
+    }
+
+    [Fact]
+    public async Task RequestEvaluationAsync_FallsBackToTheBoard()
+    {
+        using var ctx = EvaluationRoster();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Where(u => u.Id == "dsc-id" || u.Id == "hrb").ExecuteDelete();
+        }
+        var bell = Substitute.For<INotificationService>();
+
+        await NewService(ctx, notifications: bell).RequestEvaluationAsync("target", Leadership());
+
+        Assert.Equal(["board"], Rung(bell)!.Value.Ids);
+    }
+
+    [Fact]
+    public async Task RequestEvaluationAsync_Refuses_WhenNothingBlocks()
+    {
+        using var ctx = EvaluationRoster(EvaluationGrade.Good, 3);
+        var bell = Substitute.For<INotificationService>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => NewService(ctx, notifications: bell).RequestEvaluationAsync("target", Leadership()));
+
+        Assert.Null(Rung(bell));
+    }
+
+    [Fact]
+    public async Task RequestEvaluationAsync_Refuses_WithoutTheRight()
+    {
+        using var ctx = EvaluationRoster();
+        var bell = Substitute.For<INotificationService>();
+        var service = NewService(ctx, notifications: bell);
+        var related = ClaimsPrincipalBuilder.Agent("related").WithRank(Rank.SpecialAgent).AsHrb().Build();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RequestEvaluationAsync("target", Rank1()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RequestEvaluationAsync("target", related));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RequestEvaluationAsync("hrb-gone", Leadership()));
+
+        Assert.Null(Rung(bell));
     }
 
     // ---- PromotionRequestAsync ----

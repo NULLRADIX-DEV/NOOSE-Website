@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
+using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Services.Administration;
 
 namespace NOOSE_Website.Services;
 
@@ -90,6 +92,30 @@ public static class EvaluationRules
             }
         }
         return blocks;
+    }
+
+    /// <summary>Who is asked for an evaluation: Administration and own division lead, else the Board.</summary>
+    public static async Task<List<string>> EvaluatorIdsAsync(AppDbContext db, Agent agent, string? requesterId,
+        CancellationToken cancellationToken = default)
+    {
+        var excluded = await PersonalRelationRules.RelatedIdsAsync(db, agent.Id, cancellationToken);
+        excluded.Add(agent.Id);
+        if (requesterId is not null)
+        {
+            excluded.Add(requesterId);
+        }
+        var home = DivisionRules.Of(agent).Home;
+        var candidates = (await db.Users.AsNoTracking().OnlySelectable()
+                .Where(u => u.IsHRB || u.Rank >= RankRules.LeadershipFloor)
+                .ToListAsync(cancellationToken))
+            .Where(u => !excluded.Contains(u.Id))
+            .ToList();
+        var asked = candidates
+            .Where(u => u.IsHRB || (RankRules.IsDivisionLead(u.Rank) && home is not null && DivisionRules.Of(u).Home == home))
+            .ToList();
+        return (asked.Count > 0 ? asked : candidates.Where(u => DivisionRules.IsBoard(u.Rank)))
+            .Select(u => u.Id)
+            .ToList();
     }
 
     /// <summary>Guards a rank write; returns the note for the log when the block was lifted.</summary>

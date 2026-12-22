@@ -482,6 +482,11 @@ else
                     @if (!IsDemotion(context) && _promotionBlocks.TryGetValue(context.AgentId, out var block))
                     {
                         <MudText Typo="Typo.caption" Color="Color.Warning">Gesperrt: @block</MudText>
+                        <AuthorizeView Policy="@Policies.PersonnelWrite" Context="evaluation">
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                       Disabled="@(_asking == context.AgentId)"
+                                       OnClick="@(() => RequestEvaluationAsync(context.AgentId))">Beurteilung anfordern</MudButton>
+                        </AuthorizeView>
                     }
                 </MudTd>
                 <MudTd DataLabel="Beantragt">
@@ -637,6 +642,7 @@ else
     private List<Taskforce> _requestedTaskforces = new();
     private List<AgentPromotionRequest> _openPromotions = new();
     private IReadOnlyDictionary<string, string> _promotionBlocks = new Dictionary<string, string>();
+    private string? _asking;
     private Dictionary<string, string> _agentNames = new();
     private Dictionary<string, Agent> _agents = new();
     private ClaimsPrincipal _user = default!;
@@ -645,6 +651,24 @@ else
     private bool _mayAssignDepartment;
     private readonly Dictionary<string, SelectionState> _selection = new();
     private List<Agent> _mentors = new();
+
+    private async Task RequestEvaluationAsync(string agentId)
+    {
+        _asking = agentId;
+        try
+        {
+            await PersonnelFileService.RequestEvaluationAsync(agentId, _user);
+            Snackbar.Add("Beurteilung angefordert.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Beurteilung nicht angefordert: {ex.Message}", Severity.Warning);
+        }
+        finally
+        {
+            _asking = null;
+        }
+    }
 
     private sealed class SelectionState
     {

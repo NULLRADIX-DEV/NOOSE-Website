@@ -1177,6 +1177,8 @@ public static class ChangelogContent
                 + "langer Grund bricht das Archivieren nicht mehr mit einer unklaren Meldung ab.", "Akten"),
             Fix("3.2.70-hinweisgeber-geschuetzt", "Anonyme Hinweisgeber sind in der Gegenaufklärung noch besser geschützt.",
                 "Sicherheit"),
+            Neu("3.2.71-beurteilung-anfordern", "Fehlt für eine Beförderung eine frische Beurteilung, forderst du sie mit "
+                + "einem Klick an. In der Übersicht der Beurteilungen steht oben, wo eine Beförderung wartet.", "Personal"),
         ]),
     ];
 }

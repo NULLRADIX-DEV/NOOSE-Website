@@ -49,6 +49,35 @@ public class AdministrationTests
         => new(ctx.Factory, Substitute.For<IDecorationService>(), Substitute.For<INotificationService>(),
             NullLogger<AdministrationService>.Instance);
 
+    // ---- evaluation overview ----
+
+    [Fact]
+    public async Task A_waiting_promotion_leads_the_evaluation_overview()
+    {
+        using var ctx = new SqliteTestContext();
+        foreach (var id in new[] { "negative", "waiting", "demotion", "fresh" })
+        {
+            SeedAgent(ctx, id);
+        }
+        using (var db = ctx.NewContext())
+        {
+            db.AgentPromotionRequests.AddRange(
+                Request("waiting", Rank.SeniorSpecialAgent), Request("demotion", Rank.Trainee), Request("fresh", Rank.SeniorSpecialAgent));
+            db.AgentEvaluations.AddRange(Graded("negative", EvaluationGrade.Poor), Graded("fresh", EvaluationGrade.Good));
+            db.SaveChanges();
+        }
+
+        var rows = await Workspace(ctx).GetEvaluationOverviewAsync(Hrb());
+
+        Assert.Equal(["waiting", "negative"], rows.Take(2).Select(r => r.AgentId));
+        Assert.Equal("waiting", Assert.Single(rows, r => r.PromotionWaits).AgentId);
+
+        static NOOSE_Website.Data.Entities.Personnel.AgentPromotionRequest Request(string id, Rank target)
+            => new() { AgentId = id, TargetRank = target, Status = PromotionStatus.Requested };
+        static NOOSE_Website.Data.Entities.Personnel.AgentEvaluation Graded(string id, EvaluationGrade grade)
+            => new() { AgentId = id, Title = "B", Text = "T", Grade = grade, EntryDate = DateTime.Now.AddDays(-1) };
+    }
+
     // ---- access ----
 
     [Fact]

@@ -39,6 +39,11 @@
                     <MudText Typo="Typo.caption" Color="Color.Error">Für eine sofortige Beförderung ist eine Begründung nötig.</MudText>
                 }
             </div>
+            @if (NeedsEvaluation)
+            {
+                <MudCheckBox T="bool" @bind-Value="_requestEvaluation" Color="Color.Primary" Dense="true"
+                             Label="Beurteilung gleich mit anfordern" />
+            }
         </MudStack>
     </DialogContent>
     <DialogActions>
@@ -57,6 +62,12 @@
 
     /// <summary>Target ranks the actor assigns alone skip the approval.</summary>
     [Parameter] public Func<Rank, bool>? MayDecide { get; set; }
+
+    /// <summary>The latest evaluation blocks a promotion.</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    private bool NeedsEvaluation => Blocked && _target > Current;
+    private bool _requestEvaluation = true;
 
     private bool IsDirect => MayDecide?.Invoke(_target) == true;
     private bool _missing;
@@ -99,15 +110,15 @@
         {
             return;
         }
-        MudDialog.Close(DialogResult.Ok(new Choice(_target, html)));
+        MudDialog.Close(DialogResult.Ok(new Choice(_target, html, NeedsEvaluation && _requestEvaluation)));
     }
 
     private void Cancel() => MudDialog.Cancel();
 
-    public record Choice(Rank TargetRank, string? Justification);
+    public record Choice(Rank TargetRank, string? Justification, bool RequestEvaluation);
 
     public static async Task<Choice?> ShowAsync(IDialogService dialog, string agentId, string codename, Rank current,
-        Func<Rank, bool>? mayDecide = null)
+        Func<Rank, bool>? mayDecide = null, bool blocked = false)
     {
         var parameters = new DialogParameters<PromotionDialog>
         {
@@ -115,6 +126,7 @@
             { x => x.Codename, codename },
             { x => x.Current, current },
             { x => x.MayDecide, mayDecide },
+            { x => x.Blocked, blocked },
         };
         var reference = await dialog.ShowAsync<PromotionDialog>("Beförderung beantragen", parameters);
         var result = await reference.Result;

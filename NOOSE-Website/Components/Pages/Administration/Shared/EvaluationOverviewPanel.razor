@@ -39,6 +39,10 @@
                 </MudTd>
                 <MudTd Class="noose-mobil-aus">@(r.LastDate?.ToString("dd.MM.yyyy") ?? "—")</MudTd>
                 <MudTd>
+                    @if (r.PromotionWaits)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">Beförderung wartet</MudChip>
+                    }
                     @if (r.Negative)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">Negativ</MudChip>

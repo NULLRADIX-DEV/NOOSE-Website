@@ -16,7 +16,7 @@ public sealed record SecurityCheckRow(string Id, string CaseNumber, string Name,
 
 /// <summary>An agent's latest evaluation, with the two warnings the regulation knows.</summary>
 public sealed record EvaluationOverviewRow(string AgentId, string Codename, Rank? Rank, DateTime? LastDate,
-    EvaluationGrade? LastGrade, bool Stale, bool Negative);
+    EvaluationGrade? LastGrade, bool Stale, bool Negative, bool PromotionWaits = false);
 
 /// <summary>An open promotion request, read-only for the Administration.</summary>
 public sealed record PromotionOverviewRow(string Id, string AgentId, string Codename, Rank? CurrentRank, Rank TargetRank,
