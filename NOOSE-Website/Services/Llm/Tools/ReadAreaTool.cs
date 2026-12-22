@@ -556,7 +556,9 @@ public sealed class ReadAreaTool(
         var hidden = await HiddenNames.LoadAsync(db, context.Scope, ct);
         bool Closed(Notification n, HashSet<(string Type, string Id)> gone)
             => n.Title == LinkedRecords.Withdrawn || (LinkedRecords.Of(n.Href) is { } record && gone.Contains(record))
-                || hidden.In(n.Title);
+                || hidden.In(n.Title)
+                // channel search leaves it out too
+                || (context.Scope.Clearance.ChannelOnly && n.Type == NotificationType.SavedSearchHit);
         var page = await notifications.GetOwnAsync(actor, Math.Max(max, 20), ct);
         var linked = page.Select(n => LinkedRecords.Of(n.Href)).OfType<(string Type, string Id)>().Distinct().ToList();
         var closed = context.Scope.Clearance.SeesAll ? [] : await RecordVisibility.HiddenRefsAsync(db, linked, context.Scope, ct);

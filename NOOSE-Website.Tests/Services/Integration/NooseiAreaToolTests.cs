@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
+using NOOSE_Website.Authorization;
+using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Models.CounterIntel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Kasse;
@@ -115,6 +117,30 @@ public sealed class NooseiAreaToolTests
         Assert.False(refused.IsError);
         Assert.Contains("liegt dir nichts vor", refused.Text);
         Assert.Contains("liegt dir nichts vor", empty.Text);
+    }
+
+    [Fact]
+    public async Task ASavedSearchLine_StaysOutOfAChannel()
+    {
+        using var ctx = new SqliteTestContext();
+        var notifications = Substitute.For<INotificationService>();
+        notifications.GetOwnAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new List<Notification>
+            {
+                new() { Id = "n1", RecipientId = "lead", Type = NotificationType.SavedSearchHit, Title = "Kuriere: Nachtfalke", CreatedAt = DateTime.UtcNow },
+                new() { Id = "n2", RecipientId = "lead", Type = NotificationType.JobAssigned, Title = "Aufgabe Hafen", CreatedAt = DateTime.UtcNow },
+            }));
+        notifications.GetUnreadCountAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(2);
+        var tool = NooseiToolHost.Area(ctx, notifications: notifications);
+
+        var site = await tool.InvokeAsync(Args("""{"bereich":"benachrichtigungen"}"""), NooseiToolContext.From(Leader()));
+        var channel = await tool.InvokeAsync(Args("""{"bereich":"benachrichtigungen"}"""), NooseiToolContext.From(Leader().ForChannel()));
+
+        Assert.Contains("Nachtfalke", site.Text);
+        Assert.Contains("Ungelesen: 2", site.Text);
+        Assert.DoesNotContain("Nachtfalke", channel.Text);
+        Assert.Contains("Aufgabe Hafen", channel.Text);
+        Assert.Contains("Ungelesen: 1", channel.Text);
     }
 
     [Fact]
