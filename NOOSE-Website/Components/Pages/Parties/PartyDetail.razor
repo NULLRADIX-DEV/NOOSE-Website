@@ -511,7 +511,7 @@ else
         var reason = await ReasonDialog.ShowAsync(DialogService, "Partei archivieren?",
             "Diese Partei verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
             + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann sie jeder mit Schreibrecht.",
-            confirmText: "Archivieren", label: "Grund (optional)");
+            confirmText: "Archivieren", label: "Grund (optional)", maxLength: RecordArchive.MaxReasonLength);
         if (reason is null)
         {
             return;

@@ -1173,6 +1173,10 @@ public static class ChangelogContent
                 + "als ein Eintrag Termine & Aushänge. Auf der Seite wechselst du mit einem Klick.", "Bedienung"),
             Besser("3.2.68-eingang-leitung", "Freigaben, Bewerbungen und Tickets stehen im Menü als ein Eingang mit einer "
                 + "gemeinsamen Zahl. Neue Bewerbungen und offene Tickets zählen jetzt mit.", "Bedienung"),
+            Fix("3.2.69-archivgrund-laenge", "Beim Archivieren zeigt das Feld für den Grund, wie viel hineinpasst. Ein zu "
+                + "langer Grund bricht das Archivieren nicht mehr mit einer unklaren Meldung ab.", "Akten"),
+            Fix("3.2.70-hinweisgeber-geschuetzt", "Anonyme Hinweisgeber sind in der Gegenaufklärung noch besser geschützt.",
+                "Sicherheit"),
         ]),
     ];
 }

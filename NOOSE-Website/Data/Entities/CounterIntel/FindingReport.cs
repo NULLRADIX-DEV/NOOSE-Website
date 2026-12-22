@@ -34,4 +34,8 @@ public class FindingReport
     /// <summary>When the bell last rang for this row (UTC); null for a silent baseline.</summary>
     [Column("GemeldetAm")]
     public DateTime? ReportedAt { get; set; }
+
+    /// <summary>The finding rests only on tips whose sender stays anonymous.</summary>
+    [Column("IdentitaetVerborgen")]
+    public bool IdentityWithheld { get; set; }
 }

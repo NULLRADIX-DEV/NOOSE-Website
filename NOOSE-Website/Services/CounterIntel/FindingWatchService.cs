@@ -109,7 +109,7 @@ public sealed class FindingWatchService(
         }
 
         // past this point a stopping host must not leave a claim without its notice
-        var claimed = new List<(string Key, string AgentId)>();
+        var claimed = new List<(string Key, string AgentId, bool Withheld)>();
         try
         {
             var current = await RuleStatesAsync(incidents.Select(i => i.RuleId).Distinct().ToList());
@@ -124,9 +124,9 @@ public sealed class FindingWatchService(
                 }
                 ledger.TryGetValue(FindingWatchRules.Slot(incident.RuleId, incident.AgentId), out var row);
                 if (await ClaimAsync(FindingSource.Rule, incident.RuleId, incident.AgentId, row,
-                        incident.ConsumedUntilUtc, incident.Grade))
+                        incident.ConsumedUntilUtc, incident.Grade, incident.IdentityWithheld))
                 {
-                    claimed.Add((incident.RuleId, incident.AgentId));
+                    claimed.Add((incident.RuleId, incident.AgentId, incident.IdentityWithheld));
                 }
             }
         }
@@ -193,7 +193,7 @@ public sealed class FindingWatchService(
             return 0;
         }
 
-        var claimed = new List<(string Key, string AgentId)>();
+        var claimed = new List<(string Key, string AgentId, bool Withheld)>();
         try
         {
             foreach (var flag in snapshot.Flags)
@@ -207,7 +207,7 @@ public sealed class FindingWatchService(
                 if (await ClaimAsync(FindingSource.Noosei, key, flag.AgentId, row, weekStart,
                         FindingWatchRules.NextGrade(row, flag.Grade, weekStart)))
                 {
-                    claimed.Add((key, flag.AgentId));
+                    claimed.Add((key, flag.AgentId, false));
                 }
             }
         }
@@ -286,7 +286,7 @@ public sealed class FindingWatchService(
     /// <remarks>Stamped with the claim's own instant, not the pass start: a panel that read the ledger in between
     /// must still see the finding as reported after its look.</remarks>
     private async Task<bool> ClaimAsync(FindingSource source, string key, string agentId, FindingReport? row,
-        DateTime coveredUntil, CounterIntelSeverity grade)
+        DateTime coveredUntil, CounterIntelSeverity grade, bool identityWithheld = false)
     {
         var nowUtc = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync(CancellationToken.None);
@@ -299,6 +299,7 @@ public sealed class FindingWatchService(
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(r => r.CoveredUntil, coveredUntil)
                     .SetProperty(r => r.Grade, grade)
+                    .SetProperty(r => r.IdentityWithheld, identityWithheld)
                     .SetProperty(r => r.ReportedAt, nowUtc), CancellationToken.None) == 1;
         }
 
@@ -309,6 +310,7 @@ public sealed class FindingWatchService(
             AgentId = agentId,
             CoveredUntil = coveredUntil,
             Grade = grade,
+            IdentityWithheld = identityWithheld,
             ReportedAt = nowUtc,
         });
         return await TrySaveAsync(db);
@@ -329,7 +331,7 @@ public sealed class FindingWatchService(
     }
 
     /// <summary>One collective notice per leader who has a new finding about someone else.</summary>
-    private async Task NotifyAsync(FindingSource source, List<(string Key, string AgentId)> claimed,
+    private async Task NotifyAsync(FindingSource source, List<(string Key, string AgentId, bool Withheld)> claimed,
         IReadOnlyList<CounterIntelRuleView> active, DateTime weekStartUtc, DateTime nowUtc)
     {
         List<FindingReport> rows;
@@ -354,8 +356,7 @@ public sealed class FindingWatchService(
             bool Shows(string key, string agentId)
                 => seesAll || shared is null || shared.Contains(FindingWatchRules.Slot(key, agentId));
 
-            // nobody hears about their own finding
-            if (!claimed.Any(c => !string.Equals(c.AgentId, recipientId, StringComparison.Ordinal) && Shows(c.Key, c.AgentId)))
+            if (!claimed.Any(c => FindingWatchRules.Concerns(recipientId, c.AgentId, c.Withheld) && Shows(c.Key, c.AgentId)))
             {
                 continue;
             }
@@ -462,7 +463,7 @@ public sealed class FindingWatchService(
         var seen = Seen(await navPreferences.GetAsync(agentId, cancellationToken), source);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.FindingReports.AsNoTracking()
-            .Where(r => r.Source == source && r.ReportedAt != null && r.AgentId != agentId)
+            .Where(r => r.Source == source && r.ReportedAt != null && (r.IdentityWithheld || r.AgentId != agentId))
             .Where(r => seen == null || r.ReportedAt > seen)
             .ToListAsync(cancellationToken);
 
