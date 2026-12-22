@@ -45,6 +45,10 @@ else
     }
 
     @* pinned below 960px *@
+    @if (_conflict is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
+    }
     <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                    OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
@@ -65,6 +69,9 @@ else
 
     private MudForm _form = default!;
     private DrugRouteInput? _input;
+    // state at load
+    private DrugRouteInput? _loaded;
+    private string? _conflict;
     private ClaimsPrincipal _user = default!;
 
     // one draft scope
@@ -99,6 +106,8 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = null;
+        _conflict = null;
 
         if (!IsEdit)
         {
@@ -112,23 +121,13 @@ else
         var r = await RouteService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (r is not null)
         {
-            _input = new DrugRouteInput
-            {
-                Designation = r.Designation,
-                Substance = r.Substance,
-                Description = r.Description,
-                Findings = r.Findings,
-                Remarks = r.Remarks,
-                FactionId = r.FactionId,
-                // keep hidden faction id
-                FactionName = r.Faction?.Name ?? (r.FactionId is null ? null : "Fraktion nicht einsehbar"),
-                Classification = r.Classification,
-                SecrecyLevel = r.SecrecyLevel,
-            };
+            _input = DrugRouteInput.From(r);
+            _loaded = DrugRouteInput.From(r);
         }
         if (_input is not null)
         {
             _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
+            _loaded!.SapAgentIds = _clearance.StoredIds;
         }
         _loadedFactionId = _input?.FactionId;
         _loadedFactionName = _input?.FactionName;
@@ -195,7 +194,12 @@ else
         {
             if (IsEdit)
             {
-                await RouteService.RefreshAsync(Id!, _input, _user);
+                var result = await RouteService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                if (!result.Saved)
+                {
+                    await ConflictAsync(result);
+                    return;
+                }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/drogenrouten" : $"/drogenrouten/{Id}");
@@ -230,5 +234,24 @@ else
             Snackbar.Add(ex.Message, Severity.Error);
             _saves = false;
         }
+    }
+
+    // keeps the input
+    private async Task ConflictAsync(FieldPatchResult<DrugRouteField> result)
+    {
+        var fields = string.Join(", ", result.Conflicts.Select(c => DrugRouteFieldDisplay.Label(c.Field)));
+        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        var fresh = await RouteService.GetDetailAsync(Id!, ViewerScope.From(_user));
+        if (fresh is not null && _input is not null)
+        {
+            var now = DrugRouteInput.From(fresh);
+            DrugRouteFieldFormat.Rebase(_input, _loaded ?? now, now);
+            _loaded = now;
+            _loadedFactionId = now.FactionId;
+            _loadedFactionName = now.FactionName;
+            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, fresh.SecrecyLevel, _user));
+            _loaded.SapAgentIds = _clearance.StoredIds;
+        }
+        _saves = false;
     }
 }

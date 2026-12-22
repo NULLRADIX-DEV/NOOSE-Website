@@ -1,6 +1,7 @@
 @* Drug route record head: substance, faction, counts and freshness. *@
 <RecordHead Kind="Route" Title="@Route.Designation" CaseNumber="@Route.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Route.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Route.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? TitleField : null)">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -13,14 +14,22 @@
         }
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Route.SecrecyLevel" Class="ma-0" />
+        <InlineClearance Level="Route.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
     </TitleMarkers>
     <Markers>
         <ClassificationBadge Value="Route.Classification" />
     </Markers>
     <Facts>
         <RecordFact Label="Ware" Icon="@Icons.Material.Filled.Inventory2">
-            <span>@(string.IsNullOrWhiteSpace(Route.Substance) ? "—" : Route.Substance)</span>
+            @if (Inline)
+            {
+                <InlineField Bare="true" Editable="true" Label="Ware" Kind="InlineFieldKind.Text"
+                             Value="@Of(DrugRouteField.Substance)" Save="@(SaveOf(DrugRouteField.Substance))" />
+            }
+            else
+            {
+                <span>@(string.IsNullOrWhiteSpace(Route.Substance) ? "—" : Route.Substance)</span>
+            }
         </RecordFact>
         <RecordFact Label="Fraktion" Icon="@Icons.Material.Filled.Groups">
             @if (Route.Faction is { } faction)
@@ -58,6 +67,24 @@
 
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<DrugRouteField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
+    private string? Of(DrugRouteField field) => DrugRouteFieldFormat.Of(field, DrugRouteInput.From(Route));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(DrugRouteField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
+
+    private RenderFragment TitleField => @<InlineField Bare="true" Editable="true" Required="true" Label="Bezeichnung"
+                                                       Kind="InlineFieldKind.Text" Value="@Of(DrugRouteField.Designation)"
+                                                       Save="@(SaveOf(DrugRouteField.Designation))" />;
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;

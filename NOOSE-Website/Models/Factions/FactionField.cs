@@ -111,7 +111,7 @@ public static class FactionFieldFormat
                 i.IsStateFaction = standing == FactionStanding.State;
                 i.IsBadFaction = standing == FactionStanding.Bad;
                 break;
-            case FactionField.EstimatedMemberCount: i.EstimatedMemberCount = Count(text); break;
+            case FactionField.EstimatedMemberCount: i.EstimatedMemberCount = InlineEditingRules.ParseCount(text); break;
             case FactionField.Ranks: i.Ranks = FieldList.Unpack(text).Select(r => new RankInput { Designation = r.Main, Id = r.Extra }).ToList(); break;
             case FactionField.WeaponStock: i.WeaponStock = StockOf(text); break;
             case FactionField.Inventory: i.Inventory = StockOf(text); break;
@@ -141,10 +141,4 @@ public static class FactionFieldFormat
 
     private static List<StockInput> StockOf(string? text)
         => FieldList.Unpack(text).Select(r => new StockInput { Designation = r.Main, Quantity = r.Extra }).ToList();
-
-    private static int? Count(string? text)
-        => text is null ? null
-            : int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-                ? number
-                : throw new ArgumentException($"„{text}“ ist keine gültige Zahl.");
 }

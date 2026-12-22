@@ -76,8 +76,8 @@ internal static class RecordsChapter
                 niemand den echten Namen kennt.</p>
                 <p>Trag ein, was du <strong>belegen</strong> kannst, und hänge den Beleg als Quelle an. Eine
                 Vermutung gehört in einen Kommentar, nicht in den Steckbrief.</p>
-                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Personen-
-                oder Fraktionsakte auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
+                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Akte
+                einer Person, Fraktion, Personengruppe, Partei oder Route auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
                 Aliasse, Fahrzeuge, Ränge oder Bestände haben dafür die Knöpfe <em>Speichern</em> und
                 <em>Abbrechen</em>. Hat ein Kollege dasselbe Feld inzwischen geändert, wird nichts überschrieben: du
                 siehst seinen Stand und entscheidest.</p>
@@ -267,7 +267,7 @@ internal static class RecordsChapter
                 <p>Personen, die an der Route beteiligt sind, verknüpfst du mit ihrer Personenakte und gibst
                 ihnen eine Rolle wie Fahrer oder Verkäufer.</p>
                 <p>Eine Route gehört <strong>höchstens einer Fraktion</strong>. Solange unklar ist, wer sie
-                betreibt, bleibt das Feld leer. Wechselt die Route zu einer anderen Fraktion, fragt die Seite
+                betreibt, bleibt das Feld leer. Du änderst sie über <em>Bearbeiten</em>. Wechselt die Route zu einer anderen Fraktion, fragt die Seite
                 vor dem Speichern nach, und beide Fraktionsakten vermerken den Wechsel in ihrem Verlauf. Die
                 Fraktionsakte zeigt ihre Routen unter <em>Bestände</em>, und jede aktive Route zählt in den
                 Bedrohungswert der Fraktion.</p>

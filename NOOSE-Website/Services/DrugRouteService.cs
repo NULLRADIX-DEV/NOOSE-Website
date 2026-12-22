@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.DrugRoutes;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.Records;
@@ -382,12 +383,67 @@ public class DrugRouteService(
     public async Task RefreshAsync(string id, DrugRouteInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireWriteAccess(actor);
-        var designation = RequireDesignation(input.Designation);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<DrugRouteField>> RefreshAsync(string id, DrugRouteInput input, DrugRouteInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(DrugRouteFieldFormat.All, f => DrugRouteFieldFormat.Of(f, loaded), f => DrugRouteFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, DrugRouteField.SecrecyLevel, DrugRouteFieldFormat.Of(DrugRouteField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<DrugRouteField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<DrugRouteField>> PatchFieldAsync(string id, FieldPatch<DrugRouteField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<DrugRouteField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<DrugRouteField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var route = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = DrugRouteInput.From(route);
+        var conflicts = FieldPatches.Conflicts(patches, f => DrugRouteFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<DrugRouteField>(conflicts);
+        }
+        FieldPatches.RequireLengths(patches, DrugRouteFieldFormat.MaxLength, DrugRouteFieldDisplay.Label);
+        foreach (var patch in patches)
+        {
+            DrugRouteFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, route, input, actor, cancellationToken);
+        return FieldPatchResult<DrugRouteField>.Ok;
+    }
+
+    private static async Task<DrugRoute> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Route '{id}' nicht gefunden.");
+
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(DrugRoute), route.Id, route.SecrecyLevel, cancellationToken);
+        return route;
+    }
+
+    private async Task ApplyAsync(AppDbContext db, DrugRoute route, DrugRouteInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var designation = RequireDesignation(input.Designation);
+        var id = route.Id;
         var level = input.SecrecyLevel ?? route.SecrecyLevel;
         Permission.RequireMayAssignClassification(actor, route.SecrecyLevel, level);
 

@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Cases;
@@ -20,4 +21,17 @@ public class CaseInput
 
     /// <summary>SAP list of the record; null leaves a stored list unchanged, an empty one is refused.</summary>
     public IReadOnlyList<string>? SapAgentIds { get; set; }
+
+    /// <summary>Form model of a stored record.</summary>
+    public static CaseInput From(Case r) => new()
+    {
+        Title = r.Title,
+        Type = r.Type,
+        Status = r.Status,
+        Description = r.Description,
+        Summary = r.Summary,
+        ClosingNote = r.ClosingNote,
+        Classification = r.Classification,
+        SecrecyLevel = r.SecrecyLevel,
+    };
 }

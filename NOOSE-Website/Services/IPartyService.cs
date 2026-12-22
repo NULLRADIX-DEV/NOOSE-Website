@@ -2,6 +2,7 @@ using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Services.Lists;
@@ -34,6 +35,14 @@ public interface IPartyService
 
     Task<Party> CreateAsync(PartyInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RefreshAsync(string id, PartyInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves fields changed since load; refuses all if one changed meanwhile.</summary>
+    Task<FieldPatchResult<PartyField>> RefreshAsync(string id, PartyInput input, PartyInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Saves one field; reports the current value when someone else changed it.</summary>
+    Task<FieldPatchResult<PartyField>> PatchFieldAsync(string id, FieldPatch<PartyField> patch, string? secrecyReason, ClaimsPrincipal actor,
+        IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default);
     /// <summary>Moves the record to the trash; the reason is required and lands on its timeline.</summary>
     Task DeleteAsync(string id, string reason, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task RestoreAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

@@ -1,6 +1,7 @@
 @* Party record head: lead, members and freshness. *@
 <RecordHead Kind="Partei" Title="@Party.Name" CaseNumber="@Party.CaseNumber"
-            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Party.Classification)" Metrics="Metrics()" PendingMetrics="PendingMetrics()" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? TitleField : null)">
     <Picture>
         @if (!string.IsNullOrEmpty(TitleImagePhotoId))
         {
@@ -13,7 +14,7 @@
         }
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Party.SecrecyLevel" Class="ma-0" />
+        <InlineClearance Level="Party.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
     </TitleMarkers>
     <Markers>
         <ClassificationBadge Value="Party.Classification" />
@@ -49,6 +50,24 @@
 
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<PartyField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
+    private string? Of(PartyField field) => PartyFieldFormat.Of(field, PartyInput.From(Party));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(PartyField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
+
+    private RenderFragment TitleField => @<InlineField Bare="true" Editable="true" Required="true" Label="Name"
+                                                       Kind="InlineFieldKind.Text" Value="@Of(PartyField.Name)"
+                                                       Save="@(SaveOf(PartyField.Name))" />;
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
 

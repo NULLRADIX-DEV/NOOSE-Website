@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.DrugRoutes;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.DrugRoutes;
@@ -26,6 +27,21 @@ public class DrugRouteInput
 
     /// <summary>SAP list of the record; null leaves a stored list unchanged, an empty one is refused.</summary>
     public IReadOnlyList<string>? SapAgentIds { get; set; }
+
+    /// <summary>Form model of a stored record.</summary>
+    public static DrugRouteInput From(DrugRoute r) => new()
+    {
+        Designation = r.Designation,
+        Substance = r.Substance,
+        Description = r.Description,
+        Findings = r.Findings,
+        Remarks = r.Remarks,
+        FactionId = r.FactionId,
+        // keep hidden faction
+        FactionName = r.Faction?.Name ?? (r.FactionId is null ? null : "Fraktion nicht einsehbar"),
+        Classification = r.Classification,
+        SecrecyLevel = r.SecrecyLevel,
+    };
 }
 
 /// <summary>Add/edit one station.</summary>

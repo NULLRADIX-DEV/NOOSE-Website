@@ -1,14 +1,25 @@
 @* Case record head: status, lead, dates and freshness. *@
 <RecordHead Kind="Vorgang" Title="@Case.Title" CaseNumber="@Case.CaseNumber" Subline="@Case.Type"
-            Stripe="@RecordHead.StripeFor(Case.Classification)" Actions="Actions" Footer="Footer">
+            Stripe="@RecordHead.StripeFor(Case.Classification)" Actions="Actions" Footer="Footer"
+            TitleContent="@(Inline ? TitleField : null)" SublineContent="@(Inline ? TypeField : null)">
     <Picture>
         <MudIcon Icon="@Icons.Material.Filled.FolderSpecial" />
     </Picture>
     <TitleMarkers>
-        <ClearanceChip Level="Case.SecrecyLevel" Class="ma-0" />
+        <InlineClearance Level="Case.SecrecyLevel" Editable="Inline" Edit="EditClearance" />
     </TitleMarkers>
     <Markers>
-        <CaseStatusChip Status="Case.Status" />
+        @if (Inline)
+        {
+            <InlineField Bare="true" Editable="true" Label="Status" Kind="InlineFieldKind.Select" Options="StatusOptions"
+                         Value="@Of(CaseField.Status)" Save="@(SaveOf(CaseField.Status))">
+                <Display><CaseStatusChip Status="Case.Status" /></Display>
+            </InlineField>
+        }
+        else
+        {
+            <CaseStatusChip Status="Case.Status" />
+        }
         <ClassificationBadge Value="Case.Classification" />
     </Markers>
     <Facts>
@@ -47,6 +58,29 @@
     /// <summary>Line under the head, e.g. tags.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
 
+    /// <summary>Head fields become in-place editable.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Saves one field: field, expected, new value.</summary>
+    [Parameter] public Func<CaseField, string?, string?, Task<InlineSaveOutcome>>? Save { get; set; }
+
+    /// <summary>Opens the clearance dialog; the page saves.</summary>
+    [Parameter] public EventCallback EditClearance { get; set; }
+
+    private static readonly IReadOnlyList<(string Value, string Label)> StatusOptions =
+        CaseStatusDisplay.All.Select(s => (s.ToString(), CaseStatusDisplay.Name(s))).ToList();
+
+    private string? Of(CaseField field) => CaseFieldFormat.Of(field, CaseInput.From(Case));
+
+    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(CaseField field)
+        => (expected, value) => Save is null ? Task.FromResult(InlineSaveOutcome.Aborted) : Save(field, expected, value);
+
+    private RenderFragment TitleField => @<InlineField Bare="true" Editable="true" Required="true" Label="Titel"
+                                                       Kind="InlineFieldKind.Text" Value="@Of(CaseField.Title)"
+                                                       Save="@(SaveOf(CaseField.Title))" />;
+
+    private RenderFragment TypeField => @<InlineField Bare="true" Editable="true" Label="Typ" Kind="InlineFieldKind.Text"
+                                                      Value="@Of(CaseField.Type)" Save="@(SaveOf(CaseField.Type))" />;
 
     [Inject] private IRecencyService Recency { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;

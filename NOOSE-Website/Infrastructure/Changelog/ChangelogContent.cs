@@ -1179,6 +1179,11 @@ public static class ChangelogContent
                 "Sicherheit"),
             Neu("3.2.71-beurteilung-anfordern", "Fehlt für eine Beförderung eine frische Beurteilung, forderst du sie mit "
                 + "einem Klick an. In der Übersicht der Beurteilungen steht oben, wo eine Beförderung wartet.", "Personal"),
+            Neu("3.2.72-weitere-akten-direkt", "Auch Vorgänge, Personengruppen, Parteien und Routen lassen sich Feld für "
+                + "Feld direkt in der Akte bearbeiten, sobald die Leitung das einschaltet.", "Bedienung"),
+            Fix("3.2.73-weitere-akten-ohne-ueberschreiben", "Wer einen Vorgang, eine Personengruppe, eine Partei oder eine "
+                + "Route über Bearbeiten speichert, überschreibt nicht mehr still, was ein Kollege inzwischen geändert hat.",
+                "Bedienung"),
         ]),
     ];
 }

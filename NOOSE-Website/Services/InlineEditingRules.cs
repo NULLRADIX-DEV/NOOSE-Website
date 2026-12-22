@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
@@ -16,6 +17,13 @@ public static class InlineEditingRules
         => Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)
             ? value
             : throw new ArgumentException($"„{text}“ ist kein gültiger Wert.");
+
+    /// <summary>A whole number without sign, or null; throws on anything else.</summary>
+    public static int? ParseCount(string? text)
+        => text is null ? null
+            : int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : throw new ArgumentException($"„{text}“ ist keine gültige Zahl.");
 
     /// <summary>Mirrors the write and clearance guards, gated by the switch; SAP needs the list membership.</summary>
     public static bool MayInline(InlineEditingMode mode, ClaimsPrincipal user, DocumentClassification secrecy,

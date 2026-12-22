@@ -7,6 +7,7 @@ using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Infrastructure.Audit;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Cases;
 using NOOSE_Website.Models.Lists;
@@ -264,11 +265,69 @@ public class CaseService(
         Permission.RequireWriteAccess(actor);
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var @case = await db.Cases.FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
+        await ApplyAsync(db, await LoadWritableAsync(db, id, actor, cancellationToken), input, actor, cancellationToken);
+    }
+
+    public async Task<FieldPatchResult<CaseField>> RefreshAsync(string id, CaseInput input, CaseInput loaded, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        var patches = FieldPatches.Diff(CaseFieldFormat.All, f => CaseFieldFormat.Of(f, loaded), f => CaseFieldFormat.Of(f, input));
+        // untouched list stays
+        var sapAgentIds = FieldPatches.ChangedSapList(input.SapAgentIds, loaded.SapAgentIds);
+        FieldPatches.CarryLevel(patches, CaseField.SecrecyLevel, CaseFieldFormat.Of(CaseField.SecrecyLevel, input), sapAgentIds);
+        return patches.Count == 0
+            ? FieldPatchResult<CaseField>.Ok
+            : await ApplyChangesAsync(id, patches, input.SecrecyReason, sapAgentIds, actor, cancellationToken);
+    }
+
+    public Task<FieldPatchResult<CaseField>> PatchFieldAsync(string id, FieldPatch<CaseField> patch, string? secrecyReason,
+        ClaimsPrincipal actor, IReadOnlyList<string>? sapAgentIds = null, CancellationToken cancellationToken = default)
+        => ApplyChangesAsync(id, [patch], secrecyReason, sapAgentIds, actor, cancellationToken);
+
+    // all or nothing
+    private async Task<FieldPatchResult<CaseField>> ApplyChangesAsync(string id, IReadOnlyList<FieldPatch<CaseField>> patches,
+        string? secrecyReason, IReadOnlyList<string>? sapAgentIds, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        Permission.RequireWriteAccess(actor);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var @case = await LoadWritableAsync(db, id, actor, cancellationToken);
+        var input = CaseInput.From(@case);
+        var conflicts = FieldPatches.Conflicts(patches, f => CaseFieldFormat.Of(f, input));
+        if (conflicts.Count > 0)
+        {
+            return new FieldPatchResult<CaseField>(conflicts);
+        }
+        FieldPatches.RequireLengths(patches, CaseFieldFormat.MaxLength, CaseFieldDisplay.Label);
+        foreach (var patch in patches)
+        {
+            CaseFieldFormat.Set(input, patch.Field, patch.Value);
+        }
+        input.SecrecyReason = secrecyReason;
+        input.SapAgentIds = sapAgentIds;
+        await ApplyAsync(db, @case, input, actor, cancellationToken);
+        return FieldPatchResult<CaseField>.Ok;
+    }
+
+    private static async Task<Case> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        var @case = await db.Cases.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Vorgang '{id}' nicht gefunden.");
 
         await Permission.RequireMaySeeClassifiedAsync(db, actor, nameof(Case), @case.Id, @case.SecrecyLevel, cancellationToken);
+        return @case;
+    }
 
+    private async Task ApplyAsync(AppDbContext db, Case @case, CaseInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.Title))
+        {
+            throw new ArgumentException("Der Titel darf nicht leer sein.");
+        }
+
+        var id = @case.Id;
         // Track the completion timestamp with the status: set on close, clear when reopened.
         var wasCompleted = CaseStatusDisplay.IsCompleted(@case.Status);
         var isCompleted = CaseStatusDisplay.IsCompleted(input.Status);

@@ -1,3 +1,4 @@
+using NOOSE_Website.Data.Entities.Groups;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Groups;
@@ -25,6 +26,18 @@ public class PersonGroupInput
 
     /// <summary>Initial members list.</summary>
     public List<GroupMemberInput> Members { get; set; } = new();
+
+    /// <summary>Form model of a stored record.</summary>
+    public static PersonGroupInput From(PersonGroup r) => new()
+    {
+        Name = r.Name,
+        Kind = r.Kind,
+        Targets = r.Targets,
+        Description = r.Description,
+        EstimatedMemberCount = r.EstimatedMemberCount,
+        Classification = r.Classification,
+        SecrecyLevel = r.SecrecyLevel,
+    };
 }
 
 /// <summary>Add/edit group membership.</summary>
