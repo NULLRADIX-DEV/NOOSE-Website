@@ -128,6 +128,60 @@ public sealed class ClaudeTransportTests
     }
 
     [Fact]
+    public void Body_PutsPicturesBeforeTheText()
+    {
+        byte[] bytes = [1, 2, 3];
+        var body = Json(ClaudeTransport.Body(
+            Request([LlmMessage.System("sys"), LlmMessage.User("Was ist das?", [new LlmImage(bytes, "image/png")])]),
+            "claude-sonnet-5-6", O));
+
+        var content = body.GetProperty("messages")[0].GetProperty("content");
+        Assert.Equal("image", content[0].GetProperty("type").GetString());
+        var source = content[0].GetProperty("source");
+        Assert.Equal("base64", source.GetProperty("type").GetString());
+        Assert.Equal("image/png", source.GetProperty("media_type").GetString());
+        Assert.Equal("AQID", source.GetProperty("data").GetString());
+        Assert.Equal("text", content[1].GetProperty("type").GetString());
+        Assert.Equal("Was ist das?", content[1].GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void InventoryScan_RunsOnSonnet_WithMediumEffort()
+    {
+        var model = new LlmOptions().ModelFor(LlmProvider.Claude, LlmFeature.InventoryScan);
+        var request = new LlmRequest([LlmMessage.User("Frage")],
+            new LlmCallContext(LlmFeature.InventoryScan, Provider: LlmProvider.Claude));
+
+        var body = Json(ClaudeTransport.Body(request, model, O));
+
+        Assert.Equal("claude-sonnet-5-6", body.GetProperty("model").GetString());
+        Assert.Equal("medium", body.GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
+    [Fact]
+    public void Chat_StaysOnOpus()
+    {
+        var model = new LlmOptions().ModelFor(LlmProvider.Claude, LlmFeature.Chat);
+
+        var body = Json(ClaudeTransport.Body(Request([LlmMessage.User("Frage")]), model, O));
+
+        Assert.Equal("claude-opus-5-6", body.GetProperty("model").GetString());
+        Assert.Equal("xhigh", body.GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
+    [Fact]
+    public void SonnetPrice_IsListed()
+    {
+        var price = new LlmOptions().PriceFor("claude-sonnet-5-6");
+
+        Assert.NotNull(price);
+        Assert.Equal(2m, price.InputPerMillionUsd);
+        Assert.Equal(10m, price.OutputPerMillionUsd);
+        Assert.Equal(0.10m, price.CacheReadPerMillionUsd);
+        Assert.Equal(2.50m, price.CacheWritePerMillionUsd);
+    }
+
+    [Fact]
     public async Task Complete_SendsTheBetaHeader_AndTheBuiltBody()
     {
         var handler = new Capture("""

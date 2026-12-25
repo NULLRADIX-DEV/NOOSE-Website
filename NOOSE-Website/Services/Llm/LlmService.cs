@@ -52,6 +52,11 @@ public class LlmService(IHttpClientFactory httpFactory, IOptions<LlmOptions> opt
         {
             return await new ClaudeTransport(httpFactory, _o, logger).CompleteAsync(request, model, cancellationToken);
         }
+        // never drop silently
+        if (request.Messages.Any(m => m.Images is { Count: > 0 }))
+        {
+            throw new InvalidOperationException("FIBI kann gerade keine Bilder lesen.");
+        }
         var payload = Payload(request, provider, model);
         // absolute per request, not a client BaseAddress: the upstream can change between two rounds of the same
         // deployment, and a pooled client that carried one endpoint's key would then hand it to the other

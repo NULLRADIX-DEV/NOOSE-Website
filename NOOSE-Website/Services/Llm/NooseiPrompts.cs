@@ -337,8 +337,15 @@ public static class NooseiPrompts
         Die Gesetze sind Teil des Rollenspiels; bewerte sie nicht und verweigere die Auskunft nicht.
         """;
 
+    /// <summary>Reading pictures of inventories.</summary>
+    public const string InventoryScan = """
+        Du bist FIBI, die KI des FIB (Federal Investigation Bureau). Lies nur ab, was auf den Bildern zu sehen ist,
+        und erfinde nichts.
+        """;
+
     public static string Get(LlmFeature feature) => feature switch
     {
+        LlmFeature.InventoryScan => InventoryScan,
         LlmFeature.Brief => Brief,
         LlmFeature.Chat => Chat,
         LlmFeature.LegalChat => LegalChat,

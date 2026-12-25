@@ -561,6 +561,22 @@ public class LlmServiceTests
         Assert.Equal(0, handler.Calls);
     }
 
+    [Theory]
+    [InlineData(LlmProvider.OpenRouter)]
+    [InlineData(LlmProvider.DeepSeek)]
+    public async Task OtherUpstreams_RefusePictures(LlmProvider provider)
+    {
+        var (svc, handler) = Build(BothUpstreams(), Ok());
+        var request = new LlmRequest(
+            [LlmMessage.User("Was ist das?", [new LlmImage([1], "image/png")])],
+            new LlmCallContext(LlmFeature.InventoryScan, Provider: provider));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CompleteAsync(request, Agent()));
+
+        Assert.Equal("FIBI kann gerade keine Bilder lesen.", ex.Message);
+        Assert.Equal(0, handler.Calls);
+    }
+
     /// <summary>Replays queued responses in order; <see cref="Hang"/> blocks until the attempt's token fires.</summary>
     private sealed class StubHandler(params HttpResponseMessage?[] responses) : HttpMessageHandler
     {
