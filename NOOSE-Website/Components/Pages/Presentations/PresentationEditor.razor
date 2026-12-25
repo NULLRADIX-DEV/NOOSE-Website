@@ -205,7 +205,7 @@ else
                             {
                                 <MudStack Row="true" Spacing="2" Class="mt-2 flex-wrap">
                                     <PasteImageButton OnPasted="@(p => UploadImageAsync(p.ToBrowserFile()))" MaxBytes="ImageStorage.MaxBytes"
-                                                      IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
+                                                      IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" NeedsClick="true" />
                                     <MudFileUpload T="IBrowserFile" Accept=".png,.jpg,.jpeg,.webp,.gif" FilesChanged="UploadImageAsync">
                                         <CustomContent>
                                             <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy"

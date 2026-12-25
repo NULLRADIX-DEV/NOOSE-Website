@@ -190,7 +190,7 @@ else
                 <MudImage Src="@(_configuration!.HasLogo ? "/system/logo" : "FibIcon.png")" Alt="Aktuelles Logo" Height="48" />
                 <AuthorizeView Policy="@Policies.Admin" Context="admin">
                     <PasteImageButton OnPasted="@(p => LogoUploadAsync(p.ToBrowserFile()))" MaxBytes="LogoMaxBytes"
-                                      IsAllowedType="FileStorage.IsAllowedType" />
+                                      IsAllowedType="FileStorage.IsAllowedType" NeedsClick="true" />
                     <MudFileUpload T="IBrowserFile" FilesChanged="LogoUploadAsync" Accept="image/*">
                         <CustomContent>
                             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"

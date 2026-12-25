@@ -150,7 +150,7 @@ else
                                 else
                                 {
                                     <PasteImageButton OnPasted="@(p => OnLineImageChanged(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
-                                                      IsAllowedType="Storage.IsAllowedType" Size="Size.Small" />
+                                                      IsAllowedType="Storage.IsAllowedType" Size="Size.Small" NeedsClick="true" />
                                     <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*">
                                         <CustomContent>
                                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"

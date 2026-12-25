@@ -52,8 +52,10 @@ function waehle() {
     if (zuletzt && sichtbar(zuletzt) && (!dialog || dialog.contains(zuletzt))) {
         return offen.find(z => z.anker.closest('[data-einfuegen-zone]') === zuletzt) ?? null;
     }
-    offen.sort((a, b) => (a.anker.compareDocumentPosition(b.anker) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
-    return offen[0];
+    // these need clicks
+    const frei = offen.filter(z => !z.nurNachKlick);
+    frei.sort((a, b) => (a.anker.compareDocumentPosition(b.anker) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+    return frei[0] ?? null;
 }
 
 function beimEinfuegen(ereignis) {
@@ -76,11 +78,11 @@ function beimKlick(ereignis) {
     zuletzt = ereignis.target?.closest?.('[data-einfuegen-zone]') ?? null;
 }
 
-export function attach(anker, ref, maxBytes) {
+export function attach(anker, ref, maxBytes, nurNachKlick) {
     if (!anker || anker.__nooseFotoEinfuegen) {
         return;
     }
-    const ziel = { anker, ref, maxBytes };
+    const ziel = { anker, ref, maxBytes, nurNachKlick };
     anker.__nooseFotoEinfuegen = ziel;
     if (ziele.size === 0) {
         document.addEventListener('paste', beimEinfuegen);

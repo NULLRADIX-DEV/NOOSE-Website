@@ -79,6 +79,33 @@ public sealed class PasteCoverageTests
         Assert.Contains("return offen.find(z => z.anker.closest('[data-einfuegen-zone]') === zuletzt) ?? null;", pick);
     }
 
+    [Theory]
+    [InlineData("MyProfil.razor")]
+    [InlineData("SystemSettingsPanel.razor")]
+    [InlineData("PublicLeadershipPanel.razor")]
+    [InlineData("DrugRouteStationsPanel.razor")]
+    [InlineData("PresentationEditor.razor")]
+    [InlineData("EvidenceEntryEditor.razor")]
+    public void ReplacingSpot_NeedsAClick(string file)
+    {
+        var text = RazorFiles().Single(f => f.Name == file).Text;
+
+        var button = Assert.Single(Regex.Matches(text, @"<PasteImageButton\s[\s\S]*?/>"));
+        Assert.Contains("NeedsClick=\"true\"", button.Value);
+    }
+
+    [Fact]
+    public void Fallback_SkipsSpotsThatNeedAClick()
+    {
+        var pick = JsFunction("fotoeinfuegen.js", "waehle");
+        var button = RazorMethod("PasteImageButton.razor", "OnAfterRenderAsync");
+
+        Assert.Contains("const frei = offen.filter(z => !z.nurNachKlick);", pick);
+        Assert.Contains("return frei[0] ?? null;", pick);
+        Assert.Contains("Limit(MaxBytes), NeedsClick)", button);
+        Assert.Contains("const ziel = { anker, ref, maxBytes, nurNachKlick };", JsFunction("fotoeinfuegen.js", "attach"));
+    }
+
     [Fact]
     public void Pictures_AreSentOneByOne()
     {

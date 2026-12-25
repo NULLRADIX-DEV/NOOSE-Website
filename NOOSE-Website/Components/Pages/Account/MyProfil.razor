@@ -83,7 +83,7 @@ else
             @if (_mayWrite)
             {
                 <PasteImageButton OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
-                                  IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" Size="Size.Small" />
+                                  IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" Size="Size.Small" NeedsClick="true" />
                 <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
                     <CustomContent>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
