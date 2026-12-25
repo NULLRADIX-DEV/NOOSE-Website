@@ -1,3 +1,8 @@
+@using NOOSE_Website.Services.Prefetch
+@implements IDisposable
+@inject NavigationManager Nav
+@inject PrefetchCache Prefetch
+
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         <NOOSE_Website.Components.Layout.LoadTimePageMarker RouteData="routeData" />
@@ -25,3 +30,13 @@
         <FocusOnNavigate RouteData="routeData" Selector="h1, h2, h3, h4" />
     </Found>
 </Router>
+
+@code {
+    // before router renders
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        => Prefetch.Navigating(e.IsNavigationIntercepted);
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

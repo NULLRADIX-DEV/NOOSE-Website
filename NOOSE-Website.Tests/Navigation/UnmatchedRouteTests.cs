@@ -21,6 +21,7 @@ using NOOSE_Website.Components.Pages;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Public;
 using NOOSE_Website.Services;
+using NOOSE_Website.Services.Prefetch;
 using NOOSE_Website.Services.Public;
 using NSubstitute;
 
@@ -115,6 +116,9 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             builder.Services.AddSingleton<NOOSE_Website.Infrastructure.Chat.AgentTestBroadcaster>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<TestLockState>();
+            // router needs it
+            builder.Services.AddSingleton<PartnerReleaseGeneration>();
+            builder.Services.AddScoped<PrefetchCache>();
 
             _app = builder.Build();
             // the part of the Program.cs pipeline a 404 runs through

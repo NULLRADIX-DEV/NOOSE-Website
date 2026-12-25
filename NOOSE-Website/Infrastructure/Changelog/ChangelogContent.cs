@@ -1194,6 +1194,8 @@ public static class ChangelogContent
                 + "sich der Fehler schnell finden.", "Bedienung"),
             Neu("3.2.78-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
+            Fix("3.2.79-seitenwechsel-ohne-umweg", "Ein Klick auf einen Link öffnet die nächste Seite wieder ohne "
+                + "zusätzliche Verzögerung.", "Bedienung"),
         ]),
     ];
 }
