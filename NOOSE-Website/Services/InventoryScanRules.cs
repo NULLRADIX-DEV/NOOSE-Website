@@ -18,6 +18,9 @@ public static class InventoryScanRules
     private const string Twice = "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.";
     private const string SamePlate = "Dieses Kennzeichen kommt mehrfach vor, übernimm nur den aktuellen Stand.";
 
+    /// <summary>Title starts that belong to a vehicle.</summary>
+    private static readonly string[] VehicleParts = ["Kofferraum", "Handschuhfach"];
+
     private const int MaxName = 200;
     private const int MaxPlate = 32;
     private const decimal MaxNumber = 1_000_000_000_000m;
@@ -60,18 +63,22 @@ public static class InventoryScanRules
             && string.Equals(other.Title, inventory.Title, StringComparison.OrdinalIgnoreCase)
             && Counted(other).SequenceEqual(Counted(inventory)));
 
-    /// <summary>Whether another inventory of the read belongs to the same vehicle.</summary>
+    /// <summary>Whether the read holds the same part of the same vehicle again.</summary>
     private static bool SharesPlate(ScannedInventory inventory, IReadOnlyList<ScannedInventory> all)
         => PlateKey(inventory.LicensePlate) is { Length: > 0 } key
-            && all.Count(other => PlateKey(other.LicensePlate) == key) > 1;
+            && all.Count(other => PlateKey(other.LicensePlate) == key
+                && VehiclePart(other.Title) == VehiclePart(inventory.Title)) > 1;
+
+    private static string? VehiclePart(string? title)
+        => VehicleParts.FirstOrDefault(part => title?.Trim().StartsWith(part, StringComparison.OrdinalIgnoreCase) == true);
 
     private static IEnumerable<(string Name, string? ItemId, int Quantity)> Counted(ScannedInventory inventory)
         => inventory.Items.Select(i => (i.Name, i.ItemId, i.Quantity));
 
-    /// <summary>The text in the last brackets of a title.</summary>
+    /// <summary>The text in the last brackets of a vehicle's title; a person's name there is no plate.</summary>
     public static string? PlateFrom(string? title)
     {
-        if (title is null)
+        if (title is null || VehiclePart(title) is null)
         {
             return null;
         }

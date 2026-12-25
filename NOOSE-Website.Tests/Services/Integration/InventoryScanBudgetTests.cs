@@ -34,7 +34,8 @@ public sealed class InventoryScanBudgetTests
     private static InventoryScanBudget Budget(SqliteTestContext ctx, bool claude = true) => new(ctx.Factory, Tuning(claude));
 
     private static async Task SeedRowsAsync(SqliteTestContext ctx, int count = 1, decimal usd = 0m, string agentId = AgentId,
-        LlmFeature feature = LlmFeature.InventoryScan, DateTime? at = null, bool success = true)
+        LlmFeature feature = LlmFeature.InventoryScan, DateTime? at = null, bool success = true,
+        LlmFailureKind? failure = null)
     {
         var (year, week) = IsoWeekPeriod.Current();
         await using var db = ctx.NewContext();
@@ -50,6 +51,7 @@ public sealed class InventoryScanBudgetTests
                 Provider = "Claude",
                 CostUsd = usd,
                 Success = success,
+                FailureKind = failure,
             });
         }
         await db.SaveChangesAsync();
@@ -75,6 +77,45 @@ public sealed class InventoryScanBudgetTests
         using var ctx = new SqliteTestContext();
         await SeedRowsAsync(ctx, usd: 50m, feature: LlmFeature.Chat);
         await SeedRowsAsync(ctx, usd: 50m, at: ClaudeGiftService.MonthStartUtc(DateTime.Now).AddSeconds(-1));
+
+        Assert.True((await Budget(ctx).GetStateAsync(Agent())).Available);
+    }
+
+    [Theory]
+    [InlineData(LlmFailureKind.Cancelled, 49, true)]
+    [InlineData(LlmFailureKind.Cancelled, 50, false)]
+    [InlineData(LlmFailureKind.Timeout, 49, true)]
+    [InlineData(LlmFailureKind.Timeout, 50, false)]
+    [InlineData(LlmFailureKind.Upstream, 100, true)]
+    [InlineData(LlmFailureKind.Unknown, 100, true)]
+    [InlineData(null, 100, true)]
+    public async Task Budget_CountsAFlatPrice_OnlyForUnansweredReads(LlmFailureKind? failure, int rows, bool open)
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedRowsAsync(ctx, rows, agentId: "someone-else", success: false, failure: failure);
+
+        Assert.Equal(open, (await Budget(ctx).GetStateAsync(Agent())).Available);
+    }
+
+    [Fact]
+    public async Task Budget_CancelledReadWithARealCost_CountsOnlyThatCost()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedRowsAsync(ctx, 50, usd: 0.19m, agentId: "someone-else", success: false, failure: LlmFailureKind.Cancelled);
+
+        Assert.True((await Budget(ctx).GetStateAsync(Agent())).Available);
+
+        // 9.50 so far
+        await SeedRowsAsync(ctx, 3, agentId: "someone-else", success: false, failure: LlmFailureKind.Cancelled);
+        Assert.False((await Budget(ctx).GetStateAsync(Agent())).Available);
+    }
+
+    [Fact]
+    public async Task Budget_UnansweredReadsOfLastMonth_DoNotCount()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedRowsAsync(ctx, 100, agentId: "someone-else", success: false, failure: LlmFailureKind.Cancelled,
+            at: ClaudeGiftService.MonthStartUtc(DateTime.Now).AddSeconds(-1));
 
         Assert.True((await Budget(ctx).GetStateAsync(Agent())).Available);
     }

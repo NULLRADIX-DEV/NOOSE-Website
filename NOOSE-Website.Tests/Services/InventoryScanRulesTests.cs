@@ -242,6 +242,32 @@ public sealed class InventoryScanRulesTests
     }
 
     [Fact]
+    public void TrunkAndGloveBoxOfOneCar_AreBothFine()
+    {
+        var found = Evaluate(Answer(
+            Inventory(Tile("Dango", "17"), "17"),
+            Inventory(Tile("Dango", "2"), "2", title: "\"HANDSCHUHFACH (TRNS PRT)\""))).Inventories;
+
+        Assert.All(found, i => Assert.True(i.Verified));
+        Assert.Equal(new[] { 0, 1 }, InventoryScanRules.Preselect(found, single: false).ToArray());
+    }
+
+    [Fact]
+    public void NameInBrackets_IsNeitherAPlateNorPreselected()
+    {
+        var found = Evaluate(Answer(
+            Inventory(Tile("Dango", "17"), "17", title: "\"Inventar (Max Muster)\""),
+            Inventory(Tile("Dango", "20"), "20", title: "\"Inventar (Max Muster)\""))).Inventories;
+
+        Assert.All(found, i =>
+        {
+            Assert.Null(i.LicensePlate);
+            Assert.Empty(i.Warnings);
+        });
+        Assert.Empty(InventoryScanRules.Preselect(found, single: false));
+    }
+
+    [Fact]
     public void InventoriesWithoutAPlate_AreNotTheSameVehicle()
     {
         var found = Evaluate(Answer(
@@ -290,7 +316,7 @@ public sealed class InventoryScanRulesTests
     [Fact]
     public void LongNames_AreCutToTheColumn()
     {
-        var trunk = Single(Inventory(Tile(new string('a', 250), "5"), title: $"\"Auto ({new string('B', 50)})\""));
+        var trunk = Single(Inventory(Tile(new string('a', 250), "5"), title: $"\"Kofferraum ({new string('B', 50)})\""));
 
         Assert.Equal(200, Assert.Single(trunk.Items).Name.Length);
         Assert.Equal(32, trunk.LicensePlate!.Length);
@@ -330,7 +356,9 @@ public sealed class InventoryScanRulesTests
 
     [Theory]
     [InlineData("KOFFERRAUM (TRNS PRT)", "TRNS PRT")]
+    [InlineData(" handschuhfach (LS 1)", "LS 1")]
     [InlineData("Inventar", null)]
+    [InlineData("Inventar (Max Muster)", null)]
     [InlineData("Kofferraum ()", null)]
     [InlineData("Kofferraum (TRNS", null)]
     [InlineData(null, null)]

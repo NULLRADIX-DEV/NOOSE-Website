@@ -35,6 +35,9 @@ public class InventoryScanBudget(
     /// <summary>Reads one agent may start per Berlin day; failed ones count.</summary>
     public const int DailyScans = 60;
 
+    /// <summary>Assumed price of a read that ended without an answer; it may be billed all the same.</summary>
+    public const decimal UnansweredUsd = 0.20m;
+
     private const string ByHand = "Bitte trag die Gegenstände von Hand ein.";
 
     private readonly LlmOptions _o = options.Value;
@@ -65,8 +68,11 @@ public class InventoryScanBudget(
             var day = DayStartUtc(now);
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
             var scans = db.LlmRequests.AsNoTracking().Where(x => x.Feature == LlmFeature.InventoryScan);
-            spent = await scans.Where(x => x.CreatedAt >= month)
-                .SumAsync(x => (decimal?)x.CostUsd, cancellationToken) ?? 0m;
+            var monthly = scans.Where(x => x.CreatedAt >= month);
+            spent = await monthly.SumAsync(x => (decimal?)x.CostUsd, cancellationToken) ?? 0m;
+            // logged without cost
+            spent += UnansweredUsd * await monthly.CountAsync(x => x.CostUsd == 0m
+                && (x.FailureKind == LlmFailureKind.Timeout || x.FailureKind == LlmFailureKind.Cancelled), cancellationToken);
             today = await scans.CountAsync(x => x.AgentId == agentId && x.CreatedAt >= day, cancellationToken);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)

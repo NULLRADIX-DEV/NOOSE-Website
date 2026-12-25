@@ -95,14 +95,21 @@ public sealed class InventoryScanPanelScanTests
     }
 
     [Fact]
-    public void Saving_AsksAboutAnOpenResult_BeforeAnythingIsBooked()
+    public void Saving_AsksAboutOpenWork_BeforeAnythingIsBooked()
     {
         var method = Method(Editor, "SaveCoreAsync");
 
-        var question = method.IndexOf("_scan is { HasOpenResult: true } && !await ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
-        Assert.True(question >= 0 && question < method.IndexOf("Evidence.CreateEntryAsync", StringComparison.Ordinal));
+        // going back cancels nothing
+        var question = Regex.Match(method, @"if \(_scan is \{ HasOpenWork: true \}\)\s*\{\s*if \(!await ConfirmDialog\.ShowAsync\([\s\S]*?return;\s*\}\s*_scan\.Cancel\(\);");
+        Assert.True(question.Success);
+        Assert.True(question.Index < method.IndexOf("Evidence.UpdateEntryAsync", StringComparison.Ordinal));
+        Assert.True(question.Index < method.IndexOf("Evidence.CreateEntryAsync", StringComparison.Ordinal));
         Assert.Contains("@ref=\"_scan\"", Editor);
     }
+
+    [Fact]
+    public void OpenWork_IsPicturesReadsAndResults()
+        => Assert.Contains("HasOpenWork => _pictures.Count > 0 || _adding > 0 || _reading is not null || _inventories is not null;", Panel);
 
     [Fact]
     public void ResultView_KeepsThePicturesOpenable()

@@ -172,8 +172,8 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    /// <summary>A list was read and neither taken over nor discarded.</summary>
-    public bool HasOpenResult => _inventories is not null;
+    /// <summary>Pictures not read yet, a running read, or a list neither taken over nor discarded.</summary>
+    public bool HasOpenWork => _pictures.Count > 0 || _adding > 0 || _reading is not null || _inventories is not null;
 
     /// <summary>A picture the parent keeps; loaded and prepared only when it is read.</summary>
     /// <param name="FullUrl">Address of the original for the large view; without one it is built from the loaded picture.</param>
@@ -455,7 +455,8 @@
 
     private static MemoryStream Open(byte[] bytes) => new(bytes, writable: false);
 
-    private void Cancel() => _reading?.Cancel();
+    /// <summary>Stops a running read, if there is one.</summary>
+    public void Cancel() => _reading?.Cancel();
 
     private void Pick(int index, bool on)
     {

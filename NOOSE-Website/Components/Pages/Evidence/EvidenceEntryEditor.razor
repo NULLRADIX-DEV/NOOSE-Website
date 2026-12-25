@@ -471,12 +471,6 @@ else
         {
             return;
         }
-        if (_scan is { HasOpenResult: true } && !await ConfirmDialog.ShowAsync(DialogService, "Ohne die ausgelesene Liste speichern?",
-                "Die ausgelesene Liste ist noch nicht übernommen. Trotzdem speichern?",
-                confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
-        {
-            return;
-        }
 
         _input.OwnerType = _ownerKind;
         _input.NewOwnerName = null;
@@ -510,6 +504,17 @@ else
 
         var date = (_date ?? DateTime.Now).Date;
         _input.Timestamp = DateTime.SpecifyKind(date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
+
+        if (_scan is { HasOpenWork: true })
+        {
+            if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne das Ausgelesene speichern?",
+                    "Beim Auslesen ist noch etwas offen und nicht übernommen. Trotzdem speichern?",
+                    confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
+            {
+                return;
+            }
+            _scan.Cancel();
+        }
 
         try
         {
