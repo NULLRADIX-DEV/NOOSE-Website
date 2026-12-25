@@ -37,8 +37,16 @@ public sealed class InventoryScanPanelScanTests
     [Fact]
     public void RenamedLine_LetsGoOfItsItem()
     {
-        Assert.Contains("ValueChanged=\"@(v => Rename(line, v))\"", Editor);
-        Assert.Contains("line.ItemId = null;", Method(Editor, "Rename"));
+        Assert.Contains("ValueChanged=\"@(v => InventoryScanRules.Rename(line, v))\"", Editor);
+    }
+
+    [Fact]
+    public void ACountWithoutAnItem_StopsTheSaveFirst()
+    {
+        var method = Method(Editor, "SaveCoreAsync");
+
+        var check = method.IndexOf("InventoryScanRules.RequireNamed(_input.Lines);", StringComparison.Ordinal);
+        Assert.True(check >= 0 && check < method.IndexOf("DuplicateCheck.", StringComparison.Ordinal));
     }
 
     [Fact]

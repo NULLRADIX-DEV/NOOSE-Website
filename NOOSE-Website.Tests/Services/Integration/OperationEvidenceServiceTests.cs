@@ -161,6 +161,9 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     private Task<List<EvidenceProtocolView>> ReadAsync(ClaimsPrincipal who, string operationId = Op)
         => _svc.GetAsync(operationId, ViewerScope.From(who), who);
 
+    private async Task<string> AddAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal who)
+        => (await _svc.CreateAsync(operationId, input, who)).Id;
+
     private async Task<EvidenceProtocolView> OnlyAsync(ClaimsPrincipal who) => Assert.Single(await ReadAsync(who));
 
     private Task<string> AddPhotoAsync(string protocolId, OperationEvidenceService? service = null)
@@ -184,8 +187,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Partners_AndUnclearedViewers_ReadNothing()
     {
-        var open = await _svc.CreateAsync(Op, Trunk(), Author);
-        var closed = await _svc.CreateAsync("eap", Trunk(), Boss);
+        var open = await AddAsync(Op, Trunk(), Author);
+        var closed = await AddAsync("eap", Trunk(), Boss);
         var openPhoto = await AddPhotoAsync(open);
         var closedPhoto = await _svc.AddPhotoAsync(closed, new MemoryStream([1]), "a.png", "image/png", 1, Boss);
 
@@ -202,7 +205,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task TheSupervision_ReadsButMayNotEdit()
     {
-        await _svc.CreateAsync(Op, Trunk(), Author);
+        await AddAsync(Op, Trunk(), Author);
 
         var view = await OnlyAsync(Supervision);
 
@@ -216,7 +219,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var input = Trunk();
         input.PersonId = "open";
         input.PersonName = "egal";
-        await _svc.CreateAsync(Op, input, Author);
+        await AddAsync(Op, input, Author);
 
         var view = await OnlyAsync(Author);
 
@@ -234,7 +237,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var input = Trunk();
         input.PersonId = "closed";
-        await _svc.CreateAsync(Op, input, Boss);
+        await AddAsync(Op, input, Boss);
 
         var view = await OnlyAsync(Author);
 
@@ -250,7 +253,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task OnlyALiveEntry_ShowsAsStored()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         StoreEntry(id, deleted: true);
         Assert.Null((await OnlyAsync(Author)).EntryId);
 
@@ -304,7 +307,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var input = Trunk(Line("Onigiri", 127, "onigiri"), Line("Ramune", 125));
         input.Cash = 12_500;
         input.BlackMoney = 777;
-        var id = await _svc.CreateAsync(Op, input, Author);
+        var id = await AddAsync(Op, input, Author);
 
         var draft = await _svc.GetDepositDraftAsync(id, Other);
 
@@ -328,8 +331,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var name = Trunk();
         name.PersonName = "Unbekannter";
 
-        var byFile = await _svc.GetDepositDraftAsync(await _svc.CreateAsync(Op, file, Author), Author);
-        var byName = await _svc.GetDepositDraftAsync(await _svc.CreateAsync(Op, name, Author), Author);
+        var byFile = await _svc.GetDepositDraftAsync(await AddAsync(Op, file, Author), Author);
+        var byName = await _svc.GetDepositDraftAsync(await AddAsync(Op, name, Author), Author);
 
         Assert.Equal((nameof(Person), "open"), (byFile.OwnerType, byFile.OwnerId));
         Assert.Equal("John Doe (FIB-P-2025-0123)", byFile.OwnerDisplay);
@@ -348,7 +351,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         SetOperation(Op, o => o.SecrecyLevel = level);
         var input = Trunk();
         input.PersonName = "Unbekannter";
-        var id = await _svc.CreateAsync(Op, input, Boss);
+        var id = await AddAsync(Op, input, Boss);
 
         var draft = await _svc.GetDepositDraftAsync(id, Boss);
 
@@ -362,7 +365,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var input = Trunk(Line(" ", 1));
         input.Cash = 100;
-        var id = await _svc.CreateAsync(Op, input, Author);
+        var id = await AddAsync(Op, input, Author);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.GetDepositDraftAsync(id, Author));
 
@@ -374,7 +377,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var input = Trunk();
         input.PersonId = "closed";
-        var id = await _svc.CreateAsync(Op, input, Boss);
+        var id = await AddAsync(Op, input, Boss);
         var draft = await _svc.GetDepositDraftAsync(id, Boss);
         draft.OwnerType = EvidenceService.NooseOwner;
         draft.OwnerId = null;
@@ -391,7 +394,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Store_LinksTheEntry_AndLocksTheProtocol()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri"), Line("Ramune", 125)), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri"), Line("Ramune", 125)), Author);
         var draft = await _svc.GetDepositDraftAsync(id, Author);
         // some got destroyed
         draft.Lines[0].Quantity = 100;
@@ -410,7 +413,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Store_Twice_IsRefused()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         // two open tabs
         var first = await _svc.GetDepositDraftAsync(id, Author);
         var second = await _svc.GetDepositDraftAsync(id, Other);
@@ -428,7 +431,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task DeletedEntry_ReopensTheProtocol()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         var first = await DepositAsync(id);
 
         await Room().DeleteEntryAsync(first.Id, Boss);
@@ -445,7 +448,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [InlineData(true)]
     public async Task Restore_IsRefused_WhenStoredAgain(bool fromTheGlobalBin)
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         var first = await DepositAsync(id);
         await Room().DeleteEntryAsync(first.Id, Boss);
         var second = await DepositAsync(id);
@@ -462,7 +465,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Restore_WithoutASecondEntry_Works()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         var entry = await DepositAsync(id);
         await Room().DeleteEntryAsync(entry.Id, Boss);
         Assert.Equal(0, await Room().GetOnHandAsync("onigiri"));
@@ -480,7 +483,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Store_WithoutAccessToTheOperation_IsRefused()
     {
-        var id = await _svc.CreateAsync("eap", Trunk(), Boss);
+        var id = await AddAsync("eap", Trunk(), Boss);
         var draft = await _svc.GetDepositDraftAsync(id, Boss);
 
         var hidden = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
@@ -501,8 +504,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Store_OfADeletedProtocolOrAnArchivedOperation_IsRefused()
     {
-        var gone = await _svc.CreateAsync(Op, Trunk(), Author);
-        var kept = await _svc.CreateAsync(Op, Trunk(), Author);
+        var gone = await AddAsync(Op, Trunk(), Author);
+        var kept = await AddAsync(Op, Trunk(), Author);
         var goneDraft = await _svc.GetDepositDraftAsync(gone, Author);
         var keptDraft = await _svc.GetDepositDraftAsync(kept, Author);
         await _svc.DeleteAsync(gone, Author);
@@ -519,7 +522,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task StoringAndRestoring_LockTheProtocolFirst()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         var draft = await _svc.GetDepositDraftAsync(id, Author);
         var commands = new CountingCommandInterceptor();
         var room = Room(commands, new BeginMarker(commands.Commands));
@@ -542,8 +545,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task ALinkedEntry_StaysADeposit_AndKeepsItsLink()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
-        var other = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var other = await AddAsync(Op, Trunk(), Author);
         var entry = await DepositAsync(id);
         var edit = new EvidenceEntryInput
         {
@@ -566,16 +569,16 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Numbers_Run_AndADeletedOneIsNotReused()
     {
-        await _svc.CreateAsync(Op, Trunk(), Author);
-        await _svc.CreateAsync(Op, Trunk(), Author);
-        var third = await _svc.CreateAsync(Op, Trunk(), Author);
+        await AddAsync(Op, Trunk(), Author);
+        await AddAsync(Op, Trunk(), Author);
+        var third = await AddAsync(Op, Trunk(), Author);
         Assert.Equal([1, 2, 3], (await ReadAsync(Author)).Select(p => p.Number));
 
         await _svc.DeleteAsync(third, Author);
-        await _svc.CreateAsync(Op, Trunk(), Author);
+        await AddAsync(Op, Trunk(), Author);
 
         Assert.Equal([1, 2, 4], (await ReadAsync(Author)).Select(p => p.Number));
-        await _svc.CreateAsync("eap", Trunk(), Boss);
+        await AddAsync("eap", Trunk(), Boss);
         Assert.Equal(1, Assert.Single(await ReadAsync(Boss, "eap")).Number);
     }
 
@@ -598,6 +601,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         { "Kennzeichen oder eine Bezeichnung", i => i.LicensePlate = "  " },
         { "Personenakte oder einen Namen", i => i.Origin = EvidenceOrigin.Person },
         { "mindestens ein Item", i => i.Lines = [Line(" ", 1)] },
+        { "eine Menge, aber keinen Gegenstand", i => i.Lines.Add(Line(" ", 127)) },
         { "zwischen 1 und 1.000.000", i => i.Lines[0].Quantity = 0 },
         { "zwischen 1 und 1.000.000", i => i.Lines[0].Quantity = 1_000_001 },
         { "zwischen 1 und 1.000.000", i => i.Lines = [Line("Ramune", 600_000), Line("ramune ", 600_000)] },
@@ -631,7 +635,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task MoneyAlone_AndAFreeName_AreEnough()
     {
-        await _svc.CreateAsync(Op, new EvidenceProtocolInput
+        await AddAsync(Op, new EvidenceProtocolInput
         {
             Origin = EvidenceOrigin.Person, PersonName = " Unbekannter ", Cash = 12_500, SecuredAt = T0, SecuredById = "other",
             LicensePlate = "ALT",
@@ -652,7 +656,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task SameItems_AreAddedUp_AndOnlyAFittingCatalogIdStays()
     {
-        await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 100), Line(" onigiri ", 27, "onigiri"), Line("Ramune", 5, "onigiri"),
+        await AddAsync(Op, Trunk(Line("Onigiri", 100), Line(" onigiri ", 27, "onigiri"), Line("Ramune", 5, "onigiri"),
             Line("Dango", 17, "missing")), Author);
 
         var items = (await OnlyAsync(Author)).Items;
@@ -684,7 +688,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task PartnerSupervisionAndUncleared_MayNotWrite()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         var photo = await AddPhotoAsync(id);
         foreach (var who in new[] { Partner, Supervision })
         {
@@ -698,7 +702,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
                 () => _svc.AddPhotoAsync(id, new MemoryStream(), "a.png", "image/png", 1, who));
         }
 
-        var closed = await _svc.CreateAsync("eap", Trunk(), Boss);
+        var closed = await AddAsync("eap", Trunk(), Boss);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.CreateAsync("eap", Trunk(), Author));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.UpdateAsync(closed, Trunk(), Author));
     }
@@ -706,8 +710,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Everyone_MayEdit_ButOnlyCreatorAndLeadershipDelete()
     {
-        var first = await _svc.CreateAsync(Op, Trunk(), Author);
-        var second = await _svc.CreateAsync(Op, Trunk(), Author);
+        var first = await AddAsync(Op, Trunk(), Author);
+        var second = await AddAsync(Op, Trunk(), Author);
 
         var forOther = (await ReadAsync(Other))[0];
         Assert.True(forOther.MayEdit);
@@ -726,7 +730,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task Restoring_BringsItemsAndPicturesBack()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         var photo = await AddPhotoAsync(id);
         await _svc.DeleteAsync(id, Author);
 
@@ -751,8 +755,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var input = Trunk();
         input.PersonId = "closed";
-        var open = await _svc.CreateAsync(Op, input, Boss);
-        var closed = await _svc.CreateAsync("eap", Trunk(), Boss);
+        var open = await AddAsync(Op, input, Boss);
+        var closed = await AddAsync("eap", Trunk(), Boss);
         await _svc.DeleteAsync(open, Boss);
         await _svc.DeleteAsync(closed, Boss);
 
@@ -771,7 +775,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task AnUpdate_TouchesOnlyWhatDiffers()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Mizuki Ramen", 160), Line("Onigiri", 127), Line("Dango", 17)), Author);
+        var id = await AddAsync(Op, Trunk(Line("Mizuki Ramen", 160), Line("Onigiri", 127), Line("Dango", 17)), Author);
         Dictionary<string, string> before;
         await using (var db = _ctx.NewContext())
         {
@@ -793,7 +797,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task AStoredProtocol_LocksItemsAndMoney_NotTheNote()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         var entryId = StoreEntry(id);
         await using (var db = _ctx.NewContext())
         {
@@ -832,7 +836,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var input = Trunk();
         input.Origin = EvidenceOrigin.Person;
         input.PersonId = "closed";
-        var id = await _svc.CreateAsync(Op, input, Boss);
+        var id = await AddAsync(Op, input, Boss);
 
         // form comes empty
         var edit = Trunk();
@@ -861,7 +865,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var input = Trunk();
         input.PersonId = "closed";
         input.Notes = "vorher";
-        var id = await _svc.CreateAsync(Op, input, Boss);
+        var id = await AddAsync(Op, input, Boss);
 
         var edit = Trunk(Line("Dango", 1));
         edit.PersonId = "open";
@@ -895,7 +899,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task ARenamedCatalogItem_KeepsItsStoredLine_ButTakesNoNewOne()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var id = await AddAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
         await using (var db = _ctx.NewContext())
         {
             db.EvidenceItems.Single().Name = "Reisball";
@@ -911,7 +915,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         Assert.Equal(new ScannedItem("Onigiri", "onigiri", 105), Assert.Single((await OnlyAsync(Author)).Items));
 
         // no stored line
-        await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 1, "onigiri")), Author);
+        await AddAsync(Op, Trunk(Line("Onigiri", 1, "onigiri")), Author);
         Assert.Null(Assert.Single((await ReadAsync(Author))[1].Items).ItemId);
     }
 
@@ -920,7 +924,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var input = Trunk();
         input.SecuredById = "other";
-        var id = await _svc.CreateAsync(Op, input, Author);
+        var id = await AddAsync(Op, input, Author);
         await using (var db = _ctx.NewContext())
         {
             db.Users.Single(u => u.Id == "other").Status = AgentStatus.Terminated;
@@ -938,7 +942,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task TheLock_SendsAnUpdate_WithoutATrace()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         var commands = new CountingCommandInterceptor();
         await using (var db = new AppDbContext(ContextOptions(commands)))
         {
@@ -958,7 +962,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     {
         var listener = new Listener();
         var svc = Build(listener);
-        var id = await svc.CreateAsync(Op, Trunk(), Author);
+        var id = (await svc.CreateAsync(Op, Trunk(), Author)).Id;
         await svc.UpdateAsync(id, Trunk(Line("Dango", 1)), Author);
         await svc.RemovePhotoAsync(await AddPhotoAsync(id, svc), Author);
 
@@ -993,12 +997,106 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         Assert.Equal(new ScannedItem("Onigiri", "onigiri", 127), Assert.Single(after.Items));
     }
 
+    public static TheoryData<Action<EvidenceProtocolInput>> Edits() => new()
+    {
+        i => i.Lines[0].Quantity = 100,
+        i => i.Lines.Add(Line("Dango", 1)),
+        i => i.Notes = "ergänzt",
+        i => i.Cash = 5,
+        i => i.VehicleName = "Bison",
+        i => i.PersonName = "Unbekannter",
+        i => i.PersonId = "open",
+        i => i.SecuredAt = T0.AddMinutes(1),
+        i => i.SecuredById = "other",
+    };
+
+    [Theory]
+    [MemberData(nameof(Edits))]
+    public async Task AnOutdatedEdit_IsRefused_AndChangesNothing(Action<EvidenceProtocolInput> other)
+    {
+        var id = await AddAsync(Op, Trunk(), Author);
+        var seen = await OnlyAsync(Author);
+        var faster = Trunk();
+        other(faster);
+        faster.Version = seen.Version;
+        await _svc.UpdateAsync(id, faster, Other);
+        var stored = await OnlyAsync(Author);
+
+        var mine = Trunk(Line("Ramune", 1));
+        mine.Version = seen.Version;
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(id, mine, Author));
+
+        Assert.Equal("Das Protokoll wurde inzwischen geändert. Bitte neu laden.", error.Message);
+        Assert.Equal(stored.Version, (await OnlyAsync(Author)).Version);
+
+        // null skips it
+        mine.Version = null;
+        var version = await _svc.UpdateAsync(id, mine, Author);
+        Assert.Equal(version, (await OnlyAsync(Author)).Version);
+    }
+
+    [Fact]
+    public async Task PicturesAlone_AreNoConflict()
+    {
+        var created = await _svc.CreateAsync(Op, Trunk(), Author);
+        var seen = await OnlyAsync(Author);
+        Assert.Equal(created.Version, seen.Version);
+        var photo = await AddPhotoAsync(created.Id);
+        await _svc.MarkReadAsync([photo], Author);
+        await AddPhotoAsync(created.Id);
+        await _svc.RemovePhotoAsync(photo, Author);
+
+        var edit = Trunk();
+        edit.Notes = "ergänzt";
+        edit.Version = seen.Version;
+        await _svc.UpdateAsync(created.Id, edit, Other);
+
+        Assert.Equal("ergänzt", (await OnlyAsync(Author)).Notes);
+    }
+
+    [Fact]
+    public async Task TheVersion_TellsNothingAboutAHiddenPerson()
+    {
+        var input = Trunk();
+        input.PersonId = "closed";
+        var id = await AddAsync(Op, input, Boss);
+        var before = (await OnlyAsync(Author)).Version;
+        using (var db = _ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("closed2", "Jim Poe", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.SaveChanges();
+        }
+        Assert.NotEqual(before, (await OnlyAsync(Boss)).Version);
+
+        input.PersonId = "closed2";
+        await _svc.UpdateAsync(id, input, Boss);
+
+        Assert.Equal(before, (await OnlyAsync(Author)).Version);
+    }
+
+    [Fact]
+    public async Task ARetryAfterAFailedUpload_IsNoConflict()
+    {
+        var form = EvidenceProtocolForm.New(Op, "author", T0.ToLocalTime());
+        form.LicensePlate = "TRNS PRT";
+        form.Lines.Add(Line("Onigiri", 127));
+        form.AddPicture("notiz.txt", "text/plain", [1, 2, 3], null);
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            form.Notes = $"Versuch {attempt}";
+            Assert.Single((await form.SaveAsync(_svc, Author))!);
+        }
+
+        Assert.Equal("Versuch 2", (await OnlyAsync(Author)).Notes);
+    }
+
     [Fact]
     public async Task TheDialogForm_KeepsAPersonTheEditorMayNotSee()
     {
         var input = Trunk();
         input.PersonId = "closed";
-        await _svc.CreateAsync(Op, input, Boss);
+        await AddAsync(Op, input, Boss);
 
         var form = EvidenceProtocolForm.From(Op, await OnlyAsync(Author));
         form.Notes = "ergänzt";
@@ -1011,7 +1109,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task TheEleventhPicture_IsRefused()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         var last = string.Empty;
         for (var i = 0; i < IOperationEvidenceService.MaxPhotos; i++)
         {
@@ -1030,7 +1128,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task OnlyImagesWithinTheLimit_AreTaken()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _svc.AddPhotoAsync(id, new MemoryStream([1]), "a.pdf", "application/pdf", 1, Author));
@@ -1042,7 +1140,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task AFailedInsert_LeavesNoFile()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => AddPhotoAsync(id, Build(new FailingSave())));
         Assert.Equal(0, FileCount());
@@ -1061,8 +1159,8 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task ReadPictures_AreMarked_OnlyWhereTheAgentMayEdit()
     {
-        var open = await AddPhotoAsync(await _svc.CreateAsync(Op, Trunk(), Author));
-        var closed = await _svc.AddPhotoAsync(await _svc.CreateAsync("eap", Trunk(), Boss), new MemoryStream([1]), "a.png", "image/png", 1, Boss);
+        var open = await AddPhotoAsync(await AddAsync(Op, Trunk(), Author));
+        var closed = await _svc.AddPhotoAsync(await AddAsync("eap", Trunk(), Boss), new MemoryStream([1]), "a.png", "image/png", 1, Boss);
         Assert.False(Assert.Single((await OnlyAsync(Author)).Photos).WasRead);
 
         await _svc.MarkReadAsync([open, closed, "missing"], Author);
@@ -1117,7 +1215,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     [Fact]
     public async Task TheOperationsHistory_ListsProtocolRows_NeverForPartners()
     {
-        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var id = await AddAsync(Op, Trunk(), Author);
         await AddPhotoAsync(id);
         await _svc.DeleteAsync(id, Author);
         await using (var db = _ctx.NewContext())

@@ -19,7 +19,8 @@ public sealed class EvidenceProtocolFormTests
 
     public EvidenceProtocolFormTests()
     {
-        _service.CreateAsync(default!, default!, default!, default).ReturnsForAnyArgs("p1");
+        _service.CreateAsync(default!, default!, default!, default).ReturnsForAnyArgs(new SavedProtocol("p1", "v1"));
+        _service.UpdateAsync(default!, default!, default!, default).ReturnsForAnyArgs("v2");
         var photos = 0;
         _service.AddPhotoAsync(default!, default!, default!, default!, default, default!, default)
             .ReturnsForAnyArgs(_ => $"photo{++photos}");
@@ -36,7 +37,7 @@ public sealed class EvidenceProtocolFormTests
         params EvidenceProtocolPhotoView[] photos)
         => new("p1", 3, EvidenceOrigin.Vehicle, "LSV 4711", null, personId, person, null, personHidden,
             new DateTime(2026, 1, 10, 17, 30, 42, 7, DateTimeKind.Utc), "Wolf", "Notiz", 50, 0,
-            [new ScannedItem("Onigiri", "onigiri", 5)], photos, entryId, entryId is null ? null : "FIB-ASS-2026-0042", true, true, "wolf");
+            [new ScannedItem("Onigiri", "onigiri", 5)], photos, entryId, entryId is null ? null : "FIB-ASS-2026-0042", true, true, "wolf", "v0");
 
     private static string AddPicture(EvidenceProtocolForm form, string name)
     {
@@ -101,7 +102,8 @@ public sealed class EvidenceProtocolFormTests
         f => f.Notes = "neu",
         f => f.Lines[0].Quantity = 6,
         f => f.Lines.Clear(),
-        f => f.ChooseOrigin(EvidenceOrigin.Person),
+        f => f.Origin = EvidenceOrigin.Person,
+        f => f.Lines[0].ItemName = string.Empty,
         f => f.Time = TimeSpan.Zero,
         f => f.AddPicture("a.png", "image/png", [1], null),
         f => f.RemovePicture(f.Pictures[0]),
@@ -145,15 +147,22 @@ public sealed class EvidenceProtocolFormTests
         Assert.True(form.Pictures[0].WasRead);
     }
 
-    [Fact]
-    public void ARead_OfPockets_MeansAPerson()
+    [Theory]
+    [InlineData("Inventar")]
+    [InlineData("Lager (Halle 3)")]
+    [InlineData(null)]
+    public void ARead_NeverChangesTheOrigin(string? title)
     {
-        var form = Fresh();
+        foreach (var origin in new[] { EvidenceOrigin.Vehicle, EvidenceOrigin.Person })
+        {
+            var form = Fresh();
+            form.Origin = origin;
 
-        form.Apply([Read("Inventar", items: [("Dietrich", 1)])], false, []);
+            form.Apply([Read(title, items: [("Dietrich", 1)])], false, []);
 
-        Assert.Equal(EvidenceOrigin.Person, form.Origin);
-        Assert.Null(form.LicensePlate);
+            Assert.Equal(origin, form.Origin);
+            Assert.Null(form.LicensePlate);
+        }
     }
 
     [Fact]
@@ -161,15 +170,14 @@ public sealed class EvidenceProtocolFormTests
     {
         var typed = Fresh();
         typed.LicensePlate = "ABC 1";
-        typed.Apply([Read("Inventar", items: [("Dietrich", 1)])], false, []);
         typed.Apply([Read(items: [("Dietrich", 1)])], true, []);
-        Assert.Equal((EvidenceOrigin.Vehicle, "ABC 1"), (typed.Origin, typed.LicensePlate));
+        Assert.Equal("ABC 1", typed.LicensePlate);
 
-        var chosen = Fresh();
-        chosen.ChooseOrigin(EvidenceOrigin.Person);
-        chosen.Apply([Read(items: [("Dietrich", 1)])], false, []);
-        Assert.Equal(EvidenceOrigin.Person, chosen.Origin);
-        Assert.Null(chosen.LicensePlate);
+        var person = Fresh();
+        person.Origin = EvidenceOrigin.Person;
+        person.Apply([Read(items: [("Dietrich", 1)])], false, []);
+        Assert.Equal(EvidenceOrigin.Person, person.Origin);
+        Assert.Null(person.LicensePlate);
     }
 
     [Theory]
@@ -263,21 +271,8 @@ public sealed class EvidenceProtocolFormTests
         Assert.Null(form.ToInput().PersonName);
 
         form.Person = null;
-        form.ChooseOrigin(EvidenceOrigin.Person);
+        form.Origin = EvidenceOrigin.Person;
         Assert.Null(form.OpenPlate);
-    }
-
-    [Fact]
-    public void RenamingALine_LetsGoOfItsItem()
-    {
-        var line = new EvidenceLineInput { ItemId = "onigiri", ItemName = "Onigiri" };
-
-        EvidenceProtocolForm.Rename(line, " onigiri ");
-        Assert.Equal("onigiri", line.ItemId);
-
-        EvidenceProtocolForm.Rename(line, "Ramune");
-        Assert.Null(line.ItemId);
-        Assert.Equal("Ramune", line.ItemName);
     }
 
     // ---- saving ----
@@ -321,6 +316,8 @@ public sealed class EvidenceProtocolFormTests
         var first = await form.SaveAsync(_service, Actor);
 
         var failure = Assert.Single(first!);
+        Assert.Same(failure, Assert.Single(form.OpenFailures(upload: true)));
+        Assert.Empty(form.OpenFailures(upload: false));
         Assert.Equal("kaputt.png: ließ sich nicht hochladen.", failure.Text);
         Assert.IsType<IOException>(failure.Unexpected);
         Assert.Equal("p1", form.Id);
@@ -331,7 +328,9 @@ public sealed class EvidenceProtocolFormTests
         Assert.Empty((await form.SaveAsync(_service, Actor))!);
 
         await _service.ReceivedWithAnyArgs(1).CreateAsync(default!, default!, default!, default);
-        await _service.Received(1).UpdateAsync("p1", Arg.Any<EvidenceProtocolInput>(), Actor);
+        // retry knows its version
+        await _service.Received(1).UpdateAsync("p1", Arg.Is<EvidenceProtocolInput>(i => i.Version == "v1"), Actor);
+        Assert.Empty(form.OpenFailures(upload: true));
         await _service.Received(1).AddPhotoAsync("p1", Arg.Any<Stream>(), "gut.png", "image/png", 3, Actor);
         await _service.Received(1).MarkReadAsync(Arg.Is<IReadOnlyCollection<string>>(ids => ids.SequenceEqual(new[] { "late" })), Actor);
         Assert.False(form.HasChanges);
@@ -371,12 +370,12 @@ public sealed class EvidenceProtocolFormTests
     public async Task ASecondClick_WhileSaving_DoesNothing()
     {
         var form = Fresh();
-        var running = new TaskCompletionSource<string>();
+        var running = new TaskCompletionSource<SavedProtocol>();
         _service.CreateAsync(default!, default!, default!, default).ReturnsForAnyArgs(running.Task);
 
         var first = form.SaveAsync(_service, Actor);
         Assert.Null(await form.SaveAsync(_service, Actor));
-        running.SetResult("p1");
+        running.SetResult(new SavedProtocol("p1", "v1"));
 
         Assert.Empty((await first)!);
         await _service.ReceivedWithAnyArgs(1).CreateAsync(default!, default!, default!, default);
@@ -400,6 +399,67 @@ public sealed class EvidenceProtocolFormTests
         await _service.Received(1).RemovePhotoAsync("old", Actor);
         await _service.DidNotReceiveWithAnyArgs().AddPhotoAsync(default!, default!, default!, default!, default, default!, default);
         Assert.False(form.HasChanges);
+    }
+
+    [Theory]
+    [InlineData(true, "alt.png: Die Operation ist archiviert und nur lesbar.")]
+    [InlineData(false, "alt.png: ließ sich nicht entfernen.")]
+    public async Task ARemovalThatFails_PutsThePictureBack(bool refused, string text)
+    {
+        var form = EvidenceProtocolForm.From("op", View(photos:
+            [new EvidenceProtocolPhotoView("old", "alt.png", false), new EvidenceProtocolPhotoView("other", "zweites.png", false)]));
+        var picture = form.Pictures[0];
+        form.RemovePicture(picture);
+        Exception error = refused
+            ? new InvalidOperationException("Die Operation ist archiviert und nur lesbar.")
+            : new IOException(@"C:\geheim");
+        _service.RemovePhotoAsync("old", Actor).ThrowsAsync(error);
+
+        var failure = Assert.Single((await form.SaveAsync(_service, Actor))!);
+
+        Assert.Equal(text, failure.Text);
+        Assert.Equal(refused, failure.Unexpected is null);
+        Assert.Same(picture, form.Pictures[0]);
+        Assert.Single(form.OpenFailures(upload: false));
+        Assert.Empty(form.OpenFailures(upload: true));
+
+        // agent tries again
+        form.RemovePicture(picture);
+        Assert.Empty(form.OpenFailures(upload: false));
+        Assert.True(form.HasChanges);
+    }
+
+    [Fact]
+    public async Task ACountWithoutAnItem_IsNeverDropped()
+    {
+        var form = EvidenceProtocolForm.From("op", View());
+        InventoryScanRules.Rename(form.Lines[0], null);
+
+        Assert.True(form.HasChanges);
+        Assert.True(form.HasItems);
+        var save = await Assert.ThrowsAsync<InvalidOperationException>(() => form.SaveAsync(_service, Actor));
+        Assert.Equal(InventoryScanRules.Nameless, save.Message);
+        await _service.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default!, default!, default);
+        Assert.Throws<InvalidOperationException>(() => form.Apply([Read(items: [("Ramune", 1)])], false, []));
+        Assert.Equal(5, form.Lines.Single().Quantity);
+
+        form.Apply([Read(items: [("Ramune", 1)])], true, []);
+        Assert.Empty((await form.SaveAsync(_service, Actor))!);
+        await _service.Received(1).UpdateAsync("p1", Arg.Is<EvidenceProtocolInput>(i => i.Version == "v0" && i.Lines.Count == 1), Actor);
+    }
+
+    [Fact]
+    public async Task AConflict_KeepsTheAgentsInput()
+    {
+        var form = EvidenceProtocolForm.From("op", View());
+        form.Notes = "meins";
+        _service.UpdateAsync(default!, default!, default!, default)
+            .ThrowsAsyncForAnyArgs(new InvalidOperationException(OperationEvidenceRules.Changed));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => form.SaveAsync(_service, Actor));
+
+        Assert.Equal("meins", form.Notes);
+        Assert.True(form.HasChanges);
     }
 
     [Fact]

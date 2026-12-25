@@ -71,6 +71,8 @@ public sealed class DossierContextBuilderTests
         return protocol;
     }
 
+    private const string Token = "@{Person:0f8fad5b-d9cb-469f-a165-70867728950e}";
+
     private static async Task<DossierContext> OperationAsync(SqliteTestContext ctx, ViewerScope? scope)
     {
         await using var db = ctx.NewContext();
@@ -82,7 +84,7 @@ public sealed class DossierContextBuilderTests
     {
         using var ctx = new SqliteTestContext();
         SeedOperation(ctx,
-            Protocol(1, p => { p.PersonId = OpenMember; p.Notes = "Siehe @{Person:0f8fad5b-d9cb-469f-a165-70867728950e} im Heck."; }),
+            Protocol(1, p => { p.PersonId = OpenMember; p.Notes = $"Siehe {Token} im Heck."; p.VehicleName = $"{Token} Bison"; p.Lines[1].Name = $"Ramune {Token}"; }),
             Protocol(2, p => { p.Origin = EvidenceOrigin.Person; p.LicensePlate = null; p.PersonName = "Unbekannter"; p.Lines = []; p.Cash = 1200; }),
             Protocol(3, p => p.IsDeleted = true));
         using (var db = ctx.NewContext())
@@ -95,7 +97,7 @@ public sealed class DossierContextBuilderTests
 
         Assert.Contains("— Beweismittelprotokolle (2) —", context.Text);
         var lines = context.Text.Split('\n').Where(l => l.Contains("Beweismittelprotokoll #")).Select(l => l.Trim()).ToList();
-        Assert.StartsWith("• Beweismittelprotokoll #1 | Fahrzeug: LSV 4711 | Halter: Otto Offen", lines[0], StringComparison.Ordinal);
+        Assert.StartsWith("• Beweismittelprotokoll #1 | Fahrzeug: LSV 4711, Bison | Halter: Otto Offen", lines[0], StringComparison.Ordinal);
         Assert.Contains("1.395 Stück: 1.270 Onigiri, 125 Ramune", lines[0]);
         Assert.EndsWith("Eingelagert als FIB-ASS-2026-0042", lines[0], StringComparison.Ordinal);
         Assert.DoesNotContain("0f8fad5b", context.Text);

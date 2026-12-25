@@ -635,7 +635,7 @@ public static partial class DossierContextBuilder
         var items = (await db.OperationEvidenceLines.AsNoTracking().Where(l => ids.Contains(l.ProtocolId))
                 .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
                 .Select(l => new { l.ProtocolId, l.Name, l.ItemId, l.Quantity }).ToListAsync(ct))
-            .ToLookup(l => l.ProtocolId, l => new ScannedItem(l.Name, l.ItemId, l.Quantity));
+            .ToLookup(l => l.ProtocolId, l => new ScannedItem(Free(l.Name), l.ItemId, l.Quantity));
         var entries = (await db.EvidenceEntries.AsNoTracking()
                 .Where(e => e.ProtocolId != null && ids.Contains(e.ProtocolId))
                 .Select(e => new { ProtocolId = e.ProtocolId!, e.CaseNumber }).ToListAsync(ct))
@@ -654,7 +654,7 @@ public static partial class DossierContextBuilder
             var parts = new List<string> { $"Beweismittelprotokoll #{p.Number}" };
             if (p.Origin == EvidenceOrigin.Vehicle)
             {
-                parts.Add($"Fahrzeug: {EvidenceProtocolText.Vehicle(p.LicensePlate, p.VehicleName)}");
+                parts.Add($"Fahrzeug: {EvidenceProtocolText.Vehicle(Free(p.LicensePlate), Free(p.VehicleName))}");
             }
             if (person.Length > 0)
             {

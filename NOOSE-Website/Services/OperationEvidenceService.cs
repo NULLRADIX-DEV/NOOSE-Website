@@ -91,11 +91,27 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
                 : p.PersonId is null ? p.PersonName
                 : string.IsNullOrWhiteSpace(person.Display) ? "(unbekannt)" : person.Display;
             var entry = entries[p.Id].FirstOrDefault();
+            var lines = items[p.Id].ToList();
             return new EvidenceProtocolView(p.Id, p.Number, p.Origin, p.LicensePlate, p.VehicleName,
                 personHidden ? null : p.PersonId, display, personHidden ? null : person.Href, personHidden,
-                p.SecuredAt, p.SecuredByName, p.Notes, p.Cash, p.BlackMoney, items[p.Id].ToList(), photos[p.Id].ToList(),
-                entry?.Id, entry?.CaseNumber, mayEdit, mayEdit && IsCreatorOrLeadership(p, actor), p.SecuredById);
+                p.SecuredAt, p.SecuredByName, p.Notes, p.Cash, p.BlackMoney, lines, photos[p.Id].ToList(),
+                entry?.Id, entry?.CaseNumber, mayEdit, mayEdit && IsCreatorOrLeadership(p, actor), p.SecuredById,
+                OperationEvidenceRules.Version(p, personHidden, lines));
         }).ToList();
+    }
+
+    /// <summary>Version of the stored protocol as <see cref="GetAsync"/> would give it to this viewer.</summary>
+    private static async Task<string> VersionAsync(AppDbContext db, string id, ViewerScope viewer, CancellationToken cancellationToken)
+    {
+        var protocol = await db.OperationEvidenceProtocols.AsNoTracking().FirstAsync(p => p.Id == id, cancellationToken);
+        var items = await db.OperationEvidenceLines.AsNoTracking()
+            .Where(l => l.ProtocolId == id)
+            .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
+            .Select(l => new ScannedItem(l.Name, l.ItemId, l.Quantity, null))
+            .ToListAsync(cancellationToken);
+        var hidden = protocol.PersonId is { } personId
+            && (await RecordVisibility.HiddenRefsAsync(db, [(nameof(Person), personId)], viewer, cancellationToken)).Count > 0;
+        return OperationEvidenceRules.Version(protocol, hidden, items);
     }
 
     public async Task<OperationEvidencePhoto?> GetPhotoAsync(string photoId, ClaimsPrincipal viewer, CancellationToken cancellationToken = default)
@@ -201,7 +217,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
 
     // ---- writing ----
 
-    public async Task<string> CreateAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task<SavedProtocol> CreateAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         RequireWriter(actor);
         for (var attempt = 1; ; attempt++)
@@ -220,7 +236,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         }
     }
 
-    private async Task<string> InsertAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    private async Task<SavedProtocol> InsertAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -239,11 +255,12 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         db.OperationEvidenceProtocols.Add(protocol);
         SyncLines(db, protocol, items);
         await db.SaveChangesAsync(cancellationToken);
+        var version = await VersionAsync(db, protocol.Id, ViewerScope.From(actor), cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return protocol.Id;
+        return new SavedProtocol(protocol.Id, version);
     }
 
-    public async Task UpdateAsync(string id, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    public async Task<string> UpdateAsync(string id, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         RequireWriter(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -253,6 +270,11 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         var protocol = await db.OperationEvidenceProtocols.Include(p => p.Lines)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken) ?? throw NotFound();
         await RequireWritableAsync(db, protocol.OperationId, actor, cancellationToken);
+        var viewer = ViewerScope.From(actor);
+        if (input.Version is { } seen && seen != await VersionAsync(db, id, viewer, cancellationToken))
+        {
+            throw new InvalidOperationException(OperationEvidenceRules.Changed);
+        }
 
         var items = await CheckContentAsync(db, input, protocol.Lines, cancellationToken);
         if (await db.EvidenceEntries.AnyAsync(e => e.ProtocolId == id, cancellationToken))
@@ -271,7 +293,9 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         }
         await ApplyAsync(db, protocol, input, actor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        var version = await VersionAsync(db, id, viewer, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        return version;
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -377,7 +401,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             .FirstOrDefaultAsync(f => f.Id == photoId && !f.Protocol!.IsDeleted, cancellationToken);
         if (photo?.Protocol is not { } protocol)
         {
-            throw new InvalidOperationException("Dieses Bild gibt es nicht mehr.");
+            throw new InvalidOperationException(OperationEvidenceRules.PictureGone);
         }
         await RequireWritableAsync(db, protocol.OperationId, actor, cancellationToken);
         db.OperationEvidencePhotos.Remove(photo);

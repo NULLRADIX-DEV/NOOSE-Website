@@ -134,7 +134,7 @@ else
                 {
                     <MudStack @key="line" Spacing="4" data-einfuegen-zone="1">
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => Rename(line, v))" SearchFunc="@SearchItemNames"
+                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))" SearchFunc="@SearchItemNames"
                                              Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                              CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
                                              MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
@@ -399,16 +399,6 @@ else
         }
     }
 
-    /// <summary>A changed name lets go of the item, which the save would book otherwise.</summary>
-    private static void Rename(EvidenceLineInput line, string? name)
-    {
-        if (!string.Equals(line.ItemName.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            line.ItemId = null;
-        }
-        line.ItemName = name ?? string.Empty;
-    }
-
     /// <summary>Takes read items into the positions; the agent still checks and saves.</summary>
     private void ApplyScan(InventoryScanPanel.Applied scan)
     {
@@ -537,6 +527,16 @@ else
         await _form.ValidateAsync();
         if (!_form.IsValid)
         {
+            return;
+        }
+
+        try
+        {
+            InventoryScanRules.RequireNamed(_input.Lines);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
             return;
         }
 

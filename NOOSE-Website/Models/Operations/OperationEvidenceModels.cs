@@ -23,11 +23,18 @@ public sealed class EvidenceProtocolInput
     public long Cash { get; set; }
     public long BlackMoney { get; set; }
     public List<EvidenceLineInput> Lines { get; set; } = new();
+
+    /// <summary>State the changes were made on; null skips the check.</summary>
+    public string? Version { get; set; }
 }
+
+/// <summary>A new protocol with the state it was stored in.</summary>
+public sealed record SavedProtocol(string Id, string Version);
 
 /// <summary>One evidence protocol as this viewer may read it.</summary>
 /// <param name="PersonHidden">A person file is linked, but the viewer may not open it.</param>
 /// <param name="EntryId">Live entry of the evidence room; its presence locks items and money.</param>
+/// <param name="Version">Fingerprint of fields and items, sent back with an update.</param>
 public sealed record EvidenceProtocolView(
     string Id,
     int Number,
@@ -49,7 +56,8 @@ public sealed record EvidenceProtocolView(
     string? EntryCaseNumber,
     bool MayEdit,
     bool MayDelete,
-    string? SecuredById = null);
+    string? SecuredById = null,
+    string? Version = null);
 
 /// <summary>A picture on a protocol, without its stored file name.</summary>
 public sealed record EvidenceProtocolPhotoView(string Id, string OriginalName, bool WasRead)

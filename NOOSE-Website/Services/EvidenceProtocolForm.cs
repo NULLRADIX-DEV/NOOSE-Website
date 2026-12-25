@@ -11,8 +11,9 @@ namespace NOOSE_Website.Services;
 public sealed class EvidenceProtocolForm
 {
     private readonly string _operationId;
-    private readonly List<Picture> _removed = [];
-    private bool _originChosen;
+    private readonly List<(Picture Picture, int Index)> _removed = [];
+    private IReadOnlyList<Failure> _failures = [];
+    private string? _version;
     private bool _saving;
     private string _saved = string.Empty;
 
@@ -58,7 +59,10 @@ public sealed class EvidenceProtocolForm
     }
 
     /// <summary>A picture the save could not upload or remove, with an unexpected error for the log.</summary>
-    public sealed record Failure(string Text, Exception? Unexpected);
+    public sealed record Failure(Picture Picture, bool IsUpload, string Reason, Exception? Unexpected)
+    {
+        public string Text => $"{Picture.Name}: {Reason}";
+    }
 
     /// <summary>Id of the stored protocol; null until the first save.</summary>
     public string? Id { get; private set; }
@@ -72,7 +76,7 @@ public sealed class EvidenceProtocolForm
     /// <summary>A person is linked that this agent may not see; it stays untouched.</summary>
     public bool PersonHidden { get; private init; }
 
-    public EvidenceOrigin Origin { get; private set; } = EvidenceOrigin.Vehicle;
+    public EvidenceOrigin Origin { get; set; } = EvidenceOrigin.Vehicle;
     public string? LicensePlate { get; set; }
     public string? VehicleName { get; set; }
 
@@ -129,7 +133,7 @@ public sealed class EvidenceProtocolForm
             BlackMoney = stored.BlackMoney,
             Lines = stored.Items.Select(i => new EvidenceLineInput { ItemId = i.ItemId, ItemName = i.Name, Quantity = i.Quantity }).ToList(),
         };
-        form._originChosen = true;
+        form._version = stored.Version;
         form.Pictures.AddRange(stored.Photos.Select(p => new Picture(p)));
         return form.Settled();
     }
@@ -154,26 +158,10 @@ public sealed class EvidenceProtocolForm
                 ? LicensePlate
                 : null;
 
-    public void ChooseOrigin(EvidenceOrigin origin)
-    {
-        Origin = origin;
-        _originChosen = true;
-    }
-
     public void TakeHolder(PlateHolder holder)
     {
         Person = holder;
         FreeName = false;
-    }
-
-    /// <summary>A changed name lets go of the item it was linked to.</summary>
-    public static void Rename(EvidenceLineInput line, string? name)
-    {
-        if (!string.Equals(line.ItemName.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            line.ItemId = null;
-        }
-        line.ItemName = name ?? string.Empty;
     }
 
     // ---- scan ----
@@ -205,7 +193,10 @@ public sealed class EvidenceProtocolForm
         Cash = Taken(cash, Cash, replace);
         BlackMoney = Taken(blackMoney, BlackMoney, replace);
 
-        ApplyOrigin(inventories);
+        if (Origin == EvidenceOrigin.Vehicle && LicensePlate.TrimToNull() is null)
+        {
+            LicensePlate = inventories.Select(i => i.LicensePlate.TrimToNull()).FirstOrDefault(p => p is not null);
+        }
         foreach (var picture in Pictures.Where(p => pictureKeys.Contains(p.Key)))
         {
             picture.ToMark |= !picture.WasRead;
@@ -218,24 +209,6 @@ public sealed class EvidenceProtocolForm
 
     /// <summary>The field already holds another amount and the agent did not ask to replace it.</summary>
     private static bool IsKept(long read, long current, bool replace) => read > 0 && read != current && Taken(read, current, replace) == current;
-
-    /// <summary>Origin only while nobody chose it, plate only while it is empty.</summary>
-    private void ApplyOrigin(IReadOnlyList<ScannedInventory> inventories)
-    {
-        var plate = inventories.Select(i => i.LicensePlate.TrimToNull()).FirstOrDefault(p => p is not null);
-        var found = plate is not null
-            ? EvidenceOrigin.Vehicle
-            : inventories.Select(i => InventoryScanRules.OriginFrom(i.Title)).FirstOrDefault(o => o is not null);
-        var typedVehicle = LicensePlate.TrimToNull() is not null || VehicleName.TrimToNull() is not null;
-        if (found is { } origin && !_originChosen && !typedVehicle)
-        {
-            Origin = origin;
-        }
-        if (Origin == EvidenceOrigin.Vehicle && LicensePlate.TrimToNull() is null)
-        {
-            LicensePlate = plate ?? LicensePlate;
-        }
-    }
 
     // ---- pictures ----
 
@@ -253,11 +226,21 @@ public sealed class EvidenceProtocolForm
     /// <summary>Takes a picture off; a stored one goes with the next save.</summary>
     public void RemovePicture(Picture picture)
     {
-        if (Pictures.Remove(picture) && picture.PhotoId is not null)
+        var index = Pictures.IndexOf(picture);
+        if (index < 0)
         {
-            _removed.Add(picture);
+            return;
+        }
+        Pictures.RemoveAt(index);
+        if (picture.PhotoId is not null)
+        {
+            _removed.Add((picture, index));
         }
     }
+
+    /// <summary>Failures of the last save the agent has not dealt with yet.</summary>
+    public IReadOnlyList<Failure> OpenFailures(bool upload)
+        => _failures.Where(f => f.IsUpload == upload && Pictures.Contains(f.Picture)).ToList();
 
     // ---- saving ----
 
@@ -273,15 +256,17 @@ public sealed class EvidenceProtocolForm
         _saving = true;
         try
         {
+            InventoryScanRules.RequireNamed(Lines);
             var input = ToInput();
             var snapshot = Snapshot(input);
+            input.Version = _version;
             if (Id is null)
             {
-                Id = await service.CreateAsync(_operationId, input, actor);
+                (Id, _version) = await service.CreateAsync(_operationId, input, actor);
             }
             else
             {
-                await service.UpdateAsync(Id, input, actor);
+                _version = await service.UpdateAsync(Id, input, actor);
             }
             _saved = snapshot;
 
@@ -289,6 +274,7 @@ public sealed class EvidenceProtocolForm
             await RemoveAsync(service, actor, failures);
             await UploadAsync(service, Id, actor, failures);
             await MarkReadAsync(service, actor);
+            _failures = failures;
             return failures;
         }
         finally
@@ -299,23 +285,26 @@ public sealed class EvidenceProtocolForm
 
     private async Task RemoveAsync(IOperationEvidenceService service, ClaimsPrincipal actor, List<Failure> failures)
     {
-        foreach (var picture in _removed.ToList())
+        foreach (var (picture, index) in _removed.AsEnumerable().Reverse().ToList())
         {
             try
             {
                 await service.RemovePhotoAsync(picture.PhotoId!, actor);
-                _removed.Remove(picture);
             }
-            catch (InvalidOperationException ex) when (InventoryScanRules.IsRefusal(ex))
+            catch (InvalidOperationException ex) when (ex.Message == OperationEvidenceRules.PictureGone)
             {
-                // already gone
-                _removed.Remove(picture);
+                /* already gone */
             }
             catch (Exception ex)
             {
-                failures.Add(new Failure($"{picture.Name}: ließ sich nicht entfernen.", ex));
+                // still there
+                Pictures.Insert(Math.Min(index, Pictures.Count), picture);
+                failures.Add(InventoryScanRules.IsRefusal(ex)
+                    ? new Failure(picture, false, ex.Message, null)
+                    : new Failure(picture, false, "ließ sich nicht entfernen.", ex));
             }
         }
+        _removed.Clear();
     }
 
     private async Task UploadAsync(IOperationEvidenceService service, string protocolId, ClaimsPrincipal actor, List<Failure> failures)
@@ -330,11 +319,11 @@ public sealed class EvidenceProtocolForm
             }
             catch (InvalidOperationException ex) when (InventoryScanRules.IsRefusal(ex))
             {
-                failures.Add(new Failure($"{picture.Name}: {ex.Message}", null));
+                failures.Add(new Failure(picture, true, ex.Message, null));
             }
             catch (Exception ex)
             {
-                failures.Add(new Failure($"{picture.Name}: ließ sich nicht hochladen.", ex));
+                failures.Add(new Failure(picture, true, "ließ sich nicht hochladen.", ex));
             }
         }
     }

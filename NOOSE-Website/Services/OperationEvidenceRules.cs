@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
@@ -14,6 +16,10 @@ public static class OperationEvidenceRules
     public const string HiddenPerson = "nicht einsehbar";
 
     public const string Locked = "Items und Geld sind nach dem Einlagern gesperrt.";
+
+    public const string Changed = "Das Protokoll wurde inzwischen geändert. Bitte neu laden.";
+
+    public const string PictureGone = "Dieses Bild gibt es nicht mehr.";
 
     /// <summary>Highest amount of one kind of money, in whole dollars.</summary>
     public const long MaxMoney = 1_000_000_000_000;
@@ -63,12 +69,23 @@ public static class OperationEvidenceRules
         => db.EvidenceEntries.Where(e => e.ProtocolId == protocolId && (exceptEntryId == null || e.Id != exceptEntryId))
             .Select(e => e.CaseNumber).FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Fingerprint of fields and items; of a hidden person only that there is one.</summary>
+    internal static string Version(OperationEvidenceProtocol protocol, bool personHidden, IReadOnlyList<ScannedItem> items)
+        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new object?[]
+        {
+            protocol.Origin, protocol.LicensePlate, protocol.VehicleName,
+            personHidden, personHidden ? null : protocol.PersonId, personHidden ? null : protocol.PersonName,
+            protocol.SecuredAt.Ticks, protocol.SecuredById, protocol.Notes, protocol.Cash, protocol.BlackMoney, items,
+        })));
+
     /// <summary>Checked positions, each item once; an id stays while its catalog name or stored line fits.</summary>
     internal static List<ScannedItem> AddUp(IEnumerable<EvidenceLineInput> lines, IReadOnlyDictionary<string, string> catalog,
         IReadOnlyCollection<OperationEvidenceLine> stored)
     {
+        var positions = lines.ToList();
+        InventoryScanRules.RequireNamed(positions);
         var items = new List<ScannedItem>();
-        foreach (var line in lines.Where(l => !InventoryScanRules.IsBlank(l)))
+        foreach (var line in positions.Where(l => !InventoryScanRules.IsBlank(l)))
         {
             var itemId = line.ItemId.TrimToNull();
             var known = itemId is null ? null : catalog.GetValueOrDefault(itemId);

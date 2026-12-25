@@ -17,11 +17,12 @@ public interface IOperationEvidenceService
     /// <summary>Prefilled deposit for the evidence room; refuses whatever saving it would refuse.</summary>
     Task<EvidenceEntryInput> GetDepositDraftAsync(string protocolId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Adds a protocol with the operation's next number and returns its id.</summary>
-    Task<string> CreateAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Adds a protocol with the operation's next number.</summary>
+    Task<SavedProtocol> CreateAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Changes a protocol; items and money are locked while it is in the evidence room.</summary>
-    Task UpdateAsync(string id, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+    /// <summary>Changes a protocol and returns its new version; refuses when someone else was faster.</summary>
+    /// <remarks>Items and money are locked while it is in the evidence room.</remarks>
+    Task<string> UpdateAsync(string id, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Soft-deletes a protocol; allowed for its creator or leadership.</summary>
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

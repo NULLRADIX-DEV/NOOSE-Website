@@ -542,6 +542,25 @@ public sealed class EvidenceServiceTests
         Assert.Equal(4, Assert.Single(db.EvidenceEntryLines.Where(l => l.EntryId == entry.Id)).Quantity);
     }
 
+    [Fact]
+    public async Task ACountWithoutAnItem_IsRefused_OnCreateAndUpdate()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = Build(ctx);
+        var input = Entry(EvidenceEntryType.Deposit, i => i.Lines.AddRange(
+            [new EvidenceLineInput { ItemName = "Onigiri", Quantity = 4 }, new EvidenceLineInput()]));
+        var entry = await svc.CreateEntryAsync(input, Leader());
+        input.Lines[1].Quantity = 127;
+
+        var create = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(input, Leader()));
+        var update = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UpdateEntryAsync(entry.Id, input, Leader()));
+
+        Assert.Equal(InventoryScanRules.Nameless, create.Message);
+        Assert.Equal(InventoryScanRules.Nameless, update.Message);
+        using var db = ctx.NewContext();
+        Assert.Equal(4, Assert.Single(db.EvidenceEntryLines).Quantity);
+    }
+
     private static void TrashItem(SqliteTestContext ctx, string id, bool deleted)
     {
         using var db = ctx.NewContext();

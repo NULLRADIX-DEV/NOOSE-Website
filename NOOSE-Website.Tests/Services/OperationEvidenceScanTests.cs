@@ -81,6 +81,35 @@ public sealed class OperationEvidenceScanTests
     }
 
     [Fact]
+    public void ThePersonBox_FallsBackToTheChosenPerson()
+    {
+        var picker = Regex.Match(Dialog, @"<MudAutocomplete T=""PlateHolder""[\s\S]*?Disabled=""_busy"">").Value;
+
+        Assert.Contains("CoerceText=\"true\"", picker);
+        Assert.Contains("ResetValueOnEmptyText=\"true\"", picker);
+    }
+
+    [Theory]
+    [InlineData("UseForm")]
+    [InlineData("PlateChangedAsync")]
+    [InlineData("PersonChangedAsync")]
+    [InlineData("PersonNameChangedAsync")]
+    [InlineData("FreeNameChangedAsync")]
+    [InlineData("ChooseOriginAsync")]
+    [InlineData("ApplyScan")]
+    public void AHolder_IsLookedUpAgain(string method) => Assert.Contains("SuggestHoldersAsync()", Method(Dialog, method));
+
+    [Fact]
+    public void Reloading_AsksBeforeItDiscards()
+    {
+        Assert.Matches(@"@if \(_error == OperationEvidenceRules\.Changed\)[\s\S]*?OnClick=""ReloadAsync""", Dialog);
+
+        var method = Method(Dialog, "ReloadAsync");
+        var question = method.IndexOf("ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
+        Assert.True(question >= 0 && question < method.IndexOf("UseForm(", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Cards_OfferEditingByRight()
     {
         Assert.Matches(@"@if \(p\.MayEdit\)\s*\{\s*<MudMenuItem [^\n]*EditAsync\(p\)", Panel);

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
 
 namespace NOOSE_Website.Services;
@@ -14,6 +13,7 @@ public static class InventoryScanRules
     public const int MaxQuantity = 1_000_000;
 
     public const string Unusable = "Screenshot konnte nicht gelesen werden, bitte von Hand eintragen.";
+    public const string Nameless = "Eine Position hat eine Menge, aber keinen Gegenstand. Bitte ergänzen oder entfernen.";
     public const string NothingFound = "Auf dem Bild war kein Inventar zu erkennen.";
 
     private const string Twice = "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.";
@@ -93,11 +93,6 @@ public static class InventoryScanRules
         return plate.Length == 0 ? null : plate;
     }
 
-    /// <summary>Where an inventory with this title belongs to; null without a title.</summary>
-    public static EvidenceOrigin? OriginFrom(string? title)
-        => string.IsNullOrWhiteSpace(title) ? null
-            : VehiclePart(title) is null ? EvidenceOrigin.Person : EvidenceOrigin.Vehicle;
-
     /// <summary>Comparable form of a plate: upper case, no spaces, no hyphens.</summary>
     public static string PlateKey(string? plate)
         => string.Concat((plate ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
@@ -158,13 +153,38 @@ public static class InventoryScanRules
     /// <summary>Own refusals as they are, anything else the fixed sentence.</summary>
     public static string ErrorText(Exception error) => IsRefusal(error) ? error.Message : Unusable;
 
-    /// <summary>A position nobody has filled in yet.</summary>
-    public static bool IsBlank(EvidenceLineInput line)
+    /// <summary>A position nobody has touched yet: no item and still one piece.</summary>
+    public static bool IsBlank(EvidenceLineInput line) => HasNoItem(line) && line.Quantity == 1;
+
+    private static bool HasNoItem(EvidenceLineInput line)
         => string.IsNullOrWhiteSpace(line.ItemId) && string.IsNullOrWhiteSpace(line.ItemName);
 
-    /// <summary>Read items as positions; lines that stay remain the same objects. Refuses before changing any.</summary>
-    public static List<EvidenceLineInput> Merge(IEnumerable<EvidenceLineInput> existing, IEnumerable<ScannedItem> items, bool replace)
+    /// <summary>Refuses a counted position without an item, which would otherwise get lost.</summary>
+    public static void RequireNamed(IEnumerable<EvidenceLineInput> lines)
     {
+        if (lines.Any(l => HasNoItem(l) && !IsBlank(l)))
+        {
+            throw new InvalidOperationException(Nameless);
+        }
+    }
+
+    /// <summary>A changed name lets go of the item the position was linked to.</summary>
+    public static void Rename(EvidenceLineInput line, string? name)
+    {
+        if (!string.Equals(line.ItemName.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            line.ItemId = null;
+        }
+        line.ItemName = name ?? string.Empty;
+    }
+
+    /// <summary>Read items as positions; lines that stay remain the same objects. Refuses before changing any.</summary>
+    public static List<EvidenceLineInput> Merge(IReadOnlyCollection<EvidenceLineInput> existing, IEnumerable<ScannedItem> items, bool replace)
+    {
+        if (!replace)
+        {
+            RequireNamed(existing);
+        }
         List<EvidenceLineInput> lines = replace ? [] : existing.Where(l => !IsBlank(l)).ToList();
         var sums = lines.ToDictionary(l => l, l => (long)l.Quantity);
         foreach (var item in items)
@@ -177,10 +197,11 @@ public static class InventoryScanRules
                 sums[line] = 0;
             }
             sums[line] += item.Quantity;
-        }
-        if (lines.Find(l => sums[l] > int.MaxValue) is { } tooMuch)
-        {
-            throw new InvalidOperationException($"Die Menge von „{tooMuch.ItemName.Trim()}“ wird zu groß.");
+            if (sums[line] > MaxQuantity)
+            {
+                throw new InvalidOperationException(
+                    $"Die Menge von „{line.ItemName.Trim()}“ wird zu groß. Mehr als {Number(MaxQuantity)} gehen nicht.");
+            }
         }
         foreach (var line in lines)
         {

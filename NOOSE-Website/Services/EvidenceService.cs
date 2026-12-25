@@ -811,6 +811,7 @@ public class EvidenceService(
         {
             throw new InvalidOperationException("Bitte einen Besitzer (Agent oder Person) auswählen.");
         }
+        InventoryScanRules.RequireNamed(input.Lines);
         var lines = NormalizeLines(input.Lines);
         if (lines.Count == 0)
         {
