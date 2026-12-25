@@ -140,7 +140,7 @@ public sealed class InventoryScanPanelScanTests
         var read = pick.IndexOf("await stream.CopyToAsync(buffer, _closed.Token);", StringComparison.Ordinal);
         Assert.True(read >= 0 && read < pick.IndexOf("_lineImages[line] = new PastedBrowserFile(", StringComparison.Ordinal));
         Assert.Matches(@"finally\s*\{\s*_readingImages\.Remove\(line\);", pick);
-        Assert.Matches(@"if \(_saving \|\| _readingImages\.Count > 0\)\s*\{\s*return;", Method(Editor, "SaveAsync"));
+        Assert.Matches(@"if \(_saving \|\| _booked \|\| _readingImages\.Count > 0\)\s*\{\s*return;", Method(Editor, "SaveAsync"));
         Assert.Contains("OnClick=\"SaveAsync\" Disabled=\"@(_saving || _readingImages.Count > 0)\"", Editor);
         Assert.Contains("_readingImages.Remove(line);", Method(Editor, "RemoveLine"));
     }
