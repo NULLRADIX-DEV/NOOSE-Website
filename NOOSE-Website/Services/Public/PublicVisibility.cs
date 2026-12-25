@@ -202,6 +202,8 @@ public static class PublicVisibility
             ["FindingReport"] = "Meldebuch der Gegenaufklärung; nennt auffällige Agenten, nach außen nie.",
             ["UsageDay"] = "Anonyme Nutzungszähler der Behörde; nach außen nie.",
             ["LoadTimeDay"] = "Anonyme Ladezeiten der Behörde; nach außen nie.",
+            ["ErrorGroup"] = "Technische Fehler der Seite; nach außen nie.",
+            ["ErrorDay"] = "Technische Fehler der Seite; nach außen nie.",
             ["WatchlistEntry"] = "Persönliche Merkliste eines Agenten; nach außen nie.",
             ["LeadDismissal"] = Operational,
             ["Followup"] = "Wiedervorlage an einer Akte; nach außen nie.",

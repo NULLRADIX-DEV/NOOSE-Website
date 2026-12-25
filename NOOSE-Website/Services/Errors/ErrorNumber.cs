@@ -50,7 +50,7 @@ public static partial class ErrorNumber
         return text.Length == Digits && text.All(Alphabet.Contains) ? Prefix + text : null;
     }
 
-    private static Exception Unwrap(Exception ex)
+    internal static Exception Unwrap(Exception ex)
     {
         while (true)
         {

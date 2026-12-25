@@ -35,6 +35,8 @@ public static class BrandSweepPlan
         ["OeffentlicheFuehrungsprofile"] = "retired table, kept only so a rollback can read it",
         ["NutzungsTage"] = "feature keys and counters, no text",
         ["LadezeitTage"] = "route templates, builds and timings, no text",
+        ["Fehlergruppen"] = "cleaned error texts and counters, no wording of ours",
+        ["FehlerTage"] = "cleaned error texts and counters, no wording of ours",
         ["PushAbos"] = "push service addresses and keys, no text",
     };
 
