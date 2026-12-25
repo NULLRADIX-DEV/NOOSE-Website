@@ -28,8 +28,10 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
 
     private const int NumberAttempts = 4;
 
+    internal const string Archived = "Die Operation ist archiviert und nur lesbar.";
+
     /// <summary>What decides over reading and writing an operation.</summary>
-    private sealed record Gate(DocumentClassification Level, bool IsArchived);
+    internal sealed record Gate(DocumentClassification Level, bool IsArchived);
 
     /// <summary>A vehicle's plate with the person it belongs to.</summary>
     internal sealed record HolderRow(string PersonId, string Name, string CaseNumber, string? LicensePlate);
@@ -138,6 +140,62 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             .Where(v => v.LicensePlate != null && EF.Functions.Like(v.LicensePlate, pattern, ListSearch.Escape))
             .Join(db.People.OnlyVisible(db, scope), v => v.PersonId, p => p.Id,
                 (v, p) => new HolderRow(p.Id, p.Name, p.CaseNumber, v.LicensePlate));
+    }
+
+    // ---- depositing ----
+
+    public async Task<EvidenceEntryInput> GetDepositDraftAsync(string protocolId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        RequireWriter(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var protocol = await OperationEvidenceRules.RequireStorableAsync(db, protocolId, actor, cancellationToken);
+        var lines = await db.OperationEvidenceLines.AsNoTracking()
+            .Where(l => l.ProtocolId == protocol.Id)
+            .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
+            .Select(l => new EvidenceLineInput { ItemId = l.ItemId, ItemName = l.Name, Quantity = l.Quantity })
+            .ToListAsync(cancellationToken);
+        if (lines.Count == 0)
+        {
+            throw new InvalidOperationException("In diesem Protokoll stehen keine Items. Geld wird nicht eingelagert.");
+        }
+        var operation = await db.Operations.AsNoTracking().Where(o => o.Id == protocol.OperationId)
+            .Select(o => new { o.CaseNumber, o.SecrecyLevel }).FirstAsync(cancellationToken);
+
+        var draft = new EvidenceEntryInput
+        {
+            Type = EvidenceEntryType.Deposit,
+            OwnerType = EvidenceService.NooseOwner,
+            HandlerAgentId = actor.GetAgentId() ?? string.Empty,
+            Timestamp = DateTime.UtcNow,
+            Notes = DepositNote(operation.CaseNumber, operation.SecrecyLevel, protocol),
+            ProtocolId = protocol.Id,
+            Source = new DepositSource(protocol.OperationId, operation.CaseNumber, protocol.Number),
+            Lines = lines,
+        };
+        if (protocol.PersonId is { } personId)
+        {
+            var viewer = ViewerScope.From(actor);
+            var people = await RecordsReference.ResolveAsync(db, [(nameof(Person), personId)], cancellationToken,
+                viewer.MayAllTaskforces, viewer.MeId, viewer);
+            var display = people.GetValueOrDefault((nameof(Person), personId)).Display;
+            draft.OwnerType = nameof(Person);
+            draft.OwnerId = personId;
+            draft.OwnerDisplay = string.IsNullOrWhiteSpace(display) ? "(unbekannt)" : display;
+        }
+        return draft;
+    }
+
+    /// <summary>Note for the evidence room; empty for a restricted operation.</summary>
+    private static string? DepositNote(string caseNumber, DocumentClassification level, OperationEvidenceProtocol protocol)
+    {
+        if (DocumentClassificationRules.IsRestricted(level))
+        {
+            return null;
+        }
+        var note = $"Operation {caseNumber}, Beweismittelprotokoll #{protocol.Number}";
+        return protocol.PersonId is null && protocol.PersonName.TrimToNull() is { } name
+            ? $"{note} · Halter laut Protokoll: {name}"
+            : note;
     }
 
     // ---- writing ----
@@ -357,7 +415,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
 
     // ---- guards ----
 
-    private static void RequireWriter(ClaimsPrincipal actor)
+    internal static void RequireWriter(ClaimsPrincipal actor)
     {
         Permission.RequireWriteAccess(actor);
         if (!actor.IsInternalAgent())
@@ -366,7 +424,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         }
     }
 
-    private static async Task<Gate?> GateAsync(AppDbContext db, string operationId, ViewerScope viewer, CancellationToken cancellationToken)
+    internal static async Task<Gate?> GateAsync(AppDbContext db, string operationId, ViewerScope viewer, CancellationToken cancellationToken)
         => await Visibility.IsRecordVisibleAsync(db, nameof(Operation), operationId, viewer, cancellationToken)
             ? await db.Operations.AsNoTracking().Where(o => o.Id == operationId)
                 .Select(o => new Gate(o.SecrecyLevel, o.IsArchived)).FirstOrDefaultAsync(cancellationToken)
@@ -384,14 +442,14 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
     {
         if ((await RequireVisibleAsync(db, operationId, actor, cancellationToken)).IsArchived)
         {
-            throw new InvalidOperationException("Die Operation ist archiviert und nur lesbar.");
+            throw new InvalidOperationException(Archived);
         }
     }
 
     private static bool IsCreatorOrLeadership(OperationEvidenceProtocol protocol, ClaimsPrincipal actor)
         => actor.IsLeadership() || (actor.GetAgentId() is { } me && protocol.CreatedById == me);
 
-    private static InvalidOperationException NotFound() => new("Dieses Beweismittelprotokoll gibt es nicht mehr.");
+    internal static InvalidOperationException NotFound() => new("Dieses Beweismittelprotokoll gibt es nicht mehr.");
 
     /// <summary>Someone else saved a protocol with the same number first.</summary>
     private static bool IsNumberTaken(DbUpdateException ex)

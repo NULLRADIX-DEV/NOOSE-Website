@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Models.Evidence;
 using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Services;
@@ -12,6 +13,9 @@ public interface IOperationEvidenceService
 
     /// <summary>All protocols by number; empty for partners and for an operation the viewer cannot see.</summary>
     Task<List<EvidenceProtocolView>> GetAsync(string operationId, ViewerScope viewer, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Prefilled deposit for the evidence room; refuses whatever saving it would refuse.</summary>
+    Task<EvidenceEntryInput> GetDepositDraftAsync(string protocolId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Adds a protocol with the operation's next number and returns its id.</summary>
     Task<string> CreateAsync(string operationId, EvidenceProtocolInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

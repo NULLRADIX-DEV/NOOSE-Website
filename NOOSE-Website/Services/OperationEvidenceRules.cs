@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Evidence;
 
 namespace NOOSE_Website.Services;
@@ -22,6 +24,44 @@ public static class OperationEvidenceRules
     internal static Task LockAsync(AppDbContext db, string protocolId, CancellationToken cancellationToken)
         => db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.Id == protocolId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Number, p => p.Number), cancellationToken);
+
+    /// <summary>Reserves a protocol for one deposit; has to be the first call inside a transaction.</summary>
+    internal static async Task ClaimAsync(AppDbContext db, string protocolId, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    {
+        OperationEvidenceService.RequireWriter(actor);
+        await LockAsync(db, protocolId, cancellationToken);
+        await RequireStorableAsync(db, protocolId, actor, cancellationToken);
+    }
+
+    /// <summary>The protocol, if the actor may deposit it now; missing and invisible give the same message.</summary>
+    internal static async Task<OperationEvidenceProtocol> RequireStorableAsync(AppDbContext db, string protocolId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
+        var viewer = ViewerScope.From(actor);
+        var protocol = await db.OperationEvidenceProtocols.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == protocolId, cancellationToken) ?? throw OperationEvidenceService.NotFound();
+        var gate = await OperationEvidenceService.GateAsync(db, protocol.OperationId, viewer, cancellationToken)
+            ?? throw OperationEvidenceService.NotFound();
+        if (gate.IsArchived)
+        {
+            throw new InvalidOperationException(OperationEvidenceService.Archived);
+        }
+        if (await LiveEntryAsync(db, protocolId, null, cancellationToken) is { } caseNumber)
+        {
+            throw new InvalidOperationException($"Dieses Protokoll ist schon eingelagert ({caseNumber}).");
+        }
+        if (protocol.PersonId is { } personId
+            && (await RecordVisibility.HiddenRefsAsync(db, [(nameof(Person), personId)], viewer, cancellationToken)).Count > 0)
+        {
+            throw new InvalidOperationException("Einlagern muss jemand mit Zugriff auf die Personenakte.");
+        }
+        return protocol;
+    }
+
+    /// <summary>Case number of a live entry of this protocol, apart from the given one.</summary>
+    internal static Task<string?> LiveEntryAsync(AppDbContext db, string protocolId, string? exceptEntryId, CancellationToken cancellationToken)
+        => db.EvidenceEntries.Where(e => e.ProtocolId == protocolId && (exceptEntryId == null || e.Id != exceptEntryId))
+            .Select(e => e.CaseNumber).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>Checked positions, each item once; an id stays while its catalog name or stored line fits.</summary>
     internal static List<ScannedItem> AddUp(IEnumerable<EvidenceLineInput> lines, IReadOnlyDictionary<string, string> catalog,

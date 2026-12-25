@@ -2,6 +2,7 @@
 @page "/asservatenkammer/eintrag/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.WriteAccess)]
 @inject IEvidenceService Evidence
+@inject IOperationEvidenceService OperationEvidence
 @inject IEvidenceImageStorageService Storage
 @inject IAgentManagementService Agents
 @inject IPersonService PersonService
@@ -16,7 +17,7 @@
 <PageHeader Icon="@Icons.Material.Filled.ReceiptLong"
             Title="@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag")"
             Subtitle="Ein- oder Auslagerung mit Gegenständen, Besitzer und Bearbeiter."
-            BackHref="@(IsEdit ? $"/asservatenkammer/eintrag/{Id}" : "/asservatenkammer")" />
+            BackHref="@ReturnHref" />
 
 @if (_load)
 {
@@ -28,14 +29,25 @@ else if (IsEdit && !_isLeadership)
         Einträge nachträglich ändern darf nur die Führung. Neue Einlagerungen kannst du jederzeit erfassen.
     </MudAlert>
 }
+else if (_draftError is not null)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">@_draftError</MudAlert>
+    <MudButton Href="@ReturnHref" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Zur Asservatenkammer</MudButton>
+}
 else
 {
     <MudPaper Class="pa-4" Elevation="1">
         <MudForm @ref="_form">
             <MudStack Spacing="4">
+                @if (_input.Source is { } source)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+                        Aus Beweismittelprotokoll #@(source.Number) der Operation @(source.OperationCaseNumber). Items und Mengen kannst du noch anpassen.
+                    </MudAlert>
+                }
                 <div>
                     <MudText Typo="Typo.subtitle2" Class="mb-1">Art</MudText>
-                    @if (_mayWithdraw)
+                    @if (_mayWithdraw && _input.Source is null)
                     {
                         <MudRadioGroup T="EvidenceEntryType" @bind-Value="_input.Type">
                             @foreach (var t in EvidenceEntryTypeDisplay.All)
@@ -53,9 +65,12 @@ else
                                  Icon="@EvidenceEntryTypeDisplay.Icon(EvidenceEntryType.Deposit)">
                             @EvidenceEntryTypeDisplay.Name(EvidenceEntryType.Deposit)
                         </MudChip>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            Herausnahmen bucht erst ein Senior Special Agent.
-                        </MudText>
+                        @if (!_mayWithdraw)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                Herausnahmen bucht erst ein Senior Special Agent.
+                            </MudText>
+                        }
                     }
                 </div>
 
@@ -194,7 +209,7 @@ else
                               DraftKey='@DraftKeys.In(DraftScope, "notiz")' />
 
                 <FormActions Busy="@_saving">
-                    <MudButton Href="@(IsEdit ? $"/asservatenkammer/eintrag/{Id}" : "/asservatenkammer")">Abbrechen</MudButton>
+                    <MudButton Href="@ReturnHref">Abbrechen</MudButton>
                     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
                                StartIcon="@Icons.Material.Filled.Save">
                         @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
@@ -207,9 +222,13 @@ else
 
 @code {
     [Parameter] public string? Id { get; set; }
+
+    /// <summary>Evidence protocol to deposit; new entries only.</summary>
+    [SupplyParameterFromQuery(Name = "protokoll")] public string? ProtocolId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool IsEdit => !string.IsNullOrEmpty(Id);
+    private string? FromProtocol => IsEdit ? null : ProtocolId.TrimToNull();
     private const string Noose = EvidenceService.NooseOwner;
 
     /// <summary>Above this many positions the form warns instead of pretending to be editable.</summary>
@@ -222,7 +241,10 @@ else
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the page; dropped once the save went through
-    private string DraftScope => IsEdit ? $"asservat:{Id}" : "asservat:neu";
+    private string DraftScope => IsEdit ? $"asservat:{Id}" : FromProtocol is { } p ? $"asservat:protokoll:{p}" : "asservat:neu";
+
+    private string? OperationHref => _input.Source is { } s ? $"/operationen/{s.OperationId}?tab=beweisprotokolle" : null;
+    private string ReturnHref => IsEdit ? $"/asservatenkammer/eintrag/{Id}" : OperationHref ?? "/asservatenkammer";
     private bool _isLeadership;
     private bool _mayWithdraw;
 
@@ -243,10 +265,12 @@ else
     private bool _load = true;
     private bool _saving;
     private string? _loadedKey;
+    private string? _draftError;
 
     protected override async Task OnParametersSetAsync()
     {
-        var key = Id ?? "neu";
+        var protocolId = FromProtocol;
+        var key = protocolId is null ? Id ?? "neu" : $"protokoll:{protocolId}";
         if (_loadedKey == key)
         {
             return;
@@ -255,6 +279,7 @@ else
         _load = true;
 
         _input = new EvidenceEntryInput();
+        _draftError = null;
         _owner = null;
         _ownerKind = Noose;
         _ownerNew = false;
@@ -278,6 +303,15 @@ else
         }
         _existingNames = items.Select(i => i.Item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _categories = await SuggestionService.GetAsync(SuggestionType.EvidenceCategory);
+        if (protocolId is not null)
+        {
+            await LoadDraftAsync(protocolId, key);
+        }
+        // page moved on
+        if (_loadedKey != key)
+        {
+            return;
+        }
 
         if (IsEdit)
         {
@@ -311,6 +345,31 @@ else
             _input.Lines.Add(new EvidenceLineInput());
         }
         _load = false;
+    }
+
+    /// <summary>Fills the form from an evidence protocol, or keeps the reason why not.</summary>
+    private async Task LoadDraftAsync(string protocolId, string key)
+    {
+        try
+        {
+            var draft = await OperationEvidence.GetDepositDraftAsync(protocolId, _user);
+            if (_loadedKey != key)
+            {
+                return;
+            }
+            _input = draft;
+            _ownerKind = draft.OwnerType;
+            _owner = draft.OwnerId is { } ownerId
+                ? new AffiliationDialog.RecordHit(ownerId, draft.OwnerDisplay ?? string.Empty, string.Empty)
+                : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            if (_loadedKey == key)
+            {
+                _draftError = ex.Message;
+            }
+        }
     }
 
     private void OwnerKindChanged(string kind)
@@ -533,7 +592,7 @@ else
                 await ApplyNewItemImagesAsync();
                 var personNote = _input.NewOwnerName is null ? string.Empty : $" Neue Personenakte „{_input.NewOwnerName}“ angelegt.";
                 Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.{personNote}", Severity.Success);
-                Nav.NavigateTo($"/asservatenkammer/eintrag/{created.Id}");
+                Nav.NavigateTo(OperationHref ?? $"/asservatenkammer/eintrag/{created.Id}");
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)

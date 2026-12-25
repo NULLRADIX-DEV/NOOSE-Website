@@ -408,16 +408,37 @@ public class EvidenceService(
 
     public async Task<EvidenceEntry> CreateEntryAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
+        var protocolId = input.ProtocolId.TrimToNull();
+        if (protocolId is not null && input.Type != EvidenceEntryType.Deposit)
+        {
+            throw new InvalidOperationException("Aus einem Beweismittelprotokoll lässt sich nur einlagern.");
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // case-number allocation needs the caller's transaction so counter + record commit together
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var entry = await CreateEntryAsync(db, input, actor, cancellationToken);
+        if (protocolId is not null)
+        {
+            // lock comes first
+            await OperationEvidenceRules.ClaimAsync(db, protocolId, actor, cancellationToken);
+        }
+        var entry = await BookEntryAsync(db, input, protocolId, actor, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return entry;
     }
 
     public async Task<EvidenceEntry> CreateEntryAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
+    {
+        if (input.ProtocolId.TrimToNull() is not null)
+        {
+            // lock order unknown
+            throw new InvalidOperationException("Ein Beweismittelprotokoll lässt sich hier nicht einlagern.");
+        }
+        return await BookEntryAsync(db, input, null, actor, cancellationToken);
+    }
+
+    private async Task<EvidenceEntry> BookEntryAsync(AppDbContext db, EvidenceEntryInput input, string? protocolId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
     {
         Permission.RequireEvidenceEntryWrite(actor, input.Type);
         ValidateEntry(input);
@@ -436,6 +457,7 @@ public class EvidenceService(
                 : input.HandlerAgentId,
             Timestamp = input.Timestamp,
             Notes = input.Notes.TrimToNull(),
+            ProtocolId = protocolId,
         };
         db.EvidenceEntries.Add(entry);
         await db.SaveChangesAsync(cancellationToken);
@@ -463,6 +485,10 @@ public class EvidenceService(
         await RequireNotFoodIssueAsync(db, id, cancellationToken);
         var entry = await db.EvidenceEntries.Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Asservat-Eintrag '{id}' nicht gefunden.");
+        if (entry.ProtocolId is not null && input.Type != EvidenceEntryType.Deposit)
+        {
+            throw new InvalidOperationException("Dieser Eintrag stammt aus einem Beweismittelprotokoll und bleibt eine Einlagerung.");
+        }
 
         // available stock is computed without this entry's own (old) lines
         await EnsureWithdrawalWithinStockAsync(db, input, id, cancellationToken);
@@ -533,10 +559,21 @@ public class EvidenceService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var entry = await db.EvidenceEntries.IgnoreQueryFilters().FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Asservat-Eintrag '{id}' nicht gefunden.");
+        // starts after reading
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (entry.ProtocolId is { } protocolId)
+        {
+            await OperationEvidenceRules.LockAsync(db, protocolId, cancellationToken);
+            if (await OperationEvidenceRules.LiveEntryAsync(db, protocolId, id, cancellationToken) is { } other)
+            {
+                throw new InvalidOperationException($"Das Protokoll ist inzwischen neu eingelagert ({other}).");
+            }
+        }
         entry.IsDeleted = false;
         entry.DeletedAt = null;
         entry.DeletedById = null;
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
     }
 
     // ---- clearing ----

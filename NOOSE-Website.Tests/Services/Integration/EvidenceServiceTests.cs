@@ -1306,6 +1306,42 @@ public sealed class EvidenceServiceTests
             i => i.Lines.Add(new EvidenceLineInput { ItemId = itemId, Quantity = 2 })), Leader()));
     }
 
+    [Fact]
+    public async Task CreateEntry_OnTheCallersContext_TakesNoProtocol()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = Build(ctx);
+
+        await using (var db = ctx.NewContext())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(db, Entry(EvidenceEntryType.Deposit, i =>
+            {
+                i.ProtocolId = "p1";
+                i.Lines.Add(new EvidenceLineInput { ItemName = "Burger", Quantity = 1 });
+            }), Leader()));
+        }
+
+        Assert.Equal(0, CountEntries(ctx));
+    }
+
+    [Fact]
+    public async Task CreateEntry_Withdrawal_TakesNoProtocol()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = Build(ctx);
+        var itemId = await DepositAsync(svc, "Burger", 5);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(Entry(EvidenceEntryType.Withdrawal, i =>
+        {
+            i.ProtocolId = "p1";
+            i.Lines.Add(new EvidenceLineInput { ItemId = itemId, Quantity = 1 });
+        }), Leader()));
+
+        Assert.Equal("Aus einem Beweismittelprotokoll lässt sich nur einlagern.", error.Message);
+        Assert.Equal(5, await svc.GetOnHandAsync(itemId));
+    }
+
     private static int CountEntries(SqliteTestContext ctx)
     {
         using var db = ctx.NewContext();

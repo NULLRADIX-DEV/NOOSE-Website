@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -33,6 +34,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     private readonly ActingUser _acting = new();
     private readonly OperationEvidencePhotoStorageService _store;
     private readonly OperationEvidenceService _svc;
+    private int _entries;
 
     public OperationEvidenceServiceTests()
     {
@@ -111,6 +113,19 @@ public sealed class OperationEvidenceServiceTests : IDisposable
                 Heard.Add((entry.Entity.GetType().Name, WatchlistRecordRollup.Map(entry.Entity, NullLogger.Instance).ToArray()));
             }
             return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>Marks each transaction start in a command list.</summary>
+    private sealed class BeginMarker(List<string> commands) : DbTransactionInterceptor
+    {
+        public const string Begin = "BEGIN";
+
+        public override ValueTask<DbTransaction> TransactionStartedAsync(DbConnection connection, TransactionEndEventData eventData,
+            DbTransaction result, CancellationToken cancellationToken = default)
+        {
+            commands.Add(Begin);
+            return base.TransactionStartedAsync(connection, eventData, result, cancellationToken);
         }
     }
 
@@ -244,6 +259,305 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var view = await OnlyAsync(Author);
         Assert.Equal(entryId, view.EntryId);
         Assert.StartsWith("FIB-ASS-", view.EntryCaseNumber);
+    }
+
+    // ---- depositing ----
+
+    /// <summary>The real evidence room over the same database.</summary>
+    private EvidenceService Room(params IInterceptor[] extra)
+    {
+        var factory = new TestDbContextFactory(ContextOptions(extra));
+        var numbers = Substitute.For<ICaseNumberService>();
+        numbers.NextAsync(Arg.Any<AppDbContext>(), "ASS", Arg.Any<CancellationToken>()).Returns(_ => $"FIB-ASS-2026-{++_entries:0000}");
+        return new EvidenceService(factory, numbers, Substitute.For<IEvidenceImageStorageService>(),
+            new ProfileSuggestionService(factory, RareDataTests.Fresh()), Substitute.For<IPersonService>());
+    }
+
+    private async Task<EvidenceEntry> DepositAsync(string protocolId, ClaimsPrincipal? who = null)
+        => await Room().CreateEntryAsync(await _svc.GetDepositDraftAsync(protocolId, who ?? Author), who ?? Author);
+
+    /// <summary>The global recycle bin with only the evidence room real.</summary>
+    private static TrashService TrashOver(IEvidenceService room)
+    {
+        var constructor = typeof(TrashService).GetConstructors().Single();
+        return (TrashService)constructor.Invoke(constructor.GetParameters()
+            .Select(p => p.ParameterType == typeof(IEvidenceService) ? room : Substitute.For([p.ParameterType], []))
+            .ToArray());
+    }
+
+    private void SetOperation(string id, Action<Operation> change)
+    {
+        using var db = _ctx.NewContext();
+        change(db.Operations.Single(o => o.Id == id));
+        db.SaveChanges();
+    }
+
+    private int LiveEntries()
+    {
+        using var db = _ctx.NewContext();
+        return db.EvidenceEntries.Count();
+    }
+
+    [Fact]
+    public async Task Draft_IsADepositWithAllItems_AndWithoutMoney()
+    {
+        var input = Trunk(Line("Onigiri", 127, "onigiri"), Line("Ramune", 125));
+        input.Cash = 12_500;
+        input.BlackMoney = 777;
+        var id = await _svc.CreateAsync(Op, input, Author);
+
+        var draft = await _svc.GetDepositDraftAsync(id, Other);
+
+        Assert.Equal(EvidenceEntryType.Deposit, draft.Type);
+        Assert.Equal(id, draft.ProtocolId);
+        Assert.Equal(new DepositSource(Op, "FIB-OP-2026-0001", 1), draft.Source);
+        Assert.Equal(EvidenceService.NooseOwner, draft.OwnerType);
+        Assert.Null(draft.OwnerId);
+        Assert.Equal("other", draft.HandlerAgentId);
+        Assert.Equal(new (string?, string, int)[] { ("onigiri", "Onigiri", 127), (null, "Ramune", 125) },
+            draft.Lines.Select(l => (l.ItemId, l.ItemName, l.Quantity)).ToArray());
+        // no money anywhere
+        Assert.Equal("Operation FIB-OP-2026-0001, Beweismittelprotokoll #1", draft.Notes);
+    }
+
+    [Fact]
+    public async Task Draft_TakesThePersonFileAsOwner_ButAFreeNameOnlyAsNote()
+    {
+        var file = Trunk();
+        file.PersonId = "open";
+        var name = Trunk();
+        name.PersonName = "Unbekannter";
+
+        var byFile = await _svc.GetDepositDraftAsync(await _svc.CreateAsync(Op, file, Author), Author);
+        var byName = await _svc.GetDepositDraftAsync(await _svc.CreateAsync(Op, name, Author), Author);
+
+        Assert.Equal((nameof(Person), "open"), (byFile.OwnerType, byFile.OwnerId));
+        Assert.Equal("John Doe (FIB-P-2025-0123)", byFile.OwnerDisplay);
+        Assert.Equal("Operation FIB-OP-2026-0001, Beweismittelprotokoll #1", byFile.Notes);
+        Assert.Equal(EvidenceService.NooseOwner, byName.OwnerType);
+        Assert.Null(byName.NewOwnerName);
+        Assert.Equal("Operation FIB-OP-2026-0001, Beweismittelprotokoll #2 · Halter laut Protokoll: Unbekannter", byName.Notes);
+    }
+
+    [Theory]
+    [InlineData(DocumentClassification.None, true)]
+    [InlineData(DocumentClassification.Fap, true)]
+    [InlineData(DocumentClassification.Leadership, false)]
+    public async Task Draft_NamesTheOperation_OnlyWhenItIsNotRestricted(DocumentClassification level, bool named)
+    {
+        SetOperation(Op, o => o.SecrecyLevel = level);
+        var input = Trunk();
+        input.PersonName = "Unbekannter";
+        var id = await _svc.CreateAsync(Op, input, Boss);
+
+        var draft = await _svc.GetDepositDraftAsync(id, Boss);
+
+        Assert.Equal(named, draft.Notes is not null);
+        Assert.Equal(id, draft.ProtocolId);
+    }
+
+    [Fact]
+    public async Task Draft_OfMoneyAlone_IsRefused()
+    {
+        var input = Trunk(Line(" ", 1));
+        input.Cash = 100;
+        var id = await _svc.CreateAsync(Op, input, Author);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.GetDepositDraftAsync(id, Author));
+
+        Assert.Contains("keine Items", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AHiddenPerson_IsNotDeposited_NorSilentlyReplaced()
+    {
+        var input = Trunk();
+        input.PersonId = "closed";
+        var id = await _svc.CreateAsync(Op, input, Boss);
+        var draft = await _svc.GetDepositDraftAsync(id, Boss);
+        draft.OwnerType = EvidenceService.NooseOwner;
+        draft.OwnerId = null;
+
+        var read = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.GetDepositDraftAsync(id, Author));
+        var save = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
+
+        Assert.Equal("Einlagern muss jemand mit Zugriff auf die Personenakte.", read.Message);
+        Assert.Equal(read.Message, save.Message);
+        Assert.Equal(0, LiveEntries());
+        Assert.Equal("closed", (await DepositAsync(id, Boss)).OwnerId);
+    }
+
+    [Fact]
+    public async Task Store_LinksTheEntry_AndLocksTheProtocol()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri"), Line("Ramune", 125)), Author);
+        var draft = await _svc.GetDepositDraftAsync(id, Author);
+        // some got destroyed
+        draft.Lines[0].Quantity = 100;
+        draft.Lines.RemoveAt(1);
+
+        var entry = await Room().CreateEntryAsync(draft, Author);
+
+        var view = await OnlyAsync(Author);
+        Assert.Equal((entry.Id, entry.CaseNumber), (view.EntryId, view.EntryCaseNumber));
+        Assert.Equal([127, 125], view.Items.Select(i => i.Quantity));
+        Assert.Equal(100, await Room().GetOnHandAsync("onigiri"));
+        var locked = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(id, Trunk(Line("Onigiri", 1)), Author));
+        Assert.Equal(OperationEvidenceRules.Locked, locked.Message);
+    }
+
+    [Fact]
+    public async Task Store_Twice_IsRefused()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        // two open tabs
+        var first = await _svc.GetDepositDraftAsync(id, Author);
+        var second = await _svc.GetDepositDraftAsync(id, Other);
+        var entry = await Room().CreateEntryAsync(first, Author);
+
+        var save = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(second, Other));
+        var read = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.GetDepositDraftAsync(id, Other));
+
+        Assert.Equal($"Dieses Protokoll ist schon eingelagert ({entry.CaseNumber}).", save.Message);
+        Assert.Equal(save.Message, read.Message);
+        Assert.Equal(1, LiveEntries());
+        Assert.Equal(127, await Room().GetOnHandAsync("onigiri"));
+    }
+
+    [Fact]
+    public async Task DeletedEntry_ReopensTheProtocol()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var first = await DepositAsync(id);
+
+        await Room().DeleteEntryAsync(first.Id, Boss);
+
+        Assert.Null((await OnlyAsync(Author)).EntryId);
+        await _svc.UpdateAsync(id, Trunk(Line("Onigiri", 120, "onigiri")), Author);
+        var second = await DepositAsync(id);
+        Assert.Equal(second.Id, (await OnlyAsync(Author)).EntryId);
+        Assert.Equal(120, await Room().GetOnHandAsync("onigiri"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_IsRefused_WhenStoredAgain(bool fromTheGlobalBin)
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var first = await DepositAsync(id);
+        await Room().DeleteEntryAsync(first.Id, Boss);
+        var second = await DepositAsync(id);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => fromTheGlobalBin
+            ? TrashOver(Room()).RestoreAsync("asservate-eintraege", first.Id, Boss)
+            : Room().RestoreEntryAsync(first.Id, Boss));
+
+        Assert.Equal($"Das Protokoll ist inzwischen neu eingelagert ({second.CaseNumber}).", error.Message);
+        Assert.Equal(1, LiveEntries());
+        Assert.Equal(127, await Room().GetOnHandAsync("onigiri"));
+    }
+
+    [Fact]
+    public async Task Restore_WithoutASecondEntry_Works()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var entry = await DepositAsync(id);
+        await Room().DeleteEntryAsync(entry.Id, Boss);
+        Assert.Equal(0, await Room().GetOnHandAsync("onigiri"));
+        // neither blocks it
+        await _svc.DeleteAsync(id, Author);
+        SetOperation(Op, o => o.IsArchived = true);
+
+        await Room().RestoreEntryAsync(entry.Id, Boss);
+
+        Assert.Equal(127, await Room().GetOnHandAsync("onigiri"));
+        await using var db = _ctx.NewContext();
+        Assert.Equal(id, db.EvidenceEntries.Single().ProtocolId);
+    }
+
+    [Fact]
+    public async Task Store_WithoutAccessToTheOperation_IsRefused()
+    {
+        var id = await _svc.CreateAsync("eap", Trunk(), Boss);
+        var draft = await _svc.GetDepositDraftAsync(id, Boss);
+
+        var hidden = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
+        var read = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.GetDepositDraftAsync(id, Author));
+        draft.ProtocolId = "missing";
+        var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
+
+        Assert.Equal(missing.Message, hidden.Message);
+        Assert.Equal(missing.Message, read.Message);
+        foreach (var who in new[] { Partner, Supervision })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.GetDepositDraftAsync(id, who));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Room().CreateEntryAsync(draft, who));
+        }
+        Assert.Equal(0, LiveEntries());
+    }
+
+    [Fact]
+    public async Task Store_OfADeletedProtocolOrAnArchivedOperation_IsRefused()
+    {
+        var gone = await _svc.CreateAsync(Op, Trunk(), Author);
+        var kept = await _svc.CreateAsync(Op, Trunk(), Author);
+        var goneDraft = await _svc.GetDepositDraftAsync(gone, Author);
+        var keptDraft = await _svc.GetDepositDraftAsync(kept, Author);
+        await _svc.DeleteAsync(gone, Author);
+        SetOperation(Op, o => o.IsArchived = true);
+
+        var deleted = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(goneDraft, Author));
+        var archived = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(keptDraft, Author));
+
+        Assert.Equal("Dieses Beweismittelprotokoll gibt es nicht mehr.", deleted.Message);
+        Assert.Contains("archiviert", archived.Message, StringComparison.Ordinal);
+        Assert.Equal(0, LiveEntries());
+    }
+
+    [Fact]
+    public async Task StoringAndRestoring_LockTheProtocolFirst()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(), Author);
+        var draft = await _svc.GetDepositDraftAsync(id, Author);
+        var commands = new CountingCommandInterceptor();
+        var room = Room(commands, new BeginMarker(commands.Commands));
+
+        var entry = await room.CreateEntryAsync(draft, Author);
+        AssertLockedFirst(commands.Commands);
+
+        await Room().DeleteEntryAsync(entry.Id, Boss);
+        commands.Commands.Clear();
+        await room.RestoreEntryAsync(entry.Id, Boss);
+        AssertLockedFirst(commands.Commands);
+    }
+
+    private static void AssertLockedFirst(List<string> commands)
+    {
+        Assert.Single(commands, c => c == BeginMarker.Begin);
+        Assert.StartsWith("UPDATE \"OperationBeweisprotokolle\"", commands[commands.IndexOf(BeginMarker.Begin) + 1]);
+    }
+
+    [Fact]
+    public async Task ALinkedEntry_StaysADeposit_AndKeepsItsLink()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        var other = await _svc.CreateAsync(Op, Trunk(), Author);
+        var entry = await DepositAsync(id);
+        var edit = new EvidenceEntryInput
+        {
+            Type = EvidenceEntryType.Withdrawal, Timestamp = T0, ProtocolId = other, Lines = [Line("Onigiri", 5, "onigiri")],
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().UpdateEntryAsync(entry.Id, edit, Boss));
+        Assert.Contains("bleibt eine Einlagerung", error.Message, StringComparison.Ordinal);
+
+        edit.Type = EvidenceEntryType.Deposit;
+        await Room().UpdateEntryAsync(entry.Id, edit, Boss);
+
+        await using var db = _ctx.NewContext();
+        Assert.Equal(id, db.EvidenceEntries.Single().ProtocolId);
+        Assert.Equal(5, await Room().GetOnHandAsync("onigiri"));
     }
 
     // ---- creating ----

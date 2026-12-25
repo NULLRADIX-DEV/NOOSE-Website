@@ -21,9 +21,18 @@ public class EvidenceEntryInput
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     public string? Notes { get; set; }
 
+    /// <summary>Evidence protocol this deposit comes from; read on creation only.</summary>
+    public string? ProtocolId { get; set; }
+
+    /// <summary>UI-only: where the protocol belongs.</summary>
+    public DepositSource? Source { get; set; }
+
     /// <summary>Item positions; each existing (ItemId) or new (ItemName → auto-created on save).</summary>
     public List<EvidenceLineInput> Lines { get; set; } = new();
 }
+
+/// <summary>The operation and number of the evidence protocol behind a deposit draft.</summary>
+public sealed record DepositSource(string OperationId, string OperationCaseNumber, int Number);
 
 /// <summary>One item position in the editor; ItemId set for an existing item, else ItemName triggers auto-create.</summary>
 public class EvidenceLineInput
