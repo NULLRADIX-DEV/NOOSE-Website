@@ -2547,6 +2547,22 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void TheEvidenceProtocolQueries_Translate()
+    {
+        var holders = OperationEvidenceService.HoldersQuery(_db, "A_1", TestScopes.Junior.Clearance).ToQueryString();
+        Assert.Contains("LIKE", holders, StringComparison.Ordinal);
+        Assert.Contains("ESCAPE", holders, StringComparison.Ordinal);
+        Assert.Contains("`Freigabe`", holders, StringComparison.Ordinal);
+
+        var operations = _db.Operations.Where(o => !o.IsDeleted).OnlyVisible(_db, TestScopes.Junior).Select(o => o.Id);
+        Assert.Contains("`Freigabe`", _db.OperationEvidenceProtocols.IgnoreQueryFilters().Include(p => p.Operation)
+            .Where(p => p.IsDeleted && operations.Contains(p.OperationId)).ToQueryString(), StringComparison.Ordinal);
+        // hidden behind protocol
+        Assert.Contains("`IstGeloescht`", _db.OperationEvidenceLines.Where(l => l.Protocol!.OperationId == "op")
+            .Select(l => l.Name).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheRecordsBehindAnEntry_TranslateForEveryEntryType()
     {
         foreach (var (type, owners) in ChildRecords.ByType)

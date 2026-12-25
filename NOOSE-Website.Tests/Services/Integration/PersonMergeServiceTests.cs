@@ -124,7 +124,6 @@ public sealed class PersonMergeServiceTests
             db.PersonDocs.Add(new PersonDoc { PersonId = "src", Timestamp = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.Observations.Add(new Observation { PersonId = "src", Start = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.PersonPhotos.Add(new PersonPhoto { PersonId = "src", FileNameSaved = "f.jpg", OriginalName = "o.jpg", ContentType = "image/jpeg" });
-            db.OperationEvidenceProtocols.Add(new OperationEvidenceProtocol { OperationId = "op", Number = 1, PersonId = "src", IsDeleted = true });
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -132,13 +131,36 @@ public sealed class PersonMergeServiceTests
         await svc.MergeAsync("src", "dst", Boss());
 
         using var read = ctx.NewContext();
-        Assert.Equal("dst", read.OperationEvidenceProtocols.IgnoreQueryFilters().Single().PersonId);
         Assert.Equal("dst", read.PersonDocs.Single().PersonId);
         Assert.Equal("dst", read.Observations.Single().PersonId);
         Assert.Equal("dst", read.PersonPhotos.Single().PersonId);
         // source hard-deleted here (soft-delete interceptor absent in tests)
         Assert.False(read.People.Any(p => p.Id == "src"));
         Assert.True(read.People.Any(p => p.Id == "dst"));
+    }
+
+    [Fact]
+    public async Task Merge_RepointsProtocols()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(P("src", "FIB-P-2026-0001"), P("dst", "FIB-P-2026-0002"), P("third", "FIB-P-2026-0003"));
+            db.OperationEvidenceProtocols.AddRange(
+                new OperationEvidenceProtocol { OperationId = "op", Number = 1, PersonId = "src" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 2, PersonId = "src" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 3, PersonId = "src", IsDeleted = true },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 4, PersonId = "third" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 5, PersonName = "src" });
+            db.SaveChanges();
+        }
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        using var read = ctx.NewContext();
+        var rows = read.OperationEvidenceProtocols.IgnoreQueryFilters().OrderBy(p => p.Number).ToList();
+        Assert.Equal(new[] { "dst", "dst", "dst", "third", null }, rows.Select(p => p.PersonId).ToArray());
+        Assert.True(rows[2].IsDeleted);
     }
 
     [Fact]

@@ -484,9 +484,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 break;
             case nameof(Operation):
                 Child(nameof(OperationAgent), db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id));
+                // items: change log
                 Child(nameof(OperationEvidenceProtocol), db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.OperationId == id).Select(p => p.Id));
-                Child(nameof(OperationEvidenceLine), db.OperationEvidenceLines.IgnoreQueryFilters().Where(l => l.Protocol!.OperationId == id).Select(l => l.Id));
-                Child(nameof(OperationEvidencePhoto), db.OperationEvidencePhotos.IgnoreQueryFilters().Where(f => f.Protocol!.OperationId == id).Select(f => f.Id));
                 break;
             case nameof(AgentAbduction):
                 Child(nameof(AbductionCompromise), db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id));

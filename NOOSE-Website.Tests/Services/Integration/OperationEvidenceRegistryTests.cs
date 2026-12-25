@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NOOSE_Website.Data.Entities.Operations;
+using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Notifications;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Timeline;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -52,8 +54,48 @@ public sealed class OperationEvidenceRegistryTests
         {
             Assert.True(ChronikParentResolver.IsChild(type));
             Assert.Equal(new ChronikParentResolver.ParentRef(nameof(Operation), "op"), map[(type, type + "op")]);
-            Assert.Equal(type + "op", Assert.Single(await children.Single(c => c.Type == type).Ids.ToListAsync()));
         }
+        // record timeline
+        var own = Assert.Single(children, c => Types.Contains(c.Type));
+        Assert.Equal(nameof(OperationEvidenceProtocol), own.Type);
+        Assert.Equal(nameof(OperationEvidenceProtocol) + "op", Assert.Single(await own.Ids.ToListAsync()));
+    }
+
+    [Fact]
+    public async Task AHiddenHolder_IsNamedOnlyToWhoMayOpenTheFile()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, "op", personId: "closed");
+        var now = DateTime.UtcNow;
+        await using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("closed", "Jane Roe", p => p.SecrecyLevel = DocumentClassification.Leadership));
+            db.AuditLogs.Add(new AuditLog
+            {
+                Timestamp = now.AddHours(-1), EntityType = nameof(OperationEvidenceProtocol), EntityId = nameof(OperationEvidenceProtocol) + "op",
+                Action = AuditAction.Modified, ChangesJson = """{"PersonName":["Jane Roe",null]}""",
+            });
+            await db.SaveChangesAsync();
+        }
+        var leader = ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build();
+        var junior = ClaimsPrincipalBuilder.Agent("junior").WithRank(Rank.SpecialAgent).Build();
+
+        var timeline = new TimelineService(ctx.Factory);
+        var named = Assert.Single(await timeline.GetTimelineAsync(nameof(Operation), "op", leader));
+        Assert.Contains("Jane Roe", named.Title, StringComparison.Ordinal);
+        Assert.Equal("/personen/closed", named.Href);
+        var masked = Assert.Single(await timeline.GetTimelineAsync(nameof(Operation), "op", junior));
+        Assert.EndsWith(": nicht verfügbare Person", masked.Title);
+        Assert.Null(masked.Href);
+        Assert.Null(masked.Changes);
+
+        var chronik = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
+        var window = new ChronikQuery(now.AddDays(-2), now.AddDays(1));
+        var seen = Assert.Single((await chronik.GetEventsAsync(window, leader)).Events);
+        Assert.StartsWith("Nr. 1 · Jane Roe", seen.Detail);
+        var covered = Assert.Single((await chronik.GetEventsAsync(window, junior)).Events);
+        Assert.Equal("Nr. 1 · nicht sichtbare Akte", covered.Detail);
+        Assert.Null(covered.Changes);
     }
 
     [Fact]
@@ -117,11 +159,12 @@ public sealed class OperationEvidenceRegistryTests
     [Fact]
     public void AChangedProtocol_ReadsInGerman()
     {
-        var changes = AuditDisplay.Parse("""{"Origin":[0,1],"SecuredById":["a","b"],"Cash":[0,12500]}""",
+        var changes = AuditDisplay.Parse("""{"Origin":[0,1],"SecuredById":["a","b"],"ProtocolId":["a","b"],"Cash":[0,12500],"SecuredAt":["2026-01-10T18:00:00Z","2026-01-11T18:00:00Z"]}""",
             entityType: nameof(OperationEvidenceProtocol));
 
-        Assert.Equal(2, changes.Count);
+        Assert.Equal(3, changes.Count);
         Assert.Equal(new AuditDisplay.FieldChange("Herkunft", "Fahrzeug", "Person"), changes[0]);
         Assert.Equal(new AuditDisplay.FieldChange("Bargeld", "0", "12500"), changes[1]);
+        Assert.Equal("Gesichert am", changes[2].Field);
     }
 }

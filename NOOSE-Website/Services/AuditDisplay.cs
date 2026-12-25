@@ -47,7 +47,7 @@ public static class AuditDisplay
         // a linked record's id; participants may not see that record
         "RecordId",
         // evidence protocol bookkeeping
-        "SecuredById", "Sort", "ReadAt",
+        "ProtocolId", "SecuredById", "Sort", "ReadAt",
     };
 
     // Document bodies, layouts and score snapshots are unreadable as a before/after pair and swamp
@@ -205,6 +205,11 @@ public static class AuditDisplay
         if (IsRegulationType(entityType) && RegulationLabels.TryGetValue(field, out var regulationLabel))
         {
             return regulationLabel;
+        }
+        // elsewhere a day
+        if (entityType == nameof(OperationEvidenceProtocol) && field == "SecuredAt")
+        {
+            return "Gesichert am";
         }
         return entityType == nameof(Warrant) && WarrantLabels.TryGetValue(field, out var label)
             ? label
