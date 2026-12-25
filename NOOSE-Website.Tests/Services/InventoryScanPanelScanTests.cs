@@ -21,6 +21,13 @@ public sealed class InventoryScanPanelScanTests
     }
 
     [Fact]
+    public void ABookedEntry_CannotBeSavedAgain()
+    {
+        Assert.Contains("_saving = _booked;", Method(Editor, "SaveAsync"));
+        Assert.Matches(@"CreateEntryAsync\(_input, _user\);\s*_booked = true;", Method(Editor, "SaveCoreAsync"));
+    }
+
+    [Fact]
     public void Panel_StandsAboveTheLines()
         => Assert.True(Editor.IndexOf("<InventoryScanPanel ", StringComparison.Ordinal)
             < Editor.IndexOf("@foreach (var line in _input.Lines)", StringComparison.Ordinal));

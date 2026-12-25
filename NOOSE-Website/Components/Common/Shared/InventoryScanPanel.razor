@@ -137,7 +137,9 @@
             @if (HasItems)
             {
                 <MudText Typo="Typo.body2">
-                    In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.
+                    @(_partlyTaken
+                        ? "Beim Dazuzählen kommt der Rest zur Liste. Ersetzen entfernt auch, was du gerade übernommen hast. Brauchst du den Rest nicht, verwirf ihn."
+                        : "In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.")
                 </MudText>
             }
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
@@ -476,13 +478,14 @@
 
     private void Pick(int index, bool on)
     {
-        if (on)
-        {
-            _picked.Add(index);
-        }
-        else
+        if (!on)
         {
             _picked.Remove(index);
+        }
+        // late click
+        else if (index < (_inventories?.Count ?? 0))
+        {
+            _picked.Add(index);
         }
     }
 

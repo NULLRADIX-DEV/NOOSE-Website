@@ -291,6 +291,7 @@ else
 
     private bool _load = true;
     private bool _saving;
+    private bool _booked;
     private string? _loadedKey;
     private string? _draftError;
     private bool _outdated;
@@ -309,6 +310,7 @@ else
         _input = new EvidenceEntryInput();
         _draftError = null;
         _outdated = false;
+        _booked = false;
         _owner = null;
         _ownerKind = Noose;
         _ownerNew = false;
@@ -601,7 +603,7 @@ else
     private async Task SaveAsync()
     {
         // blocks double clicks
-        if (_saving || _readingImages.Count > 0)
+        if (_saving || _booked || _readingImages.Count > 0)
         {
             return;
         }
@@ -612,7 +614,8 @@ else
         }
         finally
         {
-            _saving = false;
+            // stays locked once booked
+            _saving = _booked;
         }
     }
 
@@ -684,6 +687,7 @@ else
             if (IsEdit)
             {
                 await Evidence.UpdateEntryAsync(Id!, _input, _user);
+                _booked = true;
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
                 Snackbar.Add("Eintrag aktualisiert.", Severity.Success);
@@ -692,6 +696,7 @@ else
             else
             {
                 var created = await Evidence.CreateEntryAsync(_input, _user);
+                _booked = true;
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
                 var personNote = _input.NewOwnerName is null ? string.Empty : $" Neue Personenakte „{_input.NewOwnerName}“ angelegt.";
