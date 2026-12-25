@@ -17,6 +17,7 @@ public static class FeedbackPageTabs
         new("bester-agent", "Bester Agent"),
         new("neuerungen", "Neuerungen"),
         new("status", "System-Status"),
+        new("fehler", "Fehler"),
         new("custom-felder", "Custom-Felder"),
         new("tags", "Tags"),
         new("aktualitaet", "Aktualitäts-Ampel"),

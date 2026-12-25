@@ -654,7 +654,9 @@ public sealed class PageHeaderScanTests
 
         var layout = files["Components/Layout/MainLayout.razor"];
         var button = layout.IndexOf("<QuickCreateButton", StringComparison.Ordinal);
-        Assert.True(button > layout.IndexOf("</ErrorBoundary>", StringComparison.Ordinal), "Knopf in der ErrorBoundary der Seite");
+        var boundaryEnd = layout.IndexOf("</PageErrorBoundary>", StringComparison.Ordinal);
+        Assert.True(boundaryEnd >= 0, "MainLayout: keine PageErrorBoundary um die Seite");
+        Assert.True(button > boundaryEnd, "Knopf in der ErrorBoundary der Seite");
         Assert.Equal(button, layout.LastIndexOf("<QuickCreateButton", StringComparison.Ordinal));
     }
 

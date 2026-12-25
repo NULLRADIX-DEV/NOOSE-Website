@@ -74,6 +74,9 @@ public class RecruitingTestVisibilityTests
         // phone push: device list and start-up check, no record text
         Path.Combine("Pages", "Account", "Shared", "PushDevicePanel.razor"),
         Path.Combine("Layout", "PushReconcile.razor"),
+        // number only
+        Path.Combine("Common", "Shared", "PageErrorBoundary.razor"),
+        Path.Combine("Common", "Shared", "ErrorNotice.razor"),
     ];
 
     /// <summary>Framework and inert tags that need no decision.</summary>
