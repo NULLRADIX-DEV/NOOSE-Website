@@ -16,7 +16,7 @@
     </MudFileUpload>
     @if (Picked is { } picked)
     {
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info"
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="noose-chip-umbruch"
                  OnClose="@(() => ChangeAsync(null))" CloseIcon="@Icons.Material.Filled.Close">
             @picked.OriginalName
         </MudChip>

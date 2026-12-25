@@ -9,13 +9,13 @@
             @if (!IsProcessing)
             {
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
-                    <PasteImageButton OnPasted="@(p => AddPasted(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                    <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
                                       IsAllowedType="Storage.IsAllowedType" />
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles">
                         <CustomContent>
                             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
                                        OnClick="@context.OpenFilePickerAsync">
-                                @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? _files[0].Name : $"{_files.Count} Dateien gewählt"))
+                                @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? "1 Datei gewählt" : $"{_files.Count} Dateien gewählt"))
                             </MudButton>
                         </CustomContent>
                         <SelectedTemplate />
@@ -23,7 +23,7 @@
                     @foreach (var file in _files)
                     {
                         <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch"
-                                 OnClose="@(() => FilesSelected(_files.Where(f => f != file).ToList()))">@file.Name</MudChip>
+                                 OnClose="@(() => RemoveFile(file))">@file.Name</MudChip>
                     }
                 </MudStack>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
@@ -94,36 +94,55 @@
 
     private const int MaxFiles = 20;
 
-    /// <summary>Adds a pasted picture to the chosen files.</summary>
-    private void AddPasted(IBrowserFile file)
+    /// <summary>Adds picked or pasted files; null means the picker refused.</summary>
+    private void FilesSelected(IReadOnlyList<IBrowserFile>? files)
     {
-        if (_files.Count >= MaxFiles)
-        {
-            _warning = $"Höchstens {MaxFiles} Dateien auf einmal.";
-            return;
-        }
-        FilesSelected([.. _files, file]);
-    }
-
-    private void FilesSelected(IReadOnlyList<IBrowserFile> files)
-    {
-        _warning = null;
-        var valid = new List<IBrowserFile>();
+        var chosen = _files.ToList();
         var rejected = new List<string>();
-        foreach (var file in files)
+        var full = false;
+        foreach (var file in files ?? [])
         {
             if (file.Size > Storage.MaxBytes || !Storage.IsAllowedType(file.ContentType))
             {
                 rejected.Add(file.Name);
                 continue;
             }
-            valid.Add(file);
+            // already chosen
+            if (chosen.Any(f => f.Name == file.Name && f.Size == file.Size))
+            {
+                continue;
+            }
+            if (chosen.Count >= MaxFiles)
+            {
+                full = true;
+                continue;
+            }
+            chosen.Add(file);
         }
-        _files = valid;
+        _files = chosen;
+
+        var warnings = new List<string>();
         if (rejected.Count > 0)
         {
-            _warning = $"Übersprungen (zu groß oder Typ nicht erlaubt): {string.Join(", ", rejected)}";
+            warnings.Add($"Übersprungen (zu groß oder Typ nicht erlaubt): {string.Join(", ", rejected)}.");
         }
+        if (full)
+        {
+            warnings.Add($"Höchstens {MaxFiles} Dateien auf einmal.");
+        }
+        _warning = warnings.Count > 0 ? string.Join(" ", warnings) : null;
+        PrefillTitle();
+    }
+
+    private void RemoveFile(IBrowserFile file)
+    {
+        _warning = null;
+        _files = _files.Where(f => f != file).ToList();
+        PrefillTitle();
+    }
+
+    private void PrefillTitle()
+    {
         if (_files.Count == 1 && string.IsNullOrWhiteSpace(_title))
         {
             // Prefill title from the single file's name.

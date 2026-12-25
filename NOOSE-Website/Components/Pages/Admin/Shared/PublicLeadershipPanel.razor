@@ -32,7 +32,7 @@ else
     <MudStack Spacing="2">
         @foreach (var row in _rows)
         {
-            <MudPaper Outlined="true" Class="pa-3" data-einfuegen-zone="1">
+            <MudPaper @key="row.AgentId" Outlined="true" Class="pa-3" data-einfuegen-zone="1">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
                     @if (row.PhotoUrl is { } photo)
                     {

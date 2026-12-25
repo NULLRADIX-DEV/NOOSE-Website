@@ -144,7 +144,7 @@ else
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">Bild (optional):</MudText>
                                 @if (_lineImages.TryGetValue(line, out var f))
                                 {
-                                    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Image" Color="Color.Info"
+                                    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Image" Color="Color.Info" Class="noose-chip-umbruch"
                                              OnClose="@(() => _lineImages.Remove(line))">@f.Name</MudChip>
                                 }
                                 else

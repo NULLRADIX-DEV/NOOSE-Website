@@ -32,7 +32,7 @@
         {
             var index = _stations.IndexOf(s);
             var photos = PhotosOf(s);
-            <MudPaper Class="pa-3" Elevation="1" data-einfuegen-zone="1">
+            <MudPaper @key="s.Id" Class="pa-3" Elevation="1" data-einfuegen-zone="1">
                 <MudStack Spacing="2">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag noose-eintrag-titel">

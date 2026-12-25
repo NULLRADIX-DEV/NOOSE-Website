@@ -34,10 +34,10 @@ public sealed class PasteCoverageTests
     }
 
     [Theory]
-    [InlineData("PublicLeadershipPanel.razor", "@foreach (var row in _rows)")]
-    [InlineData("DrugRouteStationsPanel.razor", "@foreach (var s in _stations)")]
-    [InlineData("EvidenceEntryEditor.razor", "@foreach (var line in _input.Lines)")]
-    public void EveryRow_HasItsOwnZone(string file, string loop)
+    [InlineData("PublicLeadershipPanel.razor", "@foreach (var row in _rows)", "row.AgentId")]
+    [InlineData("DrugRouteStationsPanel.razor", "@foreach (var s in _stations)", "s.Id")]
+    [InlineData("EvidenceEntryEditor.razor", "@foreach (var line in _input.Lines)", "line")]
+    public void EveryRow_HasItsOwnZone(string file, string loop, string key)
     {
         var text = RazorFiles().Single(f => f.Name == file).Text;
 
@@ -45,6 +45,10 @@ public sealed class PasteCoverageTests
         var zone = text.IndexOf("data-einfuegen-zone", StringComparison.Ordinal);
         var button = text.IndexOf("<PasteImageButton ", StringComparison.Ordinal);
         Assert.True(row >= 0 && row < zone && zone < button);
+
+        // zone follows row
+        var tag = Regex.Match(text[row..], @"<\w+\s[^<>]*data-einfuegen-zone[^<>]*>").Value;
+        Assert.Contains($"@key=\"{key}\"", tag);
     }
 
     [Theory]
