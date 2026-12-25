@@ -5046,6 +5046,101 @@ namespace NOOSE_Website.Data.Migrations
                     b.ToTable("DrogenroutenStationen");
                 });
 
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Errors.ErrorDay", b =>
+                {
+                    b.Property<string>("Number")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("Nummer");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("Tag");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint")
+                        .HasColumnName("Anzahl");
+
+                    b.HasKey("Number", "Day");
+
+                    b.ToTable("FehlerTage");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Errors.ErrorGroup", b =>
+                {
+                    b.Property<string>("Number")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("Nummer");
+
+                    b.Property<string>("FirstBuild")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("ErstmalsFassung");
+
+                    b.Property<DateTime>("FirstSeenUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ErstmalsAm");
+
+                    b.Property<string>("LastBuild")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("ZuletztFassung");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("ZuletztAm");
+
+                    b.Property<string>("Page")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("Seite");
+
+                    b.Property<string>("Place")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasColumnName("Ort");
+
+                    b.Property<string>("ResolvedBuild")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("ErledigtFassung");
+
+                    b.Property<bool>("Returned")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("WiederDa");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("Text");
+
+                    b.Property<string>("Trace")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("Aufrufkette");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("Typ");
+
+                    b.HasKey("Number");
+
+                    b.HasIndex("Status", "LastSeenUtc");
+
+                    b.ToTable("Fehlergruppen");
+                });
+
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Evidence.EvidenceEntry", b =>
                 {
                     b.Property<string>("Id")
@@ -16498,6 +16593,15 @@ namespace NOOSE_Website.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("DrugRoute");
+                });
+
+            modelBuilder.Entity("NOOSE_Website.Data.Entities.Errors.ErrorDay", b =>
+                {
+                    b.HasOne("NOOSE_Website.Data.Entities.Errors.ErrorGroup", null)
+                        .WithMany()
+                        .HasForeignKey("Number")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NOOSE_Website.Data.Entities.Evidence.EvidenceEntry", b =>

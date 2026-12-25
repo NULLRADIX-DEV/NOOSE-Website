@@ -105,7 +105,8 @@ internal static class ChildRecords
     {
         // ---- access, logs, accounts ----
         "AccessLog", "AgentBadge", "AgentInvite", "AuditLog", "DocumentAccessExclusion", "DossierSummary", "FindingReport",
-        "LeadDismissal", "LlmQuotaAdjustment", "LlmQuotaPeriod", "LlmRequestLog", "LoadTimeDay", "NooseiConversation",
+        "ErrorDay", "ErrorGroup", "LeadDismissal", "LlmQuotaAdjustment", "LlmQuotaPeriod", "LlmRequestLog", "LoadTimeDay",
+        "NooseiConversation",
         "NooseiMessage", "Notification", "ProfileSuggestion", "PushDevice", "SavedSearch", "TextSnippet", "UsageDay",
         "WatchlistEntry", "GraphCanvasLayout",
         // ---- personnel ----

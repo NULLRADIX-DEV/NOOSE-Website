@@ -535,6 +535,8 @@ public static class SearchCatalog
             ["FindingReport"] = "Meldebuch der Gegenaufklärung; nennt auffällige Agenten und bleibt bei der Führung.",
             ["UsageDay"] = "Anonyme Nutzungszähler ohne Text; die Auswertung steht auf /statistik.",
             ["LoadTimeDay"] = "Anonyme Ladezeiten ohne Text; die Auswertung steht auf /statistik.",
+            ["ErrorGroup"] = "Technische Fehler ohne Aktenbezug; die Übersicht steht in den Einstellungen.",
+            ["ErrorDay"] = "Technische Fehler ohne Aktenbezug; die Übersicht steht in den Einstellungen.",
             ["PushDevice"] = "Push-Adresse und Schlüssel eines Geräts; nur der Inhaber sieht seine Geräte im Profil.",
             ["LlmQuotaAdjustment"] = "Begründung einer Kontingent-Korrektur; nur der KI-Eigner darf sie lesen.",
             ["LeadDismissal"] = "Abgeleiteter Zustand des Hinweis-Feeds.",

@@ -76,6 +76,9 @@ public class RecruitingTestVisibilityTests
         Path.Combine("Layout", "PushReconcile.razor"),
         // applicant's own picture
         Path.Combine("Common", "Shared", "PasteImageButton.razor"),
+        // number only
+        Path.Combine("Common", "Shared", "PageErrorBoundary.razor"),
+        Path.Combine("Common", "Shared", "ErrorNotice.razor"),
     ];
 
     /// <summary>Framework and inert tags that need no decision.</summary>

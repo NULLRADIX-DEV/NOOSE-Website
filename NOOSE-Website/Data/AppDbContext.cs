@@ -44,6 +44,8 @@ using NOOSE_Website.Data.Entities.Regulation;
 using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Usage;
+using NOOSE_Website.Data.Entities.Errors;
+using NOOSE_Website.Services.Errors;
 using NOOSE_Website.Services.Usage;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
@@ -284,6 +286,8 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<FindingReport> FindingReports => Set<FindingReport>();
     public DbSet<UsageDay> UsageDays => Set<UsageDay>();
     public DbSet<LoadTimeDay> LoadTimeDays => Set<LoadTimeDay>();
+    public DbSet<ErrorGroup> ErrorGroups => Set<ErrorGroup>();
+    public DbSet<ErrorDay> ErrorDays => Set<ErrorDay>();
 
     // configurable custom fields per record type
     public DbSet<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>();
@@ -740,6 +744,29 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(t => t.Key).HasMaxLength(LoadTimeRules.MaxKeyLength).IsRequired();
             b.Property(t => t.Build).HasMaxLength(20).IsRequired();
             b.HasIndex(t => new { t.Build, t.Day });
+        });
+
+        // unexpected errors
+        modelBuilder.Entity<ErrorGroup>(b =>
+        {
+            b.HasKey(g => g.Number);
+            b.Property(g => g.Number).HasMaxLength(10);
+            b.Property(g => g.Type).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Place).HasMaxLength(300).IsRequired();
+            b.Property(g => g.Text).HasMaxLength(ErrorRules.MaxTextLength).IsRequired();
+            b.Property(g => g.Trace).HasColumnType("longtext").IsRequired();
+            b.Property(g => g.Page).HasMaxLength(120);
+            b.Property(g => g.FirstBuild).HasMaxLength(20).IsRequired();
+            b.Property(g => g.LastBuild).HasMaxLength(20).IsRequired();
+            b.Property(g => g.ResolvedBuild).HasMaxLength(20);
+            b.HasIndex(g => new { g.Status, g.LastSeenUtc });
+        });
+
+        modelBuilder.Entity<ErrorDay>(b =>
+        {
+            b.HasKey(d => new { d.Number, d.Day });
+            b.Property(d => d.Number).HasMaxLength(10);
+            b.HasOne<ErrorGroup>().WithMany().HasForeignKey(d => d.Number).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CustomFieldDefinition>(b =>
