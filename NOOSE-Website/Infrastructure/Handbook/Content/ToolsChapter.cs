@@ -255,6 +255,9 @@ internal static class ToolsChapter
                 <p>Unter <em>Handy-Benachrichtigungen</em> schaltet ein Admin die Meldungen aufs Handy für alle an oder
                 aus. Ohne die Schlüssel auf dem Server bleibt der Abschnitt ein Hinweis, und niemand sieht den Knopf
                 zum Einschalten.</p>
+                <p>Unter <em>Fehler</em> sehen Admins jeden unerwarteten Fehler der Seite mit Nummer, Seite und
+                Häufigkeit. Wer ihn hatte, wird nicht gespeichert. <em>Erledigt</em> räumt einen Fehler weg; kommt er in
+                einer neueren Fassung noch einmal vor, steht er von selbst wieder da.</p>
                 <p>Die Einstellungen sind der Führung vorbehalten.</p>
                 """,
                 NavKey: "einstellungen"),
