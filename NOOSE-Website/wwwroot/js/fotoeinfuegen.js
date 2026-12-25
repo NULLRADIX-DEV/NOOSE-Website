@@ -17,24 +17,34 @@ function base64(dataUrl) {
     return dataUrl.slice(dataUrl.indexOf(',') + 1);
 }
 
-function sende(bilder, ref, maxBytes) {
-    for (const bild of bilder) {
-        if (bild.size > maxBytes) {
-            ref.invokeMethodAsync('OnPhotoTooLarge').catch(() => { });
-            continue;
-        }
+function lies(bild) {
+    return new Promise((fertig, fehler) => {
         const leser = new FileReader();
-        leser.onload = () => {
-            ref.invokeMethodAsync('OnPhotoPastedAsync', base64(String(leser.result)), bild.type || 'image/png')
-                .catch(() => { });
-        };
+        leser.onload = () => fertig(base64(String(leser.result)));
+        leser.onerror = () => fehler(leser.error);
         leser.readAsDataURL(bild);
+    });
+}
+
+// one by one, uploads disable
+async function sende(bilder, ref, maxBytes) {
+    for (const bild of bilder) {
+        try {
+            if (bild.size > maxBytes) {
+                await ref.invokeMethodAsync('OnPhotoTooLarge');
+                continue;
+            }
+            await ref.invokeMethodAsync('OnPhotoPastedAsync', await lies(bild), bild.type || 'image/png');
+        } catch { /* best effort */ }
     }
 }
 
 // clicked zone, else first
 function waehle() {
-    const offen = [...ziele].filter(z => sichtbar(z.anker));
+    // top dialog blocks page
+    const dialoge = document.querySelectorAll('.mud-dialog-container');
+    const dialog = dialoge[dialoge.length - 1];
+    const offen = [...ziele].filter(z => sichtbar(z.anker) && (!dialog || dialog.contains(z.anker)));
     if (offen.length === 0) {
         return null;
     }
