@@ -1192,6 +1192,8 @@ public static class ChangelogContent
                 + "Grüngeld in der Kasse gebucht werden, und führt mit einem Klick dorthin.", "Asservate"),
             Neu("3.2.77-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
+            Neu("3.2.78-screenshot-auslesen", "Ein Screenshot vom Kofferraum oder Inventar füllt die Gegenstände in der "
+                + "Asservatenkammer aus. Gleiche werden zusammengezählt, du prüfst nur noch.", "Asservate"),
         ]),
     ];
 }

@@ -1,0 +1,14 @@
+/* previews do not open */
+.scan-bild {
+    cursor: default;
+}
+
+.scan-auswahl {
+    width: 10rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.scan-name {
+    overflow-wrap: anywhere;
+}

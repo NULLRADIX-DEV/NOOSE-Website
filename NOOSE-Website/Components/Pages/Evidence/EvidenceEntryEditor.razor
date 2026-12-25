@@ -102,6 +102,7 @@ else
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Unbekannte Bezeichnungen werden beim Speichern automatisch als neues Item angelegt.
                 </MudText>
+                <InventoryScanPanel HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
                 @if (_input.Lines.Count > LargeEntry)
                 {
                     @* clearings produce entries far larger than this form is comfortable with *@
@@ -114,7 +115,7 @@ else
                 {
                     <MudStack @key="line" Spacing="4" data-einfuegen-zone="1">
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudAutocomplete T="string" @bind-Value="line.ItemName" SearchFunc="@SearchItemNames"
+                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => Rename(line, v))" SearchFunc="@SearchItemNames"
                                              Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                              CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
                                              MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
@@ -151,10 +152,10 @@ else
                                 {
                                     <PasteImageButton OnPasted="@(p => OnLineImageChanged(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
                                                       IsAllowedType="Storage.IsAllowedType" Disabled="_saving" Size="Size.Small" NeedsClick="true" />
-                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*">
+                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*" Disabled="_saving">
                                         <CustomContent>
                                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
-                                                       OnClick="@context.OpenFilePickerAsync">Bild wählen</MudButton>
+                                                       OnClick="@context.OpenFilePickerAsync" Disabled="_saving">Bild wählen</MudButton>
                                         </CustomContent>
                                         <SelectedTemplate />
                                     </MudFileUpload>
@@ -329,11 +330,42 @@ else
         }
     }
 
+    /// <summary>A changed name lets go of the item, which the save would book otherwise.</summary>
+    private static void Rename(EvidenceLineInput line, string? name)
+    {
+        if (!string.Equals(line.ItemName.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            line.ItemId = null;
+        }
+        line.ItemName = name ?? string.Empty;
+    }
+
+    /// <summary>Takes read items into the positions; the agent still checks and saves.</summary>
+    private void ApplyScan(InventoryScanPanel.Applied scan)
+    {
+        var items = scan.Inventories.SelectMany(i => i.Items).ToList();
+        if (items.Count == 0)
+        {
+            Snackbar.Add("Es waren keine Gegenstände dabei, die Liste bleibt unverändert.", Severity.Info);
+            return;
+        }
+        _input.Lines = InventoryScanRules.Merge(_input.Lines, items, scan.Replace);
+        foreach (var gone in _lineImages.Keys.Where(l => !_input.Lines.Contains(l)).ToList())
+        {
+            _lineImages.Remove(gone);
+        }
+    }
+
     private bool IsNewItem(EvidenceLineInput line)
         => !string.IsNullOrWhiteSpace(line.ItemName) && !_existingNames.Contains(line.ItemName.Trim());
 
     private void OnLineImageChanged(EvidenceLineInput line, IBrowserFile file)
     {
+        // pick still underway
+        if (_saving)
+        {
+            return;
+        }
         if (!Storage.IsAllowedType(file.ContentType))
         {
             Snackbar.Add("Dateityp nicht erlaubt (nur Bilder).", Severity.Warning);

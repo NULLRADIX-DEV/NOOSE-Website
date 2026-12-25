@@ -340,6 +340,13 @@ internal static class InvestigationChapter
                 Agent.</strong> Was hereinkommt, trägst du also selbst ein; was hinausgeht, buchst du ab diesem
                 Dienstgrad selbst, darunter lässt du es buchen. Eine Buchung nachträglich ändern oder löschen
                 bleibt Sache der Führung.</p>
+                <p>Den Inhalt eines Kofferraums oder Inventars musst du nicht abtippen. Füge im Eintrag unter
+                <em>Screenshot auslesen</em> bis zu fünf <strong>Screenshots</strong> ein, auch mit Strg+V, und klicke
+                auf <em>Auslesen</em>. FIBI liest die Bilder, gleiche Gegenstände werden zusammengezählt. Vergleiche die
+                Liste mit dem Bild, bevor du sie mit <em>Übernehmen</em> in den Eintrag holst: Ein Haken heißt, dass die
+                gelesene Menge zur Anzeige im Bild passt, sonst steht eine Warnung dabei. <em>Gelesen als</em> unter
+                einem Namen heißt, dass der Gegenstand im Bild anders heißt als im Katalog. Gespeichert wird der
+                Screenshot nicht, und gebucht ist erst, wenn du den Eintrag speicherst.</p>
                 <p>Der Bestand ergibt sich aus den Buchungen, er lässt sich nicht direkt setzen. Soll ein
                 Posten auf null, geschieht das über eine Herausnahme - und wenn der Bestand rechnerisch negativ
                 würde, gleicht eine Korrektur-Einlagerung vorher aus.</p>

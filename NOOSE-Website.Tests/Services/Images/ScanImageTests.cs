@@ -60,6 +60,32 @@ public sealed class ScanImageTests
         Assert.InRange(picture.Bytes.Length, 1, 7_000_000);
     }
 
+    [Theory]
+    [InlineData(2576, 1449, 256, 144)]
+    [InlineData(100, 80, 100, 80)]
+    public async Task Preview_IsASmallCopyOfAFewKilobytes(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        const string head = "data:image/webp;base64,";
+
+        var preview = await ScanImage.PreviewAsync(new MemoryStream(TestImages.Jpeg(width, height)));
+
+        Assert.StartsWith(head, preview);
+        Assert.InRange(preview.Length, head.Length + 1, 40_000);
+        using var shown = SKBitmap.Decode(Convert.FromBase64String(preview[head.Length..]));
+        Assert.Equal((expectedWidth, expectedHeight), (shown.Width, shown.Height));
+    }
+
+    [Fact]
+    public async Task Preview_RefusesWhatCannotBeRead()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ScanImage.PreviewAsync(new MemoryStream("kein Bild"u8.ToArray())));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ScanImage.PreviewAsync(new MemoryStream(TestImages.AnimatedGif())));
+
+        Assert.Equal("Animierte Bilder lassen sich nicht auslesen.", error.Message);
+    }
+
     [Fact]
     public async Task Prepare_RefusesAnimations_InNeutralWords()
     {

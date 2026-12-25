@@ -313,4 +313,148 @@ public sealed class InventoryScanRulesTests
     [InlineData(null, "")]
     public void PlateKey_IgnoresCaseSpacesAndHyphens(string? plate, string key)
         => Assert.Equal(key, InventoryScanRules.PlateKey(plate));
+
+    private static ScannedInventory Found(bool verified, string? plate = null, long cash = 0, long blackMoney = 0, params ScannedItem[] items)
+    {
+        var total = items.Sum(i => i.Quantity);
+        return new ScannedInventory(null, plate, items, verified ? total : total + 1, null, 0m, cash, blackMoney, 0,
+            verified ? [] : ["Summe passt nicht."]);
+    }
+
+    private static EvidenceLineInput Line(string name, int quantity, string? itemId = null, string? category = null)
+        => new() { ItemName = name, Quantity = quantity, ItemId = itemId, NewItemCategory = category };
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void SingleResult_IsPreselected(bool verified, bool single)
+        => Assert.Equal(new[] { 0 }, InventoryScanRules.Preselect([Found(verified)], single).ToArray());
+
+    [Fact]
+    public void SeveralResults_OnlyCheckedTrunksArePreselected()
+    {
+        ScannedInventory[] found = [Found(true), Found(false, "TRNS PRT"), Found(true, "TRNS PRT"), Found(true, "LS 1")];
+
+        Assert.Equal(new[] { 2, 3 }, InventoryScanRules.Preselect(found, single: false).ToArray());
+        Assert.Empty(InventoryScanRules.Preselect(found, single: true));
+    }
+
+    [Fact]
+    public void StoredImages_StartWithTheUnreadOnes()
+    {
+        var images = Enumerable.Range(0, 8).Select(i => (Key: $"b{i}", AlreadyRead: i is 0 or 2)).ToList();
+
+        Assert.Equal(new[] { "b1", "b3", "b4", "b5", "b6" }, InventoryScanRules.ChooseImages([], [], images).ToArray());
+    }
+
+    [Fact]
+    public void StoredImages_KeepTheChoice_WhenTheListChanges()
+    {
+        // b1 deselected, b9 gone, b3 new
+        var chosen = InventoryScanRules.ChooseImages(["b9", "b2"], ["b1", "b2", "b9"], [("b1", false), ("b2", true), ("b3", false)]);
+
+        Assert.Equal(new[] { "b2", "b3" }, chosen.ToArray());
+    }
+
+    [Fact]
+    public void CountText_NamesBothNumbers()
+    {
+        var item = new ScannedItem("Dango", null, 1429);
+
+        Assert.Equal("1.429 gelesen, 1.429 angezeigt", InventoryScanRules.CountText(Found(true, items: [item])));
+        Assert.Equal("1.429 gelesen, 1.430 angezeigt", InventoryScanRules.CountText(Found(false, items: [item])));
+        Assert.Equal("1.429 gelesen", InventoryScanRules.CountText(Found(true, items: [item]) with { ShownCount = null }));
+    }
+
+    [Theory]
+    [InlineData(0L, 0L, null)]
+    [InlineData(12500L, 0L, "Im Bild: 12.500 $ Bargeld.")]
+    [InlineData(0L, 300L, "Im Bild: 300 $ Schwarzgeld.")]
+    [InlineData(12500L, 300L, "Im Bild: 12.500 $ Bargeld und 300 $ Schwarzgeld.")]
+    public void MoneyText_NamesOnlyWhatIsThere(long cash, long blackMoney, string? expected)
+        => Assert.Equal(expected, InventoryScanRules.MoneyText(Found(true, cash: cash, blackMoney: blackMoney)));
+
+    [Fact]
+    public void Content_IsItemsOrMoney()
+    {
+        Assert.False(InventoryScanRules.HasContent(Found(false)));
+        Assert.True(InventoryScanRules.HasContent(Found(true, blackMoney: 1)));
+        Assert.True(InventoryScanRules.HasContent(Found(true, items: [new ScannedItem("Dango", null, 1)])));
+    }
+
+    [Fact]
+    public void ErrorText_ShowsOnlyOwnSentences()
+    {
+        Assert.Equal("Aufgebraucht.", InventoryScanRules.ErrorText(new InvalidOperationException("Aufgebraucht.")));
+        Assert.Equal("Kein Recht.", InventoryScanRules.ErrorText(new UnauthorizedAccessException("Kein Recht.")));
+        Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new ObjectDisposedException("db")));
+        Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new HttpRequestException("socket")));
+        Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new OperationCanceledException()));
+    }
+
+    [Fact]
+    public void Merge_AddsToTheSameLineObject()
+    {
+        var ramune = Line(" ramune ", 5, "r");
+        var dango = Line("Dango", 2, category: "Essen");
+
+        var lines = InventoryScanRules.Merge([ramune, dango],
+            [new ScannedItem("Ramune", "r", 125), new ScannedItem("dango", null, 17), new ScannedItem("Onigiri", "o", 127)], replace: false);
+
+        Assert.Equal(3, lines.Count);
+        Assert.Same(ramune, lines[0]);
+        Assert.Same(dango, lines[1]);
+        Assert.Equal((130, "r"), (ramune.Quantity, ramune.ItemId));
+        Assert.Equal((19, "Essen"), (dango.Quantity, dango.NewItemCategory));
+        Assert.Null(dango.ItemId);
+        Assert.Equal(("Onigiri", "o", 127), (lines[2].ItemName, lines[2].ItemId, lines[2].Quantity));
+    }
+
+    [Fact]
+    public void Merge_Replacing_DropsTheOldLines()
+    {
+        var old = Line("Ramune", 5, "r");
+
+        var line = Assert.Single(InventoryScanRules.Merge([old, Line("Dango", 2)], [new ScannedItem("Ramune", "r", 125)], replace: true));
+
+        Assert.NotSame(old, line);
+        Assert.Equal(("Ramune", 125), (line.ItemName, line.Quantity));
+        Assert.Equal(5, old.Quantity);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Merge_DropsTheEmptyStartLine(bool replace)
+    {
+        var lines = InventoryScanRules.Merge([Line(" ", 1)], [new ScannedItem("Dango", null, 17), new ScannedItem("Ramune", "r", 3)], replace);
+
+        Assert.Equal(new[] { "Dango", "Ramune" }, lines.Select(l => l.ItemName).ToArray());
+    }
+
+    [Fact]
+    public void Merge_SumsTheSameItemOfTwoInventories()
+    {
+        var line = Assert.Single(InventoryScanRules.Merge([], [new ScannedItem("Dango", null, 17), new ScannedItem("DANGO", null, 3)], replace: false));
+
+        Assert.Equal(("Dango", 20), (line.ItemName, line.Quantity));
+    }
+
+    [Fact]
+    public void Merge_KeepsDifferentCatalogItemsApart()
+    {
+        var lines = InventoryScanRules.Merge([Line("Ramune", 5, "small")], [new ScannedItem("RAMUNE", "big", 3)], replace: false);
+
+        Assert.Equal(new[] { 5, 3 }, lines.Select(l => l.Quantity).ToArray());
+    }
+
+    [Fact]
+    public void Merge_NeverOverflows()
+    {
+        var line = Assert.Single(InventoryScanRules.Merge([Line("Dango", int.MaxValue)], [new ScannedItem("Dango", null, 1)], replace: false));
+
+        Assert.Equal(int.MaxValue, line.Quantity);
+    }
 }

@@ -80,6 +80,85 @@ public static class InventoryScanRules
     public static string PlateKey(string? plate)
         => string.Concat((plate ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
 
+    /// <summary>Whole number in German notation.</summary>
+    public static string Number(int value) => value.ToString("N0", German);
+
+    /// <summary>What was read, next to what the picture shows.</summary>
+    public static string CountText(ScannedInventory inventory)
+        => inventory.ShownCount is { } shown
+            ? $"{Number(inventory.Total)} gelesen, {Number(shown)} angezeigt"
+            : $"{Number(inventory.Total)} gelesen";
+
+    /// <summary>Money on the picture as a sentence, or null without any.</summary>
+    public static string? MoneyText(ScannedInventory inventory)
+        => (inventory.Cash > 0, inventory.BlackMoney > 0) switch
+        {
+            (true, true) => $"Im Bild: {Money.Format(inventory.Cash)} Bargeld und {Money.Format(inventory.BlackMoney)} Schwarzgeld.",
+            (true, false) => $"Im Bild: {Money.Format(inventory.Cash)} Bargeld.",
+            (false, true) => $"Im Bild: {Money.Format(inventory.BlackMoney)} Schwarzgeld.",
+            _ => null,
+        };
+
+    /// <summary>Whether there is anything to take over.</summary>
+    public static bool HasContent(ScannedInventory inventory)
+        => inventory.Items.Count > 0 || inventory.Cash > 0 || inventory.BlackMoney > 0;
+
+    /// <summary>Positions selected right after a read; unchecked ones wait for the agent.</summary>
+    public static List<int> Preselect(IReadOnlyList<ScannedInventory> inventories, bool single)
+    {
+        if (inventories.Count == 1)
+        {
+            return [0];
+        }
+        return single
+            ? []
+            : Enumerable.Range(0, inventories.Count)
+                .Where(i => inventories[i].Verified && inventories[i].LicensePlate is not null)
+                .ToList();
+    }
+
+    /// <summary>Stored pictures to read: the choice so far, plus new unread ones while there is room.</summary>
+    public static List<string> ChooseImages(IReadOnlyCollection<string> chosen, IReadOnlyCollection<string> known,
+        IEnumerable<(string Key, bool AlreadyRead)> images)
+    {
+        var all = images.ToList();
+        var kept = all.Select(i => i.Key).Where(key => chosen.Contains(key));
+        var fresh = all.Where(i => !i.AlreadyRead && !known.Contains(i.Key)).Select(i => i.Key);
+        return kept.Concat(fresh).Distinct().Take(MaxImages).ToList();
+    }
+
+    /// <summary>Whether the message was written for the agent.</summary>
+    public static bool IsRefusal(Exception error)
+        => error is UnauthorizedAccessException or (InvalidOperationException and not ObjectDisposedException);
+
+    /// <summary>Own refusals as they are, anything else the fixed sentence.</summary>
+    public static string ErrorText(Exception error) => IsRefusal(error) ? error.Message : Unusable;
+
+    /// <summary>A position nobody has filled in yet.</summary>
+    public static bool IsBlank(EvidenceLineInput line)
+        => string.IsNullOrWhiteSpace(line.ItemId) && string.IsNullOrWhiteSpace(line.ItemName);
+
+    /// <summary>Read items as positions; lines that stay remain the same objects.</summary>
+    public static List<EvidenceLineInput> Merge(IEnumerable<EvidenceLineInput> existing, IEnumerable<ScannedItem> items, bool replace)
+    {
+        List<EvidenceLineInput> lines = replace ? [] : existing.Where(l => !IsBlank(l)).ToList();
+        foreach (var item in items)
+        {
+            if (lines.FirstOrDefault(l => IsSame(l, item)) is { } line)
+            {
+                line.Quantity = (int)Math.Min((long)line.Quantity + item.Quantity, int.MaxValue);
+                continue;
+            }
+            lines.Add(new EvidenceLineInput { ItemId = item.ItemId, ItemName = item.Name, Quantity = item.Quantity });
+        }
+        return lines;
+    }
+
+    /// <summary>Same name, and not two different catalog items.</summary>
+    private static bool IsSame(EvidenceLineInput line, ScannedItem item)
+        => string.Equals((line.ItemName ?? string.Empty).Trim(), item.Name.Trim(), StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrWhiteSpace(line.ItemId) || item.ItemId is null || line.ItemId == item.ItemId);
+
     private static ScannedInventory? Read(JsonElement source, IReadOnlyList<InventoryCatalogItem> catalog, int imageCount)
     {
         var sums = new Dictionary<string, ScannedItem>(StringComparer.OrdinalIgnoreCase);

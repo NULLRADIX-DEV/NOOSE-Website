@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
@@ -40,7 +41,22 @@ public sealed class InventoryScanServiceTests
     private static NooseiAnswer Answer(string? text, bool truncated = false)
         => new(text, LlmUsage.Empty, new LlmQuotaCharge(0, 0.02m, LlmQuotaStatus.Empty, null, true), 1, [], false, truncated);
 
-    private InventoryScanService Service(SqliteTestContext ctx) => new(_gateway, _budget, ctx.Factory);
+    private readonly ListLogger _logger = new();
+
+    private InventoryScanService Service(SqliteTestContext ctx) => new(_gateway, _budget, ctx.Factory, _logger);
+
+    private sealed class ListLogger : ILogger<InventoryScanService>
+    {
+        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Entries.Add((logLevel, exception));
+    }
 
     private void Answers(NooseiAnswer answer)
         => _gateway.AskAsync(Arg.Any<NooseiCall>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(answer);
@@ -171,7 +187,7 @@ public sealed class InventoryScanServiceTests
     }
 
     [Fact]
-    public async Task UnreadableCatalog_GivesAGermanReason()
+    public async Task UnreadableCatalog_GivesAGermanReason_AndLogsTheError()
     {
         using var ctx = new SqliteTestContext();
         await using (var db = ctx.NewContext())
@@ -182,6 +198,9 @@ public sealed class InventoryScanServiceTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service(ctx).ReadAsync(Pictures(1), Agent()));
 
         Assert.Equal("Das Auslesen ist gerade nicht verfügbar. Bitte trag die Gegenstände von Hand ein.", error.Message);
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.NotNull(entry.Exception);
         await _gateway.DidNotReceiveWithAnyArgs().AskAsync(default!, default!, default);
     }
 

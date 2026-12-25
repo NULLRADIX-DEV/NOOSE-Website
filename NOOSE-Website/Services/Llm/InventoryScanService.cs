@@ -21,7 +21,8 @@ public interface IInventoryScanService
 public class InventoryScanService(
     INooseiGateway noosei,
     IInventoryScanBudget budget,
-    IDbContextFactory<AppDbContext> dbFactory) : IInventoryScanService
+    IDbContextFactory<AppDbContext> dbFactory,
+    ILogger<InventoryScanService> logger) : IInventoryScanService
 {
     private const int TurnSeconds = 120;
 
@@ -92,8 +93,9 @@ public class InventoryScanService(
                 .Select(i => new InventoryCatalogItem(i.Id, i.Name))
                 .ToListAsync(cancellationToken);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            logger.LogError(ex, "Asservaten-Katalog für das Auslesen nicht lesbar");
             throw new InvalidOperationException(
                 "Das Auslesen ist gerade nicht verfügbar. Bitte trag die Gegenstände von Hand ein.");
         }
