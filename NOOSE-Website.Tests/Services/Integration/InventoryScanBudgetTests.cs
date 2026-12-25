@@ -92,7 +92,8 @@ public sealed class InventoryScanBudgetTests
         Assert.Equal(open, state.Available);
         if (!open)
         {
-            Assert.Contains("60", state.Reason);
+            Assert.Equal("Du hast heute schon 60-mal auslesen lassen. Morgen geht es weiter, "
+                + "bis dahin trag die Gegenstände bitte von Hand ein.", state.Reason);
         }
     }
 

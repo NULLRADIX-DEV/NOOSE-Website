@@ -80,7 +80,8 @@ public class InventoryScanBudget(
             return Closed($"Das Auslesen ist für diesen Monat aufgebraucht. {ByHand}");
         }
         return today >= DailyScans
-            ? Closed($"Du hast heute schon {DailyScans} Screenshots auslesen lassen. Morgen geht es weiter.")
+            ? Closed($"Du hast heute schon {DailyScans}-mal auslesen lassen. Morgen geht es weiter, "
+                + "bis dahin trag die Gegenstände bitte von Hand ein.")
             : new InventoryScanState(true, null);
     }
 

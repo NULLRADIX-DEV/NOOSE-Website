@@ -55,7 +55,8 @@ public sealed class LlmAnomalyService(
         // newest first, then reversed: the rules walk the week in order, and a runaway week must not push its
         // own burst out of the window. Prompt is longtext and only compared by its prefix — clip it in SQL.
         var rows = await db.LlmRequests.AsNoTracking()
-            .Where(r => r.CreatedAt >= weekStartUtc && r.Success)
+            // same short prompt
+            .Where(r => r.CreatedAt >= weekStartUtc && r.Success && r.Feature != LlmFeature.InventoryScan)
             .OrderByDescending(r => r.CreatedAt)
             .Take(MaxRows)
             .Select(r => new

@@ -12,29 +12,12 @@ public static class OutgoingImage
     public static async Task<(MemoryStream Content, string ContentType)> CleanAsync(Stream content,
         CancellationToken cancellationToken = default)
     {
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, cancellationToken);
-        buffer.Position = 0;
+        var (picture, encoded) = await DecodeAsync(content,
+            "Animierte Bilder gehen nicht an Bürger. Bitte sende ein Standbild.", cancellationToken);
+        using var upright = picture;
+        using var image = SKImage.FromBitmap(upright);
 
-        using var codec = SKCodec.Create(buffer)
-            ?? throw new InvalidOperationException("Das Bild lässt sich nicht lesen. Bitte wähle eine andere Datei.");
-        if (codec.FrameCount > 1)
-        {
-            throw new InvalidOperationException(
-                "Animierte Bilder gehen nicht an Bürger. Bitte sende ein Standbild.");
-        }
-        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
-        {
-            throw new InvalidOperationException("Das Bild hat zu viele Bildpunkte. Bitte verkleinere es.");
-        }
-
-        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(codec.Info.Width, codec.Info.Height,
-                SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()))
-            ?? throw new InvalidOperationException("Das Bild lässt sich nicht lesen. Bitte wähle eine andere Datei.");
-        using var turned = ImageVariantService.Orient(decoded, codec.EncodedOrigin);
-        using var image = SKImage.FromBitmap(turned ?? decoded);
-
-        var (format, type) = codec.EncodedFormat switch
+        var (format, type) = encoded switch
         {
             SKEncodedImageFormat.Jpeg => (SKEncodedImageFormat.Jpeg, "image/jpeg"),
             SKEncodedImageFormat.Webp => (SKEncodedImageFormat.Webp, "image/webp"),
@@ -43,5 +26,35 @@ public static class OutgoingImage
         using var data = image.Encode(format, Quality)
             ?? throw new InvalidOperationException("Das Bild lässt sich nicht speichern. Bitte wähle eine andere Datei.");
         return (new MemoryStream(data.ToArray()), type);
+    }
+
+    /// <summary>Upright sRGB pixels of a still picture and its source format; the caller disposes them.</summary>
+    internal static async Task<(SKBitmap Picture, SKEncodedImageFormat Format)> DecodeAsync(Stream content,
+        string animated, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+
+        using var codec = SKCodec.Create(buffer)
+            ?? throw new InvalidOperationException("Das Bild lässt sich nicht lesen. Bitte wähle eine andere Datei.");
+        if (codec.FrameCount > 1)
+        {
+            throw new InvalidOperationException(animated);
+        }
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        {
+            throw new InvalidOperationException("Das Bild hat zu viele Bildpunkte. Bitte verkleinere es.");
+        }
+
+        var decoded = SKBitmap.Decode(codec, new SKImageInfo(codec.Info.Width, codec.Info.Height,
+                SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()))
+            ?? throw new InvalidOperationException("Das Bild lässt sich nicht lesen. Bitte wähle eine andere Datei.");
+        if (ImageVariantService.Orient(decoded, codec.EncodedOrigin) is not { } turned)
+        {
+            return (decoded, codec.EncodedFormat);
+        }
+        decoded.Dispose();
+        return (turned, codec.EncodedFormat);
     }
 }

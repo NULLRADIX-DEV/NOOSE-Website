@@ -343,6 +343,7 @@ builder.Services.AddScoped<ILlmService, LlmService>();
 builder.Services.AddScoped<INooseiProviderService, NooseiProviderService>();
 builder.Services.AddScoped<IClaudeGiftService, ClaudeGiftService>();
 builder.Services.AddScoped<IInventoryScanBudget, InventoryScanBudget>();
+builder.Services.AddScoped<IInventoryScanService, InventoryScanService>();
 // NOOSEI token quota: the gateway is the only path to the transport, so nothing bypasses the meter.
 builder.Services.AddScoped<ILlmQuotaConfigService, LlmQuotaConfigService>();
 builder.Services.AddScoped<ILlmQuotaService, LlmQuotaService>();
