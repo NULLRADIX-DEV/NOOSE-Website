@@ -2,7 +2,6 @@
 @implements IAsyncDisposable
 @using NOOSE_Website.Services.Prefetch
 @inject IJSRuntime JS
-@inject NavigationManager Nav
 @inject PrefetchCache Cache
 @inject IEnumerable<IPrefetcher> Prefetchers
 @inject ILogger<PrefetchHost> Log
@@ -13,7 +12,6 @@
     private readonly CancellationTokenSource _stop = new();
     private IJSObjectReference? _module;
     private DotNetObjectReference<PrefetchHost>? _self;
-    private IDisposable? _navigating;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -29,12 +27,6 @@
             {
                 return;
             }
-            // before router renders
-            _navigating = Nav.RegisterLocationChangingHandler(context =>
-            {
-                Cache.Navigating(context.IsNavigationIntercepted);
-                return ValueTask.CompletedTask;
-            });
             _self = DotNetObjectReference.Create(this);
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Vorladen);
             await _module.InvokeVoidAsync("connect", _self);
@@ -92,7 +84,6 @@
 
     public async ValueTask DisposeAsync()
     {
-        _navigating?.Dispose();
         _stop.Cancel();
         try
         {

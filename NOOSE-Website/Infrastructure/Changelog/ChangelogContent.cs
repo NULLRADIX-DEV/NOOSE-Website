@@ -1192,6 +1192,8 @@ public static class ChangelogContent
                 + "Grüngeld in der Kasse gebucht werden, und führt mit einem Klick dorthin.", "Asservate"),
             Neu("3.2.77-fehlernummer", "Stürzt eine Seite ab, steht dort jetzt eine Nummer. Gib sie weiter, dann lässt "
                 + "sich der Fehler schnell finden.", "Bedienung"),
+            Fix("3.2.78-seitenwechsel-ohne-umweg", "Ein Klick auf einen Link öffnet die nächste Seite wieder ohne "
+                + "zusätzliche Verzögerung.", "Bedienung"),
         ]),
     ];
 }
