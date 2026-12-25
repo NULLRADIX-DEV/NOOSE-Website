@@ -51,11 +51,11 @@
 
   <ItemGroup>
     <!-- UI -->
-    <PackageReference Include="Anthropic" Version="13.22.0" />
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
-    <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="HtmlSanitizer" Version="11.0.90" />
-    <PackageReference Include="MudBlazor" Version="9.16.0" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.103" />
+    <PackageReference Include="MudBlazor" Version="9.17.0" />
 
     <!-- Import: liest Seitenzahl und Titel importierter Google-Slides-PDFs (gerendert wird im Browser mit pdf.js) -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
