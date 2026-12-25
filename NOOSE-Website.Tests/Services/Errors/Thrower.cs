@@ -12,6 +12,20 @@ internal static class Thrower
 
     public static void Other(Type type) => throw Create(type);
 
+    public static void Named(string message) => throw new InvalidOperationException(message);
+
+    public static void Wrapped(string message)
+    {
+        try
+        {
+            Named(message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new IOException(message, ex);
+        }
+    }
+
     public static async Task OwnAsync(Type type)
     {
         await Task.Yield();
