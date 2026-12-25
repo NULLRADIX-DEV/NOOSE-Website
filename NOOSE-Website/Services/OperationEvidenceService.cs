@@ -104,11 +104,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
     private static async Task<string> VersionAsync(AppDbContext db, string id, ViewerScope viewer, CancellationToken cancellationToken)
     {
         var protocol = await db.OperationEvidenceProtocols.AsNoTracking().FirstAsync(p => p.Id == id, cancellationToken);
-        var items = await db.OperationEvidenceLines.AsNoTracking()
-            .Where(l => l.ProtocolId == id)
-            .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
-            .Select(l => new ScannedItem(l.Name, l.ItemId, l.Quantity, null))
-            .ToListAsync(cancellationToken);
+        var items = await OperationEvidenceRules.ItemsAsync(db, id, cancellationToken);
         var hidden = protocol.PersonId is { } personId
             && (await RecordVisibility.HiddenRefsAsync(db, [(nameof(Person), personId)], viewer, cancellationToken)).Count > 0;
         return OperationEvidenceRules.Version(protocol, hidden, items);
@@ -164,18 +160,14 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
     {
         RequireWriter(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var protocol = await OperationEvidenceRules.RequireStorableAsync(db, protocolId, actor, cancellationToken);
-        var lines = await db.OperationEvidenceLines.AsNoTracking()
-            .Where(l => l.ProtocolId == protocol.Id)
-            .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
-            .Select(l => new EvidenceLineInput { ItemId = l.ItemId, ItemName = l.Name, Quantity = l.Quantity })
-            .ToListAsync(cancellationToken);
-        if (lines.Count == 0)
+        var stored = await OperationEvidenceRules.RequireStorableAsync(db, protocolId, actor, cancellationToken);
+        var protocol = stored.Protocol;
+        if (stored.Items.Count == 0)
         {
             throw new InvalidOperationException("In diesem Protokoll stehen keine Items. Geld wird nicht eingelagert.");
         }
-        var operation = await db.Operations.AsNoTracking().Where(o => o.Id == protocol.OperationId)
-            .Select(o => new { o.CaseNumber, o.SecrecyLevel }).FirstAsync(cancellationToken);
+        var caseNumber = await db.Operations.AsNoTracking().Where(o => o.Id == protocol.OperationId)
+            .Select(o => o.CaseNumber).FirstAsync(cancellationToken);
 
         var draft = new EvidenceEntryInput
         {
@@ -183,11 +175,11 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             OwnerType = EvidenceService.NooseOwner,
             HandlerAgentId = actor.GetAgentId() ?? string.Empty,
             Timestamp = DateTime.UtcNow,
-            Notes = DepositNote(operation.CaseNumber, operation.SecrecyLevel, protocol),
+            Notes = DepositNote(caseNumber, stored.Restricted, protocol),
             ProtocolId = protocol.Id,
-            Source = new DepositSource(protocol.OperationId, operation.CaseNumber, protocol.Number,
-                DocumentClassificationRules.IsRestricted(operation.SecrecyLevel)),
-            Lines = lines,
+            ProtocolVersion = stored.DraftVersion,
+            Source = new DepositSource(protocol.OperationId, caseNumber, protocol.Number, stored.Restricted),
+            Lines = stored.Items.Select(i => new EvidenceLineInput { ItemId = i.ItemId, ItemName = i.Name, Quantity = i.Quantity }).ToList(),
         };
         if (protocol.PersonId is { } personId)
         {
@@ -203,9 +195,9 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
     }
 
     /// <summary>Note for the evidence room; empty for a restricted operation.</summary>
-    private static string? DepositNote(string caseNumber, DocumentClassification level, OperationEvidenceProtocol protocol)
+    private static string? DepositNote(string caseNumber, bool restricted, OperationEvidenceProtocol protocol)
     {
-        if (DocumentClassificationRules.IsRestricted(level))
+        if (restricted)
         {
             return null;
         }

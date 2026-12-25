@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
 
 namespace NOOSE_Website.Services;
@@ -31,16 +32,28 @@ public static class OperationEvidenceRules
         => db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.Id == protocolId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Number, p => p.Number), cancellationToken);
 
+    /// <summary>Everything a deposit draft is made of; its person is visible to the actor.</summary>
+    internal sealed record Storable(OperationEvidenceProtocol Protocol, List<ScannedItem> Items, bool Restricted)
+    {
+        /// <summary>Fingerprint of the protocol and of the operation's restriction.</summary>
+        internal string DraftVersion => $"{Version(Protocol, personHidden: false, Items)}-{(Restricted ? 1 : 0)}";
+    }
+
     /// <summary>Reserves a protocol for one deposit; has to be the first call inside a transaction.</summary>
-    internal static async Task ClaimAsync(AppDbContext db, string protocolId, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    internal static async Task ClaimAsync(AppDbContext db, string protocolId, string? draftVersion, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
     {
         OperationEvidenceService.RequireWriter(actor);
         await LockAsync(db, protocolId, cancellationToken);
-        await RequireStorableAsync(db, protocolId, actor, cancellationToken);
+        var stored = await RequireStorableAsync(db, protocolId, actor, cancellationToken);
+        if (draftVersion != stored.DraftVersion)
+        {
+            throw new InvalidOperationException(Changed);
+        }
     }
 
     /// <summary>The protocol, if the actor may deposit it now; missing and invisible give the same message.</summary>
-    internal static async Task<OperationEvidenceProtocol> RequireStorableAsync(AppDbContext db, string protocolId, ClaimsPrincipal actor,
+    internal static async Task<Storable> RequireStorableAsync(AppDbContext db, string protocolId, ClaimsPrincipal actor,
         CancellationToken cancellationToken)
     {
         var viewer = ViewerScope.From(actor);
@@ -61,8 +74,17 @@ public static class OperationEvidenceRules
         {
             throw new InvalidOperationException("Einlagern muss jemand mit Zugriff auf die Personenakte.");
         }
-        return protocol;
+        return new Storable(protocol, await ItemsAsync(db, protocol.Id, cancellationToken),
+            DocumentClassificationRules.IsRestricted(gate.Level));
     }
+
+    /// <summary>Items of a protocol in their order.</summary>
+    internal static Task<List<ScannedItem>> ItemsAsync(AppDbContext db, string protocolId, CancellationToken cancellationToken)
+        => db.OperationEvidenceLines.AsNoTracking()
+            .Where(l => l.ProtocolId == protocolId)
+            .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
+            .Select(l => new ScannedItem(l.Name, l.ItemId, l.Quantity, null))
+            .ToListAsync(cancellationToken);
 
     /// <summary>Case number of a live entry of this protocol, apart from the given one.</summary>
     internal static Task<string?> LiveEntryAsync(AppDbContext db, string protocolId, string? exceptEntryId, CancellationToken cancellationToken)

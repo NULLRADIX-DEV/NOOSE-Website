@@ -640,9 +640,9 @@ public static partial class DossierContextBuilder
                 .Where(e => e.ProtocolId != null && ids.Contains(e.ProtocolId))
                 .Select(e => new { ProtocolId = e.ProtocolId!, e.CaseNumber }).ToListAsync(ct))
             .ToLookup(e => e.ProtocolId, e => e.CaseNumber);
-        var people = await RecordsReference.ResolveAsync(db,
-            protocols.Where(p => p.PersonId is not null).Select(p => (nameof(Person), p.PersonId!)).Distinct().ToList(), ct,
-            view.MayAllTaskforces, view.MeId, view);
+        var refs = protocols.Where(p => p.PersonId is not null).Select(p => (nameof(Person), p.PersonId!)).Distinct().ToList();
+        var people = await RecordsReference.ResolveAsync(db, refs, ct, view.MayAllTaskforces, view.MeId, view);
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, refs.Where(r => !people.ContainsKey(r)).ToList(), view, ct);
         NamedRecords.Note(people.Keys);
 
         sb.AppendLine($"— Beweismittelprotokolle ({total}) —");
@@ -650,7 +650,8 @@ public static partial class DossierContextBuilder
         {
             var found = items[p.Id].ToList();
             var person = p.PersonId is null ? Free(p.PersonName)
-                : people.GetValueOrDefault((nameof(Person), p.PersonId)).Display ?? OperationEvidenceRules.HiddenPerson;
+                : hidden.Contains((nameof(Person), p.PersonId)) ? OperationEvidenceRules.HiddenPerson
+                : people.GetValueOrDefault((nameof(Person), p.PersonId)).Display ?? "(unbekannt)";
             var parts = new List<string> { $"Beweismittelprotokoll #{p.Number}" };
             if (p.Origin == EvidenceOrigin.Vehicle)
             {

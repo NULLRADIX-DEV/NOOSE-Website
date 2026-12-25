@@ -126,6 +126,27 @@ public sealed class DossierContextBuilderTests
     }
 
     [Fact]
+    public async Task Operation_CallsADeletedHolderUnknown_UnlessHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOperation(ctx, Protocol(1, p => p.PersonId = OpenMember), Protocol(2, p => p.PersonId = LeadershipMember));
+        using (var db = ctx.NewContext())
+        {
+            foreach (var person in db.People)
+            {
+                person.IsDeleted = true;
+            }
+            db.SaveChanges();
+        }
+
+        static IEnumerable<string> Holders(DossierContext context)
+            => context.Text.Split('\n').Where(l => l.Contains("Halter: ")).Select(l => l.Split("Halter: ")[1].Split(" | ")[0].Trim());
+
+        Assert.Equal(["(unbekannt)", "nicht einsehbar"], Holders(await OperationAsync(ctx, Scope())));
+        Assert.Equal(["(unbekannt)", "(unbekannt)"], Holders(await OperationAsync(ctx, Scope(classifiedRead: true))));
+    }
+
+    [Fact]
     public async Task Operation_NamesAClassifiedHolder_ToWhoeverMaySeeIt()
     {
         using var ctx = new SqliteTestContext();

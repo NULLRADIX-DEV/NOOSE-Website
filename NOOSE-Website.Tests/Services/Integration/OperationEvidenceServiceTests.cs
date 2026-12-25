@@ -399,15 +399,69 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         // some got destroyed
         draft.Lines[0].Quantity = 100;
         draft.Lines.RemoveAt(1);
+        draft.Notes = "Rest vernichtet";
 
         var entry = await Room().CreateEntryAsync(draft, Author);
 
+        Assert.Equal("Rest vernichtet", entry.Notes);
         var view = await OnlyAsync(Author);
         Assert.Equal((entry.Id, entry.CaseNumber), (view.EntryId, view.EntryCaseNumber));
         Assert.Equal([127, 125], view.Items.Select(i => i.Quantity));
         Assert.Equal(100, await Room().GetOnHandAsync("onigiri"));
         var locked = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(id, Trunk(Line("Onigiri", 1)), Author));
         Assert.Equal(OperationEvidenceRules.Locked, locked.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(Edits))]
+    public async Task Store_FromAnOutdatedDraft_BooksNothing(Action<EvidenceProtocolInput> other)
+    {
+        var id = await AddAsync(Op, Trunk(), Author);
+        var draft = await _svc.GetDepositDraftAsync(id, Author);
+        var changed = Trunk();
+        other(changed);
+        await _svc.UpdateAsync(id, changed, Other);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
+
+        Assert.Equal(OperationEvidenceRules.Changed, error.Message);
+        Assert.Equal(0, LiveEntries());
+        Assert.Null((await OnlyAsync(Author)).EntryId);
+        // fresh draft works
+        await DepositAsync(id);
+        Assert.Equal(1, LiveEntries());
+    }
+
+    [Fact]
+    public async Task Store_AfterTheOperationWasRestricted_NamesItNowhere()
+    {
+        var input = Trunk();
+        input.PersonName = "Unbekannter";
+        var id = await AddAsync(Op, input, Author);
+        var draft = await _svc.GetDepositDraftAsync(id, Boss);
+        Assert.NotNull(draft.Notes);
+        SetOperation(Op, o => o.SecrecyLevel = DocumentClassification.Leadership);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Boss));
+
+        Assert.Equal(OperationEvidenceRules.Changed, error.Message);
+        Assert.Equal(0, LiveEntries());
+        Assert.Null((await DepositAsync(id, Boss)).Notes);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Store_WithoutAFingerprint_IsRefused(string? version)
+    {
+        var id = await AddAsync(Op, Trunk(), Author);
+        var draft = await _svc.GetDepositDraftAsync(id, Author);
+        draft.ProtocolVersion = version;
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().CreateEntryAsync(draft, Author));
+
+        Assert.Equal(OperationEvidenceRules.Changed, error.Message);
+        Assert.Equal(0, LiveEntries());
     }
 
     [Fact]

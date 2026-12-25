@@ -210,7 +210,17 @@ else
 
                 <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
                               Label="Zusatznotiz (optional)" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "notiz")' />
+                              DraftKey='@DraftKeys.In(DraftScope, NoteField)' />
+
+                @if (_outdated)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
+                        @OperationEvidenceRules.Changed
+                        <div class="mt-2">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReloadDraftAsync" Disabled="_saving">Neu laden</MudButton>
+                        </div>
+                    </MudAlert>
+                }
 
                 <FormActions Busy="@_saving">
                     <MudButton Href="@ReturnHref">Abbrechen</MudButton>
@@ -247,6 +257,9 @@ else
     // one scope for every text field of the page; dropped once the save went through
     private string DraftScope => IsEdit ? $"asservat:{Id}" : FromProtocol is { } p ? $"asservat:protokoll:{p}" : "asservat:neu";
 
+    // old notes stay
+    private string NoteField => _input.ProtocolVersion is { } version ? $"{version}:notiz" : "notiz";
+
     private string? OperationHref => _input.Source is { } s ? $"/operationen/{s.OperationId}?tab=beweisprotokolle" : null;
     private string ReturnHref => IsEdit ? $"/asservatenkammer/eintrag/{Id}" : OperationHref ?? "/asservatenkammer";
     private bool _isLeadership;
@@ -270,6 +283,7 @@ else
     private bool _saving;
     private string? _loadedKey;
     private string? _draftError;
+    private bool _outdated;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -284,6 +298,7 @@ else
 
         _input = new EvidenceEntryInput();
         _draftError = null;
+        _outdated = false;
         _owner = null;
         _ownerKind = Noose;
         _ownerNew = false;
@@ -379,6 +394,29 @@ else
                 _draftError = ex.Message;
             }
         }
+    }
+
+    /// <summary>Drops the own changes and starts over from the protocol as it is now.</summary>
+    private async Task ReloadDraftAsync()
+    {
+        var key = _loadedKey;
+        var scope = DraftScope;
+        if (_saving || !await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen an diesem Eintrag gehen dabei verloren.",
+                confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück") || _loadedKey != key)
+        {
+            return;
+        }
+        // form goes first
+        _load = true;
+        StateHasChanged();
+        await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), scope);
+        // page moved on
+        if (_loadedKey != key)
+        {
+            return;
+        }
+        _loadedKey = null;
+        await OnParametersSetAsync();
     }
 
     private void OwnerKindChanged(string kind)
@@ -584,6 +622,7 @@ else
             _scan.Cancel();
         }
 
+        _outdated = false;
         try
         {
             if (IsEdit)
@@ -603,6 +642,10 @@ else
                 Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.{personNote}", Severity.Success);
                 Nav.NavigateTo(OperationHref ?? $"/asservatenkammer/eintrag/{created.Id}");
             }
+        }
+        catch (InvalidOperationException ex) when (ex.Message == OperationEvidenceRules.Changed)
+        {
+            _outdated = true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

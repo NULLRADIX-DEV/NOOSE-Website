@@ -132,6 +132,27 @@ public sealed class InventoryScanPanelScanTests
     public void ClearingHint_IsForExistingEntries()
         => Assert.Contains("@if (IsEdit && _input.Lines.Count > LargeEntry)", Editor);
 
+    [Fact]
+    public void AnOutdatedDraft_IsKept_UntilTheAgentReloads()
+    {
+        Assert.Matches(@"@if \(_outdated\)[\s\S]*?OnClick=""ReloadDraftAsync""", Editor);
+        Assert.Matches(@"when \(ex\.Message == OperationEvidenceRules\.Changed\)\s*\{\s*_outdated = true;", Method(Editor, "SaveCoreAsync"));
+
+        var method = Method(Editor, "ReloadDraftAsync");
+        var question = method.IndexOf("ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
+        var discard = method.IndexOf("TextDraft.DiscardScopeAsync(", StringComparison.Ordinal);
+        var reset = method.IndexOf("_loadedKey = null;", StringComparison.Ordinal);
+        Assert.True(question >= 0 && question < discard && discard < reset
+            && reset < method.IndexOf("await OnParametersSetAsync();", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheNoteDraft_BelongsToOneProtocolVersion()
+    {
+        Assert.Contains("DraftKeys.In(DraftScope, NoteField)", Editor);
+        Assert.Contains("_input.ProtocolVersion is { } version ? $\"{version}:notiz\" : \"notiz\"", Editor);
+    }
+
     private static string Method(string razor, string name)
         => RazorCode.SplitMembers(razor).Single(m => RazorCode.MemberName(m) == name);
 

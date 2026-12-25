@@ -24,6 +24,9 @@ public class EvidenceEntryInput
     /// <summary>Evidence protocol this deposit comes from; read on creation only.</summary>
     public string? ProtocolId { get; set; }
 
+    /// <summary>State of the protocol the draft was made from; a linked deposit needs it.</summary>
+    public string? ProtocolVersion { get; set; }
+
     /// <summary>UI-only: where the protocol belongs.</summary>
     public DepositSource? Source { get; set; }
 

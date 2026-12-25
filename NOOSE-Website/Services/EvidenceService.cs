@@ -419,7 +419,7 @@ public class EvidenceService(
         if (protocolId is not null)
         {
             // lock comes first
-            await OperationEvidenceRules.ClaimAsync(db, protocolId, actor, cancellationToken);
+            await OperationEvidenceRules.ClaimAsync(db, protocolId, input.ProtocolVersion, actor, cancellationToken);
         }
         var entry = await BookEntryAsync(db, input, protocolId, actor, cancellationToken);
         await tx.CommitAsync(cancellationToken);
