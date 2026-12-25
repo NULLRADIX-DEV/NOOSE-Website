@@ -10,26 +10,48 @@ public static partial class ErrorText
     public const string OwnTextOmitted = "(eigener Hinweistext, nicht gespeichert)";
 
     private const int MaxDescribed = 5;
+    private const int MaxInputLength = 4000;
     private const string Separator = " → ";
     private const string Mask = "…";
 
-    /// <summary>A text on one line with quoted values, addresses, ids and long numbers masked.</summary>
+    /// <summary>A text on one line with values, addresses, ids and long numbers masked.</summary>
     public static string Clean(string? text)
     {
         if (string.IsNullOrEmpty(text))
         {
             return "";
         }
+        if (text.Length > MaxInputLength)
+        {
+            text = Shorten(text);
+            if (text.Length == 0)
+            {
+                return Mask;
+            }
+        }
         // order matters
         text = Whitespace().Replace(text, " ").Trim();
+        text = Unquoted().Replace(text, Mask);
+        text = JsonPath().Replace(text, Mask);
         text = Url().Replace(text, Mask);
         text = Email().Replace(text, Mask);
+        text = Address().Replace(text, Mask);
         text = DoubleQuoted().Replace(text, "\"…\"");
         text = TypographicQuoted().Replace(text, "„…“");
-        text = DatabaseValue().Replace(text, "'…'");
         text = SingleQuoted().Replace(text, "'…'");
         text = Id().Replace(text, Mask);
         return LongNumber().Replace(text, Mask);
+    }
+
+    // drops split words
+    private static string Shorten(string text)
+    {
+        var end = MaxInputLength;
+        while (end > 0 && !char.IsWhiteSpace(text[end]))
+        {
+            end--;
+        }
+        return text[..end];
     }
 
     /// <summary>Cleaned messages from the outer to the inner error.</summary>
@@ -80,7 +102,7 @@ public static partial class ErrorText
         return trace.ToString();
     }
 
-    // depth first, outer first
+    // depth first
     private static IEnumerable<Exception> Walk(Exception ex)
     {
         var open = new Stack<Exception>();
@@ -120,12 +142,23 @@ public static partial class ErrorText
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
+    // framework prints values
+    [GeneratedRegex(@"(?<=\bKey: |\bActual value was ).+")]
+    private static partial Regex Unquoted();
+
+    [GeneratedRegex(@"(?<=\bPath: )(?:\['[^\]]*'\]|[^ |])+")]
+    private static partial Regex JsonPath();
+
     // keeps closing quotes
-    [GeneratedRegex(@"https?://[^\s""'“”«»‘’]+")]
+    [GeneratedRegex(@"(?i)\b[a-z][a-z0-9+.-]*://[^\s""'“”«»‘’]+")]
     private static partial Regex Url();
 
-    [GeneratedRegex(@"[\w.+-]+@[\w-]+(\.[\w-]+)+")]
+    [GeneratedRegex(@"(?<![\w.+-])[\w.+-]+(?:['’][\w.+-]+)*@[\w-]+(?:\.[\w-]+)*")]
     private static partial Regex Email();
+
+    // IPv6, then IPv4
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?=[0-9a-fA-F]*:[0-9a-fA-F]*:)[0-9a-fA-F:]+(?:(?:\.\d{1,3}){3})?|(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)")]
+    private static partial Regex Address();
 
     [GeneratedRegex("""
         "[^"]*("|$)
@@ -136,15 +169,12 @@ public static partial class ErrorText
     [GeneratedRegex(@"‚[^‘]*(‘|$)|([„“”‚‘«»]|(?<!\p{L})’)([^„“”‚‘’«»]|(?<=\p{L})’(?=\p{L}))*([„“”‚‘«»]|(?<!\p{L})’|’(?!\p{L})|$)")]
     private static partial Regex TypographicQuoted();
 
-    // values hold apostrophes
-    [GeneratedRegex(@"(?<=\bentry )'.*'(?= for key )|(?<=\bvalue:? )'.*'(?= for column )|(?<=\bTruncated incorrect \w+ value: )'.*'$")]
-    private static partial Regex DatabaseValue();
-
-    // apostrophes inside words
-    [GeneratedRegex(@"(?<![\p{L}\p{N}])'.*?('(?![\p{L}\p{N}])|$)")]
+    // ends before next
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])'(?:(?:(?!(?<![\p{L}\p{N}])'(?=[\p{L}\p{N}/…])).)*'(?![\p{L}\p{N}])|.*$)")]
     private static partial Regex SingleQuoted();
 
-    [GeneratedRegex(@"\b[0-9a-fA-F]{8}-?([0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}\b")]
+    // underscores may touch
+    [GeneratedRegex(@"(?<![0-9a-fA-F])[0-9a-fA-F]{8}-?([0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}(?![0-9a-fA-F])")]
     private static partial Regex Id();
 
     [GeneratedRegex(@"\d{4,}")]
