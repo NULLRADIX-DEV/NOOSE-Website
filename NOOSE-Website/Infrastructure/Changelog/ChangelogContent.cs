@@ -1190,7 +1190,9 @@ public static class ChangelogContent
                 + "Verfasser klein darunter. Alle bisherigen Kommentare sind noch da.", "Akten"),
             Besser("3.2.76-asservate-kassenhinweis", "Die Asservatenkammer weist jetzt darauf hin, dass Schwarzgeld und "
                 + "Grüngeld in der Kasse gebucht werden, und führt mit einem Klick dorthin.", "Asservate"),
-            Neu("3.2.77-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
+            Neu("3.2.77-fehlernummer", "Stürzt eine Seite ab, steht dort jetzt eine Nummer. Gib sie weiter, dann lässt "
+                + "sich der Fehler schnell finden.", "Bedienung"),
+            Neu("3.2.78-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
         ]),
     ];

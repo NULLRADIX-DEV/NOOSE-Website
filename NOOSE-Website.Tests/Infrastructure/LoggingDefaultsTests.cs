@@ -1,19 +1,30 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using NOOSE_Website.Infrastructure;
+using NOOSE_Website.Infrastructure.CurrentUser;
+using NOOSE_Website.Infrastructure.Errors;
+using NOOSE_Website.Services.Errors;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
 /// <summary>SQL and HTTP client chatter stays below Warning unless the config names the category.</summary>
 public class LoggingDefaultsTests
 {
-    private static ILoggerFactory Factory(Dictionary<string, string?>? config = null)
+    private static ILoggerFactory Factory(Dictionary<string, string?>? config = null, ILoggerProvider? extra = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(config ?? new Dictionary<string, string?>())
             .Build();
-        return LoggerFactory.Create(lb => LoggingDefaults.Apply(
-            lb.AddConfiguration(configuration.GetSection("Logging")).AddProvider(new CaptureProvider())));
+        return LoggerFactory.Create(lb =>
+        {
+            LoggingDefaults.Apply(
+                lb.AddConfiguration(configuration.GetSection("Logging")).AddProvider(new CaptureProvider()));
+            if (extra is not null)
+            {
+                lb.AddProvider(extra);
+            }
+        });
     }
 
     private sealed class CaptureProvider : ILoggerProvider
@@ -71,5 +82,19 @@ public class LoggingDefaultsTests
         });
 
         Assert.True(factory.CreateLogger(LoggingDefaults.EfCommands).IsEnabled(LogLevel.Information));
+    }
+
+    [Fact]
+    public void Boundary_warnings_reach_the_error_log_whatever_the_config()
+    {
+        var collector = new ErrorCollector();
+        using var factory = Factory(
+            new() { ["Logging:LogLevel:Microsoft.AspNetCore"] = "None" },
+            new ErrorLogProvider(collector, new CircuitServicesAccessor(), new HttpContextAccessor()));
+        var logger = factory.CreateLogger(ErrorLogProvider.BoundaryCategory);
+
+        Assert.True(logger.IsEnabled(LogLevel.Warning));
+        logger.LogWarning("Grenze");
+        Assert.Single(collector.Snapshot());
     }
 }
