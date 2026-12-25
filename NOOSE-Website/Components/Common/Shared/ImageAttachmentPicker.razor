@@ -1,7 +1,9 @@
 @* Picks one image to travel with a message; validates type and size before it leaves the browser. *@
 @inject ISnackbar Snackbar
 
-<MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+<MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="@(NeedsClick ? null : "1")">
+    <PasteImageButton OnPasted="@(p => PickAsync(p.ToBrowserFile()))" MaxBytes="@(MaxBytes > 0 ? MaxBytes : PasteImageButton.TransportMaxBytes)"
+                      IsAllowedType="IsImage" Disabled="@Disabled" Size="Size.Small" NeedsClick="@NeedsClick" />
     <MudFileUpload T="IBrowserFile" FilesChanged="PickAsync" Accept="image/*">
         <CustomContent>
             <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
@@ -10,10 +12,11 @@
                 Bild anhängen
             </MudButton>
         </CustomContent>
+        <SelectedTemplate />
     </MudFileUpload>
     @if (Picked is { } picked)
     {
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info"
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="noose-chip-umbruch"
                  OnClose="@(() => ChangeAsync(null))" CloseIcon="@Icons.Material.Filled.Close">
             @picked.OriginalName
         </MudChip>
@@ -34,8 +37,14 @@
 
     [Parameter] public bool Disabled { get; set; }
 
+    /// <summary>Ctrl+V only after a click into the zone, which the parent then marks itself.</summary>
+    [Parameter] public bool NeedsClick { get; set; }
+
     /// <summary>One picked image, already read into memory; the service re-checks type and size.</summary>
     public sealed record PickedImage(byte[] Content, string ContentType, string OriginalName, long Size);
+
+    private static bool IsImage(string contentType)
+        => contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 
     private async Task PickAsync(IBrowserFile? file)
     {
@@ -43,7 +52,7 @@
         {
             return;
         }
-        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        if (!IsImage(file.ContentType))
         {
             Snackbar.Add("Nur Bilder können angehängt werden.", Severity.Warning);
             return;

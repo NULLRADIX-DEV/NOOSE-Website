@@ -470,11 +470,16 @@ public class PublicSurfaceGuardTests
             .ToArray();
         Assert.NotEmpty(injected);
 
+        // stores live apart
+        string[] folders = [Path.Combine(root, "Services"), Path.Combine(root, "Infrastructure", "Storage")];
+        Assert.All(folders, f => Assert.True(Directory.Exists(f), $"Ordner nicht gefunden: {f}"));
+
         var offenders = new List<string>();
         foreach (var name in injected)
         {
-            var file = Directory.EnumerateFiles(Path.Combine(root, "Services"), name[1..] + ".cs",
-                SearchOption.AllDirectories).FirstOrDefault();
+            var file = folders
+                .SelectMany(f => Directory.EnumerateFiles(f, name[1..] + ".cs", SearchOption.AllDirectories))
+                .FirstOrDefault();
             if (file is null)
             {
                 offenders.Add($"{name}: Implementierung nicht gefunden");

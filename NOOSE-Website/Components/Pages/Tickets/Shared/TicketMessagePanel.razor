@@ -113,58 +113,60 @@
         @* a closed ticket takes no new message, but an old one of your own stays correctable *@
         @if (CanWrite && !Closed)
         {
-            @if (IsInternal)
-            {
-                @* the @-picker only, deliberately without the pasted-image opt-in: a text image is gated through
-                   RecordsReference, which resolves a ticket as classified, so a participant below the desk could
-                   paste a picture they then cannot see. The attachment below is gated by TicketVisibility and is
-                   the right path for a screenshot here *@
-                <MentionInput @ref="_noteInput" @bind-Text="_draft" Label="Notiz" Lines="3"
-                              MaxLength="@TicketRules.MaxMessageLength" DraftKey="@ComposerDraftKey" />
-            }
-            else
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary mb-n2">Antwort an den Bürger</MudText>
-                <div class="buerger-antwort-editor">
-                    <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey"
-                                    ValueChanged="@(v => _draft = v)" />
-                </div>
-            }
-            <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes"
-                                   Disabled="_busy" />
-            @if (_suggestCost is { } cost)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    FIBI-Entwurf: @cost.ToString("N0") Token
-                    @if (_suggestQuota is { } quota)
-                    {
-                        <text> · Restkontingent: @quota.Remaining.ToString("N0")</text>
-                    }
-                </MudText>
-            }
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-eintrag">
-                <MudButton OnClick="SendAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Send">
-                    @(IsInternal ? "Notiz speichern" : "Senden")
-                </MudButton>
-                @* same rule as the template menu: it fills the field, the agent sends *@
-                @if (!IsInternal && Assist.IsAvailable)
+            <MudStack Spacing="3" data-einfuegen-zone="1">
+                @if (IsInternal)
                 {
-                    <MudButton OnClick="SuggestAsync" Disabled="_busy" Variant="Variant.Outlined"
-                               Color="Color.Secondary" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.SmartToy">FIBI-Entwurf</MudButton>
+                    @* the @-picker only, deliberately without the pasted-image opt-in: a text image is gated through
+                       RecordsReference, which resolves a ticket as classified, so a participant below the desk could
+                       paste a picture they then cannot see. The attachment below is gated by TicketVisibility and is
+                       the right path for a screenshot here *@
+                    <MentionInput @ref="_noteInput" @bind-Text="_draft" Label="Notiz" Lines="3"
+                                  MaxLength="@TicketRules.MaxMessageLength" DraftKey="@ComposerDraftKey" />
                 }
-                @* the template only fills the field; sending stays a deliberate act *@
-                @if (_templates.Count > 0)
+                else
                 {
-                    <MudMenu Label="Vorlage" Variant="Variant.Outlined" Size="Size.Small"
-                             EndIcon="@Icons.Material.Filled.ArrowDropDown">
-                        @foreach (var template in _templates)
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary mb-n2">Antwort an den Bürger</MudText>
+                    <div class="buerger-antwort-editor">
+                        <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey"
+                                        ValueChanged="@(v => _draft = v)" />
+                    </div>
+                }
+                <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes"
+                                       Disabled="_busy" NeedsClick="true" />
+                @if (_suggestCost is { } cost)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        FIBI-Entwurf: @cost.ToString("N0") Token
+                        @if (_suggestQuota is { } quota)
                         {
-                            <MudMenuItem OnClick="@(() => Apply(template))">@template.Title</MudMenuItem>
+                            <text> · Restkontingent: @quota.Remaining.ToString("N0")</text>
                         }
-                    </MudMenu>
+                    </MudText>
                 }
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-eintrag">
+                    <MudButton OnClick="SendAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Send">
+                        @(IsInternal ? "Notiz speichern" : "Senden")
+                    </MudButton>
+                    @* same rule as the template menu: it fills the field, the agent sends *@
+                    @if (!IsInternal && Assist.IsAvailable)
+                    {
+                        <MudButton OnClick="SuggestAsync" Disabled="_busy" Variant="Variant.Outlined"
+                                   Color="Color.Secondary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.SmartToy">FIBI-Entwurf</MudButton>
+                    }
+                    @* the template only fills the field; sending stays a deliberate act *@
+                    @if (_templates.Count > 0)
+                    {
+                        <MudMenu Label="Vorlage" Variant="Variant.Outlined" Size="Size.Small"
+                                 EndIcon="@Icons.Material.Filled.ArrowDropDown">
+                            @foreach (var template in _templates)
+                            {
+                                <MudMenuItem OnClick="@(() => Apply(template))">@template.Title</MudMenuItem>
+                            }
+                        </MudMenu>
+                    }
+                </MudStack>
             </MudStack>
         }
     </MudStack>

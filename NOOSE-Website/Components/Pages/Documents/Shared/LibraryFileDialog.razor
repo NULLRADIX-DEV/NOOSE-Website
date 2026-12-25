@@ -8,14 +8,24 @@
         <MudStack Spacing="3">
             @if (!IsProcessing)
             {
-                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="20">
-                    <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
-                                   OnClick="@context.OpenFilePickerAsync">
-                            @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? _files[0].Name : $"{_files.Count} Dateien gewählt"))
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
+                    <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
+                                      IsAllowedType="Storage.IsAllowedType" />
+                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles">
+                        <CustomContent>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
+                                       OnClick="@context.OpenFilePickerAsync">
+                                @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? "1 Datei gewählt" : $"{_files.Count} Dateien gewählt"))
+                            </MudButton>
+                        </CustomContent>
+                        <SelectedTemplate />
+                    </MudFileUpload>
+                    @foreach (var file in _files)
+                    {
+                        <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch"
+                                 OnClose="@(() => RemoveFile(file))">@file.Name</MudChip>
+                    }
+                </MudStack>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Erlaubt: PDF, Bilder, Office-Dokumente, Text, ZIP – max. @(Storage.MaxBytes / (1024 * 1024)) MB.
                 </MudText>
@@ -69,6 +79,7 @@
         (!IsProcessing && _files.Count == 0)
         || ((IsProcessing || _files.Count == 1) && string.IsNullOrWhiteSpace(_title));
     private string _title = string.Empty;
+    private string _prefilled = string.Empty;
     private string? _category;
     private DocumentClassification? _classification;
 
@@ -82,30 +93,64 @@
         }
     }
 
-    private void FilesSelected(IReadOnlyList<IBrowserFile> files)
+    private const int MaxFiles = 20;
+
+    /// <summary>Adds picked or pasted files; null means the picker refused.</summary>
+    private void FilesSelected(IReadOnlyList<IBrowserFile>? files)
     {
-        _warning = null;
-        var valid = new List<IBrowserFile>();
+        var chosen = _files.ToList();
         var rejected = new List<string>();
-        foreach (var file in files)
+        var full = false;
+        foreach (var file in files ?? [])
         {
             if (file.Size > Storage.MaxBytes || !Storage.IsAllowedType(file.ContentType))
             {
                 rejected.Add(file.Name);
                 continue;
             }
-            valid.Add(file);
+            // already chosen
+            if (chosen.Any(f => f.Name == file.Name && f.Size == file.Size))
+            {
+                continue;
+            }
+            if (chosen.Count >= MaxFiles)
+            {
+                full = true;
+                continue;
+            }
+            chosen.Add(file);
         }
-        _files = valid;
+        _files = chosen;
+
+        var warnings = new List<string>();
         if (rejected.Count > 0)
         {
-            _warning = $"Übersprungen (zu groß oder Typ nicht erlaubt): {string.Join(", ", rejected)}";
+            warnings.Add($"Übersprungen (zu groß oder Typ nicht erlaubt): {string.Join(", ", rejected)}.");
         }
-        if (_files.Count == 1 && string.IsNullOrWhiteSpace(_title))
+        if (full)
         {
-            // Prefill title from the single file's name.
-            _title = Path.GetFileNameWithoutExtension(_files[0].Name);
+            warnings.Add($"Höchstens {MaxFiles} Dateien auf einmal.");
         }
+        _warning = warnings.Count > 0 ? string.Join(" ", warnings) : null;
+        PrefillTitle();
+    }
+
+    private void RemoveFile(IBrowserFile file)
+    {
+        _warning = null;
+        _files = _files.Where(f => f != file).ToList();
+        PrefillTitle();
+    }
+
+    /// <summary>The title follows the single file until it is edited by hand.</summary>
+    private void PrefillTitle()
+    {
+        if (!string.IsNullOrWhiteSpace(_title) && _title != _prefilled)
+        {
+            return;
+        }
+        _prefilled = _files.Count == 1 ? Path.GetFileNameWithoutExtension(_files[0].Name) : string.Empty;
+        _title = _prefilled;
     }
 
     private void Cancel() => MudDialog.Cancel();

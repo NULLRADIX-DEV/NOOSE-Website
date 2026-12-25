@@ -74,6 +74,8 @@ public class RecruitingTestVisibilityTests
         // phone push: device list and start-up check, no record text
         Path.Combine("Pages", "Account", "Shared", "PushDevicePanel.razor"),
         Path.Combine("Layout", "PushReconcile.razor"),
+        // applicant's own picture
+        Path.Combine("Common", "Shared", "PasteImageButton.razor"),
         // number only
         Path.Combine("Common", "Shared", "PageErrorBoundary.razor"),
         Path.Combine("Common", "Shared", "ErrorNotice.razor"),

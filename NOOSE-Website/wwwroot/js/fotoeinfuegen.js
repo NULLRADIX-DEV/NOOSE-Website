@@ -17,36 +17,45 @@ function base64(dataUrl) {
     return dataUrl.slice(dataUrl.indexOf(',') + 1);
 }
 
-function sende(bilder, ref, maxBytes) {
-    for (const bild of bilder) {
-        if (bild.size > maxBytes) {
-            ref.invokeMethodAsync('OnPhotoTooLarge').catch(() => { });
-            continue;
-        }
+function lies(bild) {
+    return new Promise((fertig, fehler) => {
         const leser = new FileReader();
-        leser.onload = () => {
-            ref.invokeMethodAsync('OnPhotoPastedAsync', base64(String(leser.result)), bild.type || 'image/png')
-                .catch(() => { });
-        };
+        leser.onload = () => fertig(base64(String(leser.result)));
+        leser.onerror = () => fehler(leser.error);
         leser.readAsDataURL(bild);
+    });
+}
+
+// strictly in order
+async function sende(bilder, ref, maxBytes) {
+    for (const bild of bilder) {
+        try {
+            if (bild.size > maxBytes) {
+                await ref.invokeMethodAsync('OnPhotoTooLarge');
+                continue;
+            }
+            await ref.invokeMethodAsync('OnPhotoPastedAsync', await lies(bild), bild.type || 'image/png');
+        } catch { /* best effort */ }
     }
 }
 
 // clicked zone, else first
 function waehle() {
-    const offen = [...ziele].filter(z => sichtbar(z.anker));
+    // top dialog wins
+    const dialoge = document.querySelectorAll('.mud-dialog-container');
+    const dialog = dialoge[dialoge.length - 1];
+    const offen = [...ziele].filter(z => sichtbar(z.anker) && (!dialog || dialog.contains(z.anker)));
     if (offen.length === 0) {
         return null;
     }
-    const geklickt = zuletzt && offen.find(z => {
-        const zone = z.anker.closest('[data-einfuegen-zone]');
-        return zone && zone.contains(zuletzt);
-    });
-    if (geklickt) {
-        return geklickt;
+    // never another zone
+    if (zuletzt && sichtbar(zuletzt) && (!dialog || dialog.contains(zuletzt))) {
+        return offen.find(z => z.anker.closest('[data-einfuegen-zone]') === zuletzt) ?? null;
     }
-    offen.sort((a, b) => (a.anker.compareDocumentPosition(b.anker) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
-    return offen[0];
+    // these need clicks
+    const frei = offen.filter(z => !z.nurNachKlick);
+    frei.sort((a, b) => (a.anker.compareDocumentPosition(b.anker) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+    return frei[0] ?? null;
 }
 
 function beimEinfuegen(ereignis) {
@@ -66,14 +75,14 @@ function beimEinfuegen(ereignis) {
 }
 
 function beimKlick(ereignis) {
-    zuletzt = ereignis.target;
+    zuletzt = ereignis.target?.closest?.('[data-einfuegen-zone]') ?? null;
 }
 
-export function attach(anker, ref, maxBytes) {
+export function attach(anker, ref, maxBytes, nurNachKlick) {
     if (!anker || anker.__nooseFotoEinfuegen) {
         return;
     }
-    const ziel = { anker, ref, maxBytes };
+    const ziel = { anker, ref, maxBytes, nurNachKlick };
     anker.__nooseFotoEinfuegen = ziel;
     if (ziele.size === 0) {
         document.addEventListener('paste', beimEinfuegen);

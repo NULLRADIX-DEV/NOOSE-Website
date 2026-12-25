@@ -3,6 +3,7 @@
 @attribute [AllowAnonymous]
 @using NOOSE_Website.Models.Recruiting
 @inject IBewerbungService BewerbungService
+@inject ISourcesStorageService AttachmentStore
 @inject ICareerRequirementsService Requirements
 @inject IRecruitingAutomationService Automation
 @inject IBewerbungssperreService SperreService
@@ -170,7 +171,9 @@ else if (_ready)
 
             @if (!_oral)
             {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag" data-einfuegen-zone="1">
+                    <PasteImageButton OnPasted="@(p => OnFile(new InputFileChangeEventArgs([p.ToBrowserFile()])))" MaxBytes="MaxBytes"
+                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
                     <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Default"
                                StartIcon="@Icons.Material.Filled.AttachFile" for="anhang">
                         Anhang wählen (optional)

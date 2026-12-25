@@ -4,7 +4,7 @@
 @inject ISnackbar Snackbar
 
 <span @ref="_anchor">
-    <MudTooltip Text="Bild aus der Zwischenablage einfügen, geht auch mit Strg+V">
+    <MudTooltip Text="@Hint">
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentPaste"
                    Size="Size" OnClick="PasteAsync" Disabled="Disabled">
             Einfügen
@@ -19,8 +19,25 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Size Size { get; set; } = Size.Medium;
 
+    /// <summary>Ctrl+V only after a click into the zone.</summary>
+    [Parameter] public bool NeedsClick { get; set; }
+
+    private string Hint => NeedsClick
+        ? "Bild aus der Zwischenablage einfügen. Mit Strg+V geht es, wenn du vorher in den Bereich klickst."
+        : "Bild aus der Zwischenablage einfügen, geht auch mit Strg+V";
+
+    /// <summary>Largest picture the circuit carries.</summary>
+    public const long TransportMaxBytes = 15 * 1024 * 1024;
+
+    /// <summary>The store limit, capped by the transport.</summary>
+    public static long Limit(long maxBytes) => Math.Min(maxBytes, TransportMaxBytes);
+
     /// <summary>One picture from the clipboard, already checked for type and size.</summary>
-    public sealed record Pasted(byte[] Bytes, string ContentType, string FileName);
+    public sealed record Pasted(byte[] Bytes, string ContentType, string FileName)
+    {
+        /// <summary>The picture as an upload file.</summary>
+        public IBrowserFile ToBrowserFile() => new PastedBrowserFile(Bytes, FileName, ContentType);
+    }
 
     private ElementReference _anchor;
     private IJSObjectReference? _module;
@@ -37,7 +54,7 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.FotoEinfuegen);
             _ref = DotNetObjectReference.Create(this);
-            await _module.InvokeVoidAsync("attach", _anchor, _ref, MaxBytes);
+            await _module.InvokeVoidAsync("attach", _anchor, _ref, Limit(MaxBytes), NeedsClick);
         }
         catch (JSDisconnectedException)
         {
@@ -54,7 +71,7 @@
         var read = false;
         try
         {
-            read = _module is not null && await _module.InvokeAsync<bool>("readClipboard", _ref, MaxBytes);
+            read = _module is not null && await _module.InvokeAsync<bool>("readClipboard", _ref, Limit(MaxBytes));
         }
         catch (Exception)
         {
@@ -70,7 +87,7 @@
     [JSInvokable]
     public async Task OnPhotoPastedAsync(string base64, string contentType)
     {
-        if (_disposed)
+        if (_disposed || Disabled)
         {
             return;
         }
@@ -88,7 +105,7 @@
         {
             return;
         }
-        if (bytes.Length > MaxBytes)
+        if (bytes.Length > Limit(MaxBytes))
         {
             OnPhotoTooLarge();
             return;
@@ -100,7 +117,13 @@
     /// <summary>Reported by the module instead of sending bytes the server would refuse.</summary>
     [JSInvokable]
     public void OnPhotoTooLarge()
-        => Snackbar.Add($"Das Bild ist zu groß (max. {MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+    {
+        if (_disposed || Disabled)
+        {
+            return;
+        }
+        Snackbar.Add($"Das Bild ist zu groß (max. {Limit(MaxBytes) / (1024 * 1024)} MB).", Severity.Warning);
+    }
 
     private static string Extension(string contentType) => contentType switch
     {

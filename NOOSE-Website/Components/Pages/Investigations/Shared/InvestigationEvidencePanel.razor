@@ -92,7 +92,7 @@ else
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" sm="6" md="2"><MudDatePicker @bind-Date="_edit.Date" Label="Datum" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-                <MudItem xs="12">
+                <MudItem xs="12" data-einfuegen-zone="1">
                     @{ var piece = _edit.Id is null ? null : Detail.Evidence.FirstOrDefault(x => x.Id == _edit.Id); }
                     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                         @if (piece is not null)
@@ -111,8 +111,10 @@ else
                         }
                         @foreach (var file in _edit.Pending)
                         {
-                            <MudChip T="string" Icon="@Icons.Material.Filled.Image" OnClose="@(() => _edit.Pending.Remove(file))">@file.Name</MudChip>
+                            <MudChip T="string" Icon="@Icons.Material.Filled.Image" Class="noose-chip-umbruch" OnClose="@(() => _edit.Pending.Remove(file))">@file.Name</MudChip>
                         }
+                        <PasteImageButton OnPasted="@(p => PickPhotos([p.ToBrowserFile()]))" MaxBytes="Investigations.PhotoMaxBytes"
+                                          IsAllowedType="Investigations.IsAllowedPhotoType" Disabled="_busy" />
                         <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="PickPhotos" Accept="image/jpeg,image/png,image/webp,image/gif"
                                        MaximumFileCount="@InvestigationService.MaxPhotosPerEvidence">
                             <CustomContent>
