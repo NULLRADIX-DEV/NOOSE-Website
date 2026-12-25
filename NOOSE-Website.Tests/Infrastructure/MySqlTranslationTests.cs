@@ -377,7 +377,7 @@ public sealed class MySqlTranslationTests : IDisposable
     [Fact]
     public void TheRecentErrorSum_TranslatesToAGroupedSum()
     {
-        List<string> numbers = ["F-22222"];
+        List<string> numbers = ["F-22222", "F-33333"];
         var from = new DateOnly(2026, 12, 9);
         var today = new DateOnly(2026, 12, 15);
         var sql = _db.ErrorDays.AsNoTracking()
