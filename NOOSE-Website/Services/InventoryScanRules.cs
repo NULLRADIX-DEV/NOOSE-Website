@@ -16,6 +16,7 @@ public static class InventoryScanRules
     public const string NothingFound = "Auf dem Bild war kein Inventar zu erkennen.";
 
     private const string Twice = "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.";
+    private const string SamePlate = "Dieses Kennzeichen kommt mehrfach vor, übernimm nur den aktuellen Stand.";
 
     private const int MaxName = 200;
     private const int MaxPlate = 32;
@@ -44,17 +45,25 @@ public static class InventoryScanRules
             throw new InvalidOperationException(Unusable);
         }
         return inventories.Count > 0
-            ? new InventoryScanResult(inventories.Select(i => MarkTwin(i, inventories)).ToList())
+            ? new InventoryScanResult(inventories.Select(i => MarkRepeated(i, inventories)).ToList())
             : throw new InvalidOperationException(NothingFound);
     }
 
-    /// <summary>Warns on an inventory the same read returned a second time.</summary>
-    private static ScannedInventory MarkTwin(ScannedInventory inventory, List<ScannedInventory> all)
-        => inventory.Items.Count > 0 && all.Any(other => !ReferenceEquals(other, inventory)
-                && string.Equals(other.Title, inventory.Title, StringComparison.OrdinalIgnoreCase)
-                && Counted(other).SequenceEqual(Counted(inventory)))
-            ? inventory with { Warnings = [.. inventory.Warnings, Twice] }
+    /// <summary>Warns on an inventory or a trunk the same read returned a second time.</summary>
+    private static ScannedInventory MarkRepeated(ScannedInventory inventory, List<ScannedInventory> all)
+        => HasTwin(inventory, all) ? inventory with { Warnings = [.. inventory.Warnings, Twice] }
+            : SharesPlate(inventory, all) ? inventory with { Warnings = [.. inventory.Warnings, SamePlate] }
             : inventory;
+
+    private static bool HasTwin(ScannedInventory inventory, List<ScannedInventory> all)
+        => inventory.Items.Count > 0 && all.Any(other => !ReferenceEquals(other, inventory)
+            && string.Equals(other.Title, inventory.Title, StringComparison.OrdinalIgnoreCase)
+            && Counted(other).SequenceEqual(Counted(inventory)));
+
+    /// <summary>Whether another inventory of the read belongs to the same vehicle.</summary>
+    private static bool SharesPlate(ScannedInventory inventory, IReadOnlyList<ScannedInventory> all)
+        => PlateKey(inventory.LicensePlate) is { Length: > 0 } key
+            && all.Count(other => PlateKey(other.LicensePlate) == key) > 1;
 
     private static IEnumerable<(string Name, string? ItemId, int Quantity)> Counted(ScannedInventory inventory)
         => inventory.Items.Select(i => (i.Name, i.ItemId, i.Quantity));
@@ -113,7 +122,8 @@ public static class InventoryScanRules
         return single
             ? []
             : Enumerable.Range(0, inventories.Count)
-                .Where(i => inventories[i].Verified && inventories[i].LicensePlate is not null)
+                .Where(i => inventories[i].Verified && inventories[i].LicensePlate is not null
+                    && !SharesPlate(inventories[i], inventories))
                 .ToList();
     }
 
@@ -127,9 +137,10 @@ public static class InventoryScanRules
         return kept.Concat(fresh).Distinct().Take(MaxImages).ToList();
     }
 
-    /// <summary>Whether the message was written for the agent.</summary>
+    /// <summary>Whether the message was written for the agent; own refusals wrap nothing, the database does.</summary>
     public static bool IsRefusal(Exception error)
-        => error is UnauthorizedAccessException or (InvalidOperationException and not ObjectDisposedException);
+        => error is UnauthorizedAccessException
+            or (InvalidOperationException { InnerException: null } and not ObjectDisposedException);
 
     /// <summary>Own refusals as they are, anything else the fixed sentence.</summary>
     public static string ErrorText(Exception error) => IsRefusal(error) ? error.Message : Unusable;
@@ -138,18 +149,29 @@ public static class InventoryScanRules
     public static bool IsBlank(EvidenceLineInput line)
         => string.IsNullOrWhiteSpace(line.ItemId) && string.IsNullOrWhiteSpace(line.ItemName);
 
-    /// <summary>Read items as positions; lines that stay remain the same objects.</summary>
+    /// <summary>Read items as positions; lines that stay remain the same objects. Refuses before changing any.</summary>
     public static List<EvidenceLineInput> Merge(IEnumerable<EvidenceLineInput> existing, IEnumerable<ScannedItem> items, bool replace)
     {
         List<EvidenceLineInput> lines = replace ? [] : existing.Where(l => !IsBlank(l)).ToList();
+        var sums = lines.ToDictionary(l => l, l => (long)l.Quantity);
         foreach (var item in items)
         {
-            if (lines.FirstOrDefault(l => IsSame(l, item)) is { } line)
+            var line = lines.FirstOrDefault(l => IsSame(l, item));
+            if (line is null)
             {
-                line.Quantity = (int)Math.Min((long)line.Quantity + item.Quantity, int.MaxValue);
-                continue;
+                line = new EvidenceLineInput { ItemId = item.ItemId, ItemName = item.Name };
+                lines.Add(line);
+                sums[line] = 0;
             }
-            lines.Add(new EvidenceLineInput { ItemId = item.ItemId, ItemName = item.Name, Quantity = item.Quantity });
+            sums[line] += item.Quantity;
+        }
+        if (lines.Find(l => sums[l] > int.MaxValue) is { } tooMuch)
+        {
+            throw new InvalidOperationException($"Die Menge von „{tooMuch.ItemName.Trim()}“ wird zu groß.");
+        }
+        foreach (var line in lines)
+        {
+            line.Quantity = (int)sums[line];
         }
         return lines;
     }

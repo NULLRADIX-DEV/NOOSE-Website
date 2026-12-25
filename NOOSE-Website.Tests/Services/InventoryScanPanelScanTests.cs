@@ -84,6 +84,39 @@ public sealed class InventoryScanPanelScanTests
         Assert.Contains("_pictures.Clear();", Method(Panel, "Clear"));
     }
 
+    [Fact]
+    public void RefusedTakeOver_KeepsTheResult()
+    {
+        var method = Method(Panel, "ApplyAsync");
+
+        var handed = method.IndexOf("await OnApply.InvokeAsync(", StringComparison.Ordinal);
+        Assert.True(handed >= 0 && handed < method.IndexOf("Clear();", StringComparison.Ordinal));
+        Assert.Contains("private bool MayApply => !Disabled && !_applying", Panel);
+    }
+
+    [Fact]
+    public void Saving_AsksAboutAnOpenResult_BeforeAnythingIsBooked()
+    {
+        var method = Method(Editor, "SaveCoreAsync");
+
+        var question = method.IndexOf("_scan is { HasOpenResult: true } && !await ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
+        Assert.True(question >= 0 && question < method.IndexOf("Evidence.CreateEntryAsync", StringComparison.Ordinal));
+        Assert.Contains("@ref=\"_scan\"", Editor);
+    }
+
+    [Fact]
+    public void ResultView_KeepsThePicturesOpenable()
+    {
+        var result = Panel[Panel.IndexOf("@foreach (var image in _readImages)", StringComparison.Ordinal)..];
+
+        Assert.Equal(2, Regex.Count(Panel, @"@foreach \(var picture in _pictures\)"));
+        Assert.Contains("EnlargeAsync(image)", result[..result.IndexOf("</div>", StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void ClearingHint_IsForExistingEntries()
+        => Assert.Contains("@if (IsEdit && _input.Lines.Count > LargeEntry)", Editor);
+
     private static string Method(string razor, string name)
         => RazorCode.SplitMembers(razor).Single(m => RazorCode.MemberName(m) == name);
 

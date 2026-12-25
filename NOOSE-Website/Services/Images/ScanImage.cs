@@ -12,11 +12,15 @@ public static class ScanImage
     /// <summary>Longest side of the small copy shown before reading.</summary>
     public const int PreviewLongSide = 256;
 
+    /// <summary>Longest side of the copy opened for comparing.</summary>
+    public const int LargeLongSide = 1600;
+
     /// <summary>Largest lossless picture sent; base64 adds a third and the API stops at 10 MB.</summary>
     private const int MaxPngBytes = 7_000_000;
 
     private const int JpegQuality = 92;
     private const int PreviewQuality = 70;
+    private const int LargeQuality = 80;
 
     private const string Animated = "Animierte Bilder lassen sich nicht auslesen.";
 
@@ -35,13 +39,20 @@ public static class ScanImage
     }
 
     /// <summary>Small copy as a data address of a few kilobytes; refuses what <see cref="PrepareAsync"/> refuses.</summary>
-    public static async Task<string> PreviewAsync(Stream content, CancellationToken cancellationToken = default)
+    public static Task<string> PreviewAsync(Stream content, CancellationToken cancellationToken = default)
+        => DataAddressAsync(content, PreviewLongSide, PreviewQuality, cancellationToken);
+
+    /// <summary>Readable copy as a data address; build it only when it is opened.</summary>
+    public static Task<string> LargeAsync(Stream content, CancellationToken cancellationToken = default)
+        => DataAddressAsync(content, LargeLongSide, LargeQuality, cancellationToken);
+
+    private static async Task<string> DataAddressAsync(Stream content, int maxLongSide, int quality, CancellationToken cancellationToken)
     {
         var (picture, _) = await OutgoingImage.DecodeAsync(content, Animated, cancellationToken);
         using var upright = picture;
-        using var small = Shrink(upright, PreviewLongSide);
+        using var small = Shrink(upright, maxLongSide);
         using var image = SKImage.FromBitmap(small ?? upright);
-        return "data:image/webp;base64," + Convert.ToBase64String(Encode(image, SKEncodedImageFormat.Webp, PreviewQuality));
+        return "data:image/webp;base64," + Convert.ToBase64String(Encode(image, SKEncodedImageFormat.Webp, quality));
     }
 
     /// <summary>Smaller copy, or null when the picture already fits.</summary>

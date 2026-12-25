@@ -76,6 +76,18 @@ public sealed class ScanImageTests
     }
 
     [Fact]
+    public async Task Large_IsReadableButCapped()
+    {
+        const string head = "data:image/webp;base64,";
+
+        var large = await ScanImage.LargeAsync(new MemoryStream(TestImages.Jpeg(3200, 1800)));
+
+        Assert.StartsWith(head, large);
+        using var shown = SKBitmap.Decode(Convert.FromBase64String(large[head.Length..]));
+        Assert.Equal((1600, 900), (shown.Width, shown.Height));
+    }
+
+    [Fact]
     public async Task Preview_RefusesWhatCannotBeRead()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(

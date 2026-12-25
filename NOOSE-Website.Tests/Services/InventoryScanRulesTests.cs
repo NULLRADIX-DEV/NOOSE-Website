@@ -6,6 +6,8 @@ namespace NOOSE_Website.Tests.Services;
 /// <summary>Tiles become items in code, and the shown totals decide whether the sum can be trusted.</summary>
 public sealed class InventoryScanRulesTests
 {
+    private const string SamePlate = "Dieses Kennzeichen kommt mehrfach vor, übernimm nur den aktuellen Stand.";
+
     private const string SampleTiles = """
         { "name": "Ramune", "katalogname": null, "menge": 50, "gewicht_kg": 15 },
         { "name": "Ramune", "katalogname": null, "menge": 50, "gewicht_kg": 15 },
@@ -216,9 +218,37 @@ public sealed class InventoryScanRulesTests
             Inventory(Tile("Dango", "17"), "17", title: "\"Inventar\""),
             Inventory(Tile("Dango", "16"), "16")));
 
-        Assert.Equal(new[] { false, false, true, true }, result.Inventories.Select(i => i.Verified).ToArray());
+        Assert.Equal(new[] { false, false, true, false }, result.Inventories.Select(i => i.Verified).ToArray());
         Assert.All(result.Inventories.Take(2), i => Assert.Equal(
             "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.", Assert.Single(i.Warnings)));
+        Assert.Equal(SamePlate, Assert.Single(result.Inventories[3].Warnings));
+    }
+
+    [Fact]
+    public void SameTrunkAtTwoTimes_IsNeverPreselected()
+    {
+        var found = Evaluate(Answer(
+            Inventory(Tile("Dango", "17"), "17"),
+            Inventory(Tile("Dango", "20"), "20", title: "\"Kofferraum (trns-prt)\""),
+            Inventory(Tile("Dango", "5"), "5", title: "\"Kofferraum (LS 1)\"")), images: 3).Inventories;
+
+        Assert.All(found.Take(2), i =>
+        {
+            Assert.Equal(SamePlate, Assert.Single(i.Warnings));
+            Assert.False(i.Verified);
+        });
+        Assert.Empty(found[2].Warnings);
+        Assert.Equal(new[] { 2 }, InventoryScanRules.Preselect(found, single: false).ToArray());
+    }
+
+    [Fact]
+    public void InventoriesWithoutAPlate_AreNotTheSameVehicle()
+    {
+        var found = Evaluate(Answer(
+            Inventory(Tile("Dango", "17"), "17", title: "\"Inventar\""),
+            Inventory(Tile("Dango", "20"), "20", title: "\"Inventar\""))).Inventories;
+
+        Assert.All(found, i => Assert.True(i.Verified));
     }
 
     [Fact]
@@ -335,10 +365,14 @@ public sealed class InventoryScanRulesTests
     [Fact]
     public void SeveralResults_OnlyCheckedTrunksArePreselected()
     {
-        ScannedInventory[] found = [Found(true), Found(false, "TRNS PRT"), Found(true, "TRNS PRT"), Found(true, "LS 1")];
+        ScannedInventory[] found = [Found(true), Found(false, "LS 2"), Found(true, "TRNS PRT"), Found(true, "LS 1")];
 
         Assert.Equal(new[] { 2, 3 }, InventoryScanRules.Preselect(found, single: false).ToArray());
         Assert.Empty(InventoryScanRules.Preselect(found, single: true));
+
+        // same plate, other spelling
+        found[1] = Found(true, "trns-prt");
+        Assert.Equal(new[] { 3 }, InventoryScanRules.Preselect(found, single: false).ToArray());
     }
 
     [Fact]
@@ -391,6 +425,8 @@ public sealed class InventoryScanRulesTests
         Assert.Equal("Kein Recht.", InventoryScanRules.ErrorText(new UnauthorizedAccessException("Kein Recht.")));
         Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new ObjectDisposedException("db")));
         Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new HttpRequestException("socket")));
+        Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(
+            new InvalidOperationException("transient failure", new TimeoutException())));
         Assert.Equal(InventoryScanRules.Unusable, InventoryScanRules.ErrorText(new OperationCanceledException()));
     }
 
@@ -451,10 +487,16 @@ public sealed class InventoryScanRulesTests
     }
 
     [Fact]
-    public void Merge_NeverOverflows()
+    public void Merge_RefusesATooLargeSum_AndChangesNothing()
     {
-        var line = Assert.Single(InventoryScanRules.Merge([Line("Dango", int.MaxValue)], [new ScannedItem("Dango", null, 1)], replace: false));
+        var ramune = Line("Ramune", 5);
+        var dango = Line("Dango", int.MaxValue);
 
-        Assert.Equal(int.MaxValue, line.Quantity);
+        var error = Assert.Throws<InvalidOperationException>(() => InventoryScanRules.Merge([ramune, dango],
+            [new ScannedItem("Ramune", null, 3), new ScannedItem("Dango", null, 1)], replace: false));
+
+        Assert.Equal("Die Menge von „Dango“ wird zu groß.", error.Message);
+        Assert.True(InventoryScanRules.IsRefusal(error));
+        Assert.Equal((5, int.MaxValue), (ramune.Quantity, dango.Quantity));
     }
 }

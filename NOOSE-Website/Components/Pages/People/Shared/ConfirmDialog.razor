@@ -4,7 +4,7 @@
         <MudText Typo="Typo.body1">@Text</MudText>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
+        <MudButton OnClick="Cancel">@CancelText</MudButton>
         <MudButton Color="@Colour" Variant="Variant.Filled" OnClick="Confirm">@ConfirmText</MudButton>
     </DialogActions>
 </MudDialog>
@@ -15,6 +15,7 @@
     [Parameter] public string Title { get; set; } = "Bestätigen";
     [Parameter] public string Text { get; set; } = string.Empty;
     [Parameter] public string ConfirmText { get; set; } = "Löschen";
+    [Parameter] public string CancelText { get; set; } = "Abbrechen";
 
     /// <summary>Colour of the confirm button; red is right for a deletion and wrong for everything else.</summary>
     [Parameter] public Color Colour { get; set; } = Color.Error;
@@ -29,7 +30,7 @@
     /// (ConfirmDialogLabelTests pins it).
     /// </remarks>
     public static async Task<bool> ShowAsync(IDialogService dialog, string title, string text,
-        string confirmText = "Löschen", Color colour = Color.Error)
+        string confirmText = "Löschen", Color colour = Color.Error, string cancelText = "Abbrechen")
     {
         var parameters = new DialogParameters<ConfirmDialog>
         {
@@ -37,6 +38,7 @@
             { x => x.Text, text },
             { x => x.ConfirmText, confirmText },
             { x => x.Colour, colour },
+            { x => x.CancelText, cancelText },
         };
         var reference = await dialog.ShowAsync<ConfirmDialog>(title, parameters);
         var result = await reference.Result;

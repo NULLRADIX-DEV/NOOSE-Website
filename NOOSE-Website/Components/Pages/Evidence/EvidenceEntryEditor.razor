@@ -102,8 +102,8 @@ else
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Unbekannte Bezeichnungen werden beim Speichern automatisch als neues Item angelegt.
                 </MudText>
-                <InventoryScanPanel HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
-                @if (_input.Lines.Count > LargeEntry)
+                <InventoryScanPanel @ref="_scan" HasItems="@(_input.Lines.Any(l => !InventoryScanRules.IsBlank(l)))" Disabled="_saving" OnApply="ApplyScan" />
+                @if (IsEdit && _input.Lines.Count > LargeEntry)
                 {
                     @* clearings produce entries far larger than this form is comfortable with *@
                     <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
@@ -216,6 +216,7 @@ else
     private const int LargeEntry = 25;
 
     private MudForm _form = default!;
+    private InventoryScanPanel? _scan;
     private EvidenceEntryInput _input = new();
     private List<Agent> _agents = new();
     private ClaimsPrincipal _user = default!;
@@ -467,6 +468,12 @@ else
     {
         await _form.ValidateAsync();
         if (!_form.IsValid)
+        {
+            return;
+        }
+        if (_scan is { HasOpenResult: true } && !await ConfirmDialog.ShowAsync(DialogService, "Ohne die ausgelesene Liste speichern?",
+                "Die ausgelesene Liste ist noch nicht übernommen. Trotzdem speichern?",
+                confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
         {
             return;
         }
