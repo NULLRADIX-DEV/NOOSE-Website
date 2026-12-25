@@ -194,17 +194,9 @@
                 @* someone presents live: a notice with a way in, for whoever may watch *@
                 <LivePresentationBanner />
                 @* safety net: a single page error must not kill the whole circuit *@
-                <ErrorBoundary @key="CurrentLocation.Path">
-                    <ChildContent>
-                        @Body
-                    </ChildContent>
-                    <ErrorContent>
-                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-4">
-                            Ein unerwarteter Fehler ist aufgetreten – die Aktion wurde abgebrochen.
-                            <MudLink Href="@($"/{CurrentPath}")" Color="Color.Inherit"><b>Seite neu laden</b></MudLink>
-                        </MudAlert>
-                    </ErrorContent>
-                </ErrorBoundary>
+                <PageErrorBoundary @key="CurrentLocation.Path">
+                    @Body
+                </PageErrorBoundary>
             }
         </MudContainer>
 

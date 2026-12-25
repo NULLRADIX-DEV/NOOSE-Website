@@ -3,6 +3,8 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout StatusPageLayout
 @using System.Diagnostics
+@using Microsoft.AspNetCore.Diagnostics
+@using NOOSE_Website.Services.Errors
 
 <PageTitle>Fehler · FIB</PageTitle>
 
@@ -13,9 +15,15 @@
             <MudText Typo="Typo.h5" Align="Align.Center">Ein Fehler ist aufgetreten</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
                 Bei der Verarbeitung deiner Anfrage ist etwas schiefgelaufen. Bitte versuche es erneut –
-                besteht das Problem weiter, wende dich an die FIB-Administration.
+                besteht das Problem weiter, @(Number is null ? "wende dich an die FIB-Administration." : "gib die Nummer an die FIB-Administration weiter.")
             </MudText>
-            @if (ShowRequestId)
+            @if (Number is not null)
+            {
+                <MudText Typo="Typo.body1" Align="Align.Center">
+                    Nummer <b>@Number</b>
+                </MudText>
+            }
+            else if (ShowRequestId)
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary" Align="Align.Center">
                     Anfrage-ID: <code>@RequestId</code>
@@ -41,7 +49,14 @@
 
     private string? RequestId { get; set; }
     private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+    private string? Number { get; set; }
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+        if (HttpContext?.Features.Get<IExceptionHandlerPathFeature>()?.Error is { } error)
+        {
+            Number = ErrorNumber.For(error);
+        }
+    }
 }

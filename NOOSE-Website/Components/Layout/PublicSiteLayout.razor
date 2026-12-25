@@ -28,7 +28,9 @@
         }
 
         <div class="mt-4 noose-seite-inhalt">
-            @Body
+            <PageErrorBoundary>
+                @Body
+            </PageErrorBoundary>
         </div>
 
         <LegalFooter />
