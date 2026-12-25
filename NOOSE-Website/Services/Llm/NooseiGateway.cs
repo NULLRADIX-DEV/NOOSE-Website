@@ -27,6 +27,8 @@ public delegate Task<NooseiToolOutcome> NooseiToolExecutor(LlmToolCall call, Can
 
 /// <summary>One user-visible NOOSEI request. May cost several rounds; it is billed exactly once.</summary>
 /// <param name="CountsAsUse">False when the caller may retry one click several times and counts the use itself.</param>
+/// <param name="LogAnswer">False keeps the answer text out of the request log.</param>
+/// <param name="TurnTimeoutSeconds">Replaces the upstream's own turn clock.</param>
 public sealed record NooseiCall(
     LlmFeature Feature,
     IReadOnlyList<LlmMessage> Messages,
@@ -43,7 +45,9 @@ public sealed record NooseiCall(
     bool RequireCapableProviders = false,
     bool CountsAsUse = true,
     // read at logging
-    Func<NooseiSources>? Evidence = null);
+    Func<NooseiSources>? Evidence = null,
+    bool LogAnswer = true,
+    int? TurnTimeoutSeconds = null);
 
 /// <summary>What one request produced, plus what it cost the agent's weekly quota.</summary>
 /// <remarks><paramref name="Truncated" /> means the token cap cut the answer off; callers that parse a fixed
@@ -83,7 +87,8 @@ public class NooseiGateway(
     ILogger<NooseiGateway> logger,
     ITestLockService? testLocks = null,
     Usage.IUsageTracker? usage = null,
-    IClaudeGiftService? gift = null) : INooseiGateway
+    IClaudeGiftService? gift = null,
+    IInventoryScanBudget? scans = null) : INooseiGateway
 {
     /// <summary>Shown to the agent under a rescued partial answer. The stored <c>Truncated</c> chip says an answer was
     /// cut off; only this says the clock did it, which is the one case where asking again is cheaper than it looks.</summary>
@@ -143,14 +148,23 @@ public class NooseiGateway(
         // switch of the upstream would otherwise send half its transcript to one endpoint under one model id and
         // half to the other, and be judged against a boost it never spent under
         var providerState = await providerService.GetStateAsync(cancellationToken);
-        var status = await quota.EnsureAvailableAsync(actor, cancellationToken, providerState.BoostPercent, call.Feature);
-        var gifted = gift is not null && await gift.IsGiftedAsync(actor, cancellationToken);
+        // own lane: always Claude
+        var scan = call.Feature == LlmFeature.InventoryScan;
+        if (scan)
+        {
+            await EnsureScanAsync(actor, cancellationToken);
+        }
+        else
+        {
+            await quota.EnsureAvailableAsync(actor, cancellationToken, providerState.BoostPercent, call.Feature);
+        }
+        var gifted = scan || (gift is not null && await gift.IsGiftedAsync(actor, cancellationToken));
         var provider = gifted ? LlmProvider.Claude : providerState.Active;
         var agentId = actor.GetAgentId() ?? throw new UnauthorizedAccessException("FIBI steht in dieser Rolle nicht zur Verfügung.");
 
         // the whole turn gets one budget; HttpClient.Timeout only bounds a single round
         var turnCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        turnCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _o.TurnTimeoutSecondsFor(provider))));
+        turnCts.CancelAfter(TurnClock(call, provider));
 
         var watch = Stopwatch.StartNew();
         var messages = new List<LlmMessage>(call.Messages);
@@ -194,7 +208,7 @@ public class NooseiGateway(
                     result = await RoundAsync();
                 }
                 // own clock too
-                catch (Exception ex) when (gifted && rounds == 1 && !cancellationToken.IsCancellationRequested
+                catch (Exception ex) when (gifted && !scan && rounds == 1 && !cancellationToken.IsCancellationRequested
                     && (ex is not OperationCanceledException || turnCts.IsCancellationRequested))
                 {
                     logger.LogWarning(ex, "FIBI: Claude nicht verfügbar, Turn läuft über {Provider}.", providerState.Active);
@@ -205,7 +219,7 @@ public class NooseiGateway(
                         turnCts.Dispose();
                         turnCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     }
-                    turnCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _o.TurnTimeoutSecondsFor(provider))));
+                    turnCts.CancelAfter(TurnClock(call, provider));
                     offerTools = !looping && OffersTools(call, rounds, total, provider);
                     result = await RoundAsync();
                 }
@@ -357,10 +371,17 @@ public class NooseiGateway(
         }
         finally
         {
-            _ = status;
             turnCts.Dispose();
         }
     }
+
+    private Task EnsureScanAsync(ClaimsPrincipal actor, CancellationToken cancellationToken)
+        => scans?.EnsureAsync(actor, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Das Auslesen ist gerade nicht verfügbar. Bitte trag die Gegenstände von Hand ein.");
+
+    private TimeSpan TurnClock(NooseiCall call, LlmProvider provider)
+        => TimeSpan.FromSeconds(Math.Max(5, call.TurnTimeoutSeconds ?? _o.TurnTimeoutSecondsFor(provider)));
 
     private static bool IsCutOff(LlmResult? result)
         => string.Equals(result?.FinishReason, "length", StringComparison.OrdinalIgnoreCase);
@@ -487,7 +508,7 @@ public class NooseiGateway(
             success,
             error,
             call.LoggedPrompt,
-            success ? last?.Text : null,
+            success && call.LogAnswer ? last?.Text : null,
             RequestLogText.WithEvidence(refs, call.Evidence?.Invoke()),
             trace,
             gifted);

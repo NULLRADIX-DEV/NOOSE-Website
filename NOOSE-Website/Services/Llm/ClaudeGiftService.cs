@@ -90,7 +90,8 @@ public class ClaudeGiftService(
         var from = MonthStartUtc(DateTime.Now);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.LlmRequests.AsNoTracking()
-            .Where(x => x.CreatedAt >= from && x.Provider == ProviderName)
+            // scans: own budget
+            .Where(x => x.CreatedAt >= from && x.Provider == ProviderName && x.Feature != LlmFeature.InventoryScan)
             .SumAsync(x => (decimal?)x.CostUsd, cancellationToken) ?? 0m;
     }
 
