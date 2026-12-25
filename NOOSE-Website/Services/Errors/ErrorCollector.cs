@@ -37,12 +37,12 @@ public sealed class ErrorCollector(TimeProvider? clock = null)
     /// <summary>Counts one exception object once; ignored ones not at all.</summary>
     public void Record(Exception ex, string? page)
     {
-        if (Paused.Value > 0 || IsIgnored(ex))
+        if (Paused.Value > 0 || ErrorRules.IsIgnored(ex))
         {
             return;
         }
         var real = ErrorNumber.Unwrap(ex);
-        if (IsIgnored(real) || _counted.TryGetValue(real, out _))
+        if (ErrorRules.IsIgnored(real) || _counted.TryGetValue(real, out _))
         {
             return;
         }
@@ -160,17 +160,6 @@ public sealed class ErrorCollector(TimeProvider? clock = null)
 
     private static string? PageOf(string? page)
         => string.IsNullOrWhiteSpace(page) ? null : Clip(page, MaxPageLength);
-
-    // cancelled bundles too
-    private static bool IsIgnored(Exception ex)
-    {
-        if (ex is not AggregateException aggregate)
-        {
-            return ErrorRules.IsIgnored(ex);
-        }
-        var inner = aggregate.Flatten().InnerExceptions;
-        return inner.Count > 0 && inner.All(ErrorRules.IsIgnored);
-    }
 
     private sealed class Resume : IDisposable
     {

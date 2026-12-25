@@ -40,7 +40,7 @@
             {
                 http.Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
-            return ErrorNumber.For(ex);
+            return ErrorRules.IsIgnored(ex) ? null : ErrorNumber.For(ex);
         }
         catch
         {

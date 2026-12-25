@@ -42,7 +42,7 @@ public class ErrorGroup
     [Column("Status")]
     public ErrorStatus Status { get; set; }
 
-    /// <summary>Build that was running when the error was marked done.</summary>
+    /// <summary>Build the error was last seen in when it was marked done.</summary>
     [Column("ErledigtFassung")]
     public string? ResolvedBuild { get; set; }
 

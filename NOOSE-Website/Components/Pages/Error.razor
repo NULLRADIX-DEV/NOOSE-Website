@@ -58,7 +58,10 @@
         {
             try
             {
-                Number = ErrorNumber.For(error);
+                if (!ErrorRules.IsIgnored(error))
+                {
+                    Number = ErrorNumber.For(error);
+                }
             }
             catch
             {

@@ -375,6 +375,23 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void TheRecentErrorSum_TranslatesToAGroupedSum()
+    {
+        List<string> numbers = ["F-22222"];
+        var from = new DateOnly(2026, 12, 9);
+        var today = new DateOnly(2026, 12, 15);
+        var sql = _db.ErrorDays.AsNoTracking()
+            .Where(d => numbers.Contains(d.Number) && d.Day >= from && d.Day <= today)
+            .GroupBy(d => d.Number)
+            .Select(g => new { Number = g.Key, Count = g.Sum(d => d.Count) })
+            .ToQueryString();
+
+        Assert.Contains("SUM(", sql, StringComparison.Ordinal);
+        Assert.Contains("GROUP BY", sql, StringComparison.Ordinal);
+        Assert.Contains("IN (", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheBountySum_TranslatesToAGroupedSum()
     {
         // this is the number an anonymous visitor reads; "could not be translated" here is an HTTP 500 on /gesucht

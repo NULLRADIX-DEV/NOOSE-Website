@@ -22,7 +22,8 @@ public static partial class ErrorNumber
         => Numbers.GetValue(Unwrap(ex), static e => Hash($"{e.GetType().FullName}|{Place(e)}"));
 
     /// <summary>Number of an error that was only logged.</summary>
-    public static string ForLog(string category, string template) => Hash($"{category}|{template}");
+    public static string ForLog(string category, string template)
+        => Hash($"{category}|{ErrorText.Clean(template)}");
 
     /// <summary>The method of our code that failed, without compiler names.</summary>
     public static string Place(Exception ex)

@@ -1,10 +1,14 @@
 @inject NavigationManager Nav
 
 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-4">
-    <div>Das hat nicht geklappt, der Fehler wurde festgehalten.</div>
     @if (!string.IsNullOrEmpty(Number))
     {
+        <div>Das hat nicht geklappt, der Fehler wurde festgehalten.</div>
         <div>Nummer <b>@Number</b></div>
+    }
+    else
+    {
+        <div>Das hat nicht geklappt.</div>
     }
     @if (RendererInfo.IsInteractive)
     {

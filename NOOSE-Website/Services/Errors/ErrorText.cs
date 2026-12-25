@@ -60,7 +60,7 @@ public static partial class ErrorText
         var parts = new List<string>();
         foreach (var current in Walk(ex))
         {
-            // repeats the inner ones
+            // repeats inner ones
             if (current is AggregateException)
             {
                 continue;
@@ -146,11 +146,11 @@ public static partial class ErrorText
     [GeneratedRegex(@"(?<=\bKey: |\bActual value was ).+")]
     private static partial Regex Unquoted();
 
-    [GeneratedRegex(@"(?<=\bPath: )(?:\['[^\]]*'\]|[^ |])+")]
+    [GeneratedRegex(@"(?<=\bPath: ).+?(?= \| LineNumber|$)")]
     private static partial Regex JsonPath();
 
     // keeps closing quotes
-    [GeneratedRegex(@"(?i)\b[a-z][a-z0-9+.-]*://[^\s""'“”«»‘’]+")]
+    [GeneratedRegex(@"(?i)(?<![a-z])[a-z][a-z0-9+.-]*://[^\s""'“”«»‘’]+")]
     private static partial Regex Url();
 
     [GeneratedRegex(@"(?<![\w.+-])[\w.+-]+(?:['’][\w.+-]+)*@[\w-]+(?:\.[\w-]+)*")]

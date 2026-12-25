@@ -63,6 +63,12 @@ public sealed class PageErrorBoundaryScanTests
         Assert.Contains("Nummer <b>@Number</b>", page, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Common", "Shared", "PageErrorBoundary.razor")]
+    [InlineData("Pages", "Error.razor")]
+    public void No_number_for_an_ignored_error(params string[] path)
+        => Assert.Contains("ErrorRules.IsIgnored(", Read(path), StringComparison.Ordinal);
+
     [Fact]
     public void Error_section_is_admin_only()
         => Assert.Matches(

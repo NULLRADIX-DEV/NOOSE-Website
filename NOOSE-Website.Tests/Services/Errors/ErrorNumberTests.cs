@@ -75,6 +75,17 @@ public sealed class ErrorNumberTests
     }
 
     [Fact]
+    public void Aggregate_is_ignored_only_without_a_real_error()
+    {
+        var cancelled = new AggregateException(
+            new OperationCanceledException(), new AggregateException(new TaskCanceledException()));
+        var mixed = new AggregateException(new OperationCanceledException(), new IOException("x"));
+
+        Assert.True(ErrorRules.IsIgnored(cancelled), "Nur Abbrüche werden gezählt.");
+        Assert.False(ErrorRules.IsIgnored(mixed), "Echter Fehler im Bündel wird ignoriert.");
+    }
+
+    [Fact]
     public void Same_place_same_number()
     {
         var first = Record.Exception(() => Thrower.Own(typeof(InvalidOperationException)))!;
@@ -150,6 +161,17 @@ public sealed class ErrorNumberTests
         Assert.Matches(Format, number);
         Assert.Equal(number, ErrorNumber.ForLog("Kategorie", "Lauf {Id} fehlgeschlagen"));
         Assert.NotEqual(number, ErrorNumber.ForLog("Kategorie", "Lauf {Id} abgebrochen"));
+    }
+
+    [Fact]
+    public void Ids_in_a_logged_text_do_not_change_the_number()
+    {
+        var number = ErrorNumber.ForLog("Kategorie", "Lauf 7f3c1a52-0000-4000-8000-000000000001 fehlgeschlagen");
+
+        Assert.Equal(number,
+            ErrorNumber.ForLog("Kategorie", "Lauf 9b2d4e10-1111-4111-8111-111111111111 fehlgeschlagen"));
+        Assert.NotEqual(number,
+            ErrorNumber.ForLog("Kategorie", "Lauf 7f3c1a52-0000-4000-8000-000000000001 abgebrochen"));
     }
 
     [Theory]

@@ -24,6 +24,17 @@ public static class ErrorRules
 
     /// <summary>True for a cancelled request or a lost connection; an HTTP timeout counts.</summary>
     public static bool IsIgnored(Exception ex)
+    {
+        if (ex is not AggregateException aggregate)
+        {
+            return IsBreakOff(ex);
+        }
+        // cancelled bundles too
+        var inner = aggregate.Flatten().InnerExceptions;
+        return inner.Count > 0 && inner.All(IsBreakOff);
+    }
+
+    private static bool IsBreakOff(Exception ex)
         => ex is OperationCanceledException && ex.InnerException is not TimeoutException
            || ex is JSDisconnectedException or ConnectionResetException or ConnectionAbortedException;
 

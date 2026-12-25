@@ -45,6 +45,9 @@ public sealed class ErrorTextTests
     [InlineData("GET HTTPS://example.org/Max and ftp://host/Muster", "GET … and …")]
     [InlineData("Mail o'brien@fib.de an max@localhost", "Mail … an …")]
     [InlineData("User 'o'brien@fib.de' for '(Max) Muster'", "User '…'")]
+    [InlineData("Hook_https://example.org/Max failed", "Hook_… failed")]
+    [InlineData("404https://example.org/Max failed", "404… failed")]
+    [InlineData("Path: $['A]B Muster'].Id | LineNumber: 0", "Path: … | LineNumber: 0")]
     public void Clean_masks_hard_cases(string input, string expected)
         => Assert.Equal(expected, ErrorText.Clean(input));
 
