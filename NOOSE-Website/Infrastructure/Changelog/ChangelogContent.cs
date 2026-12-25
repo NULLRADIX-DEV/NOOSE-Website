@@ -1186,6 +1186,8 @@ public static class ChangelogContent
                 "Bedienung"),
             Neu("3.2.74-routen-aktivitaet", "In einer Route trägst du jetzt ein, wie viele Personen gerade dort oder an einer "
                 + "Station sind. Die Akte zeigt Verlauf und Stoßzeiten, die Statistik vergleicht alle Routen.", "Akten"),
+            Besser("3.2.75-asservate-kassenhinweis", "Die Asservatenkammer weist jetzt darauf hin, dass Schwarzgeld und "
+                + "Grüngeld in der Kasse gebucht werden, und führt mit einem Klick dorthin.", "Asservate"),
         ]),
     ];
 }

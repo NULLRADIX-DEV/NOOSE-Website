@@ -334,6 +334,8 @@ internal static class InvestigationChapter
                 <p>Die <strong>Asservatenkammer</strong> führt Buch über sichergestellte Gegenstände. Jede
                 Bewegung ist eine Buchung: <em>Einlagerung</em> oder <em>Herausnahme</em>, mit Menge, Datum
                 und dem Agenten, der sie vorgenommen hat.</p>
+                <p><strong>Geld gehört nicht hierher.</strong> Schwarzgeld und Grüngeld buchst du in der
+                <em>Kasse</em>.</p>
                 <p><strong>Einlagern darf jeder Agent, eine Herausnahme bucht erst ein Senior Special
                 Agent.</strong> Was hereinkommt, trägst du also selbst ein; was hinausgeht, buchst du ab diesem
                 Dienstgrad selbst, darunter lässt du es buchen. Eine Buchung nachträglich ändern oder löschen
