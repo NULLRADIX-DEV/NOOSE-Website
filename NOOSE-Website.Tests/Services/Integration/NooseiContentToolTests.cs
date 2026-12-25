@@ -106,7 +106,7 @@ public sealed class NooseiContentToolTests
         var tool = Build(ctx, comments: new CommentService(ctx.Factory, Substitute.For<INotificationService>()));
 
         var result = await tool.InvokeAsync(
-            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"kommentare"}"""),
+            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"notizen"}"""),
             NooseiToolContext.From(Junior()));
 
         Assert.False(result.IsError);
@@ -124,7 +124,7 @@ public sealed class NooseiContentToolTests
         var tool = Build(ctx, comments: new CommentService(ctx.Factory, Substitute.For<INotificationService>()));
 
         var result = await tool.InvokeAsync(
-            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"kommentare","max":2}"""),
+            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"notizen","max":2}"""),
             NooseiToolContext.From(Junior()));
 
         // "two comments" must never read as "that is all of them"
@@ -142,7 +142,7 @@ public sealed class NooseiContentToolTests
         var tool = Build(ctx, comments: new CommentService(ctx.Factory, Substitute.For<INotificationService>()));
 
         var result = await tool.InvokeAsync(
-            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"kommentare","max":2,"ab":2}"""),
+            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"notizen","max":2,"ab":2}"""),
             NooseiToolContext.From(Junior()));
 
         Assert.Contains("(2 von 5, ab 2)", result.Text);
@@ -221,7 +221,7 @@ public sealed class NooseiContentToolTests
         // silently answering "no messages" would read as "this is quiet", not "wrong question"
         Assert.True(result.IsError);
         Assert.Contains("Person", result.Text);
-        Assert.Contains("kommentare", result.Text);
+        Assert.Contains("notizen", result.Text);
         await chat.DidNotReceive().GetMessagesAsync(
             Arg.Any<string>(), Arg.Any<ViewerScope>(), Arg.Any<int>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>());
     }
@@ -235,7 +235,7 @@ public sealed class NooseiContentToolTests
         var tool = Build(ctx, comments: new CommentService(ctx.Factory, Substitute.For<INotificationService>()));
 
         var result = await tool.InvokeAsync(
-            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"kommentare"}"""),
+            Args($$"""{"typ":"Person","id":"{{OpenPerson}}","inhalt":"notizen"}"""),
             NooseiToolContext.From(Junior()));
 
         // children have no route of their own; a chip must lead to the record they sit in
@@ -256,6 +256,6 @@ public sealed class NooseiContentToolTests
             NooseiToolContext.From(Leader()));
 
         Assert.True(result.IsError);
-        Assert.Contains("kommentare", result.Text);
+        Assert.Contains("notizen", result.Text);
     }
 }

@@ -110,7 +110,7 @@ public static class TimelineDisplay
         }
         if (entityType == nameof(Comment))
         {
-            return (TimelineCategory.Comment, $"Kommentar {Verb("geschrieben", "gelöscht")}");
+            return (TimelineCategory.Comment, $"Notiz {Verb("geschrieben", "gelöscht")}");
         }
         if (entityType == nameof(Source))
         {

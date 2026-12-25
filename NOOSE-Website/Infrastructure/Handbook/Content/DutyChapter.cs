@@ -346,7 +346,7 @@ internal static class DutyChapter
                 "Die Glocke - was dort landet und warum.",
                 """
                 <p>Oben rechts sitzt die <strong>Glocke</strong>. Dort landet alles, was dich persönlich
-                betrifft: eine Erwähnung in einem Kommentar, eine fällige Wiedervorlage, eine Änderung an einer
+                betrifft: eine Erwähnung in einer Notiz, eine fällige Wiedervorlage, eine Änderung an einer
                 Akte, der du folgst, eine Entscheidung über deinen Antrag.</p>
                 <p>Jede Benachrichtigung führt mit einem Klick genau dorthin, wo etwas passiert ist. Gelesene
                 verschwinden aus der Zahl, nicht aus der Liste.</p>
@@ -414,7 +414,7 @@ internal static class DutyChapter
                 <ul>
                 <li><strong>Strg+K</strong> öffnet überall die Schnellsuche - der schnellste Weg zu einer
                 Akte, ohne die aktuelle Seite zu verlassen.</li>
-                <li>Ein <strong>Kommentar</strong> an der Akte ist immer richtig, wenn du dir nicht sicher
+                <li>Eine <strong>Notiz</strong> an der Akte ist immer richtig, wenn du dir nicht sicher
                 bist, wohin etwas gehört.</li>
                 <li>Ein <strong>Bild</strong> fügst du mit Strg+V direkt in ein Textfeld ein; es landet an der
                 Akte, nicht bei dir.</li>

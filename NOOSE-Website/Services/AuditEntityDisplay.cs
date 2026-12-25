@@ -199,7 +199,7 @@ public static class AuditEntityDisplay
         "BewerbungTestAssignment" => "Bewerbungstest-Zuweisung",
         "BewerbungTestDrawRule" => "Ziehungsregel",
         // rows no link can open: personal, private or without a page of their own
-        "Comment" => "Kommentar",
+        "Comment" => "Notiz",
         "Followup" => "Wiedervorlage",
         "GraphCanvasLayout" => "Graph-Layout",
         "LeadDismissal" => "Ermittlungshinweis: Verwerfung",

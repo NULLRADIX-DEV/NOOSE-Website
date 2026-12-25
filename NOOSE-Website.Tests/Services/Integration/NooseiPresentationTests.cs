@@ -482,7 +482,7 @@ public sealed class NooseiPresentationTests
             => tool.InvokeAsync(Args(args), NooseiToolContext.From(Viewer(viewer)));
 
         var everything = await Run("""{"typ":"Präsentation","id":"priv"}""", "inv");
-        var comments = await Run("""{"typ":"Präsentation","id":"priv","inhalt":"kommentare"}""", "inv");
+        var comments = await Run("""{"typ":"Präsentation","id":"priv","inhalt":"notizen"}""", "inv");
         var outsider = await Run("""{"typ":"Präsentation","id":"priv"}""", "jr");
 
         Assert.StartsWith("Präsentation: Lagebild Geheim", everything.Text);

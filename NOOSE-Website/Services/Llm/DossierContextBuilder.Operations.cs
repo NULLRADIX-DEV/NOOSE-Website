@@ -540,7 +540,7 @@ public static partial class DossierContextBuilder
             Line(sb, "Betroffene Bereiche",
                 string.Join(", ", LeakCategoryDisplay.Flags(e.LeakCategories).Select(LeakCategoryDisplay.Name)));
         }
-        Line(sb, "Notizen", e.Notes);
+        Line(sb, "Bemerkungen", e.Notes);
 
         var compromises = await db.AbductionCompromises.AsNoTracking().Where(c => c.AbductionId == id)
             .Select(c => new { c.TargetType, c.TargetId, c.Status, c.Note }).ToListAsync(ct);

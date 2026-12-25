@@ -59,8 +59,8 @@ public static class AdministrationSections
             "Was in der Administration zuletzt geschah"),
         new("wiedervorlagen", "Wiedervorlagen", Icons.Material.Filled.EventRepeat, History, "administration",
             "Wiedervorlagen der Administration"),
-        new("kommentare", "Kommentare", Icons.Material.Filled.Comment, History, "administration",
-            "Kommentare der Administration"),
+        new("kommentare", "Notizen", Icons.Material.Filled.StickyNote2, History, "administration",
+            "Notizen der Administration"),
     ];
 
     public static string Route(Section section) => section.Slug.Length == 0 ? Root : $"{Root}/{section.Slug}";

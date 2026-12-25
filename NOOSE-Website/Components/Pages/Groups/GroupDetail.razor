@@ -219,7 +219,7 @@ else
         }
         @if (TabOn("kommentare"))
         {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
             <CommentPanel EntityType="@nameof(PersonGroup)" EntityId="@_group.Id" User="_user" />
         </RecordSection>
         }

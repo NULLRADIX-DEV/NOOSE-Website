@@ -398,7 +398,7 @@ public sealed class NooseiToolTests
             .Returns(Task.FromResult(Results(
                 new NOOSE_Website.Models.Common.SearchResultGroup("Faction", "Fraktionen",
                     [new NOOSE_Website.Models.Common.SearchHit("Faction", "f1", "Ballas", "", "FIB-F-2026-0001")]),
-                new NOOSE_Website.Models.Common.SearchResultGroup("Comment", "Kommentare",
+                new NOOSE_Website.Models.Common.SearchResultGroup("Comment", "Notizen",
                     [new NOOSE_Website.Models.Common.SearchHit("Comment", "c1", "Waffenlager prüfen", "", "")]))));
         var tool = new SearchRecordsTool(search, Substitute.For<ITagService>());
 
@@ -409,7 +409,7 @@ public sealed class NooseiToolTests
         Assert.Contains("id=f1", result.Text);
         // a comment cannot: it is read through its parent, and an id here would cost the model a round to
         // discover that lies_akte rejects it
-        Assert.Contains("Kommentar | Waffenlager prüfen", result.Text);
+        Assert.Contains("Notiz | Waffenlager prüfen", result.Text);
         Assert.DoesNotContain("id=c1", result.Text);
         Assert.Contains("nicht als Akte lesbar", result.Text);
         // and never the English CLR name

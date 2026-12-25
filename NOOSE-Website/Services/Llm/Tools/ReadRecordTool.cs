@@ -11,7 +11,7 @@ public sealed class ReadRecordTool(IDbContextFactory<AppDbContext> dbFactory, IA
     public string Name => "lies_akte";
 
     public string Description =>
-        "Liest eine Akte vollständig: Stammdaten, Mitglieder, Doks, Quellen, Kommentare und Verknüpfungen. "
+        "Liest eine Akte vollständig: Stammdaten, Mitglieder, Doks, Quellen, Notizen und Verknüpfungen. "
         + "Die Id kommt aus suche_akten.";
 
     public JsonElement ParameterSchema { get; } = NooseiLimits.Schema($$"""

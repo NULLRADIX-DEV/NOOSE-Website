@@ -65,7 +65,7 @@ public sealed class CaptureCommands(
     public static ModalProperties NoteModal(string type, string id)
         => new(BotIds.Make("mnote", type, id), "Notiz an die Akte")
         {
-            new LabelProperties("Kommentar", new TextInputProperties("text", TextInputStyle.Paragraph).WithRequired(true).WithMaxLength(1800)),
+            new LabelProperties("Notiz",new TextInputProperties("text", TextInputStyle.Paragraph).WithRequired(true).WithMaxLength(1800)),
         };
 
     // ---------------------------------------------------------------- follow-up

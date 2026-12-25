@@ -31,7 +31,7 @@ internal static class AdministrationChapter
                 ausstehend</em>: die Agenten von Special Agent bis Special Agent in Charge, die noch kein Department haben, vor allem die
                 früheren Mitglieder der CID. Die Administration wählt dort je Zeile das Department aus.</p>
                 <p>Unter <em>Verlauf</em> stehen wie in jeder Akte <em>Zeitstrahl</em>, <em>Wiedervorlagen</em> und
-                <em>Kommentare</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
+                <em>Notizen</em>. Der Zeitstrahl sammelt Versetzungen, Dienstzeugnisse, Beziehungen,
                 Ehrungsvorschläge und parlamentarische Anfragen. Disziplinarverfahren haben ihren eigenen.</p>
                 <p><strong>Personalbeziehungen</strong> sind Ehen, Partnerschaften und enge Verwandtschaft unter
                 Agents. Wer mit jemandem in Beziehung steht, darf ihn weder befördern noch beurteilen, ihm keine
@@ -75,7 +75,7 @@ internal static class AdministrationChapter
                 <p><em>Auszeichnungen</em> sammelt die <strong>Vorschläge</strong>. Jeder Agent kann einen Kollegen
                 für ein Ehrenzeichen vorschlagen. Die Administration verleiht oder lehnt ab.</p>
                 <p>Unter <em>Schusswaffengebrauch</em> stehen alle Meldungen der Agents. In den Personalakten sieht die
-                Administration wie die Führung die Dienstaufsicht, die Kommentare und unter <em>Personal</em> die
+                Administration wie die Führung die Dienstaufsicht, die Notizen und unter <em>Personal</em> die
                 Gekündigten.</p>
                 <p>Ein <strong>Dienstzeugnis</strong> stellt die Administration beim Ausscheiden, bei einer Versetzung
                 oder auf Anfrage aus. Die Gesamtnote ist aus den Beurteilungen vorbelegt. Der Druck enthält

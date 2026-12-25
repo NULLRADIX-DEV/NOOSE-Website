@@ -127,9 +127,9 @@ public class NooseiRecordTypesTests
         Assert.Equal("Appointment", NooseiRecordTypes.Clr("Termin", NooseiUse.Read));
 
         // a comment is a search category, but it is read through its parent, never opened as a record of its own
-        Assert.Equal("Comment", NooseiRecordTypes.Clr("Kommentar", NooseiUse.Search));
-        Assert.Null(NooseiRecordTypes.Clr("Kommentar", NooseiUse.Read));
-        Assert.Null(NooseiRecordTypes.Clr("Kommentar", NooseiUse.List));
+        Assert.Equal("Comment", NooseiRecordTypes.Clr("Notiz",NooseiUse.Search));
+        Assert.Null(NooseiRecordTypes.Clr("Notiz",NooseiUse.Read));
+        Assert.Null(NooseiRecordTypes.Clr("Notiz",NooseiUse.List));
     }
 
     [Fact]
