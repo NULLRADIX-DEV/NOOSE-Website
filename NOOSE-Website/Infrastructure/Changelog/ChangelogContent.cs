@@ -1188,6 +1188,8 @@ public static class ChangelogContent
                 + "Station sind. Die Akte zeigt Verlauf und Stoßzeiten, die Statistik vergleicht alle Routen.", "Akten"),
             Besser("3.2.75-notizen", "Aus den Kommentaren an einer Akte sind Notizen geworden: Der Text steht vorn, Datum und "
                 + "Verfasser klein darunter. Alle bisherigen Kommentare sind noch da.", "Akten"),
+            Besser("3.2.76-asservate-kassenhinweis", "Die Asservatenkammer weist jetzt darauf hin, dass Schwarzgeld und "
+                + "Grüngeld in der Kasse gebucht werden, und führt mit einem Klick dorthin.", "Asservate"),
         ]),
     ];
 }

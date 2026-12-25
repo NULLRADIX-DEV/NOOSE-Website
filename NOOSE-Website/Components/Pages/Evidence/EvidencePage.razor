@@ -7,6 +7,10 @@
             Title="Asservatenkammer"
             Subtitle="Ein- und Auslagerung von Gegenständen mit Bestand, Bild und Besitzer." />
 
+<MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+    Schwarzgeld und Grüngeld werden nicht hier, sondern in der <MudLink Href="/kasse" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
+</MudAlert>
+
 <RecordSectionRail>
     <RecordSection Slug="bestand" Label="Bestand" Icon="@Icons.Material.Filled.Inventory2">
         <EvidenceItemsPanel />
