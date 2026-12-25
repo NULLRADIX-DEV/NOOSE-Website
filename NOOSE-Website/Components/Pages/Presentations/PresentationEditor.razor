@@ -198,12 +198,14 @@ else
                                               HelperText="Siehst nur du beim Vortrag, nicht die Zuschauer." />
                             </TextDraft>
                         </MudItem>
-                        <MudItem xs="12" lg="5">
+                        <MudItem xs="12" lg="5" data-einfuegen-zone="1">
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">Vorschau (Text nach dem Speichern)</MudText>
                             <SlideView Slide="Preview" />
                             @if (_selected.Layout != SlideLayout.PdfPage && PresentationDisplay.HasImage(_slideInput.Layout))
                             {
                                 <MudStack Row="true" Spacing="2" Class="mt-2 flex-wrap">
+                                    <PasteImageButton OnPasted="@(p => UploadImageAsync(p.ToBrowserFile()))" MaxBytes="ImageStorage.MaxBytes"
+                                                      IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" NeedsClick="true" />
                                     <MudFileUpload T="IBrowserFile" Accept=".png,.jpg,.jpeg,.webp,.gif" FilesChanged="UploadImageAsync">
                                         <CustomContent>
                                             <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy"
@@ -211,6 +213,7 @@ else
                                                 @(_selected.ImageId is null ? "Bild wählen" : "Bild ersetzen")
                                             </MudButton>
                                         </CustomContent>
+                                        <SelectedTemplate />
                                     </MudFileUpload>
                                     @if (_selected.ImageId is not null)
                                     {

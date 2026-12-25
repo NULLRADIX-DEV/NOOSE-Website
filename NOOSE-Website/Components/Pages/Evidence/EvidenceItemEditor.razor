@@ -34,13 +34,13 @@ else
                                  MaxLength="300" Placeholder="z. B. Waffen, Drogen, Fahrzeugteile"
                                  HelperText="Freie Eingabe legt eine neue Kategorie an" />
 
-                <div>
+                <div data-einfuegen-zone="1">
                     <MudText Typo="Typo.subtitle2" Class="mb-2">Bild</MudText>
-                    @* noose-eintrag: below 600px the buttons wrap under the picture instead of pushing the page wider *@
-                    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="noose-eintrag">
+                    @* the buttons wrap under the picture instead of pushing the page wider *@
+                    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="noose-eintrag">
                         @if (_file is not null)
                         {
-                            <MudChip T="string" Icon="@Icons.Material.Filled.Image" Color="Color.Info">@_file.Name</MudChip>
+                            <MudChip T="string" Icon="@Icons.Material.Filled.Image" Color="Color.Info" Class="noose-chip-umbruch">@_file.Name</MudChip>
                         }
                         else if (IsEdit && _hasImage)
                         {
@@ -51,6 +51,8 @@ else
                         {
                             <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Bild</MudText>
                         }
+                        <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                          IsAllowedType="Storage.IsAllowedType" Disabled="_saving" />
                         <MudFileUpload T="IBrowserFile" FilesChanged="OnFileChanged" Accept="image/*">
                             <CustomContent>
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary"

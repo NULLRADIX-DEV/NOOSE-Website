@@ -112,52 +112,56 @@ else
                 }
                 @foreach (var line in _input.Lines)
                 {
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudAutocomplete T="string" @bind-Value="line.ItemName" SearchFunc="@SearchItemNames"
-                                         Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
-                                         CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                         MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
-                        <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Label="Menge" Variant="Variant.Outlined"
-                                         Margin="Margin.Dense" Style="max-width:120px" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
-                                       OnClick="@(() => RemoveLine(line))" aria-label="Position entfernen" />
-                    </MudStack>
-                    @if (Overdraw(line))
-                    {
-                        <MudText Typo="Typo.caption" Color="Color.Warning">
-                            Bestand von „@line.ItemName" ist @OnHandFor(line.ItemName) — Herausnahme von @line.Quantity übersteigt den Bestand.
-                        </MudText>
-                    }
-                    @* a line that still points at an item is never a new one, even if its name no longer resolves *@
-                    @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
-                    {
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="ml-2" Wrap="Wrap.Wrap">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Neues Item „@line.ItemName.Trim()" — Kategorie (optional):</MudText>
-                            <MudAutocomplete T="string" Value="@line.NewItemCategory"
-                                             ValueChanged="@(v => line.NewItemCategory = v)"
-                                             SearchFunc="@CategorySearch" Variant="Variant.Outlined" Dense="true"
-                                             Margin="Margin.Dense" CoerceText="false" CoerceValue="true"
-                                             ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true"
-                                             MaxItems="20" Clearable="true" MaxLength="300" Placeholder="Kategorie"
-                                             Style="max-width:220px" />
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Bild (optional):</MudText>
-                            @if (_lineImages.TryGetValue(line, out var f))
-                            {
-                                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Image" Color="Color.Info"
-                                         OnClose="@(() => _lineImages.Remove(line))">@f.Name</MudChip>
-                            }
-                            else
-                            {
-                                <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*">
-                                    <CustomContent>
-                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
-                                                   OnClick="@context.OpenFilePickerAsync">Bild wählen</MudButton>
-                                    </CustomContent>
-                                    <SelectedTemplate />
-                                </MudFileUpload>
-                            }
+                    <MudStack @key="line" Spacing="4" data-einfuegen-zone="1">
+                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                            <MudAutocomplete T="string" @bind-Value="line.ItemName" SearchFunc="@SearchItemNames"
+                                             Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
+                                             CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
+                                             MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
+                            <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Label="Menge" Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" Style="max-width:120px" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
+                                           OnClick="@(() => RemoveLine(line))" aria-label="Position entfernen" />
                         </MudStack>
-                    }
+                        @if (Overdraw(line))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">
+                                Bestand von „@line.ItemName" ist @OnHandFor(line.ItemName) — Herausnahme von @line.Quantity übersteigt den Bestand.
+                            </MudText>
+                        }
+                        @* a line that still points at an item is never a new one, even if its name no longer resolves *@
+                        @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
+                        {
+                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="ml-2" Wrap="Wrap.Wrap">
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Neues Item „@line.ItemName.Trim()" — Kategorie (optional):</MudText>
+                                <MudAutocomplete T="string" Value="@line.NewItemCategory"
+                                                 ValueChanged="@(v => line.NewItemCategory = v)"
+                                                 SearchFunc="@CategorySearch" Variant="Variant.Outlined" Dense="true"
+                                                 Margin="Margin.Dense" CoerceText="false" CoerceValue="true"
+                                                 ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true"
+                                                 MaxItems="20" Clearable="true" MaxLength="300" Placeholder="Kategorie"
+                                                 Style="max-width:220px" />
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Bild (optional):</MudText>
+                                @if (_lineImages.TryGetValue(line, out var f))
+                                {
+                                    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Image" Color="Color.Info" Class="noose-chip-umbruch"
+                                             OnClose="@(() => _lineImages.Remove(line))">@f.Name</MudChip>
+                                }
+                                else
+                                {
+                                    <PasteImageButton OnPasted="@(p => OnLineImageChanged(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                                      IsAllowedType="Storage.IsAllowedType" Disabled="_saving" Size="Size.Small" NeedsClick="true" />
+                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*">
+                                        <CustomContent>
+                                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
+                                                       OnClick="@context.OpenFilePickerAsync">Bild wählen</MudButton>
+                                        </CustomContent>
+                                        <SelectedTemplate />
+                                    </MudFileUpload>
+                                }
+                            </MudStack>
+                        }
+                    </MudStack>
                 }
                 <div>
                     <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small"
