@@ -58,6 +58,8 @@ public class PersonMergeService(
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.PersonId, targetId), cancellationToken);
         await db.InvestigationPeople.IgnoreQueryFilters().Where(p => p.PersonId == sourceId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.PersonId, targetId), cancellationToken);
+        await db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.PersonId == sourceId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.PersonId, targetId), cancellationToken);
 
         // ---- profile children with case-insensitive dedup ----
         static string Norm(string? s) => (s ?? string.Empty).Trim().ToLowerInvariant();

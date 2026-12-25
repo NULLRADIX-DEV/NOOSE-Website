@@ -128,6 +128,9 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<Operation> Operations => Set<Operation>();
     public DbSet<OperationAgent> OperationAgents => Set<OperationAgent>();
     public DbSet<OperationLogEntry> OperationLogEntries => Set<OperationLogEntry>();
+    public DbSet<OperationEvidenceProtocol> OperationEvidenceProtocols => Set<OperationEvidenceProtocol>();
+    public DbSet<OperationEvidenceLine> OperationEvidenceLines => Set<OperationEvidenceLine>();
+    public DbSet<OperationEvidencePhoto> OperationEvidencePhotos => Set<OperationEvidencePhoto>();
     public DbSet<EmergencyAlarm> EmergencyAlarms => Set<EmergencyAlarm>();
     public DbSet<EmergencyAlarmRecipient> EmergencyAlarmRecipients => Set<EmergencyAlarmRecipient>();
 
@@ -1214,6 +1217,41 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(e => e.OperationId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<OperationEvidenceProtocol>(b =>
+        {
+            b.Property(p => p.LicensePlate).HasMaxLength(32);
+            b.Property(p => p.VehicleName).HasMaxLength(200);
+            b.Property(p => p.PersonId).HasMaxLength(64);
+            b.Property(p => p.PersonName).HasMaxLength(200);
+            b.Property(p => p.SecuredById).HasMaxLength(64);
+            b.Property(p => p.SecuredByName).HasMaxLength(128);
+            b.Property(p => p.Notes).HasMaxLength(2000);
+            // trash included
+            b.HasIndex(p => new { p.OperationId, p.Number }).IsUnique();
+            b.HasIndex(p => p.PersonId);
+            b.HasOne(p => p.Operation).WithMany()
+                .HasForeignKey(p => p.OperationId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Lines).WithOne(l => l.Protocol!)
+                .HasForeignKey(l => l.ProtocolId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Photos).WithOne(f => f.Protocol!)
+                .HasForeignKey(f => f.ProtocolId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OperationEvidenceLine>(b =>
+        {
+            b.Property(l => l.ItemId).HasMaxLength(255);
+            b.Property(l => l.Name).HasMaxLength(200).IsRequired();
+            b.HasIndex(l => l.ProtocolId);
+        });
+
+        modelBuilder.Entity<OperationEvidencePhoto>(b =>
+        {
+            b.Property(f => f.FileNameSaved).HasMaxLength(128).IsRequired();
+            b.Property(f => f.OriginalName).HasMaxLength(255).IsRequired();
+            b.Property(f => f.ContentType).HasMaxLength(100).IsRequired();
+            b.HasIndex(f => f.ProtocolId);
+        });
+
         modelBuilder.Entity<EmergencyAlarm>(b =>
         {
             b.Property(a => a.Situation).HasMaxLength(500).IsRequired();
@@ -1288,11 +1326,13 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(e => e.OwnerId).HasMaxLength(64);
             b.Property(e => e.HandlerAgentId).HasMaxLength(255);
             b.Property(e => e.Notes).HasColumnType("longtext");
+            b.Property(e => e.ProtocolId).HasMaxLength(255);
             b.HasIndex(e => e.CaseNumber).IsUnique();
             b.HasIndex(e => new { e.OwnerType, e.OwnerId });
             b.HasIndex(e => e.Type);
             b.HasIndex(e => e.Timestamp);
             b.HasIndex(e => e.HandlerAgentId);
+            b.HasIndex(e => e.ProtocolId);
             // Restrict FK to identity Agent (no cascade from the user table)
             b.HasOne(e => e.HandlerAgent).WithMany()
                 .HasForeignKey(e => e.HandlerAgentId).OnDelete(DeleteBehavior.Restrict);

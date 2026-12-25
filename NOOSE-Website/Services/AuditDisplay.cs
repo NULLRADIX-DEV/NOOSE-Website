@@ -2,6 +2,7 @@
 using System.Text.Json;
 using NOOSE_Website.Data.Entities.Absences;
 using NOOSE_Website.Data.Entities.Appointments;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Regulation;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Radio;
@@ -45,6 +46,8 @@ public static class AuditDisplay
         "InvestigationId", "InvestigationPersonId", "LawId", "PartnerUnitId", "ItemType", "ItemId", "SortOrder", "AssigneeId",
         // a linked record's id; participants may not see that record
         "RecordId",
+        // evidence protocol bookkeeping
+        "SecuredById", "Sort", "ReadAt",
     };
 
     // Document bodies, layouts and score snapshots are unreadable as a before/after pair and swamp
@@ -111,6 +114,10 @@ public static class AuditDisplay
         ["Number"] = "Nr.", ["Owner"] = "Besitzer", ["Officer"] = "Sichernder Beamter", ["SecuredAt"] = "Datum",
         ["Summons"] = "Vorladung", ["HeldAt"] = "Zeitpunkt", ["Officers"] = "Beamte", ["ProsecutorPresent"] = "Staatsanwalt anwesend",
         ["ProtocolReference"] = "Protokoll-Verweis", ["Usable"] = "Verwertbar",
+        // evidence protocols
+        ["Origin"] = "Herkunft", ["LicensePlate"] = "Kennzeichen", ["VehicleName"] = "Fahrzeug", ["PersonName"] = "Person",
+        ["SecuredByName"] = "Gesichert von", ["Cash"] = "Bargeld", ["BlackMoney"] = "Schwarzgeld", ["Quantity"] = "Menge",
+        ["Notes"] = "Notiz",
         ["Outcome"] = "Maßnahme-Ausgang", ["TruthSerum"] = "Wahrheitsserum",
         ["MemoryDeleted"] = "Gedächtnisverlust", ["ReceivedInformation"] = "Erhaltene Informationen",
         ["Timestamp"] = "Zeitpunkt", ["OrgType"] = "Verknüpfte Org (Typ)",
@@ -168,6 +175,7 @@ public static class AuditDisplay
     private static bool IsInstant(string field, string? entityType)
         => InstantFields.Contains(field)
            || (entityType == nameof(Warrant) && WarrantInstantFields.Contains(field))
+           || (entityType == nameof(OperationEvidenceProtocol) && field == "SecuredAt")
            || (IsRegulationType(entityType) && RegulationInstantFields.Contains(field));
 
     // qualified: a version's day
@@ -315,6 +323,7 @@ public static class AuditDisplay
         "Ausgang" or "Outcome" => MeasureOutcomeDisplay.Name((MeasureOutcome)n),
         "Abmeldegrund" => AbsenceCategoryDisplay.Name((AbsenceCategory)n),
         "Category" => CategoryName(n, entityType),
+        "Origin" when entityType == nameof(OperationEvidenceProtocol) => EvidenceOriginDisplay.Name((EvidenceOrigin)n),
         "Herkunft" or "Origin" => MeetingAbsenceOriginDisplay.Name((MeetingAbsenceOrigin)n),
         // a ticket status and its closing reason would otherwise stand in the protocol as bare numbers
         // Scope is a RadioChannel block here and a Taskforce Geltungsbereich elsewhere, so it must be qualified

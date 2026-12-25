@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Requests;
@@ -123,6 +124,7 @@ public sealed class PersonMergeServiceTests
             db.PersonDocs.Add(new PersonDoc { PersonId = "src", Timestamp = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.Observations.Add(new Observation { PersonId = "src", Start = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) });
             db.PersonPhotos.Add(new PersonPhoto { PersonId = "src", FileNameSaved = "f.jpg", OriginalName = "o.jpg", ContentType = "image/jpeg" });
+            db.OperationEvidenceProtocols.Add(new OperationEvidenceProtocol { OperationId = "op", Number = 1, PersonId = "src", IsDeleted = true });
             db.SaveChanges();
         }
         var svc = NewService(ctx);
@@ -130,6 +132,7 @@ public sealed class PersonMergeServiceTests
         await svc.MergeAsync("src", "dst", Boss());
 
         using var read = ctx.NewContext();
+        Assert.Equal("dst", read.OperationEvidenceProtocols.IgnoreQueryFilters().Single().PersonId);
         Assert.Equal("dst", read.PersonDocs.Single().PersonId);
         Assert.Equal("dst", read.Observations.Single().PersonId);
         Assert.Equal("dst", read.PersonPhotos.Single().PersonId);

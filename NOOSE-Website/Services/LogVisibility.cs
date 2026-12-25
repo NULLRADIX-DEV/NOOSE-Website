@@ -300,6 +300,13 @@ public static class LogVisibility
                 .Where(x => !routes.Contains(x.DrugRouteId)).Select(x => x.Id))
             .Follow(nameof(OperationLogEntry), db.OperationLogEntries.IgnoreQueryFilters()
                 .Where(x => !operations.Contains(x.OperationId)).Select(x => x.Id))
+            // changes name person
+            .Follow(nameof(OperationEvidenceProtocol), db.OperationEvidenceProtocols.IgnoreQueryFilters()
+                .Where(x => !operations.Contains(x.OperationId) && (x.PersonId == null || !people.Contains(x.PersonId))).Select(x => x.Id))
+            .Follow(nameof(OperationEvidenceLine), db.OperationEvidenceLines.IgnoreQueryFilters()
+                .Where(x => !operations.Contains(x.Protocol!.OperationId)).Select(x => x.Id))
+            .Follow(nameof(OperationEvidencePhoto), db.OperationEvidencePhotos.IgnoreQueryFilters()
+                .Where(x => !operations.Contains(x.Protocol!.OperationId)).Select(x => x.Id))
             // title copies text
             .Follow(nameof(EmergencyAlarm), db.EmergencyAlarms
                 .Where(x => x.OperationId == null || !operations.Contains(x.OperationId)).Select(x => x.Id));

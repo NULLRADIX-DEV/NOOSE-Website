@@ -48,6 +48,9 @@ public static class ChronikParentResolver
         [nameof(DrugRoutePerson)] = nameof(DrugRoute),
         [nameof(DrugRoutePhoto)] = nameof(DrugRoute),
         [nameof(OperationAgent)] = nameof(Operation),
+        [nameof(OperationEvidenceProtocol)] = nameof(Operation),
+        [nameof(OperationEvidenceLine)] = nameof(Operation),
+        [nameof(OperationEvidencePhoto)] = nameof(Operation),
         [nameof(CaseAgent)] = nameof(Case),
         [nameof(TaskforceAgent)] = nameof(Taskforce),
         [nameof(JobAssignment)] = nameof(Job),
@@ -181,6 +184,12 @@ public static class ChronikParentResolver
             .Where(f => i.Contains(f.Id)).Select(f => new Pair(f.Id, f.DrugRouteId)));
         await FanInAsync(nameof(OperationAgent), nameof(Operation), i => db.OperationAgents.IgnoreQueryFilters()
             .Where(a => i.Contains(a.Id)).Select(a => new Pair(a.Id, a.OperationId)));
+        await FanInAsync(nameof(OperationEvidenceProtocol), nameof(Operation), i => db.OperationEvidenceProtocols.IgnoreQueryFilters()
+            .Where(p => i.Contains(p.Id)).Select(p => new Pair(p.Id, p.OperationId)));
+        await FanInAsync(nameof(OperationEvidenceLine), nameof(Operation), i => db.OperationEvidenceLines.IgnoreQueryFilters()
+            .Where(l => i.Contains(l.Id)).Select(l => new Pair(l.Id, l.Protocol!.OperationId)));
+        await FanInAsync(nameof(OperationEvidencePhoto), nameof(Operation), i => db.OperationEvidencePhotos.IgnoreQueryFilters()
+            .Where(f => i.Contains(f.Id)).Select(f => new Pair(f.Id, f.Protocol!.OperationId)));
         await FanInAsync(nameof(CaseAgent), nameof(Case), i => db.CaseAgents.IgnoreQueryFilters()
             .Where(a => i.Contains(a.Id)).Select(a => new Pair(a.Id, a.CaseId)));
         await FanInAsync(nameof(TaskforceAgent), nameof(Taskforce), i => db.TaskforceAgents.IgnoreQueryFilters()

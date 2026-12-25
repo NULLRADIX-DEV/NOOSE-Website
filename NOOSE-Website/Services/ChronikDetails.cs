@@ -120,7 +120,29 @@ public static class ChronikDetails
             }
         }
 
+        var lineIds = Ids(nameof(OperationEvidenceLine));
+        if (lineIds.Count > 0)
+        {
+            foreach (var x in await db.OperationEvidenceLines.IgnoreQueryFilters().Where(l => lineIds.Contains(l.Id))
+                .Select(l => new { l.Id, l.Quantity, l.Name }).ToListAsync(cancellationToken))
+            {
+                map[(nameof(OperationEvidenceLine), x.Id)] = new Detail(TimelineDisplay.Truncate($"{x.Quantity} × {x.Name}"));
+            }
+        }
+
         // ---- details that name another record; the caller must run them through its visibility gate ----
+
+        var protocolIds = Ids(nameof(OperationEvidenceProtocol));
+        if (protocolIds.Count > 0)
+        {
+            foreach (var x in await db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => protocolIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Number, p.PersonId }).ToListAsync(cancellationToken))
+            {
+                map[(nameof(OperationEvidenceProtocol), x.Id)] = x.PersonId is { } personId
+                    ? new Detail(null, (nameof(Person), personId), $"Nr. {x.Number} · ")
+                    : new Detail($"Nr. {x.Number}");
+            }
+        }
 
         var relationIds = Ids(nameof(PersonRelation));
         if (relationIds.Count > 0)
