@@ -168,7 +168,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         await RequireWritableAsync(db, operationId, actor, cancellationToken);
 
         var protocol = new OperationEvidenceProtocol { OperationId = operationId };
-        var items = await CheckContentAsync(db, input, cancellationToken);
+        var items = await CheckContentAsync(db, input, [], cancellationToken);
         await ApplyAsync(db, protocol, input, actor, cancellationToken);
         protocol.Cash = input.Cash;
         protocol.BlackMoney = input.BlackMoney;
@@ -195,7 +195,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken) ?? throw NotFound();
         await RequireWritableAsync(db, protocol.OperationId, actor, cancellationToken);
 
-        var items = await CheckContentAsync(db, input, cancellationToken);
+        var items = await CheckContentAsync(db, input, protocol.Lines, cancellationToken);
         if (await db.EvidenceEntries.AnyAsync(e => e.ProtocolId == id, cancellationToken))
         {
             if (input.Cash != protocol.Cash || input.BlackMoney != protocol.BlackMoney
@@ -278,10 +278,6 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var protocol = await db.OperationEvidenceProtocols.FirstOrDefaultAsync(p => p.Id == protocolId, cancellationToken) ?? throw NotFound();
         await RequireWritableAsync(db, protocol.OperationId, actor, cancellationToken);
-        if (await db.OperationEvidencePhotos.CountAsync(f => f.ProtocolId == protocolId, cancellationToken) >= IOperationEvidenceService.MaxPhotos)
-        {
-            throw new InvalidOperationException($"Ein Beweismittelprotokoll trägt höchstens {IOperationEvidenceService.MaxPhotos} Bilder.");
-        }
 
         var fileName = await photoStorage.SaveAsync(content, contentType, cancellationToken);
         var photo = new OperationEvidencePhoto
@@ -293,10 +289,17 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             ContentType = contentType,
             SizeBytes = size,
         };
-        db.OperationEvidencePhotos.Add(photo);
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+            await OperationEvidenceRules.LockAsync(db, protocolId, cancellationToken);
+            if (await db.OperationEvidencePhotos.CountAsync(f => f.ProtocolId == protocolId, cancellationToken) >= IOperationEvidenceService.MaxPhotos)
+            {
+                throw new InvalidOperationException($"Ein Beweismittelprotokoll trägt höchstens {IOperationEvidenceService.MaxPhotos} Bilder.");
+            }
+            db.OperationEvidencePhotos.Add(photo);
             await db.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
         }
         catch
         {
@@ -399,7 +402,8 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
     // ---- content ----
 
     /// <summary>Checked items of the form; refuses bad money and a protocol without content.</summary>
-    private static async Task<List<ScannedItem>> CheckContentAsync(AppDbContext db, EvidenceProtocolInput input, CancellationToken cancellationToken)
+    private static async Task<List<ScannedItem>> CheckContentAsync(AppDbContext db, EvidenceProtocolInput input,
+        IReadOnlyCollection<OperationEvidenceLine> stored, CancellationToken cancellationToken)
     {
         if (input.Cash is < 0 or > OperationEvidenceRules.MaxMoney || input.BlackMoney is < 0 or > OperationEvidenceRules.MaxMoney)
         {
@@ -411,7 +415,7 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             ? new Dictionary<string, string>()
             : await db.EvidenceItems.AsNoTracking().Where(i => itemIds.Contains(i.Id))
                 .Select(i => new { i.Id, i.Name }).ToDictionaryAsync(i => i.Id, i => i.Name, cancellationToken);
-        var items = OperationEvidenceRules.AddUp(input.Lines, catalog);
+        var items = OperationEvidenceRules.AddUp(input.Lines, catalog, stored);
         if (items.Count == 0 && input.Cash == 0 && input.BlackMoney == 0)
         {
             throw new InvalidOperationException("Bitte mindestens ein Item oder einen Geldbetrag angeben.");
@@ -448,18 +452,19 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
         await ApplySecuredByAsync(db, protocol, input.SecuredById.TrimToNull(), cancellationToken);
     }
 
-    /// <summary>Links a visible person file or takes a free name; a hidden link survives the empty form field.</summary>
+    /// <summary>Links a visible person file or takes a free name; a person hidden from the actor always stays.</summary>
     private static async Task ApplyPersonAsync(AppDbContext db, OperationEvidenceProtocol protocol, EvidenceProtocolInput input,
         ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var personId = input.PersonId.TrimToNull();
         var name = Checked(input.PersonName, MaxPerson, "Der Name der Person");
-        if (personId is null && protocol.PersonId is { } stored
+        if (protocol.PersonId is { } stored && personId != stored
             && (await RecordVisibility.HiddenRefsAsync(db, [(nameof(Person), stored)], ViewerScope.From(actor), cancellationToken)).Count > 0)
         {
-            if (name is not null)
+            if (personId is not null || name is not null)
             {
-                throw new InvalidOperationException("Die hinterlegte Person darfst du nicht einsehen, deshalb kann kein Name sie ersetzen.");
+                throw new InvalidOperationException(
+                    "Der Halter ist für dich nicht einsehbar und lässt sich nur von jemandem mit Zugriff ändern.");
             }
             personId = stored;
         }

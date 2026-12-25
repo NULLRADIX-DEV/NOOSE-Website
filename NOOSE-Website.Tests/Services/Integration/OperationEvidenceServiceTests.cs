@@ -541,6 +541,66 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AHiddenPerson_CannotBeReplaced_AndTheRefusalChangesNothing()
+    {
+        var input = Trunk();
+        input.PersonId = "closed";
+        input.Notes = "vorher";
+        var id = await _svc.CreateAsync(Op, input, Boss);
+
+        var edit = Trunk(Line("Dango", 1));
+        edit.PersonId = "open";
+        edit.Notes = "nachher";
+        edit.Cash = 5;
+        var byFile = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(id, edit, Author));
+        edit.PersonId = null;
+        edit.PersonName = "Jemand";
+        var byName = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.UpdateAsync(id, edit, Author));
+
+        Assert.StartsWith("Der Halter ist für dich nicht einsehbar", byFile.Message);
+        Assert.Equal(byFile.Message, byName.Message);
+        var untouched = await OnlyAsync(Boss);
+        Assert.Equal("closed", untouched.PersonId);
+        Assert.Equal("vorher", untouched.Notes);
+        Assert.Equal(0, untouched.Cash);
+        Assert.Equal(new ScannedItem("Onigiri", null, 127), Assert.Single(untouched.Items));
+
+        edit.PersonName = null;
+        await _svc.UpdateAsync(id, edit, Author);
+        var saved = await OnlyAsync(Boss);
+        Assert.Equal("closed", saved.PersonId);
+        Assert.Equal("nachher", saved.Notes);
+        Assert.Equal(new ScannedItem("Dango", null, 1), Assert.Single(saved.Items));
+
+        edit.PersonId = "open";
+        await _svc.UpdateAsync(id, edit, Boss);
+        Assert.Equal("open", (await OnlyAsync(Author)).PersonId);
+    }
+
+    [Fact]
+    public async Task ARenamedCatalogItem_KeepsItsStoredLine_ButTakesNoNewOne()
+    {
+        var id = await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 127, "onigiri")), Author);
+        await using (var db = _ctx.NewContext())
+        {
+            db.EvidenceItems.Single().Name = "Reisball";
+            db.SaveChanges();
+        }
+
+        await _svc.UpdateAsync(id, Trunk(Line("Onigiri", 100, "onigiri"), Line("Dango", 1, "onigiri")), Author);
+        Assert.Equal(new[] { new ScannedItem("Onigiri", "onigiri", 100), new ScannedItem("Dango", null, 1) },
+            (await OnlyAsync(Author)).Items.ToArray());
+
+        // same catalog item
+        await _svc.UpdateAsync(id, Trunk(Line("Onigiri", 100, "onigiri"), Line("Reisball", 5, "onigiri")), Author);
+        Assert.Equal(new ScannedItem("Onigiri", "onigiri", 105), Assert.Single((await OnlyAsync(Author)).Items));
+
+        // no stored line
+        await _svc.CreateAsync(Op, Trunk(Line("Onigiri", 1, "onigiri")), Author);
+        Assert.Null(Assert.Single((await ReadAsync(Author))[1].Items).ItemId);
+    }
+
+    [Fact]
     public async Task AnAgentWhoLeft_MayStayAsSecuredBy()
     {
         var input = Trunk();
@@ -605,6 +665,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => AddPhotoAsync(id));
         Assert.Contains("höchstens 10 Bilder", error.Message, StringComparison.Ordinal);
+        Assert.Equal(10, FileCount());
 
         await _svc.RemovePhotoAsync(last, Author);
         await AddPhotoAsync(id);

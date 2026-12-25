@@ -23,8 +23,9 @@ public static class OperationEvidenceRules
         => db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.Id == protocolId)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Number, p => p.Number), cancellationToken);
 
-    /// <summary>Checked positions, each item once; an id stays only while its catalog name fits.</summary>
-    internal static List<ScannedItem> AddUp(IEnumerable<EvidenceLineInput> lines, IReadOnlyDictionary<string, string> catalog)
+    /// <summary>Checked positions, each item once; an id stays while its catalog name or stored line fits.</summary>
+    internal static List<ScannedItem> AddUp(IEnumerable<EvidenceLineInput> lines, IReadOnlyDictionary<string, string> catalog,
+        IReadOnlyCollection<OperationEvidenceLine> stored)
     {
         var items = new List<ScannedItem>();
         foreach (var line in lines.Where(l => !InventoryScanRules.IsBlank(l)))
@@ -40,8 +41,14 @@ public static class OperationEvidenceRules
             RequireQuantity(name, line.Quantity);
 
             // stale ids go
-            var fitting = known is not null && SameName(known, name) ? itemId : null;
+            var fits = itemId is not null && ((known is not null && SameName(known, name))
+                || stored.Any(l => l.ItemId == itemId && SameName(l.Name, name)));
+            var fitting = fits ? itemId : null;
             var at = items.FindIndex(i => SameName(i.Name, name));
+            if (at < 0 && fitting is not null)
+            {
+                at = items.FindIndex(i => i.ItemId == fitting);
+            }
             if (at < 0)
             {
                 items.Add(new ScannedItem(name, fitting, line.Quantity));
