@@ -1,0 +1,329 @@
+@* The collected unexpected errors with their numbers; admins settle them, the supervision only reads. *@
+@using NOOSE_Website.Models.Errors
+@using NOOSE_Website.Services.Errors
+@inject IErrorOverviewService Errors
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+    Jeder unerwartete Fehler der Seite mit seiner Nummer. Gespeichert wird nicht, wer ihn hatte oder an welcher Akte.
+    Was 90 Tage nicht mehr vorkam, verschwindet.
+</MudText>
+
+<div class="d-flex flex-wrap align-center mb-2" style="gap:12px;">
+    <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="Nummer suchen" Clearable="true"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:240px;" Class="noose-breite-frei" />
+    <MudToggleGroup T="ErrorStatus" Value="_status" ValueChanged="StatusChangedAsync" Color="Color.Primary"
+                    Size="Size.Small" Outlined="true" CheckMark="false" Disabled="Searching" Style="width:360px;max-width:100%;">
+        @foreach (var status in Enum.GetValues<ErrorStatus>())
+        {
+            <MudToggleItem Value="@status" Text="@ErrorStatusDisplay.Name(status)" />
+        }
+    </MudToggleGroup>
+</div>
+
+<MudTable Items="_rows" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Dense="true" Breakpoint="Breakpoint.None"
+          Elevation="0" Loading="_busy" RowStyle="cursor:pointer;"
+          OnRowClick="@((TableRowClickEventArgs<ErrorRow> e) => ToggleAsync(e.Item))">
+    <HeaderContent>
+        <MudTh>Nummer</MudTh>
+        <MudTh>Fehler</MudTh>
+        <MudTh Class="noose-mobil-aus">Seite</MudTh>
+        <MudTh Style="text-align:right" Class="noose-mobil-aus">7 Tage</MudTh>
+        <MudTh>Zuletzt</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nummer" Style="white-space:nowrap;">@context.Number</MudTd>
+        <MudTd DataLabel="Fehler" Style="overflow-wrap:anywhere;">@ShortType(context.Type) in @context.Place</MudTd>
+        <MudTd DataLabel="Seite" Class="noose-mobil-aus" Style="overflow-wrap:anywhere;">@(context.Page ?? "—")</MudTd>
+        <MudTd DataLabel="7 Tage" Style="text-align:right" Class="noose-mobil-aus">@context.LastSevenDays.ToString("N0")</MudTd>
+        <MudTd DataLabel="Zuletzt">@MeetingTime.Text(context.LastSeenUtc)</MudTd>
+        <MudTd>
+            @* search spans statuses *@
+            @if (Searching)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@ErrorStatusDisplay.Name(context.Status)</MudChip>
+            }
+            @if (context.Returned)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">wieder da</MudChip>
+            }
+        </MudTd>
+    </RowTemplate>
+    <ChildRowContent>
+        @if (context.Number == _openNumber)
+        {
+            <MudTr>
+                <td class="mud-table-cell" colspan="6">
+                    @* never widens table *@
+                    <div style="width:0;min-width:100%;overflow-wrap:anywhere;">
+                        @if (_detail is null)
+                        {
+                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mb-2" Style="white-space:pre-wrap;">@_detail.Text</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                Zuerst: @MeetingTime.Text(_detail.FirstSeenUtc) (@_detail.FirstBuild), zuletzt:
+                                @MeetingTime.Text(_detail.Row.LastSeenUtc) (@_detail.LastBuild)
+                            </MudText>
+                            <div class="d-flex flex-wrap mb-2" style="column-gap:12px;">
+                                @foreach (var (day, count) in _detail.Days)
+                                {
+                                    <MudText Typo="Typo.caption">@day.ToString("dd.MM."): @count.ToString("N0")</MudText>
+                                }
+                            </div>
+                            <pre style="max-height:20rem;overflow:auto;white-space:pre;overflow-wrap:normal;font-size:0.75rem;">@_detail.Trace</pre>
+                            <div class="d-flex flex-wrap mt-2" style="gap:8px;">
+                                <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync">Kopieren</MudButton>
+                                @if (_mayWrite)
+                                {
+                                    var status = _detail.Row.Status;
+                                    if (status != ErrorStatus.Open)
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_saving"
+                                                   OnClick="() => SetStatusAsync(ErrorStatus.Open)">Wieder öffnen</MudButton>
+                                    }
+                                    if (status != ErrorStatus.Done)
+                                    {
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="_saving"
+                                                   OnClick="() => SetStatusAsync(ErrorStatus.Done)">Erledigt</MudButton>
+                                    }
+                                    if (status != ErrorStatus.Ignored)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_saving"
+                                                   OnClick="() => SetStatusAsync(ErrorStatus.Ignored)">Ignorieren</MudButton>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        <EmptyState Icon="@Icons.Material.Filled.BugReport" Text="@EmptyText" />
+    </NoRecordsContent>
+    <PagerContent>
+        <TablePager PageSizeOptions="new[] { 25, 50, 100 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    /// <summary>Raised with the open count after it may have changed.</summary>
+    [Parameter] public EventCallback<int> OpenCountChanged { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private bool _mayWrite;
+    private string? _search;
+    private ErrorStatus _status = ErrorStatus.Open;
+    private IReadOnlyList<ErrorRow> _rows = [];
+    private bool _busy = true;
+    private bool _saving;
+    private string? _openNumber;
+    private ErrorDetail? _detail;
+
+    // drop late answers
+    private int _listRun;
+    private int _detailRun;
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_search);
+
+    private string EmptyText => Searching
+        ? "Unter dieser Nummer ist nichts gespeichert. Neue Fehler erscheinen nach etwa einer Minute."
+        : _status switch
+        {
+            ErrorStatus.Done => "Keine erledigten Fehler.",
+            ErrorStatus.Ignored => "Keine ignorierten Fehler.",
+            _ => "Keine offenen Fehler.",
+        };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        // mirrors the service guard
+        _mayWrite = _user.MayWrite() && _user.IsAdmin();
+        // the rail recreates this panel on every section switch, so the filter lives in the URL
+        _search = QueryState.Read(Nav, "nr");
+        _status = QueryState.ReadEnum<ErrorStatus>(Nav, "fs") ?? ErrorStatus.Open;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var run = ++_listRun;
+        _busy = true;
+        try
+        {
+            var rows = await Errors.ListAsync(_status, _search, _user);
+            if (run != _listRun)
+            {
+                return;
+            }
+            _rows = rows;
+            if (_openNumber is not null && rows.All(r => r.Number != _openNumber))
+            {
+                Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (run == _listRun)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+        }
+        finally
+        {
+            if (run == _listRun)
+            {
+                _busy = false;
+            }
+        }
+    }
+
+    private Task SearchChangedAsync(string? value)
+    {
+        _search = value?.Trim();
+        return FilterChangedAsync();
+    }
+
+    private Task StatusChangedAsync(ErrorStatus status)
+    {
+        _status = status;
+        return FilterChangedAsync();
+    }
+
+    private async Task FilterChangedAsync()
+    {
+        Close();
+        // tab too: reload
+        await QueryState.WriteAsync(JS, Nav,
+            ("tab", "fehler"),
+            ("nr", _search),
+            ("fs", _status == ErrorStatus.Open ? null : _status.ToString()));
+        await ReloadAsync();
+    }
+
+    private void Close()
+    {
+        _openNumber = null;
+        _detail = null;
+        _detailRun++;
+    }
+
+    private async Task ToggleAsync(ErrorRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+        if (row.Number == _openNumber)
+        {
+            Close();
+            return;
+        }
+
+        Close();
+        _openNumber = row.Number;
+        var run = _detailRun;
+        try
+        {
+            var detail = await Errors.GetAsync(row.Number, _user);
+            if (run != _detailRun)
+            {
+                return;
+            }
+            if (detail is not null)
+            {
+                _detail = detail;
+                return;
+            }
+            // purged meanwhile
+            Close();
+            Snackbar.Add("Diesen Fehler gibt es nicht mehr.", Severity.Warning);
+            await ReloadAsync();
+            await RaiseOpenCountAsync();
+        }
+        catch (Exception ex)
+        {
+            if (run == _detailRun)
+            {
+                Close();
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+        }
+    }
+
+    private async Task SetStatusAsync(ErrorStatus status)
+    {
+        if (_saving || _detail is not { } detail)
+        {
+            return;
+        }
+
+        var number = detail.Row.Number;
+        _saving = true;
+        try
+        {
+            await Errors.SetStatusAsync(number, status, _user);
+            Snackbar.Add(status switch
+            {
+                ErrorStatus.Done => $"Fehler {number} erledigt.",
+                ErrorStatus.Ignored => $"Fehler {number} wird ignoriert.",
+                _ => $"Fehler {number} ist wieder offen.",
+            }, Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+
+        // keep newer row
+        if (_openNumber == number)
+        {
+            Close();
+        }
+        await ReloadAsync();
+        await RaiseOpenCountAsync();
+        _saving = false;
+    }
+
+    private async Task RaiseOpenCountAsync()
+    {
+        try
+        {
+            await OpenCountChanged.InvokeAsync(await Errors.OpenCountAsync(_user));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ErrorReportText.For(_detail));
+            Snackbar.Add("Kopiert.", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Kopieren ging nicht, bitte von Hand markieren.", Severity.Warning);
+        }
+    }
+
+    private static string ShortType(string type) => type[(type.LastIndexOf('.') + 1)..];
+}

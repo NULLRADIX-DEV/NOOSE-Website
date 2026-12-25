@@ -64,6 +64,12 @@ public sealed class PageErrorBoundaryScanTests
     }
 
     [Fact]
+    public void Error_section_is_admin_only()
+        => Assert.Matches(
+            new Regex(@"<AuthorizeView Policy=""@Policies\.AdminPage""[^>]*>\s*<RecordSection\s[^>]*Slug=""fehler"""),
+            Read("Pages", "Admin", "Settings.razor"));
+
+    [Fact]
     public void Notice_says_the_fixed_texts()
     {
         var notice = Read("Common", "Shared", "ErrorNotice.razor");
