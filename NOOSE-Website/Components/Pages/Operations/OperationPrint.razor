@@ -2,6 +2,7 @@
 @page "/operationen/{Id}/druck"
 @layout PrintLayout
 @inject IOperationService OperationService
+@inject IOperationEvidenceService OperationEvidence
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ILinkService LinkService
 @inject ICommentService CommentService
@@ -124,16 +125,52 @@ else
             }
         </section>
 
-        @if (!string.IsNullOrWhiteSpace(_operation.Evidence))
+        @if (HasEvidence)
         {
             <section>
                 <h2>2 | Beweismittel</h2>
-                <div class="druck-mehrzeilig"><MentionDisplay Text="@_operation.Evidence" Plain="true" /></div>
+                @if (!string.IsNullOrWhiteSpace(_operation.Evidence))
+                {
+                    <div class="druck-mehrzeilig"><MentionDisplay Text="@_operation.Evidence" Plain="true" /></div>
+                }
+                @foreach (var protocol in _protocols)
+                {
+                    <h3>Beweismittelprotokoll #@(protocol.Number)</h3>
+                    <table class="druck-felder">
+                        <tbody>
+                            @if (protocol.Origin == EvidenceOrigin.Vehicle)
+                            {
+                                <tr><th>Fahrzeug</th><td>@EvidenceProtocolText.Vehicle(protocol.LicensePlate, protocol.VehicleName)</td></tr>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(protocol.PersonDisplay))
+                            {
+                                <tr><th>@EvidenceProtocolText.PersonLabel(protocol.Origin)</th><td>@protocol.PersonDisplay</td></tr>
+                            }
+                            <tr><th>Gesichert</th><td>@EvidenceProtocolText.Secured(protocol.SecuredAt, protocol.SecuredBy)</td></tr>
+                            @if (EvidenceProtocolText.Total(protocol.Items) is { } total)
+                            {
+                                <tr><th>Gegenstände</th><td>@total: @EvidenceProtocolText.Items(protocol.Items)</td></tr>
+                            }
+                            @if (EvidenceProtocolText.MoneyLine(protocol.Cash, protocol.BlackMoney) is { } money)
+                            {
+                                <tr><th>Geld</th><td>@money</td></tr>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(protocol.Notes))
+                            {
+                                <tr><th>Notiz</th><td class="druck-mehrzeilig"><MentionDisplay Text="@protocol.Notes" Plain="true" /></td></tr>
+                            }
+                            @if (protocol.EntryCaseNumber is not null)
+                            {
+                                <tr><th>Eingelagert als</th><td>@protocol.EntryCaseNumber</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
             </section>
         }
 
         <section>
-            <h2>@(string.IsNullOrWhiteSpace(_operation.Evidence) ? "2" : "3") | Abschlussvermerk</h2>
+            <h2>@(HasEvidence ? "3" : "2") | Abschlussvermerk</h2>
             @if (!string.IsNullOrWhiteSpace(_operation.Result))
             {
                 <div class="druck-mehrzeilig"><MentionDisplay Text="@_operation.Result" Plain="true" /></div>
@@ -161,6 +198,7 @@ else
     private List<ClassificationHistory> _classificationHistory = new();
     private List<LinkDisplay> _links = new();
     private List<Comment> _comments = new();
+    private List<EvidenceProtocolView> _protocols = new();
     private List<string> _leads = new();
     private List<string> _forces = new();
     private List<LinkDisplay> _organisations = new();
@@ -172,6 +210,8 @@ else
 
     /// <summary>False only when a partner's rank restricts this record type to other tabs.</summary>
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
+
+    private bool HasEvidence => !string.IsNullOrWhiteSpace(_operation?.Evidence) || _protocols.Count > 0;
 
     private static string Name(LinkDisplay v)
         => string.IsNullOrWhiteSpace(v.Label) ? v.OtherDesignation : $"{v.OtherDesignation} ({v.Label})";
@@ -219,6 +259,7 @@ else
                 _otherPersons = persons.Where(v => OperationInvolvedRoles.Group(v.Label) == OperationRoleGroup.Other).ToList();
 
                 _comments = await CommentService.GetForRecordAsync(nameof(Operation), Id, scope);
+                _protocols = await OperationEvidence.GetAsync(Id, scope, user);
             }
             await AccessLog.LogViewAsync(nameof(Operation), Id);
         }

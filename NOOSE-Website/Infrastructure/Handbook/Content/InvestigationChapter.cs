@@ -65,6 +65,13 @@ internal static class InvestigationChapter
                 zugeteilten Agenten, das HRT und die Führung. Ist die Operation beendet, gehen neue Zeilen als
                 <em>Nachtrag</em> hinein. Mit <em>In Ablauf übernehmen</em> landet das Protokoll im Feld
                 <em>Ablauf</em>; steht dort schon Text, wählst du anhängen oder ersetzen.</p>
+                <p>Was ihr findet, hältst du unter <strong>Beweismittelprotokolle</strong> fest: ein Protokoll je Fahrzeug
+                oder Person, mit Gegenständen, Geld, Bildern und dem Agenten, der es gesichert hat. Hängst du Screenshots
+                vom Kofferraum oder Inventar an, auch mit Strg+V, füllt <em>Auslesen</em> die Liste aus. Prüf sie, bevor
+                du speicherst. Steht das Kennzeichen in einer Personenakte, schlägt die Seite die Person als Halter vor.
+                Mit <em>In Asservatenkammer einlagern</em> öffnet sich der Eintrag fertig ausgefüllt. Danach zeigt das
+                Protokoll das Aktenzeichen des Eintrags, und Gegenstände und Geld sind gesperrt. Geld wird nie
+                eingelagert, das buchst du in der <em>Kasse</em>. Partnerbehörden sehen die Protokolle nicht.</p>
                 <p>Die Operation ist auch der <strong>Einsatzbericht</strong>, auch für die Lage einer anderen
                 Behörde. Wann einer fällig ist, regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>). Auf
                 der Seite gehören hinein: Beginn mit Uhrzeit, Leitung und beteiligte Agents, bei der Lage einer

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
 
 namespace NOOSE_Website.Services;
@@ -91,6 +92,11 @@ public static class InventoryScanRules
         var plate = Cut(title[(open + 1)..close].Trim(), MaxPlate);
         return plate.Length == 0 ? null : plate;
     }
+
+    /// <summary>Where an inventory with this title belongs to; null without a title.</summary>
+    public static EvidenceOrigin? OriginFrom(string? title)
+        => string.IsNullOrWhiteSpace(title) ? null
+            : VehiclePart(title) is null ? EvidenceOrigin.Person : EvidenceOrigin.Vehicle;
 
     /// <summary>Comparable form of a plate: upper case, no spaces, no hyphens.</summary>
     public static string PlateKey(string? plate)

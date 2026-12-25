@@ -216,8 +216,65 @@ public partial class DemoDataService
             [], "Überfall auf die Fleeca-Bank an der Route 68", ["The Lost MC"]),
     ];
 
+    private sealed record ProtocolSpec(
+        EvidenceOrigin Origin, string? Plate, string? Vehicle, string? Person, int MinutesAfterStart, string SecuredBy, string? Notes,
+        long Cash, long BlackMoney, (string Name, int Quantity)[] Items);
+
+    /// <summary>What the raid found, one entry per vehicle or person.</summary>
+    private static readonly ProtocolSpec[] RaidProtocols =
+    [
+        new(EvidenceOrigin.Vehicle, "HR-VAG2", "Vapid Dominator", null, 65, "Dachs",
+            "Stand mit offener Heckklappe hinter der Halle.", 0, 0,
+            [("Mizuki Ramen", 160), ("Onigiri", 127), ("Ramune", 125), ("Dango", 17)]),
+        new(EvidenceOrigin.Person, null, null, "Ricardo Mendez", 40, "Bär", null, 1_200, 8_500,
+            [("Combat Pistol", 1), ("Mobiltelefon, entsperrt", 1), ("Dietrich", 3)]),
+    ];
+
+    private static int SeedProtocols(AppDbContext db, Operation operation, DateTime start, Dictionary<string, Person> people, List<Restamp> restamps)
+    {
+        var added = 0;
+        foreach (var spec in RaidProtocols)
+        {
+            var securedAt = start.AddMinutes(spec.MinutesAfterStart);
+            var author = Colleague(spec.SecuredBy);
+            var person = spec.Person is null ? null : people.GetValueOrDefault(spec.Person);
+            var protocol = new OperationEvidenceProtocol
+            {
+                OperationId = operation.Id,
+                Number = Array.IndexOf(RaidProtocols, spec) + 1,
+                Origin = spec.Origin,
+                LicensePlate = spec.Plate,
+                VehicleName = spec.Vehicle,
+                PersonId = person?.Id,
+                PersonName = person is null ? spec.Person : null,
+                SecuredAt = securedAt,
+                SecuredById = author,
+                SecuredByName = spec.SecuredBy,
+                Notes = spec.Notes,
+                Cash = spec.Cash,
+                BlackMoney = spec.BlackMoney,
+            };
+            db.OperationEvidenceProtocols.Add(protocol);
+            restamps.Add(new Restamp(typeof(OperationEvidenceProtocol), protocol.Id, securedAt, author));
+            for (var i = 0; i < spec.Items.Length; i++)
+            {
+                var line = new OperationEvidenceLine
+                {
+                    ProtocolId = protocol.Id,
+                    Name = spec.Items[i].Name,
+                    Quantity = spec.Items[i].Quantity,
+                    Sort = i,
+                };
+                db.OperationEvidenceLines.Add(line);
+                restamps.Add(new Restamp(typeof(OperationEvidenceLine), line.Id, securedAt, author));
+            }
+            added += 1 + spec.Items.Length;
+        }
+        return added;
+    }
+
     private async Task<int> SeedOperationsAsync(
-        AppDbContext db, Dictionary<string, Faction> factions, DemoRecords records, List<Restamp> restamps, CancellationToken ct)
+        AppDbContext db, Dictionary<string, Person> people, Dictionary<string, Faction> factions, DemoRecords records, List<Restamp> restamps, CancellationToken ct)
     {
         foreach (var existing in await db.Operations.IgnoreQueryFilters().ToListAsync(ct))
         {
@@ -269,6 +326,10 @@ public partial class DemoDataService
                 db.OperationLogEntries.Add(entry);
                 restamps.Add(new Restamp(typeof(OperationLogEntry), entry.Id, start.AddMinutes(minutes), Colleague(author)));
                 added++;
+            }
+            if (spec.Title == OperationRaid)
+            {
+                added += SeedProtocols(db, operation, start, people, restamps);
             }
             if (spec.Case is not null && records.Cases.TryGetValue(spec.Case, out var item))
             {

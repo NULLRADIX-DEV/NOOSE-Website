@@ -969,6 +969,46 @@ public sealed class OperationEvidenceServiceTests : IDisposable
     // ---- pictures ----
 
     [Fact]
+    public async Task TheDialogForm_SavesEditsAndDrops_ThroughTheRealService()
+    {
+        var form = EvidenceProtocolForm.New(Op, "author", T0.ToLocalTime());
+        form.AddPicture("trunk.png", "image/png", [1, 2, 3], null);
+        form.Apply([new ScannedInventory("Kofferraum (TRNS PRT)", "TRNS PRT", [new ScannedItem("Onigiri", "onigiri", 127)],
+            null, null, 0, 900, 0, 0, [])], false, [form.Pictures[0].Key]);
+        Assert.Empty((await form.SaveAsync(_svc, Author))!);
+
+        var stored = await OnlyAsync(Author);
+        Assert.Equal(("TRNS PRT", 900L, "Codename-author", T0), (stored.LicensePlate, stored.Cash, stored.SecuredBy, stored.SecuredAt));
+        Assert.True(Assert.Single(stored.Photos).WasRead);
+
+        var edit = EvidenceProtocolForm.From(Op, stored);
+        Assert.False(edit.HasChanges);
+        edit.RemovePicture(edit.Pictures[0]);
+        edit.Notes = "geprüft";
+        Assert.Empty((await edit.SaveAsync(_svc, Other))!);
+
+        var after = await OnlyAsync(Author);
+        Assert.Equal((stored.Id, "geprüft"), (after.Id, after.Notes));
+        Assert.Empty(after.Photos);
+        Assert.Equal(new ScannedItem("Onigiri", "onigiri", 127), Assert.Single(after.Items));
+    }
+
+    [Fact]
+    public async Task TheDialogForm_KeepsAPersonTheEditorMayNotSee()
+    {
+        var input = Trunk();
+        input.PersonId = "closed";
+        await _svc.CreateAsync(Op, input, Boss);
+
+        var form = EvidenceProtocolForm.From(Op, await OnlyAsync(Author));
+        form.Notes = "ergänzt";
+        Assert.Empty((await form.SaveAsync(_svc, Author))!);
+
+        var seen = await OnlyAsync(Boss);
+        Assert.Equal(("closed", "ergänzt"), (seen.PersonId, seen.Notes));
+    }
+
+    [Fact]
     public async Task TheEleventhPicture_IsRefused()
     {
         var id = await _svc.CreateAsync(Op, Trunk(), Author);

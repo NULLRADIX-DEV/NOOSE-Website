@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
 using NOOSE_Website.Services;
 
@@ -364,6 +365,15 @@ public sealed class InventoryScanRulesTests
     [InlineData(null, null)]
     public void Plate_ComesFromTheBrackets(string? title, string? plate)
         => Assert.Equal(plate, InventoryScanRules.PlateFrom(title));
+
+    [Theory]
+    [InlineData("KOFFERRAUM (LSV 4711)", EvidenceOrigin.Vehicle)]
+    [InlineData("Handschuhfach", EvidenceOrigin.Vehicle)]
+    [InlineData("Inventar (Max Muster)", EvidenceOrigin.Person)]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void Origin_FollowsTheTitle(string? title, EvidenceOrigin? origin)
+        => Assert.Equal(origin, InventoryScanRules.OriginFrom(title));
 
     [Theory]
     [InlineData("trns prt", "TRNSPRT")]

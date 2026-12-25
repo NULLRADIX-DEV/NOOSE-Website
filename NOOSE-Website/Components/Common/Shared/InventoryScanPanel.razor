@@ -162,6 +162,9 @@
     /// <summary>Only one inventory may be taken over per read.</summary>
     [Parameter] public bool SingleInventory { get; set; }
 
+    /// <summary>The target notes money itself, so nobody is sent to the Kasse.</summary>
+    [Parameter] public bool TakesMoney { get; set; }
+
     /// <summary>Pictures already stored elsewhere; null lets the panel collect its own.</summary>
     [Parameter] public IReadOnlyList<StoredImage>? Images { get; set; }
 
@@ -538,10 +541,14 @@
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">@warning</MudAlert>
                 }
-                @if (InventoryScanRules.MoneyText(inventory) is { } money)
+                @if (InventoryScanRules.MoneyText(inventory) is { } money && TakesMoney)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">@money</MudText>
+                }
+                else if (InventoryScanRules.MoneyText(inventory) is { } elsewhere)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">
-                        @money Schwarzgeld und Grüngeld werden nicht hier, sondern in der
+                        @elsewhere Schwarzgeld und Grüngeld werden nicht hier, sondern in der
                         <MudLink Href="/kasse" Target="_blank" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
                     </MudAlert>
                 }

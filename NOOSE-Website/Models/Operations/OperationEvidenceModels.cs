@@ -54,7 +54,10 @@ public sealed record EvidenceProtocolView(
 /// <summary>A picture on a protocol, without its stored file name.</summary>
 public sealed record EvidenceProtocolPhotoView(string Id, string OriginalName, bool WasRead)
 {
-    public string Url => $"/dateien/operationen/beweis/{Id}";
+    public string Url => UrlOf(Id);
+
+    /// <summary>Address of a stored picture.</summary>
+    public static string UrlOf(string id) => $"/dateien/operationen/beweis/{id}";
 }
 
 /// <summary>A person file that carries the searched plate.</summary>

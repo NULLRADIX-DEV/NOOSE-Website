@@ -1194,6 +1194,8 @@ public static class ChangelogContent
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
             Neu("3.2.78-screenshot-auslesen", "Ein Screenshot vom Kofferraum oder Inventar füllt die Gegenstände in der "
                 + "Asservatenkammer aus. Gleiche werden zusammengezählt, du prüfst nur noch.", "Asservate"),
+            Neu("3.2.79-beweismittelprotokolle", "An einer Operation hältst du jetzt je Fahrzeug oder Person fest, welche "
+                + "Gegenstände gefunden wurden, und lagerst sie mit einem Klick ein.", "Akten"),
         ]),
     ];
 }
