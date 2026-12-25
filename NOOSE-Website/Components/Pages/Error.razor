@@ -56,7 +56,14 @@
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
         if (HttpContext?.Features.Get<IExceptionHandlerPathFeature>()?.Error is { } error)
         {
-            Number = ErrorNumber.For(error);
+            try
+            {
+                Number = ErrorNumber.For(error);
+            }
+            catch
+            {
+                // RequestId steps in
+            }
         }
     }
 }

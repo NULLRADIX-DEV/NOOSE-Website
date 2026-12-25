@@ -21,6 +21,30 @@ public sealed class PageErrorBoundaryScanTests
     public void Layout_wraps_the_body_in_the_page_boundary(string layout)
         => Assert.Matches(new Regex(@"<PageErrorBoundary[^>]*>\s*@Body\s*</PageErrorBoundary>"), Read("Layout", layout));
 
+    [Theory]
+    [InlineData("PublicSiteLayout.razor")]
+    [InlineData("BuergerLayout.razor")]
+    [InlineData("ApplicantPortalLayout.razor")]
+    [InlineData("PrintLayout.razor")]
+    public void Unkeyed_layouts_keep_the_page_alive(string layout)
+        => Assert.Contains("<PageErrorBoundary>", Read("Layout", layout), StringComparison.Ordinal);
+
+    [Fact]
+    public void Boundary_recovers_before_the_next_page_renders()
+    {
+        var boundary = Read("Common", "Shared", "PageErrorBoundary.razor");
+
+        // stays inside the method
+        Assert.Matches(new Regex(@"void OnParametersSet\(\)\s*\{(?:(?!\n    \})[\s\S])*_boundary\?\.Recover\(\);"), boundary);
+        Assert.DoesNotContain("OnAfterRender", boundary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Static_page_answers_500()
+        => Assert.Matches(
+            new Regex(@"HasStarted: false \} (\w+) && !\1\.AcceptsInteractiveRouting\(\)\)\s*\{\s*\1\.Response\.StatusCode = StatusCodes\.Status500InternalServerError;"),
+            Read("Common", "Shared", "PageErrorBoundary.razor"));
+
     [Fact]
     public void No_layout_uses_the_bare_boundary()
     {
@@ -32,7 +56,12 @@ public sealed class PageErrorBoundaryScanTests
 
     [Fact]
     public void Error_page_shows_the_number()
-        => Assert.Contains("ErrorNumber.For", Read("Pages", "Error.razor"), StringComparison.Ordinal);
+    {
+        var page = Read("Pages", "Error.razor");
+
+        Assert.Contains("Number = ErrorNumber.For(", page, StringComparison.Ordinal);
+        Assert.Contains("Nummer <b>@Number</b>", page, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Notice_says_the_fixed_texts()

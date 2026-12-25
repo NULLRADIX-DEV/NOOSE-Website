@@ -14,34 +14,32 @@
     /// <summary>The page to guard.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Present during static rendering, null once a page runs interactively.</summary>
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private ErrorBoundary? _boundary;
     private string? _path;
-    private bool _showsError;
-    private bool _leftErrorPage;
 
     protected override void OnParametersSet()
     {
         var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
-        _leftErrorPage = _showsError && path != _path;
-        _path = path;
-    }
-
-    // earlier would rebuild the old page
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (_leftErrorPage)
+        if (_path is not null && path != _path)
         {
-            _leftErrorPage = false;
-            _showsError = false;
             _boundary?.Recover();
         }
+        _path = path;
     }
 
     private string? Shown(Exception ex)
     {
-        _showsError = true;
         try
         {
+            // crawlers, monitoring
+            if (HttpContext is { Response.HasStarted: false } http && !http.AcceptsInteractiveRouting())
+            {
+                http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
             return ErrorNumber.For(ex);
         }
         catch
