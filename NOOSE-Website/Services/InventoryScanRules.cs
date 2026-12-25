@@ -135,6 +135,14 @@ public static class InventoryScanRules
                 .ToList();
     }
 
+    /// <summary>What stays open after a take-over: untaken inventories with something in them.</summary>
+    public static List<ScannedInventory> Remaining(IReadOnlyList<ScannedInventory> inventories, IReadOnlyCollection<int> taken, bool single)
+        => single ? [] : inventories.Where((inventory, i) => !taken.Contains(i) && HasContent(inventory)).ToList();
+
+    /// <summary>How many inventories still wait for the agent.</summary>
+    public static string RemainingText(int count)
+        => count == 1 ? "1 Inventar ist noch nicht übernommen." : $"{Number(count)} Inventare sind noch nicht übernommen.";
+
     /// <summary>Stored pictures to read: the choice so far, plus new unread ones while there is room.</summary>
     public static List<string> ChooseImages(IReadOnlyCollection<string> chosen, IReadOnlyCollection<string> known,
         IEnumerable<(string Key, bool AlreadyRead)> images)

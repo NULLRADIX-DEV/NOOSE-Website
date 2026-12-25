@@ -404,6 +404,39 @@ public sealed class InventoryScanRulesTests
     }
 
     [Fact]
+    public void Remaining_KeepsUntakenContent_InOrder()
+    {
+        var item = new ScannedItem("Dango", null, 1);
+        ScannedInventory[] found =
+            [Found(false, "LS 1", items: [item]), Found(true, "LS 2", items: [item]), Found(false), Found(true, cash: 5)];
+
+        var rest = InventoryScanRules.Remaining(found, [1], single: false);
+
+        Assert.Equal(2, rest.Count);
+        Assert.Same(found[0], rest[0]);
+        Assert.Same(found[3], rest[1]);
+
+        // positions count anew
+        Assert.Same(found[0], Assert.Single(InventoryScanRules.Remaining(rest, [1], single: false)));
+    }
+
+    [Fact]
+    public void Remaining_IsEmpty_OnceEverythingWithContentIsTaken()
+    {
+        var item = new ScannedItem("Dango", null, 1);
+        ScannedInventory[] found = [Found(true, items: [item]), Found(false), Found(true, items: [item])];
+
+        Assert.Empty(InventoryScanRules.Remaining(found, [0, 2], single: false));
+        Assert.Empty(InventoryScanRules.Remaining(found, [0], single: true));
+    }
+
+    [Theory]
+    [InlineData(1, "1 Inventar ist noch nicht übernommen.")]
+    [InlineData(2, "2 Inventare sind noch nicht übernommen.")]
+    public void RemainingText_CountsTheInventories(int count, string expected)
+        => Assert.Equal(expected, InventoryScanRules.RemainingText(count));
+
+    [Fact]
     public void StoredImages_StartWithTheUnreadOnes()
     {
         var images = Enumerable.Range(0, 8).Select(i => (Key: $"b{i}", AlreadyRead: i is 0 or 2)).ToList();

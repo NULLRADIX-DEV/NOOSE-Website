@@ -130,6 +130,10 @@
             {
                 <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
             }
+            @if (_partlyTaken)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">@InventoryScanRules.RemainingText(_inventories.Count)</MudAlert>
+            }
             @if (HasItems)
             {
                 <MudText Typo="Typo.body2">
@@ -137,7 +141,15 @@
                 </MudText>
             }
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                @if (HasItems)
+                @if (HasItems && _partlyTaken)
+                {
+                    @* replacing would drop what was just taken *@
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
+                               Disabled="@(!MayApply)">Dazuzählen</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
+                               Disabled="@(!MayApply)">Ersetzen</MudButton>
+                }
+                else if (HasItems)
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
                                Disabled="@(!MayApply)">Ersetzen</MudButton>
@@ -201,6 +213,7 @@
     private string? _error;
     private int _adding;
     private bool _applying;
+    private bool _partlyTaken;
     private bool _enlarging;
 
     private string Intro => Images is null
@@ -486,9 +499,21 @@
         _error = null;
         try
         {
-            await OnApply.InvokeAsync(new Applied(_picked.Order().Select(i => found[i]).ToList(), replace,
+            var taken = _picked.Order().ToList();
+            await OnApply.InvokeAsync(new Applied(taken.Select(i => found[i]).ToList(), replace,
                 _readImages.Select(i => i.Key).ToList()));
-            Clear();
+            var rest = InventoryScanRules.Remaining(found, taken, SingleInventory);
+            if (rest.Count == 0)
+            {
+                Clear();
+            }
+            else
+            {
+                // old positions are void
+                _picked = [];
+                _inventories = rest;
+                _partlyTaken = true;
+            }
         }
         catch (InvalidOperationException ex) when (InventoryScanRules.IsRefusal(ex))
         {
@@ -503,6 +528,7 @@
     private void Clear()
     {
         _inventories = null;
+        _partlyTaken = false;
         _picked = [];
         _readImages = [];
         _chosen = [];
@@ -518,7 +544,7 @@
             var title = inventory.Title ?? "Inventar";
             <MudPaper Class="pa-3" Outlined="true">
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (_inventories.Count == 1)
+                    @if (_inventories.Count == 1 && !_partlyTaken)
                     {
                         <MudText Typo="Typo.subtitle2">@title</MudText>
                     }

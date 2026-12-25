@@ -17,7 +17,7 @@ public sealed class InventoryScanPanelScanTests
         // component and button
         var picker = Assert.Single(Regex.Matches(Editor, @"<MudFileUpload\s[\s\S]*?</MudFileUpload>")).Value;
         Assert.Equal(2, Regex.Count(picker, "Disabled=\"_saving\""));
-        Assert.Matches(@"if \(_saving\)\s*\{\s*return;", Method(Editor, "OnLineImageChanged"));
+        Assert.Matches(@"if \(_saving \|\| file is null\)\s*\{\s*return;", Method(Editor, "OnLineImageChangedAsync"));
     }
 
     [Fact]
@@ -100,6 +100,62 @@ public sealed class InventoryScanPanelScanTests
         var handed = method.IndexOf("await OnApply.InvokeAsync(", StringComparison.Ordinal);
         Assert.True(handed >= 0 && handed < method.IndexOf("Clear();", StringComparison.Ordinal));
         Assert.Contains("private bool MayApply => !Disabled && !_applying", Panel);
+    }
+
+    [Fact]
+    public void PartialTakeOver_KeepsTheRest_WithNothingTicked()
+    {
+        var method = Method(Panel, "ApplyAsync");
+
+        Assert.Contains("InventoryScanRules.Remaining(found, taken, SingleInventory)", method);
+        Assert.Matches(@"if \(rest\.Count == 0\)\s*\{\s*Clear\(\);\s*\}\s*else\s*\{[^}]*_picked = \[\];\s*_inventories = rest;\s*_partlyTaken = true;", method);
+        Assert.DoesNotContain("Preselect", method);
+        Assert.Contains("_partlyTaken = false;", Method(Panel, "Clear"));
+        Assert.Contains("InventoryScanRules.RemainingText(_inventories.Count)", Panel);
+        // last one stays tickable
+        Assert.Contains("@if (_inventories.Count == 1 && !_partlyTaken)", Panel);
+    }
+
+    [Fact]
+    public void AfterAPartialTakeOver_AddingComesBeforeReplacing()
+    {
+        var branch = Regex.Match(Panel, @"@if \(HasItems && _partlyTaken\)[\s\S]*?else if \(HasItems\)").Value;
+
+        var add = branch.IndexOf("ApplyAsync(false)", StringComparison.Ordinal);
+        Assert.True(add >= 0 && add < branch.IndexOf("ApplyAsync(true)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ALinePicture_IsReadWhenChosen_AndTheSaveWaits()
+    {
+        var pick = Method(Editor, "OnLineImageChangedAsync");
+
+        var read = pick.IndexOf("await stream.CopyToAsync(buffer, _closed.Token);", StringComparison.Ordinal);
+        Assert.True(read >= 0 && read < pick.IndexOf("_lineImages[line] = new PastedBrowserFile(", StringComparison.Ordinal));
+        Assert.Matches(@"finally\s*\{\s*_readingImages\.Remove\(line\);", pick);
+        Assert.Matches(@"if \(_saving \|\| _readingImages\.Count > 0\)\s*\{\s*return;", Method(Editor, "SaveAsync"));
+        Assert.Contains("OnClick=\"SaveAsync\" Disabled=\"@(_saving || _readingImages.Count > 0)\"", Editor);
+        Assert.Contains("_readingImages.Remove(line);", Method(Editor, "RemoveLine"));
+    }
+
+    [Fact]
+    public void ALinePictureThatFails_IsNamed_AndTheEntryStays()
+    {
+        var method = Method(Editor, "ApplyNewItemImagesAsync");
+
+        Assert.Matches(@"catch \(Exception ex\)\s*\{[^}]*failed\.Add\(", method);
+        Assert.Matches(@"if \(failed\.Count > 0\)\s*\{\s*Snackbar\.Add\(", method);
+        // lookup may fail too
+        Assert.Matches(@"try\s*\{\s*var item = await Evidence\.GetItemByNameAsync\(", method);
+    }
+
+    [Fact]
+    public void TheOwnerBox_FallsBackToTheChosenOwner()
+    {
+        var picker = Assert.Single(Regex.Matches(Editor, @"<MudAutocomplete T=""AffiliationDialog\.RecordHit""[\s\S]*?<ItemTemplate")).Value;
+
+        Assert.Contains("CoerceText=\"true\"", picker);
+        Assert.Contains("ResetValueOnEmptyText=\"true\"", picker);
     }
 
     [Fact]
