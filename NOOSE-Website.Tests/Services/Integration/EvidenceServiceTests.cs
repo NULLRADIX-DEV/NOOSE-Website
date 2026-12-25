@@ -494,6 +494,61 @@ public sealed class EvidenceServiceTests
     }
 
     [Fact]
+    public async Task CreateEntry_NameInTheTrash_IsRefused_BeforeAnythingIsCreated()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = BuildWithPeople(ctx, out var people);
+        var id = await DepositAsync(svc, "Ripper Roo", 3);
+        TrashItem(ctx, id, true);
+        var input = Entry(EvidenceEntryType.Deposit, i =>
+        {
+            i.OwnerType = nameof(Person);
+            i.NewOwnerName = "Tony Neu";
+            // stale id too
+            i.Lines.Add(new EvidenceLineInput { ItemId = id, ItemName = " ripper roo ", Quantity = 2 });
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CreateEntryAsync(input, Leader()));
+
+        Assert.Equal("Der Gegenstand „Ripper Roo“ liegt im Papierkorb. Bitte zuerst wiederherstellen.", error.Message);
+        await people.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!, default);
+        using (var db = ctx.NewContext())
+        {
+            Assert.Single(db.EvidenceEntries);
+        }
+
+        TrashItem(ctx, id, false);
+        input.OwnerType = EvidenceService.NooseOwner;
+        input.NewOwnerName = null;
+        await svc.CreateEntryAsync(input, Leader());
+        Assert.Equal(5, await svc.GetOnHandAsync(id));
+    }
+
+    [Fact]
+    public async Task UpdateEntry_NameInTheTrash_IsRefused_AndKeepsTheOldLines()
+    {
+        using var ctx = new SqliteTestContext();
+        var svc = Build(ctx);
+        var gone = await DepositAsync(svc, "Ripper Roo", 3);
+        TrashItem(ctx, gone, true);
+        var entry = await svc.CreateEntryAsync(Entry(EvidenceEntryType.Deposit,
+            i => i.Lines.Add(new EvidenceLineInput { ItemName = "Onigiri", Quantity = 4 })), Leader());
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UpdateEntryAsync(entry.Id,
+            Entry(EvidenceEntryType.Deposit, i => i.Lines.Add(new EvidenceLineInput { ItemName = "Ripper Roo", Quantity = 1 })), Leader()));
+
+        Assert.Equal("Der Gegenstand „Ripper Roo“ liegt im Papierkorb. Bitte zuerst wiederherstellen.", error.Message);
+        using var db = ctx.NewContext();
+        Assert.Equal(4, Assert.Single(db.EvidenceEntryLines.Where(l => l.EntryId == entry.Id)).Quantity);
+    }
+
+    private static void TrashItem(SqliteTestContext ctx, string id, bool deleted)
+    {
+        using var db = ctx.NewContext();
+        db.EvidenceItems.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteUpdate(s => s.SetProperty(i => i.IsDeleted, deleted));
+    }
+
+    [Fact]
     public async Task GetEntriesForFactionMembers_IncludesMemberOwnedEntriesOnly()
     {
         using var ctx = new SqliteTestContext();

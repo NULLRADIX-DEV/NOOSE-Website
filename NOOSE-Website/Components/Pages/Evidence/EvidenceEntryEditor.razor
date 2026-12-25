@@ -43,6 +43,10 @@ else
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
                         Aus Beweismittelprotokoll #@(source.Number) der Operation @(source.OperationCaseNumber). Items und Mengen kannst du noch anpassen.
+                        @if (source.Restricted)
+                        {
+                            <text>Die Operation und ein Halter ohne Personenakte stehen nicht im Eintrag, weil jeder die Asservatenkammer lesen kann.</text>
+                        }
                     </MudAlert>
                 }
                 <div>
@@ -316,6 +320,11 @@ else
         if (IsEdit)
         {
             var display = await Evidence.GetEntryDisplayAsync(Id!, ViewerScope.From(_user));
+            // page moved on
+            if (_loadedKey != key)
+            {
+                return;
+            }
             if (display is not null)
             {
                 var e = display.Entry;

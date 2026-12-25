@@ -32,7 +32,8 @@ public class EvidenceEntryInput
 }
 
 /// <summary>The operation and number of the evidence protocol behind a deposit draft.</summary>
-public sealed record DepositSource(string OperationId, string OperationCaseNumber, int Number);
+/// <param name="Restricted">The operation is classified, so the entry must not name it.</param>
+public sealed record DepositSource(string OperationId, string OperationCaseNumber, int Number, bool Restricted = false);
 
 /// <summary>One item position in the editor; ItemId set for an existing item, else ItemName triggers auto-create.</summary>
 public class EvidenceLineInput

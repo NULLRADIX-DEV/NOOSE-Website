@@ -353,6 +353,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         var draft = await _svc.GetDepositDraftAsync(id, Boss);
 
         Assert.Equal(named, draft.Notes is not null);
+        Assert.Equal(!named, draft.Source!.Restricted);
         Assert.Equal(id, draft.ProtocolId);
     }
 
@@ -453,7 +454,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
             ? TrashOver(Room()).RestoreAsync("asservate-eintraege", first.Id, Boss)
             : Room().RestoreEntryAsync(first.Id, Boss));
 
-        Assert.Equal($"Das Protokoll ist inzwischen neu eingelagert ({second.CaseNumber}).", error.Message);
+        Assert.Equal($"Dieser Eintrag wurde inzwischen durch {second.CaseNumber} ersetzt.", error.Message);
         Assert.Equal(1, LiveEntries());
         Assert.Equal(127, await Room().GetOnHandAsync("onigiri"));
     }
@@ -550,7 +551,7 @@ public sealed class OperationEvidenceServiceTests : IDisposable
         };
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Room().UpdateEntryAsync(entry.Id, edit, Boss));
-        Assert.Contains("bleibt eine Einlagerung", error.Message, StringComparison.Ordinal);
+        Assert.Equal("Diese Einlagerung lässt sich nicht in eine Herausnahme ändern. Lösch sie und buch neu.", error.Message);
 
         edit.Type = EvidenceEntryType.Deposit;
         await Room().UpdateEntryAsync(entry.Id, edit, Boss);

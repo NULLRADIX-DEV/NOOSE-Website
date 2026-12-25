@@ -169,7 +169,8 @@ public class OperationEvidenceService(IDbContextFactory<AppDbContext> dbFactory,
             Timestamp = DateTime.UtcNow,
             Notes = DepositNote(operation.CaseNumber, operation.SecrecyLevel, protocol),
             ProtocolId = protocol.Id,
-            Source = new DepositSource(protocol.OperationId, operation.CaseNumber, protocol.Number),
+            Source = new DepositSource(protocol.OperationId, operation.CaseNumber, protocol.Number,
+                DocumentClassificationRules.IsRestricted(operation.SecrecyLevel)),
             Lines = lines,
         };
         if (protocol.PersonId is { } personId)
