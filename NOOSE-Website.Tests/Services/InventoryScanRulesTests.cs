@@ -102,6 +102,17 @@ public sealed class InventoryScanRulesTests
         => Assert.True(Single(Inventory(Tile("Dango", "20"), "20", "50")).Verified);
 
     [Fact]
+    public void ShownWeight_IsNotCompared_WhenOneTileHasNone()
+    {
+        var tiles = Tile("Dango", "17", weight: "5.1") + "," + Tile("Ramune", "3");
+
+        var trunk = Single(Inventory(tiles, "20", "50"));
+
+        Assert.Empty(trunk.Warnings);
+        Assert.True(trunk.Verified);
+    }
+
+    [Fact]
     public void NoShownTotal_IsNotVerified()
     {
         var trunk = Single(Inventory(Tile("Dango", "17")));
@@ -124,7 +135,29 @@ public sealed class InventoryScanRulesTests
 
         var items = Single(Inventory(tiles), 1, new InventoryCatalogItem("r", "Ramune")).Items;
 
-        Assert.Equal(new ScannedItem[] { new("Ramune", "r", 5), new("Dango Spieß", null, 3) }, items.ToArray());
+        Assert.Equal(new ScannedItem[] { new("Ramune", "r", 5, "Ramune Flasche"), new("Dango Spieß", null, 3) }, items.ToArray());
+    }
+
+    [Fact]
+    public void ReadName_WinsOverAWrongCatalogName()
+    {
+        var trunk = Single(Inventory(Tile("onigiri", "50", "\"Ramune\""), "50"), 1,
+            new InventoryCatalogItem("r", "Ramune"), new InventoryCatalogItem("o", "Onigiri"));
+
+        Assert.Equal(new ScannedItem("Onigiri", "o", 50), Assert.Single(trunk.Items));
+        Assert.True(trunk.Verified);
+    }
+
+    [Fact]
+    public void DifferentReadNames_AreKeptOnTheItem()
+    {
+        var tiles = string.Join(",", Tile("Ramune Flasche", "5", "\"Ramune\""), Tile("Ramune", "1"),
+            Tile("ramune flasche", "2", "\"Ramune\""), Tile("Ramune Dose", "3", "\"Ramune\""));
+
+        var trunk = Single(Inventory(tiles, "11"), 1, new InventoryCatalogItem("r", "Ramune"));
+
+        Assert.Equal(new ScannedItem("Ramune", "r", 11, "Ramune Flasche, Ramune Dose"), Assert.Single(trunk.Items));
+        Assert.True(trunk.Verified);
     }
 
     [Fact]
@@ -143,7 +176,7 @@ public sealed class InventoryScanRulesTests
         var items = Single(Inventory(tiles), 1,
             new InventoryCatalogItem("small", "Ramune"), new InventoryCatalogItem("big", "RAMUNE")).Items;
 
-        Assert.Equal(new ScannedItem[] { new("RAMUNE", "big", 5), new("Ramune", "small", 3) }, items.ToArray());
+        Assert.Equal(new ScannedItem[] { new("RAMUNE", "big", 5, "x"), new("Ramune", "small", 3) }, items.ToArray());
     }
 
     [Fact]
@@ -172,6 +205,30 @@ public sealed class InventoryScanRulesTests
         Assert.Equal(new[] { 17, 3 }, result.Inventories.Select(i => i.Total).ToArray());
         Assert.Equal(new[] { "TRNS PRT", null }, result.Inventories.Select(i => i.LicensePlate).ToArray());
         Assert.Equal(new[] { true, false }, result.Inventories.Select(i => i.Verified).ToArray());
+    }
+
+    [Fact]
+    public void SameInventoryTwice_WarnsOnBoth()
+    {
+        var result = Evaluate(Answer(
+            Inventory(Tile("Dango", "17"), "17"),
+            Inventory(Tile("Dango", "17"), "17"),
+            Inventory(Tile("Dango", "17"), "17", title: "\"Inventar\""),
+            Inventory(Tile("Dango", "16"), "16")));
+
+        Assert.Equal(new[] { false, false, true, true }, result.Inventories.Select(i => i.Verified).ToArray());
+        Assert.All(result.Inventories.Take(2), i => Assert.Equal(
+            "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.", Assert.Single(i.Warnings)));
+    }
+
+    [Fact]
+    public void ShownCountWithoutTiles_KeepsTheInventory()
+    {
+        var trunk = Single(Inventory("", "429"));
+
+        Assert.Empty(trunk.Items);
+        Assert.Equal("Summe passt nicht: 0 gelesen, 429 angezeigt.", Assert.Single(trunk.Warnings));
+        Assert.False(trunk.Verified);
     }
 
     [Fact]
@@ -226,7 +283,7 @@ public sealed class InventoryScanRulesTests
         Assert.Equal(InventoryScanRules.NothingFound,
             Assert.Throws<InvalidOperationException>(() => Evaluate(Answer())).Message);
         Assert.Equal(InventoryScanRules.NothingFound,
-            Assert.Throws<InvalidOperationException>(() => Evaluate(Answer(Inventory("")))).Message);
+            Assert.Throws<InvalidOperationException>(() => Evaluate(Answer(Inventory(""), Inventory("", "0")))).Message);
     }
 
     [Theory]

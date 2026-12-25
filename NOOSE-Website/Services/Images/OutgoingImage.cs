@@ -50,7 +50,17 @@ public static class OutgoingImage
         var decoded = SKBitmap.Decode(codec, new SKImageInfo(codec.Info.Width, codec.Info.Height,
                 SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()))
             ?? throw new InvalidOperationException("Das Bild lässt sich nicht lesen. Bitte wähle eine andere Datei.");
-        if (ImageVariantService.Orient(decoded, codec.EncodedOrigin) is not { } turned)
+        SKBitmap? turned;
+        try
+        {
+            turned = ImageVariantService.Orient(decoded, codec.EncodedOrigin);
+        }
+        catch
+        {
+            decoded.Dispose();
+            throw;
+        }
+        if (turned is null)
         {
             return (decoded, codec.EncodedFormat);
         }

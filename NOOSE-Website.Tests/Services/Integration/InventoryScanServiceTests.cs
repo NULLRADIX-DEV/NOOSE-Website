@@ -171,6 +171,30 @@ public sealed class InventoryScanServiceTests
     }
 
     [Fact]
+    public async Task UnreadableCatalog_GivesAGermanReason()
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE \"Asservate\"");
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service(ctx).ReadAsync(Pictures(1), Agent()));
+
+        Assert.Equal("Das Auslesen ist gerade nicht verfügbar. Bitte trag die Gegenstände von Hand ein.", error.Message);
+        await _gateway.DidNotReceiveWithAnyArgs().AskAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task CancelledBeforeTheCatalog_StaysACancellation()
+    {
+        using var ctx = new SqliteTestContext();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Service(ctx).ReadAsync(Pictures(1), Agent(), new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task Cancelling_StaysACancellation()
     {
         using var ctx = new SqliteTestContext();

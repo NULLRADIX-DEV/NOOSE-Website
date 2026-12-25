@@ -15,6 +15,8 @@ public static class InventoryScanRules
     public const string Unusable = "Screenshot konnte nicht gelesen werden, bitte von Hand eintragen.";
     public const string NothingFound = "Auf dem Bild war kein Inventar zu erkennen.";
 
+    private const string Twice = "Dieses Inventar kommt doppelt vor, übernimm es nur einmal.";
+
     private const int MaxName = 200;
     private const int MaxPlate = 32;
     private const decimal MaxNumber = 1_000_000_000_000m;
@@ -42,9 +44,20 @@ public static class InventoryScanRules
             throw new InvalidOperationException(Unusable);
         }
         return inventories.Count > 0
-            ? new InventoryScanResult(inventories)
+            ? new InventoryScanResult(inventories.Select(i => MarkTwin(i, inventories)).ToList())
             : throw new InvalidOperationException(NothingFound);
     }
+
+    /// <summary>Warns on an inventory the same read returned a second time.</summary>
+    private static ScannedInventory MarkTwin(ScannedInventory inventory, List<ScannedInventory> all)
+        => inventory.Items.Count > 0 && all.Any(other => !ReferenceEquals(other, inventory)
+                && string.Equals(other.Title, inventory.Title, StringComparison.OrdinalIgnoreCase)
+                && Counted(other).SequenceEqual(Counted(inventory)))
+            ? inventory with { Warnings = [.. inventory.Warnings, Twice] }
+            : inventory;
+
+    private static IEnumerable<(string Name, string? ItemId, int Quantity)> Counted(ScannedInventory inventory)
+        => inventory.Items.Select(i => (i.Name, i.ItemId, i.Quantity));
 
     /// <summary>The text in the last brackets of a title.</summary>
     public static string? PlateFrom(string? title)
@@ -70,17 +83,18 @@ public static class InventoryScanRules
     private static ScannedInventory? Read(JsonElement source, IReadOnlyList<InventoryCatalogItem> catalog, int imageCount)
     {
         var sums = new Dictionary<string, ScannedItem>(StringComparer.OrdinalIgnoreCase);
+        var readAs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var tiles = 0;
         var unreadable = 0;
         var weight = 0m;
-        var weighed = false;
+        var weighed = 0;
         foreach (var tile in source.GetProperty("kacheln").EnumerateArray())
         {
             tiles++;
             if (Number(tile, "gewicht_kg") is { } kg)
             {
                 weight += kg;
-                weighed = true;
+                weighed++;
             }
             if (Text(tile, "name") is not { } name
                 || Whole(tile, "menge") is not { } quantity
@@ -90,7 +104,8 @@ public static class InventoryScanRules
                 continue;
             }
 
-            var known = Find(catalog, Text(tile, "katalogname")) ?? Find(catalog, name);
+            // suggestion comes second
+            var known = Find(catalog, name) ?? Find(catalog, Text(tile, "katalogname"));
             var item = known is null
                 ? new ScannedItem(Cut(name, MaxName), null, (int)quantity)
                 : new ScannedItem(known.Name, known.Id, (int)quantity);
@@ -98,21 +113,34 @@ public static class InventoryScanRules
             sums[key] = sums.TryGetValue(key, out var seen)
                 ? seen with { Quantity = checked(seen.Quantity + item.Quantity) }
                 : item;
+            if (known is not null && !string.Equals(known.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!readAs.TryGetValue(key, out var names))
+                {
+                    readAs[key] = names = [];
+                }
+                var read = Cut(name, MaxName);
+                if (!names.Contains(read, StringComparer.OrdinalIgnoreCase))
+                {
+                    names.Add(read);
+                }
+            }
         }
 
         var cash = Whole(source, "bargeld") ?? 0;
         var blackMoney = Whole(source, "schwarzgeld") ?? 0;
-        if (tiles == 0 && cash == 0 && blackMoney == 0)
+        int? shownCount = Whole(source, "gesamtzahl") is { } count and <= int.MaxValue ? (int)count : null;
+        if (tiles == 0 && cash == 0 && blackMoney == 0 && (shownCount ?? 0) == 0)
         {
             return null;
         }
 
-        var items = sums.Values
+        var items = sums
+            .Select(s => readAs.TryGetValue(s.Key, out var names) ? s.Value with { ReadAs = string.Join(", ", names) } : s.Value)
             .OrderByDescending(i => i.Quantity)
             .ThenBy(i => i.Name, StringComparer.Create(German, ignoreCase: true))
             .ToList();
         var total = items.Sum(i => i.Quantity);
-        int? shownCount = Whole(source, "gesamtzahl") is { } count and <= int.MaxValue ? (int)count : null;
         var shownWeight = Number(source, "gesamtgewicht_kg");
 
         var warnings = new List<string>();
@@ -134,7 +162,8 @@ public static class InventoryScanRules
         {
             warnings.Add(string.Create(German, $"Summe passt nicht: {total:N0} gelesen, {shownCount:N0} angezeigt."));
         }
-        if (weighed && shownWeight is { } shown && Math.Abs(shown - weight) > WeightTolerance * (tiles + 1))
+        if (tiles > 0 && weighed == tiles && shownWeight is { } shown
+            && Math.Abs(shown - weight) > WeightTolerance * (tiles + 1))
         {
             warnings.Add(string.Create(German, $"Gewicht passt nicht: {weight:#,0.##} kg gelesen, {shown:#,0.##} kg angezeigt."));
         }

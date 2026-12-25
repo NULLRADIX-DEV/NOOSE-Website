@@ -359,9 +359,10 @@ public static class NooseiPrompts
           Sonst ist er null.
 
         Zahlen:
-        - Das Komma trennt Dezimalstellen, der Punkt Tausender: „144,7 / 3.000 KG“ heißt Gewicht 144.7, die zweite
-          Zahl ist die Kapazität und gehört nicht in die Antwort.
-        - Auf den Kacheln trennt der Punkt Dezimalstellen: „7.5kg“ heißt 7.5.
+        - Im Kopf trennt das Komma Dezimalstellen und der Punkt Tausender: „144,7 / 3.000 KG“ heißt Gewicht 144.7,
+          die zweite Zahl ist die Kapazität und gehört nicht in die Antwort.
+        - Auch bei der Menge einer Kachel trennt der Punkt Tausender: „1.250x“ heißt 1250.
+        - Nur beim Gewicht einer Kachel trennt der Punkt Dezimalstellen: „7.5kg“ heißt 7.5.
         - Gesamtzahl, Gesamtgewicht und Geld übernimmst du aus dem Kopf. Was nicht zu sehen ist, ist null.
 
         Mehrere Inventare und Bilder:

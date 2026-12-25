@@ -84,11 +84,19 @@ public class InventoryScanService(
 
     private async Task<List<InventoryCatalogItem>> CatalogAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.EvidenceItems.AsNoTracking()
-            .OrderBy(i => i.Name)
-            .Select(i => new InventoryCatalogItem(i.Id, i.Name))
-            .ToListAsync(cancellationToken);
+        try
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+            return await db.EvidenceItems.AsNoTracking()
+                .OrderBy(i => i.Name)
+                .Select(i => new InventoryCatalogItem(i.Id, i.Name))
+                .ToListAsync(cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(
+                "Das Auslesen ist gerade nicht verfügbar. Bitte trag die Gegenstände von Hand ein.");
+        }
     }
 
     /// <summary>Catalog names and the picture count, nothing about the case.</summary>

@@ -4,7 +4,8 @@ namespace NOOSE_Website.Models.Evidence;
 public sealed record InventoryCatalogItem(string Id, string Name);
 
 /// <summary>One item added up over its tiles; no id means it is new to the catalog.</summary>
-public sealed record ScannedItem(string Name, string? ItemId, int Quantity);
+/// <param name="ReadAs">Names on the tiles when only the suggested catalog name led here.</param>
+public sealed record ScannedItem(string Name, string? ItemId, int Quantity, string? ReadAs = null);
 
 /// <summary>One inventory read from screenshots, with what the picture itself claims to hold.</summary>
 public sealed record ScannedInventory(
