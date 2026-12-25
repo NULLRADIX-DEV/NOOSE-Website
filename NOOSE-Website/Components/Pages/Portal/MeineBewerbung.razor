@@ -173,7 +173,7 @@ else if (_ready)
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag" data-einfuegen-zone="1">
                     <PasteImageButton OnPasted="@(p => OnFile(new InputFileChangeEventArgs([p.ToBrowserFile()])))" MaxBytes="MaxBytes"
-                                      IsAllowedType="AttachmentStore.IsAllowedType" />
+                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
                     <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Default"
                                StartIcon="@Icons.Material.Filled.AttachFile" for="anhang">
                         Anhang wählen (optional)

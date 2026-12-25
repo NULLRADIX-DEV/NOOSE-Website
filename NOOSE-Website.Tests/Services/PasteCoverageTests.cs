@@ -13,14 +13,15 @@ public sealed class PasteCoverageTests
     [Fact]
     public void EveryImageUpload_OffersPaste()
     {
-        var pickers = RazorFiles()
-            .Where(f => f.Text.Contains("<MudFileUpload", StringComparison.Ordinal) || f.Text.Contains("<InputFile", StringComparison.Ordinal))
+        var files = RazorFiles()
+            .Select(f => (f.Name, Pickers: Regex.Count(f.Text, @"<(MudFileUpload|InputFile)\s"), Buttons: Regex.Count(f.Text, @"<PasteImageButton\s")))
+            .Where(f => f.Pickers > 0 || f.Buttons > 0)
             .ToList();
 
-        Assert.All(NoPictures, name => Assert.Contains(pickers, f => f.Name == name));
-        var offenders = pickers
-            .Where(f => !NoPictures.Contains(f.Name) && !f.Text.Contains("<PasteImageButton ", StringComparison.Ordinal))
-            .Select(f => f.Name);
+        Assert.All(NoPictures, name => Assert.Contains(files, f => f.Name == name && f.Pickers > 0));
+        var offenders = files
+            .Where(f => !NoPictures.Contains(f.Name) && f.Pickers != f.Buttons)
+            .Select(f => $"{f.Name}: {f.Pickers} pickers, {f.Buttons} paste buttons");
         Assert.Empty(offenders);
     }
 
@@ -96,6 +97,48 @@ public sealed class PasteCoverageTests
 
         var button = Assert.Single(Regex.Matches(text, @"<PasteImageButton\s[\s\S]*?/>"));
         Assert.Contains("NeedsClick=\"true\"", button.Value);
+    }
+
+    [Fact]
+    public void TicketThread_OwnsItsPasteZone()
+    {
+        var panel = RazorFiles().Single(f => f.Name == "TicketMessagePanel.razor").Text;
+        var picker = RazorFiles().Single(f => f.Name == "ImageAttachmentPicker.razor").Text;
+
+        // two threads share pages
+        var zone = Assert.Single(Regex.Matches(panel, "data-einfuegen-zone"));
+        var attachment = Assert.Single(Regex.Matches(panel, @"<ImageAttachmentPicker\s[\s\S]*?/>"));
+        Assert.Contains("NeedsClick=\"true\"", attachment.Value);
+        Assert.True(zone.Index < panel.IndexOf("<MentionInput @ref=\"_noteInput\"", StringComparison.Ordinal));
+        Assert.True(zone.Index < attachment.Index);
+
+        // no nested zone
+        Assert.Contains("data-einfuegen-zone=\"@(NeedsClick ? null : \"1\")\"", picker);
+        Assert.Contains("NeedsClick=\"@NeedsClick\"", picker);
+    }
+
+    [Theory]
+    [InlineData("MeineTickets.razor")]
+    [InlineData("TicketOpenDialog.razor")]
+    public void SingleTicketForm_PastesWithoutAClick(string file)
+    {
+        var text = RazorFiles().Single(f => f.Name == file).Text;
+
+        var attachment = Assert.Single(Regex.Matches(text, @"<ImageAttachmentPicker\s[\s\S]*?/>"));
+        Assert.DoesNotContain("NeedsClick", attachment.Value);
+    }
+
+    [Theory]
+    [InlineData("EvidenceEntryEditor.razor", "_saving")]
+    [InlineData("EvidenceItemEditor.razor", "_saving")]
+    [InlineData("TipForm.razor", "_busy")]
+    [InlineData("MeineBewerbung.razor", "_busy")]
+    public void Saving_StopsAPaste(string file, string flag)
+    {
+        var text = RazorFiles().Single(f => f.Name == file).Text;
+
+        var button = Assert.Single(Regex.Matches(text, @"<PasteImageButton\s[\s\S]*?/>"));
+        Assert.Contains($"Disabled=\"{flag}\"", button.Value);
     }
 
     [Fact]

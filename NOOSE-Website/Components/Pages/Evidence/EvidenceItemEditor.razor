@@ -52,7 +52,7 @@ else
                             <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Bild</MudText>
                         }
                         <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
-                                          IsAllowedType="Storage.IsAllowedType" />
+                                          IsAllowedType="Storage.IsAllowedType" Disabled="_saving" />
                         <MudFileUpload T="IBrowserFile" FilesChanged="OnFileChanged" Accept="image/*">
                             <CustomContent>
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary"

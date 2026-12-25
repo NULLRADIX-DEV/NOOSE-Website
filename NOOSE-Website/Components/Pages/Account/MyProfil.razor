@@ -92,6 +92,7 @@ else
                             Profilbild @(_agent.AvatarFileName is null ? "hochladen" : "ändern")
                         </MudButton>
                     </CustomContent>
+                    <SelectedTemplate />
                 </MudFileUpload>
                 @if (_agent.AvatarFileName is not null || _agent.PendingAvatarFileName is not null)
                 {

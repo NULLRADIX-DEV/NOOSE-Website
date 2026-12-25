@@ -169,7 +169,7 @@
 
                         <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
                             <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
-                                              IsAllowedType="AttachmentStore.IsAllowedType" />
+                                              IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
                             @* Accept mirrors the server allowlist and MaxFileSize the server cap: with image/*
                                a HEIC or SVG passed the dialog and was only refused after Send, and exceeding the
                                limit surfaced the framework's untranslated English message *@

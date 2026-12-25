@@ -79,6 +79,7 @@
         (!IsProcessing && _files.Count == 0)
         || ((IsProcessing || _files.Count == 1) && string.IsNullOrWhiteSpace(_title));
     private string _title = string.Empty;
+    private string _prefilled = string.Empty;
     private string? _category;
     private DocumentClassification? _classification;
 
@@ -141,13 +142,15 @@
         PrefillTitle();
     }
 
+    /// <summary>The title follows the single file until it is edited by hand.</summary>
     private void PrefillTitle()
     {
-        if (_files.Count == 1 && string.IsNullOrWhiteSpace(_title))
+        if (!string.IsNullOrWhiteSpace(_title) && _title != _prefilled)
         {
-            // Prefill title from the single file's name.
-            _title = Path.GetFileNameWithoutExtension(_files[0].Name);
+            return;
         }
+        _prefilled = _files.Count == 1 ? Path.GetFileNameWithoutExtension(_files[0].Name) : string.Empty;
+        _title = _prefilled;
     }
 
     private void Cancel() => MudDialog.Cancel();
