@@ -12,9 +12,9 @@
 </MudText>
 
 <div class="d-flex flex-wrap align-center mb-2" style="gap:12px;">
-    <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="Nummer suchen" Clearable="true"
+    <MudTextField T="string" Value="Filter.Search" ValueChanged="SearchChangedAsync" Label="Nummer suchen" Clearable="true"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:240px;" Class="noose-breite-frei" />
-    <MudToggleGroup T="ErrorStatus" Value="_status" ValueChanged="StatusChangedAsync" Color="Color.Primary"
+    <MudToggleGroup T="ErrorStatus" Value="Filter.Status" ValueChanged="StatusChangedAsync" Color="Color.Primary"
                     Size="Size.Small" Outlined="true" CheckMark="false" Disabled="Searching" Style="width:360px;max-width:100%;">
         @foreach (var status in Enum.GetValues<ErrorStatus>())
         {
@@ -118,14 +118,16 @@
     /// <summary>Raised with the open count after it may have changed.</summary>
     [Parameter] public EventCallback<int> OpenCountChanged { get; set; }
 
+    /// <summary>Search text and status, kept by the page.</summary>
+    [Parameter, EditorRequired] public ErrorFilter Filter { get; set; } = default!;
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = new();
     private bool _mayWrite;
-    private string? _search;
-    private ErrorStatus _status = ErrorStatus.Open;
     private IReadOnlyList<ErrorRow> _rows = [];
     private bool _busy = true;
+    private bool _failed;
     private bool _saving;
     private string? _openNumber;
     private ErrorDetail? _detail;
@@ -134,25 +136,31 @@
     private int _listRun;
     private int _detailRun;
 
-    private bool Searching => !string.IsNullOrWhiteSpace(_search);
+    private bool Searching => !string.IsNullOrWhiteSpace(Filter.Search);
 
-    private string EmptyText => Searching
-        ? "Unter dieser Nummer ist nichts gespeichert. Neue Fehler erscheinen nach etwa einer Minute."
-        : _status switch
-        {
-            ErrorStatus.Done => "Keine erledigten Fehler.",
-            ErrorStatus.Ignored => "Keine ignorierten Fehler.",
-            _ => "Keine offenen Fehler.",
-        };
+    private string EmptyText => _failed
+        ? "Die Fehler konnten nicht geladen werden."
+        : Searching
+            ? "Unter dieser Nummer ist nichts gespeichert. Neue Fehler erscheinen nach etwa einer Minute."
+            : Filter.Status switch
+            {
+                ErrorStatus.Done => "Keine erledigten Fehler.",
+                ErrorStatus.Ignored => "Keine ignorierten Fehler.",
+                _ => "Keine offenen Fehler.",
+            };
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         // mirrors the service guard
         _mayWrite = _user.MayWrite() && _user.IsAdmin();
-        // the rail recreates this panel on every section switch, so the filter lives in the URL
-        _search = QueryState.Read(Nav, "nr");
-        _status = QueryState.ReadEnum<ErrorStatus>(Nav, "fs") ?? ErrorStatus.Open;
+        // address lags behind
+        if (!Filter.ReadFromUrl)
+        {
+            Filter.Search = QueryState.Read(Nav, "nr");
+            Filter.Status = QueryState.ReadEnum<ErrorStatus>(Nav, "fs") ?? ErrorStatus.Open;
+            Filter.ReadFromUrl = true;
+        }
         await ReloadAsync();
     }
 
@@ -162,12 +170,13 @@
         _busy = true;
         try
         {
-            var rows = await Errors.ListAsync(_status, _search, _user);
+            var rows = await Errors.ListAsync(Filter.Status, Filter.Search, _user);
             if (run != _listRun)
             {
                 return;
             }
             _rows = rows;
+            _failed = false;
             if (_openNumber is not null && rows.All(r => r.Number != _openNumber))
             {
                 Close();
@@ -177,6 +186,10 @@
         {
             if (run == _listRun)
             {
+                // no false all-clear
+                _rows = [];
+                _failed = true;
+                Close();
                 Snackbar.Add(ex.Message, Severity.Error);
             }
         }
@@ -191,13 +204,13 @@
 
     private Task SearchChangedAsync(string? value)
     {
-        _search = value?.Trim();
+        Filter.Search = value?.Trim();
         return FilterChangedAsync();
     }
 
     private Task StatusChangedAsync(ErrorStatus status)
     {
-        _status = status;
+        Filter.Status = status;
         return FilterChangedAsync();
     }
 
@@ -207,8 +220,8 @@
         // tab too: reload
         await QueryState.WriteAsync(JS, Nav,
             ("tab", "fehler"),
-            ("nr", _search),
-            ("fs", _status == ErrorStatus.Open ? null : _status.ToString()));
+            ("nr", Filter.Search),
+            ("fs", Filter.Status == ErrorStatus.Open ? null : Filter.Status.ToString()));
         await ReloadAsync();
     }
 
@@ -281,9 +294,15 @@
                 _ => $"Fehler {number} ist wieder offen.",
             }, Severity.Success);
         }
+        catch (KeyNotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+            _saving = false;
+            return;
         }
 
         // keep newer row

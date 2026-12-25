@@ -70,6 +70,18 @@ public sealed class PageErrorBoundaryScanTests
             Read("Pages", "Admin", "Settings.razor"));
 
     [Fact]
+    public void Error_panel_writes_the_slug_of_its_section()
+    {
+        var written = Regex.Match(Read("Pages", "Admin", "Shared", "ErrorOverviewPanel.razor"), @"\(""tab"", ""([^""]+)""\)");
+        var section = Regex.Match(Read("Pages", "Admin", "Settings.razor"),
+            @"<RecordSection\s[^>]*Slug=""([^""]+)""[^>]*>\s*<ErrorOverviewPanel\b");
+
+        Assert.True(written.Success);
+        Assert.True(section.Success);
+        Assert.Equal(section.Groups[1].Value, written.Groups[1].Value);
+    }
+
+    [Fact]
     public void Notice_says_the_fixed_texts()
     {
         var notice = Read("Common", "Shared", "ErrorNotice.razor");

@@ -1,5 +1,6 @@
 ﻿@page "/einstellungen"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
+@using NOOSE_Website.Models.Errors
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Errors
 @inject NavigationManager Nav
@@ -70,7 +71,7 @@
     <AuthorizeView Policy="@Policies.AdminPage" Context="errorSection">
         <RecordSection Group="Betrieb" Slug="fehler" Label="Fehler"
                        Icon="@Icons.Material.Filled.BugReport" Badge="_openErrors">
-            <ErrorOverviewPanel OpenCountChanged="ShowOpenErrors" />
+            <ErrorOverviewPanel Filter="_errorFilter" OpenCountChanged="ShowOpenErrors" />
         </RecordSection>
     </AuthorizeView>
 
@@ -256,6 +257,7 @@
     // on the page, not in the panel: the rail rebuilds a panel on every section switch
     private UnseenFindings? _anomaliesUnseen;
     private int? _openErrors;
+    private readonly ErrorFilter _errorFilter = new();
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
