@@ -69,13 +69,13 @@ public class DossierMarkdownTests
     [Fact]
     public void Bullets_BecomeListItems()
     {
-        Assert.Contains("- Hawk: Erste Zeile", Render("Personenakte\n— Kommentare (1) —\n• Hawk: Erste Zeile"));
+        Assert.Contains("- Hawk: Erste Zeile", Render("Personenakte\n— Notizen (1) —\n• Hawk: Erste Zeile"));
     }
 
     [Fact]
     public void FreeText_ThatWouldOpenABlock_IsEscaped()
     {
-        var lines = Render("Personenakte\n— Kommentare (1) —\n• > zitiert\n# keine Überschrift\n1. kein Punkt");
+        var lines = Render("Personenakte\n— Notizen (1) —\n• > zitiert\n# keine Überschrift\n1. kein Punkt");
 
         Assert.Contains("- \\> zitiert", lines);
         Assert.Contains("\\# keine Überschrift", lines);

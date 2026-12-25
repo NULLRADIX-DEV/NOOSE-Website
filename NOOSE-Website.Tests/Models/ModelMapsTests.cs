@@ -76,7 +76,7 @@ public class ModelMapsTests
     [Fact]
     public void For_hit_prefersTargetType_overCategory_andAppendsTheSection()
     {
-        // A comment (Category) that belongs to a Party (TargetType) resolves to the party's Kommentare tab.
+        // parent's notes section
         var hit = new SearchHit("Comment", "p-7", "Title", "Snippet", "FIB-PA-7", TargetType: "Party");
 
         Assert.Equal("/parteien/p-7?tab=kommentare", SearchNavigation.For(hit));

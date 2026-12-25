@@ -36,7 +36,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         text = (text ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new InvalidOperationException("Der Kommentar darf nicht leer sein.");
+            throw new InvalidOperationException("Die Notiz darf nicht leer sein.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -59,7 +59,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         try
         {
             var who = string.IsNullOrWhiteSpace(actor.GetCodename()) ? "Ein Agent" : actor.GetCodename();
-            await notifications.NotifyMentionedAsync(text, $"{who} hat dich in einem Vermerk erwähnt.",
+            await notifications.NotifyMentionedAsync(text, $"{who} hat dich in einer Notiz erwähnt.",
                 SearchNavigation.For(entityType, entityId), entityType, entityId, actor, cancellationToken, nameof(Comment));
         }
         catch { /* best effort */ }
@@ -72,20 +72,20 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         text = (text ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new InvalidOperationException("Der Kommentar darf nicht leer sein.");
+            throw new InvalidOperationException("Die Notiz darf nicht leer sein.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var comment = await db.Comments.FirstOrDefaultAsync(k => k.Id == commentId, cancellationToken);
         if (comment is null)
         {
-            throw new InvalidOperationException("Der Kommentar wurde nicht gefunden.");
+            throw new InvalidOperationException("Die Notiz wurde nicht gefunden.");
         }
 
         // author only; an unowned row belongs to nobody, so a null match must not open it
         if (comment.CreatedById is null || comment.CreatedById != actor.GetAgentId())
         {
-            throw new UnauthorizedAccessException("Nur eigene Kommentare können bearbeitet werden.");
+            throw new UnauthorizedAccessException("Nur eigene Notizen können bearbeitet werden.");
         }
 
         // the record may have been classified since the comment was written
@@ -98,7 +98,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         comment.Text = text;
         await db.SaveChangesAsync(cancellationToken);
 
-        await MentionNotify.DeltaAsync(notifications, oldText, text, "einem Vermerk",
+        await MentionNotify.DeltaAsync(notifications, oldText, text, "einer Notiz",
             comment.EntityType, comment.EntityId, actor, cancellationToken, childType: nameof(Comment));
 
         return comment;
@@ -115,7 +115,7 @@ public class CommentService(IDbContextFactory<AppDbContext> dbFactory, INotifica
         // author or leadership
         if (!actor.IsLeadership() && comment.CreatedById != actor.GetAgentId())
         {
-            throw new UnauthorizedAccessException("Diesen Kommentar darf nur der Verfasser oder die Führung löschen.");
+            throw new UnauthorizedAccessException("Diese Notiz darf nur der Verfasser oder die Führung löschen.");
         }
         await Permission.RequireMaySeeClassifiedAsync(db, actor, comment.EntityType, comment.EntityId, cancellationToken);
         db.Comments.Remove(comment); // soft delete

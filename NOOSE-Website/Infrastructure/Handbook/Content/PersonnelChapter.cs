@@ -15,7 +15,7 @@ internal static class PersonnelChapter
                 "Was über einen Agenten geführt wird - und wer es sieht.",
                 """
                 <p>Zu jedem Agenten gehört eine <strong>Personalakte</strong>. Darin stehen der Verlauf seiner
-                Dienstgrade, Notizen der Führung, Beförderungen, abgehakte Ausbildungsmodule und - falls es
+                Dienstgrade, Vermerke der Führung, Beförderungen, abgehakte Ausbildungsmodule und - falls es
                 dazu kam - das Ausscheiden.</p>
                 <p>Die Personalakte ist etwas anderes als die Personenakte. Die Personenakte beschreibt jemanden,
                 über den wir ermitteln; die Personalakte beschreibt einen von uns.</p>
@@ -34,11 +34,11 @@ internal static class PersonnelChapter
                 <p>Die Akte ist in <strong>Reiter</strong> gegliedert: <em>Dienstaufsicht</em> (vorn, für die
                 Führung und die Administration Division), <em>Dienstgrad-Verlauf</em>, <em>Vermerke</em>, <em>Beurteilungen</em>, <em>Beförderungen</em>,
                 <em>Finanzierung</em>, <em>Verpflegung</em>, <em>KI-Kontingent</em>, <em>Module</em>, <em>Auszeichnungen</em>,
-                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Kommentare</em>. Oben auf der Akte
+                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Notizen</em>. Oben auf der Akte
                 stehen die Knöpfe für Dienstausweis, Druckansicht und - wenn jemand geht - <em>Arbeit
                 übergeben</em>.</p>
                 <p>Öffnen kann eine Personalakte jeder interne Agent, aber nicht jeder sieht alle Reiter. Dienstaufsicht
-                und Kommentare lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche Reiter
+                und Notizen lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche Reiter
                 wie Beurteilungen, Finanzierung oder Sicherheitsfreigaben siehst du bei dir selbst, bei Kollegen nur mit
                 dem passenden Recht.</p>
                 """,

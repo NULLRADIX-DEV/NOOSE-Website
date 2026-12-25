@@ -21,7 +21,7 @@ public static class TimelineCategoryDisplay
         TimelineCategory.Membership => "Mitgliedschaft",
         TimelineCategory.Allocation => "Zuteilung",
         TimelineCategory.Link => "Verknüpfung",
-        TimelineCategory.Comment => "Kommentar",
+        TimelineCategory.Comment => "Notiz",
         TimelineCategory.Source => "Quelle",
         TimelineCategory.Followup => "Wiedervorlage",
         TimelineCategory.Activity => "Aktivität",
@@ -32,7 +32,7 @@ public static class TimelineCategoryDisplay
         _ => category.ToString(),
     };
 
-    /// <summary>A count with its German noun: "1 Kommentar", "3 Kommentare".</summary>
+    /// <summary>A count with its German noun: "1 Notiz", "3 Notizen".</summary>
     public static string Counted(TimelineCategory category, int count)
     {
         var (one, many) = category switch
@@ -49,7 +49,7 @@ public static class TimelineCategoryDisplay
             TimelineCategory.Membership => ("Mitgliedschaft", "Mitgliedschaften"),
             TimelineCategory.Allocation => ("Zuteilung", "Zuteilungen"),
             TimelineCategory.Link => ("Verknüpfung", "Verknüpfungen"),
-            TimelineCategory.Comment => ("Kommentar", "Kommentare"),
+            TimelineCategory.Comment => ("Notiz", "Notizen"),
             TimelineCategory.Source => ("Quelle", "Quellen"),
             TimelineCategory.Followup => ("Wiedervorlage", "Wiedervorlagen"),
             TimelineCategory.Activity => ("Aktivität", "Aktivitäten"),
@@ -100,7 +100,7 @@ public static class TimelineCategoryDisplay
         TimelineCategory.Membership => Icons.Material.Filled.GroupAdd,
         TimelineCategory.Allocation => Icons.Material.Filled.AssignmentInd,
         TimelineCategory.Link => Icons.Material.Filled.Link,
-        TimelineCategory.Comment => Icons.Material.Filled.Comment,
+        TimelineCategory.Comment => Icons.Material.Filled.StickyNote2,
         TimelineCategory.Source => Icons.Material.Filled.AttachFile,
         TimelineCategory.Followup => Icons.Material.Filled.Schedule,
         TimelineCategory.Activity => Icons.Material.Filled.LocalFireDepartment,

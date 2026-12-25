@@ -115,7 +115,7 @@ else
                 }
 
                 <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
-                              Label="Notizen (optional)" Lines="2" HelperText="@MentionInput.Hint"
+                              Label="Bemerkungen (optional)" Lines="2" HelperText="@MentionInput.Hint"
                               DraftKey='@DraftKeys.In(DraftScope, "notizen")' />
 
                 <FormActions Busy="@_saving">

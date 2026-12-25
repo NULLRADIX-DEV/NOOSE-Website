@@ -130,7 +130,7 @@ else
         @if (!string.IsNullOrWhiteSpace(a.Notes))
         {
             <MudDivider Class="my-3" />
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Notizen</MudText>
+            <MudText Typo="Typo.overline" Class="mud-text-secondary">Bemerkungen</MudText>
             <MudText Typo="Typo.body2" Style="white-space:pre-line;"><MentionDisplay Text="@a.Notes" /></MudText>
         }
     </MudPaper>
@@ -142,7 +142,7 @@ else
         <RecordSection Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
             <SourcesPanel EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
         </RecordSection>
-        <RecordSection Slug="kommentare" Label="Kommentare" Icon="@Icons.Material.Filled.Comment">
+        <RecordSection Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
             <CommentPanel EntityType="@nameof(AgentAbduction)" EntityId="@a.Id" User="_user" />
         </RecordSection>
         <RecordSection Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">

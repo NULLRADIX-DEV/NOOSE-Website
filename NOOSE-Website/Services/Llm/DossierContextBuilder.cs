@@ -958,7 +958,7 @@ public static partial class DossierContextBuilder
                 .OrderBy(c => c.CreatedAt).Select(c => new { c.AuthorName, c.Text }), ct);
         if (commentsTotal > 0)
         {
-            sb.AppendLine($"— Kommentare ({commentsTotal}) —");
+            sb.AppendLine($"— Notizen ({commentsTotal}) —");
             foreach (var c in comments)
             {
                 sb.Append("• ").Append(string.IsNullOrWhiteSpace(c.AuthorName) ? "?" : c.AuthorName)

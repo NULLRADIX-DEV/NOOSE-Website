@@ -51,7 +51,7 @@ public sealed class ReadRecordContentTool(
     ITipService tips,
     IAuditLogQueryService auditLog) : INooseiTool
 {
-    private const string Comments = "kommentare";
+    private const string Comments = "notizen";
     private const string Sources = "quellen";
     private const string Followups = "wiedervorlagen";
     private const string Links = "verknuepfungen";
@@ -80,7 +80,7 @@ public sealed class ReadRecordContentTool(
     public string Name => "lies_akteninhalt";
 
     public string Description =>
-        "Liest die Inhalte einer Akte in voller Länge: Kommentare, Quellen, Wiedervorlagen, Verknüpfungen, "
+        "Liest die Inhalte einer Akte in voller Länge: Notizen, Quellen, Wiedervorlagen, Verknüpfungen, "
         + "Zusatzfelder, Stichworte, Doks, Observationen, Taskforce-Chat, Tagesordnung, Bewerbungs-Schriftwechsel, "
         + "Personal-Vermerke (typ=Personalakte), Informanten-Treffen (typ=Informant), die öffentliche "
         + "Außendarstellung der Akte samt Einsprüchen (oeffentlich) und die Bürgerhinweise zu einer Person "
@@ -228,7 +228,7 @@ public sealed class ReadRecordContentTool(
             case Comments:
             {
                 var rows = await comments.GetForRecordAsync(type, id, scope, ct);
-                return ("Kommentare", rows
+                return ("Notizen", rows
                     .OrderBy(c => c.CreatedAt)
                     .Select(c => $"{Fmt(c.CreatedAt)} {Who(c.AuthorName)}: {Free(c.Text)}")
                     .ToList());

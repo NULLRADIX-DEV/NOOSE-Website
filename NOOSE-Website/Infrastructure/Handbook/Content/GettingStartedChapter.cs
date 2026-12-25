@@ -116,7 +116,7 @@ internal static class GettingStartedChapter
                 <p>Aus den Treffern heraus arbeitest du auch <strong>gleich weiter</strong>: <em>Auswählen</em> setzt
                 Kästchen an die Akten. Hake an, was zusammengehört - auch über mehrere Suchen hinweg - und nutze die
                 Leiste unten: <em>Verknüpfen</em> hängt alle an eine Akte, etwa einen Vorgang, <em>Stichwort</em> gibt
-                allen dasselbe Stichwort, <em>Beobachten</em> nimmt sie auf deine Beobachtungsliste. Kommentare,
+                allen dasselbe Stichwort, <em>Beobachten</em> nimmt sie auf deine Beobachtungsliste. Notizen,
                 Quellen und Protokolle lassen sich nicht auswählen, nur die Akten selbst.</p>
                 <p>Eine Suche, die du öfter brauchst, <strong>speicherst</strong> du unter einem Namen; sie steht dann
                 als Knopf über den Treffern. Über das Regler-Symbol daneben lässt du bis zu fünf gespeicherte Suchen
@@ -170,7 +170,7 @@ internal static class GettingStartedChapter
                 "Codename, Foto, was andere von dir sehen - und was du dir dort selbst einrichtest.",
                 """
                 <p>Unter <em>Mein Profil</em> pflegst du deinen <strong>Codename</strong> und dein Foto. Der
-                Codename ist der Name, unter dem dich alle anderen in der Behörde sehen - in Kommentaren, im
+                Codename ist der Name, unter dem dich alle anderen in der Behörde sehen - in Notizen, im
                 Protokoll, in Auswahllisten.</p>
                 <p>Dein <strong>Klarname</strong> ist etwas anderes. Ihn sehen intern alle ab Special Agent,
                 hinter deinem Codenamen, in jeder Division und jedem Department. Ein Trainee, die Aufsicht und die
@@ -294,17 +294,17 @@ internal static class GettingStartedChapter
                 "Der Plus-Knopf in der Kopfzeile - und was er außer neuen Akten noch kann.",
                 """
                 <p>Oben in der Kopfzeile sitzt ein <strong>Plus-Knopf</strong>. Er öffnet die
-                <em>Schnellerfassung</em>, und die hat drei Reiter: <em>Neue Akte</em>, <em>Vermerk</em> und
+                <em>Schnellerfassung</em>, und die hat drei Reiter: <em>Neue Akte</em>, <em>Notiz</em> und
                 <em>Aktivität</em>. Auf dem Handy steht sie im Menü hinter deinem Profilbild.</p>
                 <p>Unter <em>Neue Akte</em> wählst du den Aktentyp, tippst die Bezeichnung, fertig. Danach
                 stehst du auf der neuen Akte und füllst sie in Ruhe aus. Darfst du Akten anlegen, sitzt auf den Listen
                 und Akten von Personen, Fraktionen, Vorgängen und Operationen zusätzlich unten rechts ein runder
                 Plus-Knopf: Er öffnet <em>Neu anlegen</em>
                 und führt dich mit einem Klick zum Formular für eine neue Akte dieser vier Typen.</p>
-                <p>Unter <em>Vermerk</em> hängst du einen Kommentar an eine Akte, ohne sie zu öffnen. Erst
+                <p>Unter <em>Notiz</em> hängst du eine Notiz an eine Akte, ohne sie zu öffnen. Erst
                 suchst du die Akte und wählst sie aus, dann tippst du den Text. Diese Reihenfolge ist so
                 gewollt: Jemanden mit dem <strong>@</strong> dazuziehen und ein Bild mit
-                <strong>Strg+V</strong> einfügen geht genau wie im Abschnitt <em>Kommentare</em> der Akte -
+                <strong>Strg+V</strong> einfügen geht genau wie im Abschnitt <em>Notizen</em> der Akte -
                 und dafür muss vorher feststehen, an welcher Akte du gerade schreibst.</p>
                 <p>Erreichbar sind darüber Personen, Fraktionen, Personengruppen, Parteien, Vorgänge,
                 Operationen, Taskforces, Aufgaben und Besprechungen. Was du nicht sehen darfst, findest du
@@ -316,7 +316,7 @@ internal static class GettingStartedChapter
                 auf jetzt, und du kannst eine Fraktion oder eine Personengruppe verknüpfen. Wer mehr Felder
                 braucht, eine Vorlage oder formatierten Text, nimmt den Link
                 <em>Ausführlich erfassen</em>.</p>
-                <p>Vermerk und Aktivität nehmen dich <strong>nie von der Seite</strong>, auf der du gerade
+                <p>Notiz und Aktivität nehmen dich <strong>nie von der Seite</strong>, auf der du gerade
                 arbeitest. Genau dafür sind die beiden Reiter da.</p>
                 """,
                 Steps:
@@ -324,7 +324,7 @@ internal static class GettingStartedChapter
                     new Step("Add", "Plus-Knopf öffnen",
                         "Der Knopf sitzt oben in der Kopfzeile und ist von jeder Seite aus erreichbar."),
                     new Step("Search", "Erst die Akte wählen",
-                        "Im Reiter „Vermerk“ suchst du die Akte und wählst sie aus, bevor du tippst."),
+                        "Im Reiter „Notiz“ suchst du die Akte und wählst sie aus, bevor du tippst."),
                     new Step("Save", "Speichern und weiterarbeiten",
                         "Ein Hinweis nennt die Akte, an der dein Eintrag steht - und du bleibst, wo du warst."),
                 ]),
@@ -340,7 +340,7 @@ internal static class GettingStartedChapter
                 <em>Textbausteine</em>. Sie gehören <strong>dir allein</strong>: niemand sonst sieht sie,
                 niemand sonst kann sie ändern.</p>
                 <p>Abgerufen wird ein Baustein mit einem <strong>Schrägstrich</strong>, gefolgt von den
-                ersten Buchstaben seines Namens. In einem gewöhnlichen Feld - Vermerk an der Akte,
+                ersten Buchstaben seines Namens. In einem gewöhnlichen Feld - Notiz an der Akte,
                 Taskforce-Chat, Dok, Observation - tippst du ihn am Wortanfang ans Ende dessen, was schon
                 dasteht. Im <strong>Text-Editor</strong> der Dokumente und Berichte stehen die Bausteine in
                 demselben Menü wie Überschriften und Listen: Schrägstrich am <strong>Anfang einer Zeile</strong>.</p>
@@ -457,7 +457,7 @@ internal static class GettingStartedChapter
                 <em>Wiederherstellen</em> steht der Text wieder im Feld, mit <em>Verwerfen</em> ist er weg.
                 Tippst du einfach weiter, verschwindet der Hinweis: dann gilt, was du jetzt schreibst.</p>
                 <p>Das gilt für den Text-Editor der Dokumente und Berichte und für die gewöhnlichen Textfelder:
-                Doks, Observationen, Vermerke, Taskforce-Chat, Schnellerfassung und die Beschreibungen in den
+                Doks, Observationen, Notizen, Taskforce-Chat, Schnellerfassung und die Beschreibungen in den
                 Formularen der Akten. Auch ein Dialog, den du aus Versehen mit Escape oder einem Klick daneben
                 schließt, verliert nichts - <em>Abbrechen</em> übrigens auch nicht. Ein Entwurf verschwindet
                 erst, wenn du <strong>erfolgreich speicherst</strong>. Schlägt das Speichern fehl, bleibt er

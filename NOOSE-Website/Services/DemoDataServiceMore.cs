@@ -143,7 +143,7 @@ public partial class DemoDataService
                 (SlideLayout.Title, "Willkommen im FIB", "<p>Einarbeitung für Trainees</p>", null),
                 (SlideLayout.Section, "Akten", null, null),
                 (SlideLayout.TitleText, "Jede Person hat eine Akte",
-                    "<p>Alles zu einer Person läuft in ihrer Akte zusammen: Doks, Observationen, Verknüpfungen und Kommentare.</p>", null),
+                    "<p>Alles zu einer Person läuft in ihrer Akte zusammen: Doks, Observationen, Verknüpfungen und Notizen.</p>", null),
                 (SlideLayout.Section, "Funk", null, null),
                 (SlideLayout.TitleText, "Funkdisziplin",
                     "<p>Kurz und sachlich. Keine Namen, Adressen oder Kennzeichen im offenen Funk.</p>", "Auf die Ermahnung von neulich hinweisen, ohne Namen."),

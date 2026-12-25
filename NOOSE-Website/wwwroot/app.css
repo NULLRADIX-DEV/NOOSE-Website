@@ -3403,6 +3403,50 @@ body:has(.noose-intern) .noose-kopf-umbruch .mud-button-outlined:has(> .mud-butt
     color: var(--mud-palette-warning-lighten);
 }
 
+/* record note */
+.noose-notiz {
+    --notiz-ecke: 16px;
+    position: relative;
+    padding: 14px 16px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--mud-palette-primary) 14%, var(--mud-palette-surface));
+    clip-path: polygon(0 0, calc(100% - var(--notiz-ecke)) 0, 100% var(--notiz-ecke), 100% 100%, 0 100%);
+}
+
+    .noose-notiz::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: var(--notiz-ecke);
+        height: var(--notiz-ecke);
+        background: color-mix(in srgb, var(--mud-palette-primary) 55%, var(--mud-palette-surface));
+        clip-path: polygon(0 0, 100% 100%, 0 100%);
+    }
+
+.noose-notiz-text {
+    padding-right: var(--notiz-ecke);
+    line-height: 1.6;
+}
+
+.noose-notiz-fuss {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 34px;
+    margin-top: 10px;
+    padding-top: 4px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.noose-notiz-angabe {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
 /* counted filter pills */
 .noose-filterpillen {
     display: flex;

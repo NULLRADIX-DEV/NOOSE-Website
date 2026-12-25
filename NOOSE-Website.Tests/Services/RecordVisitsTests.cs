@@ -132,8 +132,8 @@ public sealed class RecordVisitsTests
     [Fact]
     public void One_and_many_take_their_own_noun()
     {
-        Assert.Equal("1 Kommentar", RecordVisits.Summarise([Entry(Ago(1))]));
-        Assert.Equal("3 Kommentare", RecordVisits.Summarise([Entry(Ago(1)), Entry(Ago(2)), Entry(Ago(3))]));
+        Assert.Equal("1 Notiz", RecordVisits.Summarise([Entry(Ago(1))]));
+        Assert.Equal("3 Notizen",RecordVisits.Summarise([Entry(Ago(1)), Entry(Ago(2)), Entry(Ago(3))]));
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class RecordVisitsTests
             Entry(Ago(6), TimelineCategory.Classification),
         ];
 
-        Assert.Equal("Einstufung geändert, 1 Dok und 3 Kommentare", RecordVisits.Summarise(fresh));
+        Assert.Equal("Einstufung geändert, 1 Dok und 3 Notizen", RecordVisits.Summarise(fresh));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class RecordVisitsTests
         var fresh = categories.Select((c, i) => Entry(Ago(i + 1), c)).ToList();
 
         Assert.Equal(
-            "1 Dok, 1 Kommentar, 1 Beziehung, 1 Verknüpfung, 1 Quelle, 1 Foto und mehr",
+            "1 Dok, 1 Notiz, 1 Beziehung, 1 Verknüpfung, 1 Quelle, 1 Foto und mehr",
             RecordVisits.Summarise(fresh));
     }
 

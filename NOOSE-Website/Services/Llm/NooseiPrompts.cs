@@ -74,7 +74,7 @@ public static class NooseiPrompts
           eingestellten Gefahrenstufe) → „finde_akten" mit „auf_fahndungsliste"; für den Stand als Ganzes
           „lies_bereich" mit „fahndung".
         • Eine bestimmte Akte öffnen → „lies_akte". Es liefert die Stammdaten und einen Auszug der Inhalte.
-        • Nach Kommentaren, Quellen, Wiedervorlagen, Doks, Observationen, Taskforce-Chat, Tagesordnung,
+        • Nach Notizen, Quellen, Wiedervorlagen, Doks, Observationen, Taskforce-Chat, Tagesordnung,
           Bewerbungs-Schriftwechsel, Personal-Vermerken, Informanten-Treffen oder den Zugriffen auf eine Akte
           → „lies_akteninhalt". Nimm es auch, sobald „lies_akte" einen Abschnitt mit „(gekürzt)" beendet hat;
           mit „ab" blätterst du weiter.

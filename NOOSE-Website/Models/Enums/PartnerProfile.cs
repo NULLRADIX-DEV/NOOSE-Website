@@ -50,7 +50,7 @@ public static class PartnerProfileDisplay
         PartnerContent.Docs => "Doks / Befragungen",
         PartnerContent.Observations => "Überwachung",
         PartnerContent.Sources => "Quellen",
-        PartnerContent.Comments => "Kommentare",
+        PartnerContent.Comments => "Notizen",
         PartnerContent.Followups => "Wiedervorlagen",
         _ => "—",
     };

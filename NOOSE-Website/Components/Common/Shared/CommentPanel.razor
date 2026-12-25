@@ -6,21 +6,22 @@
 
 <MudStack Spacing="3">
     <span class="noose-unterkopf ma-0">
-        <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" />
-        Kommentare
+        <MudIcon Icon="@Icons.Material.Filled.StickyNote2" Size="Size.Small" />
+        Notizen
         <span class="noose-pille">@_entries.Count</span>
     </span>
 
     @if (_mayWrite)
     {
         <MudStack Spacing="2">
-            <MentionInput @ref="_newInput" @bind-Text="_newText" Placeholder="@Placeholder" OnSubmit="AddAsync"
+            <MentionInput @ref="_newInput" @bind-Text="_newText" Label="Neue Notiz" Placeholder="@Placeholder" OnSubmit="AddAsync"
+                          Lines="3" AutoGrow="true" MaxLines="14"
                           ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
                           DraftKey='@($"vermerk:neu:{EntityType}:{EntityId}")' />
             <MudStack Row="true" Justify="Justify.FlexEnd">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                            OnClick="AddAsync" Disabled="@(_saves || string.IsNullOrWhiteSpace(_newText))">
-                    Kommentieren
+                    Notiz speichern
                 </MudButton>
             </MudStack>
         </MudStack>
@@ -32,36 +33,52 @@
     }
     else if (_entries.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Kommentare.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Notizen.</MudText>
     }
     else
     {
         @foreach (var e in _entries)
         {
-            <MudPaper Class="pa-3" Elevation="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="noose-eintrag noose-eintrag-titel">
-                        <MudIcon Icon="@Icons.Material.Filled.AccountCircle" Size="Size.Small" Color="Color.Default" />
-                        <MudText Typo="Typo.body2"><b><AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" /></b></MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            · @e.K.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                        </MudText>
+            <div class="noose-notiz">
+                @if (_editingId == e.K.Id)
+                {
+                    <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                                  Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
+                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                                  DraftKey='@($"vermerk:{e.K.Id}")' />
+                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
+                        <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                                   OnClick="CancelEdit">Abbrechen</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
+                                   Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
+                    </MudStack>
+                }
+                else
+                {
+                    <div class="noose-notiz-text">
+                        <MentionText Segments="e.Segments" />
+                    </div>
+                }
+                <div class="noose-notiz-fuss">
+                    <span class="noose-notiz-angabe">
+                        @e.K.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
                         @if (e.K.ModifiedAt is not null)
                         {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· bearbeitet</MudText>
+                            <text> · bearbeitet</text>
                         }
-                    </MudStack>
+                    </span>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="noose-mobil-aus">
                         <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" />
                         @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
                         {
                             <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                           OnClick="@(() => BeginEdit(e.K))" aria-label="Kommentar bearbeiten" />
+                                           OnClick="@(() => BeginEdit(e.K))" aria-label="Notiz bearbeiten" />
                         }
                         @if (_mayWrite && MayDelete(e.K))
                         {
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => DeleteAsync(e.K))" aria-label="Kommentar löschen" />
+                                           OnClick="@(() => DeleteAsync(e.K))" aria-label="Notiz löschen" />
                         }
                     </MudStack>
                     @* the same actions behind the same checks, as a ⋮ menu below 600px *@
@@ -81,30 +98,8 @@
                             }
                         </MudMenu>
                     }
-                </MudStack>
-                @if (_editingId == e.K.Id)
-                {
-                    <div class="mt-1">
-                        <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoFocus="true"
-                                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
-                                      ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                                      DraftKey='@($"vermerk:{e.K.Id}")' />
-                        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
-                            <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                       OnClick="CancelEdit">Abbrechen</MudButton>
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                       StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
-                                       Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
-                        </MudStack>
-                    </div>
-                }
-                else
-                {
-                    <div class="mt-1">
-                        <MentionText Segments="e.Segments" />
-                    </div>
-                }
-            </MudPaper>
+                </div>
+            </div>
         }
     }
 </MudStack>
@@ -114,8 +109,8 @@
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    private const string Placeholder = "Vermerk hinzufügen … (Verlinken per @, Strg+Enter sendet)";
-    private const string PlaceholderEdit = "Vermerk bearbeiten … (Verlinken per @, Strg+Enter speichert)";
+    private const string Placeholder = "Was ist festzuhalten? (Verlinken per @, Strg+Enter speichert)";
+    private const string PlaceholderEdit = "Notiz bearbeiten … (Verlinken per @, Strg+Enter speichert)";
     private bool _load = true;
     private bool _saves;
     private bool _isLeadership;
@@ -172,7 +167,7 @@
                 await _newInput.MarkSavedAsync();
             }
             _newText = string.Empty;
-            Snackbar.Add("Kommentar gespeichert.", Severity.Success);
+            Snackbar.Add("Notiz gespeichert.", Severity.Success);
             await LoadAsync();
         }
         catch (Exception ex)
@@ -214,7 +209,7 @@
             }
             _editingId = null;
             _editText = string.Empty;
-            Snackbar.Add("Kommentar gespeichert.", Severity.Success);
+            Snackbar.Add("Notiz gespeichert.", Severity.Success);
             await LoadAsync(); // re-resolves the mentions in the new text
         }
         catch (Exception ex)
@@ -229,14 +224,14 @@
 
     private async Task DeleteAsync(Comment comment)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Kommentar löschen?",
-            "Der Kommentar wird in den Papierkorb verschoben.");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Notiz löschen?",
+            "Die Notiz wird in den Papierkorb verschoben.");
         if (!ok)
         {
             return;
         }
         await CommentService.DeleteAsync(comment.Id, User);
-        Snackbar.Add("Kommentar gelöscht.", Severity.Success);
+        Snackbar.Add("Notiz gelöscht.", Severity.Success);
         await LoadAsync();
     }
 

@@ -291,7 +291,7 @@ public static class NooseiRecordTypes
     public static readonly IReadOnlyDictionary<string, string> ReachableWithoutRead =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["Comment"] = "kommentare (lies_akteninhalt)",
+            ["Comment"] = "notizen (lies_akteninhalt)",
             ["Source"] = "quellen (lies_akteninhalt)",
             ["Followup"] = "wiedervorlagen (lies_akteninhalt)",
             ["Link"] = "verknuepfungen (lies_akteninhalt)",
