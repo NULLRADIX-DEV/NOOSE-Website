@@ -18,6 +18,30 @@ public sealed class ErrorTextTests
     public void Clean_masks_values(string input, string expected)
         => Assert.Equal(expected, ErrorText.Clean(input));
 
+    [Theory]
+    [InlineData("Request to \"https://a\" for \"Max Muster\" failed")]
+    [InlineData("Aufruf „https://a“ für „Max Muster“ fehlt")]
+    [InlineData("Request to 'https://a' for 'Max Muster' failed")]
+    [InlineData("‚O’Brien‘ fehlt")]
+    [InlineData("can’t find „Max Muster“")]
+    [InlineData("Jonas’ Akte „Max Muster“ fehlt")]
+    [InlineData("‚Jess’ Muster‘ fehlt")]
+    [InlineData("Duplicate entry 'Jess' Muster' for key 'IX'")]
+    [InlineData("Incorrect string value: 'Jess' Muster' for column `db`.`t`.`Name` at row 1")]
+    [InlineData("Truncated incorrect DOUBLE value: 'Jess' Muster'")]
+    public void Clean_keeps_no_quoted_name(string input)
+    {
+        var cleaned = ErrorText.Clean(input);
+
+        Assert.DoesNotContain("Muster", cleaned);
+        Assert.DoesNotContain("Brien", cleaned);
+    }
+
+    [Fact]
+    public void Clean_masks_duplicate_values_whole()
+        => Assert.Equal("Duplicate entry '…' for key '…'",
+            ErrorText.Clean("Duplicate entry 'Jess' Muster' for key 'IX'"));
+
     [Fact]
     public void Clean_returns_one_line()
     {

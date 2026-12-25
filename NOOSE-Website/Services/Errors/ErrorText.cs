@@ -26,6 +26,7 @@ public static partial class ErrorText
         text = Email().Replace(text, Mask);
         text = DoubleQuoted().Replace(text, "\"…\"");
         text = TypographicQuoted().Replace(text, "„…“");
+        text = DatabaseValue().Replace(text, "'…'");
         text = SingleQuoted().Replace(text, "'…'");
         text = Id().Replace(text, Mask);
         return LongNumber().Replace(text, Mask);
@@ -119,7 +120,8 @@ public static partial class ErrorText
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    [GeneratedRegex(@"https?://\S+")]
+    // keeps closing quotes
+    [GeneratedRegex(@"https?://[^\s""'“”«»‘’]+")]
     private static partial Regex Url();
 
     [GeneratedRegex(@"[\w.+-]+@[\w-]+(\.[\w-]+)+")]
@@ -130,8 +132,13 @@ public static partial class ErrorText
         """)]
     private static partial Regex DoubleQuoted();
 
-    [GeneratedRegex(@"[„“”‚‘’«»][^„“”‚‘’«»]*([„“”‚‘’«»]|$)")]
+    // ’ is apostrophe
+    [GeneratedRegex(@"‚[^‘]*(‘|$)|([„“”‚‘«»]|(?<!\p{L})’)([^„“”‚‘’«»]|(?<=\p{L})’(?=\p{L}))*([„“”‚‘«»]|(?<!\p{L})’|’(?!\p{L})|$)")]
     private static partial Regex TypographicQuoted();
+
+    // values hold apostrophes
+    [GeneratedRegex(@"(?<=\bentry )'.*'(?= for key )|(?<=\bvalue:? )'.*'(?= for column )|(?<=\bTruncated incorrect \w+ value: )'.*'$")]
+    private static partial Regex DatabaseValue();
 
     // apostrophes inside words
     [GeneratedRegex(@"(?<![\p{L}\p{N}])'.*?('(?![\p{L}\p{N}])|$)")]

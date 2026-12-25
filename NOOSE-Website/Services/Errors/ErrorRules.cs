@@ -46,7 +46,7 @@ public static class ErrorRules
 
     /// <summary>True if our own code may have worded the message.</summary>
     public static bool HasOwnText(Exception ex)
-        => IsThrownByOwn(ex)
+        => (IsThrownByOwn(ex) || IsOwn(ex.GetType().Assembly))
            && ex is not (NullReferenceException or IndexOutOfRangeException or InvalidCastException
                or DivideByZeroException or OverflowException);
 

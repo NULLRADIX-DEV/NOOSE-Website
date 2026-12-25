@@ -54,6 +54,10 @@ public sealed class ErrorNumberTests
     }
 
     [Fact]
+    public void Own_type_has_own_text_without_being_thrown()
+        => Assert.True(ErrorRules.HasOwnText(new BlockedException("Akte fehlt.")));
+
+    [Fact]
     public void Cancelled_and_disconnected_are_ignored()
     {
         Exception[] ignored =
