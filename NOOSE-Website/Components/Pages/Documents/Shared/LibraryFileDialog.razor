@@ -8,14 +8,24 @@
         <MudStack Spacing="3">
             @if (!IsProcessing)
             {
-                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="20">
-                    <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
-                                   OnClick="@context.OpenFilePickerAsync">
-                            @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? _files[0].Name : $"{_files.Count} Dateien gewählt"))
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
+                    <PasteImageButton OnPasted="@(p => AddPasted(p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                      IsAllowedType="Storage.IsAllowedType" />
+                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles">
+                        <CustomContent>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
+                                       OnClick="@context.OpenFilePickerAsync">
+                                @(_files.Count == 0 ? "Dateien wählen…" : (_files.Count == 1 ? _files[0].Name : $"{_files.Count} Dateien gewählt"))
+                            </MudButton>
+                        </CustomContent>
+                        <SelectedTemplate />
+                    </MudFileUpload>
+                    @foreach (var file in _files)
+                    {
+                        <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch"
+                                 OnClose="@(() => FilesSelected(_files.Where(f => f != file).ToList()))">@file.Name</MudChip>
+                    }
+                </MudStack>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Erlaubt: PDF, Bilder, Office-Dokumente, Text, ZIP – max. @(Storage.MaxBytes / (1024 * 1024)) MB.
                 </MudText>
@@ -80,6 +90,19 @@
             _category = Preset.Category;
             _classification = Preset.SecrecyLevel;
         }
+    }
+
+    private const int MaxFiles = 20;
+
+    /// <summary>Adds a pasted picture to the chosen files.</summary>
+    private void AddPasted(IBrowserFile file)
+    {
+        if (_files.Count >= MaxFiles)
+        {
+            _warning = $"Höchstens {MaxFiles} Dateien auf einmal.";
+            return;
+        }
+        FilesSelected([.. _files, file]);
     }
 
     private void FilesSelected(IReadOnlyList<IBrowserFile> files)

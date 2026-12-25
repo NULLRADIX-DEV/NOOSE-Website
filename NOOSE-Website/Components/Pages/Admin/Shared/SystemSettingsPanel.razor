@@ -1,6 +1,7 @@
 @* System and appearance settings: maintenance mode, banner, theme colours, logo upload. Saving is admin-only. *@
 @using MudBlazor.Utilities
 @inject ISystemSettingService SettingService
+@inject IFileStorageService FileStorage
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IDemoDataService DemoData
@@ -180,7 +181,7 @@ else
             </MudStack>
         </MudPaper>
 
-        <MudPaper Class="pa-4" Elevation="2">
+        <MudPaper Class="pa-4" Elevation="2" data-einfuegen-zone="1">
             <MudText Typo="Typo.h6" Class="mb-2">Behörden-Logo</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                 Ersetzt das Standard-Wappen in der Topbar. Nur Bilddateien (JPG, PNG, WebP, GIF).
@@ -188,6 +189,8 @@ else
             <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="flex-wrap">
                 <MudImage Src="@(_configuration!.HasLogo ? "/system/logo" : "FibIcon.png")" Alt="Aktuelles Logo" Height="48" />
                 <AuthorizeView Policy="@Policies.Admin" Context="admin">
+                    <PasteImageButton OnPasted="@(p => LogoUploadAsync(p.ToBrowserFile()))" MaxBytes="LogoMaxBytes"
+                                      IsAllowedType="FileStorage.IsAllowedType" />
                     <MudFileUpload T="IBrowserFile" FilesChanged="LogoUploadAsync" Accept="image/*">
                         <CustomContent>
                             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
@@ -348,6 +351,9 @@ else
             Nur auf der Demo-Instanz ausführen, <b>niemals auf der Produktiv-Instanz mit echten Akten</b>.
         </MudAlert>;
 
+    // mirrors FileUploadOptions.MaxBytes; service revalidates
+    private const long LogoMaxBytes = 10 * 1024 * 1024;
+
     private async Task LogoUploadAsync(IBrowserFile? file)
     {
         if (file is null)
@@ -356,9 +362,8 @@ else
         }
         try
         {
-            // 10 MB cap mirrors FileUploadOptions.MaxBytes; service revalidates.
             await using var buffer = new MemoryStream();
-            await file.OpenReadStream(10 * 1024 * 1024).CopyToAsync(buffer);
+            await file.OpenReadStream(LogoMaxBytes).CopyToAsync(buffer);
             buffer.Position = 0;
             await SettingService.LogoSetAsync(buffer, file.Name, file.ContentType, file.Size, _user);
             Snackbar.Add("Logo gespeichert.", Severity.Success);

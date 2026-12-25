@@ -110,7 +110,13 @@
     /// <summary>Reported by the module instead of sending bytes the server would refuse.</summary>
     [JSInvokable]
     public void OnPhotoTooLarge()
-        => Snackbar.Add($"Das Bild ist zu groß (max. {Limit(MaxBytes) / (1024 * 1024)} MB).", Severity.Warning);
+    {
+        if (_disposed || Disabled)
+        {
+            return;
+        }
+        Snackbar.Add($"Das Bild ist zu groß (max. {Limit(MaxBytes) / (1024 * 1024)} MB).", Severity.Warning);
+    }
 
     private static string Extension(string contentType) => contentType switch
     {

@@ -90,7 +90,7 @@ else
                            and the service refuses a source id here rather than dropping it quietly *@
                         @if (!WantedKinds.IsItem(_draft.Kind))
                         {
-                            <MudItem xs="12" md="6">
+                            <MudItem xs="12" md="6" data-einfuegen-zone="1">
                                 <MudSelect T="string" @bind-Value="_input.PhotoSourceId" Label="Foto" Clearable="true"
                                            Variant="Variant.Outlined"
                                            HelperText="Wird beim Veröffentlichen kopiert; ein späteres Löschen des Aktenfotos ändert den Steckbrief nicht.">
@@ -102,15 +102,19 @@ else
                                 @* stored as a normal photo of the file, then picked like any other *@
                                 @if (_mayWrite && _draft.Status != PublicWantedStatus.Gefasst)
                                 {
-                                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*"
-                                                   MaximumFileCount="1">
-                                        <CustomContent>
-                                            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_busy"
-                                                       OnClick="@context.OpenFilePickerAsync"
-                                                       StartIcon="@Icons.Material.Filled.Upload">Foto hochladen</MudButton>
-                                        </CustomContent>
-                                        <SelectedTemplate />
-                                    </MudFileUpload>
+                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mt-1">
+                                        <PasteImageButton OnPasted="@(p => UploadPhotoAsync([p.ToBrowserFile()]))" MaxBytes="FileStorage.MaxBytes"
+                                                          IsAllowedType="FileStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
+                                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadPhotoAsync" Accept="image/*"
+                                                       MaximumFileCount="1">
+                                            <CustomContent>
+                                                <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_busy"
+                                                           OnClick="@context.OpenFilePickerAsync"
+                                                           StartIcon="@Icons.Material.Filled.Upload">Foto hochladen</MudButton>
+                                            </CustomContent>
+                                            <SelectedTemplate />
+                                        </MudFileUpload>
+                                    </MudStack>
                                 }
                             </MudItem>
                         }

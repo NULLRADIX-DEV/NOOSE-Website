@@ -5,6 +5,7 @@
 @using NOOSE_Website.Models.Public
 @using NOOSE_Website.Services.Public
 @inject ITipService Tips
+@inject ITipAttachmentStorageService AttachmentStore
 @inject IBuergerService BuergerService
 @inject IPublicWantedService Wanted
 @inject NavigationManager Nav
@@ -166,7 +167,9 @@
                                       MaxLength="@TipRules.MaxLength" Counter="@TipRules.MaxLength"
                                       HelperText="@($"Wann, wo, wer, was — mindestens {TipRules.MinLength} Zeichen.")" />
 
-                        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
+                            <PasteImageButton OnPasted="@(p => OnFileChanged(p.ToBrowserFile()))" MaxBytes="TipUploadLimit"
+                                              IsAllowedType="AttachmentStore.IsAllowedType" />
                             @* Accept mirrors the server allowlist and MaxFileSize the server cap: with image/*
                                a HEIC or SVG passed the dialog and was only refused after Send, and exceeding the
                                limit surfaced the framework's untranslated English message *@
@@ -182,7 +185,7 @@
                             </MudFileUpload>
                             @if (_file is not null)
                             {
-                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined"
+                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Class="noose-chip-umbruch"
                                          OnClose="@(() => _file = null)">@_file.Name</MudChip>
                             }
                         </MudStack>

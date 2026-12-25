@@ -32,7 +32,7 @@ else
     <MudStack Spacing="2">
         @foreach (var row in _rows)
         {
-            <MudPaper Outlined="true" Class="pa-3">
+            <MudPaper Outlined="true" Class="pa-3" data-einfuegen-zone="1">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
                     @if (row.PhotoUrl is { } photo)
                     {
@@ -72,7 +72,9 @@ else
 
                 @if (_mayEdit)
                 {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mt-2">
+                        <PasteImageButton OnPasted="@(p => UploadAsync(row, p.ToBrowserFile()))" MaxBytes="PhotoStorage.MaxBytes"
+                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="@_busy" Size="Size.Small" />
                         <MudFileUpload T="IBrowserFile" FilesChanged="@(f => UploadAsync(row, f))" Accept="image/*"
                                        Disabled="@_busy">
                             <CustomContent>

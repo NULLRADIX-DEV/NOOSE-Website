@@ -26,7 +26,7 @@ function lies(bild) {
     });
 }
 
-// one by one, uploads disable
+// strictly in order
 async function sende(bilder, ref, maxBytes) {
     for (const bild of bilder) {
         try {
@@ -41,19 +41,16 @@ async function sende(bilder, ref, maxBytes) {
 
 // clicked zone, else first
 function waehle() {
-    // top dialog blocks page
+    // top dialog wins
     const dialoge = document.querySelectorAll('.mud-dialog-container');
     const dialog = dialoge[dialoge.length - 1];
     const offen = [...ziele].filter(z => sichtbar(z.anker) && (!dialog || dialog.contains(z.anker)));
     if (offen.length === 0) {
         return null;
     }
-    const geklickt = zuletzt && offen.find(z => {
-        const zone = z.anker.closest('[data-einfuegen-zone]');
-        return zone && zone.contains(zuletzt);
-    });
-    if (geklickt) {
-        return geklickt;
+    // never another zone
+    if (zuletzt && sichtbar(zuletzt) && (!dialog || dialog.contains(zuletzt))) {
+        return offen.find(z => z.anker.closest('[data-einfuegen-zone]') === zuletzt) ?? null;
     }
     offen.sort((a, b) => (a.anker.compareDocumentPosition(b.anker) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
     return offen[0];
@@ -76,7 +73,7 @@ function beimEinfuegen(ereignis) {
 }
 
 function beimKlick(ereignis) {
-    zuletzt = ereignis.target;
+    zuletzt = ereignis.target?.closest?.('[data-einfuegen-zone]') ?? null;
 }
 
 export function attach(anker, ref, maxBytes) {

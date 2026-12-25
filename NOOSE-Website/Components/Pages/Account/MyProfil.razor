@@ -1,6 +1,7 @@
 @page "/profil"
 @* Self-service profile edit; leadership changes apply instantly, others go to the release inbox. *@
 @inject IAgentManagementService AgentService
+@inject IAgentAvatarStorageService Avatars
 @inject IRequestService RequestService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -41,7 +42,7 @@ else if (_agent is null)
 }
 else
 {
-    <section class="noose-karte noose-karte-akzent noose-profilkopf mb-4">
+    <section class="noose-karte noose-karte-akzent noose-profilkopf mb-4" data-einfuegen-zone="1">
         <div class="noose-profilkopf-bild">
             @if (AgentAvatar.Url(_agent.AvatarFileName) is { } bild)
             {
@@ -81,6 +82,8 @@ else
         <div class="noose-profilkopf-aktionen">
             @if (_mayWrite)
             {
+                <PasteImageButton OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
+                                  IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" Size="Size.Small" />
                 <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
                     <CustomContent>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"

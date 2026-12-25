@@ -6,14 +6,57 @@ namespace NOOSE_Website.Tests.Services;
 /// <summary>Pasted pictures respect the page state.</summary>
 public sealed class PasteCoverageTests
 {
-    [Fact]
-    public void Disabled_StopsAPaste()
-    {
-        var method = RazorMethod("PasteImageButton.razor", "OnPhotoPastedAsync");
+    /// <summary>Pickers for ZIP, XLSX and PDF.</summary>
+    private static readonly string[] NoPictures =
+        ["DocumentEditor.razor", "GoogleImportDialog.razor", "InvestigationImport.razor", "SlidesImportDialog.razor"];
 
-        var guard = Regex.Match(method, @"if \([^)]*\bDisabled\b[^)]*\)\s*\{\s*return;");
+    [Fact]
+    public void EveryImageUpload_OffersPaste()
+    {
+        var pickers = RazorFiles()
+            .Where(f => f.Text.Contains("<MudFileUpload", StringComparison.Ordinal) || f.Text.Contains("<InputFile", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.All(NoPictures, name => Assert.Contains(pickers, f => f.Name == name));
+        var offenders = pickers
+            .Where(f => !NoPictures.Contains(f.Name) && !f.Text.Contains("<PasteImageButton ", StringComparison.Ordinal))
+            .Select(f => f.Name);
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void EveryPasteSpot_HasAZone()
+    {
+        var spots = RazorFiles().Where(f => f.Text.Contains("<PasteImageButton ", StringComparison.Ordinal)).ToList();
+
+        Assert.NotEmpty(spots);
+        Assert.Empty(spots.Where(f => !f.Text.Contains("data-einfuegen-zone", StringComparison.Ordinal)).Select(f => f.Name));
+    }
+
+    [Theory]
+    [InlineData("PublicLeadershipPanel.razor", "@foreach (var row in _rows)")]
+    [InlineData("DrugRouteStationsPanel.razor", "@foreach (var s in _stations)")]
+    [InlineData("EvidenceEntryEditor.razor", "@foreach (var line in _input.Lines)")]
+    public void EveryRow_HasItsOwnZone(string file, string loop)
+    {
+        var text = RazorFiles().Single(f => f.Name == file).Text;
+
+        var row = text.IndexOf(loop, StringComparison.Ordinal);
+        var zone = text.IndexOf("data-einfuegen-zone", StringComparison.Ordinal);
+        var button = text.IndexOf("<PasteImageButton ", StringComparison.Ordinal);
+        Assert.True(row >= 0 && row < zone && zone < button);
+    }
+
+    [Theory]
+    [InlineData("OnPhotoPastedAsync", "OnPasted.InvokeAsync")]
+    [InlineData("OnPhotoTooLarge", "Snackbar.Add")]
+    public void Disabled_StopsAPaste(string name, string effect)
+    {
+        var method = RazorMethod("PasteImageButton.razor", name);
+
+        var guard = Regex.Match(method, @"if \(_disposed \|\| Disabled\)\s*\{\s*return;");
         Assert.True(guard.Success);
-        Assert.True(guard.Index < method.IndexOf("OnPasted.InvokeAsync", StringComparison.Ordinal));
+        Assert.True(guard.Index < method.IndexOf(effect, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -21,8 +64,19 @@ public sealed class PasteCoverageTests
     {
         var method = JsFunction("fotoeinfuegen.js", "waehle");
 
-        Assert.Contains(".mud-dialog-container", method);
+        // last one wins
+        Assert.Matches(@"const (\w+) = document\.querySelectorAll\('\.mud-dialog-container'\);\s*const dialog = \1\[\1\.length - 1\];", method);
         Assert.Contains("dialog.contains(z.anker)", method);
+    }
+
+    [Fact]
+    public void ClickedZone_NeverFillsAnother()
+    {
+        var pick = JsFunction("fotoeinfuegen.js", "waehle");
+        var click = JsFunction("fotoeinfuegen.js", "beimKlick");
+
+        Assert.Contains("closest?.('[data-einfuegen-zone]')", click);
+        Assert.Contains("return offen.find(z => z.anker.closest('[data-einfuegen-zone]') === zuletzt) ?? null;", pick);
     }
 
     [Fact]
@@ -32,6 +86,11 @@ public sealed class PasteCoverageTests
 
         Assert.Contains("await ref.invokeMethodAsync('OnPhotoPastedAsync'", method);
     }
+
+    private static List<(string Name, string Text)> RazorFiles()
+        => Directory.GetFiles(AppPath("Components"), "*.razor", SearchOption.AllDirectories)
+            .Select(path => (Path.GetFileName(path), File.ReadAllText(path)))
+            .ToList();
 
     private static string RazorMethod(string file, string name)
     {
