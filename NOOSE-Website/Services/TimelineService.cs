@@ -177,7 +177,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         foreach (var k in comments)
         {
             raw.Add(new Raw(k.CreatedAt, TimelineCategory.Comment,
-                "Kommentar", TimelineDisplay.Truncate(k.Text), k.AuthorName, k.CreatedById, null, null));
+                "Notiz", TimelineDisplay.Truncate(k.Text), k.AuthorName, k.CreatedById, null, null));
         }
 
         // ---- 4) sources/attachments ----

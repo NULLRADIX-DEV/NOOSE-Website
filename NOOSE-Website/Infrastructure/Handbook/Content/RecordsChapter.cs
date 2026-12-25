@@ -16,13 +16,13 @@ internal static class RecordsChapter
                 """
                 <p>Zu jeder Person, mit der das FIB zu tun hat, gibt es <strong>genau eine Akte</strong>.
                 Alles, was über sie bekannt ist, läuft dort zusammen: Vernehmungen, Observationen, Fotos,
-                Fraktionszugehörigkeit, Fahndung, Kommentare.</p>
+                Fraktionszugehörigkeit, Fahndung, Notizen.</p>
                 <p>Eine neue Akte legst du über <em>Personen → Neu</em> an. Pflicht ist nur der Name; das
                 <strong>Aktenzeichen</strong> - die feste Nummer der Akte - vergibt das System selbst.</p>
                 <p>Die Akte ist in <strong>Abschnitte</strong> unterteilt, die links in einer Leiste stehen:
                 <em>Akte</em> (Steckbrief, Einstufung, Gefährdung, Fotos), <em>Ermittlung</em> (Doks,
                 Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
-                <em>Verlauf</em> (Kommentare, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
+                <em>Verlauf</em> (Notizen, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
                 die deine Rechte reichen.</p>
                 <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst 50 Einträge, mit
                 <em>Weitere laden</em> folgen die nächsten.</p>
@@ -43,7 +43,7 @@ internal static class RecordsChapter
                 als Mitglied einer Fraktion, Gruppe oder Partei einträgst.</p>
                 <p>Ist es doch passiert, führt die <strong>Führung</strong> zwei Akten zusammen: auf der Liste
                 <em>Personen</em> mit <em>Zusammenführen</em> oder direkt aus den <em>Ermittlungshinweisen</em>.
-                Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Kommentare,
+                Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Notizen,
                 Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
                 bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
                 nicht. Bei der Freigabestufe gilt die strengere der beiden, nur Offen und FAP ergeben zusammen Offen. Sind beide eingestuft, aber auf
@@ -75,7 +75,7 @@ internal static class RecordsChapter
                 Kennzeichen oder einen Spitznamen hat. Ein eingetragenes Alias findet die Akte auch dann, wenn
                 niemand den echten Namen kennt.</p>
                 <p>Trag ein, was du <strong>belegen</strong> kannst, und hänge den Beleg als Quelle an. Eine
-                Vermutung gehört in einen Kommentar, nicht in den Steckbrief.</p>
+                Vermutung gehört in eine Notiz, nicht in den Steckbrief.</p>
                 <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Akte
                 einer Person, Fraktion, Personengruppe, Partei oder Route auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
                 Aliasse, Fahrzeuge, Ränge oder Bestände haben dafür die Knöpfe <em>Speichern</em> und
@@ -151,7 +151,7 @@ internal static class RecordsChapter
                 mit <em>Liste ändern</em>, ebenso das Board und Admins. Mindestens ein aktiver Agent muss darauf
                 bleiben. Nimmst du dich selbst herunter, verlierst du den Zugriff, die Seite fragt vorher nach.
                 Bekommt die Akte eine andere Stufe, wird die Liste gelöscht.</p>
-                <p>Die Stufe gilt <strong>überall</strong>. Doks, Observationen, Fotos, Kommentare und Quellen
+                <p>Die Stufe gilt <strong>überall</strong>. Doks, Observationen, Fotos, Notizen und Quellen
                 folgen ihrer Akte. Was du nicht lesen darfst, fehlt in Listen, Suche, Statistik und bei FIBI. Wo eine
                 andere Akte darauf verweist, steht höchstens <em>nicht sichtbare Akte</em>. In Discord-Kanälen
                 erscheinen nur offene Akten und FAP. In den Listen filterst du mit <em>Freigabe</em> nach der
@@ -248,7 +248,7 @@ internal static class RecordsChapter
                 Ausrichtung. Sie wird getrennt von den Fraktionen geführt, weil politische Arbeit anders
                 bewertet wird als organisierte Kriminalität.</p>
                 <p>Die Akte funktioniert wie die einer Personengruppe: Mitglieder werden mit ihrer
-                Personenakte verknüpft, alles andere - Einstufung, Verknüpfungen, Kommentare - ist dasselbe
+                Personenakte verknüpft, alles andere - Einstufung, Verknüpfungen, Notizen - ist dasselbe
                 wie überall.</p>
                 """,
                 NavKey: "parteien"),
@@ -312,11 +312,12 @@ internal static class RecordsChapter
                 Verweist eine Quelle auf eine andere Akte, die du nicht lesen darfst, bleibt deren Name verdeckt.</p>
                 """),
 
-            new Article("art-kommentare", "kommentare", "Kommentare und Erwähnungen",
-                "Die laufende Unterhaltung an einer Akte - und wie du jemanden hinzuziehst.",
+            new Article("art-kommentare", "kommentare", "Notizen und Erwähnungen",
+                "Was du zu einer Akte festhältst - und wie du jemanden hinzuziehst.",
                 """
-                <p>Jede Akte hat einen Abschnitt <em>Kommentare</em>. Er ist der richtige Ort für alles, was
-                Einschätzung ist und nicht Tatsache: Vermutungen, offene Fragen, Absprachen.</p>
+                <p>Jede Akte hat einen Abschnitt <em>Notizen</em>. Er ist der richtige Ort für alles, was
+                Einschätzung ist und nicht Tatsache: Vermutungen, offene Fragen, Absprachen. Unter jeder Notiz
+                stehen Datum und Verfasser. Ändern kannst du nur deine eigenen.</p>
                 <p>Mit einem <strong>@</strong> ziehst du jemanden dazu. Du bekommst eine Auswahlliste, wählst
                 den Agenten - und er bekommt eine Benachrichtigung mit Link auf genau diese Akte. Genauso lässt
                 sich eine <strong>andere Akte</strong> erwähnen; sie erscheint dann als anklickbarer Verweis
@@ -324,7 +325,7 @@ internal static class RecordsChapter
                 <p>Ein Bild kannst du direkt mit <strong>Strg+V</strong> einfügen. Es wird an der Trägerakte
                 abgelegt, nicht bei dir - wer die Akte nicht sehen darf, sieht auch das Bild nicht.</p>
                 <p>Du musst die Akte dafür nicht einmal öffnen: Der <strong>Plus-Knopf</strong> oben in der
-                Kopfzeile nimmt unter <em>Vermerk</em> denselben Text entgegen, hängt ihn an die Akte, die du
+                Kopfzeile nimmt unter <em>Notiz</em> denselben Text entgegen, hängt ihn an die Akte, die du
                 dort auswählst - und lässt dich auf der Seite stehen, auf der du gerade arbeitest.</p>
                 """),
 
@@ -370,7 +371,7 @@ internal static class RecordsChapter
                 "Einer Akte folgen und gesagt bekommen, wenn sich etwas ändert.",
                 """
                 <p>Über das Stern-Symbol setzt du eine Akte auf deine <strong>Beobachtungsliste</strong>. Ab
-                dann wirst du benachrichtigt, wenn sich an ihr etwas ändert - ein neuer Kommentar, eine neue
+                dann wirst du benachrichtigt, wenn sich an ihr etwas ändert - eine neue Notiz, eine neue
                 Einstufung, ein neues Dok.</p>
                 <p>Unter <em>Beobachtete Akten</em> stehen alle, denen du folgst, mit dem Datum der letzten
                 Änderung. Das ist der schnellste Weg zu „was ist bei meinen Sachen passiert, während ich weg
@@ -446,7 +447,7 @@ internal static class RecordsChapter
                 """
                 <p>Öffnest du eine Akte, die du schon kennst, steht über den Abschnitten eine Zeile wie
                 <em>„Seit deinem letzten Besuch am 16.09. um 14:20: Einstufung geändert, 1 Dok und 3
-                Kommentare“</em>. Sie fasst zusammen, was <strong>andere</strong> seitdem eingetragen haben.
+                Notizen“</em>. Sie fasst zusammen, was <strong>andere</strong> seitdem eingetragen haben.
                 Was du selbst geschrieben hast, zählt nicht mit - das kennst du ja.</p>
                 <p>Ein Klick auf <em>Im Zeitstrahl ansehen</em> springt in den <strong>Zeitstrahl</strong> der
                 Akte. Dort trägt jeder dieser Einträge ein <em>Neu</em>, und der Knopf <em>Neu</em> ganz vorn

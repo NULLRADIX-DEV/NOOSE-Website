@@ -69,9 +69,9 @@ public static class BotCommandCatalog
         Slash("inaktiv", "Führung: Inaktivitäts-Radar"),
 
         // capture
-        Slash("notiz", "Kommentar an eine Akte hängen",
+        Slash("notiz", "Notiz an eine Akte hängen",
             Str("akte", "Akte (Name oder Aktenzeichen)", required: true, autocomplete: true),
-            Str("text", "Kommentar", required: true, max: 1800)),
+            Str("text", "Notiz", required: true, max: 1800)),
         Slash("wiedervorlage", "Wiedervorlage an einer Akte setzen",
             Str("akte", "Akte (Name oder Aktenzeichen)", required: true, autocomplete: true),
             Str("wann", "Wann: morgen, +7, 20.11. 18:00", required: true),

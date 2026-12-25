@@ -467,7 +467,7 @@ public partial class DemoDataService
         [
             (NotificationType.TaskforceChat, "Neue Nachricht in der Taskforce Hafen",
                 records.Taskforces.GetValueOrDefault(TaskforceHarbour) is { } tf ? $"/taskforces/{tf.Id}?tab=chat" : null, 2, false),
-            (NotificationType.Mention, "Fuchs hat dich in einem Kommentar erwähnt",
+            (NotificationType.Mention, "Fuchs hat dich in einer Notiz erwähnt",
                 people.GetValueOrDefault("Ricardo Mendez") is { } p ? $"/personen/{p.Id}" : null, 20, false),
             (NotificationType.JobAssigned, "Neue Aufgabe: " + JobBriefing, job is null ? null : $"/aufgaben/{job}", 30, false),
             (NotificationType.AppointmentAssigned, "Du bist Teilnehmer: Hauptverhandlung gegen Vinnie Moretti", "/kalender", 60, true),

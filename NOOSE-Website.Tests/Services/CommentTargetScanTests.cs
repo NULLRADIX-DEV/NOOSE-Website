@@ -17,12 +17,7 @@ namespace NOOSE_Website.Tests.Services;
 public sealed partial class CommentTargetScanTests
 {
     /// <summary>Commentable, quick, and still kept out of the quick capture - the one standing exception.</summary>
-    /// <remarks>
-    /// The personnel file is gated to leadership by <c>Visibility</c> while the quick search hands it to everyone
-    /// (<c>PersonnelSearchProviders.QuickAsync</c> filters on the codename alone), so the entry would promise nine
-    /// agents out of ten something the service then refuses. Its own "Vermerk" is a different record
-    /// (<c>AgentNote</c>) with a different form, so the one word would mean two things inside one dialog.
-    /// </remarks>
+    /// <remarks>The quick search lists every personnel file, most agents may not write there.</remarks>
     private static readonly IReadOnlySet<string> DeliberatelyOmitted =
         new HashSet<string>(StringComparer.Ordinal) { nameof(Agent) };
 
@@ -40,7 +35,7 @@ public sealed partial class CommentTargetScanTests
             .ToArray();
 
         Assert.True(missing.Length == 0,
-            "Die Schnellerfassung bietet Ziele an, die den Vermerk nirgends anzeigen - es gibt keinen "
+            "Die Schnellerfassung bietet Ziele an, die die Notiz nirgends anzeigen - es gibt keinen "
             + "<CommentPanel>-Einbau für: " + string.Join(", ", missing));
     }
 
@@ -61,7 +56,7 @@ public sealed partial class CommentTargetScanTests
             .ToArray();
 
         Assert.True(unexplained.Length == 0,
-            "Diese Typen tragen einen Kommentar-Abschnitt und den Quick-Trait, stehen aber weder in "
+            "Diese Typen tragen einen Notizen-Abschnitt und den Quick-Trait, stehen aber weder in "
             + "QuickCapture.CommentTargets noch in der Ausnahmeliste dieses Tests - jemand muss entscheiden, "
             + "statt dass still ein neues Schnellerfassungs-Ziel entsteht: " + string.Join(", ", unexplained));
 

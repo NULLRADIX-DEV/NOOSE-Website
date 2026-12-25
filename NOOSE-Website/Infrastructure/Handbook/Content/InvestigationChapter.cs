@@ -184,7 +184,7 @@ internal static class InvestigationChapter
                 <em>Überwachung</em>.</p>
                 <p>Schreib auf, was du <strong>gesehen</strong> hast, nicht was du daraus schließt. „Traf sich
                 um 21:40 vor dem Lager mit zwei Unbekannten“ ist eine Observation. „Übergabe von Ware“ ist
-                eine Schlussfolgerung und gehört in den Kommentar.</p>
+                eine Schlussfolgerung und gehört in eine Notiz.</p>
                 <p>Observationen zählen in den Bedrohungs-Score ein - allerdings mit abnehmendem Gewicht: eine
                 Beobachtung von gestern wiegt schwerer als eine vom Frühjahr.</p>
                 """),
@@ -260,7 +260,7 @@ internal static class InvestigationChapter
                 Ermittlungsleitung vergeben kann sie nicht. Eine bisherige
                 Excel-Akte lässt sich unter <em>Import</em> mit Vorschau übernehmen.</p>
                 <p>Die Akte und jeder Eintrag (Tatvorwurf, Person, Beweismittel, Vernehmung, Aufgabe, Notiz) lassen sich
-                per <strong>@</strong> in Texten erwähnen, in der Akte selbst genauso wie in Dokumenten oder Kommentaren.
+                per <strong>@</strong> in Texten erwähnen, in der Akte selbst genauso wie in Dokumenten oder den Notizen anderer Akten.
                 Ein Klick springt direkt zum Eintrag. Unter <em>Verknüpfungen</em> hängst du Personen, Fraktionen,
                 Vorgänge oder andere Ermittlungen an die Akte; dort erscheint sie in der Gruppe <em>Ermittlungen</em>.
                 Wer nicht beteiligt ist, sieht weder den Verweis noch die Verknüpfung.</p>

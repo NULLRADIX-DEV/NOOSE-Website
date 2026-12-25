@@ -296,7 +296,7 @@ internal static class ToolsChapter
                 sie. Datumsangaben verstehen „heute“, „morgen“, „+3“ oder „20.11.“.</p>
                 <p><strong>Erfassen:</strong> <em>/notiz</em>, <em>/wiedervorlage</em>, <em>/aufgabe</em>,
                 <em>/schusswaffe</em> und <em>/alarm</em> schreiben direkt in die Akten. Per Rechtsklick auf eine Nachricht
-                und <em>Apps → An Akte hängen</em> übernimmst du sie samt Bildern als Kommentar in eine Akte; per Rechtsklick
+                und <em>Apps → An Akte hängen</em> übernimmst du sie samt Bildern als Notiz in eine Akte; per Rechtsklick
                 auf einen Nutzer zeigt <em>Agentenprofil</em>, wer das ist.</p>
                 <p>Antworten sieht nur, wer fragt. Mit der Option <em>teilen</em> geht die Karte für alle in den Kanal -
                 überleg vorher, wer dort mitliest. Einsatzalarme und Pings erscheinen im Alarm-Kanal als Tafel, auf der du mit

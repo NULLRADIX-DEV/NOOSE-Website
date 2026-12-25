@@ -412,7 +412,7 @@ public class AuditEntityDisplayTests
     [InlineData("Tag", "Tag")]
     [InlineData("ThreatScoreConfig", "Bedrohungs-Score-Konfiguration")]
     [InlineData("TrainingModule", "Ausbildungsmodul")]
-    [InlineData("Comment", "Kommentar")]
+    [InlineData("Comment", "Notiz")]
     [InlineData("Followup", "Wiedervorlage")]
     [InlineData("GraphCanvasLayout", "Graph-Layout")]
     [InlineData("LeadDismissal", "Ermittlungshinweis: Verwerfung")]

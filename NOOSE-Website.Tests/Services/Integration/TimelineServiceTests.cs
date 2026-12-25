@@ -219,7 +219,7 @@ public sealed class TimelineServiceTests
 
         var entry = Assert.Single(result);
         Assert.Equal(TimelineCategory.Comment, entry.Category);
-        Assert.Equal("Kommentar", entry.Title);
+        Assert.Equal("Notiz", entry.Title);
         Assert.Equal("Falcon", entry.ActorName);
         Assert.NotNull(entry.Detail);
         Assert.EndsWith("…", entry.Detail!);

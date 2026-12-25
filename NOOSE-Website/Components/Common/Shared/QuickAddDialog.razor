@@ -35,7 +35,7 @@
                 </MudStack>
             </MudTabPanel>
 
-            <MudTabPanel Text="Vermerk" Icon="@Icons.Material.Filled.Comment">
+            <MudTabPanel Text="Notiz" Icon="@Icons.Material.Filled.StickyNote2">
                 <MudStack Spacing="3">
                     <QuickRecordPicker Allowed="QuickCapture.CommentTargets" @bind-Value="_noteTarget"
                                        Label="Akte" Placeholder="Akte suchen …" Disabled="@NoteTargetLocked"
@@ -151,7 +151,7 @@
 
     private string SubmitLabel => _tab switch
     {
-        NoteTab => _busy ? "Wird gespeichert…" : "Vermerk speichern",
+        NoteTab => _busy ? "Wird gespeichert…" : "Notiz speichern",
         ActivityTab => _busy ? "Wird gespeichert…" : _running ? "Einsatz starten" : "Einsatz festhalten",
         _ => _busy ? "Wird angelegt…" : "Anlegen",
     };
@@ -228,7 +228,7 @@
                 await TextDraft.DiscardAsync(JS, user.GetAgentId(), key);
             }
             // deliberately no navigation: keeping the page the agent was on is the whole point
-            Snackbar.Add($"Vermerk an „{target.Name}“ gespeichert.", Severity.Success);
+            Snackbar.Add($"Notiz an „{target.Name}“ gespeichert.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (Exception ex)
