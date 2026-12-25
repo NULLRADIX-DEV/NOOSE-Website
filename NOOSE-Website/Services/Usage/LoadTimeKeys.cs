@@ -22,8 +22,11 @@ public static class LoadTimeKeys
         }
         var segments = Split(path);
         var match = templates.FirstOrDefault(t => Fits(Split(t), segments)) ?? templates[0];
-        return "/" + string.Join('/', Split(match).Select(Plain));
+        return Normalize(match);
     }
+
+    /// <summary>A route template as it is stored: leading slash, no constraints.</summary>
+    public static string Normalize(string template) => "/" + string.Join('/', Split(template).Select(Plain));
 
     /// <summary>Key of a section switch on a page.</summary>
     public static string Section(string template, string slug) => $"{template} · {slug}";

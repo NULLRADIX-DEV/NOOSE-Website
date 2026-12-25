@@ -131,6 +131,16 @@ public static class Permission
         }
     }
 
+    /// <summary>Require admin or the read-only supervision; guards reading only.</summary>
+    public static void RequireAdminPageRead(ClaimsPrincipal actor)
+    {
+        if (!actor.IsAdmin() && !actor.IsOnlyReader())
+        {
+            throw new UnauthorizedAccessException(
+                "Dieser Bereich ist Admins und der Aufsicht vorbehalten.");
+        }
+    }
+
     /// <summary>Require a configured bootstrap admin (demo mode / demo data).</summary>
     public static void RequireBootstrapAdmin(ClaimsPrincipal actor)
     {

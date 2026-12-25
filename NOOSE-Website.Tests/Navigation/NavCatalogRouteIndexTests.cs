@@ -66,9 +66,9 @@ public class NavCatalogRouteIndexTests
     {
         var layout = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Layout", "MainLayout.razor"));
 
-        Assert.Contains("<ErrorBoundary @key=\"CurrentLocation.Path\"", layout);
-        Assert.DoesNotContain("<ErrorBoundary @key=\"CurrentPath\"", layout);
-        Assert.DoesNotContain("<ErrorBoundary @key=\"Nav.Uri\"", layout);
+        Assert.Contains("<PageErrorBoundary @key=\"CurrentLocation.Path\"", layout);
+        Assert.DoesNotContain("<PageErrorBoundary @key=\"CurrentPath\"", layout);
+        Assert.DoesNotContain("<PageErrorBoundary @key=\"Nav.Uri\"", layout);
     }
 
     private static string SourceRoot([CallerFilePath] string here = "")

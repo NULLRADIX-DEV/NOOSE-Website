@@ -1,0 +1,29 @@
+@inject NavigationManager Nav
+
+<MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-4">
+    @if (!string.IsNullOrEmpty(Number))
+    {
+        <div>Das hat nicht geklappt, der Fehler wurde festgehalten.</div>
+        <div>Nummer <b>@Number</b></div>
+    }
+    else
+    {
+        <div>Das hat nicht geklappt.</div>
+    }
+    @if (RendererInfo.IsInteractive)
+    {
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="px-0" OnClick="Reload"><b>Seite neu laden</b></MudButton>
+    }
+    else
+    {
+        @* static pages have no click handler; a target makes the browser load anew *@
+        <MudLink Href="@Nav.Uri" Target="_top" Color="Color.Inherit"><b>Seite neu laden</b></MudLink>
+    }
+</MudAlert>
+
+@code {
+    /// <summary>The short error number; left out when there is none.</summary>
+    [Parameter] public string? Number { get; set; }
+
+    private void Reload() => Nav.Refresh(forceReload: true);
+}

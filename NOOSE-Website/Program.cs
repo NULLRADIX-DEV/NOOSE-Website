@@ -494,6 +494,11 @@ builder.Services.AddSingleton<NOOSE_Website.Services.Usage.LoadTimeCollector>();
 builder.Services.AddScoped<NOOSE_Website.Services.Usage.ILoadTimeStore, NOOSE_Website.Services.Usage.LoadTimeStore>();
 builder.Services.AddScoped<NOOSE_Website.Infrastructure.Usage.LoadTimeMeter>();
 builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Usage.UsageStatsWorker>();
+builder.Services.AddSingleton<NOOSE_Website.Services.Errors.ErrorCollector>();
+builder.Services.AddScoped<NOOSE_Website.Services.Errors.IErrorStore, NOOSE_Website.Services.Errors.ErrorStore>();
+builder.Services.AddScoped<NOOSE_Website.Services.Errors.IErrorOverviewService, NOOSE_Website.Services.Errors.ErrorOverviewService>();
+builder.Services.AddSingleton<ILoggerProvider, NOOSE_Website.Infrastructure.Errors.ErrorLogProvider>();
+builder.Services.AddHostedService<NOOSE_Website.Infrastructure.Errors.ErrorFlushWorker>();
 builder.Services.AddScoped<ISituationReportService, SituationReportService>();
 builder.Services.AddHostedService<SituationReportWorker>();
 // webhook path is the secret

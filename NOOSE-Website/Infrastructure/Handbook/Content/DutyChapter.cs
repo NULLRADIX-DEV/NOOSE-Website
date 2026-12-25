@@ -434,6 +434,8 @@ internal static class DutyChapter
                 der Unterschied zwischen einer Meldung, die sich beheben lässt, und einer, die zurückkommt.</p>
                 <p>Wenn es um einen Fehler geht: die Fassung, mit der du arbeitest, steht oben auf der Seite
                 <em>Neuerungen</em>. Nenn sie mit.</p>
+                <p>Steht auf der Seite eine <strong>Nummer</strong> wie F-7K3QM, schreib sie dazu. Unter ihr ist der
+                Fehler schon festgehalten.</p>
                 """,
                 NavKey: "feedback"),
         ]);
