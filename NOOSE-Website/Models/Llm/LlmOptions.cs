@@ -35,16 +35,16 @@ public sealed class LlmOptions
     public string ModelFor(LlmProvider provider, LlmFeature feature) => provider switch
     {
         LlmProvider.DeepSeek => Pick(DeepSeek.ModelByFeature, feature, DeepSeek.Model),
-        LlmProvider.Claude => Claude.Model,
+        LlmProvider.Claude => Pick(Claude.ModelByFeature, feature, Claude.Model),
         _ => Pick(ModelByFeature, feature, Model),
     };
 
     /// <summary>Anthropic's API, served while the AI owner's monthly gift budget lasts.</summary>
     public LlmClaudeOptions Claude { get; set; } = new();
 
-    private static string Pick(Dictionary<LlmFeature, string> overrides, LlmFeature feature, string fallback)
-        => overrides.TryGetValue(feature, out var model) && !string.IsNullOrWhiteSpace(model)
-            ? model.Trim()
+    internal static string Pick(Dictionary<LlmFeature, string> overrides, LlmFeature feature, string fallback)
+        => overrides.TryGetValue(feature, out var value) && !string.IsNullOrWhiteSpace(value)
+            ? value.Trim()
             : fallback;
 
     /// <summary>Endpoint address of an upstream.</summary>
@@ -266,6 +266,21 @@ public sealed class LlmClaudeOptions
     /// <summary>Thinking depth: low, medium, high, xhigh or max.</summary>
     public string Effort { get; set; } = "xhigh";
 
+    /// <summary>Per-feature model override; anything unset falls back to <see cref="Model"/>.</summary>
+    public Dictionary<LlmFeature, string> ModelByFeature { get; set; } = new()
+    {
+        [LlmFeature.InventoryScan] = "claude-sonnet-5-6",
+    };
+
+    /// <summary>Per-feature thinking depth; anything unset falls back to <see cref="Effort"/>.</summary>
+    public Dictionary<LlmFeature, string> EffortByFeature { get; set; } = new()
+    {
+        [LlmFeature.InventoryScan] = "medium",
+    };
+
+    /// <summary>Thinking depth of a feature.</summary>
+    public string EffortFor(LlmFeature feature) => LlmOptions.Pick(EffortByFeature, feature, Effort);
+
     /// <summary>Answer ceiling including thinking; a caller's smaller one would be spent on thinking alone.</summary>
     public int MaxTokens { get; set; } = 16_000;
 
@@ -285,6 +300,11 @@ public sealed class LlmClaudeOptions
         {
             InputPerMillionUsd = 4.00m, OutputPerMillionUsd = 20.00m,
             CacheReadPerMillionUsd = 0.20m, CacheWritePerMillionUsd = 5.00m,
+        },
+        ["claude-sonnet-5-6"] = new LlmModelPrice
+        {
+            InputPerMillionUsd = 2.00m, OutputPerMillionUsd = 10.00m,
+            CacheReadPerMillionUsd = 0.10m, CacheWritePerMillionUsd = 2.50m,
         },
         ["claude-opus-5-5"] = new LlmModelPrice
         {

@@ -611,4 +611,133 @@ public sealed class NooseiGatewayTests
 
         Assert.Empty(answer.Refs!);
     }
+
+    // ---- inventory scan lane ----
+
+    private static (NooseiGateway Gateway, ILlmService Llm, ILlmQuotaService Quota, List<LlmChargeInput> Booked) BuildScan(
+        IInventoryScanBudget? scans)
+    {
+        var booked = new List<LlmChargeInput>();
+        var quota = Substitute.For<ILlmQuotaService>();
+        quota.TryChargeAsync(Arg.Any<LlmChargeInput>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                booked.Add(call.Arg<LlmChargeInput>());
+                return new LlmQuotaCharge(0, 0.02m, LlmQuotaStatus.Empty, null, true);
+            });
+        var llm = Substitute.For<ILlmService>();
+        llm.IsConfigured.Returns(true);
+        var gateway = new NooseiGateway(llm, quota, NooseiProviderStub.Returning(LlmProvider.DeepSeek),
+            Options.Create(Tuning(o => o.Claude.TurnTimeoutSeconds = 60)), NullLogger<NooseiGateway>.Instance, scans: scans);
+        return (gateway, llm, quota, booked);
+    }
+
+    private static NooseiCall ScanCall(bool logAnswer = true, int? turnSeconds = null)
+        => new(LlmFeature.InventoryScan, [LlmMessage.System("sys"), LlmMessage.User("Lies das Inventar.")],
+            LoggedPrompt: "2 Bilder", LogAnswer: logAnswer, TurnTimeoutSeconds: turnSeconds);
+
+    private static LlmResult ScanResult()
+        => new("""{"inventare":[]}""", [], new LlmUsage(100, 20, 120, 0, 0, 0.02m), "Claude", "claude-sonnet-5-6", "stop", "gen-1", 1, 42);
+
+    [Fact]
+    public async Task Scan_RunsOnClaude_WithoutTheAgentsQuota()
+    {
+        var scans = Substitute.For<IInventoryScanBudget>();
+        var (gateway, llm, quota, booked) = BuildScan(scans);
+        llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(ScanResult());
+
+        var answer = await gateway.AskAsync(ScanCall(), Agent());
+
+        Assert.True(answer.Gifted);
+        await scans.Received(1).EnsureAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await quota.DidNotReceiveWithAnyArgs().EnsureAvailableAsync(default!, default, default, default);
+        await llm.Received(1).CompleteAsync(
+            Arg.Is<LlmRequest>(r => r.Context.Provider == LlmProvider.Claude), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        var charge = Assert.Single(booked);
+        Assert.True(charge.Gifted);
+        Assert.Equal(LlmFeature.InventoryScan, charge.Feature);
+        Assert.Equal("Claude", charge.Provider);
+        Assert.Equal(0.02m, charge.Usage.CostUsd);
+    }
+
+    [Fact]
+    public async Task Scan_ThatFails_IsBookedAndNotRepeatedOnTheOtherUpstream()
+    {
+        var (gateway, llm, _, booked) = BuildScan(Substitute.For<IInventoryScanBudget>());
+        llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns<LlmResult>(_ => throw new InvalidOperationException("FIBI ist derzeit nicht erreichbar."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.AskAsync(ScanCall(), Agent()));
+
+        await llm.ReceivedWithAnyArgs(1).CompleteAsync(default!, default!, default);
+        var charge = Assert.Single(booked);
+        Assert.False(charge.Success);
+        Assert.True(charge.Gifted);
+        Assert.Equal("Claude", charge.Provider);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Scan_LogsTheAnswer_OnlyWhenTheCallAllowsIt(bool logAnswer)
+    {
+        var (gateway, llm, _, booked) = BuildScan(Substitute.For<IInventoryScanBudget>());
+        llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(ScanResult());
+
+        var answer = await gateway.AskAsync(ScanCall(logAnswer), Agent());
+
+        Assert.Equal(ScanResult().Text, answer.Text);
+        var charge = Assert.Single(booked);
+        Assert.Equal(logAnswer ? ScanResult().Text : null, charge.Answer);
+        Assert.Equal("2 Bilder", charge.Prompt);
+        Assert.True(charge.Success);
+    }
+
+    [Fact]
+    public async Task Scan_WithoutBudget_NeverReachesTheModel()
+    {
+        var scans = Substitute.For<IInventoryScanBudget>();
+        scans.EnsureAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("aufgebraucht")));
+        var (gateway, llm, _, booked) = BuildScan(scans);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.AskAsync(ScanCall(), Agent()));
+
+        Assert.Equal("aufgebraucht", error.Message);
+        await llm.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default!, default);
+        Assert.Empty(booked);
+    }
+
+    [Fact]
+    public async Task Scan_WithoutABudgetService_IsRefused()
+    {
+        var (gateway, llm, _, booked) = BuildScan(null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.AskAsync(ScanCall(), Agent()));
+
+        await llm.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default!, default);
+        Assert.Empty(booked);
+    }
+
+    [Fact]
+    public async Task Ask_TakesTheCallsOwnTurnClock()
+    {
+        var (gateway, llm, _, booked) = BuildScan(Substitute.For<IInventoryScanBudget>());
+        llm.CompleteAsync(Arg.Any<LlmRequest>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+                return ScanResult();
+            });
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => gateway.AskAsync(ScanCall(turnSeconds: 5), Agent()));
+
+        // upstream clock: 60 s
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(40));
+        Assert.False(Assert.Single(booked).Success);
+    }
 }

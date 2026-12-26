@@ -209,6 +209,7 @@ public class AuditEntityDisplayTests
         { LlmQuotaConfigService.AuditType, "KI-Kontingente", "/einstellungen?tab=ki-regeln" },
         { NooseiSettingsService.AuditType, "FIBI-Prompt-Zusatz", "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.AuditType, "KI-Anbieter", "/einstellungen?tab=ki-anbieter" },
+        { InventoryScanBudget.AuditType, "Inventar auslesen", "/einstellungen?tab=ki-anbieter" },
     };
 
     [Theory]
@@ -246,6 +247,7 @@ public class AuditEntityDisplayTests
         { LlmQuotaConfigService.SettingKey, "/einstellungen?tab=ki-regeln" },
         { NooseiPrompts.AddendumKey, "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.SettingKey, "/einstellungen?tab=ki-anbieter" },
+        { InventoryScanBudget.SettingKey, "/einstellungen?tab=ki-anbieter" },
         { CareerRequirementsService.SettingKey, "/bewerbungen?tab=anforderungen" },
         { RecruitingAutomationService.EnabledKey, "/bewerbungen?tab=automatik" },
         { RecruitingAutomationService.TemplateKey, "/bewerbungen?tab=automatik" },

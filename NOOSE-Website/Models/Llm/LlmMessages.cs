@@ -11,6 +11,9 @@ public enum LlmRole
 /// <summary>One tool invocation the model asked for.</summary>
 public sealed record LlmToolCall(string Id, string Name, string ArgumentsJson);
 
+/// <summary>A picture sent along with a user turn.</summary>
+public sealed record LlmImage(byte[] Bytes, string ContentType);
+
 /// <summary>One entry of the wire conversation; Tool rows carry the result of a prior tool call.</summary>
 public sealed record LlmMessage(
     LlmRole Role,
@@ -18,11 +21,16 @@ public sealed record LlmMessage(
     IReadOnlyList<LlmToolCall>? ToolCalls = null,
     string? ToolCallId = null,
     string? Name = null,
-    string? ProviderContent = null)
+    string? ProviderContent = null,
+    IReadOnlyList<LlmImage>? Images = null)
 {
     public static LlmMessage System(string text) => new(LlmRole.System, text);
 
     public static LlmMessage User(string text) => new(LlmRole.User, text);
+
+    /// <summary>User turn with pictures; only the Claude transport carries them.</summary>
+    public static LlmMessage User(string text, IReadOnlyList<LlmImage> images)
+        => new(LlmRole.User, text, Images: images);
 
     /// <param name="providerContent">Upstream content blocks as JSON, replayed unchanged within a turn; never stored.</param>
     public static LlmMessage Assistant(string? text, IReadOnlyList<LlmToolCall>? calls = null, string? providerContent = null)

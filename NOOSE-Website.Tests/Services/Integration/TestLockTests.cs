@@ -157,8 +157,10 @@ public sealed class TestLockTests
         Assert.DoesNotContain(nameof(NOOSE_Website.Data.Entities.Regulation.RegulationParagraph), locked.Searched);
     }
 
-    [Fact]
-    public async Task Fibi_RefusesWhileAPageLockRuns()
+    [Theory]
+    [InlineData(LlmFeature.Chat)]
+    [InlineData(LlmFeature.InventoryScan)]
+    public async Task Fibi_RefusesWhileAPageLockRuns(LlmFeature feature)
     {
         using var ctx = new SqliteTestContext();
         SeedAttempt(ctx);
@@ -167,7 +169,7 @@ public sealed class TestLockTests
             Options.Create(new LlmOptions()), NullLogger<NooseiGateway>.Instance, new TestLockService(ctx.Factory));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.AskAsync(
-            new NooseiCall(LlmFeature.Chat, [LlmMessage.User("Was sagt die DVO zum Funk?")], LoggedPrompt: "x"), Agent()));
+            new NooseiCall(feature, [LlmMessage.User("Was sagt die DVO zum Funk?")], LoggedPrompt: "x"), Agent()));
 
         Assert.Contains("DVO-Test", error.Message);
         await llm.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default!, default);

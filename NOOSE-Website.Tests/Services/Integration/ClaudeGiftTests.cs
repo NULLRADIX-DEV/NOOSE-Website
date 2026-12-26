@@ -45,7 +45,8 @@ public sealed class ClaudeGiftTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task SpendAsync(SqliteTestContext ctx, decimal usd, string provider = "Claude", DateTime? at = null)
+    private static async Task SpendAsync(SqliteTestContext ctx, decimal usd, string provider = "Claude", DateTime? at = null,
+        LlmFeature feature = LlmFeature.Chat)
     {
         var (year, week) = IsoWeekPeriod.Current();
         await using var db = ctx.NewContext();
@@ -56,6 +57,7 @@ public sealed class ClaudeGiftTests
             BudgetWeek = week,
             CreatedAt = at ?? DateTime.UtcNow,
             Provider = provider,
+            Feature = feature,
             CostUsd = usd,
             Success = true,
         });
@@ -110,6 +112,20 @@ public sealed class ClaudeGiftTests
 
         Assert.Equal(0m, state.SpentUsd);
         Assert.True(state.OpenForAll);
+    }
+
+    [Fact]
+    public async Task ScanSpend_DoesNotEatTheGift()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx);
+        await SpendAsync(ctx, 19m);
+        await SpendAsync(ctx, 9m, feature: LlmFeature.InventoryScan);
+
+        var gift = Gift(ctx);
+
+        Assert.True(await gift.IsGiftedAsync(Agent()));
+        Assert.Equal(19m, (await gift.GetStateAsync()).SpentUsd);
     }
 
     [Fact]
