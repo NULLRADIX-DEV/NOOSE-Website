@@ -312,10 +312,45 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.Contains("Cache.TryBeginWarm(", host);
         Assert.Contains("_ = WarmQuietlyAsync(", host);
         Assert.DoesNotContain("await prefetcher.WarmAsync(path!", host);
-        Assert.Contains("Nav.RegisterLocationChangingHandler(", host);
-        Assert.Contains("Cache.Navigating(context.IsNavigationIntercepted)", host);
-        Assert.Contains("_navigating?.Dispose();", host);
         Assert.Contains("<PrefetchHost />", layout);
+    }
+
+    [Fact]
+    public void Prefetched_entries_clear_before_the_router_renders()
+    {
+        var routes = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Routes.razor"));
+        var members = RazorCode.SplitMembers(routes);
+
+        // parent subscribes first
+        var init = Assert.Single(members, m => RazorCode.MemberName(m) == "OnInitialized");
+        Assert.Contains("Nav.LocationChanged += OnLocationChanged", init);
+        var changed = Assert.Single(members, m => RazorCode.MemberName(m) == "OnLocationChanged");
+        Assert.Contains("Prefetch.Navigating(e.IsNavigationIntercepted)", changed);
+        var dispose = Assert.Single(members, m => RazorCode.MemberName(m) == "Dispose");
+        Assert.Contains("Nav.LocationChanged -= OnLocationChanged", dispose);
+        Assert.Contains("@implements IDisposable", routes);
+    }
+
+    /// <summary>A location changing handler costs every link click one more server round trip.</summary>
+    [Fact]
+    public void Only_the_test_page_may_hold_a_navigation()
+    {
+        var root = SourceRoot();
+        var allowed = Path.Combine("Components", "Pages", "Tests", "TestTake.razor");
+        string[] folders = ["Components", "Infrastructure", "Navigation", "Services"];
+        var holders = folders
+            .SelectMany(f => Directory.EnumerateFiles(Path.Combine(root, f), "*.*", SearchOption.AllDirectories))
+            .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+            .Where(f =>
+            {
+                var text = File.ReadAllText(f);
+                return text.Contains("RegisterLocationChangingHandler", StringComparison.Ordinal)
+                    || text.Contains("<NavigationLock", StringComparison.Ordinal);
+            })
+            .Select(f => Path.GetRelativePath(root, f))
+            .ToList();
+
+        Assert.Equal(allowed, Assert.Single(holders));
     }
 
     private static string SourceRoot([CallerFilePath] string here = "")

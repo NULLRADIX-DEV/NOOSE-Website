@@ -1194,7 +1194,9 @@ public static class ChangelogContent
                 + "sich der Fehler schnell finden.", "Bedienung"),
             Neu("3.2.78-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
-            Fix("3.2.79-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
+            Fix("3.2.79-seitenwechsel-ohne-umweg", "Ein Klick auf einen Link öffnet die nächste Seite wieder ohne "
+                + "zusätzliche Verzögerung.", "Bedienung"),
+            Fix("3.2.80-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
                 + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
         ]),
     ];
