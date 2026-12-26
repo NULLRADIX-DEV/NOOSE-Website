@@ -14,6 +14,7 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Evidence;
 using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services;
@@ -611,9 +612,75 @@ public static partial class DossierContextBuilder
             db.OperationAgents.AsNoTracking().Where(x => x.OperationId == id)
                 .Select(x => new AgentProj { AgentId = x.AgentId, Flag = x.IsInvestigationLead }),
             "Ermittlungsleiter", ct);
+        await AppendEvidenceProtocolsAsync(sb, db, id, view, ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Operation), id, includeClassificationHistory: true, view, ct);
         return new DossierContext($"{o.Title} ({o.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(o.SecrecyLevel), Level: o.SecrecyLevel);
+    }
+
+    /// <summary>What was found in which vehicle or on whom; never for partners.</summary>
+    static async Task AppendEvidenceProtocolsAsync(StringBuilder sb, AppDbContext db, string operationId, ViewerScope view, CancellationToken ct)
+    {
+        if (view.IsPartner)
+        {
+            return;
+        }
+        var (protocols, total) = await TakeAsync(
+            db.OperationEvidenceProtocols.AsNoTracking().Where(p => p.OperationId == operationId).OrderBy(p => p.Number), ct);
+        if (total == 0)
+        {
+            return;
+        }
+        var ids = protocols.Select(p => p.Id).ToList();
+        var items = (await db.OperationEvidenceLines.AsNoTracking().Where(l => ids.Contains(l.ProtocolId))
+                .OrderBy(l => l.Sort).ThenBy(l => l.CreatedAt)
+                .Select(l => new { l.ProtocolId, l.Name, l.ItemId, l.Quantity }).ToListAsync(ct))
+            .ToLookup(l => l.ProtocolId, l => new ScannedItem(Free(l.Name), l.ItemId, l.Quantity));
+        var entries = (await db.EvidenceEntries.AsNoTracking()
+                .Where(e => e.ProtocolId != null && ids.Contains(e.ProtocolId))
+                .Select(e => new { ProtocolId = e.ProtocolId!, e.CaseNumber }).ToListAsync(ct))
+            .ToLookup(e => e.ProtocolId, e => e.CaseNumber);
+        var refs = protocols.Where(p => p.PersonId is not null).Select(p => (nameof(Person), p.PersonId!)).Distinct().ToList();
+        var people = await RecordsReference.ResolveAsync(db, refs, ct, view.MayAllTaskforces, view.MeId, view);
+        var hidden = await RecordVisibility.HiddenRefsAsync(db, refs.Where(r => !people.ContainsKey(r)).ToList(), view, ct);
+        NamedRecords.Note(people.Keys);
+
+        sb.AppendLine($"— Beweismittelprotokolle ({total}) —");
+        foreach (var p in protocols)
+        {
+            var found = items[p.Id].ToList();
+            var person = p.PersonId is null ? Free(p.PersonName)
+                : hidden.Contains((nameof(Person), p.PersonId)) ? OperationEvidenceRules.HiddenPerson
+                : people.GetValueOrDefault((nameof(Person), p.PersonId)).Display ?? "(unbekannt)";
+            var parts = new List<string> { $"Beweismittelprotokoll #{p.Number}" };
+            if (p.Origin == EvidenceOrigin.Vehicle)
+            {
+                parts.Add($"Fahrzeug: {EvidenceProtocolText.Vehicle(Free(p.LicensePlate), Free(p.VehicleName))}");
+            }
+            if (person.Length > 0)
+            {
+                parts.Add($"{EvidenceProtocolText.PersonLabel(p.Origin)}: {person}");
+            }
+            parts.Add($"Gesichert: {EvidenceProtocolText.Secured(p.SecuredAt, p.SecuredByName)}");
+            if (EvidenceProtocolText.Total(found) is { } pieces)
+            {
+                var rest = found.Count > Cap(50) ? $" und {found.Count - Cap(50)} weitere" : string.Empty;
+                parts.Add($"{pieces}: {EvidenceProtocolText.Items(found, Cap(50))}{rest}");
+            }
+            if (EvidenceProtocolText.MoneyLine(p.Cash, p.BlackMoney) is { } money)
+            {
+                parts.Add(money);
+            }
+            if (Free(p.Notes) is { Length: > 0 } note)
+            {
+                parts.Add($"Notiz: {note}");
+            }
+            if (entries[p.Id].FirstOrDefault() is { } entry)
+            {
+                parts.Add($"Eingelagert als {entry}");
+            }
+            sb.Append("• ").AppendLine(string.Join(" | ", parts));
+        }
     }
 
     static async Task<DossierContext?> BuildCaseAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)

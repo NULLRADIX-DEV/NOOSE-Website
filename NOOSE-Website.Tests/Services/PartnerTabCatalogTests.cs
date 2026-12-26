@@ -27,6 +27,13 @@ public class PartnerTabCatalogTests
         Assert.Equal(10, PartnerTabCatalog.All.Count);
     }
 
+    [Theory]
+    [InlineData("einsatztagebuch")]
+    [InlineData("beweisprotokolle")]
+    [InlineData("agents")]
+    public void Internal_tabs_of_an_operation_are_never_offered(string slug)
+        => Assert.DoesNotContain(PartnerTabCatalog.All.Single(t => t.TypeKey == "Operation").Tabs, t => t.Slug == slug);
+
     [Fact]
     public void All_routePrefixes_are_unique()
     {

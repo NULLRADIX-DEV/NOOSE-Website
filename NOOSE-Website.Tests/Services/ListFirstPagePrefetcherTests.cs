@@ -333,10 +333,15 @@ public sealed class ListFirstPagePrefetcherTests
 
     /// <summary>A location changing handler costs every link click one more server round trip.</summary>
     [Fact]
-    public void Only_the_test_page_may_hold_a_navigation()
+    public void Only_the_test_page_and_one_dialog_may_hold_a_navigation()
     {
         var root = SourceRoot();
-        var allowed = Path.Combine("Components", "Pages", "Tests", "TestTake.razor");
+        string[] allowed =
+        [
+            // only while open
+            Path.Combine("Components", "Pages", "Operations", "Shared", "OperationEvidenceDialog.razor"),
+            Path.Combine("Components", "Pages", "Tests", "TestTake.razor"),
+        ];
         string[] folders = ["Components", "Infrastructure", "Navigation", "Services"];
         var holders = folders
             .SelectMany(f => Directory.EnumerateFiles(Path.Combine(root, f), "*.*", SearchOption.AllDirectories))
@@ -348,9 +353,10 @@ public sealed class ListFirstPagePrefetcherTests
                     || text.Contains("<NavigationLock", StringComparison.Ordinal);
             })
             .Select(f => Path.GetRelativePath(root, f))
+            .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(allowed, Assert.Single(holders));
+        Assert.Equal(allowed, holders);
     }
 
     private static string SourceRoot([CallerFilePath] string here = "")

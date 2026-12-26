@@ -17,7 +17,14 @@ public sealed class InventoryScanPanelScanTests
         // component and button
         var picker = Assert.Single(Regex.Matches(Editor, @"<MudFileUpload\s[\s\S]*?</MudFileUpload>")).Value;
         Assert.Equal(2, Regex.Count(picker, "Disabled=\"_saving\""));
-        Assert.Matches(@"if \(_saving\)\s*\{\s*return;", Method(Editor, "OnLineImageChanged"));
+        Assert.Matches(@"if \(_saving \|\| file is null\)\s*\{\s*return;", Method(Editor, "OnLineImageChangedAsync"));
+    }
+
+    [Fact]
+    public void ABookedEntry_CannotBeSavedAgain()
+    {
+        Assert.Contains("_saving = _booked;", Method(Editor, "SaveAsync"));
+        Assert.Matches(@"CreateEntryAsync\(_input, _user\);\s*_booked = true;", Method(Editor, "SaveCoreAsync"));
     }
 
     [Fact]
@@ -37,8 +44,16 @@ public sealed class InventoryScanPanelScanTests
     [Fact]
     public void RenamedLine_LetsGoOfItsItem()
     {
-        Assert.Contains("ValueChanged=\"@(v => Rename(line, v))\"", Editor);
-        Assert.Contains("line.ItemId = null;", Method(Editor, "Rename"));
+        Assert.Contains("ValueChanged=\"@(v => InventoryScanRules.Rename(line, v))\"", Editor);
+    }
+
+    [Fact]
+    public void ACountWithoutAnItem_StopsTheSaveFirst()
+    {
+        var method = Method(Editor, "SaveCoreAsync");
+
+        var check = method.IndexOf("InventoryScanRules.RequireNamed(_input.Lines);", StringComparison.Ordinal);
+        Assert.True(check >= 0 && check < method.IndexOf("DuplicateCheck.", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -95,6 +110,62 @@ public sealed class InventoryScanPanelScanTests
     }
 
     [Fact]
+    public void PartialTakeOver_KeepsTheRest_WithNothingTicked()
+    {
+        var method = Method(Panel, "ApplyAsync");
+
+        Assert.Contains("InventoryScanRules.Remaining(found, taken, SingleInventory)", method);
+        Assert.Matches(@"if \(rest\.Count == 0\)\s*\{\s*Clear\(\);\s*\}\s*else\s*\{[^}]*_picked = \[\];\s*_inventories = rest;\s*_partlyTaken = true;", method);
+        Assert.DoesNotContain("Preselect", method);
+        Assert.Contains("_partlyTaken = false;", Method(Panel, "Clear"));
+        Assert.Contains("InventoryScanRules.RemainingText(_inventories.Count)", Panel);
+        // last one stays tickable
+        Assert.Contains("@if (_inventories.Count == 1 && !_partlyTaken)", Panel);
+    }
+
+    [Fact]
+    public void AfterAPartialTakeOver_AddingComesBeforeReplacing()
+    {
+        var branch = Regex.Match(Panel, @"@if \(HasItems && _partlyTaken\)[\s\S]*?else if \(HasItems\)").Value;
+
+        var add = branch.IndexOf("ApplyAsync(false)", StringComparison.Ordinal);
+        Assert.True(add >= 0 && add < branch.IndexOf("ApplyAsync(true)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ALinePicture_IsReadWhenChosen_AndTheSaveWaits()
+    {
+        var pick = Method(Editor, "OnLineImageChangedAsync");
+
+        var read = pick.IndexOf("await stream.CopyToAsync(buffer, _closed.Token);", StringComparison.Ordinal);
+        Assert.True(read >= 0 && read < pick.IndexOf("_lineImages[line] = new PastedBrowserFile(", StringComparison.Ordinal));
+        Assert.Matches(@"finally\s*\{\s*_readingImages\.Remove\(line\);", pick);
+        Assert.Matches(@"if \(_saving \|\| _booked \|\| _readingImages\.Count > 0\)\s*\{\s*return;", Method(Editor, "SaveAsync"));
+        Assert.Contains("OnClick=\"SaveAsync\" Disabled=\"@(_saving || _readingImages.Count > 0)\"", Editor);
+        Assert.Contains("_readingImages.Remove(line);", Method(Editor, "RemoveLine"));
+    }
+
+    [Fact]
+    public void ALinePictureThatFails_IsNamed_AndTheEntryStays()
+    {
+        var method = Method(Editor, "ApplyNewItemImagesAsync");
+
+        Assert.Matches(@"catch \(Exception ex\)\s*\{[^}]*failed\.Add\(", method);
+        Assert.Matches(@"if \(failed\.Count > 0\)\s*\{\s*Snackbar\.Add\(", method);
+        // lookup may fail too
+        Assert.Matches(@"try\s*\{\s*var item = await Evidence\.GetItemByNameAsync\(", method);
+    }
+
+    [Fact]
+    public void TheOwnerBox_FallsBackToTheChosenOwner()
+    {
+        var picker = Assert.Single(Regex.Matches(Editor, @"<MudAutocomplete T=""AffiliationDialog\.RecordHit""[\s\S]*?<ItemTemplate")).Value;
+
+        Assert.Contains("CoerceText=\"true\"", picker);
+        Assert.Contains("ResetValueOnEmptyText=\"true\"", picker);
+    }
+
+    [Fact]
     public void Saving_AsksAboutOpenWork_BeforeAnythingIsBooked()
     {
         var method = Method(Editor, "SaveCoreAsync");
@@ -123,6 +194,27 @@ public sealed class InventoryScanPanelScanTests
     [Fact]
     public void ClearingHint_IsForExistingEntries()
         => Assert.Contains("@if (IsEdit && _input.Lines.Count > LargeEntry)", Editor);
+
+    [Fact]
+    public void AnOutdatedDraft_IsKept_UntilTheAgentReloads()
+    {
+        Assert.Matches(@"@if \(_outdated\)[\s\S]*?OnClick=""ReloadDraftAsync""", Editor);
+        Assert.Matches(@"when \(ex\.Message == OperationEvidenceRules\.Changed\)\s*\{\s*_outdated = true;", Method(Editor, "SaveCoreAsync"));
+
+        var method = Method(Editor, "ReloadDraftAsync");
+        var question = method.IndexOf("ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
+        var discard = method.IndexOf("TextDraft.DiscardScopeAsync(", StringComparison.Ordinal);
+        var reset = method.IndexOf("_loadedKey = null;", StringComparison.Ordinal);
+        Assert.True(question >= 0 && question < discard && discard < reset
+            && reset < method.IndexOf("await OnParametersSetAsync();", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheNoteDraft_BelongsToOneProtocolVersion()
+    {
+        Assert.Contains("DraftKeys.In(DraftScope, NoteField)", Editor);
+        Assert.Contains("_input.ProtocolVersion is { } version ? $\"{version}:notiz\" : \"notiz\"", Editor);
+    }
 
     private static string Method(string razor, string name)
         => RazorCode.SplitMembers(razor).Single(m => RazorCode.MemberName(m) == name);

@@ -1,0 +1,675 @@
+@* Creates or edits one evidence protocol; new pictures stay in memory until the save. *@
+@implements IDisposable
+@inject IOperationEvidenceService Evidence
+@inject IOperationEvidencePhotoStorageService PhotoStorage
+@inject IEvidenceService EvidenceRoom
+@inject IAgentManagementService Agents
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<OperationEvidenceDialog> Logger
+
+<NavigationLock OnBeforeInternalNavigation="BeforeLeaveAsync" />
+<MudDialog Class="noose-dialog-lang">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Stored is null ? "Neues Beweismittelprotokoll" : $"Beweismittelprotokoll #{Stored.Number}")</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_form is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else
+        {
+            @* one paste target *@
+            <div data-einfuegen-zone="1">
+                <MudStack Spacing="4">
+                    @if (_form.Locked)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+                            Items und Geld sind gesperrt, weil das Protokoll als @_form.EntryCaseNumber in der Asservatenkammer liegt.
+                        </MudAlert>
+                    }
+
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Bilder</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                            Bis zu @IOperationEvidenceService.MaxPhotos Bilder, Strg+V geht auch. Hochgeladen wird beim Speichern.
+                        </MudText>
+                        @if (_form.Pictures.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-4 mb-3">
+                                @foreach (var picture in _form.Pictures)
+                                {
+                                    <div @key="picture.Key" class="noose-beweisbild-rahmen">
+                                        @if (picture.PreviewUrl is { } preview)
+                                        {
+                                            <img src="@preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                                                 class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="pr-6">@picture.Name</MudText>
+                                        }
+                                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" Class="noose-beweisbild-weg"
+                                                       OnClick="@(() => _form.RemovePicture(picture))" Disabled="_busy" aria-label="@($"{picture.Name} entfernen")" />
+                                    </div>
+                                }
+                            </div>
+                        }
+                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                            <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PhotoStorage.MaxBytes"
+                                              IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
+                            <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/jpeg,image/png,image/webp,image/gif"
+                                           MaximumFileCount="int.MaxValue" Disabled="_busy">
+                                <CustomContent>
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AddPhotoAlternate"
+                                               OnClick="@context.OpenFilePickerAsync" Disabled="_busy">Bilder anhängen</MudButton>
+                                </CustomContent>
+                                <SelectedTemplate />
+                            </MudFileUpload>
+                        </MudStack>
+                    </div>
+                    @if (!_form.Locked && (_form.Pictures.Count > 0 || _scan is { HasOpenWork: true }))
+                    {
+                        <InventoryScanPanel @key="_form" @ref="_scan" SingleInventory="true" TakesMoney="true" HasItems="@_form.HasItems" Images="@ScanImages()"
+                                            Disabled="_busy" OnApply="ApplyScan" />
+                    }
+
+                    <MudDivider />
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Herkunft</MudText>
+                        <MudRadioGroup T="EvidenceOrigin" Value="@_form.Origin" ValueChanged="ChooseOriginAsync" Disabled="_busy">
+                            <MudRadio T="EvidenceOrigin" Value="@EvidenceOrigin.Vehicle" Color="Color.Primary" Dense="true">Fahrzeug</MudRadio>
+                            <MudRadio T="EvidenceOrigin" Value="@EvidenceOrigin.Person" Color="Color.Primary" Dense="true">Person</MudRadio>
+                        </MudRadioGroup>
+                    </div>
+                    @if (_form.Origin == EvidenceOrigin.Vehicle)
+                    {
+                        <MudGrid Spacing="3">
+                            <MudItem xs="12" sm="5">
+                                <MudTextField T="string" Value="@_form.LicensePlate" ValueChanged="PlateChangedAsync" Label="Kennzeichen"
+                                              Variant="Variant.Outlined" MaxLength="32" Disabled="_busy" />
+                            </MudItem>
+                            <MudItem xs="12" sm="7">
+                                <MudTextField T="string" @bind-Value="_form.VehicleName" Label="Bezeichnung des Fahrzeugs" Variant="Variant.Outlined"
+                                              MaxLength="200" Disabled="_busy" HelperText="Kennzeichen oder Bezeichnung, eins davon reicht." />
+                            </MudItem>
+                        </MudGrid>
+                        @if (_form.OpenPlate is not null)
+                        {
+                            @foreach (var holder in _holders)
+                            {
+                                <MudStack @key="holder.PersonId" Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                                    <MudText Typo="Typo.body2">Das Kennzeichen gehört zu @(holder.Name) (@(holder.CaseNumber)).</MudText>
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => _form.TakeHolder(holder))"
+                                               Disabled="_busy">Als Halter übernehmen</MudButton>
+                                </MudStack>
+                            }
+                        }
+                    }
+
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="mb-1">@(_form.Origin == EvidenceOrigin.Person ? "Person" : "Halter (optional)")</MudText>
+                        @if (_form.PersonHidden)
+                        {
+                            <MudText Typo="Typo.body2">@OperationEvidenceRules.HiddenPerson</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Ändern kann das nur jemand mit Zugriff auf die Personenakte.</MudText>
+                        }
+                        else
+                        {
+                            <MudRadioGroup T="bool" Value="@_form.FreeName" ValueChanged="FreeNameChangedAsync" Disabled="_busy">
+                                <MudRadio T="bool" Value="false" Color="Color.Primary" Dense="true">Personenakte</MudRadio>
+                                <MudRadio T="bool" Value="true" Color="Color.Primary" Dense="true">Name ohne Akte</MudRadio>
+                            </MudRadioGroup>
+                            @if (_form.FreeName)
+                            {
+                                <MudTextField T="string" Value="@_form.PersonName" ValueChanged="PersonNameChangedAsync" Label="Name" Variant="Variant.Outlined" MaxLength="200"
+                                              Disabled="_busy" />
+                            }
+                            else
+                            {
+                                <MudAutocomplete T="PlateHolder" Label="Person wählen" Value="@_form.Person" ValueChanged="PersonChangedAsync" SearchFunc="@SearchPeople"
+                                                 ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
+                                                 CoerceText="true" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
+                                                 Immediate="true" Disabled="_busy">
+                                    <ItemTemplate Context="p">
+                                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                                            <MudText Typo="Typo.body2">@p.Name</MudText>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
+                                        </MudStack>
+                                    </ItemTemplate>
+                                </MudAutocomplete>
+                            }
+                        }
+                    </div>
+
+                    <MudDivider />
+                    <MudText Typo="Typo.subtitle2">Gegenstände</MudText>
+                    @if (_form.Locked)
+                    {
+                        <MudText Typo="Typo.body2">@(_form.HasItems ? LockedItems() : "Keine Gegenstände erfasst.")</MudText>
+                    }
+                    else
+                    {
+                        @foreach (var line in _form.Lines)
+                        {
+                            <MudStack @key="line" Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                                <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))"
+                                                 SearchFunc="@SearchItems" Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
+                                                 CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false" MinCharacters="0"
+                                                 Immediate="true" MaxLength="200" Class="flex-grow-1" Disabled="_busy" />
+                                <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Max="@InventoryScanRules.MaxQuantity" Label="Menge"
+                                                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:120px" Disabled="_busy" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
+                                               OnClick="@(() => _form.Lines.Remove(line))" Disabled="_busy" aria-label="Position entfernen" />
+                            </MudStack>
+                        }
+                        <div>
+                            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small"
+                                       OnClick="@(() => _form.Lines.Add(new EvidenceLineInput()))" Disabled="_busy">Position hinzufügen</MudButton>
+                        </div>
+                    }
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" sm="6">
+                            <MudNumericField T="long" @bind-Value="_form.Cash" Min="0" Max="@OperationEvidenceRules.MaxMoney" Label="Bargeld ($)"
+                                             Variant="Variant.Outlined" HideSpinButtons="true" Disabled="@(_busy || _form.Locked)" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudNumericField T="long" @bind-Value="_form.BlackMoney" Min="0" Max="@OperationEvidenceRules.MaxMoney" Label="Schwarzgeld ($)"
+                                             Variant="Variant.Outlined" HideSpinButtons="true" Disabled="@(_busy || _form.Locked)" />
+                        </MudItem>
+                    </MudGrid>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Geld wird hier nur festgehalten. Gebucht wird es in der Kasse.
+                    </MudText>
+
+                    <MudDivider />
+                    <MudText Typo="Typo.subtitle2">Gesichert</MudText>
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" sm="4">
+                            <MudDatePicker Label="Datum" @bind-Date="_form.Date" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Disabled="_busy" />
+                        </MudItem>
+                        <MudItem xs="12" sm="3">
+                            <MudTimePicker Label="Uhrzeit" @bind-Time="_form.Time" Variant="Variant.Outlined" AmPm="false" Disabled="_busy" />
+                        </MudItem>
+                        <MudItem xs="12" sm="5">
+                            <MudSelect T="string" Label="Gesichert von" @bind-Value="_form.SecuredById" Variant="Variant.Outlined" Clearable="true"
+                                       Disabled="_busy">
+                                @foreach (var agent in _agents)
+                                {
+                                    <MudSelectItem T="string" @key="agent.Id" Value="@agent.Id">@agent.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                    </MudGrid>
+
+                    <MentionInput @ref="_notes" Text="@(_form.Notes ?? string.Empty)" TextChanged="@(v => _form.Notes = v)" Label="Notiz (optional)"
+                                  Lines="2" MaxLength="2000" Disabled="_busy" HelperText="@MentionInput.Hint" DraftKey="@_draftKey" />
+
+                    @if (_form.OpenFailures(upload: true) is { Count: > 0 } missing)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
+                            Das Protokoll ist gespeichert, aber diese Bilder fehlen noch. Speicher noch einmal oder entfern sie.
+                            @foreach (var failure in missing)
+                            {
+                                <div>@failure.Text</div>
+                            }
+                        </MudAlert>
+                    }
+                    @if (_form.OpenFailures(upload: false) is { Count: > 0 } left)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
+                            Das Protokoll ist gespeichert, aber diese Bilder hängen noch daran.
+                            @foreach (var failure in left)
+                            {
+                                <div>@failure.Text</div>
+                            }
+                        </MudAlert>
+                    }
+                    @if (_error is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
+                            @_error
+                            @if (_error == OperationEvidenceRules.Changed)
+                            {
+                                <div class="mt-2">
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReloadAsync" Disabled="_busy">Neu laden</MudButton>
+                                </div>
+                            }
+                        </MudAlert>
+                    }
+                </MudStack>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseAsync" Disabled="_busy">@(_stored ? "Schließen" : "Abbrechen")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_busy || _form is null || _adding > 0)">
+            @(_busy ? "Wird gespeichert…" : "Speichern")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The protocol to edit; null starts a new one.</summary>
+    [Parameter] public EvidenceProtocolView? Stored { get; set; }
+
+    private sealed record AgentChoice(string Id, string Name);
+
+    // cancelled, never disposed
+    private readonly CancellationTokenSource _closed = new();
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(300));
+    private EvidenceProtocolForm? _form;
+    private InventoryScanPanel? _scan;
+    private MentionInput? _notes;
+    private string? _draftKey;
+    private List<AgentChoice> _agents = [];
+    private List<string> _itemNames = [];
+    private List<PlateHolder> _holders = [];
+    private string? _error;
+    private int _adding;
+    private bool _busy;
+    private bool _stored;
+    private bool _enlarging;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _draftKey = $"beweisprotokoll:{Stored?.Id ?? $"neu:{OperationId}"}";
+        var agents = await Agents.GetSelectableAsync();
+        _agents = agents.Select(a => new AgentChoice(a.Id, a.Codename ?? "(unbenannt)")).ToList();
+        _itemNames = (await EvidenceRoom.GetItemsAsync()).Select(i => i.Item.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        UseForm(Stored is null
+            ? EvidenceProtocolForm.New(OperationId, _agents.Find(a => a.Id == User.GetAgentId())?.Id, DateTime.Now)
+            : EvidenceProtocolForm.From(OperationId, Stored));
+    }
+
+    private void UseForm(EvidenceProtocolForm form)
+    {
+        // stored may stay
+        if (form.SecuredById is { } id && _agents.All(a => a.Id != id))
+        {
+            _agents.Insert(0, new AgentChoice(id, form.SecuredByName ?? "(unbekannt)"));
+        }
+        _form = form;
+        _ = SuggestHoldersAsync();
+    }
+
+    // ---- pictures ----
+
+    private async Task AddFilesAsync(IReadOnlyList<IBrowserFile>? files)
+    {
+        foreach (var file in files ?? [])
+        {
+            if (_busy || _form is not { } form || _closed.IsCancellationRequested)
+            {
+                return;
+            }
+            if (!form.HasRoom)
+            {
+                WarnFull();
+                return;
+            }
+            await AddAsync(form, file);
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddAsync(EvidenceProtocolForm form, IBrowserFile file)
+    {
+        if (!PhotoStorage.IsAllowedType(file.ContentType))
+        {
+            Snackbar.Add($"{file.Name}: nur Bilder (JPG, PNG, WebP, GIF).", Severity.Warning);
+            return;
+        }
+        if (file.Size > PhotoStorage.MaxBytes)
+        {
+            Snackbar.Add($"{file.Name}: zu groß (höchstens {PhotoStorage.MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+            return;
+        }
+
+        _adding++;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var stream = file.OpenReadStream(PhotoStorage.MaxBytes, _closed.Token))
+            {
+                await stream.CopyToAsync(buffer, _closed.Token);
+            }
+            var bytes = buffer.ToArray();
+            var preview = await PreviewAsync(bytes);
+            // filled up meanwhile
+            if (!_closed.IsCancellationRequested && !form.AddPicture(file.Name, file.ContentType, bytes, preview))
+            {
+                WarnFull();
+            }
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* dialog closed */
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bild für ein Beweismittelprotokoll ließ sich nicht laden");
+            Snackbar.Add($"{file.Name}: ließ sich nicht laden. Bitte versuch es noch einmal.", Severity.Warning);
+        }
+        finally
+        {
+            _adding--;
+        }
+    }
+
+    /// <summary>Small copy for the strip; an animated picture has none and shows its name.</summary>
+    private async Task<string?> PreviewAsync(byte[] bytes)
+    {
+        try
+        {
+            return await Task.Run(() => ScanImage.PreviewAsync(Open(bytes), _closed.Token));
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private void WarnFull()
+        => Snackbar.Add($"Ein Beweismittelprotokoll trägt höchstens {IOperationEvidenceService.MaxPhotos} Bilder.", Severity.Warning);
+
+    private static MemoryStream Open(byte[] bytes) => new(bytes, writable: false);
+
+    private async Task EnlargeAsync(EvidenceProtocolForm.Picture picture)
+    {
+        if (_enlarging)
+        {
+            return;
+        }
+        _enlarging = true;
+        try
+        {
+            var address = picture.FullUrl;
+            if (address is null && picture.Bytes is { } bytes)
+            {
+                address = await Task.Run(() => ScanImage.LargeAsync(Open(bytes), _closed.Token));
+            }
+            if (address is not null && !_closed.IsCancellationRequested)
+            {
+                await ImageLightbox.ShowAsync(DialogService, [new ImageLightbox.LightboxImage(address, picture.Name)]);
+            }
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* dialog closed */
+        }
+        catch (Exception ex)
+        {
+            if (!InventoryScanRules.IsRefusal(ex))
+            {
+                Logger.LogError(ex, "Bild eines Beweismittelprotokolls ließ sich nicht vergrößern");
+            }
+            Snackbar.Add(InventoryScanRules.IsRefusal(ex) ? ex.Message : "Das Bild ließ sich nicht öffnen.", Severity.Warning);
+        }
+        finally
+        {
+            _enlarging = false;
+        }
+    }
+
+    // ---- scan ----
+
+    private List<InventoryScanPanel.StoredImage> ScanImages()
+        => _form!.Pictures.Select(p => new InventoryScanPanel.StoredImage(p.Key, p.Name, p.PreviewUrl, p.WasRead, () => LoadAsync(p), p.FullUrl)).ToList();
+
+    /// <summary>One picture ready to read; a stored one is fetched with the agent's own rights.</summary>
+    private async Task<LlmImage> LoadAsync(EvidenceProtocolForm.Picture picture)
+    {
+        if (picture.Bytes is { } bytes)
+        {
+            return await Task.Run(() => ScanImage.PrepareAsync(Open(bytes), _closed.Token));
+        }
+        var photo = await Evidence.GetPhotoAsync(picture.PhotoId!, User, _closed.Token)
+            ?? throw new InvalidOperationException($"{picture.Name}: Dieses Bild gibt es nicht mehr.");
+        try
+        {
+            await using var content = PhotoStorage.OpenRead(photo.FileNameSaved);
+            return await Task.Run(() => ScanImage.PrepareAsync(content, _closed.Token));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // panel shows refusals
+            Logger.LogError(ex, "Bild {PhotoId} eines Beweismittelprotokolls ließ sich nicht öffnen", photo.Id);
+            throw new InvalidOperationException($"{picture.Name}: Das Bild ließ sich nicht öffnen.");
+        }
+    }
+
+    private void ApplyScan(InventoryScanPanel.Applied scan)
+    {
+        if (_form!.Apply(scan.Inventories, scan.Replace, scan.ImageKeys) is { } hint)
+        {
+            Snackbar.Add(hint, Severity.Info);
+        }
+        _ = SuggestHoldersAsync();
+    }
+
+    // ---- origin and holder ----
+
+    private Task ChooseOriginAsync(EvidenceOrigin origin)
+    {
+        _form!.Origin = origin;
+        return SuggestHoldersAsync();
+    }
+
+    private Task PlateChangedAsync(string? plate)
+    {
+        _form!.LicensePlate = plate;
+        return SuggestHoldersAsync();
+    }
+
+    private Task FreeNameChangedAsync(bool freeName)
+    {
+        _form!.FreeName = freeName;
+        return SuggestHoldersAsync();
+    }
+
+    private Task PersonNameChangedAsync(string? name)
+    {
+        _form!.PersonName = name;
+        return SuggestHoldersAsync();
+    }
+
+    private Task PersonChangedAsync(PlateHolder? person)
+    {
+        _form!.Person = person;
+        return SuggestHoldersAsync();
+    }
+
+    /// <summary>Looks up who owns the plate; only offers them, nothing is set.</summary>
+    private async Task SuggestHoldersAsync()
+    {
+        var run = _debounce.Begin();
+        _holders = [];
+        if (_form?.OpenPlate is not { } plate || !await _debounce.WaitAsync(run))
+        {
+            return;
+        }
+        try
+        {
+            var found = await Evidence.FindHoldersAsync(plate, User, run);
+            if (_debounce.IsCurrent(run) && _form.OpenPlate == plate)
+            {
+                _holders = found;
+                StateHasChanged();
+            }
+        }
+        catch { /* best effort */ }
+    }
+
+    private async Task<IEnumerable<PlateHolder>> SearchPeople(string? value, CancellationToken token)
+        => (await PersonService.SearchAsync(value, ViewerScope.From(User), 20, token))
+            .Select(p => new PlateHolder(p.Id, p.Name, p.CaseNumber));
+
+    private Task<IEnumerable<string>> SearchItems(string? value, CancellationToken token)
+        => Task.FromResult(_itemNames
+            .Where(n => string.IsNullOrWhiteSpace(value) || n.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Take(20));
+
+    private string LockedItems()
+        => string.Join(", ", _form!.Lines.Select(l => $"{InventoryScanRules.Number(l.Quantity)} {l.ItemName}"));
+
+    // ---- saving and closing ----
+
+    private async Task SaveAsync()
+    {
+        // blocks double clicks
+        if (_busy || _adding > 0 || _form is not { } form)
+        {
+            return;
+        }
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (_scan is { HasOpenWork: true })
+            {
+                if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne das Ausgelesene speichern?",
+                        "Beim Auslesen ist noch etwas offen und nicht übernommen. Trotzdem speichern?",
+                        confirmText: "Trotzdem speichern", colour: Color.Warning, cancelText: "Zurück"))
+                {
+                    return;
+                }
+                _scan.Cancel();
+            }
+
+            if (await form.SaveAsync(Evidence, User) is not { } failures)
+            {
+                return;
+            }
+            if (_notes is not null)
+            {
+                await _notes.MarkSavedAsync();
+            }
+            foreach (var failure in failures.Where(f => f.Unexpected is not null))
+            {
+                Logger.LogError(failure.Unexpected, "Bild eines Beweismittelprotokolls ließ sich nicht speichern");
+            }
+            _stored = true;
+            if (failures.Count == 0)
+            {
+                Snackbar.Add("Beweismittelprotokoll gespeichert.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!InventoryScanRules.IsRefusal(ex))
+            {
+                Logger.LogError(ex, "Beweismittelprotokoll ließ sich nicht speichern");
+            }
+            _error = InventoryScanRules.IsRefusal(ex) ? ex.Message : "Das Speichern hat nicht geklappt. Bitte versuch es noch einmal.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Drops the own changes and starts over from what is stored now.</summary>
+    private async Task ReloadAsync()
+    {
+        if (_busy || _form?.Id is not { } id)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (!await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen und neuen Bilder gehen dabei verloren.",
+                    confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück"))
+            {
+                return;
+            }
+            var stored = (await Evidence.GetAsync(OperationId, ViewerScope.From(User), User, _closed.Token)).Find(p => p.Id == id);
+            if (stored is null)
+            {
+                _error = "Dieses Beweismittelprotokoll gibt es nicht mehr.";
+                return;
+            }
+            _scan?.Cancel();
+            _scan = null;
+            _error = null;
+            UseForm(EvidenceProtocolForm.From(OperationId, stored));
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* dialog closed */
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Beweismittelprotokoll ließ sich nicht neu laden");
+            Snackbar.Add("Das Neuladen hat nicht geklappt. Bitte versuch es noch einmal.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!_busy && await MayLeaveAsync())
+        {
+            MudDialog.Cancel();
+        }
+    }
+
+    private async Task BeforeLeaveAsync(LocationChangingContext context)
+    {
+        if (!await MayLeaveAsync())
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    /// <summary>Asks when closing would lose a scan or unsaved changes.</summary>
+    private async Task<bool> MayLeaveAsync()
+    {
+        var scanning = _scan is { HasOpenWork: true };
+        if (!scanning && _adding == 0 && _form is not { HasChanges: true })
+        {
+            return true;
+        }
+        return await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern schließen?",
+            scanning ? "Beim Auslesen ist noch etwas offen. Das und alle Änderungen gehen verloren." : "Deine Änderungen gehen verloren.",
+            confirmText: "Schließen", colour: Color.Warning, cancelText: "Zurück");
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _debounce.Dispose();
+    }
+
+    /// <summary>Opens the dialog and returns once it is closed, saved or not.</summary>
+    public static async Task ShowAsync(IDialogService dialogs, string operationId, ClaimsPrincipal user, EvidenceProtocolView? stored = null)
+    {
+        var parameters = new DialogParameters<OperationEvidenceDialog>
+        {
+            { x => x.OperationId, operationId },
+            { x => x.User, user },
+            { x => x.Stored, stored },
+        };
+        var reference = await dialogs.ShowAsync<OperationEvidenceDialog>(null, parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.Large,
+            FullWidth = true,
+            BackdropClick = false,
+            CloseOnEscapeKey = false,
+        });
+        await reference.Result;
+    }
+}

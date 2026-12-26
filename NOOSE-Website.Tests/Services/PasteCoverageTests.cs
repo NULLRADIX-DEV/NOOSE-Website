@@ -65,6 +65,20 @@ public sealed class PasteCoverageTests
     }
 
     [Fact]
+    public void UnexpectedPasteErrors_ReachThePage()
+    {
+        var method = RazorMethod("PasteImageButton.razor", "OnPhotoPastedAsync");
+
+        Assert.Matches(@"try\s*\{\s*await OnPasted\.InvokeAsync\(", method);
+        Assert.Contains("catch (Exception) when (_disposed)", method);
+        Assert.Contains("catch (OperationCanceledException)", method);
+        Assert.Matches(@"catch \(Exception (?<e>\w+)\)\s*\{[^}]*await DispatchExceptionAsync\(\k<e>\);", method);
+
+        // next picture still comes
+        Assert.Matches(@"for \(const bild of bilder\) \{\s*try \{[\s\S]*\} catch \{", JsFunction("fotoeinfuegen.js", "sende"));
+    }
+
+    [Fact]
     public void OpenDialog_BlocksThePageBehind()
     {
         var method = JsFunction("fotoeinfuegen.js", "waehle");

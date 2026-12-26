@@ -53,6 +53,7 @@ public static class ImageKinds
     public const string Parties = "parteien";
     public const string DrugRoutes = "drogenrouten";
     public const string Investigations = "ermittlungen";
+    public const string OperationEvidence = "beweisprotokolle";
     public const string Evidence = "asservate";
     public const string Avatars = "agenten";
     public const string Wanted = "fahndung";

@@ -36,6 +36,10 @@ public class EvidenceEntry : IAuditable, ISoftDelete
     [Column("Notiz")]
     public string? Notes { get; set; }
 
+    /// <summary>Evidence protocol of an operation this deposit came from. Loose link, no FK.</summary>
+    [Column("BeweisprotokollId")]
+    public string? ProtocolId { get; set; }
+
     /// <summary>Item positions of this entry.</summary>
     public List<EvidenceEntryLine> Lines { get; set; } = new();
 

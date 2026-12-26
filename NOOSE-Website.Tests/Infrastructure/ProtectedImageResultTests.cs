@@ -166,7 +166,7 @@ public sealed class ProtectedImageResultTests
         }
 
         Assert.Empty(offenders);
-        Assert.Equal(10, EndpointFiles().Count(f => File.ReadAllText(f).Contains("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal)));
+        Assert.Equal(11, EndpointFiles().Count(f => File.ReadAllText(f).Contains("ProtectedImageResult.CreateAsync(", StringComparison.Ordinal)));
     }
 
     [Fact]

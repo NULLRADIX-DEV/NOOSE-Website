@@ -31,7 +31,7 @@ public static class MergedPageSections
     public static readonly string[] Trash =
     [
         "personen", "fraktionen", "personengruppen", "parteien", "drogenrouten",
-        "vorgaenge", "operationen", "taskforces", "aufgaben",
+        "vorgaenge", "operationen", "beweismittelprotokolle", "taskforces", "aufgaben",
         "brett", "kalender", "besprechungen", "aktivitaeten", "abmeldungen", "entfuehrungen",
         "schusswaffengebrauch",
         "disziplinarverfahren", "dienstzeugnisse", "parlamentarische-anfragen",

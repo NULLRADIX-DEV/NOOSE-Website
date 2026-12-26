@@ -92,6 +92,18 @@ public static class TimelineDisplay
         {
             return (TimelineCategory.Change, $"Station {Verb("angelegt", "entfernt")}");
         }
+        if (entityType == nameof(OperationEvidenceProtocol))
+        {
+            return (TimelineCategory.Change, $"Beweismittelprotokoll {Verb("angelegt", "gelöscht")}");
+        }
+        if (entityType == nameof(OperationEvidenceLine))
+        {
+            return (TimelineCategory.Change, $"Beweisposition {Verb("erfasst", "entfernt")}");
+        }
+        if (entityType == nameof(OperationEvidencePhoto))
+        {
+            return (TimelineCategory.Photo, $"Beweisbild {Verb("hinzugefügt", "entfernt")}");
+        }
         if (entityType == nameof(CustomFieldValue))
         {
             return (TimelineCategory.Change, $"Sonderfeld {Verb("gesetzt", "entfernt")}");

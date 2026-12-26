@@ -35,8 +35,9 @@ public interface IEvidenceService
     Task<List<EvidenceEntryDisplay>> GetEntriesAsync(ViewerScope viewer, EvidenceEntryType? type = null, string? itemId = null, string? category = null, CancellationToken cancellationToken = default);
     Task<EvidenceEntry?> GetEntryAsync(string id, CancellationToken cancellationToken = default);
     Task<EvidenceEntryDisplay?> GetEntryDisplayAsync(string id, ViewerScope viewer, CancellationToken cancellationToken = default);
+    /// <summary>Books an entry; a deposit with a protocol id is linked to it, once per protocol.</summary>
     Task<EvidenceEntry> CreateEntryAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
-    /// <summary>Books an entry inside the caller's context and transaction, so a linked record commits with it.</summary>
+    /// <summary>Books an entry inside the caller's context and transaction; takes no protocol.</summary>
     Task<EvidenceEntry> CreateEntryAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task UpdateEntryAsync(string id, EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task DeleteEntryAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

@@ -1,0 +1,203 @@
+@* Evidence protocols of an operation, one card per vehicle or person. *@
+@inject IOperationEvidenceService Evidence
+@inject IMentionService MentionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="3">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
+        <MudText Typo="Typo.subtitle1">Beweismittelprotokolle (@_cards.Count)</MudText>
+        <MudSpacer />
+        @if (MayCreate)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">
+                Protokoll anlegen
+            </MudButton>
+        }
+    </MudStack>
+
+    @if (_load)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_cards.Count == 0)
+    {
+        <EmptyState Icon="@Icons.Material.Outlined.Inventory2" Title="Noch keine Beweismittelprotokolle"
+                    Text="@(MayCreate ? "Halt je Fahrzeug oder Person fest, welche Gegenstände gefunden wurden." : null)" />
+    }
+    else
+    {
+        @foreach (var card in _cards)
+        {
+            var p = card.Protocol;
+            <div @key="p.Id" class="noose-karte" style="overflow-wrap:anywhere;">
+                <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="flex-grow-1" Style="min-width:0;">
+                        <MudText Typo="Typo.subtitle1"><b>#@(p.Number)</b></MudText>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@EvidenceOriginDisplay.Name(p.Origin)</MudChip>
+                        @if (p.Origin == EvidenceOrigin.Vehicle)
+                        {
+                            <MudText Typo="Typo.body1"><b>@EvidenceProtocolText.Vehicle(p.LicensePlate, p.VehicleName)</b></MudText>
+                        }
+                        <MudText Typo="Typo.body2">@EvidenceProtocolText.PersonLabel(p.Origin): @PersonOf(p)</MudText>
+                    </MudStack>
+                    @if (p.MayEdit || p.MayDelete)
+                    {
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="@($"Aktionen für Protokoll {p.Number}")"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                            @if (p.MayEdit)
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(p))">Bearbeiten</MudMenuItem>
+                            }
+                            @if (p.MayDelete)
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(p))">Löschen</MudMenuItem>
+                            }
+                        </MudMenu>
+                    }
+                </MudStack>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Gesichert am @EvidenceProtocolText.Secured(p.SecuredAt, p.SecuredBy)</MudText>
+
+                @if (EvidenceProtocolText.Total(p.Items) is { } total)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">
+                        <b>@total:</b> @EvidenceProtocolText.Items(p.Items, _open.Contains(p.Id) ? int.MaxValue : EvidenceProtocolText.ShownItems)
+                        @if (EvidenceProtocolText.More(p.Items) is { } more)
+                        {
+                            <MudLink Typo="Typo.body2" OnClick="@(() => Toggle(p.Id))">@(_open.Contains(p.Id) ? "weniger anzeigen" : more)</MudLink>
+                        }
+                    </MudText>
+                }
+                @if (EvidenceProtocolText.MoneyLine(p.Cash, p.BlackMoney) is { } money)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1">@money</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(p.Notes))
+                {
+                    <div class="mt-2"><MentionText Segments="card.Notes" /></div>
+                }
+                @if (p.Photos.Count > 0)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @for (var i = 0; i < p.Photos.Count; i++)
+                        {
+                            var index = i;
+                            var photo = p.Photos[i];
+                            <img @key="photo.Id" src="@ImageVariants.Url(photo.Url, ImageVariants.Thumb)" alt="@photo.OriginalName" title="@photo.OriginalName"
+                                 loading="lazy" decoding="async" class="noose-beweisbild" @onclick="@(() => ShowPhotosAsync(p, index))" />
+                        }
+                    </div>
+                }
+
+                @if (p.EntryId is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">
+                        Eingelagert als <MudLink Typo="Typo.body2" Href="@($"/asservatenkammer/eintrag/{p.EntryId}")">@p.EntryCaseNumber</MudLink>
+                    </MudText>
+                }
+                else if (p.Items.Count > 0)
+                {
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mt-2">
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nicht eingelagert</MudText>
+                        @if (EvidenceProtocolText.MayDeposit(p))
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                       Href="@($"/asservatenkammer/eintrag/neu?protokoll={p.Id}")">In Asservatenkammer einlagern</MudButton>
+                        }
+                        else if (EvidenceProtocolText.NeedsAccessToDeposit(p))
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Einlagern muss jemand mit Zugriff auf die Personenakte.</MudText>
+                        }
+                    </MudStack>
+                }
+            </div>
+        }
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public string OperationId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>An archived operation takes no new protocols.</summary>
+    [Parameter] public bool IsArchived { get; set; }
+
+    private sealed record Card(EvidenceProtocolView Protocol, IReadOnlyList<MentionSegment> Notes);
+
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private List<Card> _cards = new();
+    private bool _load = true;
+    private bool? _archivedFor;
+
+    private bool MayCreate => User.MayWrite() && User.IsInternalAgent() && !IsArchived;
+
+    // archive changes rights
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_archivedFor != IsArchived)
+        {
+            _archivedFor = IsArchived;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var viewer = ViewerScope.From(User);
+        var protocols = await Evidence.GetAsync(OperationId, viewer, User);
+        var notes = await MentionService.ResolveManyAsync(protocols.Select(p => p.Notes).ToList(), viewer);
+        _cards = protocols.Select((p, i) => new Card(p, notes[i])).ToList();
+        _load = false;
+    }
+
+    private RenderFragment PersonOf(EvidenceProtocolView protocol) => __builder =>
+    {
+        if (protocol.PersonHref is not null)
+        {
+            <MudLink Typo="Typo.body2" Href="@protocol.PersonHref">@protocol.PersonDisplay</MudLink>
+        }
+        else
+        {
+            <text>@(protocol.PersonDisplay ?? "—")</text>
+        }
+    };
+
+    private void Toggle(string id)
+    {
+        if (!_open.Remove(id))
+        {
+            _open.Add(id);
+        }
+    }
+
+    private async Task EditAsync(EvidenceProtocolView? protocol)
+    {
+        await OperationEvidenceDialog.ShowAsync(DialogService, OperationId, User, protocol);
+        // saved before cancelling
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(EvidenceProtocolView protocol)
+    {
+        var stored = protocol.EntryId is null ? string.Empty : $" Der Eintrag {protocol.EntryCaseNumber} in der Asservatenkammer bleibt.";
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beweismittelprotokoll löschen?",
+                $"Protokoll #{protocol.Number} kommt in den Papierkorb. Die Führung kann es wiederherstellen.{stored}"))
+        {
+            return;
+        }
+        try
+        {
+            await Evidence.DeleteAsync(protocol.Id, User);
+            Snackbar.Add("Beweismittelprotokoll gelöscht.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await LoadAsync();
+    }
+
+    private Task ShowPhotosAsync(EvidenceProtocolView protocol, int start)
+        => ImageLightbox.ShowAsync(DialogService,
+            protocol.Photos.Select(f => new ImageLightbox.LightboxImage(f.Url, $"#{protocol.Number} · {f.OriginalName}")).ToList(), start);
+}

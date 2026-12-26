@@ -408,10 +408,20 @@ public class EvidenceService(
 
     public async Task<EvidenceEntry> CreateEntryAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
+        var protocolId = input.ProtocolId.TrimToNull();
+        if (protocolId is not null && input.Type != EvidenceEntryType.Deposit)
+        {
+            throw new InvalidOperationException("Aus einem Beweismittelprotokoll lässt sich nur einlagern.");
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         // case-number allocation needs the caller's transaction so counter + record commit together
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        var entry = await CreateEntryAsync(db, input, actor, cancellationToken);
+        if (protocolId is not null)
+        {
+            // lock comes first
+            await OperationEvidenceRules.ClaimAsync(db, protocolId, input.ProtocolVersion, actor, cancellationToken);
+        }
+        var entry = await BookEntryAsync(db, input, protocolId, actor, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return entry;
     }
@@ -419,11 +429,22 @@ public class EvidenceService(
     public async Task<EvidenceEntry> CreateEntryAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
+        if (input.ProtocolId.TrimToNull() is not null)
+        {
+            // lock order unknown
+            throw new InvalidOperationException("Ein Beweismittelprotokoll lässt sich hier nicht einlagern.");
+        }
+        return await BookEntryAsync(db, input, null, actor, cancellationToken);
+    }
+
+    private async Task<EvidenceEntry> BookEntryAsync(AppDbContext db, EvidenceEntryInput input, string? protocolId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken)
+    {
         Permission.RequireEvidenceEntryWrite(actor, input.Type);
         ValidateEntry(input);
         await RequireOpenOwnerAsync(db, input, actor, cancellationToken);
         await EnsureWithdrawalWithinStockAsync(db, input, null, cancellationToken);
-        var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
+        var ownerId = await OwnerIdDetermineAsync(db, input, actor, cancellationToken);
 
         var entry = new EvidenceEntry
         {
@@ -436,6 +457,7 @@ public class EvidenceService(
                 : input.HandlerAgentId,
             Timestamp = input.Timestamp,
             Notes = input.Notes.TrimToNull(),
+            ProtocolId = protocolId,
         };
         db.EvidenceEntries.Add(entry);
         await db.SaveChangesAsync(cancellationToken);
@@ -463,6 +485,10 @@ public class EvidenceService(
         await RequireNotFoodIssueAsync(db, id, cancellationToken);
         var entry = await db.EvidenceEntries.Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Asservat-Eintrag '{id}' nicht gefunden.");
+        if (entry.ProtocolId is not null && input.Type != EvidenceEntryType.Deposit)
+        {
+            throw new InvalidOperationException("Diese Einlagerung lässt sich nicht in eine Herausnahme ändern. Lösch sie und buch neu.");
+        }
 
         // available stock is computed without this entry's own (old) lines
         await EnsureWithdrawalWithinStockAsync(db, input, id, cancellationToken);
@@ -471,7 +497,7 @@ public class EvidenceService(
         {
             await RequireOpenOwnerAsync(db, input, actor, cancellationToken);
         }
-        var ownerId = await OwnerIdDetermineAsync(input, actor, cancellationToken);
+        var ownerId = await OwnerIdDetermineAsync(db, input, actor, cancellationToken);
         // positions are replaced wholesale, so a throw mid-loop must not leave the entry empty
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
@@ -533,10 +559,21 @@ public class EvidenceService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var entry = await db.EvidenceEntries.IgnoreQueryFilters().FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
             ?? throw new InvalidOperationException($"Asservat-Eintrag '{id}' nicht gefunden.");
+        // starts after reading
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (entry.ProtocolId is { } protocolId)
+        {
+            await OperationEvidenceRules.LockAsync(db, protocolId, cancellationToken);
+            if (await OperationEvidenceRules.LiveEntryAsync(db, protocolId, id, cancellationToken) is { } other)
+            {
+                throw new InvalidOperationException($"Dieser Eintrag wurde inzwischen durch {other} ersetzt.");
+            }
+        }
         entry.IsDeleted = false;
         entry.DeletedAt = null;
         entry.DeletedById = null;
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
     }
 
     // ---- clearing ----
@@ -683,8 +720,8 @@ public class EvidenceService(
         }).ToList();
     }
 
-    /// <summary>Resolve an existing item by id/name or auto-create a new catalog item from the position's name.</summary>
-    private async Task<string> ResolveOrCreateItemAsync(AppDbContext db, EvidenceLineInput line, CancellationToken cancellationToken)
+    /// <summary>Live item of a position, null when it has to be created; refuses a name that lies in the trash.</summary>
+    private static async Task<string?> FindItemAsync(AppDbContext db, EvidenceLineInput line, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(line.ItemId)
             && await db.EvidenceItems.AnyAsync(i => i.Id == line.ItemId, cancellationToken))
@@ -702,11 +739,27 @@ public class EvidenceService(
         var match = await db.EvidenceItems.FirstOrDefaultAsync(i => i.Name.ToLower() == lower, cancellationToken);
         if (match is not null)
         {
-            // an existing item keeps its own category; only the item editor may change it
             return match.Id;
         }
+        // name stays reserved
+        if (await db.EvidenceItems.IgnoreQueryFilters().Where(i => i.IsDeleted && i.Name.ToLower() == lower)
+                .Select(i => i.Name).FirstOrDefaultAsync(cancellationToken) is { } trashed)
+        {
+            throw new InvalidOperationException($"Der Gegenstand „{trashed}“ liegt im Papierkorb. Bitte zuerst wiederherstellen.");
+        }
+        return null;
+    }
 
-        var created = new EvidenceItem { Name = name, Category = NormalizeCategory(line.NewItemCategory) };
+    /// <summary>Resolve an existing item by id/name or auto-create a new catalog item from the position's name.</summary>
+    private async Task<string> ResolveOrCreateItemAsync(AppDbContext db, EvidenceLineInput line, CancellationToken cancellationToken)
+    {
+        // category stays
+        if (await FindItemAsync(db, line, cancellationToken) is { } existing)
+        {
+            return existing;
+        }
+
+        var created = new EvidenceItem { Name = line.ItemName.Trim(), Category = NormalizeCategory(line.NewItemCategory) };
         db.EvidenceItems.Add(created);
         await StageCategoryAsync(db, created.Category, cancellationToken);
         await db.SaveChangesAsync(cancellationToken); // persist so later positions in this entry dedupe against it
@@ -758,6 +811,7 @@ public class EvidenceService(
         {
             throw new InvalidOperationException("Bitte einen Besitzer (Agent oder Person) auswählen.");
         }
+        InventoryScanRules.RequireNamed(input.Lines);
         var lines = NormalizeLines(input.Lines);
         if (lines.Count == 0)
         {
@@ -785,7 +839,7 @@ public class EvidenceService(
     }
 
     /// <summary>Picked owner id, or the id of a person record created for a new name.</summary>
-    private async Task<string?> OwnerIdDetermineAsync(EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
+    private async Task<string?> OwnerIdDetermineAsync(AppDbContext db, EvidenceEntryInput input, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         if (input.OwnerType == NooseOwner)
         {
@@ -795,6 +849,11 @@ public class EvidenceService(
         if (newName is null)
         {
             return input.OwnerId.TrimToNull();
+        }
+        // refusal comes first
+        foreach (var line in NormalizeLines(input.Lines))
+        {
+            await FindItemAsync(db, line, cancellationToken);
         }
         var person = await personService.CreateAsync(new PersonInput { Name = newName }, actor, cancellationToken);
         return person.Id;
