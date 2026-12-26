@@ -25,7 +25,7 @@ public sealed class HiddenNames
         "Beförderungsanträge", "Beginn", "Begründung", "Bemerkungen", "Benachrichtigungen", "Beobachtung", "Bericht",
         "Berichtszeitraum", "Beschreibung", "Besprechung", "Bestand", "Bestätigt am", "Bestätigt von",
         "Beteiligte Behörden", "Beteiligte Personen", "Betrag", "Betrifft", "Betroffene Bereiche", "Betroffener Agent",
-        "Bewegungen", "Beweismittel", "Bewerbung", "Bewerbungswesen", "Bewilligter Zuschuss", "Bezeichnung",
+        "Bewegungen", "Beweismittel", "Beweismittelprotokoll", "Beweismittelprotokolle", "Bewerbung", "Bewerbungswesen", "Bewilligter Zuschuss", "Bezeichnung",
         "Beziehungen", "Bezug", "Bezüge", "Bibliotheks-Datei", "Bildanhang", "Budgetperiode", "Bürger-Tickets",
         "Bürgerhinweis", "Codename", "Darkchat", "Datei", "Dateiname", "Dateityp", "Datum", "Dienstgrad",
         "Dienstgrad-Verlauf", "Dienstnummer", "Diverse", "Doks", "Dokument", "Drogenroute", "Durchschnitts-Konfidenz",

@@ -1,7 +1,9 @@
 @page "/asservatenkammer/eintrag/neu"
 @page "/asservatenkammer/eintrag/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.WriteAccess)]
+@implements IDisposable
 @inject IEvidenceService Evidence
+@inject IOperationEvidenceService OperationEvidence
 @inject IEvidenceImageStorageService Storage
 @inject IAgentManagementService Agents
 @inject IPersonService PersonService
@@ -10,13 +12,14 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IJSRuntime JS
+@inject ILogger<EvidenceEntryEditor> Logger
 
 <PageTitle>@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag") · FIB</PageTitle>
 
 <PageHeader Icon="@Icons.Material.Filled.ReceiptLong"
             Title="@(IsEdit ? "Eintrag bearbeiten" : "Neuer Eintrag")"
             Subtitle="Ein- oder Auslagerung mit Gegenständen, Besitzer und Bearbeiter."
-            BackHref="@(IsEdit ? $"/asservatenkammer/eintrag/{Id}" : "/asservatenkammer")" />
+            BackHref="@ReturnHref" />
 
 @if (_load)
 {
@@ -28,14 +31,29 @@ else if (IsEdit && !_isLeadership)
         Einträge nachträglich ändern darf nur die Führung. Neue Einlagerungen kannst du jederzeit erfassen.
     </MudAlert>
 }
+else if (_draftError is not null)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">@_draftError</MudAlert>
+    <MudButton Href="@ReturnHref" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Zur Asservatenkammer</MudButton>
+}
 else
 {
     <MudPaper Class="pa-4" Elevation="1">
         <MudForm @ref="_form">
             <MudStack Spacing="4">
+                @if (_input.Source is { } source)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+                        Aus Beweismittelprotokoll #@(source.Number) der Operation @(source.OperationCaseNumber). Items und Mengen kannst du noch anpassen.
+                        @if (source.Restricted)
+                        {
+                            <text>Die Operation und ein Halter ohne Personenakte stehen nicht im Eintrag, weil jeder die Asservatenkammer lesen kann.</text>
+                        }
+                    </MudAlert>
+                }
                 <div>
                     <MudText Typo="Typo.subtitle2" Class="mb-1">Art</MudText>
-                    @if (_mayWithdraw)
+                    @if (_mayWithdraw && _input.Source is null)
                     {
                         <MudRadioGroup T="EvidenceEntryType" @bind-Value="_input.Type">
                             @foreach (var t in EvidenceEntryTypeDisplay.All)
@@ -53,9 +71,12 @@ else
                                  Icon="@EvidenceEntryTypeDisplay.Icon(EvidenceEntryType.Deposit)">
                             @EvidenceEntryTypeDisplay.Name(EvidenceEntryType.Deposit)
                         </MudChip>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            Herausnahmen bucht erst ein Senior Special Agent.
-                        </MudText>
+                        @if (!_mayWithdraw)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                Herausnahmen bucht erst ein Senior Special Agent.
+                            </MudText>
+                        }
                     }
                 </div>
 
@@ -83,7 +104,7 @@ else
                 {
                     <MudAutocomplete T="AffiliationDialog.RecordHit" Label="@(_ownerKind == nameof(Agent) ? "Agent wählen" : "Person wählen")"
                                      @bind-Value="_owner" SearchFunc="@SearchOwner" ToStringFunc="@(o => o?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                                     Variant="Variant.Outlined" Clearable="true" CoerceText="true" CoerceValue="false"
                                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
                         <ItemTemplate Context="o">
                             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
@@ -115,7 +136,7 @@ else
                 {
                     <MudStack @key="line" Spacing="4" data-einfuegen-zone="1">
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => Rename(line, v))" SearchFunc="@SearchItemNames"
+                            <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))" SearchFunc="@SearchItemNames"
                                              Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                              CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
                                              MinCharacters="0" Immediate="true" MaxLength="200" Class="flex-grow-1" />
@@ -150,15 +171,19 @@ else
                                 }
                                 else
                                 {
-                                    <PasteImageButton OnPasted="@(p => OnLineImageChanged(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
+                                    <PasteImageButton OnPasted="@(p => OnLineImageChangedAsync(line, p.ToBrowserFile()))" MaxBytes="Storage.MaxBytes"
                                                       IsAllowedType="Storage.IsAllowedType" Disabled="_saving" Size="Size.Small" NeedsClick="true" />
-                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChanged(line, file))" Accept="image/*" Disabled="_saving">
+                                    <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnLineImageChangedAsync(line, file))" Accept="image/*" Disabled="_saving">
                                         <CustomContent>
                                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
                                                        OnClick="@context.OpenFilePickerAsync" Disabled="_saving">Bild wählen</MudButton>
                                         </CustomContent>
                                         <SelectedTemplate />
                                     </MudFileUpload>
+                                    @if (_readingImages.Contains(line))
+                                    {
+                                        <MudText Typo="Typo.caption">Bild wird geladen…</MudText>
+                                    }
                                 }
                             </MudStack>
                         }
@@ -191,11 +216,21 @@ else
 
                 <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
                               Label="Zusatznotiz (optional)" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "notiz")' />
+                              DraftKey='@DraftKeys.In(DraftScope, NoteField)' />
+
+                @if (_outdated)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
+                        @OperationEvidenceRules.Changed
+                        <div class="mt-2">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReloadDraftAsync" Disabled="_saving">Neu laden</MudButton>
+                        </div>
+                    </MudAlert>
+                }
 
                 <FormActions Busy="@_saving">
-                    <MudButton Href="@(IsEdit ? $"/asservatenkammer/eintrag/{Id}" : "/asservatenkammer")">Abbrechen</MudButton>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
+                    <MudButton Href="@ReturnHref">Abbrechen</MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || _readingImages.Count > 0)"
                                StartIcon="@Icons.Material.Filled.Save">
                         @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
                     </MudButton>
@@ -207,9 +242,13 @@ else
 
 @code {
     [Parameter] public string? Id { get; set; }
+
+    /// <summary>Evidence protocol to deposit; new entries only.</summary>
+    [SupplyParameterFromQuery(Name = "protokoll")] public string? ProtocolId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool IsEdit => !string.IsNullOrEmpty(Id);
+    private string? FromProtocol => IsEdit ? null : ProtocolId.TrimToNull();
     private const string Noose = EvidenceService.NooseOwner;
 
     /// <summary>Above this many positions the form warns instead of pretending to be editable.</summary>
@@ -222,7 +261,13 @@ else
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the page; dropped once the save went through
-    private string DraftScope => IsEdit ? $"asservat:{Id}" : "asservat:neu";
+    private string DraftScope => IsEdit ? $"asservat:{Id}" : FromProtocol is { } p ? $"asservat:protokoll:{p}" : "asservat:neu";
+
+    // old notes stay
+    private string NoteField => _input.ProtocolVersion is { } version ? $"{version}:notiz" : "notiz";
+
+    private string? OperationHref => _input.Source is { } s ? $"/operationen/{s.OperationId}?tab=beweisprotokolle" : null;
+    private string ReturnHref => IsEdit ? $"/asservatenkammer/eintrag/{Id}" : OperationHref ?? "/asservatenkammer";
     private bool _isLeadership;
     private bool _mayWithdraw;
 
@@ -235,18 +280,26 @@ else
     private IReadOnlyList<string> _categories = Array.Empty<string>();
     private Dictionary<string, int> _onHandByName = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _existingNames = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<EvidenceLineInput, IBrowserFile> _lineImages = new();
+    private readonly Dictionary<EvidenceLineInput, PastedBrowserFile> _lineImages = new();
+    private readonly HashSet<EvidenceLineInput> _readingImages = new();
+
+    // cancelled, never disposed
+    private readonly CancellationTokenSource _closed = new();
 
     private DateTime? _date = DateTime.Now;
     private TimeSpan? _time = DateTime.Now.TimeOfDay;
 
     private bool _load = true;
     private bool _saving;
+    private bool _booked;
     private string? _loadedKey;
+    private string? _draftError;
+    private bool _outdated;
 
     protected override async Task OnParametersSetAsync()
     {
-        var key = Id ?? "neu";
+        var protocolId = FromProtocol;
+        var key = protocolId is null ? Id ?? "neu" : $"protokoll:{protocolId}";
         if (_loadedKey == key)
         {
             return;
@@ -255,11 +308,15 @@ else
         _load = true;
 
         _input = new EvidenceEntryInput();
+        _draftError = null;
+        _outdated = false;
+        _booked = false;
         _owner = null;
         _ownerKind = Noose;
         _ownerNew = false;
         _newOwnerName = null;
         _lineImages.Clear();
+        _readingImages.Clear();
         _date = DateTime.Now;
         _time = DateTime.Now.TimeOfDay;
 
@@ -278,10 +335,24 @@ else
         }
         _existingNames = items.Select(i => i.Item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _categories = await SuggestionService.GetAsync(SuggestionType.EvidenceCategory);
+        if (protocolId is not null)
+        {
+            await LoadDraftAsync(protocolId, key);
+        }
+        // page moved on
+        if (_loadedKey != key)
+        {
+            return;
+        }
 
         if (IsEdit)
         {
             var display = await Evidence.GetEntryDisplayAsync(Id!, ViewerScope.From(_user));
+            // page moved on
+            if (_loadedKey != key)
+            {
+                return;
+            }
             if (display is not null)
             {
                 var e = display.Entry;
@@ -313,6 +384,54 @@ else
         _load = false;
     }
 
+    /// <summary>Fills the form from an evidence protocol, or keeps the reason why not.</summary>
+    private async Task LoadDraftAsync(string protocolId, string key)
+    {
+        try
+        {
+            var draft = await OperationEvidence.GetDepositDraftAsync(protocolId, _user);
+            if (_loadedKey != key)
+            {
+                return;
+            }
+            _input = draft;
+            _ownerKind = draft.OwnerType;
+            _owner = draft.OwnerId is { } ownerId
+                ? new AffiliationDialog.RecordHit(ownerId, draft.OwnerDisplay ?? string.Empty, string.Empty)
+                : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            if (_loadedKey == key)
+            {
+                _draftError = ex.Message;
+            }
+        }
+    }
+
+    /// <summary>Drops the own changes and starts over from the protocol as it is now.</summary>
+    private async Task ReloadDraftAsync()
+    {
+        var key = _loadedKey;
+        var scope = DraftScope;
+        if (_saving || !await ConfirmDialog.ShowAsync(DialogService, "Protokoll neu laden?", "Deine Änderungen an diesem Eintrag gehen dabei verloren.",
+                confirmText: "Neu laden", colour: Color.Warning, cancelText: "Zurück") || _loadedKey != key)
+        {
+            return;
+        }
+        // form goes first
+        _load = true;
+        StateHasChanged();
+        await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), scope);
+        // page moved on
+        if (_loadedKey != key)
+        {
+            return;
+        }
+        _loadedKey = null;
+        await OnParametersSetAsync();
+    }
+
     private void OwnerKindChanged(string kind)
     {
         _ownerKind = kind;
@@ -324,21 +443,12 @@ else
     private void RemoveLine(EvidenceLineInput line)
     {
         _lineImages.Remove(line);
+        _readingImages.Remove(line);
         _input.Lines.Remove(line);
         if (_input.Lines.Count == 0)
         {
             _input.Lines.Add(new EvidenceLineInput());
         }
-    }
-
-    /// <summary>A changed name lets go of the item, which the save would book otherwise.</summary>
-    private static void Rename(EvidenceLineInput line, string? name)
-    {
-        if (!string.Equals(line.ItemName.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            line.ItemId = null;
-        }
-        line.ItemName = name ?? string.Empty;
     }
 
     /// <summary>Takes read items into the positions; the agent still checks and saves.</summary>
@@ -355,15 +465,17 @@ else
         {
             _lineImages.Remove(gone);
         }
+        _readingImages.RemoveWhere(l => !_input.Lines.Contains(l));
     }
 
     private bool IsNewItem(EvidenceLineInput line)
         => !string.IsNullOrWhiteSpace(line.ItemName) && !_existingNames.Contains(line.ItemName.Trim());
 
-    private void OnLineImageChanged(EvidenceLineInput line, IBrowserFile file)
+    /// <summary>Reads a chosen picture at once, because the chip takes its file input off the page.</summary>
+    private async Task OnLineImageChangedAsync(EvidenceLineInput line, IBrowserFile? file)
     {
         // pick still underway
-        if (_saving)
+        if (_saving || file is null)
         {
             return;
         }
@@ -377,30 +489,72 @@ else
             Snackbar.Add($"Bild zu groß (max. {Storage.MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
             return;
         }
-        _lineImages[line] = file;
+        if (!_readingImages.Add(line))
+        {
+            Snackbar.Add("Das vorige Bild wird noch geladen.", Severity.Info);
+            return;
+        }
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var stream = file.OpenReadStream(Storage.MaxBytes, _closed.Token))
+            {
+                await stream.CopyToAsync(buffer, _closed.Token);
+            }
+            // row may be gone
+            if (_readingImages.Contains(line))
+            {
+                _lineImages[line] = new PastedBrowserFile(buffer.ToArray(), file.Name, file.ContentType);
+            }
+        }
+        catch (Exception) when (_closed.IsCancellationRequested || !_readingImages.Contains(line))
+        {
+            /* page or row gone */
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bild für einen neuen Gegenstand ließ sich nicht laden");
+            Snackbar.Add("Das Bild ließ sich nicht laden. Bitte versuch es noch einmal.", Severity.Warning);
+        }
+        finally
+        {
+            _readingImages.Remove(line);
+        }
     }
 
     /// <summary>After save, attach picked images to the items that were newly auto-created by this entry.</summary>
     private async Task ApplyNewItemImagesAsync()
     {
-        foreach (var (line, file) in _lineImages)
+        var failed = new List<string>();
+        foreach (var (line, file) in _lineImages.ToList())
         {
             var name = line.ItemName?.Trim();
             if (string.IsNullOrWhiteSpace(name) || _existingNames.Contains(name))
             {
                 continue;
             }
-            var item = await Evidence.GetItemByNameAsync(name);
-            if (item is null || !string.IsNullOrEmpty(item.ImageFileName))
-            {
-                continue;
-            }
             try
             {
+                var item = await Evidence.GetItemByNameAsync(name)
+                    ?? throw new InvalidOperationException($"Item '{name}' nicht gefunden.");
+                if (!string.IsNullOrEmpty(item.ImageFileName))
+                {
+                    continue;
+                }
                 await using var stream = file.OpenReadStream(Storage.MaxBytes);
                 await Evidence.SetItemImageAsync(item.Id, stream, file.ContentType, _user);
             }
-            catch { /* best effort */ }
+            catch (Exception ex)
+            {
+                // the entry stands
+                Logger.LogError(ex, "Bild für einen neuen Gegenstand ließ sich nicht speichern");
+                failed.Add($"„{name}“");
+            }
+        }
+        if (failed.Count > 0)
+        {
+            Snackbar.Add($"Der Eintrag ist gespeichert, aber ohne Bild für {string.Join(", ", failed)}, weil das Hochladen nicht geklappt hat.",
+                Severity.Warning);
         }
     }
 
@@ -449,7 +603,7 @@ else
     private async Task SaveAsync()
     {
         // blocks double clicks
-        if (_saving)
+        if (_saving || _booked || _readingImages.Count > 0)
         {
             return;
         }
@@ -460,7 +614,8 @@ else
         }
         finally
         {
-            _saving = false;
+            // stays locked once booked
+            _saving = _booked;
         }
     }
 
@@ -469,6 +624,16 @@ else
         await _form.ValidateAsync();
         if (!_form.IsValid)
         {
+            return;
+        }
+
+        try
+        {
+            InventoryScanRules.RequireNamed(_input.Lines);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
             return;
         }
 
@@ -516,11 +681,13 @@ else
             _scan.Cancel();
         }
 
+        _outdated = false;
         try
         {
             if (IsEdit)
             {
                 await Evidence.UpdateEntryAsync(Id!, _input, _user);
+                _booked = true;
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
                 Snackbar.Add("Eintrag aktualisiert.", Severity.Success);
@@ -529,16 +696,23 @@ else
             else
             {
                 var created = await Evidence.CreateEntryAsync(_input, _user);
+                _booked = true;
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await ApplyNewItemImagesAsync();
                 var personNote = _input.NewOwnerName is null ? string.Empty : $" Neue Personenakte „{_input.NewOwnerName}“ angelegt.";
                 Snackbar.Add($"Eintrag {created.CaseNumber} angelegt.{personNote}", Severity.Success);
-                Nav.NavigateTo($"/asservatenkammer/eintrag/{created.Id}");
+                Nav.NavigateTo(OperationHref ?? $"/asservatenkammer/eintrag/{created.Id}");
             }
+        }
+        catch (InvalidOperationException ex) when (ex.Message == OperationEvidenceRules.Changed)
+        {
+            _outdated = true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
     }
+
+    public void Dispose() => _closed.Cancel();
 }

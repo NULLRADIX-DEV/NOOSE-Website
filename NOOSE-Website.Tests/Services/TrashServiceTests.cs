@@ -2,6 +2,7 @@
 using NSubstitute;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Cases;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
@@ -23,6 +24,7 @@ public class TrashServiceTests
     private readonly IHandbookService _handbook = Substitute.For<IHandbookService>();
     private readonly IFirearmUseService _firearmUses = Substitute.For<IFirearmUseService>();
     private readonly IRegulationService _regulation = Substitute.For<IRegulationService>();
+    private readonly IOperationEvidenceService _evidence = Substitute.For<IOperationEvidenceService>();
 
     private TrashService Build() => new(
         _people,
@@ -32,6 +34,7 @@ public class TrashServiceTests
         Substitute.For<IDrugRouteService>(),
         _cases,
         Substitute.For<IOperationService>(),
+        _evidence,
         Substitute.For<ITaskforceService>(),
         Substitute.For<IJobService>(),
         Substitute.For<IAnnouncementService>(),
@@ -199,6 +202,23 @@ public class TrashServiceTests
         Assert.Equal("Abschnitt", rows[1].Reference);
         Assert.Null(rows[1].Detail);
         await _regulation.Received(1).RestoreAsync("p1", actor, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_evidence_protocol_kind_loads_and_restores_through_its_own_service()
+    {
+        var actor = new ClaimsPrincipal();
+        _evidence.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(
+        [
+            new OperationEvidenceProtocol { Id = "p1", Number = 3, Origin = EvidenceOrigin.Person, PersonId = "x", PersonName = "geheim" },
+        ]);
+
+        var row = Assert.Single(await Build().GetAsync("beweismittelprotokolle", actor));
+        await Build().RestoreAsync("beweismittelprotokolle", "p1", actor);
+
+        Assert.Equal("Beweismittelprotokoll #3", row.Title);
+        Assert.Equal("Person", row.Detail);
+        await _evidence.Received(1).RestoreAsync("p1", actor, Arg.Any<CancellationToken>());
     }
 
     [Fact]

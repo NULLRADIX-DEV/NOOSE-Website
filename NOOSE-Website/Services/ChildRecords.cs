@@ -73,6 +73,9 @@ internal static class ChildRecords
 
             [nameof(OperationAgent)] = (db, id) => db.OperationAgents.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.OperationId }),
             [nameof(OperationLogEntry)] = (db, id) => db.OperationLogEntries.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.OperationId }),
+            [nameof(OperationEvidenceProtocol)] = (db, id) => db.OperationEvidenceProtocols.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.OperationId }),
+            [nameof(OperationEvidenceLine)] = (db, id) => db.OperationEvidenceLines.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.Protocol!.OperationId }),
+            [nameof(OperationEvidencePhoto)] = (db, id) => db.OperationEvidencePhotos.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Operation), Id = x.Protocol!.OperationId }),
             [nameof(CaseAgent)] = (db, id) => db.CaseAgents.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Case), Id = x.CaseId }),
             [nameof(TaskforceAgent)] = (db, id) => db.TaskforceAgents.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Taskforce), Id = x.TaskforceId }),
             [nameof(TaskforceMessage)] = (db, id) => db.TaskforceMessages.Where(x => x.Id == id).Select(x => new Owners { Type = nameof(Taskforce), Id = x.TaskforceId }),

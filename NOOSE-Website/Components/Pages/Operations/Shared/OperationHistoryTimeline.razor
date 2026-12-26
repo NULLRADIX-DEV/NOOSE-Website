@@ -20,7 +20,7 @@ else
                     @log.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(log.AgentName ?? "System")
                 </MudText>
                 @{
-                    var changes = AuditDisplay.Parse(log.ChangesJson);
+                    var changes = AuditDisplay.Parse(log.ChangesJson, entityType: log.EntityType);
                 }
                 @if (changes.Count > 0)
                 {
@@ -57,6 +57,8 @@ else
         {
             nameof(OperationAgent) => "Agent-Zuteilung",
             nameof(Link) => "Beziehung",
+            nameof(OperationEvidenceProtocol) or nameof(OperationEvidenceLine) or nameof(OperationEvidencePhoto)
+                => AuditEntityDisplay.Label(log.EntityType),
             _ => "Operation",
         };
         var action = log.Action switch

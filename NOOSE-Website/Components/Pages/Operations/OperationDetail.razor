@@ -164,6 +164,13 @@ else
         @* internal only *@
         @if (!_isPartner)
         {
+        <RecordSection Group="Akte" Slug="beweisprotokolle" Label="Beweismittelprotokolle" Icon="@Icons.Material.Filled.FactCheck">
+            <OperationEvidencePanel OperationId="@_operation.Id" User="_user" IsArchived="_operation.IsArchived" />
+        </RecordSection>
+        }
+        @* internal only *@
+        @if (!_isPartner)
+        {
         <RecordSection Group="Struktur" Slug="agents" Label="Beteiligte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
             <OperationAgentsPanel OperationId="@_operation.Id" User="_user" Changed="InvestigationLeadRefreshAsync" />
         </RecordSection>
@@ -272,11 +279,11 @@ else
 
     private static readonly string[] _tabs =
     {
-        "stammdaten", "einsatztagebuch", "agents", "beziehungen", "einstufung",
+        "stammdaten", "einsatztagebuch", "beweisprotokolle", "agents", "beziehungen", "einstufung",
         "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie",
     };
 
-    private static readonly HashSet<string> InternalOnly = new() { "einsatztagebuch", "agents" };
+    private static readonly HashSet<string> InternalOnly = new() { "einsatztagebuch", "beweisprotokolle", "agents" };
 
     // partner tab gating: null = no restriction (internal/unconfigured/individually released)
     private IReadOnlySet<string>? _visibleTabs;

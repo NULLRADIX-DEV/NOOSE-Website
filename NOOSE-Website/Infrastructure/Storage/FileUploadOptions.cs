@@ -21,6 +21,9 @@ public class FileUploadOptions
     /// <summary>Evidence pictures of investigations; own base path, partners read them through the investigation's rights.</summary>
     public string InvestigationsPath { get; set; } = "App_Data/uploads/ermittlungen";
 
+    /// <summary>Pictures of evidence protocols on operations; own base path, never for partners.</summary>
+    public string OperationEvidencePath { get; set; } = "App_Data/uploads/beweisprotokolle";
+
     /// <summary>Evidence-room item images path.</summary>
     public string AsservatePath { get; set; } = "App_Data/uploads/asservate";
 

@@ -111,7 +111,23 @@
             return;
         }
         var name = $"Zwischenablage {DateTime.Now:dd.MM.yyyy HH-mm-ss}{Extension(contentType)}";
-        await OnPasted.InvokeAsync(new Pasted(bytes, contentType, name));
+        try
+        {
+            await OnPasted.InvokeAsync(new Pasted(bytes, contentType, name));
+        }
+        catch (Exception) when (_disposed)
+        {
+            /* button gone */
+        }
+        catch (OperationCanceledException)
+        {
+            /* ignore */
+        }
+        catch (Exception ex)
+        {
+            // the script swallows errors
+            await DispatchExceptionAsync(ex);
+        }
     }
 
     /// <summary>Reported by the module instead of sending bytes the server would refuse.</summary>

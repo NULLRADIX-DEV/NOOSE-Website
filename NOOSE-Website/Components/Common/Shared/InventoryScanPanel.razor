@@ -130,14 +130,28 @@
             {
                 <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
             }
+            @if (_partlyTaken)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">@InventoryScanRules.RemainingText(_inventories.Count)</MudAlert>
+            }
             @if (HasItems)
             {
                 <MudText Typo="Typo.body2">
-                    In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.
+                    @(_partlyTaken
+                        ? "Beim Dazuzählen kommt der Rest zur Liste. Ersetzen entfernt auch, was du gerade übernommen hast. Brauchst du den Rest nicht, verwirf ihn."
+                        : "In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.")
                 </MudText>
             }
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                @if (HasItems)
+                @if (HasItems && _partlyTaken)
+                {
+                    @* replacing would drop what was just taken *@
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
+                               Disabled="@(!MayApply)">Dazuzählen</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
+                               Disabled="@(!MayApply)">Ersetzen</MudButton>
+                }
+                else if (HasItems)
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
                                Disabled="@(!MayApply)">Ersetzen</MudButton>
@@ -161,6 +175,9 @@
 
     /// <summary>Only one inventory may be taken over per read.</summary>
     [Parameter] public bool SingleInventory { get; set; }
+
+    /// <summary>The target notes money itself, so nobody is sent to the Kasse.</summary>
+    [Parameter] public bool TakesMoney { get; set; }
 
     /// <summary>Pictures already stored elsewhere; null lets the panel collect its own.</summary>
     [Parameter] public IReadOnlyList<StoredImage>? Images { get; set; }
@@ -198,6 +215,7 @@
     private string? _error;
     private int _adding;
     private bool _applying;
+    private bool _partlyTaken;
     private bool _enlarging;
 
     private string Intro => Images is null
@@ -460,13 +478,14 @@
 
     private void Pick(int index, bool on)
     {
-        if (on)
-        {
-            _picked.Add(index);
-        }
-        else
+        if (!on)
         {
             _picked.Remove(index);
+        }
+        // late click
+        else if (index < (_inventories?.Count ?? 0))
+        {
+            _picked.Add(index);
         }
     }
 
@@ -483,9 +502,21 @@
         _error = null;
         try
         {
-            await OnApply.InvokeAsync(new Applied(_picked.Order().Select(i => found[i]).ToList(), replace,
+            var taken = _picked.Order().ToList();
+            await OnApply.InvokeAsync(new Applied(taken.Select(i => found[i]).ToList(), replace,
                 _readImages.Select(i => i.Key).ToList()));
-            Clear();
+            var rest = InventoryScanRules.Remaining(found, taken, SingleInventory);
+            if (rest.Count == 0)
+            {
+                Clear();
+            }
+            else
+            {
+                // old positions are void
+                _picked = [];
+                _inventories = rest;
+                _partlyTaken = true;
+            }
         }
         catch (InvalidOperationException ex) when (InventoryScanRules.IsRefusal(ex))
         {
@@ -500,6 +531,7 @@
     private void Clear()
     {
         _inventories = null;
+        _partlyTaken = false;
         _picked = [];
         _readImages = [];
         _chosen = [];
@@ -515,7 +547,7 @@
             var title = inventory.Title ?? "Inventar";
             <MudPaper Class="pa-3" Outlined="true">
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (_inventories.Count == 1)
+                    @if (_inventories.Count == 1 && !_partlyTaken)
                     {
                         <MudText Typo="Typo.subtitle2">@title</MudText>
                     }
@@ -538,10 +570,14 @@
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">@warning</MudAlert>
                 }
-                @if (InventoryScanRules.MoneyText(inventory) is { } money)
+                @if (InventoryScanRules.MoneyText(inventory) is { } money && TakesMoney)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">@money</MudText>
+                }
+                else if (InventoryScanRules.MoneyText(inventory) is { } elsewhere)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">
-                        @money Schwarzgeld und Grüngeld werden nicht hier, sondern in der
+                        @elsewhere Schwarzgeld und Grüngeld werden nicht hier, sondern in der
                         <MudLink Href="/kasse" Target="_blank" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
                     </MudAlert>
                 }

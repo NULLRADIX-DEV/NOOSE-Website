@@ -404,6 +404,39 @@ public sealed class InventoryScanRulesTests
     }
 
     [Fact]
+    public void Remaining_KeepsUntakenContent_InOrder()
+    {
+        var item = new ScannedItem("Dango", null, 1);
+        ScannedInventory[] found =
+            [Found(false, "LS 1", items: [item]), Found(true, "LS 2", items: [item]), Found(false), Found(true, cash: 5)];
+
+        var rest = InventoryScanRules.Remaining(found, [1], single: false);
+
+        Assert.Equal(2, rest.Count);
+        Assert.Same(found[0], rest[0]);
+        Assert.Same(found[3], rest[1]);
+
+        // positions count anew
+        Assert.Same(found[0], Assert.Single(InventoryScanRules.Remaining(rest, [1], single: false)));
+    }
+
+    [Fact]
+    public void Remaining_IsEmpty_OnceEverythingWithContentIsTaken()
+    {
+        var item = new ScannedItem("Dango", null, 1);
+        ScannedInventory[] found = [Found(true, items: [item]), Found(false), Found(true, items: [item])];
+
+        Assert.Empty(InventoryScanRules.Remaining(found, [0, 2], single: false));
+        Assert.Empty(InventoryScanRules.Remaining(found, [0], single: true));
+    }
+
+    [Theory]
+    [InlineData(1, "1 Inventar ist noch nicht übernommen.")]
+    [InlineData(2, "2 Inventare sind noch nicht übernommen.")]
+    public void RemainingText_CountsTheInventories(int count, string expected)
+        => Assert.Equal(expected, InventoryScanRules.RemainingText(count));
+
+    [Fact]
     public void StoredImages_StartWithTheUnreadOnes()
     {
         var images = Enumerable.Range(0, 8).Select(i => (Key: $"b{i}", AlreadyRead: i is 0 or 2)).ToList();
@@ -518,13 +551,55 @@ public sealed class InventoryScanRulesTests
     public void Merge_RefusesATooLargeSum_AndChangesNothing()
     {
         var ramune = Line("Ramune", 5);
-        var dango = Line("Dango", int.MaxValue);
+        var dango = Line("Dango", InventoryScanRules.MaxQuantity - 1);
 
         var error = Assert.Throws<InvalidOperationException>(() => InventoryScanRules.Merge([ramune, dango],
-            [new ScannedItem("Ramune", null, 3), new ScannedItem("Dango", null, 1)], replace: false));
+            [new ScannedItem("Ramune", null, 3), new ScannedItem("Dango", null, 2)], replace: false));
 
-        Assert.Equal("Die Menge von „Dango“ wird zu groß.", error.Message);
+        Assert.Equal("Die Menge von „Dango“ wird zu groß. Mehr als 1.000.000 gehen nicht.", error.Message);
         Assert.True(InventoryScanRules.IsRefusal(error));
-        Assert.Equal((5, int.MaxValue), (ramune.Quantity, dango.Quantity));
+        Assert.Equal((5, InventoryScanRules.MaxQuantity - 1), (ramune.Quantity, dango.Quantity));
+
+        InventoryScanRules.Merge([dango], [new ScannedItem("Dango", null, 1)], replace: false);
+        Assert.Equal(InventoryScanRules.MaxQuantity, dango.Quantity);
+    }
+
+    [Theory]
+    [InlineData(null, " ", 1, true, false)]
+    [InlineData(null, " ", 127, false, true)]
+    [InlineData(null, "", 0, false, true)]
+    [InlineData(null, "Onigiri", 1, false, false)]
+    [InlineData("onigiri", "", 127, false, false)]
+    public void ACountWithoutAnItem_IsRefused_AnUntouchedRowIsNot(string? itemId, string name, int quantity, bool blank, bool refused)
+    {
+        var line = Line(name, quantity, itemId);
+
+        Assert.Equal(blank, InventoryScanRules.IsBlank(line));
+        var error = Record.Exception(() => InventoryScanRules.RequireNamed([Line("Dango", 2), line]));
+        Assert.Equal(refused ? InventoryScanRules.Nameless : null, error?.Message);
+    }
+
+    [Fact]
+    public void Merge_DropsACountWithoutAnItem_OnlyWhenReplacing()
+    {
+        var cleared = Line("", 127);
+
+        var error = Assert.Throws<InvalidOperationException>(() => InventoryScanRules.Merge([cleared], [new ScannedItem("Dango", null, 1)], replace: false));
+
+        Assert.Equal(InventoryScanRules.Nameless, error.Message);
+        Assert.Equal("Dango", Assert.Single(InventoryScanRules.Merge([cleared], [new ScannedItem("Dango", null, 1)], replace: true)).ItemName);
+    }
+
+    [Fact]
+    public void Rename_LetsGoOfTheItem_OnlyForAnotherName()
+    {
+        var line = Line("Onigiri", 127, "onigiri");
+
+        InventoryScanRules.Rename(line, " onigiri ");
+        Assert.Equal("onigiri", line.ItemId);
+
+        InventoryScanRules.Rename(line, null);
+        Assert.Null(line.ItemId);
+        Assert.Equal((string.Empty, 127), (line.ItemName, line.Quantity));
     }
 }

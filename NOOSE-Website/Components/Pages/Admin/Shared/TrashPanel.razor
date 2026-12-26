@@ -117,7 +117,8 @@ else
         try
         {
             await Trash.RestoreAsync(row.Kind, row.Id, user);
-            Snackbar.Add($"„{row.Title}\" wiederhergestellt.", Severity.Success);
+            var hint = row.Kind == "asservate-eintraege" ? " Der Eintrag behält seine eigenen Mengen." : string.Empty;
+            Snackbar.Add($"„{row.Title}\" wiederhergestellt.{hint}", Severity.Success);
         }
         catch (Exception ex)
         {

@@ -56,6 +56,11 @@ public static class TrashProjection
 
     public static TrashItem Operation(Operation x) => new("operationen", x.Id, x.CaseNumber, x.Title, null, x.DeletedAt);
 
+    // never the person
+    public static TrashItem OperationEvidence(OperationEvidenceProtocol x)
+        => new("beweismittelprotokolle", x.Id, x.Operation?.CaseNumber, $"Beweismittelprotokoll #{x.Number}",
+            Join(EvidenceOriginDisplay.Name(x.Origin), x.LicensePlate, x.VehicleName), x.DeletedAt);
+
     public static TrashItem Job(Job x) => new("aufgaben", x.Id, x.CaseNumber, x.Title, null, x.DeletedAt);
 
     public static TrashItem Announcement(Announcement x) => new("brett", x.Id, x.CaseNumber, x.Title, null, x.DeletedAt);

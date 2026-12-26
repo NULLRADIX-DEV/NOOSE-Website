@@ -737,7 +737,13 @@ public class OperationService(
         var ids = new HashSet<string> { operationId };
         ids.UnionWith(agentAllocationIds);
         ids.UnionWith(relationIds);
-        var types = new[] { nameof(Operation), nameof(OperationAgent), nameof(Link), nameof(SapGrant) };
+        var types = new List<string> { nameof(Operation), nameof(OperationAgent), nameof(Link), nameof(SapGrant) };
+        // never for partners
+        if (!scope.IsPartner)
+        {
+            ids.UnionWith(await EvidenceIdsAsync(db, operationId, cancellationToken));
+            types.AddRange([nameof(OperationEvidenceProtocol), nameof(OperationEvidenceLine), nameof(OperationEvidencePhoto)]);
+        }
 
         // links may leak
         var hidden = await LogVisibility.HiddenAsync(db, scope, cancellationToken);
@@ -745,6 +751,22 @@ public class OperationService(
             .Where(a => types.Contains(a.EntityType) && ids.Contains(a.EntityId))
             .OrderByDescending(a => a.Timestamp)
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Ids of the evidence protocols with their items and pictures, removed ones included.</summary>
+    private static async Task<List<string>> EvidenceIdsAsync(AppDbContext db, string operationId, CancellationToken cancellationToken)
+    {
+        var protocols = await db.OperationEvidenceProtocols.IgnoreQueryFilters()
+            .Where(p => p.OperationId == operationId).Select(p => p.Id).ToListAsync(cancellationToken);
+        if (protocols.Count == 0)
+        {
+            return protocols;
+        }
+        var lines = await db.OperationEvidenceLines.IgnoreQueryFilters()
+            .Where(l => protocols.Contains(l.ProtocolId)).Select(l => l.Id).ToListAsync(cancellationToken);
+        var photos = await db.OperationEvidencePhotos.IgnoreQueryFilters()
+            .Where(f => protocols.Contains(f.ProtocolId)).Select(f => f.Id).ToListAsync(cancellationToken);
+        return [.. protocols, .. lines, .. photos];
     }
 
     /// <summary>Stage the operation type for the shared suggestion catalog; classified records excluded. Caller persists it.</summary>

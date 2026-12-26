@@ -1,6 +1,8 @@
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Evidence;
 using NOOSE_Website.Data.Entities.Factions;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Enums;
@@ -43,6 +45,135 @@ public sealed class DossierContextBuilderTests
         var context = await DossierContextBuilder.BuildAsync(db, nameof(Data.Entities.Factions.Faction), Faction, scope);
         Assert.NotNull(context);
         return context!.Value.Text;
+    }
+
+    // ---- evidence protocols of an operation ----
+
+    private static void SeedOperation(SqliteTestContext ctx, params OperationEvidenceProtocol[] protocols)
+    {
+        using var db = ctx.NewContext();
+        db.Operations.Add(new Operation { Id = "op", CaseNumber = "FIB-OP-2026-0001", Title = "Hafen" });
+        db.People.Add(Seed.Person(id: OpenMember, name: "Otto Offen"));
+        db.People.Add(Seed.Person(id: LeadershipMember, name: "Lena Leitung", configure: p => p.SecrecyLevel = DocumentClassification.Leadership));
+        db.OperationEvidenceProtocols.AddRange(protocols);
+        db.SaveChanges();
+    }
+
+    private static OperationEvidenceProtocol Protocol(int number, Action<OperationEvidenceProtocol>? configure = null)
+    {
+        var protocol = new OperationEvidenceProtocol
+        {
+            Id = $"pr{number}", OperationId = "op", Number = number, LicensePlate = "LSV 4711", SecuredByName = "Wolf",
+            SecuredAt = new DateTime(2026, 1, 10, 12, 0, 0, DateTimeKind.Utc),
+            Lines = [new OperationEvidenceLine { Name = "Onigiri", Quantity = 1270 }, new OperationEvidenceLine { Name = "Ramune", Quantity = 125, Sort = 1 }],
+        };
+        configure?.Invoke(protocol);
+        return protocol;
+    }
+
+    private const string Token = "@{Person:0f8fad5b-d9cb-469f-a165-70867728950e}";
+
+    private static async Task<DossierContext> OperationAsync(SqliteTestContext ctx, ViewerScope? scope)
+    {
+        await using var db = ctx.NewContext();
+        return (await DossierContextBuilder.BuildAsync(db, nameof(Operation), "op", scope))!.Value;
+    }
+
+    [Fact]
+    public async Task Operation_ListsItsEvidenceProtocols()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOperation(ctx,
+            Protocol(1, p => { p.PersonId = OpenMember; p.Notes = $"Siehe {Token} im Heck."; p.VehicleName = $"{Token} Bison"; p.Lines[1].Name = $"Ramune {Token}"; }),
+            Protocol(2, p => { p.Origin = EvidenceOrigin.Person; p.LicensePlate = null; p.PersonName = "Unbekannter"; p.Lines = []; p.Cash = 1200; }),
+            Protocol(3, p => p.IsDeleted = true));
+        using (var db = ctx.NewContext())
+        {
+            db.EvidenceEntries.Add(new EvidenceEntry { CaseNumber = "FIB-ASS-2026-0042", OwnerType = EvidenceService.NooseOwner, ProtocolId = "pr1" });
+            db.SaveChanges();
+        }
+
+        var context = await OperationAsync(ctx, Scope());
+
+        Assert.Contains("— Beweismittelprotokolle (2) —", context.Text);
+        var lines = context.Text.Split('\n').Where(l => l.Contains("Beweismittelprotokoll #")).Select(l => l.Trim()).ToList();
+        Assert.StartsWith("• Beweismittelprotokoll #1 | Fahrzeug: LSV 4711, Bison | Halter: Otto Offen", lines[0], StringComparison.Ordinal);
+        Assert.Contains("1.395 Stück: 1.270 Onigiri, 125 Ramune", lines[0]);
+        Assert.EndsWith("Eingelagert als FIB-ASS-2026-0042", lines[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("0f8fad5b", context.Text);
+        Assert.StartsWith("• Beweismittelprotokoll #2 | Person: Unbekannter | Gesichert: ", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith("Bargeld 1.200 $", lines[1], StringComparison.Ordinal);
+        // named for later checks
+        Assert.Contains(new RecordRef(nameof(Person), OpenMember), context.Named!);
+    }
+
+    [Fact]
+    public async Task Operation_MasksAHolderTheScopeMayNotSee()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOperation(ctx, Protocol(1, p => p.PersonId = LeadershipMember));
+
+        // cached brief included
+        foreach (var scope in new ViewerScope?[] { Scope(), null })
+        {
+            var context = await OperationAsync(ctx, scope);
+            Assert.Contains("Halter: nicht einsehbar", context.Text);
+            Assert.Contains("1.270 Onigiri", context.Text);
+            Assert.DoesNotContain("Lena Leitung", context.Text);
+            Assert.DoesNotContain(new RecordRef(nameof(Person), LeadershipMember), context.Named!);
+        }
+        Assert.Contains("Halter: Lena Leitung", (await OperationAsync(ctx, Scope(classifiedRead: true))).Text);
+    }
+
+    [Fact]
+    public async Task Operation_CallsADeletedHolderUnknown_UnlessHidden()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOperation(ctx, Protocol(1, p => p.PersonId = OpenMember), Protocol(2, p => p.PersonId = LeadershipMember));
+        using (var db = ctx.NewContext())
+        {
+            foreach (var person in db.People)
+            {
+                person.IsDeleted = true;
+            }
+            db.SaveChanges();
+        }
+
+        static IEnumerable<string> Holders(DossierContext context)
+            => context.Text.Split('\n').Where(l => l.Contains("Halter: ")).Select(l => l.Split("Halter: ")[1].Split(" | ")[0].Trim());
+
+        Assert.Equal(["(unbekannt)", "nicht einsehbar"], Holders(await OperationAsync(ctx, Scope())));
+        Assert.Equal(["(unbekannt)", "(unbekannt)"], Holders(await OperationAsync(ctx, Scope(classifiedRead: true))));
+    }
+
+    [Fact]
+    public async Task Operation_NamesAClassifiedHolder_ToWhoeverMaySeeIt()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedOperation(ctx, Protocol(1, p => p.PersonId = TruMember));
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person(id: TruMember, name: "Tim Tru", configure: p => p.SecrecyLevel = DocumentClassification.Tru));
+            db.SaveChanges();
+        }
+
+        Assert.Contains("Halter: Tim Tru", (await OperationAsync(ctx, Scope(tru: true))).Text);
+        Assert.Contains("Halter: nicht einsehbar", (await OperationAsync(ctx, Scope())).Text);
+    }
+
+    [Fact]
+    public async Task Operation_KeepsProtocolsFromPartners_AndSaysNothingWithoutAny()
+    {
+        using var filled = new SqliteTestContext();
+        SeedOperation(filled, Protocol(1));
+        using var bare = new SqliteTestContext();
+        SeedOperation(bare);
+
+        var partner = await OperationAsync(filled, TestScopes.Partner(PartnerAgency.LSPD));
+        var empty = await OperationAsync(bare, TestScopes.Partner(PartnerAgency.LSPD));
+
+        Assert.Equal(empty.Text, partner.Text);
+        Assert.DoesNotContain("Beweismittelprotokoll", (await OperationAsync(bare, Scope())).Text);
     }
 
     // ---- member masking is per viewer, not per root record ----

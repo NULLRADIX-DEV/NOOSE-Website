@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Groups;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Requests;
@@ -136,6 +137,30 @@ public sealed class PersonMergeServiceTests
         // source hard-deleted here (soft-delete interceptor absent in tests)
         Assert.False(read.People.Any(p => p.Id == "src"));
         Assert.True(read.People.Any(p => p.Id == "dst"));
+    }
+
+    [Fact]
+    public async Task Merge_RepointsProtocols()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.AddRange(P("src", "FIB-P-2026-0001"), P("dst", "FIB-P-2026-0002"), P("third", "FIB-P-2026-0003"));
+            db.OperationEvidenceProtocols.AddRange(
+                new OperationEvidenceProtocol { OperationId = "op", Number = 1, PersonId = "src" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 2, PersonId = "src" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 3, PersonId = "src", IsDeleted = true },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 4, PersonId = "third" },
+                new OperationEvidenceProtocol { OperationId = "op", Number = 5, PersonName = "src" });
+            db.SaveChanges();
+        }
+
+        await NewService(ctx).MergeAsync("src", "dst", Boss());
+
+        using var read = ctx.NewContext();
+        var rows = read.OperationEvidenceProtocols.IgnoreQueryFilters().OrderBy(p => p.Number).ToList();
+        Assert.Equal(new[] { "dst", "dst", "dst", "third", null }, rows.Select(p => p.PersonId).ToArray());
+        Assert.True(rows[2].IsDeleted);
     }
 
     [Fact]

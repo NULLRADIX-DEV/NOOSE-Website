@@ -484,6 +484,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 break;
             case nameof(Operation):
                 Child(nameof(OperationAgent), db.OperationAgents.IgnoreQueryFilters().Where(a => a.OperationId == id).Select(a => a.Id));
+                // items: change log
+                Child(nameof(OperationEvidenceProtocol), db.OperationEvidenceProtocols.IgnoreQueryFilters().Where(p => p.OperationId == id).Select(p => p.Id));
                 break;
             case nameof(AgentAbduction):
                 Child(nameof(AbductionCompromise), db.AbductionCompromises.Where(c => c.AbductionId == id).Select(c => c.Id));
@@ -579,6 +581,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             .Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.PersonId }).ToListAsync(ct)).Select(m => (m.Id, m.PersonId)).ToList());
         await AddPeople(nameof(DrugRoutePerson), async ids => (await db.DrugRoutePeople.IgnoreQueryFilters()
             .Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.PersonId }).ToListAsync(ct)).Select(m => (m.Id, m.PersonId)).ToList());
+        await AddPeople(nameof(OperationEvidenceProtocol), async ids => (await db.OperationEvidenceProtocols.IgnoreQueryFilters()
+            .Where(p => ids.Contains(p.Id) && p.PersonId != null).Select(p => new { p.Id, PersonId = p.PersonId! }).ToListAsync(ct)).Select(p => (p.Id, p.PersonId)).ToList());
         if (people.Count > 0)
         {
             var refs = people.Select(m => (nameof(Person), m.PersonId)).Distinct().ToList();

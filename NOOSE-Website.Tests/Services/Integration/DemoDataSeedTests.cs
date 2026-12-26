@@ -88,6 +88,17 @@ public sealed class DemoDataSeedTests
         Assert.Equal(3, activeInternal.Select(u => u.Department).Where(d => d is not null).Distinct().Count());
         Assert.Equal(10, await db.Cases.CountAsync());
         Assert.Equal(7, await db.Operations.CountAsync());
+        var protocols = await db.OperationEvidenceProtocols.Include(p => p.Lines).Include(p => p.Operation).OrderBy(p => p.Number).ToListAsync();
+        Assert.Equal(new[] { EvidenceOrigin.Vehicle, EvidenceOrigin.Person }, protocols.Select(p => p.Origin).ToArray());
+        Assert.All(protocols, p =>
+        {
+            Assert.NotEmpty(p.Lines);
+            Assert.False(p.Operation!.IsRestricted);
+            Assert.Equal(p.SecuredAt, p.CreatedAt);
+            Assert.Equal(p.SecuredById, p.CreatedById);
+        });
+        Assert.NotNull(protocols[1].PersonId);
+        Assert.False(await db.EvidenceEntries.AnyAsync(e => e.ProtocolId != null));
         Assert.Equal(4, await db.Taskforces.CountAsync());
         Assert.True(await db.Jobs.AnyAsync());
         Assert.True(await db.Appointments.AnyAsync());
