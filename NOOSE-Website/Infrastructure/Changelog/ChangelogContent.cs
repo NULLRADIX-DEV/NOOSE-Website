@@ -1194,9 +1194,11 @@ public static class ChangelogContent
                 + "sich der Fehler schnell finden.", "Bedienung"),
             Neu("3.2.78-bilder-einfuegen", "Bilder fügst du jetzt überall mit Strg+V ein, wo du sie bisher hochladen "
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
-            Neu("3.2.79-screenshot-auslesen", "Ein Screenshot vom Kofferraum oder Inventar füllt die Gegenstände in der "
+            Fix("3.2.79-seitenwechsel-ohne-umweg", "Ein Klick auf einen Link öffnet die nächste Seite wieder ohne "
+                + "zusätzliche Verzögerung.", "Bedienung"),
+            Neu("3.2.80-screenshot-auslesen", "Ein Screenshot vom Kofferraum oder Inventar füllt die Gegenstände in der "
                 + "Asservatenkammer aus. Gleiche werden zusammengezählt, du prüfst nur noch.", "Asservate"),
-            Neu("3.2.80-beweismittelprotokolle", "An einer Operation hältst du jetzt je Fahrzeug oder Person fest, welche "
+            Neu("3.2.81-beweismittelprotokolle", "An einer Operation hältst du jetzt je Fahrzeug oder Person fest, welche "
                 + "Gegenstände gefunden wurden, und lagerst sie mit einem Klick ein.", "Akten"),
         ]),
     ];
