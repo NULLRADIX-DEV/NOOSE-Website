@@ -139,10 +139,13 @@ public sealed class GamificationService(IDbContextFactory<AppDbContext> dbFactor
         var all = await ComputeAllAsync(db, null, cancellationToken);
         var existing = (await db.AgentBadges.Select(b => new { b.AgentId, b.BadgeKey }).ToListAsync(cancellationToken))
             .Select(x => (x.AgentId, x.BadgeKey)).ToHashSet();
+        // records outlive accounts
+        var accounts = (await db.Users.Select(u => u.Id).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var now = DateTime.UtcNow;
         var added = 0;
-        foreach (var (agentId, acc) in all)
+        foreach (var (agentId, acc) in all.Where(e => accounts.Contains(e.Key)))
         {
             var stats = acc.ToStats(0);
             foreach (var def in BadgeCatalog.All)

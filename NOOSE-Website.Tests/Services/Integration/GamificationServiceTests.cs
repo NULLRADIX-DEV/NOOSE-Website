@@ -87,6 +87,7 @@ public sealed class GamificationServiceTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
+            db.Users.Add(Seed.Agent("a1"));
             db.People.Add(Seed.Person(id: "p1", configure: p => p.CreatedById = "a1"));
             db.SaveChanges();
         }
@@ -103,11 +104,31 @@ public sealed class GamificationServiceTests
     }
 
     [Fact]
+    public async Task Sweep_SkipsDeletedAccounts_AndStillAwardsTheRest()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1"));
+            db.People.Add(Seed.Person(id: "p1", configure: p => p.CreatedById = "a1"));
+            db.People.Add(Seed.Person(id: "p2", configure: p => p.CreatedById = "deleted"));
+            db.SaveChanges();
+        }
+
+        var added = await Svc(ctx).SweepAsync();
+
+        Assert.Equal(1, added);
+        using var check = ctx.NewContext();
+        Assert.Equal("a1", (await check.AgentBadges.SingleAsync()).AgentId);
+    }
+
+    [Fact]
     public async Task Sweep_AwardsMultipleTiers_WhenThresholdsMet()
     {
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
+            db.Users.Add(Seed.Agent("a1"));
             for (var i = 0; i < 25; i++)
             {
                 db.People.Add(Seed.Person(id: $"p{i}", configure: p => p.CreatedById = "a1"));
