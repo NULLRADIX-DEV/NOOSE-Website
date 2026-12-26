@@ -1202,6 +1202,8 @@ public static class ChangelogContent
                 + "Gegenstände gefunden wurden, und lagerst sie mit einem Klick ein.", "Akten"),
             Fix("3.2.82-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
                 + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
+            Fix("3.2.83-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
+                "Akten"),
         ]),
     ];
 }
