@@ -147,6 +147,7 @@ public sealed class PasteCoverageTests
     [InlineData("EvidenceItemEditor.razor", "_saving")]
     [InlineData("TipForm.razor", "_busy")]
     [InlineData("MeineBewerbung.razor", "_busy")]
+    [InlineData("LibraryFileDialog.razor", "_busy")]
     public void Saving_StopsAPaste(string file, string flag)
     {
         var text = RazorFiles().Single(f => f.Name == file).Text;

@@ -1,6 +1,5 @@
 @* File library: searchable store of uploaded files, embedded as a tab in the document library. *@
 @inject ILibraryService LibraryService
-@inject ILibraryStorageService Storage
 @inject ISapGrantService SapGrants
 @inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
@@ -128,31 +127,15 @@ else
 
     private async Task UploadAsync()
     {
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Dateien hochladen", await ClearanceDefaults.ForNewAsync(nameof(LibraryFile), _user));
-        if (result is null || result.Files.Count == 0)
+        var clearance = await ClearanceDefaults.ForNewAsync(nameof(LibraryFile), _user);
+        var uploaded = await LibraryFileDialog.ShowUploadAsync(DialogService, clearance, _user);
+        if (uploaded == 0)
         {
             return;
         }
+        Snackbar.Add(uploaded == 1 ? "Datei hochgeladen." : $"{uploaded} Dateien hochgeladen.", Severity.Success);
         try
         {
-            var uploaded = 0;
-            foreach (var file in result.Files)
-            {
-                // browser stream has no seek; buffer per file
-                await using var buffer = new MemoryStream();
-                await using (var stream = file.OpenReadStream(Storage.MaxBytes))
-                {
-                    await stream.CopyToAsync(buffer);
-                }
-                buffer.Position = 0;
-                var title = result.Files.Count == 1 && !string.IsNullOrWhiteSpace(result.Title)
-                    ? result.Title!
-                    : Path.GetFileNameWithoutExtension(file.Name);
-                await LibraryService.UploadAsync(title, result.Category, result.Classification,
-                    buffer, file.Name, file.ContentType, file.Size, _user, result.SapAgentIds);
-                uploaded++;
-            }
-            Snackbar.Add(uploaded == 1 ? "Datei hochgeladen." : $"{uploaded} Dateien hochgeladen.", Severity.Success);
             await LoadAsync();
         }
         catch (Exception ex)
@@ -164,7 +147,7 @@ else
     private async Task EditAsync(LibraryFile file)
     {
         var clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(LibraryFile), file.Id, file.SecrecyLevel, _user);
-        var result = await LibraryFileDialog.ShowAsync(DialogService, "Datei bearbeiten", clearance, file);
+        var result = await LibraryFileDialog.ShowEditAsync(DialogService, clearance, _user, file);
         if (result is null)
         {
             return;

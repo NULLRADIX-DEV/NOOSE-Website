@@ -1,7 +1,10 @@
 @* Upload/edit dialog for the file library. Editing changes only metadata, not the file. *@
+@implements IDisposable
+@inject ILibraryService LibraryService
 @inject ILibraryStorageService Storage
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject ILogger<LibraryFileDialog> Logger
 
 <MudDialog>
     <DialogContent>
@@ -10,8 +13,9 @@
             {
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" data-einfuegen-zone="1">
                     <PasteImageButton OnPasted="@(p => FilesSelected([p.ToBrowserFile()]))" MaxBytes="Storage.MaxBytes"
-                                      IsAllowedType="Storage.IsAllowedType" />
-                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles">
+                                      IsAllowedType="Storage.IsAllowedType" Disabled="_busy" />
+                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="FilesSelected" MaximumFileCount="@MaxFiles"
+                                   Disabled="_busy">
                         <CustomContent>
                             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.UploadFile"
                                        OnClick="@context.OpenFilePickerAsync">
@@ -22,7 +26,7 @@
                     </MudFileUpload>
                     @foreach (var file in _files)
                     {
-                        <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch"
+                        <MudChip T="string" Size="Size.Small" Class="noose-chip-umbruch" Disabled="_busy"
                                  OnClose="@(() => RemoveFile(file))">@file.Name</MudChip>
                     }
                 </MudStack>
@@ -33,10 +37,31 @@
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true">@_warning</MudAlert>
                 }
+                @if (_busy && _current is not null)
+                {
+                    <div role="status">
+                        <MudText Typo="Typo.body2">Datei @(_index + 1) von @_files.Count wird hochgeladen: @_current</MudText>
+                        <MudProgressLinear Value="@(100.0 * _index / _files.Count)" Indeterminate="@(_files.Count == 1)"
+                                           Color="Color.Primary" Rounded="true" Class="mt-1" />
+                    </div>
+                }
+                @if (_failures.Count > 0)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">
+                        @if (_uploaded > 0)
+                        {
+                            <div>@(_uploaded == 1 ? "1 Datei ist angekommen." : $"{_uploaded} Dateien sind angekommen.")</div>
+                        }
+                        @foreach (var failure in _failures)
+                        {
+                            <div>„@failure.File.Name“: @failure.Message</div>
+                        }
+                    </MudAlert>
+                }
             }
             @if (IsProcessing || _files.Count <= 1)
             {
-                <MudTextField @bind-Value="_title" Label="Titel" Variant="Variant.Outlined" Required="true"
+                <MudTextField @bind-Value="_title" Label="Titel" Variant="Variant.Outlined" Required="true" Disabled="_busy"
                               RequiredError="Titel ist erforderlich" />
             }
             else
@@ -45,18 +70,18 @@
                     @_files.Count Dateien – Titel je Datei = Dateiname; Kategorie und Freigabestufe gelten für alle.
                 </MudAlert>
             }
-            <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined"
+            <MudTextField @bind-Value="_category" Label="Kategorie (optional)" Variant="Variant.Outlined" Disabled="_busy"
                           Placeholder="z. B. Formular, SOP, Vorlage" />
             @if (Clearance.HasChoice)
             {
-                <ClearancePicker @bind-Value="_classification" Draft="Clearance" HelperText="Bestimmt, wer die Datei sehen darf." />
+                <ClearancePicker @bind-Value="_classification" Draft="Clearance" Disabled="_busy" HelperText="Bestimmt, wer die Datei sehen darf." />
             }
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
+        <MudButton OnClick="Cancel" Disabled="_busy">@(_uploaded > 0 ? "Schließen" : "Abbrechen")</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                   Disabled="@SaveDisabled">
+                   Disabled="@(_busy || SaveDisabled)">
             Speichern
         </MudButton>
     </DialogActions>
@@ -67,12 +92,19 @@
 
     /// <summary>Level options and SAP list of the file, or of the new ones.</summary>
     [Parameter, EditorRequired] public ClearanceDraft Clearance { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     [Parameter] public LibraryFile? Preset { get; set; }
 
     private bool IsProcessing => Preset is not null;
 
     private IReadOnlyList<IBrowserFile> _files = Array.Empty<IBrowserFile>();
+    private List<FileBatch.Failure> _failures = [];
     private string? _warning;
+    private bool _busy;
+    private int _index;
+    private string? _current;
+    private int _uploaded;
+    private readonly CancellationTokenSource _gone = new();
 
     // edit/single-upload require a title; multi-upload derives titles from filenames
     private bool SaveDisabled =>
@@ -98,6 +130,10 @@
     /// <summary>Adds picked or pasted files; null means the picker refused.</summary>
     private void FilesSelected(IReadOnlyList<IBrowserFile>? files)
     {
+        if (_busy)
+        {
+            return;
+        }
         var chosen = _files.ToList();
         var rejected = new List<string>();
         var full = false;
@@ -107,6 +143,12 @@
             {
                 rejected.Add(file.Name);
                 continue;
+            }
+            // fresh pick wins
+            if (_failures.FirstOrDefault(f => f.File.Name == file.Name) is { } failed)
+            {
+                chosen.Remove(failed.File);
+                _failures.Remove(failed);
             }
             // already chosen
             if (chosen.Any(f => f.Name == file.Name && f.Size == file.Size))
@@ -137,8 +179,13 @@
 
     private void RemoveFile(IBrowserFile file)
     {
+        if (_busy)
+        {
+            return;
+        }
         _warning = null;
         _files = _files.Where(f => f != file).ToList();
+        _failures.RemoveAll(f => f.File == file);
         PrefillTitle();
     }
 
@@ -153,31 +200,124 @@
         _title = _prefilled;
     }
 
-    private void Cancel() => MudDialog.Cancel();
+    /// <summary>Reports the files that already arrived.</summary>
+    private void Cancel()
+    {
+        if (_uploaded > 0)
+        {
+            MudDialog.Close(DialogResult.Ok(_uploaded));
+            return;
+        }
+        MudDialog.Cancel();
+    }
 
     private async Task SaveAsync()
     {
-        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Clearance, _classification) is { } reason)
+        if (_busy)
         {
-            MudDialog.Close(DialogResult.Ok(new Result(string.IsNullOrWhiteSpace(_title) ? null : _title.Trim(), _category,
-                _classification ?? Clearance.Stored, Clearance.ListToSend(_classification), reason, _files)));
+            return;
+        }
+        _busy = true;
+        var closing = false;
+        try
+        {
+            closing = await FinishAsync();
+        }
+        finally
+        {
+            // closing stays locked
+            _busy = closing;
+            _current = null;
         }
     }
 
-    /// <summary>Upload fills Files.</summary>
-    public sealed record Result(string? Title, string? Category, DocumentClassification Classification,
-        IReadOnlyList<string>? SapAgentIds, string SecrecyReason, IReadOnlyList<IBrowserFile> Files);
+    /// <summary>True once the dialog closes.</summary>
+    private async Task<bool> FinishAsync()
+    {
+        if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Clearance, _classification) is not { } reason)
+        {
+            return false;
+        }
+        if (!IsProcessing)
+        {
+            return await UploadAsync();
+        }
+        MudDialog.Close(DialogResult.Ok(new Result(string.IsNullOrWhiteSpace(_title) ? null : _title.Trim(), _category,
+            _classification ?? Clearance.Stored, Clearance.ListToSend(_classification), reason)));
+        return true;
+    }
 
-    /// <summary>Shows the dialog; returns the result or <c>null</c> if cancelled.</summary>
-    public static async Task<Result?> ShowAsync(IDialogService dialog, string title, ClearanceDraft clearance,
-        LibraryFile? preset = null)
+    /// <summary>Uploads while the file input is still on the page.</summary>
+    private async Task<bool> UploadAsync()
+    {
+        _failures = [];
+        _warning = null;
+        var ownTitle = _files.Count == 1 && !string.IsNullOrWhiteSpace(_title) ? _title : null;
+        var failures = await FileBatch.SendAsync(_files, Storage.MaxBytes, Starting, async (file, content) =>
+        {
+            await LibraryService.UploadAsync(ownTitle ?? Path.GetFileNameWithoutExtension(file.Name), _category,
+                _classification ?? Clearance.Stored, content, file.Name, file.ContentType, file.Size, User,
+                Clearance.ListToSend(_classification));
+            _uploaded++;
+        }, _gone.Token);
+        if (_gone.IsCancellationRequested)
+        {
+            return true;
+        }
+        if (failures.Count == 0)
+        {
+            MudDialog.Close(DialogResult.Ok(_uploaded));
+            return true;
+        }
+        foreach (var failure in failures)
+        {
+            Logger.LogWarning(failure.Cause, "A library upload failed.");
+        }
+        _failures = failures;
+        _files = failures.Select(f => f.File).ToList();
+        PrefillTitle();
+        return false;
+    }
+
+    private void Starting(int index)
+    {
+        _index = index;
+        _current = _files[index].Name;
+        StateHasChanged();
+    }
+
+    public void Dispose() => _gone.Cancel();
+
+    /// <summary>The edited details of a stored file.</summary>
+    public sealed record Result(string? Title, string? Category, DocumentClassification Classification,
+        IReadOnlyList<string>? SapAgentIds, string SecrecyReason);
+
+    /// <summary>Uploads new files; returns how many arrived.</summary>
+    public static async Task<int> ShowUploadAsync(IDialogService dialog, ClearanceDraft clearance, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<LibraryFileDialog>
         {
             { x => x.Clearance, clearance },
+            { x => x.User, user },
+        };
+        // no unseen upload
+        var reference = await dialog.ShowAsync<LibraryFileDialog>("Dateien hochladen", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = false });
+        var result = await reference.Result;
+        return result is { Canceled: false, Data: int uploaded } ? uploaded : 0;
+    }
+
+    /// <summary>Edits a stored file; returns the details or <c>null</c> if cancelled.</summary>
+    public static async Task<Result?> ShowEditAsync(IDialogService dialog, ClearanceDraft clearance, ClaimsPrincipal user,
+        LibraryFile preset)
+    {
+        var parameters = new DialogParameters<LibraryFileDialog>
+        {
+            { x => x.Clearance, clearance },
+            { x => x.User, user },
             { x => x.Preset, preset },
         };
-        var reference = await dialog.ShowAsync<LibraryFileDialog>(title, parameters,
+        var reference = await dialog.ShowAsync<LibraryFileDialog>("Datei bearbeiten", parameters,
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: Result e } ? e : null;

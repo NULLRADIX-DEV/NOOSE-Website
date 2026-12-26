@@ -1200,6 +1200,8 @@ public static class ChangelogContent
                 + "Asservatenkammer aus. Gleiche werden zusammengezählt, du prüfst nur noch.", "Asservate"),
             Neu("3.2.81-beweismittelprotokolle", "An einer Operation hältst du jetzt je Fahrzeug oder Person fest, welche "
                 + "Gegenstände gefunden wurden, und lagerst sie mit einem Klick ein.", "Akten"),
+            Fix("3.2.82-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
+                + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
         ]),
     ];
 }
