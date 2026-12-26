@@ -79,4 +79,50 @@ public static class NooseiSchemas
 
     /// <summary>The schema as text, for the prompt-only rung of the fallback ladder.</summary>
     public static string KurzbriefText => KurzbriefJson;
+
+    public const string InventarName = "noose_inventar";
+
+    private const string InventarJson = """
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["inventare"],
+          "properties": {
+            "inventare": {
+              "type": "array",
+              "description": "Ein Eintrag je Inventar, nicht je Bild. Leer, wenn kein Inventar zu sehen ist.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["titel", "gesamtzahl", "gesamtgewicht_kg", "bargeld", "schwarzgeld", "kacheln"],
+                "properties": {
+                  "titel": { "type": ["string", "null"], "description": "Überschrift wie angezeigt, mit dem Text in Klammern." },
+                  "gesamtzahl": { "type": ["integer", "null"], "description": "Angezeigte Zahl bei GEGENSTÄNDE, nicht selbst gerechnet." },
+                  "gesamtgewicht_kg": { "type": ["number", "null"], "description": "Angezeigtes aktuelles Gewicht, nicht die Kapazität." },
+                  "bargeld": { "type": ["integer", "null"], "description": "Angezeigter Betrag bei BARGELD." },
+                  "schwarzgeld": { "type": ["integer", "null"], "description": "Angezeigter Betrag bei SCHWARZGELD." },
+                  "kacheln": {
+                    "type": "array",
+                    "description": "Jede Kachel einzeln, in der Reihenfolge des Bildes.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "katalogname", "menge", "gewicht_kg"],
+                      "properties": {
+                        "name": { "type": "string", "description": "Name wie auf der Kachel." },
+                        "katalogname": { "type": ["string", "null"], "description": "Passender Name wörtlich aus dem Katalog, sonst null." },
+                        "menge": { "type": ["integer", "null"], "description": "Menge unten links, null wenn nicht sicher lesbar." },
+                        "gewicht_kg": { "type": ["number", "null"], "description": "Gewicht unten rechts, null wenn nicht sicher lesbar." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        """;
+
+    /// <summary>Tiles read from inventory screenshots.</summary>
+    public static JsonElement Inventar { get; } = JsonDocument.Parse(InventarJson).RootElement.Clone();
 }

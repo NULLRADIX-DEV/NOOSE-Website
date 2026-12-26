@@ -133,6 +133,7 @@ public static class AuditEntityDisplay
         "LlmQuotaConfig" => "KI-Kontingente",
         "NooseiPromptAddendum" => "FIBI-Prompt-Zusatz",
         "LlmProviderSettings" => "KI-Anbieter",
+        "InventoryScanSettings" => "Inventar auslesen",
         "EnumLabelOverride" => "Bezeichnung (Wertelisten)",
         "KassenBuchungVorlage" => "Kassen-Vorlage",
         "AgentTestAssignment" => "Test-Zuweisung",
@@ -321,6 +322,7 @@ public static class AuditEntityDisplay
         // the prompt addendum is edited in the same panel as the token rules
         "NooseiPromptAddendum" => "/einstellungen?tab=ki-regeln",
         "LlmProviderSettings" => "/einstellungen?tab=ki-anbieter",
+        "InventoryScanSettings" => "/einstellungen?tab=ki-anbieter",
         // the id is the settings key, not a record id
         "SystemSetting" => SystemSettingRoute(id),
         "Bewerbung" => $"/bewerbungen/{id}",
@@ -404,7 +406,7 @@ public static class AuditEntityDisplay
             InactivityRadarService.SettingKey => "/einstellungen?tab=inaktivitaet",
             ProbationRules.SettingKey => "/einstellungen?tab=module",
             LlmQuotaConfigService.SettingKey or NooseiPrompts.AddendumKey => "/einstellungen?tab=ki-regeln",
-            NooseiProviderService.SettingKey => "/einstellungen?tab=ki-anbieter",
+            NooseiProviderService.SettingKey or InventoryScanBudget.SettingKey => "/einstellungen?tab=ki-anbieter",
             CareerRequirementsService.SettingKey => "/bewerbungen?tab=anforderungen",
             RatingCategoryService.SettingKey => "/bewerbungen?tab=bewertung",
             RecruitingAutomationService.EnabledKey or RecruitingAutomationService.TemplateKey

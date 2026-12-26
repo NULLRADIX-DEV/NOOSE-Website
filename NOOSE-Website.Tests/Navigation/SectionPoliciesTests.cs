@@ -95,7 +95,7 @@ public sealed class SectionPoliciesTests
             .Concat([
                 FinancingConfigService.SettingKey, FoodLimitConfigService.SettingKey, InactivityRadarService.SettingKey,
                 ProbationRules.SettingKey, LlmQuotaConfigService.SettingKey, NooseiPrompts.AddendumKey,
-                NooseiProviderService.SettingKey, CareerRequirementsService.SettingKey,
+                NooseiProviderService.SettingKey, InventoryScanBudget.SettingKey, CareerRequirementsService.SettingKey,
                 RecruitingAutomationService.EnabledKey, RecruitingAutomationService.TemplateKey,
                 SystemSettingKeys.DiscordWebhookPrefix + "x", SystemSettingKeys.DiscordRolePrefix + "x",
             ]);

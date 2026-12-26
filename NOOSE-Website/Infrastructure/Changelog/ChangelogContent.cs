@@ -1196,7 +1196,9 @@ public static class ChangelogContent
                 + "musstest. Klick den Bildbereich an und füge ein.", "Bedienung"),
             Fix("3.2.79-seitenwechsel-ohne-umweg", "Ein Klick auf einen Link öffnet die nächste Seite wieder ohne "
                 + "zusätzliche Verzögerung.", "Bedienung"),
-            Fix("3.2.80-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
+            Neu("3.2.80-screenshot-auslesen", "Ein Screenshot vom Kofferraum oder Inventar füllt die Gegenstände in der "
+                + "Asservatenkammer aus. Gleiche werden zusammengezählt, du prüfst nur noch.", "Asservate"),
+            Fix("3.2.81-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
                 + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
         ]),
     ];

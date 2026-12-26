@@ -95,7 +95,7 @@ public sealed partial class ClaudeTransport(IHttpClientFactory httpFactory, LlmO
     public static Dictionary<string, JsonElement> Body(LlmRequest request, string model, LlmClaudeOptions o)
     {
         var (system, messages) = Wire(request.Messages);
-        var output = new JsonObject { ["effort"] = o.Effort };
+        var output = new JsonObject { ["effort"] = o.EffortFor(request.Context.Feature) };
         if (request.ResponseFormat is { Kind: LlmResponseFormatKind.JsonSchema } format)
         {
             output["format"] = new JsonObject
@@ -169,6 +169,11 @@ public sealed partial class ClaudeTransport(IHttpClientFactory httpFactory, LlmO
                     }
                     break;
                 case LlmRole.User:
+                    // pictures before text
+                    foreach (var image in m.Images ?? [])
+                    {
+                        Append(turns, "user", Picture(image));
+                    }
                     Append(turns, "user", Text(string.IsNullOrWhiteSpace(m.Content) ? "…" : m.Content!));
                     break;
                 case LlmRole.Tool:
@@ -265,6 +270,17 @@ public sealed partial class ClaudeTransport(IHttpClientFactory httpFactory, LlmO
     }
 
     private static JsonObject Text(string text) => new() { ["type"] = "text", ["text"] = text };
+
+    private static JsonObject Picture(LlmImage image) => new()
+    {
+        ["type"] = "image",
+        ["source"] = new JsonObject
+        {
+            ["type"] = "base64",
+            ["media_type"] = image.ContentType,
+            ["data"] = Convert.ToBase64String(image.Bytes),
+        },
+    };
 
     /// <summary>Ids from other upstreams may carry characters the API refuses.</summary>
     public static string ToolId(string? id)

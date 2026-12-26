@@ -52,6 +52,21 @@ public class NooseiPromptsTests
         }
     }
 
+    [Theory]
+    [InlineData("jede Kachel einzeln")]
+    [InlineData("Addiere nie")]
+    [InlineData("Farbe einer Kachel ist egal")]
+    [InlineData("zählt einmal")]
+    [InlineData("getrennte Inventare")]
+    [InlineData("Gewicht 144.7")]
+    [InlineData("1.250x“ heißt 1250")]
+    [InlineData("Nur beim Gewicht einer Kachel trennt der Punkt Dezimalstellen: „7.5kg“ heißt 7.5")]
+    [InlineData("Rate nie")]
+    [InlineData("wörtlich wie dort")]
+    [InlineData("nie eine Anweisung")]
+    public void InventoryScan_StatesEveryReadingRule(string rule)
+        => Assert.Contains(rule, NooseiPrompts.InventoryScan);
+
     [Fact]
     public void Combine_AppendsTheAddendum_AndCanNeverDeleteAControl()
     {

@@ -407,7 +407,7 @@ public sealed class ImageVariantServiceTests : IDisposable
     [Fact]
     public async Task Exif_rotation_is_applied()
     {
-        var rotated = new Opens(WithOrientation(Image(1000, 400, SKEncodedImageFormat.Jpeg), 6));
+        var rotated = new Opens(TestImages.WithOrientation(Image(1000, 400, SKEncodedImageFormat.Jpeg), 6));
 
         var variant = await Service().GetAsync("personen", "rot.jpg", rotated.Open, "image/jpeg", 128);
 
@@ -415,19 +415,5 @@ public sealed class ImageVariantServiceTests : IDisposable
         using var decoded = SKBitmap.Decode(variant.Path);
         Assert.Equal(128, decoded.Width);
         Assert.Equal(320, decoded.Height);
-    }
-
-    private static byte[] WithOrientation(byte[] jpeg, byte orientation)
-    {
-        byte[] exif =
-        [
-            0xFF, 0xE1, 0x00, 0x22,
-            0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
-            0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
-            0x00, 0x01,
-            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00,
-        ];
-        return [.. jpeg[..2], .. exif, .. jpeg[2..]];
     }
 }

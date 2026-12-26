@@ -4,6 +4,7 @@
 @using NOOSE_Website.Models.Llm
 @inject IOptions<LlmOptions> Options
 @inject IClaudeGiftService Gift
+@inject IInventoryScanBudget Scans
 @inject ISnackbar Snackbar
 
 <MudText Typo="Typo.h6" Class="mb-1">Geschenktes Kontingent</MudText>
@@ -11,7 +12,7 @@
     Solange das Monatsbudget reicht, antwortet FIBI über @Options.Value.Claude.Model auf Stufe
     <i>@Options.Value.Claude.Effort</i>, und keine Frage zieht Kontingent ab. Das Kontingent muss trotzdem reichen.
     Ist die Grenze für alle erreicht, fragt nur noch das Board geschenkt, danach läuft alles wieder über den
-    Anbieter oben und zählt normal.
+    Anbieter oben und zählt normal. Das Auslesen von Inventar-Screenshots hat ein eigenes Modell und eine eigene Grenze.
 </MudText>
 
 @if (_state is null || _settings is null)
@@ -59,6 +60,23 @@ else
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
             </MudStack>
         }
+
+        <MudText Typo="Typo.h6" Class="mt-6 mb-1">Inventar auslesen</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            FIBI liest Gegenstände aus Screenshots. Das kostet die Agenten kein Kontingent und zählt nicht ins Geschenk.
+        </MudText>
+        <MudSwitch T="bool" @bind-Value="_scanEnabled" Color="Color.Primary" Disabled="!_mayEdit" Class="mb-2"
+                   Label="Auslesen aktiv" />
+        <MudNumericField T="decimal" @bind-Value="_scanMonthly" Label="Grenze für alle" Min="0"
+                         Max="@InventoryScanSettings.MaxMonthlyUsd" Step="1" Variant="Variant.Outlined"
+                         Margin="Margin.Dense" Disabled="!_mayEdit" Adornment="Adornment.End" AdornmentText="$ / Monat"
+                         Style="max-width:220px;" />
+        @if (_mayEdit)
+        {
+            <MudStack Row="true" Spacing="2" Class="mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveScanAsync" Disabled="_busy">Speichern</MudButton>
+            </MudStack>
+        }
     }
     else
     {
@@ -80,6 +98,8 @@ else
     private bool _enabled;
     private decimal _monthly;
     private decimal _board;
+    private bool _scanEnabled;
+    private decimal _scanMonthly;
 
     private string StatusText => _state switch
     {
@@ -102,7 +122,44 @@ else
         _user = (await AuthStateTask).User;
         _maySeeCost = _user.IsAiOwner();
         _mayEdit = _maySeeCost && _user.MayWrite();
+        if (_maySeeCost)
+        {
+            await LoadScanAsync();
+        }
         await LoadAsync();
+    }
+
+    private async Task LoadScanAsync()
+    {
+        try
+        {
+            var scan = await Scans.GetEditableAsync();
+            _scanEnabled = scan.Enabled;
+            _scanMonthly = scan.MonthlyUsd;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SaveScanAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Scans.SaveAsync(new InventoryScanSettings { Enabled = _scanEnabled, MonthlyUsd = _scanMonthly }, _user);
+            Snackbar.Add("Auslesen gespeichert.", Severity.Success);
+            await LoadScanAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task LoadAsync()

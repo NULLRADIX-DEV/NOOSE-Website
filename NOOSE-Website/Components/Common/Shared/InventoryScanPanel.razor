@@ -1,0 +1,580 @@
+@* Reads inventory screenshots into counted items; the agent checks the list before it goes anywhere. *@
+@implements IDisposable
+@inject IInventoryScanService Scan
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject ILogger<InventoryScanPanel> Logger
+
+<MudPaper Class="pa-3" Outlined="true" data-einfuegen-zone="@(Images is null ? "1" : null)">
+    <MudStack Spacing="3">
+        <div>
+            <MudText Typo="Typo.subtitle2">Screenshot auslesen</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@Intro</MudText>
+        </div>
+
+        @if (_inventories is null)
+        {
+            @if (Images is null)
+            {
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                    <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PasteImageButton.TransportMaxBytes"
+                                      IsAllowedType="IsAllowedType" Disabled="Locked" Size="Size.Small" />
+                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/*"
+                                   MaximumFileCount="int.MaxValue" Disabled="Locked">
+                        <CustomContent>
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
+                                       OnClick="@context.OpenFilePickerAsync" Disabled="Locked">Bilder wählen</MudButton>
+                        </CustomContent>
+                        <SelectedTemplate />
+                    </MudFileUpload>
+                </MudStack>
+                @if (_pictures.Count > 0)
+                {
+                    <div class="d-flex flex-wrap gap-4">
+                        @foreach (var picture in _pictures)
+                        {
+                            <div @key="picture" class="noose-beweisbild-rahmen">
+                                <img src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                                     class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" Class="noose-beweisbild-weg"
+                                               OnClick="@(() => Remove(picture))" Disabled="Busy" aria-label="@($"{picture.Name} entfernen")" />
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-4">
+                    @foreach (var image in Images)
+                    {
+                        <div @key="image.Key" class="scan-auswahl">
+                            @if (image.PreviewUrl is not null)
+                            {
+                                <img src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
+                                     class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
+                            }
+                            <MudCheckBox T="bool" Dense="true" Size="Size.Small" Color="Color.Primary" Label="@image.Name"
+                                         Value="@IsChosen(image)" ValueChanged="@(on => Choose(image, on))" Disabled="@(!MayChoose(image))" />
+                            @if (image.AlreadyRead)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">schon ausgelesen</MudText>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
+            }
+            @if (_reading is not null)
+            {
+                <div role="status">
+                    <MudText Typo="Typo.body2" Class="mb-2">FIBI liest gerade, das kann bis zu zwei Minuten dauern.</MudText>
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                </div>
+                <div>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="Cancel"
+                               Disabled="@_reading.IsCancellationRequested">Abbrechen</MudButton>
+                </div>
+            }
+            else
+            {
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="ReadAsync"
+                               Disabled="@(!MayRead)">Auslesen</MudButton>
+                    @if (_state is { Available: false } closed && closed.Reason != _error)
+                    {
+                        <MudText Typo="Typo.body2">@closed.Reason</MudText>
+                    }
+                </MudStack>
+            }
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var picture in _pictures)
+                {
+                    <img @key="picture" src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                         class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+                }
+                @foreach (var image in _readImages)
+                {
+                    @if (image.PreviewUrl is not null)
+                    {
+                        <img @key="image.Key" src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
+                             class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
+                    }
+                    else
+                    {
+                        <MudButton @key="image.Key" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => EnlargeAsync(image))">@image.Name</MudButton>
+                    }
+                }
+            </div>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Klick ein Bild an, um es groß mit der Liste zu vergleichen.</MudText>
+            @if (SingleInventory && _inventories.Count > 1)
+            {
+                <MudText Typo="Typo.body2">Es sind mehrere Inventare zu sehen. Wähl eins davon aus.</MudText>
+                <MudRadioGroup T="int" Value="@PickedOne" ValueChanged="PickOne" Disabled="Disabled">
+                    @InventoryCards
+                </MudRadioGroup>
+            }
+            else
+            {
+                @InventoryCards
+            }
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
+            }
+            @if (HasItems)
+            {
+                <MudText Typo="Typo.body2">
+                    In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.
+                </MudText>
+            }
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                @if (HasItems)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
+                               Disabled="@(!MayApply)">Ersetzen</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
+                               Disabled="@(!MayApply)">Dazuzählen</MudButton>
+                }
+                else
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
+                               Disabled="@(!MayApply)">Übernehmen</MudButton>
+                }
+                <MudButton Size="Size.Small" OnClick="Clear" Disabled="Disabled">Verwerfen</MudButton>
+            </MudStack>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    /// <summary>The target already lists items, so the agent has to choose between replacing and adding.</summary>
+    [Parameter] public bool HasItems { get; set; }
+
+    /// <summary>Only one inventory may be taken over per read.</summary>
+    [Parameter] public bool SingleInventory { get; set; }
+
+    /// <summary>Pictures already stored elsewhere; null lets the panel collect its own.</summary>
+    [Parameter] public IReadOnlyList<StoredImage>? Images { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>An <see cref="InvalidOperationException"/> refuses: its text is shown and the result stays.</summary>
+    [Parameter, EditorRequired] public EventCallback<Applied> OnApply { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Pictures not read yet, a running read, or a list neither taken over nor discarded.</summary>
+    public bool HasOpenWork => _pictures.Count > 0 || _adding > 0 || _reading is not null || _inventories is not null;
+
+    /// <summary>A picture the parent keeps; loaded and prepared only when it is read.</summary>
+    /// <param name="FullUrl">Address of the original for the large view; without one it is built from the loaded picture.</param>
+    public sealed record StoredImage(string Key, string Name, string? PreviewUrl, bool AlreadyRead, Func<Task<LlmImage>> LoadAsync,
+        string? FullUrl = null);
+
+    /// <summary>What the agent took over, with the stored pictures it came from.</summary>
+    public sealed record Applied(IReadOnlyList<ScannedInventory> Inventories, bool Replace, IReadOnlyList<string> ImageKeys);
+
+    private sealed record Picture(string Name, byte[] Bytes, string Preview);
+
+    // cancelled, never disposed
+    private readonly CancellationTokenSource _closed = new();
+    private readonly List<Picture> _pictures = new();
+    private readonly HashSet<string> _known = new(StringComparer.Ordinal);
+    private List<string> _chosen = new();
+    private List<StoredImage> _readImages = new();
+    private HashSet<int> _picked = new();
+    private IReadOnlyList<ScannedInventory>? _inventories;
+    private InventoryScanState? _state;
+    private CancellationTokenSource? _reading;
+    private string? _error;
+    private int _adding;
+    private bool _applying;
+    private bool _enlarging;
+
+    private string Intro => Images is null
+        ? $"Füge bis zu {InventoryScanRules.MaxImages} Bilder vom Kofferraum oder Inventar ein, Strg+V geht auch. Gelesen wird erst mit „Auslesen“."
+        : $"Wähle bis zu {InventoryScanRules.MaxImages} Bilder aus. Gelesen wird erst mit „Auslesen“.";
+
+    private bool Busy => Disabled || _reading is not null;
+
+    private bool Locked => Busy || _state is not { Available: true };
+
+    private bool MayRead => !Locked && _inventories is null && _adding == 0
+        && (Images is null ? _pictures.Count : _chosen.Count) > 0;
+
+    private bool MayApply => !Disabled && !_applying && _inventories is { } found && _picked.Any(i => InventoryScanRules.HasContent(found[i]));
+
+    private int PickedOne => _picked.Count == 1 ? _picked.First() : -1;
+
+    protected override Task OnInitializedAsync() => RefreshStateAsync();
+
+    protected override void OnParametersSet()
+    {
+        if (Images is null)
+        {
+            return;
+        }
+        _chosen = InventoryScanRules.ChooseImages(_chosen, _known, Images.Select(i => (i.Key, i.AlreadyRead)));
+        _known.UnionWith(Images.Select(i => i.Key));
+    }
+
+    private async Task RefreshStateAsync()
+    {
+        try
+        {
+            var user = (await AuthStateTask).User;
+            _state = await Scan.GetStateAsync(user, _closed.Token);
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* page closed */
+        }
+    }
+
+    private static bool IsAllowedType(string contentType)
+        => contentType is "image/png" or "image/jpeg" or "image/webp";
+
+    private async Task AddFilesAsync(IReadOnlyList<IBrowserFile>? files)
+    {
+        foreach (var file in files ?? [])
+        {
+            if (Locked || _inventories is not null || _closed.IsCancellationRequested)
+            {
+                return;
+            }
+            if (_pictures.Count >= InventoryScanRules.MaxImages)
+            {
+                WarnFull();
+                return;
+            }
+            await AddAsync(file);
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddAsync(IBrowserFile file)
+    {
+        if (!IsAllowedType(file.ContentType))
+        {
+            Snackbar.Add("Dateityp nicht erlaubt (nur PNG, JPG und WebP).", Severity.Warning);
+            return;
+        }
+        if (file.Size > PasteImageButton.TransportMaxBytes)
+        {
+            Snackbar.Add($"Bild zu groß (max. {PasteImageButton.TransportMaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+            return;
+        }
+
+        _adding++;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var stream = file.OpenReadStream(PasteImageButton.TransportMaxBytes, _closed.Token))
+            {
+                await stream.CopyToAsync(buffer, _closed.Token);
+            }
+            var bytes = buffer.ToArray();
+            var preview = await Task.Run(() => ScanImage.PreviewAsync(Open(bytes), _closed.Token));
+            if (_closed.IsCancellationRequested)
+            {
+                return;
+            }
+            // another one came first
+            if (_pictures.Count >= InventoryScanRules.MaxImages)
+            {
+                WarnFull();
+                return;
+            }
+            _pictures.Add(new Picture(file.Name, bytes, preview));
+            _error = null;
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* page closed */
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadable(ex);
+        }
+        finally
+        {
+            _adding--;
+        }
+    }
+
+    private void WarnFull()
+        => Snackbar.Add($"Mehr als {InventoryScanRules.MaxImages} Bilder gehen nicht auf einmal.", Severity.Warning);
+
+    private void WarnUnreadable(Exception error)
+    {
+        if (!InventoryScanRules.IsRefusal(error))
+        {
+            Logger.LogError(error, "Bild zum Auslesen ließ sich nicht laden");
+        }
+        Snackbar.Add(InventoryScanRules.IsRefusal(error) ? error.Message : "Das Bild ließ sich nicht laden. Bitte versuch es noch einmal.",
+            Severity.Warning);
+    }
+
+    private Task EnlargeAsync(Picture picture)
+        => EnlargeAsync(picture.Name, () => LargeAsync(picture.Bytes));
+
+    private Task EnlargeAsync(StoredImage image)
+        => EnlargeAsync(image.Name, async () => image.FullUrl ?? await LargeAsync((await image.LoadAsync()).Bytes));
+
+    /// <summary>Builds the large copy on demand; only the open dialog holds it.</summary>
+    private async Task EnlargeAsync(string name, Func<Task<string>> addressAsync)
+    {
+        if (_enlarging)
+        {
+            return;
+        }
+        _enlarging = true;
+        try
+        {
+            var address = await addressAsync();
+            if (!_closed.IsCancellationRequested)
+            {
+                await ImageLightbox.ShowAsync(DialogService, [new ImageLightbox.LightboxImage(address, name)]);
+            }
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* page closed */
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadable(ex);
+        }
+        finally
+        {
+            _enlarging = false;
+        }
+    }
+
+    private Task<string> LargeAsync(byte[] bytes) => Task.Run(() => ScanImage.LargeAsync(Open(bytes), _closed.Token));
+
+    private void Remove(Picture picture)
+    {
+        if (!Busy)
+        {
+            _pictures.Remove(picture);
+        }
+    }
+
+    private bool IsChosen(StoredImage image) => _chosen.Contains(image.Key);
+
+    private bool MayChoose(StoredImage image)
+        => !Busy && (IsChosen(image) || _chosen.Count < InventoryScanRules.MaxImages);
+
+    private void Choose(StoredImage image, bool on)
+    {
+        _chosen.Remove(image.Key);
+        if (on && _chosen.Count < InventoryScanRules.MaxImages)
+        {
+            _chosen.Add(image.Key);
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        // one paid read
+        if (!MayRead)
+        {
+            return;
+        }
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _reading = reading;
+        _error = null;
+        try
+        {
+            var user = (await AuthStateTask).User;
+            var stored = Images?.Where(IsChosen).ToList();
+            var images = stored is null
+                ? await PrepareAsync(reading.Token)
+                : await LoadAsync(stored, reading.Token);
+            var result = await Scan.ReadAsync(images, user, reading.Token);
+            _readImages = stored ?? [];
+            _inventories = result.Inventories;
+            _picked = [.. InventoryScanRules.Preselect(result.Inventories, SingleInventory)];
+        }
+        catch (Exception) when (_closed.IsCancellationRequested)
+        {
+            /* page closed */
+        }
+        catch (OperationCanceledException) when (reading.IsCancellationRequested)
+        {
+            Snackbar.Add("Auslesen abgebrochen.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            if (!InventoryScanRules.IsRefusal(ex))
+            {
+                Logger.LogError(ex, "Auslesen eines Inventars unerwartet fehlgeschlagen");
+            }
+            _error = InventoryScanRules.ErrorText(ex);
+        }
+        finally
+        {
+            _reading = null;
+        }
+
+        // daily limit moved
+        await RefreshStateAsync();
+    }
+
+    private async Task<List<LlmImage>> PrepareAsync(CancellationToken cancellationToken)
+    {
+        var images = new List<LlmImage>();
+        foreach (var picture in _pictures.ToList())
+        {
+            // keeps the page responsive
+            images.Add(await Task.Run(() => ScanImage.PrepareAsync(Open(picture.Bytes), cancellationToken), cancellationToken));
+        }
+        return images;
+    }
+
+    private static async Task<List<LlmImage>> LoadAsync(List<StoredImage> stored, CancellationToken cancellationToken)
+    {
+        var images = new List<LlmImage>();
+        foreach (var image in stored)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            images.Add(await image.LoadAsync());
+        }
+        return images;
+    }
+
+    private static MemoryStream Open(byte[] bytes) => new(bytes, writable: false);
+
+    /// <summary>Stops a running read, if there is one.</summary>
+    public void Cancel() => _reading?.Cancel();
+
+    private void Pick(int index, bool on)
+    {
+        if (on)
+        {
+            _picked.Add(index);
+        }
+        else
+        {
+            _picked.Remove(index);
+        }
+    }
+
+    private void PickOne(int index) => _picked = [index];
+
+    private async Task ApplyAsync(bool replace)
+    {
+        if (!MayApply || _inventories is not { } found)
+        {
+            return;
+        }
+        // no second take-over
+        _applying = true;
+        _error = null;
+        try
+        {
+            await OnApply.InvokeAsync(new Applied(_picked.Order().Select(i => found[i]).ToList(), replace,
+                _readImages.Select(i => i.Key).ToList()));
+            Clear();
+        }
+        catch (InvalidOperationException ex) when (InventoryScanRules.IsRefusal(ex))
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    private void Clear()
+    {
+        _inventories = null;
+        _picked = [];
+        _readImages = [];
+        _chosen = [];
+        _pictures.Clear();
+        _error = null;
+    }
+
+    private RenderFragment InventoryCards => @<MudStack Spacing="2">
+        @for (var i = 0; i < (_inventories?.Count ?? 0); i++)
+        {
+            var index = i;
+            var inventory = _inventories![i];
+            var title = inventory.Title ?? "Inventar";
+            <MudPaper Class="pa-3" Outlined="true">
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                    @if (_inventories.Count == 1)
+                    {
+                        <MudText Typo="Typo.subtitle2">@title</MudText>
+                    }
+                    else if (SingleInventory)
+                    {
+                        <MudRadio T="int" Value="@index" Color="Color.Primary" Dense="true">@title</MudRadio>
+                    }
+                    else
+                    {
+                        <MudCheckBox T="bool" Dense="true" Color="Color.Primary" Label="@title" Value="@_picked.Contains(index)"
+                                     ValueChanged="@(on => Pick(index, on))" Disabled="Disabled" />
+                    }
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@InventoryScanRules.CountText(inventory)</MudText>
+                    @if (inventory.Verified)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" Title="Summe stimmt" />
+                    }
+                </MudStack>
+                @foreach (var warning in inventory.Warnings)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">@warning</MudAlert>
+                }
+                @if (InventoryScanRules.MoneyText(inventory) is { } money)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">
+                        @money Schwarzgeld und Grüngeld werden nicht hier, sondern in der
+                        <MudLink Href="/kasse" Target="_blank" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
+                    </MudAlert>
+                }
+                @if (inventory.Items.Count > 0)
+                {
+                    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mt-2">
+                        <thead>
+                            <tr><th>Gegenstand</th><th class="text-right">Menge</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in inventory.Items)
+                            {
+                                <tr>
+                                    <td class="scan-name">
+                                        @item.Name
+                                        @if (item.ItemId is null)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">neu im Katalog</MudChip>
+                                        }
+                                        @if (item.ReadAs is not null)
+                                        {
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">gelesen als @item.ReadAs</MudText>
+                                        }
+                                    </td>
+                                    <td class="text-right">@InventoryScanRules.Number(item.Quantity)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudPaper>
+        }
+    </MudStack>;
+
+    public void Dispose() => _closed.Cancel();
+}
