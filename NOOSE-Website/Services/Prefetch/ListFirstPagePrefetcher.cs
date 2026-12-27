@@ -37,8 +37,8 @@ public sealed class ListFirstPagePrefetcher(
     public static PersonListQuery PeopleQuery(ClaimsPrincipal user)
         => new PersonListFilter().Query(PersonListOrders.FirstRequest(), user.GetAgentId());
 
-    public static FactionListQuery FactionsQuery()
-        => new(FirstPage(new ListSort("gefaehrdung", true)), ArchiveFilter.Active, null, null, false);
+    /// <summary>The faction list as it opens.</summary>
+    public static FactionListQuery FactionsQuery() => new FactionListFilter().Query(FactionListOrders.FirstRequest());
 
     public static CaseListQuery CasesQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
 

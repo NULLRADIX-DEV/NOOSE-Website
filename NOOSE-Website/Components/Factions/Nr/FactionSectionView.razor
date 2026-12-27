@@ -1,0 +1,165 @@
+@* One section of a faction record: its own component, or a panel shared with other records in its section form. *@
+@using NOOSE_Website.Components.Organisations.Nr
+@using NOOSE_Website.Models.Organisations
+@inject IFactionService FactionService
+@inject IFactionPhotoStorageService PhotoStorage
+
+@switch (Link.Slug)
+{
+    case "stammdaten":
+        <FactionDetailsSection Link="Link" Faction="Faction" Picture="Picture" User="User" BodyLoaded="BodyLoaded" MayInline="MayInline"
+                               Of="Of" Patch="Patch" Links="Links" Freshness="Freshness"
+                               Members="@(Picture.Members ? Data.Members : null)" Notices="Notices" />
+        break;
+    case "einstufung":
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead"
+                     Scene="@Picture.Image">
+            <ClassificationPanel AsNr="true" Current="Faction.Classification" History="ClassificationHistory" User="User"
+                                 OnSet="ClassificationSet" EntityType="@nameof(Faction)" EntityId="@Faction.Id"
+                                 TargetDesignation="@($"{Faction.Name} ({Faction.CaseNumber})")" />
+        </SectionPage>
+        break;
+    case "gefaehrdung":
+        <FactionHazardSection Link="Link" FactionId="@Faction.Id" Score="Picture.Score" Confidence="Picture.Confidence"
+                              DetailJson="@ThreatJson" ThreatLoaded="ThreatLoaded" ThreatShown="ThreatShown" ThreatHidden="ThreatHidden"
+                              Notices="Notices" />
+        break;
+    case "zusatzfelder":
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
+                     Lead="Felder, die das FIB selbst festgelegt hat.">
+            <CustomFieldsPanel AsNr="true" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" />
+        </SectionPage>
+        break;
+    case "oeffentlich":
+        <PublicFactionProfilePanel Link="Link" FactionId="@Faction.Id" User="User" Changed="PublicChanged" Notices="Notices" />
+        break;
+    case "mitglieder":
+        <FactionMembersSection Link="Link" FactionId="@Faction.Id" User="User" Ranks="Picture.Ranks" Preloaded="Data.Members"
+                               Changed="MembersChanged" Notices="Notices" />
+        break;
+    case "agents":
+        <OrgAgentsSection Link="Link" User="User" Owner="der Fraktion" Load="LoadAgentsAsync" Allocate="AllocateAsync"
+                          SetLead="SetLeadAsync" Remove="RemoveAgentAsync" Changed="LeadChanged" Notices="Notices" />
+        break;
+    case "bestaende":
+        <FactionStockSection Link="Link" FactionId="@Faction.Id" Picture="Picture" Routes="Data.Routes" BodyLoaded="BodyLoaded"
+                             MayInline="MayInline" MayCreateRoute="@(!IsPartner && User.MayWrite() && !Faction.IsArchived)" Of="Of"
+                             Patch="Patch" Notices="Notices" />
+        break;
+    case "beziehungen":
+        <OrgRelationsSection Link="Link" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" Notices="Notices" />
+        break;
+    case "doks":
+        <OrgDocsSection Link="Link" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "aktivitaeten":
+        <OrgActivitiesSection Link="Link" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" Notices="Notices" />
+        break;
+    case "informanten":
+        <OrgInformantsSection Link="Link" FactionId="@Faction.Id" User="User" Notices="Notices" />
+        break;
+    case "entfuehrungen":
+        <AbductionsPanel Section="Link" Notices="Notices" PerpetratorType="@nameof(Faction)" PerpetratorId="@Faction.Id" />
+        break;
+    case "asservate-mitglieder":
+        <EvidenceOwnerPanel Section="Link" Notices="Notices" FactionId="@Faction.Id" />
+        break;
+    case "fotos":
+        <OrgPhotosSection Link="Link" EntityType="@nameof(Faction)" EntityId="@Faction.Id" ChildType="@nameof(FactionPhoto)"
+                          Photos="Picture.Photos" User="User" MaxBytes="PhotoStorage.MaxBytes" IsAllowedType="PhotoStorage.IsAllowedType"
+                          Add="AddPhotoAsync" SetTitle="SetTitleAsync" Remove="RemovePhotoAsync" Changed="PhotosChanged" Notices="Notices" />
+        break;
+    case "quellen":
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" />
+        break;
+    case "historie":
+        <TimelinePanel Section="Link" Notices="Notices" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" NewSince="Since"
+                       @key="HistoryKey" />
+        break;
+    case "kommentare":
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" />
+        break;
+    case "wiedervorlagen":
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" />
+        break;
+    case "ki-kurzbrief":
+        <KiBriefPanel Section="Link" Notices="Notices" EntityType="@nameof(Faction)" EntityId="@Faction.Id" User="User" />
+        break;
+}
+
+@code {
+    /// <summary>The open section, already checked against the viewer's rights.</summary>
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Faction Faction { get; set; } = default!;
+
+    /// <summary>What the viewer may see of the record.</summary>
+    [Parameter, EditorRequired] public FactionPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public FactionRecordData Data { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter] public FactionFreshness? Freshness { get; set; }
+
+    [Parameter, EditorRequired] public Func<FactionField, string?> Of { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<FactionField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public EventCallback MembersChanged { get; set; }
+
+    [Parameter] public EventCallback LeadChanged { get; set; }
+
+    [Parameter] public EventCallback PhotosChanged { get; set; }
+
+    [Parameter] public EventCallback PublicChanged { get; set; }
+
+    [Parameter] public List<ClassificationHistory> ClassificationHistory { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> ClassificationSet { get; set; }
+
+    [Parameter] public string? ThreatJson { get; set; }
+
+    [Parameter] public bool ThreatLoaded { get; set; }
+
+    [Parameter] public EventCallback ThreatShown { get; set; }
+
+    [Parameter] public Action? ThreatHidden { get; set; }
+
+    /// <summary>Previous visit, for the timeline's marks.</summary>
+    [Parameter] public DateTime? Since { get; set; }
+
+    [Parameter] public Guid HistoryKey { get; set; }
+
+    /// <summary>Sentences above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private string? ClassificationLead
+        => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+
+    private async Task<List<OrgAgent>> LoadAgentsAsync() => FactionEntries.Agents(await FactionService.GetAgentsAsync(Faction.Id));
+
+    private Task AllocateAsync(string agentId, bool asLead) => FactionService.AgentAllocateAsync(Faction.Id, agentId, asLead, User);
+
+    private Task SetLeadAsync(string allocationId, bool lead) => FactionService.InvestigationLeadSetAsync(allocationId, lead, User);
+
+    private Task RemoveAgentAsync(string allocationId) => FactionService.AgentRemoveAsync(allocationId, User);
+
+    private Task AddPhotoAsync(Stream content, string name, string contentType, long size)
+        => FactionService.PhotoAddAsync(Faction.Id, content, name, contentType, size, User);
+
+    private Task SetTitleAsync(string photoId) => FactionService.AsTitleImageSetAsync(photoId, User);
+
+    private Task RemovePhotoAsync(string photoId) => FactionService.PhotoRemoveAsync(photoId, User);
+}

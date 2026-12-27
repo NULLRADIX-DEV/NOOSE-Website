@@ -1,0 +1,124 @@
+@* "Agenten" of an organisation: who looks after it and who leads; leadership and leads manage. *@
+@using NOOSE_Website.Models.Organisations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch niemand zugeteilt." Tools="@(_canManage || _isLeadership ? Tools : null)" />
+        @if (_canManage)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AllocateAsync">Agent hinzufügen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<Task<List<OrgAgent>>> Load { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<string, bool, Task> Allocate { get; set; } = default!;
+
+    /// <summary>Sets or clears the lead mark of an allocation.</summary>
+    [Parameter, EditorRequired] public Func<string, bool, Task> SetLead { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<string, Task> Remove { get; set; } = default!;
+
+    /// <summary>"der Fraktion" and the like, for the question before removing.</summary>
+    [Parameter, EditorRequired] public string Owner { get; set; } = string.Empty;
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _isLeadership;
+    private bool _canManage;
+    private List<OrgAgent> _agents = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // the demo account ranks as leadership but only reads
+        _isLeadership = User.IsLeadership() && User.MayWrite();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _agents = await Load();
+        _entries = OrgEntries.Agents(_agents);
+        // leadership or an investigation lead may manage
+        var myId = User.GetAgentId();
+        _canManage = _isLeadership || (User.MayWrite() && _agents.Any(a => a.AgentId == myId && a.IsLead));
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var agent = _agents[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {agent.Name}")">
+            @if (_isLeadership)
+            {
+                <button type="button" @onclick="() => ToggleLeadAsync(agent)">
+                    @(agent.IsLead ? "Ermittlungsleiter-Markierung entfernen" : "Als Ermittlungsleiter markieren")
+                </button>
+            }
+            @if (_canManage)
+            {
+                <button type="button" @onclick="() => RemoveAsync(agent)">Zuteilung aufheben</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AllocateAsync()
+    {
+        var exclusion = _agents.Select(a => a.AgentId).ToList();
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), _isLeadership);
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(() => Allocate(choice.AgentId, choice.AsInvestigationLead), "Agent zugeteilt.");
+    }
+
+    private Task ToggleLeadAsync(OrgAgent agent)
+        => RunAsync(() => SetLead(agent.Id, !agent.IsLead),
+            agent.IsLead ? "Ermittlungsleiter-Markierung entfernt." : "Als Ermittlungsleiter markiert.");
+
+    private async Task RemoveAsync(OrgAgent agent)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Zuteilung aufheben?",
+                $"„{agent.Name}“ wird {Owner} nicht mehr zugeteilt.", "Entfernen"))
+        {
+            return;
+        }
+        await RunAsync(() => Remove(agent.Id), "Zuteilung aufgehoben.");
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await ReloadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

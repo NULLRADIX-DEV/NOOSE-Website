@@ -1,7 +1,9 @@
 @page "/fraktionen/{Id}"
+@using NOOSE_Website.Components.Factions.Nr
+@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
 @inject IFactionService FactionService
 @inject IRecordOpenService OpenService
 @inject PrefetchCache Prefetch
@@ -10,389 +12,99 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ISystemSettingService Settings
 @inject ISapGrantService SapGrants
+@inject IRecordUrgencyService Urgency
+@inject IRecencyService Recency
+@inject ITagService TagService
+@inject ILinkService LinkService
+@inject IInvestigationLinkService InvestigationLinks
+@inject IPersonDocService DocService
+@inject ICommentService CommentService
+@inject IFollowupService FollowupService
+@inject ISourceService SourceService
 @inject NOOSE_Website.Services.Public.IPublicFactionProfileService PublicProfiles
 @implements IDisposable
 
+@* the frame: loads the record, then shows the overview, the search inside it or one section *@
+@{
+    var view = Compose();
+}
+
 <PageTitle>@(_faction?.Name ?? "Fraktion") · FIB</PageTitle>
+
+<RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_faction is null)
+else if (_faction is null || view.Active is null || view.Head is null || view.Picture is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Fraktion nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Fraktion nicht gefunden oder nicht zugänglich (vielleicht eingestuft).</p>
+    </section>
+}
+else if (view.Active.Slug == OrgSections.Overview)
+{
+    <FactionOverview @key="@($"{_faction.Id}:ueberblick")" Faction="_faction" Picture="view.Picture" Links="view.Links" Data="_data"
+                     BodyLoaded="_bodyLoaded" NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })"
+                     Tags="@(_isPartner ? [] : _header?.Tags ?? [])" Facts="view.Head.Facts" Notices="@Notices(view.Head)" Actions="@Actions" />
+}
+else if (view.Active.Slug == OrgSections.Search)
+{
+    <RecordSearchView @key="@($"{_faction.Id}:inhalt")" Heading="@view.Active.Question" Sections="@(() => SearchEntries(view))"
+                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Image" Unsearched="@Unsearched(view.Links)" />
 }
 else
 {
-    @if (_publicBanner is { Status: PublicProfileStatus.Veroeffentlicht } banner)
-    {
-        @* only the published state: a draft is not outside, and its existence is an internal matter *@
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-4">
-            Diese Organisation ist öffentlich dargestellt (@PublicFactionStandingDisplay.Name(banner.Standing)).
-        </MudAlert>
-    }
-
-    @if (_faction.IsArchived)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                <div>
-                    <MudText Typo="Typo.body2">
-                        Archiviert am @(_faction.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—") —
-                        erscheint nicht in Listen, Auswahllisten und der Standardsuche.
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_faction.ArchiveReason))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Grund: @_faction.ArchiveReason</MudText>
-                    }
-                </div>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Unarchive"
-                               OnClick="UnarchiveAsync">Zurückholen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-        <FactionCard Faction="_faction" MemberCount="_members.Count" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)"
-                        Settled="Settled" RankCount="_body.Ranks.Count"
-                        StockCount="@(_body.WeaponStock.Count + _body.Inventory.Count)" TitleImagePhotoId="@RecordAvatar.ProfileId(_faction.Photos)"
-                        User="_user" Changed="NewLoadAsync"
-                        Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
-                     Footer="@(_isPartner ? null : Tags)">
-            <Actions>
-            @if (_header is not null)
-            {
-                <CompromisedBadge EntityType="@nameof(Faction)" EntityId="@_faction.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-            }
-            <ActionDrops>
-                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/fraktionen/{Id}/druck")" Target="_blank" />
-                <DossierExportButton AsDrop="true" EntityType="@nameof(Faction)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton EntityType="@nameof(Faction)" EntityId="@_faction.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_faction)" Preloaded="_header" AsDrop="true" />
-                    }
-                    else if (_hasChannels)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_faction.IsArchived)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                </AuthorizeView>
-            </ActionDrops>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/fraktionen/{_faction.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            </Actions>
-        </FactionCard>
-
-    @if (_faction.SecrecyLevel == DocumentClassification.Sap)
-    {
-        <SapMembersPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
-    }
-
-    @if (_renderTabs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-        </MudAlert>
-    }
-    else
-    {
-    @if (TabOn("historie"))
-    {
-        <SinceLastVisitBar EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
-    }
-    <RecordSectionRail>
-        @if (TabOn("stammdaten"))
-        {
-        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            <div class="noose-karte-stapel">
-                <dl class="noose-angaben">
-                    @foreach (var field in MasterData)
-                    {
-                        <div>
-                            <dt>@FactionFieldDisplay.Label(field)</dt>
-                            <dd>
-                                @if (_mayInline)
-                                {
-                                    <InlineField Bare="true" Editable="true" Label="@FactionFieldDisplay.Label(field)" Kind="InlineFieldKind.Text"
-                                                 Value="@Of(field)" Save="@(SaveOf(field))" />
-                                }
-                                else
-                                {
-                                    @(Of(field) ?? "—")
-                                }
-                            </dd>
-                        </div>
-                    }
-                    @if (_mayInline)
-                    {
-                        <div>
-                            <dt>@FactionFieldDisplay.Label(FactionField.EstimatedMemberCount)</dt>
-                            <dd>
-                                <InlineField Bare="true" Editable="true" Label="@FactionFieldDisplay.Label(FactionField.EstimatedMemberCount)"
-                                             Kind="InlineFieldKind.Text" Value="@Of(FactionField.EstimatedMemberCount)"
-                                             Save="@(SaveOf(FactionField.EstimatedMemberCount))" />
-                            </dd>
-                        </div>
-                    }
-                    <div>
-                        <dt>Erstellt</dt>
-                        <dd>@_faction.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</dd>
-                    </div>
-                    @if (_faction.ModifiedAt is { } modified)
-                    {
-                        <div>
-                            <dt>Zuletzt geändert</dt>
-                            <dd>@modified.ToLocalTime().ToString("dd.MM.yyyy")</dd>
-                        </div>
-                    }
-                </dl>
-                @if (!Settled)
-                {
-                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-                }
-                else
-                {
-                    @foreach (var (field, icon) in Texts)
-                    {
-                        <InlineField @key="field" Label="@FactionFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
-                                     DraftKey="@(DraftKeys.In($"fraktion:{_faction.Id}", field.ToString().ToLowerInvariant()))"
-                                     ImageOwnerType="@nameof(Faction)" ImageOwnerId="@_faction.Id" Save="@(SaveOf(field))" />
-                    }
-                    <div class="noose-profilraster">
-                        <InlineRankList Editable="_mayInline" Value="@Of(FactionField.Ranks)" Save="@(SaveOf(FactionField.Ranks))" />
-                        @if (TabOn("bestaende"))
-                        {
-                            <ProfileList Title="Routen" Icon="@Icons.Material.Filled.Route" Values="@_routes.Where(r => !r.IsArchived).Select(r => r.Designation)" />
-                        }
-                        @if (TabOn("mitglieder"))
-                        {
-                            <ProfileList Title="Leitung" Icon="@Icons.Material.Filled.Star" Values="StockTexts(_members.Where(m => m.IsLead).Select(m => (m.Person!.Name, m.Rank)))" />
-                        }
-                    </div>
-                }
-            </div>
-        </RecordSection>
-        }
-        @if (TabOn("mitglieder"))
-        {
-        <RecordSection Group="Struktur" Slug="mitglieder" Label="Mitglieder" Icon="@Icons.Material.Filled.Groups">
-            @if (_membersLoaded)
-            {
-                <MembersPanel FactionId="@_faction.Id" User="_user" Ranks="_ranks" Preloaded="_members" Changed="MembersModifiedAsync" />
-            }
-            else
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="12rem" />
-            }
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Struktur" Slug="agents" Label="Zugeteilte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-            <FactionAgentsPanel FactionId="@_faction.Id" User="_user" Changed="InvestigationLeadRefreshAsync" />
-        </RecordSection>
-        <RecordSection Group="Ermittlung" Slug="informanten" Label="Informanten" Icon="@Icons.Material.Filled.VisibilityOff">
-            <FactionInformantsPanel FactionId="@_faction.Id" User="_user" />
-        </RecordSection>
-        <RecordSection Group="Ermittlung" Slug="entfuehrungen" Label="Verübte Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-            <AbductionsPanel PerpetratorType="@nameof(Faction)" PerpetratorId="@_faction.Id" />
-        </RecordSection>
-        <RecordSection Group="Ermittlung" Slug="asservate-mitglieder" Label="Asservate (Mitglieder)" Icon="@Icons.Material.Filled.Inventory">
-            <EvidenceOwnerPanel FactionId="@_faction.Id" />
-        </RecordSection>
-        @* never partner-visible *@
-        <RecordSection Group="Akte" Slug="oeffentlich" Label="Öffentliches Profil" Icon="@Icons.Material.Filled.Public">
-            <PublicFactionProfilePanel FactionId="@_faction.Id" User="_user" Changed="PublicProfileReloadAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("bestaende"))
-        {
-        <RecordSection Group="Struktur" Slug="bestaende" Label="Bestände" Icon="@Icons.Material.Filled.Inventory2">
-            @if (!(_bodyLoaded && _routesLoaded))
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="10rem" />
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    <div class="noose-profilraster">
-                        <InlineProfileList Title="Waffenbestand" Icon="@Icons.Material.Filled.GpsFixed" Editable="_mayInline" Value="@Of(FactionField.WeaponStock)"
-                                           Save="@(SaveOf(FactionField.WeaponStock))" Type="SuggestionType.Weapon" MainPlaceholder="Waffe" ExtraPlaceholder="Menge (optional)" />
-                        <InlineProfileList Title="Inventar" Icon="@Icons.Material.Filled.Inventory2" Editable="_mayInline" Value="@Of(FactionField.Inventory)"
-                                           Save="@(SaveOf(FactionField.Inventory))" Type="SuggestionType.Inventory" MainPlaceholder="Gegenstand" ExtraPlaceholder="Menge (optional)" />
-                    </div>
-                    <FactionDrugRoutesPanel FactionId="@_faction.Id" Routes="_routes" MayCreate="@(!_isPartner && _user.MayWrite() && !_faction.IsArchived)" />
-                </MudStack>
-            }
-        </RecordSection>
-        }
-        @if (TabOn("aktivitaeten"))
-        {
-        <RecordSection Group="Ermittlung" Slug="aktivitaeten" Label="Einsätze" Icon="@Icons.Material.Filled.Radar">
-            <AgentActivityLinkedPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("fotos"))
-        {
-        <RecordSection Group="Anhänge" Slug="fotos" Label="Fotos" Icon="@Icons.Material.Filled.PhotoLibrary">
-            <FactionPhotoGallery FactionId="@_faction.Id" User="_user" Changed="PhotosModifiedAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("einstufung"))
-        {
-        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-            <ClassificationPanel Current="_faction.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                             EntityType="@nameof(Faction)" EntityId="@_faction.Id" TargetDesignation="@($"{_faction.Name} ({_faction.CaseNumber})")" />
-        </RecordSection>
-        }
-        @if (TabOn("gefaehrdung"))
-        {
-        <RecordSection Group="Akte" Slug="gefaehrdung" Label="Gefährdung" Icon="@Icons.Material.Filled.Warning">
-            <SectionShown Shown="ThreatShownAsync" Hidden="ThreatHidden" />
-            @if (_threatLoaded)
-            {
-                <div class="noose-eintritt">
-                    <HazardPanel Score="_faction.ThreatScore" Confidence="_faction.ThreatConfidence"
-                                 DetailJson="@_threatJson" />
-                </div>
-            }
-            else
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="10rem" />
-            }
-            <MudDivider Class="my-4" />
-            <RecordThreatTrend EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
-        </RecordSection>
-        }
-        @if (TabOn("doks"))
-        {
-        <RecordSection Group="Ermittlung" Slug="doks" Label="Doks" Icon="@Icons.Material.Filled.Description">
-            <OrgDocsPanel OrgType="@nameof(Faction)" OrgId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("beziehungen"))
-        {
-        <RecordSection Group="Struktur" Slug="beziehungen" Label="Beziehungen" Icon="@Icons.Material.Filled.Hub">
-            <OrgRelationsPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("quellen"))
-        {
-        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("wiedervorlagen"))
-        {
-        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-            <FollowupPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("kommentare"))
-        {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("zusatzfelder"))
-        {
-        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-            <CustomFieldsPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-filtered timeline *@
-        @if (TabOn("historie"))
-        {
-        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" NewSince="_since" @key="_historyKey" />
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.SmartToy">
-            <KiBriefPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" />
-        </RecordSection>
-        }
-    </RecordSectionRail>
-    }
+    <FactionSectionView @key="@($"{_faction.Id}:{view.Active.Slug}")" Link="view.Active" Faction="_faction" Picture="view.Picture"
+                        Data="_data" Links="view.Links" User="_user" IsPartner="_isPartner" BodyLoaded="_bodyLoaded"
+                        MayInline="_mayInline" Freshness="view.Freshness" Of="Of" Patch="PatchAsync" Changed="NewLoadAsync"
+                        MembersChanged="MembersModifiedAsync" LeadChanged="InvestigationLeadRefreshAsync"
+                        PhotosChanged="PhotosModifiedAsync" PublicChanged="PublicProfileReloadAsync"
+                        ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                        ThreatJson="@_threatJson" ThreatLoaded="_threatLoaded" ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden"
+                        Since="_since" HistoryKey="_historyKey" Notices="@Notices(view.Head)" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
-
-    private RenderFragment Tags => __builder =>
-    {
-        if (_header is not null)
-        {
-            <TagChips EntityType="@nameof(Faction)" EntityId="@_faction!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-        }
-        else
-        {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
-        }
-    };
-
     private bool _isPartner;
     // slot reserved early
     private bool _hasChannels;
-    private bool _leadLoaded;
-    private Faction? _faction;
-    private FactionBody _body = EmptyBody;
-    private bool _bodyLoaded;
     private bool _mayInline;
     // list panel reloads
     private int _sapVersion;
-    private List<FactionMember> _members = new();
-    private bool _membersLoaded;
-    private List<string> _investigationLead = new();
-    private List<string> _ranks = new();
+    private Faction? _faction;
+    private FactionBody _body = EmptyBody;
+    private bool _bodyLoaded;
     private List<ClassificationHistory> _classificationHistory = new();
-    private ClaimsPrincipal _user = default!;
-    private List<DrugRoute> _routes = new();
-    private bool _routesLoaded;
+    private bool _historyLoaded;
+    private List<string> _investigationLead = new();
     private RecordHeaderState? _header;
     private PublicFactionProfileBanner? _publicBanner;
     private string? _threatJson;
     private bool _threatLoaded;
     private bool _threatOpen;
+    // what overview, sections and search need beside the record
+    private FactionRecordData _data = new();
+    private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    // section of the last load
+    private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
     // previous visit
@@ -401,20 +113,176 @@ else
 
     private static readonly FactionBody EmptyBody = new(null, null, null, [], [], []);
 
-    private bool Settled => _bodyLoaded && _membersLoaded && _routesLoaded;
-
-    // every section slug on this page; the rail owns which one is active
-    private static readonly string[] _tabs =
-    {
-        "stammdaten", "mitglieder", "agents", "bestaende", "aktivitaeten", "fotos", "einstufung", "gefaehrdung", "doks",
-        "beziehungen", "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie",
-    };
-
     // partner tab gating: null = no restriction (internal/unconfigured/individually released)
     private IReadOnlySet<string>? _visibleTabs;
-    private List<string> _renderTabs = new();
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
-    private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (s != "agents" || !_isPartner) && TabOn(s)).ToList();
+
+    private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, FactionHeadFacts? Head = null,
+        IReadOnlyDictionary<string, int>? Counts = null, FactionPicture? Picture = null, FactionFreshness? Freshness = null);
+
+    private OrgSectionContext ContextOf(Faction faction)
+        => new(faction.Id, faction.Name, _isPartner, _user.MayWrite(), _visibleTabs);
+
+    private string Section => _faction is { } faction ? FactionSections.Find(ContextOf(faction), Tab).Slug : string.Empty;
+
+    // overview and search read what only they load
+    private bool ShowsRecord => _faction is not null && Section is OrgSections.Overview or OrgSections.Search;
+
+    private bool RecordLoaded => _bodyLoaded && _data.Urgent is not null
+        && (!TabOn("mitglieder") || _data.Members is not null || _data.Failed.Contains("members"))
+        && (!TabOn("historie") || _data.TimelineComplete);
+
+    private PageView Compose()
+    {
+        if (_load || _faction is not { } faction)
+        {
+            return new PageView([]);
+        }
+        var context = ContextOf(faction);
+        var links = FactionSections.For(context);
+        var picture = FactionPicture.For(faction, _bodyLoaded ? _body : null, links);
+        var freshness = _data.Recency is { } settings
+            ? FactionFreshness.For(faction, settings, !_isPartner, DateTime.UtcNow)
+            : null;
+        var counts = FactionEntries.Counts(picture, _data, _historyLoaded ? _classificationHistory : null, links);
+        return new PageView(links, FactionSections.Find(context, Tab),
+            FactionFacts.Choose(FactsOf(faction, picture, freshness), DateTime.UtcNow), counts, picture, freshness);
+    }
+
+    // leaves out what the viewer's sections hide
+    private FactionFactInput FactsOf(Faction faction, FactionPicture picture, FactionFreshness? freshness) => new()
+    {
+        ShowsHazard = picture.Hazard,
+        Score = picture.Score,
+        State = faction.IsStateFaction,
+        Bad = faction.IsBadFaction,
+        Members = picture.Members ? _data.Members?.Count : null,
+        Estimated = picture.Estimated,
+        Leads = _isPartner ? [] : _investigationLead,
+        Secrecy = faction.SecrecyLevel,
+        Classification = faction.Classification,
+        IsPartner = _isPartner,
+        Freshness = freshness,
+        Colour = picture.Colour,
+        Radio = picture.Radio,
+        IssuingTimes = picture.IssuingTimes,
+        Archived = faction.IsArchived,
+        ArchivedAt = faction.ArchivedAt,
+        ArchiveReason = faction.ArchiveReason,
+    };
+
+    // built only when the search asks
+    private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
+        => view.Picture is { } picture
+            ? FactionEntries.BySection(picture, _data, _historyLoaded ? _classificationHistory : null,
+                _isPartner ? [] : _header?.Tags ?? [], view.Links)
+            : [];
+
+    // never read for the search, or not read this time
+    private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => FactionSections.NeverSearched.Contains(l.Slug)
+                || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
+            .Select(l => l.Name)
+            .ToList();
+
+    // the load behind each section's entries
+    private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
+    {
+        ["mitglieder"] = "members", ["agents"] = "agents", ["beziehungen"] = "ties", ["doks"] = "docs", ["historie"] = "timeline",
+        ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
+    };
+
+    private RenderFragment Notices(FactionHeadFacts head) => __builder =>
+    {
+        if (_faction is null)
+        {
+            return;
+        }
+        @* only the published state: a draft is not outside, and its existence is an internal matter *@
+        @if (_publicBanner is { Status: PublicProfileStatus.Veroeffentlicht } banner)
+        {
+            <p class="lead"><span class="alarm">Öffentlich</span> Diese Organisation ist öffentlich dargestellt (@PublicFactionStandingDisplay.Name(banner.Standing)).</p>
+        }
+        @foreach (var notice in head.Notices)
+        {
+            <p class="lead">@notice.Text</p>
+        }
+        @if (_header is not null)
+        {
+            <CompromisedNotice Sources="_header.Compromises" Linked="!_isPartner" />
+        }
+        @if (_faction.SecrecyLevel == DocumentClassification.Sap)
+        {
+            <SapMembersPanel EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+        }
+        @if (_faction.IsArchived)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="zurueck">
+                <p class="weiter"><button type="button" class="leise" @onclick="UnarchiveAsync">Zurückholen</button></p>
+            </AuthorizeView>
+        }
+    };
+
+    // every action of the old head, each behind the same check
+    private RenderFragment Actions => __builder =>
+    {
+        if (_faction is null)
+        {
+            return;
+        }
+        <div class="taten">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="haupt">
+                <a class="knopf" href="@($"/fraktionen/{_faction.Id}/bearbeiten")">Bearbeiten</a>
+            </AuthorizeView>
+            <MoreMenu>
+                <span>Aktenzeichen @_faction.CaseNumber</span>
+                <a href="@($"/fraktionen/{Id}/druck")" target="_blank">Drucken</a>
+                <DossierExportButton AsPlain="true" EntityType="@nameof(Faction)" EntityId="@Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton EntityType="@nameof(Faction)" EntityId="@_faction.Id" User="_user" Followed="_headFollowed"
+                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                    <JobCreateButton AsPlain="true" EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(Faction)" EntityId="@_faction.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_faction)" Preloaded="_header" AsPlain="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <button type="button" disabled>In Discord teilen</button>
+                    }
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsPlain="true" EntityType="@nameof(Faction)" EntityId="@_faction.Id" />
+                </AuthorizeView>
+                @if (_mayInline)
+                {
+                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
+                }
+                @if (!_isPartner && _user.MayWrite() && _header is not null)
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
+                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
+                    <button type="button" @onclick="ToggleAgingAsync">@(_faction.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+                </AuthorizeView>
+                @if (_header is not null)
+                {
+                    <CompromisedBadge EntityType="@nameof(Faction)" EntityId="@_faction.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_faction.IsArchived)
+                    {
+                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </AuthorizeView>
+            </MoreMenu>
+        </div>
+    };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -430,6 +298,7 @@ else
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await EnterSectionAsync();
             return;
         }
         _loadedId = Id;
@@ -438,17 +307,14 @@ else
         _header = null;
         _body = EmptyBody;
         _bodyLoaded = false;
-        _ranks = new();
-        _members = new();
-        _membersLoaded = false;
-        _routes = new();
-        _routesLoaded = false;
         _classificationHistory = new();
+        _historyLoaded = false;
         _investigationLead = new();
-        _leadLoaded = false;
         _publicBanner = null;
         _threatJson = null;
         _threatLoaded = false;
+        _threatOpen = false;
+        _data = new();
         _hasChannels = false;
         _headFollowed = false;
         _since = null;
@@ -488,7 +354,6 @@ else
         _since = result.PreviousVisit;
         _visibleTabs = _faction is null ? null : await tabs;
         await ApplyInlineModeAsync((await settings).InlineEditing);
-        RebuildRenderTabs();
         if (_faction is not null)
         {
             // parallel after visibility
@@ -510,12 +375,37 @@ else
         {
             return;
         }
+        _shownTab = Tab;
         var parts = Parts(id, scope);
         StateHasChanged();
         await _phases.RunAsync(run, parts);
     }
 
-    // rail stays mounted
+    // entries may have changed in the section left behind
+    private async Task EnterSectionAsync()
+    {
+        if (_load || _faction is null || _shownTab == Tab)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        if (ShowsRecord)
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private Task ReloadRecordAsync()
+    {
+        if (_faction is not { } faction)
+        {
+            return Task.CompletedTask;
+        }
+        var parts = RecordExtras(faction.Id, ViewerScope.From(_user));
+        return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
+    }
+
+    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_faction is null)
@@ -544,7 +434,6 @@ else
         _faction = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
         await ApplyInlineModeAsync((await settings).InlineEditing);
-        RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
         if (fresh is null)
@@ -560,44 +449,6 @@ else
         => _mayInline = _faction is { } faction
             && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Faction), faction.Id, faction.SecrecyLevel);
 
-    // body loads later
-    private string? Of(FactionField field)
-    {
-        var input = FactionInput.From(_faction!);
-        input.Estate = _body.Estate;
-        input.Targets = _body.Targets;
-        input.Description = _body.Description;
-        input.Ranks = _body.Ranks.OrderBy(r => r.Order).Select(r => new RankInput { Id = r.Id, Designation = r.Designation }).ToList();
-        input.WeaponStock = _body.WeaponStock.Select(w => new StockInput { Designation = w.Designation, Quantity = w.Quantity }).ToList();
-        input.Inventory = _body.Inventory.Select(l => new StockInput { Designation = l.Designation, Quantity = l.Quantity }).ToList();
-        return FactionFieldFormat.Of(field, input);
-    }
-
-    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(FactionField field)
-        => (expected, value) => PatchAsync(field, expected, value);
-
-    private async Task<InlineSaveOutcome> PatchAsync(FactionField field, string? expected, string? value)
-    {
-        if (_faction is null)
-        {
-            return InlineSaveOutcome.Aborted;
-        }
-        var result = await FactionService.PatchFieldAsync(_faction.Id, new FieldPatch<FactionField>(field, expected, value), null, _user);
-        await NewLoadAsync();
-        return InlineRecord.Outcome(result);
-    }
-
-    private async Task EditClearanceAsync()
-    {
-        if (_faction is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Faction), shown.Id,
-                shown.SecrecyLevel, FactionField.SecrecyLevel, _user, (patch, reason, list) => FactionService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
-        {
-            return;
-        }
-        _sapVersion++;
-        await NewLoadAsync();
-    }
-
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
         => _isPartner
             ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Faction), id, cancellationToken)
@@ -608,18 +459,18 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => FactionService.GetBodyAsync(id, scope, c), ApplyBody),
-            MembersPart(id, scope).Keyed("members"),
-            RecordPart.Of(c => FactionService.GetRoutesAsync(id, scope, c), routes =>
-            {
-                _routes = routes;
-                _routesLoaded = true;
-            }),
+            RecordPart.Of(c => FactionService.GetRoutesAsync(id, scope, c), routes => _data.Routes = routes),
+            RecordPart.Of(c => Recency.GetSettingsAsync(nameof(Faction), c), recency => _data.Recency = recency),
             HeaderPart(id).Keyed("header"),
         };
+        if (TabOn("mitglieder"))
+        {
+            parts.Add(MembersPart(id, scope));
+        }
         // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
-            parts.Add(RecordPart.Of(c => FactionService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+            parts.Add(RecordPart.Of(c => FactionService.GetClassificationHistoryAsync(id, scope, c), ApplyHistory));
         }
         // internal only
         if (!_isPartner)
@@ -630,30 +481,116 @@ else
         {
             parts.Add(ThreatPart(id, scope).Keyed("threat"));
         }
+        if (ShowsRecord)
+        {
+            parts.AddRange(RecordExtras(id, scope));
+        }
         return [.. parts];
     }
+
+    // only what the viewer's sections show is asked for
+    private List<RecordPart> RecordExtras(string id, ViewerScope scope)
+    {
+        var data = _data;
+        var user = _user;
+        var search = Section == OrgSections.Search;
+        var parts = new List<RecordPart>
+        {
+            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Faction), id, user, _sinceEntries, c),
+                urgent => data.Urgent = urgent, () => data.Urgent = []),
+        };
+        if (TabOn("beziehungen"))
+        {
+            parts.Add(Extra("ties",
+                c => LinkService.GetForRecordByKindAsync(nameof(Faction), id, scope, [LinkKind.Conflict, LinkKind.Alliance], c),
+                byKind =>
+                {
+                    data.Conflicts = byKind[LinkKind.Conflict];
+                    data.Alliances = byKind[LinkKind.Alliance];
+                },
+                () =>
+                {
+                    data.Conflicts = [];
+                    data.Alliances = [];
+                }));
+            parts.Add(Extra<IReadOnlyList<InvestigationLinkView>>("investigations",
+                async c => await InvestigationLinks.GetForRecordAsync(nameof(Faction), id, user, c),
+                investigations => data.Investigations = investigations, () => data.Investigations = null));
+        }
+        if (TabOn("doks"))
+        {
+            parts.Add(Extra<IReadOnlyList<PersonDocDisplay>>("docs",
+                async c => await DocService.GetForOrgAsync(nameof(Faction), id, scope, c),
+                docs => data.Docs = docs, () => data.Docs = []));
+        }
+        if (TabOn("historie"))
+        {
+            parts.Add(Extra("timeline", c => search
+                    ? TimelineService.GetTimelineAsync(nameof(Faction), id, user, c)
+                    : TimelineService.GetNewestAsync(nameof(Faction), id, user, FactionOverview.RecentShown, c),
+                timeline =>
+                {
+                    data.Timeline = timeline;
+                    data.TimelineComplete = search;
+                },
+                () =>
+                {
+                    data.Timeline = [];
+                    data.TimelineComplete = search;
+                }));
+        }
+        // a failed load leaves no count, never a false none
+        if (TabOn("kommentare"))
+        {
+            parts.Add(Extra<IReadOnlyList<Comment>>("notes",
+                async c => await CommentService.GetForRecordAsync(nameof(Faction), id, scope, c),
+                notes => data.Comments = notes, () => data.Comments = null));
+        }
+        if (TabOn("wiedervorlagen"))
+        {
+            parts.Add(Extra<IReadOnlyList<FollowupItem>>("followups",
+                async c => await FollowupService.GetForRecordAsync(nameof(Faction), id, user, c),
+                followups => data.Followups = followups, () => data.Followups = null));
+        }
+        if (TabOn("quellen"))
+        {
+            parts.Add(Extra<IReadOnlyList<Source>>("sources",
+                async c => await SourceService.GetForRecordAsync(nameof(Faction), id, scope, c),
+                sources => data.Sources = sources, () => data.Sources = null));
+        }
+        if (!_isPartner)
+        {
+            parts.Add(Extra<IReadOnlyList<OrgAgent>>("agents",
+                async c => FactionEntries.Agents(await FactionService.GetAgentsAsync(id, c)),
+                agents => data.Agents = agents, () => data.Agents = null));
+        }
+        return parts;
+    }
+
+    // a failed list never takes the page down
+    private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
+        => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
+
+    private RecordPart MembersPart(string id, ViewerScope scope)
+        => Extra<IReadOnlyList<OrgMember>>("members",
+            async c => FactionEntries.Members(await FactionService.GetMembersAsync(id, scope, c)),
+            members => _data.Members = members, () => _data.Members = null);
 
     private void ApplyBody(FactionBody? body)
     {
         _body = body ?? EmptyBody;
-        _ranks = _body.Ranks.OrderBy(r => r.Order).Select(r => r.Designation).ToList();
         _bodyLoaded = true;
     }
 
-    private RecordPart MembersPart(string id, ViewerScope scope)
-        => RecordPart.Of(c => FactionService.GetMembersAsync(id, scope, c), members =>
-        {
-            _members = members;
-            _membersLoaded = true;
-        });
+    private void ApplyHistory(List<ClassificationHistory> history)
+    {
+        _classificationHistory = history;
+        _historyLoaded = true;
+    }
 
     private RecordPart LeadPart(string id, ViewerScope scope)
         => RecordPart.Of(c => FactionService.GetInvestigationLeadAsync(id, scope, c),
-            lead =>
-            {
-                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
-                _leadLoaded = true;
-            });
+            lead => _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList());
 
     private RecordPart BannerPart(string id) => RecordPart.Of(c => BannerAsync(id, c), banner => _publicBanner = banner);
 
@@ -723,15 +660,91 @@ else
         }
     }
 
-    public void Dispose() => _phases.Dispose();
+    public void Dispose() => _phases?.Dispose();
 
     private async Task PhotosModifiedAsync()
     {
         if (_faction is not null)
         {
-            // refresh title image banner
+            // refresh the title picture
             _faction.Photos = await FactionService.GetPhotosAsync(_faction.Id);
             StateHasChanged();
+        }
+    }
+
+    // body loads later
+    private string? Of(FactionField field)
+    {
+        var input = FactionInput.From(_faction!);
+        input.Estate = _body.Estate;
+        input.Targets = _body.Targets;
+        input.Description = _body.Description;
+        input.Ranks = _body.Ranks.OrderBy(r => r.Order).Select(r => new RankInput { Id = r.Id, Designation = r.Designation }).ToList();
+        input.WeaponStock = _body.WeaponStock.Select(w => new StockInput { Designation = w.Designation, Quantity = w.Quantity }).ToList();
+        input.Inventory = _body.Inventory.Select(l => new StockInput { Designation = l.Designation, Quantity = l.Quantity }).ToList();
+        return FactionFieldFormat.Of(field, input);
+    }
+
+    private async Task<InlineSaveOutcome> PatchAsync(FactionField field, string? expected, string? value)
+    {
+        if (_faction is null)
+        {
+            return InlineSaveOutcome.Aborted;
+        }
+        var result = await FactionService.PatchFieldAsync(_faction.Id, new FieldPatch<FactionField>(field, expected, value), null, _user);
+        await NewLoadAsync();
+        return InlineRecord.Outcome(result);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_faction is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Faction), shown.Id,
+                shown.SecrecyLevel, FactionField.SecrecyLevel, _user, (patch, reason, list) => FactionService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        {
+            return;
+        }
+        _sapVersion++;
+        await NewLoadAsync();
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_faction is not { } faction || _header is not { } header)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, header.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Faction), faction.Id, selected, _user);
+            await ReloadHeaderAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAgingAsync()
+    {
+        if (_faction is not { } faction)
+        {
+            return;
+        }
+        var disabled = !faction.AgingDisabled;
+        try
+        {
+            await Recency.SetRecordExemptionAsync(nameof(Faction), faction.Id, disabled, _user);
+            Snackbar.Add(disabled ? "Veralterung für diese Akte deaktiviert." : "Veralterung wieder aktiv.", Severity.Success);
+            await NewLoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
@@ -791,17 +804,4 @@ else
         Snackbar.Add("Fraktion in den Papierkorb verschoben.", Severity.Success);
         Nav.NavigateTo("/fraktionen");
     }
-
-    private static readonly FactionField[] MasterData =
-        [FactionField.Kind, FactionField.Radio, FactionField.Darkchat, FactionField.IssuingTimes];
-
-    private static readonly (FactionField Field, string Icon)[] Texts =
-    [
-        (FactionField.Estate, Icons.Material.Filled.Home),
-        (FactionField.Targets, Icons.Material.Filled.TrackChanges),
-        (FactionField.Description, Icons.Material.Filled.Notes),
-    ];
-
-    private static IEnumerable<string> StockTexts(IEnumerable<(string Designation, string? Quantity)> items)
-        => items.Select(i => string.IsNullOrWhiteSpace(i.Quantity) ? i.Designation : $"{i.Designation} · {i.Quantity}");
 }

@@ -1,0 +1,190 @@
+@* "Fotos" of an organisation: upload, paste, title image, delete and partner release per entry. *@
+@using NOOSE_Website.Models.Organisations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPartnerShareService PartnerShareService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@OrgEntries.Picture(EntityType, Photos)">
+    <div data-einfuegen-zone="1">
+        <EntryList Items="OrgEntries.Photos(Photos, EntityType)" Empty="Noch keine Fotos." Tools="@(MayManage ? PhotoTools : null)" />
+        @if (Photos.Count > 0)
+        {
+            <p class="weiter"><button class="leise" type="button" data-do="gross">Bild ganz ansehen</button></p>
+        }
+        @if (_busy)
+        {
+            <p class="lead muted" role="status">Lädt hoch …</p>
+        }
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadAsync" Accept="image/*" MaximumFileCount="20">
+                    <CustomContent>
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Fotos hochladen</button>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+                <PasteImageButton AsPlain="true" OnPasted="AddPastedAsync" MaxBytes="MaxBytes" IsAllowedType="IsAllowedType"
+                                  Disabled="_busy" />
+            </div>
+        }
+    </div>
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    /// <summary>Entity name of a photo, for the single partner release.</summary>
+    [Parameter, EditorRequired] public string ChildType { get; set; } = string.Empty;
+
+    /// <summary>Title image first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OrgPhoto> Photos { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public long MaxBytes { get; set; }
+
+    [Parameter, EditorRequired] public Func<string, bool> IsAllowedType { get; set; } = default!;
+
+    /// <summary>Stores one picture: content, name, content type, size.</summary>
+    [Parameter, EditorRequired] public Func<Stream, string, string, long, Task> Add { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<string, Task> SetTitle { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<string, Task> Remove { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _busy;
+    private bool _mayWrite;
+    private bool _canShareChildren;
+
+    private bool MayManage => _mayWrite || _canShareChildren;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        // leadership: per-item release only matters when the record is shell-released
+        if (User.IsLeadership())
+        {
+            _canShareChildren = (await PartnerShareService.GetForRecordAsync(EntityType, EntityId))
+                .Any(s => s.Released && !s.IncludesChildren);
+        }
+    }
+
+    private RenderFragment<int> PhotoTools => index => __builder =>
+    {
+        var photo = Photos[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {photo.Name}")">
+            @if (_mayWrite && !photo.IsTitle)
+            {
+                <button type="button" @onclick="() => TitleAsync(photo)">Als Titelbild setzen</button>
+            }
+            <PartnerChildShareButton AsPlain="true" Show="_canShareChildren" ChildType="@ChildType" ChildId="@photo.Id" />
+            @if (_mayWrite)
+            {
+                <button type="button" @onclick="() => RemoveAsync(photo)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    /// <summary>Stores a picture pasted from the clipboard as a gallery photo.</summary>
+    private async Task AddPastedAsync(PasteImageButton.Pasted image)
+    {
+        _busy = true;
+        try
+        {
+            await using var stream = new MemoryStream(image.Bytes);
+            await Add(stream, image.FileName, image.ContentType, image.Bytes.Length);
+            Snackbar.Add("Foto aus der Zwischenablage eingefügt.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Einfügen fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadAsync(IReadOnlyList<IBrowserFile> files)
+    {
+        _busy = true;
+        try
+        {
+            var uploaded = 0;
+            foreach (var file in files)
+            {
+                if (!IsAllowedType(file.ContentType))
+                {
+                    Snackbar.Add($"'{file.Name}': Dateityp nicht erlaubt (nur Bilder).", Severity.Warning);
+                    continue;
+                }
+                if (file.Size > MaxBytes)
+                {
+                    Snackbar.Add($"'{file.Name}': zu groß (max. {MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+                    continue;
+                }
+                await using var stream = file.OpenReadStream(MaxBytes);
+                await Add(stream, file.Name, file.ContentType, file.Size);
+                uploaded++;
+            }
+
+            if (uploaded > 0)
+            {
+                Snackbar.Add(uploaded == 1 ? "Foto hochgeladen." : $"{uploaded} Fotos hochgeladen.", Severity.Success);
+                await Changed.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upload fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task TitleAsync(OrgPhoto photo)
+    {
+        try
+        {
+            await SetTitle(photo.Id);
+            Snackbar.Add("Als Titelbild gesetzt.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(OrgPhoto photo)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Foto löschen?", $"'{photo.Name}' wird dauerhaft gelöscht."))
+        {
+            return;
+        }
+        try
+        {
+            await Remove(photo.Id);
+            Snackbar.Add("Foto gelöscht.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -6,131 +6,93 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudPaper Class="pa-4" Elevation="1">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1 noose-kopf-umbruch">
-        <MudIcon Icon="@Icons.Material.Filled.Groups"
-                 Color="@(_draft?.Status == PublicProfileStatus.Veroeffentlicht ? Color.Error : Color.Default)" />
-        <MudText Typo="Typo.subtitle1">Öffentliches Organisationsprofil</MudText>
-        <MudSpacer />
-        <MudButton Href="/fahndung?tab=organisationen" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                   StartIcon="@Icons.Material.Filled.List">Alle Profile</MudButton>
-    </MudStack>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-        Was hier steht, ist ein eigener Publikations-Snapshot: spätere Änderungen an der Akte wirken sich erst beim
-        nächsten Veröffentlichen aus. Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich dargestellt, und Mitglieder werden
-        nie genannt.
-    </MudText>
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
+    <p class="lead muted">Was hier steht, ist ein eigener Publikations-Snapshot: spätere Änderungen an der Akte wirken sich erst
+        beim nächsten Veröffentlichen aus. Nur eine Akte mit der Freigabestufe „Offen“ wird öffentlich dargestellt, und
+        Mitglieder werden nie genannt.</p>
 
     @if (_load)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <BlankLines Count="4" />
     }
     else if (!_mayRead)
     {
-        @* never "there is none": the banner above may say the opposite, and a contradiction reads as a bug *@
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-            Öffentliche Organisationsprofile sieht Senior Special Agent aufwärts.
-        </MudAlert>
+        @* never "there is none": the sentence above may say the opposite, and a contradiction reads as a bug *@
+        <p class="lead">Öffentliche Organisationsprofile sieht Senior Special Agent aufwärts.</p>
     }
     else if (_draft is null)
     {
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Für diese Akte gibt es kein öffentliches Profil.
-            </MudText>
-            @if (_mayWrite)
-            {
-                <div>
-                    <MudButton OnClick="CreateAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.Add">Profil anlegen</MudButton>
-                </div>
-            }
-        </MudStack>
+        <p class="lead muted">Für diese Akte gibt es kein öffentliches Profil.</p>
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="CreateAsync">Profil anlegen</button>
+            </div>
+        }
     }
     else
     {
-        <MudStack Spacing="3">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@StatusColour(_draft.Status)">
-                    @PublicProfileStatusDisplay.Name(_draft.Status)
-                </MudChip>
-                @if (_row?.HazardLevel is { } level && level != HazardLevel.No)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                        Öffentliche Stufe: @HazardLevelLogic.Name(level)
-                    </MudChip>
-                }
-                @if (_row?.PublishedAt is { } published)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Veröffentlicht am @published.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    </MudText>
-                }
-            </MudStack>
-
-            <MudTextField @bind-Value="_input.DisplayName" Label="Anzeigename" Variant="Variant.Outlined"
-                          MaxLength="200" Immediate="false" Disabled="!_mayWrite" />
-            <MudSelect @bind-Value="_input.Standing" Label="Einordnung" Variant="Variant.Outlined"
-                       Disabled="!_mayWrite">
-                @foreach (var standing in PublicFactionStandingDisplay.All)
-                {
-                    <MudSelectItem Value="@standing">@PublicFactionStandingDisplay.Name(standing)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Die Einordnung ist eine redaktionelle Aussage der Behörde, nicht die interne Einstufung der Akte.
-            </MudText>
-
-            <MudDivider />
-
-            <MudText Typo="Typo.subtitle2">Kurzbeschreibung</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.
-            </MudText>
-            @* keyed by row, and deliberately without Ai and without Mentions: public text carries no record link *@
-            <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.DescriptionHtml" MinHeight="200px"
-                            DraftKey='@($"orgprofil:{_draft.Id}")' />
-
-            @if (!_mayWrite)
+        <p class="lead">
+            <span class="@(_draft.Status == PublicProfileStatus.Veroeffentlicht ? "alarm" : null)">@PublicProfileStatusDisplay.Name(_draft.Status)</span>
+            @if (_row?.HazardLevel is { } level && level != HazardLevel.No)
             {
-                @* the read-only supervision must see what the agency publishes, it just may not be the one publishing *@
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.
-                </MudAlert>
+                <text>, öffentliche Stufe: @HazardLevelLogic.Name(level)</text>
             }
-            else
+            @if (_row?.PublishedAt is { } published)
             {
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
-                               StartIcon="@Icons.Material.Filled.Save">Speichern</MudButton>
-                    @if (_draft.Status != PublicProfileStatus.Veroeffentlicht)
-                    {
-                        <MudButton OnClick="PublishAsync" Variant="Variant.Filled" Color="Color.Error" Disabled="_busy"
-                                   StartIcon="@Icons.Material.Filled.Campaign">Veröffentlichen</MudButton>
-                    }
-                    else
-                    {
-                        <MudButton OnClick="RetractAsync" Variant="Variant.Outlined" Color="Color.Default" Disabled="_busy"
-                                   StartIcon="@Icons.Material.Filled.Block">Zurückziehen</MudButton>
-                        <MudButton OnClick="RefreshHazardAsync" Variant="Variant.Text" Color="Color.Default" Disabled="_busy"
-                                   StartIcon="@Icons.Material.Filled.Refresh">Stufe aktualisieren</MudButton>
-                    }
-                    <MudSpacer />
-                    @if (_draft.Status != PublicProfileStatus.Veroeffentlicht)
-                    {
-                        <MudButton OnClick="DeleteAsync" Variant="Variant.Text" Color="Color.Error" Disabled="_busy"
-                                   StartIcon="@Icons.Material.Filled.Delete">Löschen</MudButton>
-                    }
-                </MudStack>
+                <text>, veröffentlicht am @published.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</text>
             }
-        </MudStack>
+        </p>
+
+        <label class="zeig" for="op-name">Anzeigename</label>
+        <input class="feld" id="op-name" autocomplete="off" maxlength="200" value="@_input.DisplayName" disabled="@(!_mayWrite)"
+               @onchange="e => _input.DisplayName = e.Value as string ?? string.Empty" />
+        <ChoiceChips Label="Einordnung" Choices="Standings" Value="@_input.Standing.ToString()" Disabled="@(!_mayWrite)"
+                     ValueChanged="v => _input.Standing = Enum.Parse<PublicFactionStanding>(v)" />
+        <p class="muted">Die Einordnung ist eine redaktionelle Aussage der Behörde, nicht die interne Einstufung der Akte.</p>
+
+        <h2 class="klein">Kurzbeschreibung</h2>
+        <p class="muted">Dieser Text ist anonym lesbar. Erwähnungen und Platzhalter werden beim Veröffentlichen abgewiesen.</p>
+        @* keyed by row, and deliberately without Ai and without Mentions: public text carries no record link *@
+        <RichTextEditor @ref="_editor" @key="_draft.Id" Value="@_draft.DescriptionHtml" MinHeight="200px"
+                        DraftKey='@($"orgprofil:{_draft.Id}")' />
+
+        @if (!_mayWrite)
+        {
+            @* the read-only supervision must see what the agency publishes, it just may not be the one publishing *@
+            <p class="lead muted">Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.</p>
+        }
+        else
+        {
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="SaveAsync">Speichern</button>
+                @if (_draft.Status != PublicProfileStatus.Veroeffentlicht)
+                {
+                    <button class="leise" type="button" disabled="@_busy" @onclick="PublishAsync">Veröffentlichen</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
+                }
+                else
+                {
+                    <button class="leise" type="button" disabled="@_busy" @onclick="RetractAsync">Zurückziehen</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="RefreshHazardAsync">Stufe aktualisieren</button>
+                }
+            </div>
+        }
     }
-</MudPaper>
+    <p class="weiter"><a href="/fahndung?tab=organisationen">Alle Profile</a></p>
+</SectionPage>
 
 @code {
     [Parameter, EditorRequired] public string FactionId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Standings =
+        PublicFactionStandingDisplay.All.Select(s => (s.ToString(), PublicFactionStandingDisplay.Name(s))).ToList();
 
     private PublicFactionProfileEdit? _row;
     private PublicFactionProfileDraft? _draft;
@@ -277,11 +239,4 @@
             _busy = false;
         }
     }
-
-    private static Color StatusColour(PublicProfileStatus status) => status switch
-    {
-        PublicProfileStatus.Veroeffentlicht => Color.Error,
-        PublicProfileStatus.Zurueckgezogen => Color.Default,
-        _ => Color.Info,
-    };
 }

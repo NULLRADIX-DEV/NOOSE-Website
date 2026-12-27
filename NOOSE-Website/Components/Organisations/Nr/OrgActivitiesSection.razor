@@ -1,0 +1,57 @@
+@* "Einsätze" of an organisation: linked operations and older activities; a new one opens pre-linked. *@
+@using NOOSE_Website.Models.Organisations
+@inject IAgentActivityService ActivityService
+@inject IOperationService OperationService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_operations.FirstOrDefault()?.Scene ?? Scenes.Figure("lupe"))">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_operations" Empty="Keine verknüpften Einsätze." />
+        @if (_activities.Count > 0)
+        {
+            <h2 class="klein">Ältere Aktivitäten</h2>
+            <EntryList Items="_activities" From="_operations.Count" />
+        }
+    }
+    @if (User.MayWrite())
+    {
+        <div class="taten"><a class="knopf" href="@NewAddress">Einsatz anlegen</a></div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private List<EntryView> _operations = [];
+    private List<EntryView> _activities = [];
+
+    // a new deployment, already linked to this record
+    private string NewAddress => EntityType switch
+    {
+        nameof(Faction) => $"/operationen/neu?fraktion={Uri.EscapeDataString(EntityId)}",
+        nameof(PersonGroup) => $"/operationen/neu?personengruppe={Uri.EscapeDataString(EntityId)}",
+        _ => "/operationen/neu",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var scope = ViewerScope.From(User);
+        _operations = OrgEntries.Operations(await OperationService.GetLinkedAsync(EntityType, EntityId, scope));
+        _activities = OrgEntries.Activities(await ActivityService.GetLinkedAsync(EntityType, EntityId, scope));
+        _load = false;
+    }
+}

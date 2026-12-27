@@ -1,0 +1,59 @@
+@* "Doks" of an organisation: the doks linked to it, each with a preview; one opens in its sheet. *@
+@using NOOSE_Website.Models.Organisations
+@inject IPersonDocService DocService
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_entries.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"))">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" OnPick="OpenAsync"
+                   Empty="Keine Doks mit Bezug zu dieser Akte. Beim Anlegen eines Doks lässt sich die Organisation verknüpfen." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private List<PersonDocDisplay> _docs = [];
+    private List<EntryView> _entries = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _docs = await DocService.GetForOrgAsync(EntityType, EntityId, ViewerScope.From(User));
+        _entries = OrgEntries.Docs(_docs);
+        _load = false;
+    }
+
+    private async Task OpenAsync(EntryView entry)
+    {
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
+        if (at < 0)
+        {
+            return;
+        }
+        if (await DocDetailDialog.ShowAsync(DialogService, _docs[at], User, showToRecord: true))
+        {
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+    }
+}

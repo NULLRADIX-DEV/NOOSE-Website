@@ -1,90 +1,76 @@
+@* Adds a member or changes a membership, as a sheet. *@
 @inject IPersonService PersonService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:360px;" Class="noose-min-breite-frei">
-            @if (IsEdit)
+<FormSheet Title="@(IsEdit ? "Mitgliedschaft bearbeiten" : "Wen nimmst du auf?")" Verb="@(IsEdit ? "Speichern" : "Hinzufügen")"
+           Save="SaveAsync" Dirty="@Dirty">
+    @if (IsEdit)
+    {
+        <p class="lead">@PersonNameExists</p>
+    }
+    else
+    {
+        <ChoiceChips Label="Person" Choices="Modes" Value="@(_modeNew ? "neu" : "vorhanden")" ValueChanged="PickMode" />
+        @if (_modeNew)
+        {
+            <label class="zeig" for="m-name">Name der neuen Person</label>
+            <input class="feld" id="m-name" autocomplete="off" maxlength="200" @bind="_newName" @bind:event="oninput" />
+            <p class="muted">Es wird automatisch eine neue Akte angelegt, das Aktenzeichen wird vergeben.</p>
+        }
+        else
+        {
+            <MudAutocomplete T="Person" Label="Person" Value="_person" ValueChanged="PersonSelectedAsync"
+                             SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
+                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+                <ItemTemplate Context="p">
+                    <span>@p.Name, @p.CaseNumber</span>
+                </ItemTemplate>
+            </MudAutocomplete>
+            @if (_otherFactions.Count > 0)
             {
-                <MudField Label="Person" Variant="Variant.Outlined">@PersonNameExists</MudField>
+                <ChoiceChips Label="@($"Derzeit Mitglied in: {string.Join(", ", _otherFactions.Select(f => f.Name))}")" Multiple="true"
+                             Choices="LeaveChoices" Values="@(_removeFromOther ? LeaveValues : [])"
+                             Toggled="t => _removeFromOther = t.On" />
             }
-            else
-            {
-                <MudRadioGroup T="bool" @bind-Value="_modeNew">
-                    <MudRadio T="bool" Value="false" Color="Color.Primary" Dense="true">Bestehende Person</MudRadio>
-                    <MudRadio T="bool" Value="true" Color="Color.Primary" Dense="true">Neue Person anlegen</MudRadio>
-                </MudRadioGroup>
-                @if (_modeNew)
-                {
-                    <MudTextField @bind-Value="_newName" Label="Name der neuen Person" Variant="Variant.Outlined" Immediate="true"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAddAlt1"
-                                  HelperText="Es wird automatisch eine neue Akte angelegt (Aktenzeichen wird vergeben)." />
-                }
-                else
-                {
-                    <MudAutocomplete T="Person" Label="Person" Value="_person" ValueChanged="PersonSelectedAsync"
-                                     SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
-                                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonSearch"
-                                     HelperText="Person der Fraktion zuordnen.">
-                        <ItemTemplate Context="p">
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Color="Color.Primary" />
-                                <MudText Typo="Typo.body2">@p.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                            </MudStack>
-                        </ItemTemplate>
-                    </MudAutocomplete>
-                    @if (_otherFactions.Count > 0)
-                    {
-                        <MudStack Spacing="1">
-                            <MudCheckBox T="bool" @bind-Value="_removeFromOther" Dense="true" Color="Color.Primary"
-                                         Label="Aus bisheriger Fraktion entfernen" />
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                Derzeit Mitglied in: @string.Join(", ", _otherFactions.Select(f => f.Name))
-                            </MudText>
-                        </MudStack>
-                    }
-                }
-            }
+        }
+    }
 
-            @if (Ranks.Count > 0)
-            {
-                <MudSelect T="string" @bind-Value="_rank" Label="Rang (optional)" Variant="Variant.Outlined" Clearable="true" Dense="true">
-                    @foreach (var r in Ranks)
-                    {
-                        <MudSelectItem Value="r">@r</MudSelectItem>
-                    }
-                </MudSelect>
-            }
-            else
-            {
-                <MudTextField @bind-Value="_rank" Label="Rang (optional)" Variant="Variant.Outlined"
-                              HelperText="Tipp: Ränge können in der Fraktion gepflegt werden." />
-            }
+    @if (Ranks.Count > 0)
+    {
+        <ChoiceChips Label="Rang (optional)" Choices="RankChoices" Value="@(_rank ?? string.Empty)"
+                     ValueChanged="v => _rank = v.Length == 0 ? null : v" />
+    }
+    else
+    {
+        <label class="zeig" for="m-rang">Rang (optional)</label>
+        <input class="feld" id="m-rang" autocomplete="off" maxlength="100" @bind="_rank" @bind:event="oninput" />
+        <p class="muted">Ränge kannst du in den Stammdaten der Fraktion pflegen.</p>
+    }
 
-            <MudSelect T="FactionMemberStatus" @bind-Value="_status" Label="Status" Variant="Variant.Outlined" Dense="true"
-                       ToStringFunc="@(s => FactionMemberStatusDisplay.Name(s))"
-                       HelperText="Verdacht, solange die Mitgliedschaft nicht belegt ist.">
-                @foreach (var s in FactionMemberStatusDisplay.All)
-                {
-                    <MudSelectItem Value="s">@FactionMemberStatusDisplay.Name(s)</MudSelectItem>
-                }
-            </MudSelect>
+    <ChoiceChips Label="Status" Choices="StatusChoices" Value="@_status.ToString()"
+                 ValueChanged="v => _status = Enum.Parse<FactionMemberStatus>(v)" />
+    <p class="muted">Verdacht, solange die Mitgliedschaft nicht belegt ist.</p>
 
-            <MudSwitch T="bool" @bind-Value="_isLead" Color="Color.Primary" Label="Gehört zur Leaderschaft" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(!CanSave)">
-            @(IsEdit ? "Speichern" : "Hinzufügen")
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+    <ChoiceChips Label="Leaderschaft" Multiple="true" Choices="LeadChoices" Values="@(_isLead ? LeadValues : [])"
+                 Toggled="t => _isLead = t.On" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+        [("vorhanden", "Bestehende Person"), ("neu", "Neue Person anlegen")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> StatusChoices =
+        FactionMemberStatusDisplay.All.Select(s => (s.ToString(), FactionMemberStatusDisplay.Name(s))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> LeadChoices = [("leitung", "Gehört zur Leaderschaft")];
+    private static readonly string[] LeadValues = ["leitung"];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> LeaveChoices = [("raus", "Aus bisheriger Fraktion entfernen")];
+    private static readonly string[] LeaveValues = ["raus"];
 
     [Parameter] public ViewerScope Viewer { get; set; }
     [Parameter] public IReadOnlyList<string> Ranks { get; set; } = Array.Empty<string>();
@@ -99,6 +85,9 @@
     [Parameter] public bool IsLeadExists { get; set; }
     [Parameter] public FactionMemberStatus StatusExists { get; set; }
 
+    /// <summary>Receives the input before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<MemberInput> Picked { get; set; } = default!;
+
     private bool IsEdit => PersonNameExists is not null;
 
     private Person? _person;
@@ -109,8 +98,13 @@
     private FactionMemberStatus _status;
     private List<PersonAffiliation> _otherFactions = new();
     private bool _removeFromOther;
+    private string? _error;
 
-    private bool CanSave => IsEdit || (_modeNew ? !string.IsNullOrWhiteSpace(_newName) : _person is not null);
+    private bool Dirty => !IsEdit ? _person is not null || !string.IsNullOrWhiteSpace(_newName)
+        : _rank != RankExists || _isLead != IsLeadExists || _status != StatusExists;
+
+    private IReadOnlyList<(string Key, string Label)> RankChoices
+        => [(string.Empty, "Keiner"), .. Ranks.Concat(_rank is { } r && !Ranks.Contains(r) ? [r] : []).Select(x => (x, x))];
 
     protected override void OnInitialized()
     {
@@ -121,6 +115,8 @@
             _status = StatusExists;
         }
     }
+
+    private void PickMode(string mode) => _modeNew = mode == "neu";
 
     private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
     {
@@ -148,7 +144,7 @@
         }
     }
 
-    private void Save()
+    private Task<bool> SaveAsync()
     {
         string personId = string.Empty;
         string? newName = null;
@@ -160,7 +156,8 @@
             {
                 if (string.IsNullOrWhiteSpace(_newName))
                 {
-                    return;
+                    _error = "Der Name fehlt.";
+                    return Task.FromResult(false);
                 }
                 newName = _newName.Trim();
                 displayName = newName;
@@ -169,14 +166,15 @@
             {
                 if (_person is null)
                 {
-                    return;
+                    _error = "Wähle eine Person.";
+                    return Task.FromResult(false);
                 }
                 personId = _person.Id;
                 displayName = _person.Name;
                 removeFromOther = _removeFromOther;
             }
         }
-        MudDialog.Close(DialogResult.Ok(new MemberInput
+        Picked(new MemberInput
         {
             PersonId = personId,
             NewPersonName = newName,
@@ -185,32 +183,34 @@
             IsLead = _isLead,
             Status = _status,
             RemoveFromOtherFactions = removeFromOther,
-        }));
+        });
+        return Task.FromResult(true);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the add-member dialog; returns the input or null if cancelled.</summary>
+    /// <summary>Shows the add-member sheet; returns the input or null if cancelled.</summary>
     public static async Task<MemberInput?> ShowAsync(IDialogService dialog, ViewerScope viewer,
         IReadOnlyList<string> ranks, IReadOnlyList<string> exclusionPersonIds, ClaimsPrincipal? user = null)
     {
+        MemberInput? picked = null;
         var parameters = new DialogParameters<MemberDialog>
         {
             { x => x.Viewer, viewer },
             { x => x.Ranks, ranks },
             { x => x.ExclusionPersonIds, exclusionPersonIds },
             { x => x.User, user },
+            { x => x.Picked, value => picked = value },
         };
-        var reference = await dialog.ShowAsync<MemberDialog>("Mitglied hinzufügen", parameters);
+        var reference = await dialog.ShowAsync<MemberDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
-        return result is { Canceled: false, Data: MemberInput e } ? e : null;
+        return result is { Canceled: false } ? picked : null;
     }
 
-    /// <summary>Shows the dialog to change an existing member's rank, lead and status.</summary>
+    /// <summary>Shows the sheet to change an existing member's rank, lead and status.</summary>
     public static async Task<MemberInput?> ShowToEditAsync(IDialogService dialog,
         IReadOnlyList<string> ranks, string personName, string? rank, bool isLead,
         FactionMemberStatus status = FactionMemberStatus.Confirmed)
     {
+        MemberInput? picked = null;
         var parameters = new DialogParameters<MemberDialog>
         {
             { x => x.Ranks, ranks },
@@ -218,9 +218,10 @@
             { x => x.RankExists, rank },
             { x => x.IsLeadExists, isLead },
             { x => x.StatusExists, status },
+            { x => x.Picked, value => picked = value },
         };
-        var reference = await dialog.ShowAsync<MemberDialog>("Mitgliedschaft bearbeiten", parameters);
+        var reference = await dialog.ShowAsync<MemberDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
-        return result is { Canceled: false, Data: MemberInput e } ? e : null;
+        return result is { Canceled: false } ? picked : null;
     }
 }

@@ -1,0 +1,81 @@
+@* "Bestände": weapons, inventory and the drug routes the faction runs. *@
+@using NOOSE_Website.Models.Organisations
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("kiste")">
+    @if (!Loaded)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <h2 class="klein">Waffenbestand</h2>
+        <EntryList Items="_weapons" Empty="Keine Waffen erfasst." />
+        <h2 class="klein">Inventar</h2>
+        <EntryList Items="_inventory" From="_weapons.Count" Empty="Nichts im Inventar erfasst." />
+        <h2 class="klein">Routen</h2>
+        <EntryList Items="_routes" From="_weapons.Count + _inventory.Count" Empty="Keine Route erfasst." />
+        <div class="taten">
+            @if (MayInline)
+            {
+                <button class="knopf" type="button" @onclick="() => EditAsync(FactionField.WeaponStock, "Waffe")">Waffenbestand ändern</button>
+                <button class="leise" type="button" @onclick="() => EditAsync(FactionField.Inventory, "Gegenstand")">Inventar ändern</button>
+            }
+            @if (MayCreateRoute)
+            {
+                <a class="leise" href="@($"/drogenrouten/neu?fraktion={Uri.EscapeDataString(FactionId)}")">Neue Route</a>
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string FactionId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public FactionPicture Picture { get; set; } = default!;
+
+    /// <summary>Null while they load.</summary>
+    [Parameter] public IReadOnlyList<Data.Entities.DrugRoutes.DrugRoute>? Routes { get; set; }
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter] public bool MayCreateRoute { get; set; }
+
+    /// <summary>The stored packed value of a field.</summary>
+    [Parameter, EditorRequired] public Func<FactionField, string?> Of { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<FactionField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private List<EntryView> _weapons = [];
+    private List<EntryView> _inventory = [];
+    private List<EntryView> _routes = [];
+
+    private bool Loaded => BodyLoaded && Routes is not null;
+
+    protected override void OnParametersSet()
+    {
+        _weapons = OrgEntries.Stock(Picture.Weapons, "Waffe");
+        _inventory = OrgEntries.Stock(Picture.Inventory, "Gegenstand");
+        _routes = OrgEntries.Routes(Routes ?? []);
+    }
+
+    private Task EditAsync(FactionField field, string noun)
+    {
+        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => Patch(field, expected, value);
+        var parameters = new DialogParameters<FactionListSheet>
+        {
+            { x => x.Label, FactionFieldDisplay.Label(field) },
+            { x => x.Noun, noun },
+            { x => x.Field, field },
+            { x => x.Current, Of(field) },
+            { x => x.Save, save },
+        };
+        return DialogService.ShowAsync<FactionListSheet>(null, parameters, FormSheet.Options);
+    }
+}
