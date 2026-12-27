@@ -1,0 +1,41 @@
+@* "Genauer filtern" of the application list: stage and stream consent. *@
+@using NOOSE_Website.Models.Lists
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    <ChoiceChips Label="Verfahrensstufe" Choices="Stages" @bind-Value="_stage" />
+    <ChoiceChips Label="Stream" Choices="Streams" @bind-Value="_stream" />
+</FormSheet>
+
+@code {
+    /// <summary>The filters the list shows now.</summary>
+    [Parameter, EditorRequired] public ApplicationListFilter Filter { get; set; } = new();
+
+    /// <summary>Receives the chosen filters before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<ApplicationListFilter> Picked { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Stages =
+        ApplicationOverview.Tabs.OrderByDescending(t => t == ApplicationListTab.Alle)
+            .Select(t => (t.ToString(), ApplicationOverview.TabName(t))).ToList();
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Streams =
+        Enum.GetValues<ApplicationStreamFilter>().Select(f => (f.ToString(), ApplicationOverview.StreamFilterName(f))).ToList();
+
+    private string _stage = string.Empty;
+    private string _stream = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _stage = Filter.Stage.ToString();
+        _stream = Filter.Stream.ToString();
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(Filter with
+        {
+            Stage = Enum.Parse<ApplicationListTab>(_stage),
+            Stream = Enum.Parse<ApplicationStreamFilter>(_stream),
+        });
+        return Task.FromResult(true);
+    }
+}

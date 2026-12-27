@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Recruiting;
 
 namespace NOOSE_Website.Models.Lists;
 
@@ -18,3 +19,17 @@ public sealed record PersonRowExtras(string? Summary, string? Seen, string? Grou
 /// <param name="Urgent">First urgent point; never set for partners.</param>
 /// <param name="Place">Where it happens; a partner gets it only with the master data shown.</param>
 public sealed record OperationRowExtras(string? Summary, string? Lead, int Agents, string? Urgent, string? Place);
+
+/// <summary>What an application row shows beyond its own columns; nothing for someone outside recruiting.</summary>
+/// <param name="Summary">First sentence of the experience, else of the cover letter.</param>
+/// <param name="Hint">First thing that waits.</param>
+/// <param name="Handler">Codename of the handler.</param>
+/// <param name="Mine">The viewer handles it.</param>
+public sealed record ApplicationRowExtras(string? Summary, string? Hint, string? Handler, bool Mine, PersonLook? Look)
+{
+    /// <summary>The applicant's account is an agent by now.</summary>
+    public bool Promoted { get; init; }
+
+    /// <summary>Everything that waits, most pressing first.</summary>
+    public IReadOnlyList<ApplicationHint> Hints { get; init; } = [];
+}

@@ -1,36 +1,47 @@
 @page "/bewerbungen"
+@using NOOSE_Website.Components.Recruiting.Nr
 @attribute [Authorize(Policy = Policies.Staffing)]
 
 <PageTitle>Bewerbungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.HowToReg"
-            Title="Bewerbungen"
-            Subtitle="Eingang, Sperren, Anschreiben-Vorlagen, Eignungstests, Anforderungen und Bewertungskategorien." />
-
 <PageSwitch Current="bewerbungen" />
 
+@* the side list names the sections *@
 <RecordSectionRail>
     <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
-        <BewerbungenPanel />
+        <ApplicationList />
     </RecordSection>
     <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Icon="@Icons.Material.Filled.Block">
-        <SperrenPanel />
+        <ApplicationProcessFrame Question="Wer darf sich nicht bewerben?">
+            <SperrenPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
 
     <RecordSection Group="Material" Slug="vorlagen" Label="Anschreiben-Vorlagen" Icon="@Icons.Material.Filled.MarkEmailRead">
-        <VorlagenPanel />
+        <ApplicationProcessFrame Question="Was schreiben wir immer wieder?"
+                                 Lead="NAME, DATUM, UHRZEIT und DIENSTGRAD werden beim Einfügen ersetzt.">
+            <VorlagenPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
     <RecordSection Group="Material" Slug="tests" Label="Eignungstests" Icon="@Icons.Material.Filled.Quiz">
-        <TestsPanel />
+        <ApplicationProcessFrame Question="Was müssen Bewerber wissen?">
+            <TestsPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
     <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen" Icon="@Icons.Material.Filled.Checklist">
-        <AnforderungenPanel />
+        <ApplicationProcessFrame Question="Was verlangen wir?" Lead="Diese Liste steht öffentlich auf der Karriereseite.">
+            <AnforderungenPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
     <RecordSection Group="Material" Slug="bewertung" Label="Bewertungskategorien" Icon="@Icons.Material.Filled.Leaderboard">
-        <BewertungskategorienPanel />
+        <ApplicationProcessFrame Question="Wonach bewerten wir?">
+            <BewertungskategorienPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
 
     <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik" Icon="@Icons.Material.Filled.AutoMode">
-        <AutomatikPanel />
+        <ApplicationProcessFrame Question="Was passiert von selbst?">
+            <AutomatikPanel />
+        </ApplicationProcessFrame>
     </RecordSection>
 </RecordSectionRail>

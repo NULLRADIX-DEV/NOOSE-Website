@@ -1,0 +1,16 @@
+@* The heading of one page of the application process; the panel below is still the former one. *@
+
+<h1 class="anker mittel">@Question</h1>
+@if (Lead is not null)
+{
+    <p class="lead">@Lead</p>
+}
+@ChildContent
+
+@code {
+    [Parameter, EditorRequired] public string Question { get; set; } = string.Empty;
+
+    [Parameter] public string? Lead { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

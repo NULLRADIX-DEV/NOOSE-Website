@@ -1,0 +1,268 @@
+@* The incoming applications: who waits on whom, searched, filtered and ordered in memory. *@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
+@implements IDisposable
+@inject IBewerbungService BewerbungService
+@inject IBewerbungTestService TestService
+@inject IApplicationRatingService RatingService
+@inject IApplicationListInsightService Insights
+@inject BewerbungBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject ILogger<ApplicationList> Logger
+
+<ListHead Title="Wer möchte zu uns?" Placeholder="Name, Aktenzeichen oder Arbeitgeber" Stand="@_stand" Search="@_search"
+          SearchChanged="SearchAsync">
+    <Actions>
+        <a class="knopf zwei" href="/bewerbungen/korrektur">Korrigieren</a>
+    </Actions>
+</ListHead>
+
+<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" Orders="ApplicationListRules.Orders" Order="@_order"
+             OrderChanged="OrderAsync" OpenDetailed="FilterAsync" />
+
+<RecordRows @ref="_rows" TRow="Bewerbung" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Sorts"
+            QueryKey="@_filter.ToString()" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+    private readonly Dictionary<string, ApplicationRowExtras> _extras = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
+    private IReadOnlyDictionary<string, ApplicationScoreCell> _scores = new Dictionary<string, ApplicationScoreCell>();
+    private Dictionary<string, List<BewerbungTestAssignment>> _tests = [];
+    // one read serves every page of the list until something changes
+    private List<Bewerbung>? _all;
+    private RecordRows<Bewerbung>? _rows;
+    private ApplicationListFilter _filter = new();
+    private string _search = string.Empty;
+    private string _order = ApplicationListRules.DefaultOrder;
+    private string? _stand;
+    private ClaimsPrincipal _user = new();
+    private ApplicationViewer _viewer = new(false, false, false, false);
+    private string? _meId;
+    private bool _disposed;
+
+    // a new order loads anew
+    private IReadOnlyList<ListSort> Sorts => [new ListSort(_order, false)];
+
+    private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(ApplicationListRules.Presets, _counts);
+
+    private string Preset => FilterPresets.KeyOf(ApplicationListRules.Presets, _filter) ?? ListFilters.CustomKey;
+
+    private bool Filtered => !string.IsNullOrWhiteSpace(_search) || _filter != new ApplicationListFilter();
+
+    private string EmptyTitle => Filtered ? "Dazu gibt es keine Bewerbung" : "Noch keine Bewerbungen";
+
+    private string EmptyText => Filtered
+        ? "Prüfe die Schreibweise oder zeig alle an."
+        : "Neue Bewerbungen aus dem Portal erscheinen hier.";
+
+    /// <summary>The filters as query pairs.</summary>
+    private (string Name, string? Value)[] FilterState =>
+    [
+        ("q", _search),
+        ("zeigen", _filter.Show == ApplicationShow.All ? null : KeyOf(_filter.Show)),
+        ("stufe", _filter.Stage == ApplicationListTab.Alle ? null : _filter.Stage.ToString()),
+        ("stream", _filter.Stream == ApplicationStreamFilter.Alle ? null : _filter.Stream.ToString()),
+        ("ordnung", _order == ApplicationListRules.DefaultOrder ? null : _order),
+    ];
+
+    private static string? KeyOf(ApplicationShow show) => ApplicationListRules.Presets.FirstOrDefault(p => p.Filter.Show == show)?.Key;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _viewer = ApplicationViewer.From(_user);
+        _meId = _user.GetAgentId();
+        ReadFilters(new Uri(Nav.Uri).Query);
+        Broadcaster.Modified += OnModified;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+    }
+
+    private void ReadFilters(string query)
+    {
+        _search = QueryState.Read(query, "q") ?? string.Empty;
+        _order = ApplicationListRules.KnownOrder(QueryState.Read(query, "ordnung"));
+        var show = QueryState.Read(query, "zeigen");
+        _filter = new ApplicationListFilter(
+            ApplicationListRules.Presets.FirstOrDefault(p => p.Key == show)?.Filter.Show ?? ApplicationShow.All,
+            QueryState.ReadEnum<ApplicationListTab>(query, "stufe") ?? ApplicationListTab.Alle,
+            QueryState.ReadEnum<ApplicationStreamFilter>(query, "stream") ?? ApplicationStreamFilter.Alle);
+    }
+
+    private async Task<List<Bewerbung>> AllAsync(CancellationToken cancellationToken)
+    {
+        if (_all is { } known)
+        {
+            return known;
+        }
+        var all = await BewerbungService.ListAsync(_user, cancellationToken);
+        _tests = await TestService.GetAssignmentsByApplicationAsync(_user, cancellationToken);
+        _scores = await RatingService.ScoresAsync(_user, cancellationToken);
+        return _all = all;
+    }
+
+    private async Task<ListPage<Bewerbung>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var all = await AllAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var found = BewerbungSearch.Filter(all.Where(b => ApplicationListRules.Matches(b, _filter, _meId, TestsOf(b.Id), now)),
+            request.Search);
+        var page = ApplicationListRules.Arrange(found, _order, _meId).Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList();
+        var extras = await Insights.GetExtrasAsync(page.Select(b => b.Id).ToList(), ViewerScope.From(_user), cancellationToken);
+        foreach (var (id, row) in extras)
+        {
+            _extras[id] = row;
+        }
+        var stand = StandOf(all, now);
+        if (stand != _stand)
+        {
+            _stand = stand;
+            StateHasChanged();
+        }
+        return new ListPage<Bewerbung>(page, found.Count);
+    }
+
+    private IReadOnlyList<BewerbungTestAssignment>? TestsOf(string id) => _tests.GetValueOrDefault(id);
+
+    private string StandOf(List<Bewerbung> all, DateTime now)
+    {
+        var open = all.Count(b => !BewerbungStatusDisplay.IsTerminal(b.Status));
+        // same rule as the blind queue: handed in, ungraded, application still open
+        var toGrade = all.Count(b => !BewerbungStatusDisplay.IsTerminal(b.Status) && ApplicationOverview.AnyToGrade(TestsOf(b.Id), now));
+        var accepted = all.Count(b => b.Status == BewerbungStatus.Angenommen);
+        var rejected = all.Count(b => b.Status == BewerbungStatus.Abgelehnt);
+        var rate = all.Count > 0 ? (double)rejected / all.Count : 0d;
+        return $"{open} offen, {(toGrade == 0 ? "keine" : toGrade.ToString())} zu korrigieren, {accepted} angenommen, "
+            + $"Ablehnungsquote {rate.ToString("P2", German)} ({rejected} von {all.Count})";
+    }
+
+    private RowView ToView(Bewerbung b)
+    {
+        var extras = _extras.GetValueOrDefault(b.Id);
+        var now = DateTime.UtcNow;
+        var terminal = BewerbungStatusDisplay.IsTerminal(b.Status);
+        var handler = extras?.Handler;
+        var next = ApplicationSteps.Next(new ApplicationStep(b.Kind, b.Status, b.SecurityCheckPassed,
+                !string.IsNullOrEmpty(b.AssignedAgentId), extras?.Mine == true,
+                ApplicationOverview.AnyToGrade(TestsOf(b.Id), now), extras?.Promoted == true),
+            // the sentence says what comes next, whoever reads it
+            _viewer with { Staff = true, Write = true });
+        var place = extras?.Hint
+            ?? (next.Main is { } main && !terminal ? $"Als Nächstes: {ApplicationSteps.Label(main)}"
+                : ListWording.Summary(b.DecisionNote) ?? string.Empty);
+        var side = string.Join(", ", new[] { b.Kind == BewerbungKind.Muendlich ? "Mündlich" : null, b.StreamConsent == false ? "Nicht streamen" : null }
+            .Where(x => x is not null));
+        var level = terminal
+            ? new LevelView(ApplicationSteps.Word(b.Status), 0, 0, b.Status == BewerbungStatus.Abgelehnt)
+            : new LevelView(ApplicationSteps.Word(b.Status), ApplicationSteps.Index(b.Status) + 1, ApplicationSteps.Words.Count);
+        var test = ApplicationPicture.TestWord(b.Kind, TestsOf(b.Id), now);
+        if (_scores.GetValueOrDefault(b.Id) is { } score)
+        {
+            test += score.Total is { } total ? $", Bewertung {total.ToString("0.0", German)}" : $", Bewertungen verdeckt: {score.RaterCount}";
+        }
+        var preview = new PreviewView(extras?.Summary, extras?.Hint,
+        [
+            ("Eingang", $"{ListWording.Day(b.SubmittedAt, now)}, {b.CaseNumber}"),
+            ("Arbeitgeber", string.IsNullOrWhiteSpace(b.Employer) ? "Keine Angabe" : b.Employer),
+            ("Test", test),
+        ]);
+        return new RowView(b.Id, $"/bewerbungen/{b.Id}", b.Name, side, place, level, handler ?? "Nicht zugewiesen", false,
+            ApplicationListRules.Group(b, _meId), Scenes.Portrait(extras?.Look), preview)
+        {
+            Short = string.Empty,
+        };
+    }
+
+    // a list without numbers beats no list
+    private async Task CountAsync()
+    {
+        try
+        {
+            _counts = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Zahlen der Bewerbungsliste ließen sich nicht laden.");
+        }
+    }
+
+    private Task SearchAsync(string value)
+    {
+        _search = value;
+        return PersistAsync();
+    }
+
+    // a preset starts over, without the search
+    private Task PickAsync(string key)
+    {
+        if (ApplicationListRules.Presets.FirstOrDefault(p => p.Key == key) is not { } preset)
+        {
+            return Task.CompletedTask;
+        }
+        _filter = preset.Filter;
+        _search = string.Empty;
+        return PersistAsync();
+    }
+
+    private Task OrderAsync(string key)
+    {
+        _order = ApplicationListRules.KnownOrder(key);
+        return PersistAsync();
+    }
+
+    private async Task FilterAsync()
+    {
+        ApplicationListFilter? picked = null;
+        var parameters = new DialogParameters<ApplicationFilterDialog>
+        {
+            { x => x.Filter, _filter },
+            { x => x.Picked, value => picked = value },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || picked is null)
+        {
+            return;
+        }
+        _filter = picked;
+        await PersistAsync();
+    }
+
+    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
+
+    private void OnModified(string id) => _ = InvokeAsync(ReloadAsync);
+
+    private async Task ReloadAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _all = null;
+        await CountAsync();
+        if (_rows is not null)
+        {
+            await _rows.ReloadAsync();
+        }
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.Modified -= OnModified;
+    }
+}
