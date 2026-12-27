@@ -1,0 +1,316 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace NOOSE_Website.E2E;
+
+/// <summary>
+/// Particle stage and clock. No rebuilt page carries scenes yet, so the tests put their own elements into the content
+/// and open the column the way the layout does.
+/// </summary>
+[Collection(E2ECollection.Name)]
+public sealed class StageTests(E2EFixture fixture)
+{
+    private const string Route = "/personen";
+    private const string Photo = "/e2e-foto.svg";
+
+    private const string PhotoRow =
+        """<li><a class="zeile" href="#e2e-foto" data-szene='{"kind":"vorschau","data":{"url":"/e2e-foto.svg"}}'><span class="name">Foto</span></a></li>""";
+
+    private const string FigureRow =
+        """<li><a class="zeile" href="#e2e-tuer" data-szene='{"kind":"tuer","data":{"current":-1}}'><span class="name">Tür</span></a></li>""";
+
+    private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 15_000 };
+
+    // counts the frames the stage scripts ask for
+    private const string CountFrames = """
+        (() => {
+          window.__frames = 0;
+          const request = window.requestAnimationFrame.bind(window);
+          window.requestAnimationFrame = step => {
+            if (/\/nr\/(schwarm|uhr|buehne)/.test(new Error().stack)) window.__frames++;
+            return request(step);
+          };
+        })();
+        """;
+
+    private const string Inject = """
+        html => {
+          document.querySelector('.nr').removeAttribute('data-breit');
+          const box = document.createElement('div');
+          box.id = 'e2e-buehne';
+          box.innerHTML = html;
+          document.getElementById('inhalt').prepend(box);
+        }
+        """;
+
+    private const string LitPixels = """
+        () => {
+          const canvas = document.getElementById('schwarm');
+          const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let lit = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
+          return lit;
+        }
+        """;
+
+    private const string RedPixels = """
+        () => {
+          const canvas = document.getElementById('schwarm');
+          const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let red = 0;
+          for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 40 && data[i + 2] < 40 && data[i + 3] > 200) red++;
+          return red;
+        }
+        """;
+
+    // left, top, right, bottom of the photo
+    private const string RedBox = """
+        () => {
+          const canvas = document.getElementById('schwarm');
+          const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          const box = [canvas.width, canvas.height, 0, 0];
+          for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            if (!(data[i] > 200 && data[i + 1] < 40 && data[i + 2] < 40 && data[i + 3] > 200)) continue;
+            box[0] = Math.min(box[0], x);
+            box[1] = Math.min(box[1], y);
+            box[2] = Math.max(box[2], x);
+            box[3] = Math.max(box[3], y);
+          }
+          return box;
+        }
+        """;
+
+    private const string RightmostRed = """
+        y => {
+          const canvas = document.getElementById('schwarm');
+          const data = canvas.getContext('2d').getImageData(0, y, canvas.width, 1).data;
+          for (let x = canvas.width - 1; x >= 0; x--)
+            if (data[x * 4] > 200 && data[x * 4 + 1] < 40 && data[x * 4 + 2] < 40 && data[x * 4 + 3] > 200) return x;
+          return -1;
+        }
+        """;
+
+    private async Task<IPage> OpenAsync()
+    {
+        var page = await fixture.NewPageAsync(1440, 900);
+        await page.AddInitScriptAsync(CountFrames);
+        await page.RouteAsync($"**{Photo}*", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "image/svg+xml",
+            Body = """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#ff0000"/></svg>""",
+        }));
+        await RecordLinks.OpenAsync(page, Route);
+        await ReadyAsync(page);
+        return page;
+    }
+
+    // the particle clock takes over once the module runs
+    private static Task ReadyAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => document.querySelector('#uhr')?.hasAttribute('data-partikel')", null, Wait);
+
+    [E2EFact]
+    public async Task One_canvas_and_one_clock_survive_twenty_navigations()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync("() => { document.getElementById('schwarm').__first = true; document.getElementById('uhr-feld').__first = true; }");
+            string[] routes = ["/operationen", "/fraktionen", "/dashboard", Route];
+            for (var i = 0; i < 20; i++)
+            {
+                var route = routes[i % routes.Length];
+                await page.EvaluateAsync("route => window.Blazor.navigateTo(route)", route);
+                await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == route, new PageWaitForURLOptions { Timeout = 15_000 });
+                await page.WaitForTimeoutAsync(300);
+            }
+
+            var counts = await page.EvaluateAsync<int[]>(
+                "() => ['#schwarm', '#uhr-feld', '#buehne', '#gross', '#uhr[data-partikel]'].map(s => document.querySelectorAll(s).length)");
+            Assert.Equal(new[] { 1, 1, 1, 1, 1 }, counts);
+            Assert.True(await page.EvaluateAsync<bool>(
+                "() => document.getElementById('schwarm').__first === true && document.getElementById('uhr-feld').__first === true"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Loop_sleeps_when_nothing_moves()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            // the full minute wakes the clock
+            await page.WaitForFunctionAsync("() => { const s = new Date().getSeconds(); return s >= 2 && s <= 45; }", null,
+                new PageWaitForFunctionOptions { Timeout = 70_000 });
+            await page.EvaluateAsync(Inject, $"<ul class=\"zeilen\">{FigureRow}</ul>");
+            await page.WaitForTimeoutAsync(6500);
+            var before = await page.EvaluateAsync<int>("() => window.__frames");
+            await page.WaitForTimeoutAsync(1000);
+
+            Assert.True(before > 0, "the stage never drew");
+            Assert.Equal(before, await page.EvaluateAsync<int>("() => window.__frames"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Heading_decode_never_moves_the_text_below()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            var seen = await page.EvaluateAsync<JsonElement>("""
+                async () => {
+                  document.querySelector('.nr').removeAttribute('data-breit');
+                  history.pushState(history.state, '', location.pathname + '?dok=e2e');
+                  const box = document.createElement('div');
+                  box.innerHTML = '<h1>Wer bist du wirklich</h1><p>Text darunter</p>';
+                  document.getElementById('inhalt').prepend(box);
+                  const below = box.querySelector('p');
+                  const tops = [];
+                  let decoded = false;
+                  const start = performance.now();
+                  while (performance.now() - start < 1200) {
+                    await new Promise(requestAnimationFrame);
+                    tops.push(below.getBoundingClientRect().top - box.getBoundingClientRect().top);
+                    decoded ||= !!box.querySelector('.schleier');
+                  }
+                  return { decoded, moved: Math.max(...tops) - Math.min(...tops) };
+                }
+                """);
+
+            Assert.True(seen.GetProperty("decoded").GetBoolean(), "the heading was not decoded");
+            Assert.Equal(0, seen.GetProperty("moved").GetDouble());
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Clock_click_shows_seconds_and_is_remembered()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            var clock = page.Locator("#uhr");
+            await clock.ClickAsync();
+            await Assertions.Expect(clock).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(clock).ToHaveAttributeAsync("aria-label", new Regex("Sekunden ausblenden$"));
+
+            await RecordLinks.OpenAsync(page, Route);
+            await ReadyAsync(page);
+
+            await Assertions.Expect(clock).ToHaveAttributeAsync("aria-pressed", "true");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Clock_has_a_readable_name()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await Assertions.Expect(page.Locator("#uhr"))
+                .ToHaveAttributeAsync("aria-label", new Regex(@"^\d{1,2}:\d{2} Uhr, Sekunden einblenden$"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Motion_off_shows_finished_pictures()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync("() => document.querySelector('.nr').classList.add('calm')");
+            await page.EvaluateAsync(Inject, $"<ul class=\"zeilen\">{FigureRow}</ul>");
+            await page.WaitForTimeoutAsync(1500);
+
+            var frames = await page.EvaluateAsync<int>("() => window.__frames");
+            var lit = await page.EvaluateAsync<int>(LitPixels);
+            await page.WaitForTimeoutAsync(1000);
+
+            Assert.True(lit > 1000, $"only {lit} lit pixels");
+            Assert.Equal(lit, await page.EvaluateAsync<int>(LitPixels));
+            Assert.Equal(frames, await page.EvaluateAsync<int>("() => window.__frames"));
+            // plain digits instead of particles
+            await Assertions.Expect(page.Locator("#uhr:not([data-partikel])")).ToHaveTextAsync(new Regex(@"^\d{2}:\d{2}$"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Photo_fills_the_line_and_follows_it()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync(Inject, $"<ul class=\"zeilen\">{PhotoRow}</ul>");
+            await page.WaitForTimeoutAsync(6000);
+
+            var box = await page.EvaluateAsync<int[]>(RedBox);
+            var (left, top, right, bottom) = (box[0], box[1], box[2], box[3]);
+            Assert.True(right - left > 200 && bottom - top > 100, $"no photo on the canvas: {string.Join(' ', box)}");
+            var middle = (top + bottom) / 2;
+            var resting = await page.EvaluateAsync<int>(RightmostRed, middle);
+
+            // from inside the line bulges out
+            await page.Mouse.MoveAsync(resting - 20, middle);
+            await page.WaitForTimeoutAsync(2500);
+            var bulged = await page.EvaluateAsync<int>(RightmostRed, middle);
+            Assert.InRange(bulged, resting + 10, resting + 70);
+
+            // from outside it is pressed in
+            await page.Mouse.MoveAsync(resting + 20, middle);
+            await page.WaitForTimeoutAsync(2500);
+            var pressed = await page.EvaluateAsync<int>(RightmostRed, middle);
+            Assert.InRange(pressed, resting - 70, resting - 10);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task Leaving_a_photo_removes_it_from_the_canvas()
+    {
+        var page = await OpenAsync();
+        try
+        {
+            await page.EvaluateAsync(Inject, $"<ul class=\"zeilen\">{PhotoRow}{FigureRow}</ul>");
+            await page.WaitForFunctionAsync($"() => ({RedPixels})() > 10000", null, Wait);
+
+            await page.Locator("#e2e-buehne .zeile").Nth(1).HoverAsync();
+            await page.WaitForFunctionAsync($"() => ({RedPixels})() === 0", null, Wait);
+
+            // a page without the column clears it all
+            await page.EvaluateAsync("() => document.querySelector('.nr').setAttribute('data-breit', '')");
+            await page.WaitForFunctionAsync($"() => ({LitPixels})() === 0", null, Wait);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+}
