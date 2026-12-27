@@ -1,0 +1,36 @@
+@* One entry of a record list: a link when it leads somewhere, else a button that chooses it. *@
+
+<li>
+    @if (Scene.LocalAddress(Item.Href) is { } href)
+    {
+        <a class="eintrag" href="@href" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@Inner</a>
+    }
+    else
+    {
+        <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" @onclick="OnPick">@Inner</button>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public EntryView Item { get; set; } = default!;
+
+    /// <summary>Position within its chapter, unique there.</summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>Click on an entry that leads nowhere.</summary>
+    [Parameter] public EventCallback OnPick { get; set; }
+
+    private RenderFragment Inner => __builder =>
+    {
+        <span class="t">@Item.Title</span>
+        <span class="m @(Item.Urgent ? "alarm" : null)">@Item.Meta</span>
+        @if (!string.IsNullOrWhiteSpace(Item.Sub))
+        {
+            <span class="s">@Item.Sub</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(Item.More))
+        {
+            <span class="mehr">@Item.More</span>
+        }
+    };
+}

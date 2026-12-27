@@ -1,0 +1,24 @@
+@* One of several answers as chips. *@
+
+<fieldset class="arten">
+    <legend>@Label</legend>
+    @foreach (var choice in Choices)
+    {
+        <label>
+            <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
+            @choice.Label
+        </label>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private readonly string _name = $"wahl-{Guid.NewGuid():N}";
+}

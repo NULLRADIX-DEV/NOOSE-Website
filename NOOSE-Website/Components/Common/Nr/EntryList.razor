@@ -1,0 +1,29 @@
+@* A list of entries; the stage follows the one pointed at. *@
+
+@if (Items.Count > 0)
+{
+    <ul class="eintraege">
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var item = Items[i];
+            <Entry Item="item" Index="@(From + i)" OnPick="() => OnPick.InvokeAsync(item)" />
+        }
+    </ul>
+}
+else if (!string.IsNullOrWhiteSpace(Empty))
+{
+    <p class="lead muted">@Empty</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EntryView> Items { get; set; } = [];
+
+    /// <summary>Index of the first entry; entries of one chapter never share one.</summary>
+    [Parameter] public int From { get; set; }
+
+    /// <summary>Sentence for a list without entries.</summary>
+    [Parameter] public string? Empty { get; set; }
+
+    /// <summary>Click on an entry that leads nowhere.</summary>
+    [Parameter] public EventCallback<EntryView> OnPick { get; set; }
+}

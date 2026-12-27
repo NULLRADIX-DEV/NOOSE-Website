@@ -41,6 +41,9 @@ public sealed class ShellPageState
     /// <summary>Fills the side list until disposed.</summary>
     public IDisposable PublishSide(RenderFragment side) => Add(_sides, new SideContent(this, side));
 
+    /// <summary>Tells the shell that published content changed.</summary>
+    public void Refresh() => Changed?.Invoke();
+
     /// <summary>Keeps the page in the text column until disposed; pages are wide otherwise.</summary>
     public IDisposable UseColumn(string? view = null) => Add(_columns, new Column(this, view));
 

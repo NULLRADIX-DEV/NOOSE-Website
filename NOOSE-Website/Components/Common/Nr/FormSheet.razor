@@ -1,0 +1,86 @@
+@* The one input sheet: title, hint, fields, one button with a verb and "Abbrechen". Root of a dialog component. *@
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <div class="nr">
+            <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+                <h2>@Title</h2>
+                @if (!string.IsNullOrWhiteSpace(Hint))
+                {
+                    <p class="muted">@Hint</p>
+                }
+                @ChildContent
+                <div class="taten">
+                    <button class="knopf" type="submit" disabled="@_busy">@Verb</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="CancelAsync">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    /// <summary>Options for showing a sheet: a stray click or key keeps what was typed.</summary>
+    public static readonly DialogOptions Options = new()
+    {
+        NoHeader = true,
+        BackdropClick = false,
+        CloseOnEscapeKey = false,
+    };
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Label of the main button, a verb.</summary>
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    /// <summary>Checks and saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<Task<bool>> Save { get; set; } = default!;
+
+    /// <summary>True while input would be lost on closing.</summary>
+    [Parameter] public bool Dirty { get; set; }
+
+    /// <summary>The fields.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await Save())
+            {
+                Dialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern schließen?", "Deine Änderungen gehen verloren.",
+                confirmText: "Schließen", colour: Color.Warning, cancelText: "Zurück"))
+        {
+            return;
+        }
+        Dialog.Cancel();
+    }
+}

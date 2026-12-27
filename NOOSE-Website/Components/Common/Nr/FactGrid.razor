@@ -1,0 +1,33 @@
+@* Labelled values side by side; a blank value leaves no empty label. *@
+
+@if (Shown.Count > 0)
+{
+    <dl class="fakten">
+        @foreach (var fact in Shown)
+        {
+            <div>
+                <dt>@fact.Label</dt>
+                <dd>
+                    @if (Scene.LocalAddress(fact.Href) is { } href)
+                    {
+                        <a href="@href">@fact.Value</a>
+                    }
+                    else if (fact.Urgent)
+                    {
+                        <span class="alarm">@fact.Value</span>
+                    }
+                    else
+                    {
+                        @fact.Value
+                    }
+                </dd>
+            </div>
+        }
+    </dl>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    private IReadOnlyList<FactView> Shown => Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+}

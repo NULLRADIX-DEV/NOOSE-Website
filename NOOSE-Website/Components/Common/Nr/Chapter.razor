@@ -1,0 +1,25 @@
+@* One scroll chapter; its picture shows while it passes. *@
+
+<section class="kapitel @(Start ? "start" : null) @(Single ? "seite" : null)" id="@($"kapitel-{View.Key}")" data-k="@Number"
+         data-szene="@View.Scene?.ToAttribute()">
+    @if (View.Heading is not null)
+    {
+        <h2 class="anker">@View.Heading</h2>
+    }
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChapterView View { get; set; } = default!;
+
+    /// <summary>Position on the page.</summary>
+    [Parameter] public int Number { get; set; }
+
+    /// <summary>The page's first chapter, with its own h1.</summary>
+    [Parameter] public bool Start { get; set; }
+
+    /// <summary>The page's only chapter.</summary>
+    [Parameter] public bool Single { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

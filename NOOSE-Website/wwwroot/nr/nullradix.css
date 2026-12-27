@@ -359,6 +359,10 @@ html:has(.nr) .mud-popover .mud-list { padding-block: 0; }
 html:has(.nr) .mud-popover :is(.mud-menu-item, .mud-list-item) { min-height: 2.75rem; padding: 0; background: none; color: var(--muted); }
 html:has(.nr) .mud-popover :is(.mud-menu-item, .mud-list-item):is(:hover, :focus-visible, .mud-selected-item) { color: var(--near); }
 
+/* input sheet: the template styles these under dialog */
+html:has(.nr) .mud-dialog .nr h2 { margin-bottom: 0.5rem; }
+html:has(.nr) .mud-dialog .nr .arten { margin-top: 1.25rem; }
+
 /* fields and selects: mockup .feld */
 html:has(.nr) .mud-input.mud-input-outlined { min-height: 3rem; border-radius: 6px; background-color: var(--surface); }
 html:has(.nr) .mud-input.mud-input-outlined .mud-input-outlined-border { border-width: 1px; border-color: var(--far); border-radius: 6px; transition: border-color var(--fast) var(--ease); }
@@ -418,7 +422,7 @@ html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
 html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
 
 @media print {
-    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung { display: none !important; }
+    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) .vorn, :where(.nr) #schwarm, :where(.nr) #uhr-feld, :where(.nr) #sprung, :where(.nr) #vorschau { display: none !important; }
     :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
     html:has(.nr), html:has(.nr) body { background: white; color: black; }
 }

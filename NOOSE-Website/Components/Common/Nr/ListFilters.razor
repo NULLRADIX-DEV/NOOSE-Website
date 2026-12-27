@@ -1,0 +1,97 @@
+@* "Zeigen" and "Ordnen" of a list, handed to the side list; on phones it opens under "Bereiche". *@
+@implements IDisposable
+
+@code {
+    /// <summary>Preset key of a combination chosen in the detailed filter.</summary>
+    public const string CustomKey = "eigene";
+
+    [Parameter, EditorRequired] public IReadOnlyList<ListPreset> Presets { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Preset { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> PresetChanged { get; set; }
+
+    [Parameter] public IReadOnlyList<ListPreset> Orders { get; set; } = [];
+
+    [Parameter] public string Order { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> OrderChanged { get; set; }
+
+    /// <summary>"Genauer filtern"; the button is left out without a handler.</summary>
+    [Parameter] public EventCallback OpenDetailed { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the layout, so only on a change
+        var state = $"{string.Join('|', Presets)}\n{Preset}\n{string.Join('|', Orders)}\n{Order}\n{OpenDetailed.HasDelegate}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="wahl">
+            <h2>Zeigen</h2>
+            <ul>
+                @foreach (var preset in Presets)
+                {
+                    <li>
+                        <button type="button" aria-pressed="@Pressed(preset.Key == Preset)"
+                                @onclick="() => PresetChanged.InvokeAsync(preset.Key)">
+                            <span>@preset.Label</span>
+                            @if (preset.Count is { } count)
+                            {
+                                <b class="@(count == 0 ? "null" : null)">@count</b>
+                            }
+                        </button>
+                    </li>
+                }
+                @if (Preset == CustomKey)
+                {
+                    <li><button type="button" aria-pressed="true" @onclick="OpenDetailed"><span>Eigene Auswahl</span></button></li>
+                }
+                @if (OpenDetailed.HasDelegate)
+                {
+                    <li><button type="button" @onclick="OpenDetailed"><span>Genauer filtern</span></button></li>
+                }
+            </ul>
+        </section>
+        @if (Orders.Count > 1)
+        {
+            <section class="wahl">
+                <h2>Ordnen</h2>
+                <ul>
+                    @foreach (var order in Orders)
+                    {
+                        <li>
+                            <button type="button" aria-pressed="@Pressed(order.Key == Order)"
+                                    @onclick="() => OrderChanged.InvokeAsync(order.Key)">
+                                <span>@order.Label</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose() => _side?.Dispose();
+}

@@ -1,0 +1,61 @@
+@* Head of a list page: the question, a status line, the search field and its actions. *@
+@implements IDisposable
+
+<div class="liste-kopf">
+    <h1>@Title</h1>
+    @if (!string.IsNullOrWhiteSpace(Stand))
+    {
+        <p class="stand">@Stand</p>
+    }
+    <div class="suche">
+        <label class="visually-hidden" for="q">Suche</label>
+        <input class="feld" id="q" type="search" autocomplete="off" placeholder="@Placeholder"
+               @bind="_text" @bind:event="oninput" @bind:after="TypedAsync" />
+        @Actions
+    </div>
+</div>
+
+@code {
+    /// <summary>The question the page answers.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>One line of figures below the heading.</summary>
+    [Parameter] public string? Stand { get; set; }
+
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>The search text, once typing pauses.</summary>
+    [Parameter] public EventCallback<string> SearchChanged { get; set; }
+
+    /// <summary>Buttons beside the search field.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(300));
+    private string _text = string.Empty;
+    private string? _seen;
+
+    protected override void OnParametersSet()
+    {
+        // only a change from outside overwrites the typing
+        var search = Search ?? string.Empty;
+        if (search != _seen)
+        {
+            _seen = search;
+            _text = search;
+        }
+    }
+
+    private async Task TypedAsync()
+    {
+        var token = _debounce.Begin();
+        if (await _debounce.WaitAsync(token))
+        {
+            _seen = _text;
+            await SearchChanged.InvokeAsync(_text);
+        }
+    }
+
+    public void Dispose() => _debounce.Dispose();
+}
