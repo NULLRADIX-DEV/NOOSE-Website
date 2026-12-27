@@ -1,6 +1,6 @@
 @* One entry of a record list: a link when it leads somewhere, else a button that chooses it. *@
 
-<li>
+<li class="@(Tools is null ? null : "mit-mehr")">
     @if (Scene.LocalAddress(Item.Href) is { } href)
     {
         <a class="eintrag" href="@href" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()">@Inner</a>
@@ -9,6 +9,7 @@
     {
         <button type="button" class="eintrag" data-i="@Index" data-szene="@Item.Scene?.ToAttribute()" data-gross="@(Item.Large ? "true" : null)" @onclick="OnPick">@Inner</button>
     }
+    @Tools
 </li>
 
 @code {
@@ -19,6 +20,9 @@
 
     /// <summary>Click on an entry that leads nowhere.</summary>
     [Parameter] public EventCallback OnPick { get; set; }
+
+    /// <summary>A menu beside the entry.</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
 
     private RenderFragment Inner => __builder =>
     {

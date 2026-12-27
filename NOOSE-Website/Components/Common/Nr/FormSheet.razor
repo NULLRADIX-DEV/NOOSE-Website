@@ -2,7 +2,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog>
+<MudDialog Class="@Class">
     <DialogContent>
         <div class="nr">
             <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault>
@@ -35,6 +35,9 @@
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Extra dialog class, e.g. for a long form.</summary>
+    [Parameter] public string? Class { get; set; }
 
     /// <summary>Label of the main button, a verb.</summary>
     [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;

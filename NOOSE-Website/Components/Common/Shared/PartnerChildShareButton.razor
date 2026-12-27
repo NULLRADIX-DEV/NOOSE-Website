@@ -1,7 +1,11 @@
 @* Per-item partner release; render only when Show is set (leadership + the record has a shell release). *@
 @inject IDialogService DialogService
 
-@if (Show && AsMenuItem)
+@if (Show && AsPlain)
+{
+    <button type="button" @onclick="OpenAsync">Einzeln für Partner freigeben</button>
+}
+else if (Show && AsMenuItem)
 {
     <MudMenuItem Icon="@Icons.Material.Filled.Share" OnClick="OpenAsync">Einzeln für Partner freigeben</MudMenuItem>
 }
@@ -22,6 +26,9 @@ else if (Show)
 
     /// <summary>Renders a menu entry for an entry row's ⋮ menu on phones instead of the icon button.</summary>
     [Parameter] public bool AsMenuItem { get; set; }
+
+    /// <summary>Renders a plain button for a "Mehr" menu.</summary>
+    [Parameter] public bool AsPlain { get; set; }
 
     private Task OpenAsync() => PartnerChildShareDialog.ShowAsync(DialogService, ChildType, ChildId);
 }

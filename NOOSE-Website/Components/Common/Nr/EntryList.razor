@@ -6,7 +6,7 @@
         @for (var i = 0; i < Items.Count; i++)
         {
             var item = Items[i];
-            <Entry Item="item" Index="@(From + i)" OnPick="() => OnPick.InvokeAsync(item)" />
+            <Entry Item="item" Index="@(From + i)" OnPick="() => OnPick.InvokeAsync(item)" Tools="@(Tools?.Invoke(i))" />
         }
     </ul>
 }
@@ -23,6 +23,9 @@ else if (!string.IsNullOrWhiteSpace(Empty))
 
     /// <summary>Sentence for a list without entries.</summary>
     [Parameter] public string? Empty { get; set; }
+
+    /// <summary>A menu per entry, by its place in <see cref="Items"/>.</summary>
+    [Parameter] public RenderFragment<int>? Tools { get; set; }
 
     /// <summary>Click on an entry that leads nowhere.</summary>
     [Parameter] public EventCallback<EntryView> OnPick { get; set; }

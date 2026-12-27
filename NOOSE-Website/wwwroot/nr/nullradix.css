@@ -439,6 +439,12 @@ html:has(.nr) body { background: none; }
 :where(.nr) :where(.bisher) :where(p, ul, ol, dl, dd, h1, h2, h3, h4) { margin: revert; padding: revert; }
 :where(.nr) :where(.bisher) :where(ul) { list-style: revert; }
 
+/* an entry with its own menu */
+:where(.nr) li.mit-mehr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1.25rem; }
+:where(.nr) li.mit-mehr .menu summary { min-height: 2.75rem; }
+/* mugshot crop preview */
+:where(.nr) .ausschnitt { display: block; width: 100%; height: 13.75rem; margin-bottom: 1rem; border-radius: 6px; object-fit: cover; }
+
 /* pinned bars stay above the tool bar */
 html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
 html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }

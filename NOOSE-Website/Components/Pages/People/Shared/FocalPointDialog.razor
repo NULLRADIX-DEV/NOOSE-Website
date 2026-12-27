@@ -1,29 +1,16 @@
 @* Dialog to set the crop focal point for a person photo. *@
 @inject IPersonService PersonService
-@inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Verschieben Sie die Regler, um festzulegen, welcher Bildbereich als Mugshot angezeigt wird.
-        </MudText>
-        <div style="width:100%; height:220px; overflow:hidden; border-radius:8px; margin-bottom:16px;">
-            <img src="@PhotoUrl" alt="Vorschau"
-                 style="@($"width:100%; height:100%; object-fit:cover; object-position:{_x}% {_y}%")" />
-        </div>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Vertikal – von oben (@(_y) %)</MudText>
-        <MudSlider T="int" @bind-Value="_y" Min="0" Max="100" Color="Color.Primary" Class="mb-2" />
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Horizontal – von links (@(_x) %)</MudText>
-        <MudSlider T="int" @bind-Value="_x" Min="0" Max="100" Color="Color.Primary" />
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Welcher Ausschnitt zählt?" Hint="Er ist als Porträt zu sehen." Verb="Ausschnitt speichern" Save="SaveAsync"
+           Dirty="@(_x != InitialX || _y != InitialY)">
+    <img class="ausschnitt" src="@PhotoUrl" alt="Vorschau" style="@($"object-position:{_x}% {_y}%")" />
+    <label class="zeig" for="f-oben">Von oben, @_y %</label>
+    <input class="regler" id="f-oben" type="range" min="0" max="100" value="@_y" @oninput="e => _y = Percent(e.Value as string, _y)" />
+    <label class="zeig" for="f-links">Von links, @_x %</label>
+    <input class="regler" id="f-links" type="range" min="0" max="100" value="@_x" @oninput="e => _x = Percent(e.Value as string, _x)" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string PhotoUrl { get; set; } = default!;
@@ -33,7 +20,6 @@
 
     private int _x;
     private int _y;
-    private bool _saving;
     private ClaimsPrincipal _user = default!;
 
     protected override async Task OnInitializedAsync()
@@ -43,22 +29,13 @@
         _y = InitialY;
     }
 
-    private async Task SaveAsync()
+    private static int Percent(string? value, int fallback)
+        => int.TryParse(value, out var number) ? Math.Clamp(number, 0, 100) : fallback;
+
+    private async Task<bool> SaveAsync()
     {
-        _saving = true;
-        try
-        {
-            await PersonService.PhotoSetFocalPointAsync(PhotoId, _x, _y, _user);
-            MudDialog.Close();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
+        await PersonService.PhotoSetFocalPointAsync(PhotoId, _x, _y, _user);
+        return true;
     }
 
     public static async Task<bool> ShowAsync(IDialogService dialog, string photoUrl, string photoId, int initialX, int initialY)
@@ -70,8 +47,7 @@
             { x => x.InitialX, initialX },
             { x => x.InitialY, initialY },
         };
-        var reference = await dialog.ShowAsync<FocalPointDialog>("Bildausschnitt festlegen", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var reference = await dialog.ShowAsync<FocalPointDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false };
     }

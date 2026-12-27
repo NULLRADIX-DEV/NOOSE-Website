@@ -1,0 +1,34 @@
+@* One section of a record: its question, a lead and the content; the picture belongs to the page. *@
+
+<Chapter View="@(new ChapterView(Key, Name, Scene: Scene))" Number="0" Single="true">
+    @if (Heading is not null)
+    {
+        <h1 class="anker mittel">@Heading</h1>
+    }
+    @if (!string.IsNullOrWhiteSpace(Lead))
+    {
+        <p class="lead">@Lead</p>
+    }
+    @Notices
+    @ChildContent
+</Chapter>
+
+@code {
+    /// <summary>The section's slug.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The question; null when the content brings its own h1.</summary>
+    [Parameter] public string? Heading { get; set; }
+
+    [Parameter] public string? Lead { get; set; }
+
+    /// <summary>Picture while nothing is pointed at.</summary>
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>Sentences about the record, above the content.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

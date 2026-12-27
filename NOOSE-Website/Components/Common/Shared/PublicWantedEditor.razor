@@ -23,26 +23,38 @@ else if (_draft is null)
 else
 {
     <MudStack Spacing="3">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <MudChip T="string" Size="Size.Small" Color="@StatusColour(_draft.Status)" Variant="Variant.Filled">
-                @PublicWantedStatusDisplay.Name(_draft.Status)
-            </MudChip>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                @PublicWantedKindDisplay.Name(_draft.Kind)
-            </MudChip>
-            @if (!string.IsNullOrWhiteSpace(_draft.CaseNumber))
+        @if (AsNr)
+        {
+            <FactGrid Facts="@([new FactView("Stand", PublicWantedStatusDisplay.Name(_draft.Status)), new FactView("Art", PublicWantedKindDisplay.Name(_draft.Kind)), new FactView("Aktenzeichen", _draft.CaseNumber)])" />
+            @if (_draft.Status == PublicWantedStatus.Veroeffentlicht && !string.IsNullOrWhiteSpace(_draft.CaseNumber))
             {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@_draft.CaseNumber</MudChip>
-                @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
-                {
-                    <MudButton Href="@($"/gesucht/{_draft.CaseNumber}")" Target="_blank" Variant="Variant.Text"
-                               Color="Color.Default" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.OpenInNew">Öffentliche Seite</MudButton>
-                }
+                <p class="weiter"><a href="@($"/gesucht/{_draft.CaseNumber}")" target="_blank">Öffentliche Seite</a></p>
             }
-            <MudSpacer />
             @HeaderContent
-        </MudStack>
+        }
+        else
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                <MudChip T="string" Size="Size.Small" Color="@StatusColour(_draft.Status)" Variant="Variant.Filled">
+                    @PublicWantedStatusDisplay.Name(_draft.Status)
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                    @PublicWantedKindDisplay.Name(_draft.Kind)
+                </MudChip>
+                @if (!string.IsNullOrWhiteSpace(_draft.CaseNumber))
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@_draft.CaseNumber</MudChip>
+                    @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
+                    {
+                        <MudButton Href="@($"/gesucht/{_draft.CaseNumber}")" Target="_blank" Variant="Variant.Text"
+                                   Color="Color.Default" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.OpenInNew">Öffentliche Seite</MudButton>
+                    }
+                }
+                <MudSpacer />
+                @HeaderContent
+            </MudStack>
+        }
 
         @* three panels instead of one column: the flat stack put a 7-field grid, two bounty tables and a
            240px editor under each other. KeepPanelsAlive for two reasons — unsaved typing must survive a tab
@@ -184,7 +196,49 @@ else
             </MudTabPanel>
         </MudTabs>
 
-        @if (!_mayWrite)
+        @if (AsNr)
+        {
+            if (!_mayWrite)
+            {
+                <p class="lead muted">Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.</p>
+            }
+            else
+            {
+                <div class="taten">
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="SaveAsync">Speichern</button>
+                    @if (CanPublish)
+                    {
+                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="PublishAsync">@(_mayPublish ? "Veröffentlichen" : "Veröffentlichung beantragen")</button>
+                    }
+                    @if (CanRetract)
+                    {
+                        <button class="leise" type="button" disabled="@_busy" @onclick="RetractAsync">Zurückziehen</button>
+                    }
+                    @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
+                    {
+                        <button class="leise" type="button" disabled="@_busy" @onclick="CapturedAsync">Gefasst</button>
+                    }
+                    @if (CanCorrect)
+                    {
+                        <button class="leise" type="button" disabled="@_busy" @onclick="CorrectPublicPaidOutAsync">Angezeigte Belohnung</button>
+                    }
+                    @if (_draft.Status != PublicWantedStatus.Gefasst)
+                    {
+                        <MoreMenu>
+                            @if (_draft.Status == PublicWantedStatus.Veroeffentlicht)
+                            {
+                                <button type="button" disabled="@_busy" @onclick="RefreshHazardAsync">Stufe aktualisieren</button>
+                            }
+                            else
+                            {
+                                <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
+                            }
+                        </MoreMenu>
+                    }
+                </div>
+            }
+        }
+        else if (!_mayWrite)
         {
             @* the read-only supervision must see what the agency publishes, it just may not be the one publishing *@
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
@@ -198,8 +252,7 @@ else
             <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
                        StartIcon="@Icons.Material.Filled.Save">Speichern</MudButton>
 
-            @if (_draft.Status is PublicWantedStatus.Entwurf or PublicWantedStatus.Zurueckgezogen
-                or PublicWantedStatus.Gefasst or PublicWantedStatus.Abgelaufen)
+            @if (CanPublish)
             {
                 <MudButton OnClick="PublishAsync" Variant="Variant.Filled" Color="Color.Error" Disabled="_busy"
                            StartIcon="@Icons.Material.Filled.Campaign">
@@ -207,8 +260,7 @@ else
                 </MudButton>
             }
             @* Gefasst included: the archive row is still outside, and retracting is now its only way off it *@
-            @if (_draft.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Beantragt
-                or PublicWantedStatus.Gefasst)
+            @if (CanRetract)
             {
                 <MudButton OnClick="RetractAsync" Variant="Variant.Outlined" Color="Color.Default" Disabled="_busy"
                            StartIcon="@Icons.Material.Filled.Block">Zurückziehen</MudButton>
@@ -221,7 +273,7 @@ else
             @* own button rather than a menu entry: the menu below is gone once a notice is Gefasst, and a wrong
                figure would otherwise stand on the start page for ever — a retracted notice keeps its figure in the
                public total, so it keeps the button too *@
-            @if (_draft.Status == PublicWantedStatus.Gefasst || _draft.PublicPaidOut is not null)
+            @if (CanCorrect)
             {
                 <MudButton OnClick="CorrectPublicPaidOutAsync" Variant="Variant.Outlined" Color="Color.Default"
                            Disabled="_busy" StartIcon="@Icons.Material.Filled.Payments">
@@ -263,6 +315,9 @@ else
     /// <summary>Raised after a delete, when there is nothing left to edit.</summary>
     [Parameter] public EventCallback Closed { get; set; }
 
+    /// <summary>Facts and buttons of the rebuilt record pages; the fields stay.</summary>
+    [Parameter] public bool AsNr { get; set; }
+
     /// <summary>Host-supplied trailer for the status row; the file page puts the view counter and its links here.</summary>
     [Parameter] public RenderFragment? HeaderContent { get; set; }
 
@@ -285,6 +340,15 @@ else
     private bool _mayPublish;
     private bool _mayWrite;
     private string? _loadedId;
+
+    private bool CanPublish => _draft?.Status is PublicWantedStatus.Entwurf or PublicWantedStatus.Zurueckgezogen
+        or PublicWantedStatus.Gefasst or PublicWantedStatus.Abgelaufen;
+
+    // Gefasst included: the archive row is still outside
+    private bool CanRetract => _draft?.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Beantragt
+        or PublicWantedStatus.Gefasst;
+
+    private bool CanCorrect => _draft?.Status == PublicWantedStatus.Gefasst || _draft?.PublicPaidOut is not null;
 
     protected override void OnInitialized()
     {
