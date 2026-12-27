@@ -68,32 +68,19 @@ public static class PersonEntries
     public const int ChapterLimit = 8;
 
     /// <summary>Contacts, pins and parts one picture draws at most.</summary>
-    public const int DrawnLimit = 12;
+    public const int DrawnLimit = RecordEntries.DrawnLimit;
 
-    private const int TextLimit = 600;
+    private const int TextLimit = RecordEntries.TextLimit;
 
     // ratings the curve draws at most
     private const int CurveLimit = 30;
 
     /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
     public static string? Plain(string? text, int limit = TextLimit)
-    {
-        var plain = MentionParser.Strip(HtmlCleanup.PlainText(text)).Trim();
-        if (plain.Length == 0)
-        {
-            return null;
-        }
-        return plain.Length <= limit
-            ? plain
-            : plain[..(char.IsHighSurrogate(plain[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
-    }
+        => RecordEntries.Plain(text, limit);
 
     /// <summary>Day and month, the year only when it differs.</summary>
-    public static string Date(DateTime utc)
-    {
-        var local = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
-        return local.ToString(local.Year == DateTime.Now.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture);
-    }
+    public static string Date(DateTime utc) => RecordEntries.Date(utc);
 
     public static string PhotoUrl(PersonPhoto photo) => $"/dateien/personen/foto/{photo.Id}";
 
@@ -102,10 +89,7 @@ public static class PersonEntries
 
     /// <summary>The web around the record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
-    {
-        var start = current < 0 ? 0 : current / DrawnLimit * DrawnLimit;
-        return Scenes.Scenes.Web(contacts.Skip(start).Take(DrawnLimit).ToList(), current < 0 ? -1 : current - start);
-    }
+        => RecordEntries.Web(contacts, current);
 
     private static Scene Map(IReadOnlyList<MapPin> pins, int current)
     {
@@ -277,17 +261,7 @@ public static class PersonEntries
 
     /// <summary>Newest first; the path has one knot per entry.</summary>
     public static List<EntryView> Timeline(IReadOnlyList<TimelineEntry> entries, int take = int.MaxValue)
-    {
-        var shown = entries.Take(take).ToList();
-        var dates = shown.Select(e => Date(e.Timestamp)).ToList();
-        return shown.Select((e, i) => new EntryView(e.Title, dates[i],
-                string.Join(", ", new[] { TimelineCategoryDisplay.Name(e.Category), e.ActorName }
-                    .Where(x => !string.IsNullOrWhiteSpace(x))),
-                Plain(e.Detail), Scene.LocalAddress(e.Href),
-                // the path is long enough with a few labels
-                Scene: dates.Count > 12 ? null : Scenes.Scenes.Timeline(dates, i, still: false)))
-            .ToList();
-    }
+        => RecordEntries.Timeline(entries, take);
 
     public static List<EntryView> Docs(string personId, IReadOnlyList<PersonDocDisplay> docs)
     {
@@ -328,13 +302,7 @@ public static class PersonEntries
                     : Scenes.Scenes.Sheet("Asservat", e.Entry.CaseNumber, i % 2 == 1)))
             .ToList();
 
-    public static List<EntryView> Comments(IReadOnlyList<Comment> comments)
-        => comments.Select(c =>
-        {
-            var (title, rest) = NoteText.Plain(c.Text);
-            return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Date(c.CreatedAt), c.AuthorName,
-                Plain(rest), Scene: Scenes.Scenes.Figure("schrift"));
-        }).ToList();
+    public static List<EntryView> Comments(IReadOnlyList<Comment> comments) => RecordEntries.Comments(comments);
 
     public static List<EntryView> Observations(IReadOnlyList<ObservationDisplay> observations)
         => observations.Select(o => new EntryView(Plain(o.Obs.Location, 120) ?? "Ohne Ort", Date(o.Obs.Start),
@@ -365,25 +333,11 @@ public static class PersonEntries
                 Href: $"/hinweise/{r.Id}", Scene: Scenes.Scenes.Figure("umschlag")))
             .ToList();
 
-    public static List<EntryView> Investigations(IReadOnlyList<InvestigationListItem> rows)
-        => rows.Select(r => new EntryView(r.Title, InvestigationDisplay.Name(r.Status),
-                string.Join(", ", new[] { r.CaseNumber, r.TaskforceName }.Where(x => !string.IsNullOrWhiteSpace(x))),
-                Href: $"/ermittlungen/{r.Id}?tab={InvestigationTabs.People}", Scene: Scenes.Scenes.Figure("lupe")))
-            .ToList();
+    public static List<EntryView> Investigations(IReadOnlyList<InvestigationListItem> rows) => RecordEntries.Investigations(rows);
 
-    public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items)
-        => items.Select(w =>
-        {
-            var (title, rest) = NoteText.Plain(w.Note);
-            return new EntryView(title.Length == 0 && rest is null ? "Wiedervorlage" : title, Date(w.DueAt),
-                w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(rest),
-                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder"));
-        }).ToList();
+    public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items) => RecordEntries.Followups(items);
 
-    public static List<EntryView> Sources(IReadOnlyList<Source> sources)
-        => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Date(q.CreatedAt), Plain(q.Description),
-                Scene: Scenes.Scenes.Figure("klammer")))
-            .ToList();
+    public static List<EntryView> Sources(IReadOnlyList<Source> sources) => RecordEntries.Sources(sources);
 
     /// <summary>Photos, docs, evidence and orders, newest first; only the shown ones are built.</summary>
     public static List<EntryView> Papers(string personId, IReadOnlyList<PersonPhoto> photos, IReadOnlyList<PersonDocDisplay> docs,

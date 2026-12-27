@@ -32,6 +32,33 @@ public sealed class RecordPart
             var result = await load(ct);
             return () => apply(result);
         });
+
+    /// <summary>A keyed part that never takes the page down: a failed load is noted under its key.</summary>
+    public static RecordPart BestEffort<T>(string key, ISet<string> failed, Func<CancellationToken, Task<T>> load,
+        Action<T> apply, Action fail)
+        => Of(async c =>
+        {
+            try
+            {
+                return (Ok: true, Value: await load(c));
+            }
+            catch (Exception) when (!c.IsCancellationRequested)
+            {
+                return (Ok: false, Value: default(T)!);
+            }
+        }, result =>
+        {
+            if (result.Ok)
+            {
+                failed.Remove(key);
+                apply(result.Value);
+            }
+            else
+            {
+                failed.Add(key);
+                fail();
+            }
+        }).Keyed(key);
 }
 
 /// <summary>Runs the parts of a record page in parallel and drops superseded results.</summary>

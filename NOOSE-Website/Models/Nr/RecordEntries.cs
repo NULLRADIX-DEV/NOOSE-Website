@@ -1,0 +1,95 @@
+using System.Globalization;
+using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Investigations;
+using NOOSE_Website.Models.Scenes;
+using NOOSE_Website.Models.Timeline;
+using NOOSE_Website.Services;
+
+namespace NOOSE_Website.Models.Nr;
+
+/// <summary>Entries any record page builds from the shared record parts; plain text only.</summary>
+public static class RecordEntries
+{
+    /// <summary>Contacts, pins and parts one picture draws at most.</summary>
+    public const int DrawnLimit = 12;
+
+    /// <summary>Longest plain text of an entry.</summary>
+    public const int TextLimit = 600;
+
+    // beyond this the path needs no labels of its own
+    private const int PathLimit = 12;
+
+    /// <summary>Long text without markup and mentions, cut without splitting a sign; null when empty.</summary>
+    public static string? Plain(string? text, int limit = TextLimit)
+    {
+        var plain = MentionParser.Strip(HtmlCleanup.PlainText(text)).Trim();
+        if (plain.Length == 0)
+        {
+            return null;
+        }
+        return plain.Length <= limit
+            ? plain
+            : plain[..(char.IsHighSurrogate(plain[limit - 1]) ? limit - 1 : limit)].TrimEnd() + "…";
+    }
+
+    /// <summary>Day and month, the year only when it differs.</summary>
+    public static string Date(DateTime utc)
+    {
+        var local = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+        return local.ToString(local.Year == DateTime.Now.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The web around a record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
+    public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
+    {
+        var start = current < 0 ? 0 : current / DrawnLimit * DrawnLimit;
+        return Scenes.Scenes.Web(contacts.Skip(start).Take(DrawnLimit).ToList(), current < 0 ? -1 : current - start);
+    }
+
+    /// <summary>Newest first; the path has one knot per entry.</summary>
+    public static List<EntryView> Timeline(IReadOnlyList<TimelineEntry> entries, int take = int.MaxValue)
+    {
+        var shown = entries.Take(take).ToList();
+        var dates = shown.Select(e => Date(e.Timestamp)).ToList();
+        return shown.Select((e, i) => new EntryView(e.Title, dates[i],
+                string.Join(", ", new[] { TimelineCategoryDisplay.Name(e.Category), e.ActorName }
+                    .Where(x => !string.IsNullOrWhiteSpace(x))),
+                Plain(e.Detail), Scene.LocalAddress(e.Href),
+                Scene: Path(dates, i)))
+            .ToList();
+    }
+
+    /// <summary>The path of a short list at one of its knots; none for a long one.</summary>
+    public static Scene? Path(IReadOnlyList<string> dates, int current)
+        => dates.Count > PathLimit ? null : Scenes.Scenes.Timeline(dates, current, still: false);
+
+    public static List<EntryView> Comments(IReadOnlyList<Comment> comments)
+        => comments.Select(c =>
+        {
+            var (title, rest) = NoteText.Plain(c.Text);
+            return new EntryView(title.Length == 0 && rest is null ? "Notiz" : title, Date(c.CreatedAt), c.AuthorName,
+                Plain(rest), Scene: Scenes.Scenes.Figure("schrift"));
+        }).ToList();
+
+    public static List<EntryView> Followups(IReadOnlyList<FollowupItem> items)
+        => items.Select(w =>
+        {
+            var (title, rest) = NoteText.Plain(w.Note);
+            return new EntryView(title.Length == 0 && rest is null ? "Wiedervorlage" : title, Date(w.DueAt),
+                w.Done ? "Erledigt" : $"Zuständig: {w.ResponsibleCodename ?? "niemand"}", Plain(rest),
+                Urgent: w.Overdue && !w.Done, Scene: Scenes.Scenes.Figure("wieder"));
+        }).ToList();
+
+    public static List<EntryView> Sources(IReadOnlyList<Source> sources)
+        => sources.Select(q => new EntryView(q.Title, SourceTypeDisplay.Name(q.Type), Date(q.CreatedAt), Plain(q.Description),
+                Scene: Scenes.Scenes.Figure("klammer")))
+            .ToList();
+
+    public static List<EntryView> Investigations(IReadOnlyList<InvestigationListItem> rows)
+        => rows.Select(r => new EntryView(r.Title, InvestigationDisplay.Name(r.Status),
+                string.Join(", ", new[] { r.CaseNumber, r.TaskforceName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Href: $"/ermittlungen/{r.Id}?tab={InvestigationTabs.People}", Scene: Scenes.Scenes.Figure("lupe")))
+            .ToList();
+}

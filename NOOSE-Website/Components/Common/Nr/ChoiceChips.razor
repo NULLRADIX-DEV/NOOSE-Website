@@ -7,12 +7,12 @@
         <label>
             @if (Multiple)
             {
-                <input type="checkbox" name="@_name" value="@choice.Key" checked="@Values.Contains(choice.Key)"
+                <input type="checkbox" name="@_name" value="@choice.Key" checked="@Values.Contains(choice.Key)" disabled="@Disabled"
                        @onchange="e => Toggled.InvokeAsync((choice.Key, e.Value is true))" />
             }
             else
             {
-                <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
+                <input type="radio" name="@_name" value="@choice.Key" checked="@(choice.Key == Value)" disabled="@Disabled" @onchange="() => ValueChanged.InvokeAsync(choice.Key)" />
             }
             @choice.Label
         </label>
@@ -27,6 +27,8 @@
     [Parameter] public string? Value { get; set; }
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
 
     /// <summary>Several answers at once, read from <see cref="Values"/>.</summary>
     [Parameter] public bool Multiple { get; set; }

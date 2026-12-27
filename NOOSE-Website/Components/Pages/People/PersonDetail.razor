@@ -36,7 +36,6 @@
 @inject IRecordKeeperService Keepers
 @inject IRecencyService Recency
 @inject ITagService TagService
-@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 @* the frame: loads the record, then shows the overview, the search inside it or one section *@
@@ -47,6 +46,7 @@
 <PageTitle>@(_person?.Name ?? "Akte") · FIB</PageTitle>
 
 <RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+<SectionScroll Shown="@($"{Tab}|{Dok}")" />
 
 @if (_load)
 {
@@ -70,7 +70,7 @@ else if (view.Active.Slug == PersonSections.Overview)
 }
 else if (view.Active.Slug == PersonSections.Search)
 {
-    <PersonSearchView @key="@($"{_person.Id}:inhalt")" Name="@_person.Name" Sections="@(() => SearchEntries(view))"
+    <RecordSearchView @key="@($"{_person.Id}:inhalt")" Heading="@($"Alles zu {PersonSections.ShortName(_person.Name)}")" Sections="@(() => SearchEntries(view))"
                       Loading="@(!RecordLoaded)" Scene="@view.Picture.Portrait" Unsearched="@Unsearched(view.Links)" />
 }
 else
@@ -110,8 +110,6 @@ else
     // section and dok of the last load
     private string? _shownTab;
     private string? _shownDok;
-    // a section starts at its beginning
-    private bool _toTop;
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
@@ -492,28 +490,9 @@ else
             return;
         }
         (_shownTab, _shownDok) = (Tab, Dok);
-        _toTop = true;
         if (ShowsRecord)
         {
             await ReloadRecordAsync();
-        }
-    }
-
-    // only the query changed, so the router keeps the place
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_toTop)
-        {
-            return;
-        }
-        _toTop = false;
-        try
-        {
-            await JS.InvokeVoidAsync("scrollTo", new { top = 0, behavior = "instant" });
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
-        {
-            /* the place stays */
         }
     }
 
@@ -733,32 +712,7 @@ else
 
     // a failed list never takes the page down
     private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
-    {
-        var data = _data;
-        return RecordPart.Of(async c =>
-        {
-            try
-            {
-                return (Ok: true, Value: await load(c));
-            }
-            catch (Exception) when (!c.IsCancellationRequested)
-            {
-                return (Ok: false, Value: default(T)!);
-            }
-        }, result =>
-        {
-            if (result.Ok)
-            {
-                data.Failed.Remove(key);
-                apply(result.Value);
-            }
-            else
-            {
-                data.Failed.Add(key);
-                fail();
-            }
-        }).Keyed(key);
-    }
+        => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
     private void ApplyAffiliations(List<PersonAffiliation> affiliations)
     {
@@ -964,7 +918,7 @@ else
         {
             return;
         }
-        var parameters = new DialogParameters<PersonFieldSheet>
+        var parameters = new DialogParameters<FieldSheet>
         {
             { x => x.Title, title },
             { x => x.Label, PersonFieldDisplay.Label(field) },
@@ -972,7 +926,7 @@ else
             { x => x.Choices, choices },
             { x => x.Save, SaveOf(field) },
         };
-        await DialogService.ShowAsync<PersonFieldSheet>(null, parameters, FormSheet.Options);
+        await DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
     }
 
     private async Task SaveLookAsync(PersonLook? look)

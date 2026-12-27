@@ -1,0 +1,33 @@
+@* Puts a record page back at its top when another section of it opens: only the query changed, so the router keeps the place. *@
+@inject IJSRuntime JS
+
+@code {
+    /// <summary>What is shown; a change after the first render scrolls up.</summary>
+    [Parameter, EditorRequired] public string Shown { get; set; } = string.Empty;
+
+    private string? _last;
+    private bool _toTop;
+
+    protected override void OnParametersSet()
+    {
+        _toTop |= _last is not null && _last != Shown;
+        _last = Shown;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_toTop)
+        {
+            return;
+        }
+        _toTop = false;
+        try
+        {
+            await JS.InvokeVoidAsync("scrollTo", new { top = 0, behavior = "instant" });
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            /* the place stays */
+        }
+    }
+}

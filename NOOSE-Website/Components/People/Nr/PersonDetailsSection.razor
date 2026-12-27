@@ -81,14 +81,16 @@
     private async Task EditDescriptionAsync()
     {
         Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => Patch(PersonField.Description, expected, value);
-        var parameters = new DialogParameters<PersonFieldSheet>
+        var parameters = new DialogParameters<FieldSheet>
         {
             { x => x.Title, "Was weiß man über die Person?" },
             { x => x.Label, PersonFieldDisplay.Label(PersonField.Description) },
             { x => x.Current, Person.Description },
-            { x => x.PersonId, Person.Id },
+            { x => x.ImageOwnerType, nameof(Person) },
+            { x => x.ImageOwnerId, Person.Id },
+            { x => x.DraftKey, DraftKeys.In($"person:{Person.Id}", "beschreibung") },
             { x => x.Save, save },
         };
-        await DialogService.ShowAsync<PersonFieldSheet>(null, parameters, FormSheet.Options);
+        await DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
     }
 }

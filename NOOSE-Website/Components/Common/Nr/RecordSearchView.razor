@@ -1,7 +1,7 @@
-@* "In dieser Akte suchen": filters what the page has loaded, section by section. *@
+@* "In dieser Akte suchen": filters what a record page has loaded, section by section. *@
 
 <Chapter View="@View" Number="0" Single="true">
-    <h1 class="anker mittel">Alles zu @PersonSections.ShortName(Name)</h1>
+    <h1 class="anker mittel">@Heading</h1>
     <label class="visually-hidden" for="in-akte">In dieser Akte suchen</label>
     <input class="feld" id="in-akte" type="search" autocomplete="off" placeholder="In dieser Akte suchen"
            value="@_search" @oninput="e => _search = e.Value as string" />
@@ -20,7 +20,7 @@
 </Chapter>
 
 @code {
-    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
 
     /// <summary>Builds the entries of each section; asked only once something is typed.</summary>
     [Parameter, EditorRequired] public Func<IReadOnlyList<SectionEntries>> Sections { get; set; } = default!;
@@ -28,7 +28,7 @@
     /// <summary>True while the page still loads what is searched.</summary>
     [Parameter] public bool Loading { get; set; }
 
-    [Parameter] public NOOSE_Website.Models.Scenes.Scene? Scene { get; set; }
+    [Parameter] public Scene? Scene { get; set; }
 
     /// <summary>Names of the sections the search leaves out.</summary>
     [Parameter] public IReadOnlyList<string> Unsearched { get; set; } = [];
