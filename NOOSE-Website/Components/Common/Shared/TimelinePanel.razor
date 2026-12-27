@@ -1,6 +1,7 @@
 @* Unified record timeline: audit plus domain events, newest first, with category filter. Read-only. *@
 @using NOOSE_Website.Models.Timeline
 @inject ITimelineService TimelineService
+@inject IDialogService DialogService
 
 @if (_load)
 {
@@ -73,7 +74,8 @@ else
                             }
                             @if (!string.IsNullOrEmpty(e.ImageUrl))
                             {
-                                <a href="@e.ImageUrl" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"
+                                <a href="@e.ImageUrl" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"
+                                   @onclick="@(() => OpenImageAsync(e, shown))" @onclick:preventDefault="true"
                                    style="display:inline-block; line-height:0; max-width:100%;">
                                     <img src="@e.ImageUrl" alt="@e.Title" loading="lazy"
                                          style="max-width:100%; max-height:160px; object-fit:contain; border-radius:4px; border:1px solid var(--mud-palette-lines-default);" decoding="async" />
@@ -162,6 +164,13 @@ else
     {
         _onlyNew = !_onlyNew;
         _limit = TimelinePaging.Reset();
+    }
+
+    private Task OpenImageAsync(TimelineEntry clicked, IEnumerable<TimelineEntry> shown)
+    {
+        var pictures = shown.Where(e => !string.IsNullOrEmpty(e.ImageUrl)).ToList();
+        return ImageLightbox.ShowAsync(DialogService,
+            pictures.Select(e => new ImageLightbox.LightboxImage(e.ImageUrl!, e.Title)).ToList(), pictures.IndexOf(clicked));
     }
 
     private void LoadMore() => _limit = TimelinePaging.Grow(_limit);

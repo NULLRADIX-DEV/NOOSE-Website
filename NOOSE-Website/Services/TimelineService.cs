@@ -187,13 +187,19 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
         }
         var sources = await sourceQuery
-            .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.CreatedAt, q.CreatedById })
+            .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.ContentType, q.IsInternalOnly, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
         {
             // drop cross-ref source types, then child-release filter
             sources = sources.Where(q => q.Type != SourceType.Internal && q.Type != SourceType.Document).ToList();
             sources = await PartnerVisibility.FilterChildrenAsync(db, entityType, entityId, nameof(Source), sources, q => q.Id, agency!.Value, meId, cancellationToken);
+        }
+        if (sources.Any(q => q.IsInternalOnly))
+        {
+            var myTaskforces = await SourceVisibility.MyTaskforceIdsAsync(db, scope, cancellationToken);
+            var mayInternal = SourceVisibility.MaySee(new Source { IsInternalOnly = true }, entityType, entityId, scope, myTaskforces);
+            sources = sources.Where(q => !q.IsInternalOnly || mayInternal).ToList();
         }
         HashSet<(string Type, string Id)> hiddenTargets = isPartner ? [] : await SourceVisibility.HiddenTargetsAsync(db,
             sources.Select(q => (q.TargetType, q.TargetId)), scope, cancellationToken);
@@ -207,8 +213,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             }
             var named = closed ? SourceVisibility.HiddenTarget : q.Title;
             var title = string.IsNullOrWhiteSpace(named) ? "Quelle hinzugefügt" : $"Quelle hinzugefügt: {named}";
+            var href = !closed && q.Type == SourceType.Document && q.TargetId is not null ? $"/dokumente/{q.TargetId}" : null;
+            var isImage = q.Type == SourceType.Upload
+                && q.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
             raw.Add(new Raw(q.CreatedAt, TimelineCategory.Source, title,
-                SourceTypeDisplay.Name(q.Type), null, q.CreatedById, null, null));
+                SourceTypeDisplay.Name(q.Type), null, q.CreatedById, href, null,
+                ImageUrl: isImage ? $"/dateien/quellen/{q.Id}?inline=true" : null));
         }
 
         // ---- 5) followups ----

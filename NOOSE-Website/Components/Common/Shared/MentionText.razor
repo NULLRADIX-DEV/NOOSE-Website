@@ -1,4 +1,6 @@
 @* Renders pre-resolved mention segments inline; the caller does the DB resolution. *@
+@inject IDialogService DialogService
+
 <span style="white-space:pre-wrap;word-break:break-word;">
 @foreach (var seg in Segments)
 {
@@ -27,10 +29,11 @@
         }
         else
         {
-            <MudLink Href="@seg.Href" Target="_blank" Underline="Underline.None">
+            <a href="@seg.Href" target="_blank" rel="noopener" title="Bild in voller Größe öffnen"
+               @onclick="@(() => OpenImageAsync(seg))" @onclick:preventDefault="true" @onclick:stopPropagation="true">
                 <MudImage Src="@seg.Href" Alt="Eingefügtes Bild" ObjectFit="ObjectFit.Contain"
                           Class="rounded my-1 d-block" Style="max-height:240px;max-width:100%;" />
-            </MudLink>
+            </a>
         }
     }
     else if (Plain)
@@ -56,4 +59,11 @@
 
     /// <summary>Renders references as bare text instead of chips/links; for print views.</summary>
     [Parameter] public bool Plain { get; set; }
+
+    private Task OpenImageAsync(MentionSegment clicked)
+    {
+        var pictures = Segments.Where(s => !s.Hidden && s.Type == nameof(TextImage) && !string.IsNullOrEmpty(s.Href)).ToList();
+        return ImageLightbox.ShowAsync(DialogService,
+            pictures.Select(s => new ImageLightbox.LightboxImage(s.Href!, null)).ToList(), pictures.IndexOf(clicked));
+    }
 }

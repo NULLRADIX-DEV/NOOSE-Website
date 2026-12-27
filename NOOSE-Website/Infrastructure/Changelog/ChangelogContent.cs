@@ -1204,6 +1204,8 @@ public static class ChangelogContent
                 + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
             Fix("3.2.83-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
                 "Akten"),
+            Besser("3.2.84-zeitstrahl-anhaenge", "Im Zeitstrahl einer Akte führt ein angehängtes Dokument jetzt direkt auf "
+                + "seine Seite. Bilder dort und in Notizen und Chats öffnen sich beim Anklicken groß.", "Akten"),
         ]),
     ];
 }

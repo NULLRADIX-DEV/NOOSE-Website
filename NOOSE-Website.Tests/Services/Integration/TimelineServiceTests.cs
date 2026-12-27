@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Public;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Timeline;
@@ -255,6 +256,69 @@ public sealed class TimelineServiceTests
         // actor resolved from the seeded agent's codename via CreatedById
         Assert.Equal("Ghost", entry.ActorName);
     }
+
+    [Fact]
+    public async Task GetTimelineAsync_Source_LinksDocumentsAndShowsImages()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1"));
+            db.Documents.Add(new Document { Id = "d1", Title = "Vermerk" });
+            db.Documents.Add(new Document { Id = "d2", Title = "Geheim", SecrecyLevel = DocumentClassification.Leadership });
+            db.Sources.Add(PersonSource("s1", SourceType.Document, 1, targetId: "d1"));
+            db.Sources.Add(PersonSource("s2", SourceType.Document, 2, targetId: "d2"));
+            db.Sources.Add(PersonSource("s3", SourceType.Upload, 3, contentType: "image/png"));
+            db.Sources.Add(PersonSource("s4", SourceType.Upload, 4, contentType: "application/pdf"));
+            db.SaveChanges();
+        }
+
+        var result = await Build(ctx).GetTimelineAsync("Person", "p1", Junior());
+
+        var byDay = result.ToDictionary(e => e.Timestamp.Day);
+        Assert.Equal("/dokumente/d1", byDay[1].Href);
+        Assert.Null(byDay[2].Href);
+        Assert.Equal($"Quelle hinzugefügt: {SourceVisibility.HiddenTarget}", byDay[2].Title);
+        Assert.Equal("/dateien/quellen/s3?inline=true", byDay[3].ImageUrl);
+        Assert.All(new[] { 1, 2, 4 }, day => Assert.Null(byDay[day].ImageUrl));
+    }
+
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    public async Task GetTimelineAsync_InternalSource_OnlyForTaskforceMembers(bool member, int expected)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("lead"));
+            db.Taskforces.Add(new Taskforce { Id = "t1", Name = "Taskforce", CaseNumber = "FIB-TF-2026-0001", CreatedAt = Utc(1) });
+            if (member)
+            {
+                db.TaskforceAgents.Add(new TaskforceAgent { TaskforceId = "t1", AgentId = "lead" });
+            }
+            foreach (var isInternal in new[] { true, false })
+            {
+                db.Sources.Add(new Source
+                {
+                    EntityType = "Taskforce", EntityId = "t1", Type = SourceType.Link, Title = "Quelle",
+                    CreatedAt = Utc(2), IsInternalOnly = isInternal,
+                });
+            }
+            db.SaveChanges();
+        }
+
+        var result = await Build(ctx).GetTimelineAsync("Taskforce", "t1", Leader());
+
+        Assert.Equal(expected, result.Count(e => e.Category == TimelineCategory.Source));
+    }
+
+    private static Source PersonSource(string id, SourceType type, int day, string? targetId = null, string? contentType = null)
+        => new()
+        {
+            Id = id, EntityType = "Person", EntityId = "p1", Type = type, Title = id, CreatedAt = Utc(day),
+            TargetType = targetId is null ? null : nameof(Document), TargetId = targetId, ContentType = contentType,
+        };
 
     // ---------- followups ----------
 
