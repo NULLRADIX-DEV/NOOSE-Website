@@ -5,6 +5,7 @@ using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Models.Statistics;
+using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Tests.Models;
 
@@ -163,5 +164,20 @@ public class DashboardScenesTests
         Assert.Equal("4 offene Anträge", line?.Title);
         Assert.Equal("Darunter eine Hochstufung und 3 Taskforces", line?.Sub);
         Assert.Null(DashboardWording.Requests(Kinds(0, 0), "/dashboard", 4));
+    }
+
+    [Fact]
+    public void First_steps_take_one_line_and_name_the_next_open_one()
+    {
+        Onboarding.Step[] steps =
+        [
+            new("a", "Erster", "Text eins", "Icon", "/profil", true),
+            new("b", "Zweiter", "Text zwei", "Icon", "/handbuch", false),
+            new("c", "Dritter", "Text drei", "Icon", null, false),
+        ];
+
+        Assert.Equal(new UrgentView("Erste Schritte, 1 von 3 erledigt", "Text zwei", "/handbuch", false), DashboardWording.FirstSteps(steps));
+        Assert.Null(DashboardWording.FirstSteps(steps.Select(s => s with { Done = true }).ToList()));
+        Assert.Null(DashboardWording.FirstSteps([]));
     }
 }

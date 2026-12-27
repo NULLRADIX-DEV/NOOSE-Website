@@ -17,13 +17,20 @@ public static class DashboardWording
     public static string Percent(int n, int of)
         => $"{(of == 0 ? 0 : (int)Math.Round(100.0 * n / of, MidpointRounding.AwayFromZero))}\u00a0%";
 
+    // two words stay on one line
     public static string Greeting(int hour) => hour switch
     {
-        < 5 => "Noch wach",
-        < 11 => "Guten Morgen",
-        < 18 => "Guten Tag",
-        _ => "Guten Abend",
+        < 5 => "Noch\u00a0wach",
+        < 11 => "Guten\u00a0Morgen",
+        < 18 => "Guten\u00a0Tag",
+        _ => "Guten\u00a0Abend",
     };
+
+    /// <summary>One line for the first steps: how far, and the next open one; null once all are done.</summary>
+    public static UrgentView? FirstSteps(IReadOnlyList<Onboarding.Step> steps)
+        => steps.FirstOrDefault(s => !s.Done) is { } next
+            ? new UrgentView($"Erste Schritte, {steps.Count(s => s.Done)} von {steps.Count} erledigt", next.Text, next.Href, false)
+            : null;
 
     public static string PulseHeading(bool ownOnly) => ownOnly ? "Deine Änderungen" : "Was ist im Dienst los?";
 

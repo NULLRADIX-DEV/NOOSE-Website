@@ -25,10 +25,6 @@ else
 {
     <p class="muted">Deine Wiedervorlagen ließen sich nicht laden.</p>
 }
-@if (StepsTotal > StepsDone)
-{
-    <p class="muted">Erste Schritte: @StepsDone von @StepsTotal erledigt. Die Punkte haken sich selbst ab.</p>
-}
 
 <ul class="werte stufen">
     @foreach (var figure in Figures)
@@ -70,10 +66,6 @@ else
     [Parameter] public bool MoreDue { get; set; }
 
     [Parameter] public bool DueFailed { get; set; }
-
-    [Parameter] public int StepsDone { get; set; }
-
-    [Parameter] public int StepsTotal { get; set; }
 
     [Parameter, EditorRequired] public IReadOnlyList<DashboardFigure> Figures { get; set; } = [];
 

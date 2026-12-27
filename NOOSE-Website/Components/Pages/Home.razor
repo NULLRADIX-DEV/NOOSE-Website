@@ -26,7 +26,6 @@
                     <TodayChapter Heading="@_greeting" Summary="@Summary()" Urgent="Urgent()"
                                   MoreDue="@(S.DueFollowups?.Count > DashboardWording.UrgentFollowupLimit)"
                                   DueFailed="S.IsFailed(DashboardSection.DueFollowups)"
-                                  StepsDone="_steps.Count(s => s.Done)" StepsTotal="_steps.Count"
                                   Figures="DashboardScenes.Figures(_cells, _leadership)" Ready="S.Inventory is not null"
                                   Failed="S.IsFailed(DashboardSection.Inventory)" Keys="Keys" />
                     break;
@@ -270,8 +269,10 @@
         {
             lines.Add(requests);
         }
-        lines.AddRange(_steps.Where(s => !s.Done)
-            .Select(s => new UrgentView(s.Title, $"Erste Schritte, noch offen. {s.Text}", s.Href, false)));
+        if (DashboardWording.FirstSteps(_steps) is { } step)
+        {
+            lines.Add(step);
+        }
         return lines;
     }
 
