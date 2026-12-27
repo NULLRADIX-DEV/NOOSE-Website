@@ -72,6 +72,22 @@ public sealed class RecordUrgencyServiceTests
     }
 
     [Fact]
+    public async Task A_faction_names_its_due_followups_and_news()
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var db = ctx.NewContext())
+        {
+            db.Factions.Add(Seed.Faction("f1", "Vagos"));
+            db.Followups.Add(new Followup { EntityType = "Faction", EntityId = "f1", DueAt = Now.AddDays(-1), Note = "Prüfen" });
+            await db.SaveChangesAsync();
+        }
+
+        var lines = await Build(ctx, since: Now.AddDays(-2), news: [Entry("Neue Notiz")]).GetAsync("Faction", "f1", Leader());
+
+        Assert.Equal(new[] { "/fraktionen/f1?tab=wiedervorlagen", "/fraktionen/f1?tab=historie" }, lines.Select(l => l.Href));
+    }
+
+    [Fact]
     public async Task Urgency_lists_due_followups_expiring_warrants_and_news_in_that_order()
     {
         using var ctx = new SqliteTestContext();

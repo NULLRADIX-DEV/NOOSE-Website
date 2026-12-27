@@ -94,6 +94,17 @@ public static class MockupValues
         // the status line stands above the search
         new("/bewerbungen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Height: 48),
 
+        new("/fraktionen", "main h1", Flex, 49.28, "500", Near, Left: 296, Top: 124),
+        new("/fraktionen", ".zeile .name", Flex, 33.44, Left: 296),
+        new("/fraktionen", ".zeile .stufe", Inter, 15, "400"),
+        new("/fraktionen", ".zeile .wo", Inter, 15, "400"),
+        new("/fraktionen", ".suche .feld", Inter, 16, "400", Near, Left: 296, Top: 197, Height: 48),
+
+        new("/fraktionen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/fraktionen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/fraktionen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/fraktionen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/bewerbungen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/bewerbungen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
         new("/bewerbungen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),

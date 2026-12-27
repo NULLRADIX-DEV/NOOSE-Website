@@ -74,6 +74,7 @@ public sealed class RecordPolishScanTests
         var news = page switch
         {
             "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)",
+            "Factions/FactionDetail" => "Urgency.GetWithNewsAsync(nameof(Faction), id, user, _sinceEntries, c)",
             "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
             _ => "Preloaded=\"_sinceEntries\"",
         };
@@ -176,12 +177,9 @@ public sealed class RecordPolishScanTests
         Assert.Contains("IReadOnlyList<string> PendingMetrics", head, StringComparison.Ordinal);
         Assert.Matches(@"@foreach \(var label in PendingMetrics\)[\s\S]*?<MudSkeleton[^>]*Animation=""Animation\.False""[^>]*Width=""2rem"" Height=""1\.5rem""", head);
 
-        var faction = Src("Pages", "Factions", "Shared", "FactionCard.razor");
         var party = Src("Pages", "Parties", "Shared", "PartyCard.razor");
         var route = Src("Pages", "DrugRoutes", "Shared", "DrugRouteCard.razor");
         var group = Src("Pages", "Groups", "Shared", "GroupCard.razor");
-        Assert.Contains("PendingMetrics=\"PendingMetrics()\"", faction, StringComparison.Ordinal);
-        Assert.Matches(@"PendingMetrics\(\) => Settled \? \[\] : \[""Mitglieder"", ""Ränge"", ""Bestände""\]", faction);
         Assert.Matches(@"PendingMetrics\(\) => Settled \? \[\] : \[""Mitglieder""\]", party);
         Assert.Contains("CountsLoading && (StationCount is null || PersonCount is null)", route, StringComparison.Ordinal);
         // fact keeps row
@@ -202,14 +200,11 @@ public sealed class RecordPolishScanTests
     [Fact]
     public void Faction_stock_waits_only_for_body_and_routes()
     {
-        var text = Src("Pages", "Factions", "FactionDetail.razor");
-        var start = text.IndexOf("Slug=\"bestaende\"", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var section = text[start..text.IndexOf("</RecordSection>", start, StringComparison.Ordinal)];
+        var section = Src("Factions", "Nr", "FactionStockSection.razor");
 
         // no members there
-        Assert.Contains("@if (!(_bodyLoaded && _routesLoaded))", section, StringComparison.Ordinal);
-        Assert.DoesNotContain("Settled", section, StringComparison.Ordinal);
+        Assert.Contains("private bool Loaded => BodyLoaded && Routes is not null;", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("Members", section, StringComparison.Ordinal);
     }
 
     [Fact]

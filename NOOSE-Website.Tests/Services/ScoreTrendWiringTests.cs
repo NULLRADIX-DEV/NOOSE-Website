@@ -17,7 +17,6 @@ public class ScoreTrendWiringTests
     /// <summary>The views that carry a score and therefore owe the reader its direction.</summary>
     private static readonly string[][] Wired =
     [
-        ["Pages", "Factions", "FactionsList.razor"],
         ["Pages", "Watchlist", "MyBeobachteten.razor"],
     ];
 
@@ -49,6 +48,12 @@ public class ScoreTrendWiringTests
             "Diese Ansichten zeichnen den Verlauf ohne erklärenden Hinweis: "
             + string.Join(", ", mute.Order(StringComparer.Ordinal)));
     }
+
+    // the rebuilt faction list draws no curve: its preview says the score before in words
+    [Fact]
+    public void The_faction_list_says_the_direction_in_words()
+        => Assert.Contains("vorher {before}", File.ReadAllText(Path.Combine(Root(), "Pages", "Factions", "FactionsList.razor")),
+            StringComparison.Ordinal);
 
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website", "Components"));

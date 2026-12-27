@@ -252,24 +252,6 @@ public sealed class PageHeaderScanTests
             "Platzhalter | else von else von if (_load), if (_route is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
             "Print | else von else von if (_load), if (_route is null)",
         ],
-        ["Components/Pages/Factions/FactionDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_faction is null) > Policy @Policies.WriteAccess > if (!_faction.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_faction is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_faction is null) > Policy @Policies.Leadership",
-            "DossierExportButton | else von else von if (_load), if (_faction is null)",
-            "FollowButton | else von else von if (_load), if (_faction is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_faction is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_faction is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_faction is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_faction is null)",
-        ],
-        ["Components/Pages/Factions/FactionsList.razor"] =
-        [
-            "Delete | Policy @Policies.Leadership",
-            "ListExportButton | ",
-            "SavedViewButton | ",
-        ],
         ["Components/Pages/Financing/FinancingRequestDetail.razor"] =
         [
             "Close | else von else von if (_load), if (_request is null) > if (_mayDecide && _request.Status == FinancingStatus.Requested)",

@@ -8,7 +8,6 @@ public sealed partial class ImageLazyScanTests
 {
     private static readonly Dictionary<string, string> Exceptions = new()
     {
-        ["FactionCard.razor"] = "record head above the fold",
         ["GroupCard.razor"] = "record head above the fold",
         ["PartyCard.razor"] = "record head above the fold",
         ["DrugRouteCard.razor"] = "record head above the fold",
@@ -69,12 +68,10 @@ public sealed partial class ImageLazyScanTests
     {
         var expected = new Dictionary<string, string>
         {
-            ["FactionsList.razor"] = "ThumbUrl",
             ["GroupsList.razor"] = "ThumbUrl",
             ["PartiesList.razor"] = "ThumbUrl",
             ["DrugRoutesList.razor"] = "ThumbUrl",
             ["AgentTile.razor"] = "AgentAvatar.ThumbUrl",
-            ["FactionPhotoGallery.razor"] = "MediumUrl",
             ["GroupPhotoGallery.razor"] = "MediumUrl",
             ["PartyPhotoGallery.razor"] = "MediumUrl",
             ["DrugRouteStationsPanel.razor"] = "MediumUrl",

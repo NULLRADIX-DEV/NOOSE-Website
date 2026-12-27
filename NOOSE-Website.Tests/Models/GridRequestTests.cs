@@ -73,13 +73,6 @@ internal static class SortKeyScan
     }
 }
 
-public class FactionsListSortKeyTests
-{
-    [Fact]
-    public void Every_property_column_has_a_sort_key()
-        => SortKeyScan.EveryPropertyColumnHasKey("Factions", "FactionsList.razor", "FactionListRow");
-}
-
 public class CasesListSortKeyTests
 {
     [Fact]

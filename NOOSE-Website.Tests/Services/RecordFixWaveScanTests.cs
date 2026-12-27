@@ -8,7 +8,6 @@ public sealed class RecordFixWaveScanTests
 {
     public static TheoryData<string> LeadPages => new()
     {
-        Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
         Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
         Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
         Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
@@ -114,7 +113,6 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Theory]
-    [InlineData("Factions", "FactionCard", "Loading")]
     [InlineData("Groups", "GroupCard", "Loading")]
     [InlineData("Parties", "PartyCard", "Loading")]
     [InlineData("Cases", "CaseCard", "Loading")]

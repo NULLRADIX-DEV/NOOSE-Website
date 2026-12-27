@@ -11,7 +11,7 @@ public sealed partial class ClearancePickerScanTests
     public static TheoryData<string, string> Editors => new()
     {
         { "Cases/Shared/CaseForm.razor", "Cases/CaseEditor.razor" },
-        { "Factions/Shared/FactionForm.razor", "Factions/FactionEditor.razor" },
+        { "Factions/FactionEditor.razor", "Factions/FactionEditor.razor" },
         { "Groups/Shared/GroupForm.razor", "Groups/GroupEditor.razor" },
         { "Parties/Shared/PartyForm.razor", "Parties/PartyEditor.razor" },
         { "Operations/OperationEditor.razor", "Operations/OperationEditor.razor" },
@@ -24,7 +24,7 @@ public sealed partial class ClearancePickerScanTests
 
     public static TheoryData<string> ServerLists => new()
     {
-        "Factions/FactionsList.razor", "Cases/CasesList.razor",
+        "Cases/CasesList.razor",
         "Groups/GroupsList.razor", "Parties/PartiesList.razor", "DrugRoutes/DrugRoutesList.razor",
     };
 
@@ -78,7 +78,6 @@ public sealed partial class ClearancePickerScanTests
     {
         foreach (var (card, page) in new[]
                  {
-                     ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
                      ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
                      ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
                      ("Parties/Shared/PartyCard.razor", "Parties/PartyDetail.razor"),
@@ -92,6 +91,9 @@ public sealed partial class ClearancePickerScanTests
         // the person record writes the level as a fact and edits it under "Mehr"
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
+        // the faction record the same way
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Factions/FactionDetail.razor"));
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Factions/FactionDetail.razor"), StringComparison.Ordinal);
         // the operation record the same way
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Operations/OperationDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
@@ -139,6 +141,18 @@ public sealed partial class ClearancePickerScanTests
         Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
         Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
         Assert.Contains("_filter.Query(request, _meId)", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_faction_list_offers_only_readable_levels_and_filters_in_its_query()
+    {
+        var text = Page("Factions/FactionsList.razor");
+
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("_filter.Query(request)", text, StringComparison.Ordinal);
     }
 
     [Theory]

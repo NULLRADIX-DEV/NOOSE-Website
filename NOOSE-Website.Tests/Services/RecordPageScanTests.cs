@@ -191,8 +191,8 @@ public sealed class RecordPageScanTests
     {
         var rail = RecordRailPages();
 
-        // the person and operation records have their own frame
-        Assert.True(rail.Count >= 19, $"only {rail.Count} rail record pages found");
+        // person, operation and faction records have their own frame
+        Assert.True(rail.Count >= 18, $"only {rail.Count} rail record pages found");
         Assert.Contains(rail, p => p.Name.EndsWith("InvestigationFile.razor", StringComparison.Ordinal));
         Assert.Empty(rail
             .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))
@@ -237,7 +237,6 @@ public sealed class RecordPageScanTests
     }
 
     [Theory]
-    [InlineData("Factions", "FactionDetail", "MembersPanel")]
     [InlineData("Parties", "PartyDetail", "PartyMembersPanel")]
     public void Members_are_loaded_by_the_page_once(string folder, string page, string panel)
     {
@@ -251,6 +250,16 @@ public sealed class RecordPageScanTests
     }
 
     [Fact]
+    public void Faction_members_are_loaded_by_the_page_once()
+    {
+        var view = Page(Path.Combine("Components", "Factions", "Nr", "FactionSectionView.razor"));
+        var section = Page(Path.Combine("Components", "Factions", "Nr", "FactionMembersSection.razor"));
+
+        Assert.Contains("Preloaded=\"Data.Members\"", view, StringComparison.Ordinal);
+        Assert.Contains("PreloadedList.OrLoadAsync(Preloaded, LoadMembersAsync)", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Members_check_fails_on_a_second_direct_load()
     {
         const string good = "@code {\n protected override async Task OnInitializedAsync()\n {\n _m = await PreloadedList.OrLoadAsync(Preloaded, () => S.GetMembersAsync(Id, v));\n }\n}";
@@ -261,7 +270,6 @@ public sealed class RecordPageScanTests
     }
 
     [Theory]
-    [InlineData("Factions", "MembersPanel")]
     [InlineData("Parties", "PartyMembersPanel")]
     public void Members_check_fails_when_OnInitializedAsync_also_calls_a_loading_helper(string folder, string panel)
     {
