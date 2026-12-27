@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Radio;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -139,6 +140,7 @@ public static class AuditDisplay
         ["ValidFrom"] = "Gültig ab", ["ValidUntil"] = "Gültig bis", ["DecisionNote"] = "Entscheidungsnotiz",
         ["CancelledAt"] = "Aufgehoben am", ["CancelledByName"] = "Aufgehoben von",
         ["CancellationReason"] = "Grund der Aufhebung",
+        ["Look"] = "Aussehen",
     };
 
     // whole-day values carry no instant, so they must never be shifted into a time zone
@@ -292,6 +294,11 @@ public static class AuditDisplay
                 if (string.IsNullOrEmpty(s))
                 {
                     return "—";
+                }
+                // words, never the stored keys
+                if (field == "Look")
+                {
+                    return PersonLook.Parse(s)?.Describe() is { Length: > 0 } words ? words : "—";
                 }
                 if (IsDay(field, entityType)
                     && DateOnly.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))

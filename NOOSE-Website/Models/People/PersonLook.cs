@@ -140,6 +140,27 @@ public sealed record PersonLook
     /// <summary>The stored text; members without a value are left out.</summary>
     public string ToJson() => JsonSerializer.Serialize(this);
 
+    /// <summary>The column value of a look; null when nothing is chosen.</summary>
+    public static string? Stored(PersonLook? look) => look?.ToJson() is { } json && json != "{}" ? json : null;
+
+    /// <summary>Stored fragments of the choices whose word contains the search text; none below three letters.</summary>
+    public static IReadOnlyList<string> FragmentsFor(string? search)
+    {
+        var term = search?.Trim() ?? string.Empty;
+        if (term.Length < 3)
+        {
+            return [];
+        }
+
+        bool Hit(Choice choice) => choice.Word?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+
+        // the key with its part, so "lang" hair never finds a long beard
+        return Vocabulary
+            .SelectMany(part => part.Choices.Where(Hit).Select(c => $"\"{part.Part}\":\"{c.Key}\""))
+            .Concat(MarkChoices.Where(Hit).Select(c => $"\"{c.Key}\""))
+            .ToList();
+    }
+
     /// <summary>Reads the stored text; unknown values are dropped, broken text is null.</summary>
     public static PersonLook? Parse(string? json)
     {

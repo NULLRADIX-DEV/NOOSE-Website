@@ -9,6 +9,7 @@ public class PersonInput
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public PersonLook? Look { get; set; }
     public LifeStatus LifeStatus { get; set; } = LifeStatus.Alive;
     public Classification Classification { get; set; } = Classification.Unknown;
     public string? ClassificationJustification { get; set; }
@@ -31,6 +32,7 @@ public class PersonInput
     {
         Name = p.Name,
         Description = p.Description,
+        Look = PersonLook.Parse(p.Look),
         LifeStatus = LifeStatusLogic.Effective(p.LifeStatus, p.DeadUntil, DateTime.UtcNow),
         Classification = p.Classification,
         SecrecyLevel = p.SecrecyLevel,

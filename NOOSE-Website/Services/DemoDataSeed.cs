@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -256,7 +257,80 @@ internal static class DemoDataSeed
         new("Vinnie Moretti", Classification.SuspicionCase, 64, LifeStatus.Fugitive, false,
             "Flüchtig; per Haftbefehl gesucht. Letzter bekannter Aufenthalt unklar.", ["Ghost"], [("555-0240", null)],
             [], ["Pistol"], [("unbekannt", "auf der Flucht")]),
+
+        // loose contacts
+        new("Ray Calloway", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Fährt nachts Kurierfahrten für wechselnde Auftraggeber.", [], [], [], [], [("Strawberry", null)]),
+        new("Gloria Mendes", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Betreibt eine Bar, in der sich mehrere Verdächtige treffen.", ["Gigi"], [], [], [], [("Vespucci Beach", null)]),
+        new("Otis Grant", Classification.Unknown, null, LifeStatus.Alive, false,
+            "Zeuge einer Übergabe am Hafen, sonst bisher unauffällig.", [], [], [], [], [("Elysian Island", null)]),
+        new("Nadia Kovac", Classification.SuspicionCase, null, LifeStatus.Alive, false,
+            "Soll gefälschte Papiere für mehrere Gruppen beschaffen.", ["Die Feder"], [], [], [], [("Mirror Park", null)]),
+        new("Curtis Boyle", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Mechaniker, der Fahrzeuge ohne Papiere umlackiert.", [], [], [], [], [("La Mesa", null)]),
+        new("Amara Diallo", Classification.Unknown, null, LifeStatus.Alive, false,
+            "Taucht als Kontakt in zwei Ermittlungen auf.", [], [], [], [], [("Pillbox Hill", null)]),
+        new("Viktor Lindt", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Geldwechsler mit auffällig hohen Bargeldbeträgen.", ["Vik"], [], [], [], [("Little Seoul", null)]),
+        new("Shane Mercer", Classification.SuspicionCase, null, LifeStatus.Alive, false,
+            "Gilt als Fahrer bei mehreren Überfällen.", [], [], [], [], [("Sandy Shores", null)]),
+        new("Lucia Ferrer", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Vermietet Lagerräume an unbekannte Dritte.", [], [], [], [], [("La Puerta", null)]),
+        new("Hank Osborne", Classification.Unknown, null, LifeStatus.Alive, false,
+            "Wurde wiederholt in der Nähe eines Waffenverstecks gesehen.", [], [], [], [], [("Grapeseed", null)]),
+        new("Mei Tanaka", Classification.Unknown, null, LifeStatus.Alive, false,
+            "Verwandte eines Verdächtigen, bisher ohne eigene Vorwürfe.", [], [], [], [], [("Del Perro", null)]),
+        new("Dwayne Price", Classification.ReviewCase, null, LifeStatus.Alive, false,
+            "Türsteher mit Kontakten zu mehreren Straßenbanden.", ["DP"], [], [], [], [("Davis", null)]),
     ];
+
+    // ---- Looks, left out on purpose for some ------------------------------
+
+    public static readonly IReadOnlyDictionary<string, PersonLook> Looks = new Dictionary<string, PersonLook>(StringComparer.Ordinal)
+    {
+        ["Carlos Rodriguez"] = new() { Hair = HairStyle.Short, Colour = HairColour.Grey, Beard = BeardStyle.Full, Shape = HeadShape.Square, Build = BodyBuild.Sturdy, Marks = [BodyMark.Scar] },
+        ["Hector Rodriguez"] = new() { Hair = HairStyle.Shaved, Beard = BeardStyle.Goatee, Marks = [BodyMark.Tattoo] },
+        ["Miguel Rodriguez"] = new() { Hair = HairStyle.Quiff, Colour = HairColour.Black, Beard = BeardStyle.None, Build = BodyBuild.Slim },
+        ["Maria Rodriguez"] = new() { Hair = HairStyle.Long, Colour = HairColour.Black, Marks = [BodyMark.Earring] },
+        ["Sofia Rodriguez"] = new() { Hair = HairStyle.Ponytail, Colour = HairColour.Brown, Nose = NoseShape.Small },
+        ["Ricardo Mendez"] = new() { Hair = HairStyle.Mohawk, Colour = HairColour.Black, Chin = ChinShape.Strong, Marks = [BodyMark.Brow] },
+        ["Kane Williams"] = new() { Hair = HairStyle.Dreadlocks, Colour = HairColour.Black, Beard = BeardStyle.Full, Headwear = Headwear.Beanie },
+        ["DeShawn Williams"] = new() { Hair = HairStyle.Braid, Colour = HairColour.Black, Headwear = Headwear.Cap },
+        ["Tyrell Banks"] = new() { Hair = HairStyle.Afro, Colour = HairColour.Black, Build = BodyBuild.Slim },
+        ["Marcus Johnson"] = new() { Hair = HairStyle.Shaved, Beard = BeardStyle.Stubble, Shape = HeadShape.Square },
+        ["Denise Johnson"] = new() { Hair = HairStyle.Bun, Colour = HairColour.Brown, Glasses = Eyewear.Glasses },
+        ["Lamar Davis"] = new() { Hair = HairStyle.Curls, Colour = HairColour.Black, Beard = BeardStyle.Moustache, Build = BodyBuild.Slim },
+        ["Ernesto Vargas"] = new() { Hair = HairStyle.Bald, Beard = BeardStyle.Long, Marks = [BodyMark.Tattoo, BodyMark.Scar] },
+        ["Johnny Klebitz"] = new() { Hair = HairStyle.Long, Colour = HairColour.Brown, Beard = BeardStyle.Stubble, Headwear = Headwear.Helmet },
+        ["Terry Marsh"] = new() { Hair = HairStyle.Receding, Colour = HairColour.Blond, Beard = BeardStyle.Moustache, Build = BodyBuild.Sturdy },
+        ["Martin Madrazo"] = new() { Hair = HairStyle.Receding, Colour = HairColour.Grey, Beard = BeardStyle.None, Glasses = Eyewear.Glasses, Headwear = Headwear.Hat },
+        ["Javier Madrazo"] = new() { Hair = HairStyle.Quiff, Colour = HairColour.Black, Glasses = Eyewear.Sunglasses },
+        ["Diego Salazar"] = new() { Hair = HairStyle.Short, Headwear = Headwear.Hood, Cover = FaceCover.Scarf },
+        ["Joaquin Reyes"] = new() { Hair = HairStyle.Short, Colour = HairColour.Black, Beard = BeardStyle.Goatee, Headwear = Headwear.Cap },
+        ["Camila Reyes"] = new() { Hair = HairStyle.Bob, Colour = HairColour.Red },
+        ["Dimitri Volkov"] = new() { Hair = HairStyle.Bald, Beard = BeardStyle.Stubble, Nose = NoseShape.Hooked, Chin = ChinShape.Strong, Build = BodyBuild.Sturdy },
+        ["Yuri Volkov"] = new() { Hair = HairStyle.Shaved, Colour = HairColour.Blond, Nose = NoseShape.Large },
+        ["Anna Petrova"] = new() { Hair = HairStyle.Bob, Colour = HairColour.Blond, Glasses = Eyewear.Glasses },
+        ["Kenji Tanaka"] = new() { Hair = HairStyle.Short, Colour = HairColour.Grey, Glasses = Eyewear.Glasses, Marks = [BodyMark.Tattoo] },
+        ["Wei Cheng"] = new() { Hair = HairStyle.Receding, Colour = HairColour.White, Beard = BeardStyle.Goatee },
+        ["Lin Cheng"] = new() { Hair = HairStyle.Long, Colour = HairColour.Black },
+        ["Frank Doyle"] = new() { Hair = HairStyle.Long, Colour = HairColour.Grey, Beard = BeardStyle.Long, Headwear = Headwear.Beanie },
+        ["Devin Weston"] = new() { Hair = HairStyle.Quiff, Colour = HairColour.Grey, Beard = BeardStyle.None },
+        ["Don Percival"] = new() { Hair = HairStyle.Bald, Glasses = Eyewear.Sunglasses },
+        ["Michael De Santa"] = new() { Hair = HairStyle.Short, Colour = HairColour.Brown, Build = BodyBuild.Sturdy },
+        ["Trevor Philips"] = new() { Hair = HairStyle.Receding, Colour = HairColour.Brown, Beard = BeardStyle.Stubble, Marks = [BodyMark.Scar, BodyMark.Tattoo] },
+        ["Franklin Clinton"] = new() { Hair = HairStyle.Shaved, Colour = HairColour.Black, Beard = BeardStyle.Goatee },
+        ["Lester Crest"] = new() { Hair = HairStyle.Receding, Colour = HairColour.Brown, Glasses = Eyewear.Glasses, Build = BodyBuild.Sturdy },
+        ["Vinnie Moretti"] = new() { Cover = FaceCover.Hood },
+        ["Nadia Kovac"] = new() { Hair = HairStyle.Bob, Colour = HairColour.Black, Glasses = Eyewear.Glasses },
+        ["Curtis Boyle"] = new() { Hair = HairStyle.Short, Colour = HairColour.Red, Beard = BeardStyle.Full, Headwear = Headwear.Cap },
+        ["Shane Mercer"] = new() { Hair = HairStyle.Spiky, Colour = HairColour.Blond },
+        ["Gloria Mendes"] = new() { Hair = HairStyle.Curls, Colour = HairColour.Dyed },
+        ["Viktor Lindt"] = new() { Hair = HairStyle.Short, Colour = HairColour.Blond, Beard = BeardStyle.Moustache, Glasses = Eyewear.Glasses },
+        ["Viktor Harlan"] = new() { Hair = HairStyle.Shaved, Colour = HairColour.Grey, Beard = BeardStyle.Full, Marks = [BodyMark.Brow] },
+        ["Ronald Pike"] = new() { Hair = HairStyle.Short, Colour = HairColour.Brown, Headwear = Headwear.Cap },
+    };
 
     // ---- Faction memberships ----------------------------------------------
 

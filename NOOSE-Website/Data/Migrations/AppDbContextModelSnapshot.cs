@@ -10673,6 +10673,11 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Lebensstatus");
 
+                    b.Property<string>("Look")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .HasColumnName("Aussehen");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("GeaendertAm");

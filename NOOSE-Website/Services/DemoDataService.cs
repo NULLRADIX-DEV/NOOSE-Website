@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.Factions;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -257,6 +258,7 @@ public partial class DemoDataService(
                 CaseNumber = await caseNumbers.NextAsync(db, "P", ct),
                 Name = spec.Name,
                 Description = spec.Description,
+                Look = PersonLook.Stored(DemoDataSeed.Looks.GetValueOrDefault(spec.Name)),
                 Classification = spec.Classification,
                 SecrecyLevel = spec.Classified ? DocumentClassification.Leadership : DocumentClassification.None,
                 LifeStatus = spec.LifeStatus,

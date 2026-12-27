@@ -548,6 +548,7 @@ public class AppDbContext : IdentityDbContext<Agent>
 
         modelBuilder.Entity<Person>(b =>
         {
+            b.Property(p => p.Look).HasMaxLength(400);
             b.Property(p => p.CaseNumber).HasMaxLength(32).IsRequired();
             b.Property(p => p.Name).HasMaxLength(200).IsRequired();
             b.Property(p => p.ThreatDetailJson).HasColumnType("longtext");

@@ -408,6 +408,7 @@ public class PersonService(
             CaseNumber = await caseNumber.NextAsync(db, "P", cancellationToken),
             Name = input.Name.Trim(),
             Description = input.Description.TrimToNull(),
+            Look = PersonLook.Stored(input.Look),
             LifeStatus = input.LifeStatus,
             DeadUntil = input.LifeStatus == LifeStatus.Dead ? LifeStatusLogic.DeadUntilFrom(DateTime.UtcNow) : null,
             Classification = input.Classification,
@@ -516,6 +517,11 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
+        // an unchanged look keeps its stored text
+        if (PersonLook.Stored(input.Look) != PersonLook.Stored(stored.Look))
+        {
+            person.Look = PersonLook.Stored(input.Look);
+        }
         var level = input.SecrecyLevel ?? person.SecrecyLevel;
         Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, level);
         CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, level, input.SecrecyReason, actor);
