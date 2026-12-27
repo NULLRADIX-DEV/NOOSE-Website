@@ -2,7 +2,8 @@ name: Handy-Tests
 
 # Unit tests plus the browser tests of NOOSE-Website.E2E: every route at 375 px must fit without sideways scrolling
 # (job "handy"), and at 1280 px the branch must render like master (job "desktop"). Own workflow next to image.yml so
-# it never blocks the image build. All three jobs are hard checks.
+# it never blocks the image build. All jobs are hard checks. Unit and browser tests run in parts side by side; every test
+# belongs to exactly one part.
 
 on:
   pull_request:
@@ -23,8 +24,24 @@ env:
 
 jobs:
   unit:
+    name: unit (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: integration-a-c
+            filter: "FullyQualifiedName~Services.Integration.A|FullyQualifiedName~Services.Integration.B|FullyQualifiedName~Services.Integration.C"
+          - part: integration-d-l
+            filter: "FullyQualifiedName~Services.Integration.D|FullyQualifiedName~Services.Integration.E|FullyQualifiedName~Services.Integration.F|FullyQualifiedName~Services.Integration.G|FullyQualifiedName~Services.Integration.H|FullyQualifiedName~Services.Integration.I|FullyQualifiedName~Services.Integration.J|FullyQualifiedName~Services.Integration.K|FullyQualifiedName~Services.Integration.L"
+          - part: integration-m-p
+            filter: "FullyQualifiedName~Services.Integration.M|FullyQualifiedName~Services.Integration.N|FullyQualifiedName~Services.Integration.O|FullyQualifiedName~Services.Integration.P"
+          # the rest of the integration tests, then everything else: no test can fall between the parts
+          - part: integration-rest
+            filter: "FullyQualifiedName~Services.Integration.&FullyQualifiedName!~Services.Integration.A&FullyQualifiedName!~Services.Integration.B&FullyQualifiedName!~Services.Integration.C&FullyQualifiedName!~Services.Integration.D&FullyQualifiedName!~Services.Integration.E&FullyQualifiedName!~Services.Integration.F&FullyQualifiedName!~Services.Integration.G&FullyQualifiedName!~Services.Integration.H&FullyQualifiedName!~Services.Integration.I&FullyQualifiedName!~Services.Integration.J&FullyQualifiedName!~Services.Integration.K&FullyQualifiedName!~Services.Integration.L&FullyQualifiedName!~Services.Integration.M&FullyQualifiedName!~Services.Integration.N&FullyQualifiedName!~Services.Integration.O&FullyQualifiedName!~Services.Integration.P"
+          - part: other
+            filter: "FullyQualifiedName!~Services.Integration."
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,11 +50,27 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Unit tests
-        run: dotnet test NOOSE-Website.Tests/NOOSE-Website.Tests.csproj
+        env:
+          TEST_FILTER: ${{ matrix.filter }}
+        run: dotnet test NOOSE-Website.Tests/NOOSE-Website.Tests.csproj --filter "$TEST_FILTER"
 
   handy:
+    name: handy (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: routes
+            filter: "FullyQualifiedName~.MobileOverflowTests"
+          - part: people
+            filter: "FullyQualifiedName~.Person|FullyQualifiedName~.PeopleListTests"
+          - part: operations
+            filter: "FullyQualifiedName~.Operation"
+          # whatever no other part takes
+          - part: other
+            filter: "FullyQualifiedName!~DesktopBaselineTests&FullyQualifiedName!~.MobileOverflowTests&FullyQualifiedName!~.Person&FullyQualifiedName!~.PeopleListTests&FullyQualifiedName!~.Operation"
     services:
       mariadb:
         image: mariadb:10.11
@@ -90,15 +123,16 @@ jobs:
         env:
           NOOSE_E2E_BASEURL: ${{ env.APP_URL }}
           NOOSE_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
+          TEST_FILTER: ${{ matrix.filter }}
         run: >-
           dotnet test NOOSE-Website.E2E/NOOSE-Website.E2E.csproj -c Release --no-build
-          --filter "FullyQualifiedName!~DesktopBaselineTests"
+          --filter "$TEST_FILTER"
           --logger "trx;LogFileName=handy.trx" --results-directory "$RUNNER_TEMP/e2e-results"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: handy-tests
+          name: handy-tests-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/e2e-results
             ${{ runner.temp }}/e2e-artifacts
