@@ -3,6 +3,9 @@
 @inject IPersonService PersonService
 @inject ISapGrantService SapGrants
 @inject IClearanceDefaults ClearanceDefaults
+@inject IProfileSuggestionService Suggestions
+@inject IDrugRouteService RouteService
+@inject IAuthorizationService Access
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -10,104 +13,136 @@
 
 <PageTitle>@(IsEdit ? "Akte bearbeiten" : "Neue Person") · FIB</PageTitle>
 
+<RecordSide Links="_links" Active="@(IsEdit ? PersonSections.Edit : string.Empty)" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_input is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Akte nicht gefunden oder nicht zugänglich.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Akte nicht gefunden oder nicht zugänglich.</p>
+    </section>
 }
 else
 {
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.PersonAdd)"
-                Title="@(IsEdit ? "Akte bearbeiten" : "Neue Person anlegen")" ShowHelp="false" />
-
-    <MudForm @ref="_form">
-        <MudGrid>
-            <MudItem xs="12" md="8">
-                <MudTextField @bind-Value="_input.Name" Label="Name" Required="true" RequiredError="Name ist erforderlich"
-                              Variant="Variant.Outlined" AutoFocus="true" />
-            </MudItem>
-            <MudItem xs="12" md="4">
-                <MudSelect T="LifeStatus" @bind-Value="_input.LifeStatus" Label="Lebensstatus" Variant="Variant.Outlined">
-                    @foreach (var s in LifeStatusDisplay.All)
-                    {
-                        <MudSelectItem Value="s">@LifeStatusDisplay.Name(s)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12">
-                <MentionInput Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
-                              Label="Beschreibung" Lines="3" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "beschreibung")' />
-            </MudItem>
-            @if (!IsEdit)
-            {
-                <MudItem xs="12" md="6">
-                    <MudSelect T="Classification" @bind-Value="_input.Classification" Label="Einstufung" Variant="Variant.Outlined">
-                        @foreach (var e in ClassificationDisplay.All)
-                        {
-                            <MudSelectItem Value="e" Disabled="@(e == Classification.SecuredStateThreatening && !_mayHighest)">
-                                @ClassificationDisplay.Name(e)
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-            }
-            @if (_clearance.HasChoice)
-            {
-                <MudItem xs="12" md="6">
-                    <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
-                </MudItem>
-            }
-        </MudGrid>
-        @if (IsEdit)
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : "Neue Person")" Heading="@_heading"
+                 Lead="@(IsEdit ? null : "Mehr brauchst du nicht zum Anfangen. Ein Deckname reicht auch.")" Scene="_scene">
+        <FieldRow Index="0" Scene="_scene" Label="Name" For="p-name" Error="@ErrorOf(_input)">
+            <input @ref="_nameField" class="feld" id="p-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
+        </FieldRow>
+        @if (_aliasAsRows)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-            </MudText>
-        }
-
-        <MudDivider Class="my-4" />
-        <MudText Typo="Typo.h6" Class="mb-2">Steckbrief</MudText>
-        <ProfileForm @key="_loadedId" Input="_input" />
-    </MudForm>
-
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        @if (IsEdit)
-        {
-            <AuthorizeView Policy="@Policies.WriteAccess">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saves">Speichern</MudButton>
-            </AuthorizeView>
+            <RowList TRow="AliasInput" Index="1" Scene="_scene" Label="Decknamen" Noun="Deckname" Items="_input.Aliases" Create="@(() => new AliasInput())">
+                <Fields Context="alias">
+                    <input class="feld" autocomplete="off" aria-label="Deckname" @bind="alias.AliasName" @bind:event="oninput" />
+                </Fields>
+            </RowList>
         }
         else
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saves">Anlegen</MudButton>
+            <FieldRow Index="1" Scene="_scene" Label="Decknamen, mit Komma getrennt" For="p-alias">
+                <input class="feld" id="p-alias" autocomplete="off" @bind="Aliases" @bind:event="oninput" />
+            </FieldRow>
         }
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
+        <FieldRow Index="2" Scene="_scene">
+            <ChoiceChips Label="Lebensstatus" Choices="LifeChoices" Value="@_input.LifeStatus.ToString()"
+                         ValueChanged="v => _input.LifeStatus = Enum.Parse<LifeStatus>(v)" />
+        </FieldRow>
+        <FieldRow Index="3" Scene="_scene" Label="Beschreibung" For="p-text">
+            <MentionInput InputId="p-text" Text="@(_input.Description ?? string.Empty)" TextChanged="@(v => _input.Description = v)"
+                          Lines="4" AutoGrow="true" MaxLines="14" HelperText="@MentionInput.Hint"
+                          DraftKey='@DraftKeys.In(DraftScope, "beschreibung")' />
+        </FieldRow>
+
+        <h2 class="klein">Steckbrief</h2>
+        <RowList TRow="PhoneInput" Index="4" Scene="_scene" Label="Telefonnummern" Noun="Nummer" Items="_input.PhoneNumbers"
+                 Create="@(() => new PhoneInput())" ErrorOf="ErrorOf">
+            <Fields Context="phone">
+                <SuggestInput @ref="_rowFields[phone]" Label="Nummer" Value="@phone.Number" ValueChanged="v => phone.Number = v" />
+                <input class="feld" autocomplete="off" aria-label="Bezeichnung" placeholder="Bezeichnung (freiwillig)"
+                       @bind="phone.Designation" @bind:event="oninput" />
+            </Fields>
+        </RowList>
+        <RowList TRow="VehicleInput" Index="5" Scene="_scene" Label="Fahrzeuge" Noun="Fahrzeug" Items="_input.Vehicles"
+                 Create="@(() => new VehicleInput())" ErrorOf="ErrorOf">
+            <Fields Context="vehicle">
+                <SuggestInput @ref="_rowFields[vehicle]" Label="Fahrzeug" Suggestions="_vehicles" Taken="_input.Vehicles.Select(v => v.Designation)"
+                              Value="@vehicle.Designation" ValueChanged="v => vehicle.Designation = v" />
+                <input class="feld" autocomplete="off" aria-label="Kennzeichen" placeholder="Kennzeichen (freiwillig)"
+                       @bind="vehicle.LicensePlate" @bind:event="oninput" />
+            </Fields>
+        </RowList>
+        <RowList TRow="WeaponInput" Index="6" Scene="_scene" Label="Waffen" Noun="Waffe" Items="_input.Weapons"
+                 Create="@(() => new WeaponInput())" ErrorOf="ErrorOf">
+            <Fields Context="weapon">
+                <SuggestInput @ref="_rowFields[weapon]" Label="Waffe" Suggestions="_weapons" Taken="_input.Weapons.Select(w => w.Text)"
+                              Value="@weapon.Text" ValueChanged="v => weapon.Text = v" />
+            </Fields>
+        </RowList>
+
+        <h2 class="klein">Gefahr</h2>
+        @if (IsEdit)
+        {
+            <p class="muted">Die Einstufung änderst du in der Akte unter <a href="@($"/personen/{Id}?tab=einstufung")">Einstufung</a>, mit Verlauf und Rangprüfung.</p>
+        }
+        else
+        {
+            <FieldRow Index="7" Scene="_scene">
+                <ChoiceChips Label="Einstufung" Choices="ClassificationChoices" Value="@_input.Classification.ToString()"
+                             ValueChanged="v => _input.Classification = Enum.Parse<Classification>(v)" />
+            </FieldRow>
+        }
+
+        <h2 class="klein">Umfeld</h2>
+        <RowList TRow="LocationInput" Index="8" Scene="_scene" Label="Bekannte Orte" Noun="Ort" Items="_input.Locations"
+                 Create="@(() => new LocationInput())" ErrorOf="ErrorOf">
+            <Fields Context="place">
+                <SuggestInput @ref="_rowFields[place]" Label="Ort" Suggestions="_places" Taken="_input.Locations.Select(l => l.Text)"
+                              Value="@place.Text" ValueChanged="v => place.Text = v" />
+                <input class="feld" autocomplete="off" aria-label="Notiz" placeholder="Notiz (freiwillig)"
+                       @bind="place.Note" @bind:event="oninput" />
+            </Fields>
+        </RowList>
+
+        @if (_clearance.HasChoice)
+        {
+            <h2 class="klein">Verwaltung</h2>
+            <FieldRow Index="9" Scene="_scene">
+                <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
+            </FieldRow>
+        }
+
+        @if (_conflict is not null || _error is not null)
+        {
+            <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@(_error ?? _conflict)</p>
+        }
+        <SaveBar Verb="@(IsEdit ? "Speichern" : "Akte anlegen")" Save="SaveAsync" Busy="_saves"
+                 MaySave="@(!IsEdit || _user.MayWrite())" CancelHref="@BackHref" />
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly IReadOnlyList<(string Key, string Label)> LifeChoices =
+        LifeStatusDisplay.All.Select(s => (s.ToString(), LifeStatusDisplay.Name(s))).ToList();
+
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
     private string BackHref => IsEdit ? $"/personen/{Id}" : "/personen";
 
-    private MudForm _form = default!;
     private PersonInput? _input;
     // state at load
-    private PersonInput? _loaded;
+    private PersonInput _loaded = new();
     private string? _conflict;
+    private string? _error;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the page; dropped once the save went through
@@ -119,10 +154,48 @@ else
     // level and list
     private ClearanceDraft _clearance = default!;
 
+    private IReadOnlyList<SectionLink> _links = [];
+    private IReadOnlyList<SectionLink> _peoplePages = [];
+    private string _heading = string.Empty;
+    private Scene _scene = Scenes.Figure("stift");
+    private IReadOnlyList<string> _vehicles = [];
+    private IReadOnlyList<string> _weapons = [];
+    private IReadOnlyList<string> _places = [];
+    private bool _aliasAsRows;
+    private string _aliasText = string.Empty;
+
+    private IReadOnlyList<EditorProblem> _problems = [];
+    private readonly Dictionary<object, SuggestInput> _rowFields = new(ReferenceEqualityComparer.Instance);
+    private ElementReference _nameField;
+    private ElementReference _messageLine;
+    private UnsavedGuard? _guard;
+    private Func<Task>? _focus;
+
+    private string Aliases
+    {
+        get => _aliasText;
+        set
+        {
+            _aliasText = value;
+            _input!.Aliases = AliasLine.Split(value);
+        }
+    }
+
+    private IReadOnlyList<(string Key, string Label)> ClassificationChoices => ClassificationDisplay.All
+        .Where(c => c != Classification.SecuredStateThreatening || _mayHighest)
+        .Select(c => (c.ToString(), ClassificationDisplay.Name(c)))
+        .ToList();
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
+        var leadership = (await Access.AuthorizeAsync(_user, Policies.Leadership)).Succeeded;
+        var mayMerge = (await Access.AuthorizeAsync(_user, Policies.LeadershipWrite)).Succeeded;
+        _peoplePages = PeoplePages.For(leadership, mayMerge);
+        _vehicles = await Suggestions.GetAsync(SuggestionType.Vehicle);
+        _weapons = await Suggestions.GetAsync(SuggestionType.Weapon);
+        _places = await Suggestions.GetAsync(SuggestionType.Location);
     }
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
@@ -138,40 +211,107 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
-        _loaded = null;
+        _loaded = new PersonInput();
         _conflict = null;
+        _error = null;
+        _problems = [];
+        _rowFields.Clear();
+        _saves = false;
+        _guard?.Arm();
+        _links = _peoplePages;
 
         if (!IsEdit)
         {
             _clearance = await ClearanceDefaults.ForNewAsync(nameof(Person), _user);
             _input = new PersonInput();
-            _load = false;
+            _heading = "Wie heißt die Person?";
+            _scene = Scenes.Figure("stift");
+            Show(_input);
             return;
         }
 
-        var p = await PersonService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (p is not null)
+        var scope = ViewerScope.From(_user);
+        var p = await PersonService.GetDetailAsync(Id!, scope);
+        if (p is null)
         {
-            _input = PersonInput.From(p);
-            _loaded = PersonInput.From(p);
+            _load = false;
+            return;
         }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
+        var routes = await RouteService.GetForPersonAsync(p.Id, scope);
+        // the open page is listed even for who only reads
+        var links = PersonSections.For(new PersonSectionContext(p.Id, p.Name, MayWrite: true, IsWanted: p.IsWanted,
+            HasDrugRoutes: routes.Count > 0));
+        var input = PersonInput.From(p);
+        _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
+        _loaded = PersonInput.From(p);
+        _loaded.SapAgentIds = _clearance.StoredIds;
+        _links = links;
+        _heading = PersonSections.Find(new PersonSectionContext(p.Id, p.Name, MayWrite: true), PersonSections.Edit).Question;
+        _scene = PersonEditorRules.Picture(PersonPicture.For(p, links, profileLoaded: true));
+        _input = input;
+        Show(input);
+    }
+
+    // last step of a load, nothing awaits after it
+    private void Show(PersonInput input)
+    {
+        _aliasAsRows = !AliasLine.Fits(input.Aliases);
+        _aliasText = AliasLine.Join(input.Aliases);
         _load = false;
+        _focus = () => _nameField.FocusAsync(preventScroll: true).AsTask();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } focus)
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            await focus();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            /* the words stay without focus */
+        }
+    }
+
+    private bool Dirty()
+        => !_load && _input is not null
+            && (PersonEditorRules.IsDirty(_input, _loaded) || _clearance.ListToSend(_input.SecrecyLevel) is not null);
+
+    private string? ErrorOf(object row) => _problems.FirstOrDefault(p => ReferenceEquals(p.Row, row))?.Message;
+
+    private Task FocusProblemAsync(EditorProblem problem)
+        => ReferenceEquals(problem.Row, _input) ? _nameField.FocusAsync().AsTask()
+            : _rowFields.TryGetValue(problem.Row, out var field) ? field.FocusAsync()
+            : Task.CompletedTask;
+
+    private void Say(string message)
+    {
+        _error = message;
+        _focus = () => _messageLine.FocusAsync().AsTask();
     }
 
     private async Task SaveAsync()
     {
-        if (_input is null)
+        if (_input is null || _saves)
         {
             return;
         }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _error = null;
+        _problems = PersonEditorRules.Problems(_input, _loaded);
+        if (_problems.Count > 0)
         {
+            var first = _problems[0];
+            _focus = () => FocusProblemAsync(first);
+            return;
+        }
+        if (_clearance.Problem(_input.SecrecyLevel) is { } problem)
+        {
+            Say(problem);
             return;
         }
 
@@ -188,7 +328,7 @@ else
         {
             if (IsEdit)
             {
-                var result = await PersonService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                var result = await PersonService.RefreshAsync(Id!, _input, _loaded, _user);
                 if (!result.Saved)
                 {
                     await ConflictAsync(result);
@@ -196,6 +336,7 @@ else
                 }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/personen" : $"/personen/{Id}");
             }
             else
@@ -215,12 +356,13 @@ else
                 var person = await PersonService.CreateAsync(_input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add($"Akte {person.CaseNumber} angelegt.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo($"/personen/{person.Id}");
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            Say(ex.Message);
             _saves = false;
         }
     }
@@ -230,14 +372,17 @@ else
     {
         var fields = string.Join(", ", result.Conflicts.Select(c => PersonFieldDisplay.Label(c.Field)));
         _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        _focus = () => _messageLine.FocusAsync().AsTask();
         var fresh = await PersonService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (fresh is not null && _input is not null)
         {
             var now = PersonInput.From(fresh);
-            PersonFieldFormat.Rebase(_input, _loaded ?? now, now);
+            PersonFieldFormat.Rebase(_input, _loaded, now);
             _loaded = now;
             _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Person), Id!, fresh.SecrecyLevel, _user));
             _loaded.SapAgentIds = _clearance.StoredIds;
+            _aliasAsRows = !AliasLine.Fits(_input.Aliases);
+            _aliasText = AliasLine.Join(_input.Aliases);
         }
         _saves = false;
     }

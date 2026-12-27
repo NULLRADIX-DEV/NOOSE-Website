@@ -1,0 +1,30 @@
+@* Asks before unsaved input is lost: on a link, on back and on closing the tab. *@
+@inject IDialogService DialogService
+
+<NavigationLock OnBeforeInternalNavigation="BeforeAsync" ConfirmExternalNavigation="@(!_released && IsDirty())" />
+
+@code {
+    /// <summary>True while input would be lost; asked again at the moment of leaving.</summary>
+    [Parameter, EditorRequired] public Func<bool> IsDirty { get; set; } = default!;
+
+    private bool _released;
+
+    /// <summary>Lets the next navigation through, after saving.</summary>
+    public void Release() => _released = true;
+
+    /// <summary>Guards again, for a newly loaded form.</summary>
+    public void Arm() => _released = false;
+
+    private async Task BeforeAsync(LocationChangingContext context)
+    {
+        if (_released || !IsDirty())
+        {
+            return;
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?", "Deine Änderungen gehen verloren.",
+                confirmText: "Verlassen", colour: Color.Warning, cancelText: "Zurück"))
+        {
+            context.PreventNavigation();
+        }
+    }
+}

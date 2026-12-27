@@ -12,7 +12,7 @@
 <TextDraft @ref="_draft" DraftKey="@DraftKey" OnRestore="RestoreDraftAsync">
 <div @ref="_wrapper" style="display:contents" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
 <MudTextField T="string" Value="@_text" ValueChanged="OnTextChanged" Immediate="true"
-              Label="@Label" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
+              Label="@Label" InputId="@InputId" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
               Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@MaxLength" Counter="@Counter" Disabled="@Disabled" Class="@Class"
               Required="@Required" RequiredError="@RequiredError" AutoFocus="@AutoFocus"
               Adornment="@(PickerOff ? Adornment.None : Adornment.End)" AdornmentIcon="@Icons.Material.Filled.AlternateEmail"
@@ -60,6 +60,8 @@
     [Parameter] public EventCallback OnSubmit { get; set; }
 
     [Parameter] public string? Label { get; set; }
+    /// <summary>Id of the input, for a label outside the field.</summary>
+    [Parameter] public string? InputId { get; set; }
     [Parameter] public string? HelperText { get; set; }
     [Parameter] public int Lines { get; set; } = 2;
     /// <summary>Grows with the text up to <see cref="MaxLines"/>.</summary>

@@ -1,0 +1,50 @@
+@* A one-line value of a row: free text, with the catalog's suggestions where there are any. *@
+
+@if (Suggestions.Count > 0)
+{
+    <MudAutocomplete @ref="_auto" T="string" Value="@Value" ValueChanged="@((string? v) => ValueChanged.InvokeAsync(v ?? string.Empty))"
+                     SearchFunc="Search" CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="true" MinCharacters="0"
+                     Immediate="true" MaxItems="20" Variant="Variant.Outlined" Placeholder="@Label" aria-label="@Label" />
+}
+else
+{
+    <input @ref="_input" class="feld" autocomplete="off" aria-label="@Label" placeholder="@Label" value="@Value"
+           @oninput="e => ValueChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
+}
+
+@code {
+    /// <summary>Name of the value, also shown while it is empty.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    /// <summary>Values already entered; not suggested again.</summary>
+    [Parameter] public IEnumerable<string> Taken { get; set; } = [];
+
+    private MudAutocomplete<string>? _auto;
+    private ElementReference _input;
+
+    public async Task FocusAsync()
+    {
+        if (_auto is not null)
+        {
+            await _auto.FocusAsync();
+        }
+        else
+        {
+            await _input.FocusAsync();
+        }
+    }
+
+    private Task<IEnumerable<string>> Search(string value, CancellationToken token)
+    {
+        var hits = string.IsNullOrWhiteSpace(value)
+            ? Suggestions
+            : Suggestions.Where(v => v.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(hits.Where(v => !Taken.Contains(v, StringComparer.OrdinalIgnoreCase)));
+    }
+}
