@@ -9,8 +9,8 @@ namespace NOOSE_Website.Models.Nr;
 public sealed record RowView(string Id, string Href, string Name, string? Side, string Place, LevelView? Level, string? Status,
     bool StatusUrgent, string? Group, Scene Scene, PreviewView Preview);
 
-/// <summary>A level as bars and a word; no bars when <paramref name="Of"/> is 0.</summary>
-public sealed record LevelView(string Word, int Filled, int Of = 4)
+/// <summary>A level as bars and a word; no bars when <paramref name="Of"/> is 0, an urgent word is marked.</summary>
+public sealed record LevelView(string Word, int Filled, int Of = 4, bool Urgent = false)
 {
     /// <summary>Bars of a hazard level.</summary>
     public static LevelView From(HazardLevel level)

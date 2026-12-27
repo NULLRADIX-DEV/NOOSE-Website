@@ -1,4 +1,9 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NOOSE_Website.Components.Common.Nr;
 using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Tests.Models;
@@ -15,6 +20,26 @@ public sealed class NrViewTests
     [InlineData(75, "Kritisch", 4)]
     public void A_score_becomes_bars_and_a_word(int? score, string word, int filled)
         => Assert.Equal(new LevelView(word, filled, 4), LevelView.FromScore(score));
+
+    [Theory]
+    [InlineData(false, "Läuft")]
+    [InlineData(true, "<span class=\"alarm\">Läuft</span>")]
+    public async Task An_urgent_level_marks_its_word_only(bool urgent, string word)
+    {
+        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(LevelBars.Level)] = new LevelView("Läuft", 1, 1, urgent),
+        });
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            System.Net.WebUtility.HtmlDecode((await renderer.RenderComponentAsync<LevelBars>(parameters)).ToHtmlString()));
+
+        Assert.Contains("<b class=\"an\"></b>", html, StringComparison.Ordinal);
+        Assert.EndsWith(word, html.Trim(), StringComparison.Ordinal);
+        Assert.Equal(urgent, html.Contains("alarm", StringComparison.Ordinal));
+    }
 
     [Theory]
     [InlineData(0, 50)]

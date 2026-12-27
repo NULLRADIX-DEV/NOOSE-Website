@@ -9,7 +9,14 @@
         }
     </span>
 }
-@Level.Word
+@if (Level.Urgent)
+{
+    <span class="alarm">@Level.Word</span>
+}
+else
+{
+    @Level.Word
+}
 
 @code {
     [Parameter, EditorRequired] public LevelView Level { get; set; } = default!;
