@@ -191,8 +191,8 @@ public sealed class RecordPageScanTests
     {
         var rail = RecordRailPages();
 
-        // the person record has its own frame
-        Assert.True(rail.Count >= 20, $"only {rail.Count} rail record pages found");
+        // the person and operation records have their own frame
+        Assert.True(rail.Count >= 19, $"only {rail.Count} rail record pages found");
         Assert.Contains(rail, p => p.Name.EndsWith("InvestigationFile.razor", StringComparison.Ordinal));
         Assert.Empty(rail
             .Where(p => !PhaseExceptions.ContainsKey(Path.GetFileName(p.Name)))

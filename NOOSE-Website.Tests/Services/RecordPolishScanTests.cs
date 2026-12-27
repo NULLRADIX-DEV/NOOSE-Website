@@ -70,9 +70,14 @@ public sealed class RecordPolishScanTests
         var preload = Regex.Match(load, @"RecordVisits\.PreloadNewAsync\(");
         Assert.True(preload.Success, "bar data not loaded with the head");
         Assert.True(preload.Index < load.IndexOf("_load = false;", StringComparison.Ordinal), "bar data loaded after _load = false");
-        // the person record says the news in "Jetzt wichtig"
-        Assert.Contains(page == "People/PersonDetail" ? "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)"
-            : "Preloaded=\"_sinceEntries\"", text, StringComparison.Ordinal);
+        // the rebuilt records say the news in "Jetzt wichtig"
+        var news = page switch
+        {
+            "People/PersonDetail" => "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)",
+            "Operations/OperationDetail" => "Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c)",
+            _ => "Preloaded=\"_sinceEntries\"",
+        };
+        Assert.Contains(news, text, StringComparison.Ordinal);
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;", text);
     }
 

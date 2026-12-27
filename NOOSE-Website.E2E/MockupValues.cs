@@ -92,6 +92,11 @@ public static class MockupValues
         new("/personen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
         new("/personen/{id}", ".fakten dd", Inter, 16, "560", Near),
 
+        new("/operationen/{id}", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
+        new("/operationen/{id}", ".kern", Flex, 21, "500", Near, Left: 296),
+        new("/operationen/{id}", ".fakten dt", Grotesk, 11.2, "600", Mid),
+        new("/operationen/{id}", ".fakten dd", Inter, 16, "560", Near),
+
         new("/dashboard", "main h1", Flex, 82.24, Color: Near, Left: 296, Top: 128),
         new("/dashboard", ".wichtig h2", Flex, 18, "640", Near, Left: 296),
         new("/dashboard", ".wichtig i", Left: 296, Height: 8),

@@ -64,7 +64,7 @@ public sealed class RecordBatchTests
         var root = SourceRoot();
         foreach (var panel in new[]
                  {
-                     Path.Combine(root, "Components", "Pages", "Operations", "Shared", "OperationInvolvedPanel.razor"),
+                     Path.Combine(root, "Components", "Operations", "Nr", "OperationInvolvedSection.razor"),
                      Path.Combine(root, "Components", "Pages", "Taskforces", "Shared", "TaskforceRelationsPanel.razor"),
                  })
         {
@@ -82,6 +82,9 @@ public sealed class RecordBatchTests
         Assert.Contains("PersonEntries.Tags(Tags)",
             File.ReadAllText(Path.Combine(SourceRoot(), "Components", "People", "Nr", "PersonOverview.razor")), StringComparison.Ordinal);
         showing.Add("Person");
+        Assert.Contains("OperationEntries.Result(Picture, Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Operations", "Nr", "OperationOverview.razor")), StringComparison.Ordinal);
+        showing.Add("Operation");
         Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 

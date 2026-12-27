@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
 using NOOSE_Website.Data.Entities.Common;
+using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
@@ -139,6 +140,66 @@ public sealed class RecordUrgencyServiceTests
         using var ctx = new SqliteTestContext();
         await SeedAsync(ctx);
 
-        Assert.Empty(await Build(ctx).GetAsync("Operation", "p1", Leader()));
+        Assert.Empty(await Build(ctx).GetAsync("Faction", "p1", Leader()));
+    }
+
+    private static async Task SeedOperationAsync(SqliteTestContext ctx)
+    {
+        await using var db = ctx.NewContext();
+        db.Operations.Add(new Operation
+        {
+            Id = "o1", Title = "Nachtschicht", CaseNumber = "OP-1", Status = OperationStatus.Planned, Start = Now.AddHours(5),
+        });
+        db.Followups.Add(new Followup { EntityType = nameof(Operation), EntityId = "o1", DueAt = Now.AddDays(-1), Note = "Bericht" });
+        db.PartnerShares.Add(new PartnerShare { EntityType = nameof(Operation), EntityId = "o1", Agency = PartnerAgency.Parlament });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task A_planned_operation_lists_followups_grounds_start_and_news()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedOperationAsync(ctx);
+
+        var lines = await Build(ctx, Now.AddDays(-2), [Entry("Notiz")]).GetAsync(nameof(Operation), "o1", Leader());
+
+        Assert.Equal(
+            new[] { "Wiedervorlage seit gestern fällig", UrgencyRules.LegitimationMissing, UrgencyRules.StartsSoon,
+                "Ein neuer Eintrag seit deinem letzten Besuch" },
+            lines.Select(l => l.Title));
+        Assert.Equal(
+            new[] { "wiedervorlagen", "stammdaten", "stammdaten", "historie" }.Select(t => $"/operationen/o1?tab={t}"),
+            lines.Select(l => l.Href));
+    }
+
+    [Fact]
+    public async Task A_partner_reads_no_line_about_internal_matters()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedOperationAsync(ctx);
+
+        var lines = await Build(ctx, Now.AddDays(-2), [Entry("Notiz")]).GetAsync(nameof(Operation), "o1", Partner());
+
+        // released record, followups themselves not released
+        Assert.Equal("/operationen/o1?tab=historie", Assert.Single(lines).Href);
+    }
+
+    [Fact]
+    public async Task An_operation_costs_a_handful_of_queries()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedOperationAsync(ctx);
+        var counter = new QueryCounter();
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var policy = new PartnerVisibilityPolicyService(ctx.Factory, new PartnerUnitService(ctx.Factory, cache), cache,
+            new PartnerReleaseGeneration());
+        var service = new RecordUrgencyService(counter.FactoryFor(ctx), policy, Substitute.For<IAccessLogService>(),
+            Substitute.For<ITimelineService>(), Substitute.For<IPublicWantedService>());
+
+        var lines = await service.GetWithNewsAsync(nameof(Operation), "o1", Leader(), null);
+
+        Assert.Equal(3, lines.Count);
+        // visibility, follow-ups, grounds and start
+        Assert.InRange(counter.Commands, 2, 5);
     }
 }

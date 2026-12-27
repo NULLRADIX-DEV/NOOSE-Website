@@ -38,14 +38,14 @@ public sealed class SinceLastVisitScanTests
         => Regex.Match(text, $"<{component}\\b[^>]*/>").Value;
 
     [Fact]
-    public void The_seven_records_with_the_line_are_found()
+    public void The_six_records_with_the_line_are_found()
     {
         // if this ever drops, the guards below have quietly stopped guarding anything
         var names = RecordsWithATimelineSection().Select(r => Path.GetFileName(r.Name)).Order().ToArray();
 
         Assert.Equal(
-            ["CaseDetail.razor", "DrugRouteDetail.razor", "FactionDetail.razor", "GroupDetail.razor", "OperationDetail.razor",
-             "PartyDetail.razor", "TaskforceDetail.razor"],
+            ["CaseDetail.razor", "DrugRouteDetail.razor", "FactionDetail.razor", "GroupDetail.razor", "PartyDetail.razor",
+             "TaskforceDetail.razor"],
             names);
     }
 
@@ -61,6 +61,22 @@ public sealed class SinceLastVisitScanTests
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;\s*await LoadAsync\(\);", page);
         // a partner without the timeline reads nothing off the line
         Assert.Matches(@"TabOn\(""historie""\)\s*\? RecordVisits\.PreloadNewAsync\(", page);
+        Assert.Contains("Urgency.GetWithNewsAsync(", page, StringComparison.Ordinal);
+        Assert.Contains("Since=\"_since\"", page, StringComparison.Ordinal);
+        Assert.Equal("Since", Attribute(Tag(section, "TimelinePanel"), "NewSince"));
+    }
+
+    [Fact]
+    public void The_operation_record_does_the_same()
+    {
+        var components = Path.Combine(SourceRoot(), "Components");
+        var page = File.ReadAllText(Path.Combine(components, "Pages", "Operations", "OperationDetail.razor")).ReplaceLineEndings("\n");
+        var section = File.ReadAllText(Path.Combine(components, "Operations", "Nr", "OperationSectionView.razor"));
+
+        Assert.True(LogsItsViews(page));
+        Assert.True(ReadsThePreviousVisit(page));
+        Assert.Matches(@"_since = null;\s*_sinceEntries = null;\s*await LoadAsync\(\);", page);
+        Assert.Matches(@"TabOn\(""historie""\)\)\s*\{[^}]*RecordVisits\.PreloadNewAsync\(", page);
         Assert.Contains("Urgency.GetWithNewsAsync(", page, StringComparison.Ordinal);
         Assert.Contains("Since=\"_since\"", page, StringComparison.Ordinal);
         Assert.Equal("Since", Attribute(Tag(section, "TimelinePanel"), "NewSince"));

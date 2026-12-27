@@ -14,7 +14,7 @@ public sealed partial class ClearancePickerScanTests
         { "Factions/Shared/FactionForm.razor", "Factions/FactionEditor.razor" },
         { "Groups/Shared/GroupForm.razor", "Groups/GroupEditor.razor" },
         { "Parties/Shared/PartyForm.razor", "Parties/PartyEditor.razor" },
-        { "Operations/Shared/OperationForm.razor", "Operations/OperationEditor.razor" },
+        { "Operations/OperationEditor.razor", "Operations/OperationEditor.razor" },
         { "DrugRoutes/Shared/DrugRouteForm.razor", "DrugRoutes/DrugRouteEditor.razor" },
         { "People/PersonEditor.razor", "People/PersonEditor.razor" },
         { "Documents/DocumentEditor.razor", "Documents/DocumentEditor.razor" },
@@ -78,7 +78,6 @@ public sealed partial class ClearancePickerScanTests
     {
         foreach (var (card, page) in new[]
                  {
-                     ("Operations/Shared/OperationCard.razor", "Operations/OperationDetail.razor"),
                      ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
                      ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
                      ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
@@ -93,6 +92,9 @@ public sealed partial class ClearancePickerScanTests
         // the person record writes the level as a fact and edits it under "Mehr"
         Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
         Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
+        // the operation record the same way
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Operations/OperationDetail.razor"));
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("ClearanceDialog.ShowAsync(", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "InlineRecord.cs")),
             StringComparison.Ordinal);
         Assert.Contains("<ClearancePicker ", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "ClearanceDialog.razor")),

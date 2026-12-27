@@ -12,7 +12,6 @@ public sealed class RecordFixWaveScanTests
         Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
         Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
         Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
-        Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
@@ -119,7 +118,6 @@ public sealed class RecordFixWaveScanTests
     [InlineData("Groups", "GroupCard", "Loading")]
     [InlineData("Parties", "PartyCard", "Loading")]
     [InlineData("Cases", "CaseCard", "Loading")]
-    [InlineData("Operations", "OperationCard", "Loading")]
     public void Card_passes_the_flag_to_the_lead_display(string folder, string card, string flag)
     {
         var text = Page(Path.Combine("Components", "Pages", folder, "Shared", card + ".razor"));
