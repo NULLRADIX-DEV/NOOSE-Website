@@ -18,8 +18,8 @@
         <div class="taten">
             @if (MayInline)
             {
-                <button class="knopf" type="button" @onclick="() => EditAsync(FactionField.WeaponStock, "Waffe")">Waffenbestand ändern</button>
-                <button class="leise" type="button" @onclick="() => EditAsync(FactionField.Inventory, "Gegenstand")">Inventar ändern</button>
+                <button class="knopf" type="button" @onclick="EditWeaponsAsync">Waffenbestand ändern</button>
+                <button class="leise" type="button" @onclick="EditInventoryAsync">Inventar ändern</button>
             }
             @if (MayCreateRoute)
             {
@@ -64,6 +64,10 @@
         _inventory = OrgEntries.Stock(Picture.Inventory, "Gegenstand");
         _routes = OrgEntries.Routes(Routes ?? []);
     }
+
+    private Task EditWeaponsAsync() => EditAsync(FactionField.WeaponStock, "Waffe");
+
+    private Task EditInventoryAsync() => EditAsync(FactionField.Inventory, "Gegenstand");
 
     private Task EditAsync(FactionField field, string noun)
     {
