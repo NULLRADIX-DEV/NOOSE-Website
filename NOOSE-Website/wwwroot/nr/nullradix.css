@@ -50,6 +50,7 @@ html:has(.nr) body { margin: 0; color: var(--near); font: 400 1rem/1.6 var(--bod
 :where(.nr) .navzeile { display: flex; flex-wrap: wrap; gap: 0 1.75rem; min-height: 2.5rem; font: 500 1.0625rem/1 var(--display); }
 :where(.nr) #zeile-1 { padding-right: 20rem; }
 :where(.nr) #zeile-2 { gap: 0 1.375rem; min-height: 2.125rem; font-size: 0.9375rem; }
+:where(.nr) #zeile-2:has(> :nth-child(10)) { column-gap: 1.125rem; }
 :where(.nr) .navzeile :is(a, button) { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; padding: 0; border: 0; background: none; color: var(--mid); font: inherit; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 :where(.nr) #zeile-2 :is(a, button) { min-height: 2.125rem; }
 :where(.nr) .navzeile :is(a, button):hover, :where(.nr) .navzeile .an { color: var(--near); }
@@ -386,6 +387,8 @@ html:has(.nr) .mud-snackbar:not(.noose-nachbild) { animation: auf var(--dur) var
 html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 @media (max-width: 75rem) { html:has(.nr) { --head: 8.375rem; } }
 @media (max-width: 56rem) { html:has(.nr) { --head: 3.55rem; } }
+/* one surface from header to footer */
+html:has(.nr) body { background: none; }
 
 /* account, help and notices menus */
 :where(.nr) .kopfbild img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
@@ -403,6 +406,11 @@ html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
 :where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] .mud-button-filled { background: var(--void); color: var(--near); }
 :where(.nr) .hinweise .mud-alert-icon { display: none; }
 :where(.nr) .hinweise .mud-alert-message { padding: 0; }
+
+@media (max-width: 56rem) {
+    :where(.nr) .hinweise:has(.mud-alert) { margin-top: 0; }
+    :where(.nr) .mud-chip { height: auto; min-height: 24px; white-space: normal; }
+}
 
 /* pages not rebuilt yet take the full width */
 :where(.nr)[data-breit] main { z-index: auto; }

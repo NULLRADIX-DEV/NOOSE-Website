@@ -16,6 +16,8 @@ public static class NullradixTheme
     // 60 % near in void, mixed in oklab
     private const string Muted = "#909091";
 
+    private const string Even = "normal";
+
     private const string Scrim = "rgba(12,12,13,0.78)";
 
     private static readonly string[] Display = ["Roboto Flex", "system-ui", "sans-serif"];
@@ -82,15 +84,21 @@ public static class NullradixTheme
         },
         Typography = new Typography
         {
-            Default = new DefaultTypography { FontFamily = Body },
-            H1 = new H1Typography { FontFamily = Display },
-            H2 = new H2Typography { FontFamily = Display },
-            H3 = new H3Typography { FontFamily = Display },
-            H4 = new H4Typography { FontFamily = Display },
-            H5 = new H5Typography { FontFamily = Display },
-            H6 = new H6Typography { FontFamily = Display },
-            Button = new ButtonTypography { FontFamily = Body, TextTransform = "none", LetterSpacing = "normal" },
-            Overline = new OverlineTypography { TextTransform = "none", LetterSpacing = "normal", FontSize = ".8125rem", LineHeight = "1.75" },
+            // Mud spaces most levels out
+            Default = new DefaultTypography { FontFamily = Body, LetterSpacing = Even },
+            H1 = new H1Typography { FontFamily = Display, LetterSpacing = Even },
+            H2 = new H2Typography { FontFamily = Display, LetterSpacing = Even },
+            H3 = new H3Typography { FontFamily = Display, LetterSpacing = Even },
+            H4 = new H4Typography { FontFamily = Display, LetterSpacing = Even },
+            H5 = new H5Typography { FontFamily = Display, LetterSpacing = Even },
+            H6 = new H6Typography { FontFamily = Display, LetterSpacing = Even },
+            Subtitle1 = new Subtitle1Typography { LetterSpacing = Even },
+            Subtitle2 = new Subtitle2Typography { LetterSpacing = Even },
+            Body1 = new Body1Typography { LetterSpacing = Even },
+            Body2 = new Body2Typography { LetterSpacing = Even },
+            Caption = new CaptionTypography { LetterSpacing = Even },
+            Button = new ButtonTypography { FontFamily = Body, TextTransform = "none", LetterSpacing = Even },
+            Overline = new OverlineTypography { TextTransform = "none", LetterSpacing = Even, FontSize = ".8125rem", LineHeight = "1.75" },
         },
         LayoutProperties = new LayoutProperties
         {

@@ -288,6 +288,28 @@ public sealed class ShellTests(E2EFixture fixture)
         }
     }
 
+    // no grey block behind the content, no wider letters than the template
+    [E2EFact]
+    public async Task Header_page_and_footer_are_one_surface()
+    {
+        var page = await fixture.NewPageAsync(Width, Height);
+        try
+        {
+            await RecordLinks.OpenAsync(page, "/personen");
+            var look = await page.EvaluateAsync<string[]>("""
+                () => {
+                  const body = getComputedStyle(document.body);
+                  return [getComputedStyle(document.documentElement).backgroundColor, body.backgroundColor, body.letterSpacing];
+                }
+                """);
+            Assert.Equal(["rgb(12, 12, 13)", "rgba(0, 0, 0, 0)", "normal"], look);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [E2EFact]
     public async Task Header_and_tool_bar_fit_375px()
     {
@@ -298,6 +320,7 @@ public sealed class ShellTests(E2EFixture fixture)
 
             var outside = await page.EvaluateAsync<string[]>("""
                 () => [...document.querySelectorAll('.kopf :is(a, button, summary), .leiste :is(a, button, summary)')]
+                  .filter(e => e.matches('summary') || !e.closest('details:not([open])'))
                   .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -0.5 || r.right > window.visualViewport.width + 0.5); })
                   .map(e => e.textContent.trim())
                 """);

@@ -5332,11 +5332,11 @@ button.noose-zeile {
     }
 
     /* denser cards */
-    .mud-main-content .mud-paper.pa-4:not(.druck-seite *, .urkunde, .urkunde *, .praesentation-buehne, .praesentation-buehne *) {
+    :is(.mud-main-content, .nr main) .mud-paper.pa-4:not(.druck-seite *, .urkunde, .urkunde *, .praesentation-buehne, .praesentation-buehne *) {
         padding: 12px !important;
     }
 
-    .mud-main-content .mud-paper:is(.pa-6, .pa-8):not(.druck-seite *, .urkunde, .urkunde *, .praesentation-buehne, .praesentation-buehne *) {
+    :is(.mud-main-content, .nr main) .mud-paper:is(.pa-6, .pa-8):not(.druck-seite *, .urkunde, .urkunde *, .praesentation-buehne, .praesentation-buehne *) {
         padding: 16px !important;
     }
 
@@ -6065,11 +6065,11 @@ button.noose-zeile {
     }
 
     /* list cells: 8px instead of 16px around the text, so a row is one line taller on screen less often */
-    .mud-main-content .mud-table-root .mud-table-cell {
+    :is(.mud-main-content, .nr main) .mud-table-root .mud-table-cell {
         padding: 8px;
     }
 
-    .mud-main-content .mud-table-root .mud-table-cell:first-child {
+    :is(.mud-main-content, .nr main) .mud-table-root .mud-table-cell:first-child {
         padding-inline-start: 12px;
     }
 }

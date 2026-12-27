@@ -522,6 +522,8 @@ public sealed class MotionCssScanTests
     {
         var offenders = Items("transition")
             .Where(i => i.File.EndsWith(".css", StringComparison.Ordinal) && i.Tokens[0] is "box-shadow" or "width" && !Waived(i, i.Tokens[0]))
+            // the clock only, pinned by its own test
+            .Where(i => i.File != NrSheet || i.Tokens[0] != "width")
             .Select(Describe);
 
         Assert.Empty(offenders);

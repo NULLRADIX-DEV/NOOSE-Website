@@ -54,6 +54,7 @@ h2 { font: 500 clamp(1.6rem, 1.1rem + 1.4vw, 2.4rem)/1.05 var(--display); letter
 .navzeile { display: flex; flex-wrap: wrap; gap: 0 1.75rem; min-height: 2.5rem; font: 500 1.0625rem/1 var(--display); }
 #zeile-1 { padding-right: 20rem; }
 #zeile-2 { gap: 0 1.375rem; min-height: 2.125rem; font-size: 0.9375rem; }
+#zeile-2:has(> :nth-child(10)) { column-gap: 1.125rem; }
 .navzeile :is(a, button) { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; padding: 0; border: 0; background: none; color: var(--mid); font: inherit; text-decoration: none; white-space: nowrap; transition: color var(--fast) var(--ease); }
 #zeile-2 :is(a, button) { min-height: 2.125rem; }
 .navzeile :is(a, button):hover, .navzeile .an { color: var(--near); }
