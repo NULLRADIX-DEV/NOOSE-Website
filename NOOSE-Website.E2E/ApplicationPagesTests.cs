@@ -30,11 +30,11 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     private static ILocator Choice(IPage page, string label)
         => page.Locator("#register .wahl button").Filter(new LocatorFilterOptions { HasText = label });
 
-    private static async Task<string> RecordOfAsync(IPage page)
+    private static async Task<string> RecordOfAsync(IPage page, string applicant = Applicant)
     {
-        var row = page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = Applicant }).First;
+        var row = page.Locator(Rows).Filter(new LocatorFilterOptions { HasText = applicant }).First;
         var path = await row.GetAttributeAsync("href", new LocatorGetAttributeOptions { Timeout = 15_000 });
-        Assert.False(string.IsNullOrEmpty(path), $"{Applicant}: keine Bewerbung in den Demo-Daten");
+        Assert.False(string.IsNullOrEmpty(path), $"{applicant}: keine Bewerbung in den Demo-Daten");
         return path!;
     }
 
@@ -125,6 +125,31 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             {
                 await page.Locator($"#kapitel-{chapter}").ScrollIntoViewIfNeededAsync();
                 await KeepAsync(page, chapter);
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2ETheory]
+    [InlineData("Desmond Grant", "bewertet", "Bestanden")]
+    [InlineData("Rosa Winter", "abgelehnt", "Die Referenzen")]
+    public async Task A_graded_and_a_rejected_application_fill_their_chapters(string applicant, string picture, string says)
+    {
+        var page = await OpenAsync(Route);
+        try
+        {
+            await OpenRecordAsync(page, await RecordOfAsync(page, applicant));
+
+            await Assertions.Expect(page.Locator("#inhalt")).ToContainTextAsync(says,
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000, IgnoreCase = true });
+            await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
+            foreach (var chapter in Chapters)
+            {
+                await page.Locator($"#kapitel-{chapter}").ScrollIntoViewIfNeededAsync();
+                await KeepAsync(page, $"{picture}-{chapter}");
             }
         }
         finally
