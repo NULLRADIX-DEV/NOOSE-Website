@@ -3,6 +3,71 @@
 @* The grading block of a completed attempt, shared by applicant and agent tests. Stateless: the owner
    loads, writes and reloads on its broadcast. *@
 
+@if (AsNr)
+{
+    <p class="lead">
+        @Evaluation.TotalPoints von @Evaluation.MaxPoints Punkten, @Evaluation.Percent %.
+        @if (Evaluation.Passed is true)
+        {
+            <span>Bestanden.</span>
+        }
+        else if (Evaluation.Passed is false)
+        {
+            <span class="alarm">Nicht bestanden</span>
+        }
+    </p>
+    <p class="muted">@NrMeta</p>
+    @if (Attempt.TimedOut)
+    {
+        <p class="lead">Die Bearbeitungszeit war abgelaufen. Abgegeben wurde automatisch, was @Subject bis dahin eingetragen hatte; leere Antworten sind hier nicht zwingend Wissenslücken.</p>
+    }
+    @if (Evaluation.GradedAt is not null)
+    {
+        <p class="lead">Korrektur abgeschlossen am @Evaluation.GradedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(string.IsNullOrWhiteSpace(Evaluation.GradedByName) ? "" : " von " + Evaluation.GradedByName).</p>
+        <div class="taten">
+            <button type="button" class="leise" aria-expanded="@(_showAnswers ? "true" : "false")" @onclick="() => _showAnswers = !_showAnswers">
+                @(_showAnswers ? "Antworten ausblenden" : "Antworten ansehen")
+            </button>
+            @if (CanWrite)
+            {
+                <button type="button" class="leise" disabled="@Busy" @onclick="() => OnReopen.InvokeAsync()">Korrektur wieder öffnen</button>
+            }
+        </div>
+    }
+    @if (Evaluation.GradedAt is null || _showAnswers)
+    {
+        @if (Evaluation.Items.Count > 1)
+        {
+            <ChoiceChips Label="Zeigen" Choices="NrFilters" @bind-Value="_filter" />
+        }
+        <div class="stufen">
+            @foreach (var (item, number) in Visible)
+            {
+                <TestGradingItem @key="item.QuestionId" AsNr="true" Item="item" Number="number" Busy="Busy"
+                                 Editable="@(CanWrite && Evaluation.GradedAt is null)" OnSetPoints="OnSetPoints" />
+            }
+        </div>
+        @if (!Visible.Any())
+        {
+            <p class="lead muted">Keine Frage in diesem Filter.</p>
+        }
+    }
+    @if (CanWrite && Evaluation.GradedAt is null)
+    {
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@(Busy || Evaluation.OpenCount > 0)" @onclick="() => OnComplete.InvokeAsync()">
+                Korrektur abschließen
+            </button>
+            <span class="muted">
+                @(Evaluation.OpenCount > 0
+                    ? $"Noch {Evaluation.OpenCount} von {Evaluation.Items.Count} Fragen offen."
+                    : $"Alle Fragen bewertet: {Evaluation.TotalPoints} von {Evaluation.MaxPoints} Punkten.")
+            </span>
+        </div>
+    }
+}
+else
+{
 <div class="noose-tg">
     <div class="noose-tg-kopf">
         <div class="noose-tg-ergebnis">
@@ -132,12 +197,16 @@
         </div>
     }
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public TestEvaluation Evaluation { get; set; } = default!;
     [Parameter, EditorRequired] public ITestAttempt Attempt { get; set; } = default!;
     [Parameter] public bool CanWrite { get; set; }
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The look of the rebuilt pages.</summary>
+    [Parameter] public bool AsNr { get; set; }
 
     /// <summary>Who filled the test in, for the timed-out notice.</summary>
     [Parameter] public string Subject { get; set; } = "der Bewerber";
@@ -153,6 +222,21 @@
 
     private string _filter = "alle";
     private bool _showAnswers;
+
+    private IReadOnlyList<(string Key, string Label)> NrFilters => Filters
+        .Where(f => f.Key == "alle" || CountOf(f.Key) > 0)
+        .Select(f => (f.Key, $"{f.Label} ({CountOf(f.Key)})"))
+        .ToList();
+
+    private string NrMeta => string.Join(", ", new[]
+    {
+        Evaluation.Title,
+        $"abgegeben {Attempt.CompletedAt!.Value.ToLocalTime():dd.MM.yyyy HH:mm}",
+        Evaluation.PassPercent is int pass ? $"bestanden ab {pass} %" : null,
+        Bearbeitungsdauer is { Length: > 0 } duration ? $"Dauer {duration}" : null,
+        Attempt.AttemptCount > 1 ? $"{Attempt.AttemptCount}. Versuch" : null,
+        Attempt.TimedOut ? "Zeit abgelaufen" : null,
+    }.Where(x => x is not null));
 
     private int CountOf(string key) => key == "alle"
         ? Evaluation.Items.Count

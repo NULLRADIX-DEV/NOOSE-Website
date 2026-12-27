@@ -1,5 +1,77 @@
 @* One answered question in the grading view, with its points control. *@
 
+@if (AsNr)
+{
+    <div class="gruppe hoch">
+        <span class="t">@Number. @Item.Prompt</span>
+        <p class="muted">@NrMeta</p>
+        @if (Item is { Type: TestQuestionType.MultipleChoice, Options: { Count: > 0 } choices })
+        {
+            @foreach (var o in choices)
+            {
+                <p class="lead zitat">@(o.Ticked ? "Angekreuzt" : "Nicht angekreuzt"): @o.Label@OptionWord(o)</p>
+            }
+            @if (!choices.Any(o => o.Ticked))
+            {
+                <p class="muted">Nichts angekreuzt.</p>
+            }
+        }
+        else if (Item.Type == TestQuestionType.YesNo)
+        {
+            <p class="lead zitat">Antwort: @(string.IsNullOrWhiteSpace(Item.AnswerText) ? "keine" : Item.AnswerText)</p>
+            @if (Item.CorrectAnswer is not null)
+            {
+                <p class="muted">Lösung: @Item.CorrectAnswer</p>
+            }
+        }
+        else
+        {
+            <p class="lead zitat" style="white-space:pre-wrap;">@(string.IsNullOrWhiteSpace(Item.AnswerText) ? "Keine Antwort." : Item.AnswerText)</p>
+            @if (Item.Type == TestQuestionType.MultipleChoice && Item.CorrectAnswer is not null)
+            {
+                <p class="muted">Lösung: @Item.CorrectAnswer</p>
+            }
+            @if (Item.MatchedKeywords.Count > 0)
+            {
+                <p class="muted">Gefunden: @(string.Join(", ", Item.MatchedKeywords))</p>
+            }
+            @if (Item.MissedKeywords.Count > 0)
+            {
+                <p class="muted">Fehlt: @(string.Join(", ", Item.MissedKeywords))</p>
+            }
+            @if (Item.MatchedKeywords.Count == 0 && Item.MissedKeywords.Count == 0 && Item.Type == TestQuestionType.FreeText && Item.Points > 0)
+            {
+                <p class="muted">Ohne Schlagwörter: bitte von Hand bewerten.</p>
+            }
+        }
+        @if (Editable && Item.Points > 0)
+        {
+            <span class="noten" role="group" aria-label="Punkte für Frage @Number">
+                @if (Item.Points <= ButtonLimit)
+                {
+                    @for (var i = 0; i <= Item.Points; i++)
+                    {
+                        var points = i;
+                        <button type="button" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                                @onclick="() => SetAsync(points)">@points</button>
+                    }
+                }
+                else
+                {
+                    <input class="feld" type="number" min="0" max="@Item.Points" value="@Item.ManualPoints" disabled="@Busy"
+                           aria-label="Punkte für Frage @Number" @onchange="TypedAsync" />
+                }
+                <span class="muted small">von @Item.Points Punkten</span>
+                @if (Item.ManualPoints is not null)
+                {
+                    <button type="button" class="leise" style="width:auto" disabled="@Busy" @onclick="() => SetAsync(null)">Zurücknehmen</button>
+                }
+            </span>
+        }
+    </div>
+}
+else
+{
 <div class="noose-tg-frage noose-tg-@State">
     <div class="noose-tq-kopf">
         <span class="noose-tq-nummer">@Number</span>
@@ -119,12 +191,16 @@
         </div>
     }
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
     [Parameter] public int Number { get; set; }
     [Parameter] public bool Editable { get; set; }
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The look of the rebuilt pages.</summary>
+    [Parameter] public bool AsNr { get; set; }
     [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
 
     /// <summary>Filter key and colour of the card.</summary>
@@ -136,6 +212,30 @@
         _ when item.AwardedPoints > 0 => "teilweise",
         _ => "falsch",
     };
+
+    // more points than this and buttons stop being quicker than typing
+    private const int ButtonLimit = 10;
+
+    private string NrMeta => string.Join(", ", new[]
+    {
+        Item.Category,
+        State switch { "richtig" => "Richtig", "teilweise" => "Teilweise", "falsch" => "Falsch", "offen" => "Offen", _ => "Ohne Punkte" },
+        $"{Item.AwardedPoints} von {Item.Points} Punkten",
+        Item.ManualPoints is not null ? "von Hand bewertet" : null,
+    }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private static string OptionWord(TestEvaluationOption o) => (o.Ticked, o.IsCorrect) switch
+    {
+        (true, true) => ", richtig",
+        (true, false) => ", falsch",
+        (false, true) => ", fehlt",
+        _ => string.Empty,
+    };
+
+    private Task TypedAsync(ChangeEventArgs e)
+        => int.TryParse(e.Value as string, out var points)
+            ? SetAsync(Math.Clamp(points, 0, Item.Points))
+            : SetAsync(null);
 
     private string State => StateOf(Item);
 

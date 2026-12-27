@@ -1,65 +1,50 @@
+@* The applicant's tests on the record: every attempt and, for writers, one more assignment. *@
 @implements IDisposable
 @inject IBewerbungTestService TestService
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
-<section class="noose-karte">
-    <SectionHeader Title="Eignungstests" Icon="@Icons.Material.Filled.Quiz">
-        <TitleContent>
-            @if (!_first && _assignments.Count > 0)
-            {
-                <span class="noose-pille">@_assignments.Count</span>
-            }
-        </TitleContent>
-    </SectionHeader>
-
-    @if (_first)
+@if (_first)
+{
+    <BlankLines Count="3" />
+}
+else
+{
+    @if (_assignments.Count == 0)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <p class="lead muted">@(_canWrite ? "Noch kein Test zugewiesen. Den Test schaltest du nach der Sicherheitsüberprüfung frei." : "Kein Test zugewiesen.")</p>
     }
-    else
+
+    @foreach (var assignment in _assignments)
     {
-        @if (_assignments.Count == 0 && !_canWrite)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">Kein Test zugewiesen.</MudText>
-        }
+        <BewerbungTestAttemptCard @key="assignment.Id" Assignment="assignment" Version="_version"
+                                  User="User" CanWrite="_canWrite" />
+    }
 
-        @foreach (var assignment in _assignments)
+    @if (_canWrite)
+    {
+        @if (Assignable.Count > 0)
         {
-            <BewerbungTestAttemptCard @key="assignment.Id" Assignment="assignment" Version="_version"
-                                      User="User" CanWrite="_canWrite" />
+            <label class="zeig" for="test-wahl">@(_assignments.Count == 0 ? "Test auswählen" : "Weiteren Test zuweisen")</label>
+            <select class="feld" id="test-wahl" value="@(_selectedTestId ?? string.Empty)"
+                    @onchange="e => _selectedTestId = e.Value as string">
+                <option value="">Bitte wählen</option>
+                @foreach (var t in Assignable)
+                {
+                    <option value="@t.Id">@t.Title@(t.TimeLimitMinutes is int m ? $", {m} Minuten" : "")</option>
+                }
+            </select>
+            <div class="taten">
+                <button class="knopf zwei" type="button" @onclick="AssignAsync"
+                        disabled="@(_busy || string.IsNullOrEmpty(_selectedTestId))">Test zuweisen</button>
+            </div>
         }
-
-        @if (_canWrite)
+        else if (_tests.Count == 0)
         {
-            @if (_assignments.Count > 0)
-            {
-                <MudDivider Class="my-3" />
-            }
-            @if (Assignable.Count > 0)
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudSelect T="string" @bind-Value="_selectedTestId"
-                               Label="@(_assignments.Count == 0 ? "Test auswählen" : "Weiteren Test zuweisen")"
-                               Variant="Variant.Outlined" Margin="Margin.Dense" Class="noose-breite-frei" Style="min-width:240px;">
-                        @foreach (var t in Assignable)
-                        {
-                            <MudSelectItem T="string" Value="@t.Id">@t.Title@(t.TimeLimitMinutes is int m ? $" · {m} Min" : "")</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AssignmentInd"
-                               OnClick="AssignAsync" Disabled="@(_busy || string.IsNullOrEmpty(_selectedTestId))">Zuweisen</MudButton>
-                </MudStack>
-            }
-            else if (_tests.Count == 0)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Noch keine aktiven Tests vorhanden. Lege unter „Bewerbungs-Tests“ einen Test an.
-                </MudText>
-            }
+            <p class="muted">Noch keine aktiven Tests vorhanden. Lege unter „Eignungstests“ einen Test an.</p>
         }
     }
-</section>
+}
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;
@@ -86,8 +71,7 @@
         await LoadAsync();
     }
 
-    // no spinner on a refresh: swapping the list for a progress bar collapsed the page height, and the browser
-    // scrolled back to the top on every grading click
+    // nothing blanks on a refresh: a shorter page would scroll away under the grader's cursor
     private async Task LoadAsync()
     {
         _assignments = await TestService.GetAssignmentsAsync(BewerbungId, User);

@@ -5,6 +5,107 @@
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 
+@if (AsNr)
+{
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_messages.Count == 0)
+    {
+        <p class="lead muted">Noch keine Nachricht.</p>
+    }
+    else
+    {
+        @* newest first *@
+        <ul class="eintraege">
+            @foreach (var m in _messages.AsEnumerable().Reverse())
+            {
+                <li @key="m.Id">
+                    <div class="eintrag">
+                        <span class="t">@AuthorLabel(m)</span>
+                        <span class="m">@m.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(m.ModifiedAt is null ? "" : ", bearbeitet")</span>
+                        <span class="s"><b>@Reader(m)</b></span>
+                        <div class="s">
+                            @if (_editingId == m.Id)
+                            {
+                                @EditField
+                                <div class="taten">
+                                    <button type="button" class="knopf zwei" @onclick="SaveEditAsync"
+                                            disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</button>
+                                    <button type="button" class="leise" @onclick="CancelEdit">Abbrechen</button>
+                                </div>
+                            }
+                            else if (m.Audience == BewerbungMessageAudience.Bewerber)
+                            {
+                                <div class="dokument-html bewerbung-chat-html">@((MarkupString)m.Text)</div>
+                            }
+                            else if (_segments.TryGetValue(m.Id, out var segments))
+                            {
+                                <MentionText Segments="segments" />
+                            }
+                            else
+                            {
+                                <span style="white-space:pre-wrap;">@m.Text</span>
+                            }
+                            @if (CanEdit(m, IsOwn(m)) && CanWrite)
+                            {
+                                <button type="button" class="leise" @onclick="() => BeginEdit(m)">Bearbeiten</button>
+                            }
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (CanWrite)
+    {
+        <ChoiceChips Label="Wer soll das lesen?" Choices="Readers" Value="@_target.ToString()" ValueChanged="PickReader" />
+        <p class="muted" role="status">
+            @(_richMode ? "Der Bewerber liest diese Nachricht in seinem Portal." : "Intern: nur Administration Division und Führung lesen das, der Bewerber nie.")
+        </p>
+        @* both stay mounted, so switching keeps what was typed *@
+        <div hidden="@(!_richMode)">
+            @if (ShowTemplates && _templates.Count > 0)
+            {
+                <MoreMenu Title="Vorlage einfügen" Down="true">
+                    @foreach (var t in _templates)
+                    {
+                        <button type="button" @onclick="() => InsertTemplate(t)">@t.Name</button>
+                    }
+                </MoreMenu>
+                <p class="muted">Dein Name wird dabei geschwärzt.</p>
+            }
+            @if (_needsDate || _needsTime)
+            {
+                <p class="zeig">Termin der Vorlage</p>
+                @if (_needsDate)
+                {
+                    <MudDatePicker @bind-Date="_pickDate" Label="Datum" DateFormat="dd.MM.yyyy" ShowToolbar="false"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense" />
+                }
+                @if (_needsTime)
+                {
+                    <MudTimePicker @bind-Time="_pickTime" Label="Uhrzeit" AmPm="false" ShowToolbar="false"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense" />
+                }
+                <button type="button" class="leise" @onclick="ApplyDateTime" disabled="@(!CanApplyDateTime)">Einsetzen</button>
+            }
+            @RichField
+        </div>
+        <div hidden="@_richMode">
+            @PlainField
+        </div>
+        <div class="taten">
+            <button type="button" class="knopf" @onclick="SendAsync" disabled="@(_sends || ComposeEmpty)">
+                @(_richMode ? "An den Bewerber senden" : "Intern festhalten")
+            </button>
+        </div>
+    }
+}
+else
+{
 <MudStack Spacing="2" Style="@($"height:{HeightCss};")">
     <div style="flex:1 1 auto; min-height:0; display:flex; flex-direction:column-reverse; overflow-y:auto; gap:8px; padding:4px;">
         @if (_load)
@@ -36,9 +137,7 @@
                         </MudStack>
                         @if (_editingId == m.Id)
                         {
-                            <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true"
-                                          Placeholder="@PlaceholderEdit"
-                                          OnSubmit="SaveEditAsync" />
+                            @EditField
                             <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
                                 <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
                                            OnClick="CancelEdit">Abbrechen</MudButton>
@@ -123,15 +222,11 @@
             }
             @if (_richMode)
             {
-                <div class="bewerbung-chat-editor">
-                    <RichTextEditor @ref="_editor" ValueChanged="@(v => _html = v)" Compact="true" />
-                </div>
+                @RichField
             }
             else
             {
-                @* never for the applicant: the portal keeps nothing in the browser *@
-                <MentionInput @ref="_input" @bind-Text="_text" Lines="3" Placeholder="@Placeholder" OnSubmit="SendAsync"
-                              DraftKey='@(IsApplicantView ? null : $"bewerbung:{BewerbungId}:{Audience}")' />
+                @PlainField
             }
             <MudStack Row="true" AlignItems="AlignItems.Center"
                       Justify="@(CollapsibleComposer ? Justify.SpaceBetween : Justify.FlexEnd)" Class="mt-1">
@@ -147,6 +242,7 @@
         }
     }
 </MudStack>
+}
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;
@@ -160,10 +256,18 @@
     [Parameter] public string HeightCss { get; set; } = "52vh";
     // collapse composer to a one-line bar so reading gets the full height
     [Parameter] public bool CollapsibleComposer { get; set; }
+    // rebuilt record: one conversation of both audiences
+    [Parameter] public bool AsNr { get; set; }
 
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";
     private const string PlaceholderEdit = "Nachricht bearbeiten … (Verlinken per @, Strg+Enter speichert)";
     private bool _load = true;
+    private BewerbungMessageAudience _target = BewerbungMessageAudience.Bewerber;
+    private static readonly IReadOnlyList<(string Key, string Label)> Readers =
+    [
+        (nameof(BewerbungMessageAudience.Bewerber), "An den Bewerber"),
+        (nameof(BewerbungMessageAudience.Intern), "Nur intern"),
+    ];
     private bool _sends;
     private string _text = string.Empty;
     private string _html = string.Empty;
@@ -185,7 +289,8 @@
     private List<DocumentTemplate> _templates = new();
 
     // applicant-facing thread is rich text (formatting preserved); internal thread stays plain text + mentions
-    private bool _richMode => Audience == BewerbungMessageAudience.Bewerber;
+    private BewerbungMessageAudience Target => AsNr ? _target : Audience;
+    private bool _richMode => Target == BewerbungMessageAudience.Bewerber;
     private bool ComposeEmpty => _richMode ? string.IsNullOrWhiteSpace(_html) : string.IsNullOrWhiteSpace(_text);
 
     // enable "Einsetzen" only once every token the template still carries has a picked value
@@ -212,10 +317,20 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
+        // the rebuilt list stays while it reloads, so nothing jumps
+        _load = !AsNr || _load;
         try
         {
-            _messages = await BewerbungService.GetMessagesAsync(BewerbungId, Audience, User);
+            if (AsNr)
+            {
+                var applicant = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Bewerber, User);
+                var internalOnes = await BewerbungService.GetMessagesAsync(BewerbungId, BewerbungMessageAudience.Intern, User);
+                _messages = applicant.Concat(internalOnes).OrderBy(m => m.CreatedAt).ToList();
+            }
+            else
+            {
+                _messages = await BewerbungService.GetMessagesAsync(BewerbungId, Audience, User);
+            }
             await SegmentsRefreshAsync();
         }
         catch (Exception ex)
@@ -228,21 +343,21 @@
     /// <summary>Batch-resolves the internal thread's mentions; the applicant thread carries none.</summary>
     private async Task SegmentsRefreshAsync()
     {
-        _segments = new();
-        if (_richMode || _messages.Count == 0)
+        var plain = _messages.Where(m => m.Audience == BewerbungMessageAudience.Intern).ToList();
+        var segments = new Dictionary<string, IReadOnlyList<MentionSegment>>();
+        if (plain.Count > 0)
         {
-            return;
+            var resolved = await MentionService.ResolveManyAsync(plain.Select(m => (string?)m.Text).ToList(), ViewerScope.From(User));
+            for (var i = 0; i < plain.Count; i++)
+            {
+                segments[plain[i].Id] = resolved[i];
+            }
         }
-        var resolved = await MentionService.ResolveManyAsync(
-            _messages.Select(m => (string?)m.Text).ToList(), ViewerScope.From(User));
-        for (var i = 0; i < _messages.Count; i++)
-        {
-            _segments[_messages[i].Id] = resolved[i];
-        }
+        _segments = segments;
     }
 
     private bool IsOwn(BewerbungMessage m)
-        => Audience == BewerbungMessageAudience.Intern
+        => m.Audience == BewerbungMessageAudience.Intern
             ? m.CreatedById == _myId
             : (IsApplicantView ? m.AuthorIsApplicant : !m.AuthorIsApplicant);
 
@@ -253,7 +368,7 @@
             return IsApplicantView ? "Du" : "Bewerber";
         }
         // agent stays anonymous towards the applicant; the agent side mirrors that view
-        if (Audience == BewerbungMessageAudience.Bewerber || string.IsNullOrWhiteSpace(m.AuthorName))
+        if (m.Audience == BewerbungMessageAudience.Bewerber || string.IsNullOrWhiteSpace(m.AuthorName))
         {
             return "FIB";
         }
@@ -261,7 +376,35 @@
     }
 
     private bool CanEdit(BewerbungMessage m, bool own)
-        => Audience == BewerbungMessageAudience.Intern && own && _editingId != m.Id;
+        => m.Audience == BewerbungMessageAudience.Intern && own && _editingId != m.Id;
+
+    // in words, not only in colour
+    private static string Reader(BewerbungMessage m)
+        => m.Audience == BewerbungMessageAudience.Intern ? "Nur intern sichtbar"
+            : m.AuthorIsApplicant ? "Vom Bewerber" : "An den Bewerber";
+
+    private void PickReader(string key) => _target = Enum.Parse<BewerbungMessageAudience>(key);
+
+    private RenderFragment EditField => __builder =>
+    {
+        <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true"
+                      Placeholder="@PlaceholderEdit"
+                      OnSubmit="SaveEditAsync" />
+    };
+
+    private RenderFragment RichField => __builder =>
+    {
+        <div class="bewerbung-chat-editor">
+            <RichTextEditor @ref="_editor" ValueChanged="@(v => _html = v)" Compact="true" />
+        </div>
+    };
+
+    // never for the applicant: the portal keeps nothing in the browser
+    private RenderFragment PlainField => __builder =>
+    {
+        <MentionInput @ref="_input" @bind-Text="_text" Lines="3" Placeholder="@Placeholder" OnSubmit="SendAsync"
+                      DraftKey='@(IsApplicantView ? null : $"bewerbung:{BewerbungId}:{(AsNr ? BewerbungMessageAudience.Intern : Audience)}")' />
+    };
 
     private void BeginEdit(BewerbungMessage m)
     {
@@ -349,7 +492,8 @@
         _sends = true;
         try
         {
-            if (Audience == BewerbungMessageAudience.Intern)
+            var target = Target;
+            if (target == BewerbungMessageAudience.Intern)
             {
                 await BewerbungService.PostInternalAsync(BewerbungId, content, User);
             }
@@ -361,23 +505,30 @@
             {
                 await BewerbungService.PostToApplicantAsync(BewerbungId, content, User);
             }
-            if (_input is not null)
+            // only the sent draft goes, the other audience keeps its own
+            if (target == BewerbungMessageAudience.Intern)
             {
-                await _input.MarkSavedAsync();
+                if (_input is not null)
+                {
+                    await _input.MarkSavedAsync();
+                }
+                _text = string.Empty;
             }
-            _text = string.Empty;
-            _html = string.Empty;
-            _needsDate = false;
-            _needsTime = false;
-            _pickDate = null;
-            _pickTime = null;
-            if (CollapsibleComposer)
+            else
             {
-                _composerOpen = false; // unmount editor; clean on reopen
-            }
-            else if (_editor is not null)
-            {
-                await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes the thread
+                _html = string.Empty;
+                _needsDate = false;
+                _needsTime = false;
+                _pickDate = null;
+                _pickTime = null;
+                if (CollapsibleComposer)
+                {
+                    _composerOpen = false; // unmount editor; clean on reopen
+                }
+                else if (_editor is not null)
+                {
+                    await _editor.SetHtmlAsync(string.Empty); // broadcaster refreshes the thread
+                }
             }
         }
         catch (Exception ex)

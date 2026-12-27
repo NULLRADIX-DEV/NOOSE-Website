@@ -1,0 +1,74 @@
+@* The side list of an application: the way back, its chapters and the sections behind them. *@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>Slug of the open section; empty for the chapters.</summary>
+    [Parameter] public string Active { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ApplicationViewer Viewer { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws the shell, so only on a change
+        var state = $"{Id}\n{Active}\n{Viewer.Staff}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        var chapters = ApplicationChapters.For(Viewer);
+        var onChapters = Active.Length == 0;
+        <section class="seiten">
+            <ul>
+                <li><a href="/bewerbungen"><span>Alle Bewerbungen</span></a></li>
+                @for (var i = 0; i < chapters.Count; i++)
+                {
+                    <li>
+                        <a href="@($"/bewerbungen/{Id}#kapitel-{chapters[i].Key}")" data-k="@(onChapters ? (int?)i : null)"
+                           aria-current="@(onChapters && i == 0 ? "page" : null)"><span>@chapters[i].Name</span></a>
+                    </li>
+                }
+            </ul>
+        </section>
+        @foreach (var group in ApplicationChapters.SectionsFor(Viewer, Id).GroupBy(s => s.Group))
+        {
+            <section class="seiten">
+                <h2>@group.Key</h2>
+                <ul>
+                    @foreach (var link in group)
+                    {
+                        <li><a href="@link.Href" aria-current="@(link.Slug == Active ? "page" : null)"><span>@link.Name</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}
