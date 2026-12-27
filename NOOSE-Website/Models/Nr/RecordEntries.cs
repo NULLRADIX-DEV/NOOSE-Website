@@ -44,8 +44,13 @@ public static class RecordEntries
     /// <summary>The web around a record; beyond its limit it shows the page of contacts holding the chosen one.</summary>
     public static Scene Web(IReadOnlyList<(string Name, string? Href)> contacts, int current)
     {
-        var start = current < 0 ? 0 : current / DrawnLimit * DrawnLimit;
-        return Scenes.Scenes.Web(contacts.Skip(start).Take(DrawnLimit).ToList(), current < 0 ? -1 : current - start);
+        // whoever is tied twice stands in the web once
+        var unique = contacts.DistinctBy(Who).ToList();
+        var at = current < 0 ? -1 : unique.FindIndex(c => Who(c) == Who(contacts[current]));
+        var start = at < 0 ? 0 : at / DrawnLimit * DrawnLimit;
+        return Scenes.Scenes.Web(unique.Skip(start).Take(DrawnLimit).ToList(), at < 0 ? -1 : at - start);
+
+        static string Who((string Name, string? Href) contact) => contact.Href ?? contact.Name;
     }
 
     /// <summary>Newest first; the path has one knot per entry.</summary>

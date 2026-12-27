@@ -153,6 +153,19 @@ public sealed class PersonRecordHeadTests
     }
 
     [Fact]
+    public void Whoever_is_tied_twice_stands_in_the_web_once()
+    {
+        (string Name, string? Href)[] contacts = [("Ernesto", "/personen/e"), ("Kane", "/personen/k"), ("Ernesto", "/personen/e"), ("Lamar", null)];
+
+        var again = PersonEntries.Web(contacts, 2);
+        var last = PersonEntries.Web(contacts, 3);
+
+        Assert.Equal(["Ernesto", "Kane", "Lamar"], again.Labels!.Select(l => l.Text));
+        Assert.Equal(0, again.Data!["current"]);
+        Assert.Equal(2, last.Data!["current"]);
+    }
+
+    [Fact]
     public void A_hundred_contacts_keep_the_chapter_small()
     {
         var relations = Enumerable.Range(0, 100)

@@ -6,6 +6,8 @@ import { uhr } from './uhr.js';
 import * as lage from './lage-bilder.js';
 
 const KNOT = '{"kind":"knoten"}';
+// room between a label and the edge of the screen
+const EDGE = 8;
 const GLYPHS = 'ABCDEFGHKLMNPRSTUVXYZ0123456789/+()il1!|';
 
 // same origin paths only
@@ -169,6 +171,12 @@ function stageFor(root) {
             const side = narrow ? text.side.replace(/ [lr]$/, at[1] < height / 2 ? ' o' : ' u') : text.side;
             return label({ ...text, side }, at, i === shape.current);
         }));
+        // a long name at the edge moves in instead of being cut
+        const moves = [...labels.children].map(element => {
+            const { left, right } = element.getBoundingClientRect();
+            return left === right ? 0 : right > innerWidth - EDGE ? innerWidth - EDGE - right : left < EDGE ? EDGE - left : 0;
+        });
+        moves.forEach((by, i) => { if (by) labels.children[i].style.marginLeft = `${by}px`; });
     }
 
     function apply(shape, texts) {
@@ -458,8 +466,8 @@ function stageFor(root) {
     on(root, 'pointerout', event => {
         const inside = event.target.closest?.('.eintraege, .stufen, .faecher');
         if (!inside || inside.contains(event.relatedTarget) || !hovered || event.pointerType === 'touch') return;
-        // photos and sheets stay, else the pointer never reaches them
-        if (asked === 'vorschau') return;
+        // photos, sheets and names in the web stay, else the pointer never reaches them
+        if (asked === 'vorschau' || asked === 'netz') return;
         release();
         show(source());
     });
