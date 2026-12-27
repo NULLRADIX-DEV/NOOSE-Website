@@ -3,37 +3,37 @@ using System.Text.Json.Serialization;
 
 namespace NOOSE_Website.Models.People;
 
-/// <summary>Frisur.</summary>
+/// <summary>Hair style.</summary>
 public enum HairStyle { Bald, Shaved, Receding, Short, Quiff, Spiky, Mohawk, Curls, Afro, Bob, Long, Ponytail, Braid, Bun, Dreadlocks }
 
-/// <summary>Haarfarbe.</summary>
+/// <summary>Hair colour.</summary>
 public enum HairColour { Black, Brown, Red, Blond, Grey, White, Dyed }
 
-/// <summary>Bart.</summary>
+/// <summary>Beard.</summary>
 public enum BeardStyle { None, Stubble, Moustache, Goatee, Full, Long }
 
-/// <summary>Kopfform.</summary>
+/// <summary>Head shape.</summary>
 public enum HeadShape { Narrow, Round, Square, Long }
 
-/// <summary>Nase.</summary>
+/// <summary>Nose.</summary>
 public enum NoseShape { Small, Straight, Large, Hooked, Upturned }
 
-/// <summary>Kinn.</summary>
+/// <summary>Chin.</summary>
 public enum ChinShape { Receding, Strong, Double }
 
-/// <summary>Brille.</summary>
+/// <summary>Eyewear.</summary>
 public enum Eyewear { None, Glasses, Sunglasses }
 
-/// <summary>Kopfbedeckung.</summary>
+/// <summary>Headwear.</summary>
 public enum Headwear { None, Cap, Beanie, Hat, Hood, Helmet }
 
-/// <summary>Gesicht.</summary>
+/// <summary>Face cover.</summary>
 public enum FaceCover { Open, Scarf, Hood }
 
-/// <summary>Statur.</summary>
+/// <summary>Build.</summary>
 public enum BodyBuild { Slim, Sturdy }
 
-/// <summary>Merkmale.</summary>
+/// <summary>Distinguishing marks.</summary>
 public enum BodyMark { Scar, Brow, Earring, Tattoo }
 
 /// <summary>What someone looks like; stored and drawn with the keys of gesicht.js.</summary>
