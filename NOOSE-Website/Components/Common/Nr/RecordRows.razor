@@ -17,7 +17,7 @@
     }
     else if (_lines is null)
     {
-        @for (var i = 0; i < BlankLines; i++)
+        for (var i = 0; i < BlankLines; i++)
         {
             <li aria-hidden="true">
                 <span class="zeile"><span class="name">&nbsp;</span><span class="stufe">&nbsp;</span><span class="wo">&nbsp;</span></span>
@@ -35,7 +35,7 @@
     else
     {
         string? group = null;
-        @foreach (var line in _lines)
+        foreach (var line in _lines)
         {
             var view = line.View;
             if (view.Group != group)
@@ -112,7 +112,7 @@
     /// <summary>Stands for every other filter; a new value loads anew.</summary>
     [Parameter] public string? QueryKey { get; set; }
 
-    /// <summary>First page a page already holds from its prerender.</summary>
+    /// <summary>First fifty rows a page already holds from its prerender.</summary>
     [Parameter] public ListPage<TRow>? Initial { get; set; }
 
     [Parameter, EditorRequired] public string EmptyTitle { get; set; } = string.Empty;
@@ -189,7 +189,7 @@
                 _restore = false;
                 await _handle.InvokeVoidAsync("restore");
             }
-            if (_arm && HasMore)
+            if (_arm && !_failed && HasMore)
             {
                 _arm = false;
                 await _handle.InvokeVoidAsync("arm", _sentinel);
