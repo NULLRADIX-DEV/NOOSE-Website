@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Linq.Expressions;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
@@ -43,6 +44,14 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         CancellationToken cancellationToken = default)
         => LoadAsync(entityType, entityId, viewer, null, cancellationToken);
 
+    public async Task<IReadOnlyList<TimelineEntry>> GetNewestAsync(
+        string entityType, string entityId, ClaimsPrincipal viewer, int count,
+        CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadAsync(entityType, entityId, viewer, null, cancellationToken, count);
+        return loaded.Take(count).ToList();
+    }
+
     public async Task<IReadOnlyList<TimelineEntry>> GetNewSinceAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, DateTime sinceUtc,
         CancellationToken cancellationToken = default)
@@ -54,12 +63,12 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
 
     private async Task<IReadOnlyList<TimelineEntry>> LoadAsync(
         string entityType, string entityId, ClaimsPrincipal viewer, TimelineWindow? window,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int? newest = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var raw = new List<Raw>();
         var actorIds = new HashSet<string>();
-        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, window);
+        await BuildAsync(db, entityType, entityId, viewer, raw, actorIds, cancellationToken, window, newest);
         return await MaterializeAsync(db, raw, actorIds, cancellationToken);
     }
 
@@ -81,7 +90,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
     // appends the visible events of one record into raw/actorIds; no-op if the viewer may not see it
     private async Task BuildAsync(
         AppDbContext db, string entityType, string entityId, ClaimsPrincipal viewer,
-        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null)
+        List<Raw> raw, HashSet<string> actorIds, CancellationToken cancellationToken, TimelineWindow? window = null,
+        int? newest = null)
     {
         var scope = ViewerScope.From(viewer);
         var agency = scope.PartnerAgency;
@@ -118,7 +128,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
                 && (!isPartner || a.Action != AuditAction.Justified));
             return window is null ? q : SinceWindow(q, window.SinceUtc);
         });
-        var auditRows = await auditQuery
+        var auditRows = await Newest(auditQuery, a => a.Timestamp, newest)
             .Select(a => new { a.Timestamp, a.EntityType, a.EntityId, a.Action, a.ChangesJson, a.AgentName, a.AgentId })
             .ToListAsync(cancellationToken);
         var (members, photos) = await AuditSubjectsAsync(
@@ -152,7 +162,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             history = SinceWindow(history, window.SinceUtc);
         }
-        foreach (var e in await history
+        foreach (var e in await Newest(history, e => e.Timestamp, newest)
             .Select(e => new { e.Value, e.Justification, e.Timestamp, e.AgentName, e.AgentId })
             .ToListAsync(cancellationToken))
         {
@@ -167,7 +177,8 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             commentQuery = SinceWindow(commentQuery, window.SinceUtc);
         }
-        var comments = await commentQuery
+        // a partner's release filter drops rows afterwards, so his are read whole
+        var comments = await Newest(commentQuery, k => k.CreatedAt, isPartner ? null : newest)
             .Select(k => new { k.Id, k.Text, k.AuthorName, k.CreatedAt, k.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -186,7 +197,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
         {
             sourceQuery = SinceWindow(sourceQuery, window.SinceUtc);
         }
-        var sources = await sourceQuery
+        var sources = await Newest(sourceQuery, q => q.CreatedAt, isPartner ? null : newest)
             .Select(q => new { q.Id, q.Title, q.Type, q.TargetType, q.TargetId, q.CreatedAt, q.CreatedById })
             .ToListAsync(cancellationToken);
         if (isPartner)
@@ -307,7 +318,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 observationQuery = SinceWindow(observationQuery, window.SinceUtc);
             }
-            var observations = await observationQuery
+            var observations = await Newest(observationQuery, o => o.Start, isPartner ? null : newest)
                 .Select(o => new { o.Id, o.Start, o.Location, o.Sighting, o.CreatedById, o.CreatedAt })
                 .ToListAsync(cancellationToken);
             if (isPartner)
@@ -331,7 +342,7 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             {
                 relationQuery = SinceWindow(relationQuery, window.SinceUtc);
             }
-            var bez = isPartner ? null : await relationQuery
+            var bez = isPartner ? null : await Newest(relationQuery, b => b.CreatedAt, newest)
                 .Select(b => new { b.PersonAId, b.PersonBId, b.Type, b.Note, b.CreatedAt, b.CreatedById })
                 .ToListAsync(cancellationToken);
             if (bez is { Count: > 0 })
@@ -375,6 +386,10 @@ public class TimelineService(IDbContextFactory<AppDbContext> dbFactory) : ITimel
             }
         }
     }
+
+    // followups, links and activities make several entries per row or lose some later: always whole
+    private static IQueryable<T> Newest<T>(IQueryable<T> query, Expression<Func<T, DateTime>> time, int? newest)
+        => newest is { } take ? query.OrderByDescending(time).Take(take) : query;
 
     // static for test
     public static IQueryable<AuditLog> SinceWindow(IQueryable<AuditLog> q, DateTime since)

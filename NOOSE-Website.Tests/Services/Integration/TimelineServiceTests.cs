@@ -36,6 +36,49 @@ public sealed class TimelineServiceTests
     private static DateTime Utc(int day, int hour = 0)
         => new(2026, 3, day, hour, 0, 0, DateTimeKind.Utc);
 
+    // ---------- newest few ----------
+
+    [Theory]
+    [InlineData("lead")]
+    [InlineData("junior")]
+    [InlineData("partner")]
+    public async Task GetNewestAsync_GivesTheFirstOfTheFullList(string who)
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.People.Add(Seed.Person("p1"));
+            db.PartnerShares.Add(new PartnerShare { EntityType = "Person", EntityId = "p1", Agency = PartnerAgency.LSPD, IncludesChildren = true });
+            for (var i = 0; i < 12; i++)
+            {
+                var day = 1 + i;
+                db.Comments.Add(new Comment { EntityType = "Person", EntityId = "p1", Text = $"Notiz {i}", CreatedAt = Utc(day, 1) });
+                db.Observations.Add(new Observation { PersonId = "p1", Start = Utc(day, 2), Location = $"Ort {i}" });
+                db.AuditLogs.Add(new AuditLog
+                {
+                    EntityType = "Person", EntityId = "p1", Action = AuditAction.Modified, AgentName = "Hawk", Timestamp = Utc(day, 3),
+                });
+                db.ClassificationHistory.Add(new ClassificationHistory
+                {
+                    EntityType = "Person", EntityId = "p1", Value = Classification.ReviewCase, Timestamp = Utc(day, 4),
+                });
+            }
+            // made long ago, done last: must still come first
+            db.Followups.Add(new Followup { EntityType = "Person", EntityId = "p1", DueAt = Utc(2), CreatedAt = Utc(1), Done = true, DoneAt = Utc(20) });
+            db.SaveChanges();
+        }
+        var viewer = who switch { "lead" => Leader(), "junior" => Junior(), _ => Partner() };
+        var svc = Build(ctx);
+
+        var all = await svc.GetTimelineAsync("Person", "p1", viewer);
+        var newest = await svc.GetNewestAsync("Person", "p1", viewer, 5);
+
+        Assert.Equal(5, newest.Count);
+        static (DateTime, TimelineCategory, string, string?, string?) Key(TimelineEntry e)
+            => (e.Timestamp, e.Category, e.Title, e.Detail, e.ActorName);
+        Assert.Equal(all.Take(5).Select(Key).ToList(), newest.Select(Key).ToList());
+    }
+
     // ---------- visibility gate ----------
 
     [Fact]
