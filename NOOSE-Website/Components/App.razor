@@ -42,6 +42,7 @@
     <script src="@Assets["js/oberflaeche.js"]"></script>
     <script src="@Assets["js/gleiter.js"]"></script>
     <script src="@Assets["js/fluid.js"]"></script>
+    <script src="@Assets["nr/huelle.js"]"></script>
     <script>
         // stash for handy.js
         window.addEventListener('beforeinstallprompt', function (e) {
@@ -61,7 +62,7 @@
         window.nooseRevealTop = function (id) {
             var element = document.getElementById(id);
             if (!element) { return; }
-            var bar = document.querySelector('.mud-appbar');
+            var bar = document.querySelector('.mud-appbar, .kopf');
             var limit = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
             var top = element.getBoundingClientRect().top;
             if (top < limit) { window.scrollBy(0, top - limit); }

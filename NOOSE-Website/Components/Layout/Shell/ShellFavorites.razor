@@ -1,0 +1,194 @@
+@* Pinned pages, records and saved views, plus pinning the current page. *@
+@implements IDisposable
+@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject INavPreferencesService NavPrefs
+@inject ICurrentLocation Location
+@inject LayoutSnapshotLoader Loader
+@inject NavigationManager Nav
+
+@if (InTree)
+{
+    @if (Target is { } pin)
+    {
+        <p><button type="button" data-werk="anheften" @onclick="@(() => ToggleAsync(pin))">@PinText(pin)</button></p>
+    }
+    @if (Links.Count > 0 || Views.Count > 0)
+    {
+        <ul>
+            <li>
+                <details>
+                    <summary><span>Favoriten</span></summary>
+                    <ul>
+                        @foreach (var link in Links.Concat(Views))
+                        {
+                            <li><a href="@link.Route"><span>@link.Label</span></a></li>
+                        }
+                    </ul>
+                </details>
+            </li>
+        </ul>
+    }
+}
+else
+{
+    <details class="menu">
+        <summary>Favoriten</summary>
+        <div id="favoriten">
+            @foreach (var link in Links)
+            {
+                <a href="@link.Route">@link.Label</a>
+            }
+            @if (Views.Count > 0)
+            {
+                <span>Meine Ansichten</span>
+                @foreach (var view in Views)
+                {
+                    <a href="@view.Route">@view.Label</a>
+                }
+            }
+            @if (Target is { } pin)
+            {
+                <button type="button" data-werk="anheften" @onclick="@(() => ToggleAsync(pin))">@PinText(pin)</button>
+            }
+        </div>
+    </details>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Rights and preferences of the viewer.</summary>
+    [Parameter, EditorRequired] public ShellViewer Viewer { get; set; } = ShellViewer.Closed;
+
+    /// <summary>Renders as a branch of the phone menu.</summary>
+    [Parameter] public bool InTree { get; set; }
+
+    private sealed record Link(string Label, string Route);
+
+    private ClaimsPrincipal? _user;
+    private string? _agentId;
+    private NavPreferences _prefs = new();
+
+    // a view gates like the list it opens
+    private IReadOnlyList<Link> Views => _prefs.SavedViews
+        .Where(ViewAllowed)
+        .Select(v => new Link(v.Label, v.Route))
+        .ToList();
+
+    private IReadOnlyList<Link> Links => _prefs.Favorites.Select(Resolve).OfType<Link>().ToList();
+
+    private Link? Resolve(NavFavorite fav)
+    {
+        // records re-check on click
+        if (fav.Kind == "record")
+        {
+            return new Link(fav.Label, fav.Route);
+        }
+        if (fav.Kind != "page")
+        {
+            return null;
+        }
+
+        var key = fav.Key ?? string.Empty;
+        // merged pages keep their favorites
+        if (NavCatalog.ByKey(key) is null && LegacyRoutes.AliasKey(key) is { } alias)
+        {
+            key = alias;
+        }
+        if (NavCatalog.ByKey(key) is { } entry)
+        {
+            return Viewer.Allowed(entry) ? new Link(entry.Label, entry.Route) : null;
+        }
+        return Viewer.PartnerEntries.Any(e => e.Key == fav.Key) ? new Link(fav.Label, fav.Route) : null;
+    }
+
+    private bool ViewAllowed(SavedView view)
+    {
+        if (_user?.IsPartner() == true)
+        {
+            var path = SavedViewRules.PathOf(view.Route);
+            return Viewer.PartnerEntries.Any(e => string.Equals(SavedViewRules.PathOf(e.Route), path, StringComparison.OrdinalIgnoreCase));
+        }
+        return NavCatalog.ByRoute(view.Route) is { } entry && Viewer.Allowed(entry);
+    }
+
+    // the current record, else the current page
+    private NavFavorite? Target
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_agentId))
+            {
+                return null;
+            }
+            var here = Location.Current;
+            if (here.IsRecord)
+            {
+                return new NavFavorite("record", null, here.EntityType, here.EntityId,
+                    here.RecordName ?? "Akte", here.Route, here.RecordIcon);
+            }
+            return Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri)) is { } page
+                ? new NavFavorite("page", page.Key, null, null, page.Label, page.Route, page.Icon)
+                : null;
+        }
+    }
+
+    private string PinText(NavFavorite pin)
+        => _prefs.Favorites.Any(f => pin.Kind == "record"
+            ? f.Kind == "record" && f.EntityType == pin.EntityType && f.EntityId == pin.EntityId
+            : f.Kind == "page" && f.Key == pin.Key)
+            ? "Diese Seite lösen"
+            : "Diese Seite anheften";
+
+    private async Task ToggleAsync(NavFavorite pin)
+    {
+        if (string.IsNullOrEmpty(_agentId))
+        {
+            return;
+        }
+        try
+        {
+            await NavPrefs.ToggleFavoriteAsync(_agentId, pin);
+            _prefs = await NavPrefs.GetAsync(_agentId);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _agentId = _user.GetAgentId();
+        NavPrefs.Changed += OnPrefsChanged;
+        Location.Changed += OnLocationChanged;
+        if (!string.IsNullOrEmpty(_agentId))
+        {
+            // layout already loaded
+            _prefs = Loader.TryJoin(_user, out var layout) ? (await layout).Prefs : await NavPrefs.GetAsync(_agentId);
+        }
+        var user = _user;
+        await Location.InitializeAsync(ViewerScope.From(user), () => ViewerScope.From(user));
+    }
+
+    private void OnLocationChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnPrefsChanged()
+        => _ = InvokeAsync(async () =>
+        {
+            if (!string.IsNullOrEmpty(_agentId))
+            {
+                _prefs = await NavPrefs.GetAsync(_agentId);
+                StateHasChanged();
+            }
+        });
+
+    public void Dispose()
+    {
+        NavPrefs.Changed -= OnPrefsChanged;
+        Location.Changed -= OnLocationChanged;
+    }
+}

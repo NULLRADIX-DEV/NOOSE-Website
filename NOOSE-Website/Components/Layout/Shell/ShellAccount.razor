@@ -1,0 +1,77 @@
+@* The account menu: own pages, the customizer, legal pages and logout. *@
+@using NOOSE_Website.Components.Pages.Legal
+@using NOOSE_Website.Navigation
+
+<AuthorizeView Context="auth">
+    <Authorized>
+        <details class="menu runter">
+            <summary aria-label="@($"Profilmenü {DisplayName(auth.User)}")" title="Profilmenü">
+                <span class="kopfbild" aria-hidden="true">
+                    @if (AvatarUrl is not null)
+                    {
+                        <img src="@AvatarUrl" alt="" />
+                    }
+                    else
+                    {
+                        @Initial(DisplayName(auth.User))
+                    }
+                </span>
+                <span class="ich-name">@DisplayName(auth.User)</span>
+            </summary>
+            <div id="ich">
+                <span>@DisplayName(auth.User)</span>
+                <span>@RankRow(auth.User)</span>
+                @if (IsPartner)
+                {
+                    <a href="/profil">Mein Profil</a>
+                }
+                <NavEntryMenu Area="NavArea.Ich" />
+                <button type="button" @onclick="OnCustomize">Navigation anpassen</button>
+                <a href="/"><img src="@(HasLogo ? "/system/logo" : "FibIcon-128.png")" alt="" />Öffentliche Seite</a>
+                <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+                <a href="/datenschutz">Datenschutz</a>
+                <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
+                <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
+                    <AntiforgeryToken />
+                    <button type="submit">Abmelden</button>
+                </form>
+            </div>
+        </details>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public string? AvatarUrl { get; set; }
+
+    /// <summary>True when the agency uploaded its own logo.</summary>
+    [Parameter] public bool HasLogo { get; set; }
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>Opens the navigation customizer.</summary>
+    [Parameter] public EventCallback OnCustomize { get; set; }
+
+    private static string Initial(string? name)
+        => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
+
+    private static string DisplayName(ClaimsPrincipal user)
+    {
+        var codename = user.GetCodename();
+        return string.IsNullOrWhiteSpace(codename) ? "Unbenannter Agent" : codename;
+    }
+
+    private static string RankRow(ClaimsPrincipal user)
+    {
+        var parts = new List<string>();
+        var badgeNumber = user.GetBadgeNumber();
+        if (!string.IsNullOrWhiteSpace(badgeNumber)) parts.Add($"Nr. {badgeNumber}");
+        var rank = user.GetRank();
+        var unit = DivisionRules.Of(rank, user.GetDivision(), user.IsTRU());
+        parts.Add(RankDisplay.Name(rank, unit.Home));
+        if (!unit.IsNone) parts.Add(DivisionRules.Label(unit));
+        if (user.GetDepartment() is { } department) parts.Add(DepartmentDisplay.Short(department));
+        if (user.IsHRB()) parts.Add(AdministrationMembershipRules.ColumnLabel);
+        if (user.IsAdmin()) parts.Add("Admin");
+        return string.Join(", ", parts);
+    }
+}

@@ -1,4 +1,4 @@
-@* Command palette (Ctrl+K); hotkey registered via JS interop. *@
+@* Search over pages, sections and records (Ctrl+K or /); hotkeys registered via JS interop. *@
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Search
 @inject IJSRuntime JS
@@ -9,64 +9,47 @@
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject IAuthorizationService Authorization
 @inject ITrashService Trash
+@inject ShellPageState Page
 @inject IUsageTracker Usage
 @inject QuickActions Actions
 @inject Microsoft.Extensions.Logging.ILogger<CommandPalette> Logger
 @implements IAsyncDisposable
 
-@* noose-palette: full screen on phones (app.css); the search field takes the focus either way *@
-<MudDialog @bind-Visible="_open" Options="_options" Class="noose-palette">
-    <TitleContent>
-        <MudText Typo="Typo.subtitle1">
-            <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Small" Class="mr-1" />Schnellzugriff
-        </MudText>
-    </TitleContent>
-    <DialogContent>
-        <MudAutocomplete T="PaletteItem" @ref="_auto" SearchFunc="Search" ToStringFunc="@(i => i?.Label ?? string.Empty)"
-                         ValueChanged="SelectedAsync" Placeholder="Akte suchen oder Befehl wählen…"
-                         Variant="Variant.Outlined" MinCharacters="0" Immediate="true" DebounceInterval="250" Clearable="true"
-                         ResetValueOnEmptyText="true" AutoFocus="true" MaxItems="@null"
-                         Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search">
-            <ItemTemplate Context="i">
-                @* MudAutocomplete has no group headers, so the kind has to live in the row itself: without the
-                   trailing chip a record hit and a static command are indistinguishable. MaxItems is lifted
-                   because its default of 10 cut the list after the favourites - saved views, recents and even the
-                   "Alles durchsuchen" funnel fell off the end without a trace. *@
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="width:100%">
-                    <MudIcon Icon="@i.Icon" Size="Size.Small"
-                             Color="@(i.Kind == PaletteKind.Record ? Color.Info : Color.Primary)" />
-                    <MudText Typo="Typo.body2">@i.Label</MudText>
-                    @if (!string.IsNullOrEmpty(i.Sub))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@i.Sub</MudText>
-                    }
-                    <MudSpacer />
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0">@Badge(i)</MudChip>
-                </MudStack>
-            </ItemTemplate>
-            <NoItemsTemplate>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary pa-2">Keine Treffer.</MudText>
-            </NoItemsTemplate>
-        </MudAutocomplete>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">Strg+K öffnet diesen Schnellzugriff überall.</MudText>
-    </DialogContent>
-</MudDialog>
+@* opened and closed by app.js *@
+<dialog id="sprung" aria-label="Alles durchsuchen" @ref="_dialog">
+    <label class="visually-hidden" for="sprung-q">Suchbegriff</label>
+    <input id="sprung-q" type="search" autocomplete="off" placeholder="Name, Ort, Kennzeichen oder Text"
+           @oninput="OnInputAsync" @onkeydown="OnKeyAsync" />
+    <ul id="sprung-liste">
+        @for (var i = 0; i < _found.Count; i++)
+        {
+            var item = _found[i];
+            <li>
+                <a href="@(item.Run is null ? item.Url : "#")" class="@(i == _at ? "an" : null)"
+                   @onclick="@(() => SelectedAsync(item))" @onclick:preventDefault>
+                    <span class="t">@item.Label</span><span class="m">@Badge(item)</span><span class="s">@item.Sub</span>
+                </a>
+            </li>
+        }
+        @if (_found.Count == 0)
+        {
+            <li class="leer muted">Dazu gibt es nichts.</li>
+        }
+    </ul>
+</dialog>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private bool _open;
     private bool _mayUseNoosei;
     private ClaimsPrincipal? _user;
     private string? _agentId;
-    private MudAutocomplete<PaletteItem> _auto = default!;
+    private ElementReference _dialog;
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
+    private List<PaletteItem> _found = new();
+    private int _at;
     private IJSObjectReference? _module;
     private DotNetObjectReference<CommandPalette>? _ref;
-    // keeps search focused
-    private readonly DialogOptions _options = new()
-    {
-        MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, DefaultFocus = DefaultFocus.FirstChild,
-    };
     private List<PaletteItem> _commands = new();
     private List<PaletteItem> _favorites = new();
     private List<PaletteItem> _views = new();
@@ -182,35 +165,17 @@
     [JSInvokable]
     public async Task Open()
     {
+        if (_module is null)
+        {
+            return;
+        }
         await Usage.TrackAsync(_user, UsageCatalog.PaletteOpen);
         await LoadQuickAccessAsync();
-        _open = true;
+        _debounce.Begin();
+        _found = Static(string.Empty);
+        _at = 0;
         await InvokeAsync(StateHasChanged);
-        await FocusSearchAsync();
-    }
-
-    // AutoFocus only catches the first opening; later the dialog reappears through the provider a beat after this
-    // render, so the field is focused once it is there
-    private async Task FocusSearchAsync()
-    {
-        for (var attempt = 0; attempt < 10; attempt++)
-        {
-            await Task.Delay(40);
-            try
-            {
-                await InvokeAsync(async () => await _auto.FocusAsync());
-                return;
-            }
-            catch (Exception ex) when (attempt == 9)
-            {
-                /* best effort */
-                Logger.LogDebug(ex, "Suchfeld der Command-Palette ließ sich nicht fokussieren.");
-            }
-            catch
-            {
-                /* not rendered yet */
-            }
-        }
+        await _module.InvokeVoidAsync("openSearch", _dialog);
     }
 
     // refresh favorites + recents each time the palette opens
@@ -244,71 +209,123 @@
         }
     }
 
-    private async Task<IEnumerable<PaletteItem>> Search(string value, CancellationToken token)
+    // pages and sections first
+    private List<PaletteItem> Static(string v)
     {
-        var v = value?.Trim() ?? string.Empty;
         var result = new List<PaletteItem>();
-        if (string.IsNullOrEmpty(v))
+        if (v.Length == 0)
         {
             // empty query: favorites, saved views and recents first, then the command list
             result.AddRange(_favorites);
             result.AddRange(_views);
             result.AddRange(_recents);
             result.AddRange(_commands);
+            return result;
         }
-        else
-        {
-            result.AddRange(_favorites.Where(b => b.Label.Contains(v, StringComparison.OrdinalIgnoreCase)));
-            result.AddRange(_views.Where(b => b.Label.Contains(v, StringComparison.OrdinalIgnoreCase)));
-            result.AddRange(_commands.Where(b => b.Label.Contains(v, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        if (!string.IsNullOrEmpty(v) && _user is not null)
-        {
-            try
-            {
-                var hit = await SearchService.QuickSearchAsync(v, _user, 8, token);
-                // a category without a route cannot be a palette entry; dropping beats guessing a wrong record
-                result.AddRange(hit
-                    .Select(t => new { t.Name, t.CaseNumber, t.Category, Url = SearchNavigation.For(t.Category, t.TargetId) })
-                    .Where(t => t.Url is not null)
-                    .Select(t => new PaletteItem(t.Name, t.CaseNumber, SearchCatalog.Icon(t.Category), t.Url!,
-                        PaletteKind.Record, SearchCatalog.German(t.Category))));
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return result;
-            }
-            catch (Exception ex)
-            {
-                // fall back to static commands on search failure
-                Logger.LogDebug(ex, "Schnellsuche in der Command-Palette fehlgeschlagen.");
-            }
-
-            // the funnel: the palette offers a handful of record types, the search covers every category. Without
-            // this line a narrow palette silently stands in for a wide search.
-            result.Add(new PaletteItem($"Alles durchsuchen: {v}",
-                $"{SearchCatalog.Categories.Count} Kategorien", Icons.Material.Filled.ManageSearch,
-                "/suche?q=" + Uri.EscapeDataString(v), PaletteKind.Search));
-
-            // last, so it never pushes a real hit out of sight; the chat only pre-fills the question
-            if (_mayUseNoosei)
-            {
-                result.Add(new PaletteItem($"FIBI fragen: {v}", null, Icons.Material.Filled.SmartToy,
-                    "/ki-assistent?frage=" + Uri.EscapeDataString(v), PaletteKind.Noosei));
-            }
-        }
+        result.AddRange(_commands.Where(b => Fits(b.Label, v) || (b.Sub is not null && Fits(b.Sub, v))));
+        result.AddRange(Sections().Where(b => Fits(b.Label, v)));
+        result.AddRange(_favorites.Where(b => Fits(b.Label, v)));
+        result.AddRange(_views.Where(b => Fits(b.Label, v)));
         return result;
     }
 
-    private async Task SelectedAsync(PaletteItem? item)
+    private static bool Fits(string text, string v) => text.Contains(v, StringComparison.OrdinalIgnoreCase);
+
+    // tabs of the current page, then of the merged pages the viewer may open
+    private IEnumerable<PaletteItem> Sections()
     {
-        if (item is null)
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+        var here = Page.Sections
+            .Where(s => s.Href is null)
+            .Select(s => new PaletteItem(s.Label, "Auf dieser Seite", string.Empty,
+                $"{path}?tab={Uri.EscapeDataString(s.Slug)}", PaletteKind.Section));
+        var merged = FeedbackPageTabs.ByRoute
+            .Where(page => !string.Equals(page.Key, path, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(page => _commands
+                .Where(c => string.Equals(c.Url, page.Key, StringComparison.OrdinalIgnoreCase))
+                .Take(1)
+                .SelectMany(c => page.Value.Select(tab => new PaletteItem(tab.Label, c.Label, string.Empty,
+                    $"{page.Key}?tab={Uri.EscapeDataString(tab.Slug)}", PaletteKind.Section))));
+        return here.Concat(merged);
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        var v = e.Value?.ToString()?.Trim() ?? string.Empty;
+        var token = _debounce.Begin();
+        _found = Static(v);
+        _at = 0;
+        if (v.Length == 0 || _user is null)
         {
             return;
         }
-        _open = false;
-        await _auto.ClearAsync();
+        StateHasChanged();
+        if (!await _debounce.WaitAsync(token))
+        {
+            return;
+        }
+        var records = new List<PaletteItem>();
+        try
+        {
+            var hit = await SearchService.QuickSearchAsync(v, _user, 8, token);
+            // a category without a route cannot be an entry; dropping beats guessing a wrong record
+            records.AddRange(hit
+                .Select(t => new { t.Name, t.CaseNumber, t.Category, Url = SearchNavigation.For(t.Category, t.TargetId) })
+                .Where(t => t.Url is not null)
+                .Select(t => new PaletteItem(t.Name, t.CaseNumber, SearchCatalog.Icon(t.Category), t.Url!,
+                    PaletteKind.Record, SearchCatalog.German(t.Category))));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            // fall back to static commands on search failure
+            Logger.LogDebug(ex, "Schnellsuche in der Command-Palette fehlgeschlagen.");
+        }
+        if (!_debounce.IsCurrent(token))
+        {
+            return;
+        }
+
+        // the funnel: a handful of record types here, the search covers every category
+        records.Add(new PaletteItem($"Alles durchsuchen: {v}",
+            $"{SearchCatalog.Categories.Count} Kategorien", Icons.Material.Filled.ManageSearch,
+            "/suche?q=" + Uri.EscapeDataString(v), PaletteKind.Search));
+
+        // last, so it never pushes a real hit out of sight; the chat only pre-fills the question
+        if (_mayUseNoosei)
+        {
+            records.Add(new PaletteItem($"FIBI fragen: {v}", null, Icons.Material.Filled.SmartToy,
+                "/ki-assistent?frage=" + Uri.EscapeDataString(v), PaletteKind.Noosei));
+        }
+        _found = [.. Static(v), .. records];
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && _at < _found.Count)
+        {
+            await SelectedAsync(_found[_at]);
+            return;
+        }
+        var step = e.Key switch { "ArrowDown" => 1, "ArrowUp" => -1, _ => 0 };
+        if (step == 0 || _found.Count == 0 || _module is null)
+        {
+            return;
+        }
+        _at = Math.Clamp(_at + step, 0, _found.Count - 1);
+        StateHasChanged();
+        await _module.InvokeVoidAsync("showActiveHit", _dialog);
+    }
+
+    private async Task SelectedAsync(PaletteItem item)
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("closeSearch", _dialog);
+        }
         // kind only, never the target
         await Usage.TrackAsync(_user, UsageCatalog.PalettePick(KindKey(item.Kind)));
         if (item.Run is { } run)
@@ -335,11 +352,12 @@
             /* ignore */
         }
         _ref?.Dispose();
+        _debounce.Dispose();
     }
 
     /// <summary>What a row is, for the trailing chip. Icons come from the catalog, so the palette and the result
     /// list can never label the same category differently.</summary>
-    private enum PaletteKind { Command, Action, Favorite, View, Recent, Record, Search, Noosei }
+    private enum PaletteKind { Command, Section, Action, Favorite, View, Recent, Record, Search, Noosei }
 
     private static string KindKey(PaletteKind kind) => kind switch
     {
@@ -354,6 +372,7 @@
 
     private static string Badge(PaletteItem item) => item.Kind switch
     {
+        PaletteKind.Section => "Unterseite",
         PaletteKind.Action => "Aktion",
         PaletteKind.Favorite => "Favorit",
         PaletteKind.View => "Ansicht",
@@ -361,7 +380,7 @@
         PaletteKind.Record => item.TypeName ?? "Akte",
         PaletteKind.Search => "Suche",
         PaletteKind.Noosei => "FIBI",
-        _ => "Befehl",
+        _ => "Seite",
     };
 
     /// <param name="TypeName">German category name of a record hit; null for everything else.</param>

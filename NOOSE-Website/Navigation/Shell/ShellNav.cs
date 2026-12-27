@@ -50,7 +50,13 @@ public sealed class ShellNav(Func<NavEntry, bool> allowed, NavPreferences prefs,
         => partnerEntries
                .Where(e => Covers(e.Route.Trim('/'), state.Path))
                .MaxBy(e => e.Route.Length)
-           ?? (state.CurrentKey is { } key ? NavCatalog.ByKey(key) : null);
+           ?? Listed(state.CurrentKey is { } key ? NavCatalog.ByKey(key) : null);
+
+    // sections mark the workspace entry
+    private static NavEntry? Listed(NavEntry? entry)
+        => entry?.Section == NavSection.Administration
+            ? NavCatalog.ByKey(AdministrationSections.Key(AdministrationSections.All[0]))
+            : entry;
 
     // whole segments only
     private static bool Covers(string route, string path)

@@ -1,29 +1,12 @@
-@* Top-bar button that opens the firearm-use report; shown to in-house accounts that may write.
-   AsMenuItem renders the same action as a menu entry (the phone's avatar menu), behind the same policy. *@
+@* Opens the firearm-use report; shown to in-house accounts that may write. *@
 @inject QuickActions Actions
 
 <AuthorizeView Policy="@Policies.FirearmUseReport" Context="melden">
-    @if (AsMenuItem)
-    {
-        <MudMenuItem Icon="@Icons.Material.Filled.GpsFixed" OnClick="ReportAsync" Class="@Class">Schusswaffengebrauch melden</MudMenuItem>
-    }
-    else
-    {
-        <MudTooltip Text="Schusswaffengebrauch melden" RootClass="@Class">
-            <MudIconButton Icon="@Icons.Material.Filled.GpsFixed" Color="Color.Inherit"
-                           OnClick="ReportAsync" aria-label="Schusswaffengebrauch melden" />
-        </MudTooltip>
-    }
+    <button type="button" data-werk="schuss" @onclick="ReportAsync">Schusswaffengebrauch melden</button>
 </AuthorizeView>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
-
-    /// <summary>Renders a menu entry instead of the icon button, for a <c>MudMenu</c>.</summary>
-    [Parameter] public bool AsMenuItem { get; set; }
-
-    /// <summary>Classes on the button's outer element, e.g. a helper class that hides it on phones.</summary>
-    [Parameter] public string? Class { get; set; }
 
     private async Task ReportAsync()
     {

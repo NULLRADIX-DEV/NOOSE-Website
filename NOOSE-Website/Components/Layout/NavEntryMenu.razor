@@ -1,4 +1,4 @@
-@* The catalog entries of one app bar menu area as menu items, gated and personalised like the drawer. *@
+@* The catalog entries of one menu area as links, gated and personalised like the header rows. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Models.Navigation
@@ -8,12 +8,14 @@
 
 @foreach (var entry in _entries)
 {
-    <MudMenuItem Icon="@entry.Icon" Href="@entry.Route" Class="@ItemClass">
-        <span class="d-inline-flex align-center">
-            @entry.Label
-            <NavBadgeChip BadgeKey="@entry.BadgeKey" Count="@Badges.Count(entry.BadgeKey)" />
-        </span>
-    </MudMenuItem>
+    var count = Badges.Count(entry.BadgeKey);
+    <a href="@entry.Route">
+        @entry.Label
+        @if (count > 0)
+        {
+            <b data-fluid-zahl="true">@count</b>
+        }
+    </a>
 }
 
 @code {
@@ -21,9 +23,6 @@
 
     /// <summary>One of <see cref="NavAreaCatalog.MenuAreas"/>.</summary>
     [Parameter, EditorRequired] public NavArea Area { get; set; }
-
-    /// <summary>Classes on every item, e.g. a helper class that shows them on phones only.</summary>
-    [Parameter] public string? ItemClass { get; set; }
 
     private IReadOnlyList<NavEntry> _entries = [];
 

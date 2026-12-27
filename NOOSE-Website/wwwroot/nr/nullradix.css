@@ -365,3 +365,49 @@ html:has(.nr) .mud-snackbar:not(.noose-nachbild) { animation: auf var(--dur) var
 @media (max-width: 599.98px) {
     html:has(.nr) .mud-dialog.noose-palette { border: 0; border-radius: 0; }
 }
+
+/* === App === */
+/* the header script corrects the height */
+html:has(.nr) { --head: 6.25rem; --mud-appbar-height: var(--head); }
+@media (max-width: 75rem) { html:has(.nr) { --head: 8.375rem; } }
+@media (max-width: 56rem) { html:has(.nr) { --head: 3.55rem; } }
+
+/* account, help and notices menus */
+:where(.nr) .kopfbild img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+:where(.nr) .menu div img { height: 1.25rem; margin-right: 0.6rem; }
+:where(.nr) .menu div > span { color: var(--mid); font-size: 0.8125rem; }
+:where(.nr) .menu div b, :where(.nr) .leiste summary b { margin-left: 0.4rem; color: var(--near); font-weight: 600; }
+:where(.nr) .menu form button { width: 100%; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; }
+:where(.nr) .menu form button:hover { color: var(--near); }
+:where(.nr) a.suchknopf { text-decoration: none; }
+
+/* one line per notice, no box */
+:where(.nr) .hinweise:has(.mud-alert) { margin-top: -1.5rem; }
+:where(.nr) .hinweise .mud-alert { margin: 0 !important; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
+:where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] { margin-bottom: 0.25rem !important; padding: 0 0.75rem; border-radius: 1.5rem; background: var(--near); color: var(--void); font-weight: 600; }
+:where(.nr) .hinweise .mud-alert[class*="mud-alert-filled"] .mud-button-filled { background: var(--void); color: var(--near); }
+:where(.nr) .hinweise .mud-alert-icon { display: none; }
+:where(.nr) .hinweise .mud-alert-message { padding: 0; }
+
+/* pages not rebuilt yet take the full width */
+:where(.nr)[data-breit] main { z-index: auto; }
+@media (min-width: 56.0625rem) { :where(.nr)[data-breit] main { width: auto; margin-right: var(--edge); } }
+@media (max-width: 56rem) {
+    :where(.nr)[data-breit] main { padding-top: calc(var(--head) + 0.75rem); }
+    html:has(.nr):has([data-breit]) { scroll-padding-top: var(--head); }
+}
+:where(.nr)[data-breit] #buehne { display: none; }
+/* browser defaults for text the template resets */
+:where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(p, ul, ol, dl, dd, h1, h2, h3, h4) { margin: revert; padding: revert; }
+:where(.nr):where([data-breit]) :where(.noose-seite-inhalt) :where(ul) { list-style: revert; }
+
+/* pinned bars stay above the tool bar */
+html:has(.nr) main :is(.noose-formleiste, .asservat-aktionsleiste, .auswahl-aktionsleiste, .noose-tg-abschluss) { bottom: var(--fuss); }
+html:has(.nr) main .ql-toolbar.ql-snow { top: var(--head); }
+html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bottom-center, .mud-snackbar-location-bottom-right) { bottom: var(--fuss); }
+
+@media print {
+    :where(.nr) .kopf, :where(.nr) .leiste, :where(.nr) #register, :where(.nr) #baum, :where(.nr) .geist, :where(.nr) #buehne, :where(.nr) #uhr-feld, :where(.nr) #sprung { display: none !important; }
+    :where(.nr) main { width: auto !important; margin: 0 !important; padding: 0 !important; }
+    html:has(.nr), html:has(.nr) body { background: white; color: black; }
+}

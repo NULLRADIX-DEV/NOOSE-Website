@@ -18,17 +18,11 @@
         {
             <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="mt-1 noose-reiter-handy">
                 <MudTabPanel Text="Menü" Icon="@Icons.Material.Filled.Reorder">
-                    @* only the look changes; areas, entries and their order are the same in both *@
-                    <MudText Typo="Typo.subtitle2">Darstellung</MudText>
-                    <MudRadioGroup T="bool" Value="_prefs.UsesClassicNav" ValueChanged="OnNavStyleChangedAsync" Class="mb-3">
-                        <MudRadio T="bool" Value="false" Color="Color.Primary">Liste mit aufklappbaren Bereichen</MudRadio>
-                        <MudRadio T="bool" Value="true" Color="Color.Primary">Klassische Symbolleiste mit Panel</MudRadio>
-                    </MudRadioGroup>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
                         Blende nicht genutzte Einträge mit dem Auge aus, ziehe Einträge in deine Wunsch-Reihenfolge
                         und markiere häufig genutzte mit dem Stern als Favorit.
                     </MudText>
-                    @* zones mirror the drawer's areas, so a drag lands where the entry actually shows up *@
+                    @* zones mirror the header's areas, so a drag lands where the entry actually shows up *@
                     <MudDropContainer T="NavEntry" @ref="_menuContainer" Items="_menuItems"
                                       ItemsSelector="@((item, zone) => item.Area.ToString() == zone)"
                                       CanDrop="@((item, zone) => item.Area.ToString() == zone)"
@@ -120,7 +114,7 @@
                         else
                         {
                             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                                Gemerkte Listen mit ihren Filtern. Sie stehen im Menü unter den Favoriten und im Schnellzugriff.
+                                Gemerkte Listen mit ihren Filtern. Sie stehen unter Favoriten und in der Suche.
                             </MudText>
                             @foreach (var view in _prefs.SavedViews)
                             {
@@ -232,19 +226,19 @@
         }
         else
         {
-            // same per-policy snapshot the drawer takes, so the customizer never offers a hidden entry
+            // same per-policy snapshot the header takes, so the customizer never offers a hidden entry
             foreach (var policy in NavAreaCatalog.DistinctPolicies)
             {
                 _policyOk[policy] = (await Authorization.AuthorizeAsync(_user, policy)).Succeeded;
             }
-            _zones = new List<NavArea> { NavArea.Primary }
-                .Concat(NavAreaCatalog.Areas)
+            // Dashboard and Meine Schicht stay fixed
+            _zones = NavAreaCatalog.Areas
                 .Concat(NavAreaCatalog.MenuAreas)
                 .Where(a => Permitted(a).Any())
                 .ToList();
             _menuItems = _zones.SelectMany(a => NavPersonalization.Ordered(Permitted(a), _prefs)).ToList();
             // any page may be the landing page, listed in a menu or not
-            _startOptions = _zones.SelectMany(a => NavAreaCatalog.Entries(a)
+            _startOptions = _zones.Prepend(NavArea.Primary).SelectMany(a => NavAreaCatalog.Entries(a)
                 .Where(e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)))).ToList();
         }
 
@@ -253,7 +247,7 @@
         _favContainer?.Refresh();
     }
 
-    // only what drawer and menus actually list can be hidden or moved there
+    // only what rows and menus actually list can be hidden or moved there
     private IEnumerable<NavEntry> Permitted(NavArea area)
         => NavAreaCatalog.DrawerEntries(area, e => _policyOk.GetValueOrDefault(NavSectionPolicy.For(e.Section)));
 
@@ -284,9 +278,6 @@
 
     private Task OnBewegungChangedAsync(bool krass)
         => RunAsync(() => NavPrefs.SetBewegungAsync(_agentId, krass ? FluidLevel.Krass : FluidLevel.Mittel));
-
-    private Task OnNavStyleChangedAsync(bool classic)
-        => RunAsync(() => NavPrefs.SetNavStyleAsync(_agentId, classic ? NavPreferences.ClassicStyle : null));
 
     private Task OnStartRouteChangedAsync(string route)
         => RunAsync(() => NavPrefs.SetStartRouteAsync(_agentId, route == "/dashboard" ? null : route));

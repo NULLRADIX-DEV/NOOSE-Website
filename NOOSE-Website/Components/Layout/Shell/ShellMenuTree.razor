@@ -1,0 +1,159 @@
+@* The phone menu: the same entries as both header rows, folded into one tree. *@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject NavigationManager Nav
+@inject NavBadgeState Badges
+@inject ShellPageState State
+
+<nav id="baum" aria-label="Menü" hidden="@(!Open)" @onkeydown="KeyDown">
+    @if (Open)
+    {
+        <ul>
+            @foreach (var entry in Viewer.Entries(NavArea.Primary))
+            {
+                @Entry(entry)
+            }
+            @foreach (var area in Areas)
+            {
+                var entries = Viewer.Entries(area);
+                if (entries.Count == 0)
+                {
+                    continue;
+                }
+                <li>
+                    <details name="bereich" open="@(Page?.Area == area)">
+                        <summary>@Label(NavAreaCatalog.Name(area), 0)</summary>
+                        <ul>
+                            @foreach (var entry in entries)
+                            {
+                                @Entry(entry)
+                            }
+                        </ul>
+                    </details>
+                </li>
+            }
+            @if (Viewer.Entries(NavArea.Hilfe) is { Count: > 0 } help)
+            {
+                <li>
+                    <details name="bereich" open="@(Page?.Area == NavArea.Hilfe)">
+                        <summary>@Label("Hilfe und Nachschlagen", 0)</summary>
+                        <ul>
+                            @foreach (var entry in help)
+                            {
+                                @Entry(entry)
+                            }
+                        </ul>
+                    </details>
+                </li>
+            }
+        </ul>
+        <p>
+            <FirearmUseButton />
+            <DetaineeRightsButton />
+        </p>
+        <ShellFavorites Viewer="Viewer" InTree="true" />
+    }
+</nav>
+
+@code {
+    /// <summary>Rights and preferences of the viewer.</summary>
+    [Parameter, EditorRequired] public ShellViewer Viewer { get; set; } = ShellViewer.Closed;
+
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Asks the layout to close the menu.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    // the personal area sits in the account menu
+    private NavArea[] Areas => Viewer.PartnerEntries.Count > 0 ? [NavArea.Partner] : NavAreaCatalog.Areas;
+
+    private NavEntry? Page => Viewer.PageAt(Nav.ToBaseRelativePath(Nav.Uri));
+
+    private Task KeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    private static RenderFragment Label(string name, int count) => __builder =>
+    {
+        <span data-name="@name">@name</span>
+        @if (count > 0)
+        {
+            <b>@count<span class="visually-hidden"> offen</span></b>
+        }
+    };
+
+    // bundle members and the current page's sections fold below their entry
+    private RenderFragment Entry(NavEntry entry) => __builder =>
+    {
+        var page = Page;
+        var holds = page is not null && (entry.Key == page.Key || entry.Bundle?.Contains(page.Key, StringComparer.Ordinal) == true);
+        var members = NavAreaCatalog.Members(entry, Viewer.Allowed);
+        var sections = holds && State.Sections.Count > 1 ? State.Sections : [];
+        var count = Badges.Count(entry, Viewer.Allowed);
+        <li>
+            @if (members.Count == 0 && sections.Count == 0)
+            {
+                @Leaf(entry.Label, entry.Route, holds, count)
+            }
+            else
+            {
+                <details open="@holds">
+                    <summary>@Label(entry.Label, count)</summary>
+                    <ul>
+                        @if (members.Count == 0)
+                        {
+                            <li>@Leaf(entry.Label, entry.Route, false, 0)</li>
+                        }
+                        @foreach (var member in members)
+                        {
+                            <li>@Leaf(member.Label, member.Route, member.Key == page?.Key, Badges.Count(member.BadgeKey))</li>
+                        }
+                        @foreach (var section in sections)
+                        {
+                            <li>@Section(section)</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </li>
+    };
+
+    private RenderFragment Leaf(string name, string route, bool current, int count) => __builder =>
+    {
+        <a href="@route" aria-current="@(current ? "page" : null)" @onclick="OnClose">@Label(name, count)</a>
+    };
+
+    private RenderFragment Section(PageSection section) => __builder =>
+    {
+        var current = section.Slug == State.ActiveSlug ? "page" : null;
+        if (section.Href is { } href)
+        {
+            <a href="@href" aria-current="@current" @onclick="OnClose">@Label(section.Label, section.Badge ?? 0)</a>
+        }
+        else
+        {
+            var page = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+            <a href="@($"{page}?tab={Uri.EscapeDataString(section.Slug)}")" aria-current="@current"
+               @onclick="@(() => OpenSectionAsync(section.Slug))" @onclick:preventDefault>@Label(section.Label, section.Badge ?? 0)</a>
+        }
+    };
+
+    private async Task OpenSectionAsync(string slug)
+    {
+        await State.OpenAsync(slug);
+        await OnClose.InvokeAsync();
+    }
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnChanged;
+        Badges.Changed += OnChanged;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Badges.Changed -= OnChanged;
+    }
+}

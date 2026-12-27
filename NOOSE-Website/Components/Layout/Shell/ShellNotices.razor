@@ -1,0 +1,53 @@
+@* One line per notice above the heading; the emergency alarm comes first. *@
+<div class="hinweise no-print">
+    <EmergencyAlarmBanner />
+    <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
+        <MudAlert Severity="Severity.Info" Dense="true">
+            Nur-Lese-Modus (Aufsicht): Du kannst alle Inhalte ansehen, aber nichts speichern.
+        </MudAlert>
+    </AuthorizeView>
+
+    @if (IsDemo)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">
+            Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.
+        </MudAlert>
+    }
+
+    @* maintained by leadership under /einstellungen?tab=system *@
+    @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
+    {
+        <MudAlert Severity="@BannerSeverity" Dense="true">@Configuration!.BannerText</MudAlert>
+    }
+
+    @if (Configuration?.MaintenanceModeActive == true && IsAdmin)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true">
+            Wartungsmodus aktiv: normale Agenten sehen derzeit nur die Wartungsseite.
+            Deaktivieren unter <MudLink Href="/einstellungen?tab=system" Color="Color.Inherit"><b>System</b></MudLink>.
+        </MudAlert>
+    }
+
+    @if (PageOpen)
+    {
+        @* once after an update; not over the maintenance page *@
+        <ChangelogNewsPrompt />
+        <LivePresentationBanner />
+    }
+</div>
+
+@code {
+    [Parameter] public SystemConfiguration? Configuration { get; set; }
+    [Parameter] public bool IsDemo { get; set; }
+    [Parameter] public bool IsAdmin { get; set; }
+
+    /// <summary>True when the page itself is shown to this viewer.</summary>
+    [Parameter] public bool PageOpen { get; set; }
+
+    private Severity BannerSeverity => Configuration?.BannerLevel switch
+    {
+        BannerLevels.Warning => Severity.Warning,
+        BannerLevels.Error => Severity.Error,
+        _ => Severity.Info,
+    };
+}

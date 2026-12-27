@@ -1,10 +1,51 @@
-@* Topbar bell: unread badge + dropdown of latest; click marks read and navigates; the full list is /benachrichtigungen. Live updates via NotificationBroadcaster. *@
+@* Notifications: unread count + dropdown of latest; click marks read and navigates; the full list is /benachrichtigungen. Live updates via NotificationBroadcaster. *@
 @implements IAsyncDisposable
 @inject INotificationService NotificationService
 @inject NotificationBroadcaster Broadcaster
 @inject LayoutSnapshotLoader Loader
 @inject NavigationManager Nav
 
+@if (Shell is not null)
+{
+    <details class="menu runter" data-fluid-glocke="@_rings">
+        <summary>Meldungen <b id="neues-zahl" data-fluid-zahl="true">@(_unread > 0 ? _unread.ToString() : null)</b></summary>
+        <div id="neues">
+            @if (_load)
+            {
+                <span>Wird geladen.</span>
+            }
+            else if (_list.Count == 0)
+            {
+                <span>Keine Benachrichtigungen.</span>
+            }
+            else
+            {
+                @foreach (var n in _list)
+                {
+                    var unread = n.ReadAt is null ? "neu" : null;
+                    if (string.IsNullOrWhiteSpace(n.Href))
+                    {
+                        <button type="button" class="@unread" @onclick="@(() => OpenAsync(n))">@Line(n)</button>
+                    }
+                    else
+                    {
+                        <a href="@n.Href" class="@unread" @onclick="@(() => OpenAsync(n))" @onclick:preventDefault>@Line(n)</a>
+                    }
+                }
+            }
+            @if (User.IsInternalAgent())
+            {
+                <a href="/benachrichtigungen">Alle Benachrichtigungen</a>
+            }
+            @if (_unread > 0)
+            {
+                <button type="button" data-werk="gelesen" @onclick="AllReadAsync">Alle als gelesen markieren</button>
+            }
+        </div>
+    </details>
+}
+else
+{
 <MudBadge Content="_unread" Color="Color.Error" Overlap="true" Bordered="true" Visible="@(_unread > 0)" data-fluid-zahl="true" data-fluid-glocke="@_rings">
     <MudMenu Icon="@(_unread > 0 ? Icons.Material.Filled.Notifications : Icons.Material.Filled.NotificationsNone)"
              Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
@@ -56,9 +97,13 @@
         </div>
     </MudMenu>
 </MudBadge>
+}
 
 @code {
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Set inside the internal shell only.</summary>
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private string? _agentId;
     private bool _load = true;
@@ -100,6 +145,11 @@
         _list = await NotificationService.GetOwnAsync(User, 20);
         _load = false;
     }
+
+    private static RenderFragment Line(Notification n) => __builder =>
+    {
+        <span>@n.Title<small>@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</small></span>
+    };
 
     private async Task OpenAsync(Notification n)
     {

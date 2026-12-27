@@ -8,6 +8,13 @@ export function registerCommandPalette(dotnetRef) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
             e.preventDefault();
             dotnetRef.invokeMethodAsync('Open');
+            return;
+        }
+        // not under an open dialog
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)
+            && !document.querySelector('.mud-dialog, dialog[open]')) {
+            e.preventDefault();
+            dotnetRef.invokeMethodAsync('Open');
         }
     };
     window.addEventListener('keydown', commandPaletteHandler);
@@ -18,6 +25,25 @@ export function unregisterCommandPalette() {
         window.removeEventListener('keydown', commandPaletteHandler);
         commandPaletteHandler = null;
     }
+}
+
+// native search dialog
+export function openSearch(dialog) {
+    if (!dialog) { return; }
+    if (!dialog.open) { dialog.showModal(); }
+    // backdrop closes
+    dialog.onclick = (e) => { if (e.target === dialog) { dialog.close(); } };
+    const input = dialog.querySelector('input');
+    input.value = '';
+    input.focus();
+}
+
+export function closeSearch(dialog) {
+    if (dialog?.open) { dialog.close(); }
+}
+
+export function showActiveHit(dialog) {
+    requestAnimationFrame(() => dialog?.querySelector('a.an')?.scrollIntoView({ block: 'nearest' }));
 }
 
 // scrolls an element into view (smooth, below the fixed app bar via scroll-margin)
