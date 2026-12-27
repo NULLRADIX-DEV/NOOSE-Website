@@ -652,7 +652,7 @@ public partial class DemoDataService
     ];
 
     /// <summary>Tests, two attempts, interview ratings and a ban; each only when missing.</summary>
-    private async Task<int> SeedRecruitingAsync(AppDbContext db, CancellationToken ct)
+    private static async Task<int> SeedRecruitingAsync(AppDbContext db, CancellationToken ct)
     {
         var added = 0;
         var (entry, entryAdded) = await EnsureTestAsync(db, "Eignungstest Agent", "Grundlagen für den Dienst.", 70, 60, 1,
@@ -750,7 +750,7 @@ public partial class DemoDataService
     }
 
     // written holds the free texts; the other questions are ticked here
-    private async Task<int> EnsureAttemptAsync(AppDbContext db, Bewerbung application, BewerbungTest test, int completedDaysAgo,
+    private static async Task<int> EnsureAttemptAsync(AppDbContext db, Bewerbung application, BewerbungTest test, int completedDaysAgo,
         int? gradedDaysAgo, string[] written, CancellationToken ct)
     {
         if (await db.BewerbungTestAssignments.IgnoreQueryFilters()
@@ -813,7 +813,7 @@ public partial class DemoDataService
         return added;
     }
 
-    private async Task<int> EnsureRatingAsync(AppDbContext db, string applicationId, string raterId, int[] values,
+    private static async Task<int> EnsureRatingAsync(AppDbContext db, string applicationId, string raterId, int[] values,
         CancellationToken ct)
     {
         if (await db.Bewertungsboegen.AnyAsync(s => s.BewerbungId == applicationId && s.RaterId == raterId, ct))

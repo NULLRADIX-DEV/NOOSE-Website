@@ -27,8 +27,8 @@
 else
 {
     var found = Found;
-    var from = Math.Min(_from, Math.Max(0, found.Count - 1));
-    var shown = found.Skip(from).Take(_size).ToList();
+    var start = Math.Min(_from, Math.Max(0, found.Count - 1));
+    var shown = found.Skip(start).Take(_size).ToList();
     <SectionPage Key="fragen" Name="Fragen" Heading="Welche Fragen stellen wir?" Scene="ApplicationProcess.Question">
         <div data-geladen="true">
             <p class="alias">@_savedTitle</p>
@@ -83,9 +83,9 @@ else
                 }
                 else
                 {
-                    @if (from > 0)
+                    @if (start > 0)
                     {
-                        <p class="weiter"><button type="button" class="leise" @onclick="ShowEarlier">Frühere zeigen (@from)</button></p>
+                        <p class="weiter"><button type="button" class="leise" @onclick="ShowEarlier">Frühere zeigen (@start)</button></p>
                     }
                     <ul class="eintraege">
                         @for (var i = 0; i < shown.Count; i++)
@@ -96,9 +96,9 @@ else
                                    Tools="@(_canWrite ? Tools(question, number) : null)" />
                         }
                     </ul>
-                    @if (found.Count > from + shown.Count)
+                    @if (found.Count > start + shown.Count)
                     {
-                        <p class="weiter"><button type="button" class="leise" @onclick="ShowMore">Mehr zeigen (@(found.Count - from - shown.Count))</button></p>
+                        <p class="weiter"><button type="button" class="leise" @onclick="ShowMore">Mehr zeigen (@(found.Count - start - shown.Count))</button></p>
                     }
                 }
             }
