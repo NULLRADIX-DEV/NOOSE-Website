@@ -156,10 +156,14 @@
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
                         Wirkt auf Seiten, die du danach öffnest.
                     </MudText>
-                    <MudSwitch T="bool" Value="_prefs.Bewegung == FluidLevel.Krass" ValueChanged="OnBewegungChangedAsync"
-                               Color="Color.Primary" Label="Bewegung: Krass" Class="mt-4" />
+                    <MudText Typo="Typo.subtitle2" Class="mt-4">Bewegung</MudText>
+                    <MudRadioGroup T="FluidLevel" Value="_prefs.Bewegung" ValueChanged="OnBewegungChangedAsync">
+                        <MudRadio T="FluidLevel" Value="FluidLevel.Krass" Color="Color.Primary">Krass</MudRadio>
+                        <MudRadio T="FluidLevel" Value="FluidLevel.Mittel" Color="Color.Primary">Mittel</MudRadio>
+                        <MudRadio T="FluidLevel" Value="FluidLevel.Aus" Color="Color.Primary">Aus</MudRadio>
+                    </MudRadioGroup>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                        Aus: ruhigere Übergänge (Mittel)
+                        Mittel: ruhigere Übergänge. Aus: alles steht still.
                     </MudText>
                 </MudTabPanel>
             </MudTabs>
@@ -276,8 +280,8 @@
     private Task OnGlossarBlasenChangedAsync(bool enabled)
         => RunAsync(() => NavPrefs.SetGlossarBlasenAsync(_agentId, enabled));
 
-    private Task OnBewegungChangedAsync(bool krass)
-        => RunAsync(() => NavPrefs.SetBewegungAsync(_agentId, krass ? FluidLevel.Krass : FluidLevel.Mittel));
+    private Task OnBewegungChangedAsync(FluidLevel level)
+        => RunAsync(() => NavPrefs.SetBewegungAsync(_agentId, level));
 
     private Task OnStartRouteChangedAsync(string route)
         => RunAsync(() => NavPrefs.SetStartRouteAsync(_agentId, route == "/dashboard" ? null : route));

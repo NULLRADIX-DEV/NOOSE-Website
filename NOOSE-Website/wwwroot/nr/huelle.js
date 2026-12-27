@@ -12,13 +12,23 @@
         }
     }
 
+    // shared with the particle clock
+    var seconds = false;
+    try { seconds = localStorage.getItem('uhr-sekunden') === 'ja'; } catch (e) { /* ignore */ }
+
+    // plain digits while the particle clock is off
     function tick() {
         var clock = document.getElementById('uhr');
-        if (!clock) { return; }
+        if (!clock || clock.hasAttribute('data-partikel')) { return; }
+        try { seconds = localStorage.getItem('uhr-sekunden') === 'ja'; } catch (e) { /* ignore */ }
+        var now = new Date();
         var format = { hour: '2-digit', minute: '2-digit' };
-        if (clock.getAttribute('aria-pressed') === 'true') { format.second = '2-digit'; }
-        var text = new Date().toLocaleTimeString('de-DE', format);
+        if (seconds) { format.second = '2-digit'; }
+        var text = now.toLocaleTimeString('de-DE', format);
         if (clock.textContent !== text) { clock.textContent = text; }
+        clock.setAttribute('aria-pressed', String(seconds));
+        clock.setAttribute('aria-label', now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0')
+            + ' Uhr, Sekunden ' + (seconds ? 'ausblenden' : 'einblenden'));
     }
 
     // the circuit swaps the prerendered nodes
@@ -58,8 +68,9 @@
         if (!(target instanceof Element)) { return; }
 
         var clock = target.closest('#uhr');
-        if (clock) {
-            clock.setAttribute('aria-pressed', String(clock.getAttribute('aria-pressed') !== 'true'));
+        if (clock && !clock.hasAttribute('data-partikel')) {
+            seconds = !seconds;
+            try { localStorage.setItem('uhr-sekunden', seconds ? 'ja' : ''); } catch (e) { /* until reload */ }
             tick();
         }
 
