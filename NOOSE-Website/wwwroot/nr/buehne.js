@@ -113,6 +113,8 @@ function stageFor(root) {
     let [title, titleText, decoding, cover] = [null, '', 0, null];
     let [series, spot] = [[], 0];
     let told = '';
+    // Enter pressed before its rows were there
+    let waiting = null;
 
     /* ---------- picture ---------- */
     function place() {
@@ -169,6 +171,26 @@ function stageFor(root) {
             if (link.dataset.k === box?.dataset.k) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         }
+    }
+
+    // a list that says which search its rows answer
+    const searched = () => main.querySelector('.zeilen[data-suche], .zeilen[data-geladen]');
+
+    // opens a row once the rows belong to the field's text
+    function answer() {
+        if (!waiting) return;
+        const { field, text } = waiting;
+        const list = searched();
+        const stale = !field.isConnected || document.activeElement !== field || field.value !== text;
+        // a failed load ends the wait
+        if (stale || list?.querySelector('[role="alert"]')) {
+            waiting = null;
+            return;
+        }
+        if (list && list.getAttribute('data-suche') !== text.trim()) return;
+        waiting = null;
+        const rows = [...main.querySelectorAll('.zeile[data-szene]')];
+        (rows.find(row => rowKey(row) === picked) ?? rows[0])?.click();
     }
 
     function rest() {
@@ -322,7 +344,7 @@ function stageFor(root) {
         if (next !== page) {
             release();
             if (page !== null && drawn && !calm()) swarm.hit(listed ? 1 : 0.55);
-            [page, pending] = [next, true];
+            [page, pending, waiting] = [next, true, null];
             if (gross.open) gross.close();
         }
         if (still !== calm()) {
@@ -332,9 +354,11 @@ function stageFor(root) {
         }
         watchClock();
         mark(atChapter());
-        if (!stage.offsetWidth) return rest();
-        show(source());
-        heading();
+        if (stage.offsetWidth) {
+            show(source());
+            heading();
+        } else rest();
+        answer();
     }
     const schedule = () => { queued ||= requestAnimationFrame(sync); };
 
@@ -410,22 +434,22 @@ function stageFor(root) {
     });
     /* ---------- keys in lists ---------- */
     on(window, 'keydown', event => {
-        if (!listed || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (gross.open || document.querySelector('.mud-dialog')) return;
         const { target, key } = event;
         const search = target.id === 'q';
+        // on a row the link does it
+        if (key === 'Enter') {
+            if (!search || !(listed || searched())) return;
+            event.preventDefault();
+            waiting = { field: target, text: target.value };
+            return answer();
+        }
+        if (!listed) return;
         const inList = !!target.closest?.('.zeilen');
         if (!search && !inList && target !== document.body && target !== main) return;
         const rows = [...main.querySelectorAll('.zeile[data-szene]')];
         const at = rows.findIndex(row => rowKey(row) === picked);
-        if (key === 'Enter') {
-            // on a row the link does it
-            if (search && rows[at]) {
-                event.preventDefault();
-                rows[at].click();
-            }
-            return;
-        }
         // the field keeps its caret keys, the page its ends
         const to = {
             ArrowDown: at + 1,
@@ -443,6 +467,11 @@ function stageFor(root) {
         show(row);
         row.scrollIntoView({ block: 'nearest', behavior: calm() ? 'instant' : 'smooth' });
     });
+
+    // new text or leaving the field drops the wait
+    for (const type of ['input', 'focusout']) {
+        on(root, type, event => { if (event.target === waiting?.field) waiting = null; });
+    }
 
     on(window, 'scroll', () => {
         scrolled ||= requestAnimationFrame(() => {
@@ -515,7 +544,7 @@ function stageFor(root) {
     const observer = new MutationObserver(changes => {
         if (changes.some(c => !c.target.closest?.('.schleier'))) schedule();
     });
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau'] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-szene', 'data-vorschau', 'data-suche'] });
     // chapter names may arrive later
     const side = $('register');
     if (side) observer.observe(side, { childList: true, subtree: true });

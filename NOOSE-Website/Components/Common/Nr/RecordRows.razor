@@ -6,7 +6,7 @@
 @inject ILogger<RecordRows<TRow>> Logger
 
 <p class="visually-hidden" role="status">@_announcement</p>
-<ul class="zeilen" @ref="_list" data-geladen="@_offset">
+<ul class="zeilen" @ref="_list" data-geladen="@_offset" data-suche="@ShownSearch">
     @if (_failed)
     {
         <li class="leer" role="alert">
@@ -138,6 +138,8 @@
     // query of the newest load
     private string? _asked;
     private int _generation;
+    // search text of the rows, trimmed like the query
+    private string? _rowsSearch;
     // rows taken from the server
     private int _offset;
     private int _total;
@@ -148,6 +150,9 @@
     private bool _arm;
     private bool _restore;
     private bool _gone;
+
+    // the text the rows on screen answer; none while loading or failed
+    private string? ShownSearch => _filling || _failed ? null : _rowsSearch;
 
     private bool HasMore => _lines is not null && _offset < _total;
 
@@ -359,6 +364,7 @@
         Append(items);
         _offset = items.Count;
         _total = total;
+        _rowsSearch = Search?.Trim() ?? string.Empty;
     }
 
     private void Append(IReadOnlyList<TRow> items)

@@ -10,7 +10,7 @@
     <div class="suche">
         <label class="visually-hidden" for="q">Suche</label>
         <input class="feld" id="q" type="search" autocomplete="off" placeholder="@Placeholder"
-               @bind="_text" @bind:event="oninput" @bind:after="TypedAsync" />
+               @bind="_text" @bind:event="oninput" @bind:after="TypedAsync" @onkeydown="KeyAsync" />
         @Actions
     </div>
 </div>
@@ -55,6 +55,18 @@
             _seen = _text;
             await SearchChanged.InvokeAsync(_text);
         }
+    }
+
+    // Enter does not wait for the pause
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter" || _text == _seen)
+        {
+            return;
+        }
+        _debounce.Begin();
+        _seen = _text;
+        await SearchChanged.InvokeAsync(_text);
     }
 
     public void Dispose() => _debounce.Dispose();
