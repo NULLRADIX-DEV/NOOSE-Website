@@ -181,17 +181,31 @@ else
 
     private const string NewKey = "neu";
 
-    private List<(string Key, string Label)> Chips =>
-    [
-        .. _newCount > 0 ? [(NewKey, $"Neu ({_newCount})")] : Array.Empty<(string, string)>(),
-        .. _exists.Select(k => (k.ToString(), $"{Name(k)} ({_counter[k]})")),
-    ];
+    private List<(string Key, string Label)> Chips
+    {
+        get
+        {
+            var chips = _exists.Select(k => (Key: k.ToString(), Label: $"{Name(k)} ({_counter[k]})")).ToList();
+            if (_newCount > 0)
+            {
+                chips.Insert(0, (NewKey, $"Neu ({_newCount})"));
+            }
+            return chips;
+        }
+    }
 
-    private List<string> Chosen =>
-    [
-        .. _onlyNew ? [NewKey] : Array.Empty<string>(),
-        .. _active.Select(k => k.ToString()),
-    ];
+    private List<string> Chosen
+    {
+        get
+        {
+            var chosen = _active.Select(k => k.ToString()).ToList();
+            if (_onlyNew)
+            {
+                chosen.Add(NewKey);
+            }
+            return chosen;
+        }
+    }
 
     private void Choose((string Key, bool On) chip)
     {

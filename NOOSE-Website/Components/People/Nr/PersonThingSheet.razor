@@ -7,16 +7,16 @@
     {
         <ChoiceChips Label="Art" Choices="PersonThings.Kinds" Value="@_kind.ToString()" ValueChanged="ChooseAsync" />
     }
-    <span class="zeig">@Field</span>
+    <span class="zeig">@Noun</span>
     @if (_suggestions.Count > 0)
     {
         <MudAutocomplete T="string" @bind-Value="_value" SearchFunc="Search" CoerceText="false" CoerceValue="true"
                          ResetValueOnEmptyText="false" MinCharacters="0" Immediate="true" MaxItems="20"
-                         Variant="Variant.Outlined" aria-label="@Field" />
+                         Variant="Variant.Outlined" aria-label="@Noun" />
     }
     else
     {
-        <input class="feld" autocomplete="off" aria-label="@Field" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
+        <input class="feld" autocomplete="off" aria-label="@Noun" value="@_value" @oninput="e => _value = e.Value as string ?? string.Empty" />
     }
     @if (PersonThings.NoteLabel(_kind) is { } label)
     {
@@ -48,8 +48,6 @@
     [Parameter] public ThingKind? Fixed { get; set; }
 
     private string Noun => Fixed == ThingKind.Location ? "Ort" : "Angabe";
-
-    private string Field => Noun;
 
     private ThingKind _kind = ThingKind.Phone;
     private string? _value = string.Empty;
