@@ -90,7 +90,7 @@ public sealed class PeopleListTests(E2EFixture fixture)
 
             await page.WaitForURLAsync(u => RouteCatalog.IsDetailPath(new Uri(u).AbsolutePath, "/personen/"),
                 new PageWaitForURLOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToContainTextAsync("Vinnie Moretti",
+            await Assertions.Expect(page.Locator("#inhalt h1.anker")).ToContainTextAsync("Vinnie Moretti",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
         }
         finally
@@ -114,7 +114,7 @@ public sealed class PeopleListTests(E2EFixture fixture)
 
             await row.ClickAsync();
             await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != Route, new PageWaitForURLOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator(".noose-aktenkopf").First).ToBeVisibleAsync(Shown);
+            await Assertions.Expect(page.Locator("#inhalt h1.anker")).ToBeVisibleAsync(Shown);
             await page.GoBackAsync();
 
             await Assertions.Expect(page.Locator($"{Rows}[data-id='{id}']")).ToHaveClassAsync(new Regex("aktiv"),

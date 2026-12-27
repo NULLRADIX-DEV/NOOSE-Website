@@ -379,9 +379,9 @@ public sealed class FluidTests(E2EFixture fixture)
         var page = await fixture.NewPhonePageAsync(375, 812);
         try
         {
-            await RecordLinks.OpenAsync(page, "/personen");
-            var record = await RecordLinks.FindDetailPathAsync(page, "/personen/");
-            Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
+            await RecordLinks.OpenAsync(page, "/fraktionen");
+            var record = await RecordLinks.FindDetailPathAsync(page, "/fraktionen/");
+            Assert.False(record is null, "/fraktionen: keine Akte in den Demo-Daten");
             await RecordLinks.OpenAsync(page, record!);
             await ReadyDropAsync(page);
 

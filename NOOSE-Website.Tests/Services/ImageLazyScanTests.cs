@@ -12,7 +12,6 @@ public sealed partial class ImageLazyScanTests
         ["GroupCard.razor"] = "record head above the fold",
         ["PartyCard.razor"] = "record head above the fold",
         ["DrugRouteCard.razor"] = "record head above the fold",
-        ["IdentityCard.razor"] = "record head above the fold",
         ["AgentProfileCard.razor"] = "record head above the fold",
         ["MyProfil.razor"] = "own profile head above the fold",
         ["Shares.razor"] = "single pending avatar in a dialog",

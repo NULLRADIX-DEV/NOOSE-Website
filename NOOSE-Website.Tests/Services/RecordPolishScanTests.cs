@@ -18,14 +18,12 @@ public sealed class RecordPolishScanTests
     {
         var countdown = Src("Common", "Shared", "DeathCountdown.razor");
         var badge = Src("Pages", "People", "Shared", "LifeStatusBadge.razor");
-        var card = Src("Pages", "People", "Shared", "IdentityCard.razor");
 
         // tick must change
         Assert.Contains("RenderFragment<DateTime>? ChildContent", countdown, StringComparison.Ordinal);
         Assert.Contains("@ChildContent(DateTime.UtcNow)", countdown, StringComparison.Ordinal);
         Assert.Contains("[Parameter] public DateTime? Now", badge, StringComparison.Ordinal);
         Assert.Contains("var now = Now ?? DateTime.UtcNow;", badge, StringComparison.Ordinal);
-        Assert.Matches(@"<DeathCountdown [^>]*Context=""now""[^>]*>\s*<LifeStatusBadge [^>]*Now=""now""", card);
     }
 
     private static readonly string[] RecordPages =
@@ -72,7 +70,9 @@ public sealed class RecordPolishScanTests
         var preload = Regex.Match(load, @"RecordVisits\.PreloadNewAsync\(");
         Assert.True(preload.Success, "bar data not loaded with the head");
         Assert.True(preload.Index < load.IndexOf("_load = false;", StringComparison.Ordinal), "bar data loaded after _load = false");
-        Assert.Contains("Preloaded=\"_sinceEntries\"", text, StringComparison.Ordinal);
+        // the person record says the news in "Jetzt wichtig"
+        Assert.Contains(page == "People/PersonDetail" ? "Urgency.GetWithNewsAsync(nameof(Person), id, user, _sinceEntries, c)"
+            : "Preloaded=\"_sinceEntries\"", text, StringComparison.Ordinal);
         Assert.Matches(@"_since = null;\s*_sinceEntries = null;", text);
     }
 
@@ -105,7 +105,7 @@ public sealed class RecordPolishScanTests
         // channels known early
         var channel = Regex.Matches(text, @"<ChannelShareButton EntityType").Count;
         // slot held
-        var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?AsDrop=""true"" />\s*\}\s*else if \(_hasChannels\)\s*\{\s*<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />").Count;
+        var channelHeld = Regex.Matches(text, @"<ChannelShareButton EntityType[^>]*?As(Drop|Plain)=""true"" />\s*\}\s*else if \(_hasChannels\)\s*\{\s*(<ActionDrop Icon=""@Icons\.Material\.Filled\.Send"" Label=""In Discord teilen"" Disabled=""true"" />|<button type=""button"" disabled>In Discord teilen</button>)").Count;
         Assert.Equal(channel, channelHeld);
         if (channel > 0)
         {

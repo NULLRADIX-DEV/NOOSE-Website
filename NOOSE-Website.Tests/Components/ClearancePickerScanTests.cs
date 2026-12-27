@@ -79,7 +79,6 @@ public sealed partial class ClearancePickerScanTests
         foreach (var (card, page) in new[]
                  {
                      ("Operations/Shared/OperationCard.razor", "Operations/OperationDetail.razor"),
-                     ("People/Shared/IdentityCard.razor", "People/PersonDetail.razor"),
                      ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
                      ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
                      ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
@@ -91,6 +90,9 @@ public sealed partial class ClearancePickerScanTests
             Assert.Contains("<InlineClearance ", Page(card), StringComparison.Ordinal);
             Assert.Contains("InlineRecord.EditClearanceAsync(", Page(page), StringComparison.Ordinal);
         }
+        // the person record writes the level as a fact and edits it under "Mehr"
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("ClearanceDialog.ShowAsync(", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "InlineRecord.cs")),
             StringComparison.Ordinal);
         Assert.Contains("<ClearancePicker ", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "ClearanceDialog.razor")),

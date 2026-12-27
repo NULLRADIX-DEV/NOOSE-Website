@@ -342,18 +342,6 @@ public sealed class PageHeaderScanTests
             "Platzhalter | else von else von if (_load), if (_party is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
             "Print | else von else von if (_load), if (_party is null)",
         ],
-        ["Components/Pages/People/PersonDetail.razor"] =
-        [
-            "Archive | else von else von if (_load), if (_person is null) > Policy @Policies.WriteAccess > if (!_person.IsArchived)",
-            "ChannelShareButton | else von else von if (_load), if (_person is null) > if (!_isPartner) > if (_header is not null)",
-            "Delete | else von else von if (_load), if (_person is null) > Policy @Policies.Leadership",
-            "DossierExportButton | else von else von if (_load), if (_person is null)",
-            "FollowButton | else von else von if (_load), if (_person is null) > if (!_isPartner)",
-            "JobCreateButton | else von else von if (_load), if (_person is null) > if (!_isPartner)",
-            "PartnerShareButton | else von else von if (_load), if (_person is null) > Policy @Policies.WriteAccess",
-            "Platzhalter | else von else von if (_load), if (_person is null) > if (!_isPartner) > else von if (_header is not null), if (_hasChannels)",
-            "Print | else von else von if (_load), if (_person is null)",
-        ],
         ["Components/Pages/Personnel/PersonnelFileDetail.razor"] =
         [
             "Badge | else von else von if (_load), if (_agent is null) > if (MayServiceId)",
