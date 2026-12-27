@@ -39,7 +39,7 @@ public static class NoteText
     }
 
     /// <summary>The same split in plain text, for the search; mentions are left out.</summary>
-    public static (string Title, string? Rest) Plain(string? raw)
+    public static (string Title, string? More) Plain(string? raw)
     {
         var parts = Split(Segments(raw ?? string.Empty));
         var rest = Flat(parts.Rest);
