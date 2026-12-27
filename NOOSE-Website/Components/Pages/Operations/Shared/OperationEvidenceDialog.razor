@@ -10,65 +10,57 @@
 @inject ILogger<OperationEvidenceDialog> Logger
 
 <NavigationLock OnBeforeInternalNavigation="BeforeLeaveAsync" />
+@* the sheet form without a form element: Enter in a field must not save *@
 <MudDialog Class="noose-dialog-lang">
-    <TitleContent>
-        <MudText Typo="Typo.h6">@(Stored is null ? "Neues Beweismittelprotokoll" : $"Beweismittelprotokoll #{Stored.Number}")</MudText>
-    </TitleContent>
     <DialogContent>
-        @if (_form is null)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else
-        {
-            @* one paste target *@
-            <div data-einfuegen-zone="1">
-                <MudStack Spacing="4">
+        <div class="nr">
+            <h2>@(Stored is null ? "Neues Beweismittelprotokoll" : $"Beweismittelprotokoll #{Stored.Number}")</h2>
+            @if (_form is null)
+            {
+                <BlankLines Count="4" />
+            }
+            else
+            {
+                @* one paste target *@
+                <div data-einfuegen-zone="1">
                     @if (_form.Locked)
                     {
-                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                            Items und Geld sind gesperrt, weil das Protokoll als @_form.EntryCaseNumber in der Asservatenkammer liegt.
-                        </MudAlert>
+                        <p class="lead muted">Items und Geld sind gesperrt, weil das Protokoll als @_form.EntryCaseNumber in der Asservatenkammer liegt.</p>
                     }
 
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Bilder</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                            Bis zu @IOperationEvidenceService.MaxPhotos Bilder, Strg+V geht auch. Hochgeladen wird beim Speichern.
-                        </MudText>
-                        @if (_form.Pictures.Count > 0)
-                        {
-                            <div class="d-flex flex-wrap gap-4 mb-3">
-                                @foreach (var picture in _form.Pictures)
-                                {
-                                    <div @key="picture.Key" class="noose-beweisbild-rahmen">
-                                        @if (picture.PreviewUrl is { } preview)
-                                        {
-                                            <img src="@preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
-                                                 class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
-                                        }
-                                        else
-                                        {
-                                            <MudText Typo="Typo.body2" Class="pr-6">@picture.Name</MudText>
-                                        }
-                                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" Class="noose-beweisbild-weg"
-                                                       OnClick="@(() => _form.RemovePicture(picture))" Disabled="_busy" aria-label="@($"{picture.Name} entfernen")" />
-                                    </div>
-                                }
-                            </div>
-                        }
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                            <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PhotoStorage.MaxBytes"
-                                              IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" />
-                            <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/jpeg,image/png,image/webp,image/gif"
-                                           MaximumFileCount="int.MaxValue" Disabled="_busy">
-                                <CustomContent>
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AddPhotoAlternate"
-                                               OnClick="@context.OpenFilePickerAsync" Disabled="_busy">Bilder anhängen</MudButton>
-                                </CustomContent>
-                                <SelectedTemplate />
-                            </MudFileUpload>
-                        </MudStack>
+                    <h3 class="klein">Bilder</h3>
+                    <p class="muted">Bis zu @IOperationEvidenceService.MaxPhotos Bilder, Strg+V geht auch. Hochgeladen wird beim Speichern.</p>
+                    @if (_form.Pictures.Count > 0)
+                    {
+                        <div class="d-flex flex-wrap gap-4 mb-3">
+                            @foreach (var picture in _form.Pictures)
+                            {
+                                <div @key="picture.Key" class="noose-beweisbild-rahmen">
+                                    @if (picture.PreviewUrl is { } preview)
+                                    {
+                                        <img src="@preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                                             class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+                                    }
+                                    else
+                                    {
+                                        <p>@picture.Name</p>
+                                    }
+                                    <button type="button" class="leise" disabled="@_busy" aria-label="@($"{picture.Name} entfernen")"
+                                            @onclick="() => _form.RemovePicture(picture)">Entfernen</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    <div class="taten">
+                        <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PhotoStorage.MaxBytes"
+                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" AsPlain="true" />
+                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/jpeg,image/png,image/webp,image/gif"
+                                       MaximumFileCount="int.MaxValue" Disabled="_busy">
+                            <CustomContent>
+                                <button type="button" class="leise" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Bilder anhängen</button>
+                            </CustomContent>
+                            <SelectedTemplate />
+                        </MudFileUpload>
                     </div>
                     @if (!_form.Locked && (_form.Pictures.Count > 0 || _scan is { HasOpenWork: true }))
                     {
@@ -76,179 +68,148 @@
                                             Disabled="_busy" OnApply="ApplyScan" />
                     }
 
-                    <MudDivider />
-                    <div>
-                        <MudText Typo="Typo.subtitle2">Herkunft</MudText>
-                        <MudRadioGroup T="EvidenceOrigin" Value="@_form.Origin" ValueChanged="ChooseOriginAsync" Disabled="_busy">
-                            <MudRadio T="EvidenceOrigin" Value="@EvidenceOrigin.Vehicle" Color="Color.Primary" Dense="true">Fahrzeug</MudRadio>
-                            <MudRadio T="EvidenceOrigin" Value="@EvidenceOrigin.Person" Color="Color.Primary" Dense="true">Person</MudRadio>
-                        </MudRadioGroup>
-                    </div>
+                    <h3 class="klein">Herkunft</h3>
+                    <ChoiceChips Label="Herkunft" Choices="Origins" Value="@_form.Origin.ToString()" Disabled="_busy"
+                                 ValueChanged="v => ChooseOriginAsync(Enum.Parse<EvidenceOrigin>(v))" />
                     @if (_form.Origin == EvidenceOrigin.Vehicle)
                     {
-                        <MudGrid Spacing="3">
-                            <MudItem xs="12" sm="5">
-                                <MudTextField T="string" Value="@_form.LicensePlate" ValueChanged="PlateChangedAsync" Label="Kennzeichen"
-                                              Variant="Variant.Outlined" MaxLength="32" Disabled="_busy" />
-                            </MudItem>
-                            <MudItem xs="12" sm="7">
-                                <MudTextField T="string" @bind-Value="_form.VehicleName" Label="Bezeichnung des Fahrzeugs" Variant="Variant.Outlined"
-                                              MaxLength="200" Disabled="_busy" HelperText="Kennzeichen oder Bezeichnung, eins davon reicht." />
-                            </MudItem>
-                        </MudGrid>
+                        <label class="zeig" for="bp-kennzeichen">Kennzeichen</label>
+                        <input class="feld" id="bp-kennzeichen" autocomplete="off" maxlength="32" disabled="@_busy" value="@_form.LicensePlate"
+                               @oninput="e => PlateChangedAsync(e.Value as string)" />
+                        <label class="zeig" for="bp-fahrzeug">Bezeichnung des Fahrzeugs</label>
+                        <input class="feld" id="bp-fahrzeug" autocomplete="off" maxlength="200" disabled="@_busy" @bind="_form.VehicleName" @bind:event="oninput" />
+                        <p class="muted">Kennzeichen oder Bezeichnung, eins davon reicht.</p>
                         @if (_form.OpenPlate is not null)
                         {
                             @foreach (var holder in _holders)
                             {
-                                <MudStack @key="holder.PersonId" Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                    <MudText Typo="Typo.body2">Das Kennzeichen gehört zu @(holder.Name) (@(holder.CaseNumber)).</MudText>
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => _form.TakeHolder(holder))"
-                                               Disabled="_busy">Als Halter übernehmen</MudButton>
-                                </MudStack>
+                                <p @key="holder.PersonId" class="weiter">
+                                    Das Kennzeichen gehört zu @(holder.Name) (@(holder.CaseNumber)).
+                                    <button type="button" class="leise" disabled="@_busy" @onclick="() => _form.TakeHolder(holder)">Als Halter übernehmen</button>
+                                </p>
                             }
                         }
                     }
 
-                    <div>
-                        <MudText Typo="Typo.subtitle2" Class="mb-1">@(_form.Origin == EvidenceOrigin.Person ? "Person" : "Halter (optional)")</MudText>
-                        @if (_form.PersonHidden)
+                    <h3 class="klein">@(_form.Origin == EvidenceOrigin.Person ? "Person" : "Halter (optional)")</h3>
+                    @if (_form.PersonHidden)
+                    {
+                        <p>@OperationEvidenceRules.HiddenPerson</p>
+                        <p class="muted">Ändern kann das nur jemand mit Zugriff auf die Personenakte.</p>
+                    }
+                    else
+                    {
+                        <ChoiceChips Label="Zuordnung" Choices="NameChoices" Value="@_form.FreeName.ToString()" Disabled="_busy"
+                                     ValueChanged="v => FreeNameChangedAsync(bool.Parse(v))" />
+                        @if (_form.FreeName)
                         {
-                            <MudText Typo="Typo.body2">@OperationEvidenceRules.HiddenPerson</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Ändern kann das nur jemand mit Zugriff auf die Personenakte.</MudText>
+                            <label class="zeig" for="bp-name">Name</label>
+                            <input class="feld" id="bp-name" autocomplete="off" maxlength="200" disabled="@_busy" value="@_form.PersonName"
+                                   @oninput="e => PersonNameChangedAsync(e.Value as string)" />
                         }
                         else
                         {
-                            <MudRadioGroup T="bool" Value="@_form.FreeName" ValueChanged="FreeNameChangedAsync" Disabled="_busy">
-                                <MudRadio T="bool" Value="false" Color="Color.Primary" Dense="true">Personenakte</MudRadio>
-                                <MudRadio T="bool" Value="true" Color="Color.Primary" Dense="true">Name ohne Akte</MudRadio>
-                            </MudRadioGroup>
-                            @if (_form.FreeName)
-                            {
-                                <MudTextField T="string" Value="@_form.PersonName" ValueChanged="PersonNameChangedAsync" Label="Name" Variant="Variant.Outlined" MaxLength="200"
-                                              Disabled="_busy" />
-                            }
-                            else
-                            {
-                                <MudAutocomplete T="PlateHolder" Label="Person wählen" Value="@_form.Person" ValueChanged="PersonChangedAsync" SearchFunc="@SearchPeople"
-                                                 ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
-                                                 CoerceText="true" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
-                                                 Immediate="true" Disabled="_busy">
-                                    <ItemTemplate Context="p">
-                                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                                            <MudText Typo="Typo.body2">@p.Name</MudText>
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                                        </MudStack>
-                                    </ItemTemplate>
-                                </MudAutocomplete>
-                            }
+                            <MudAutocomplete T="PlateHolder" Label="Person wählen" Value="@_form.Person" ValueChanged="PersonChangedAsync" SearchFunc="@SearchPeople"
+                                             ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
+                                             CoerceText="true" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
+                                             Immediate="true" Disabled="_busy">
+                                <ItemTemplate Context="p">
+                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                                        <MudText Typo="Typo.body2">@p.Name</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
+                                    </MudStack>
+                                </ItemTemplate>
+                            </MudAutocomplete>
                         }
-                    </div>
+                    }
 
-                    <MudDivider />
-                    <MudText Typo="Typo.subtitle2">Gegenstände</MudText>
+                    <h3 class="klein">Gegenstände</h3>
                     @if (_form.Locked)
                     {
-                        <MudText Typo="Typo.body2">@(_form.HasItems ? LockedItems() : "Keine Gegenstände erfasst.")</MudText>
+                        <p>@(_form.HasItems ? LockedItems() : "Keine Gegenstände erfasst.")</p>
                     }
                     else
                     {
                         @foreach (var line in _form.Lines)
                         {
-                            <MudStack @key="line" Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                            <div @key="line" class="reihe">
                                 <MudAutocomplete T="string" Value="@line.ItemName" ValueChanged="@(v => InventoryScanRules.Rename(line, v))"
                                                  SearchFunc="@SearchItems" Placeholder="Gegenstand" Variant="Variant.Outlined" Dense="true"
                                                  CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false" MinCharacters="0"
                                                  Immediate="true" MaxLength="200" Class="flex-grow-1" Disabled="_busy" />
-                                <MudNumericField T="int" @bind-Value="line.Quantity" Min="1" Max="@InventoryScanRules.MaxQuantity" Label="Menge"
-                                                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:120px" Disabled="_busy" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error" Size="Size.Small"
-                                               OnClick="@(() => _form.Lines.Remove(line))" Disabled="_busy" aria-label="Position entfernen" />
-                            </MudStack>
+                                <input class="feld" type="number" min="1" max="@InventoryScanRules.MaxQuantity" aria-label="Menge" disabled="@_busy"
+                                       value="@line.Quantity" @onchange="e => line.Quantity = (int)Number(e.Value, 1, InventoryScanRules.MaxQuantity)" />
+                                <button type="button" class="leise" disabled="@_busy" aria-label="Position entfernen" @onclick="() => _form.Lines.Remove(line)">Entfernen</button>
+                            </div>
                         }
-                        <div>
-                            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small"
-                                       OnClick="@(() => _form.Lines.Add(new EvidenceLineInput()))" Disabled="_busy">Position hinzufügen</MudButton>
-                        </div>
+                        <p class="weiter">
+                            <button type="button" class="leise" disabled="@_busy" @onclick="() => _form.Lines.Add(new EvidenceLineInput())">Position hinzufügen</button>
+                        </p>
                     }
-                    <MudGrid Spacing="3">
-                        <MudItem xs="12" sm="6">
-                            <MudNumericField T="long" @bind-Value="_form.Cash" Min="0" Max="@OperationEvidenceRules.MaxMoney" Label="Bargeld ($)"
-                                             Variant="Variant.Outlined" HideSpinButtons="true" Disabled="@(_busy || _form.Locked)" />
-                        </MudItem>
-                        <MudItem xs="12" sm="6">
-                            <MudNumericField T="long" @bind-Value="_form.BlackMoney" Min="0" Max="@OperationEvidenceRules.MaxMoney" Label="Schwarzgeld ($)"
-                                             Variant="Variant.Outlined" HideSpinButtons="true" Disabled="@(_busy || _form.Locked)" />
-                        </MudItem>
-                    </MudGrid>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Geld wird hier nur festgehalten. Gebucht wird es in der Kasse.
-                    </MudText>
+                    <label class="zeig" for="bp-bargeld">Bargeld ($)</label>
+                    <input class="feld" id="bp-bargeld" type="number" min="0" max="@OperationEvidenceRules.MaxMoney" disabled="@(_busy || _form.Locked)"
+                           value="@_form.Cash" @onchange="e => _form.Cash = Number(e.Value, 0, OperationEvidenceRules.MaxMoney)" />
+                    <label class="zeig" for="bp-schwarzgeld">Schwarzgeld ($)</label>
+                    <input class="feld" id="bp-schwarzgeld" type="number" min="0" max="@OperationEvidenceRules.MaxMoney" disabled="@(_busy || _form.Locked)"
+                           value="@_form.BlackMoney" @onchange="e => _form.BlackMoney = Number(e.Value, 0, OperationEvidenceRules.MaxMoney)" />
+                    <p class="muted">Geld wird hier nur festgehalten. Gebucht wird es in der Kasse.</p>
 
-                    <MudDivider />
-                    <MudText Typo="Typo.subtitle2">Gesichert</MudText>
-                    <MudGrid Spacing="3">
-                        <MudItem xs="12" sm="4">
-                            <MudDatePicker Label="Datum" @bind-Date="_form.Date" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Disabled="_busy" />
-                        </MudItem>
-                        <MudItem xs="12" sm="3">
-                            <MudTimePicker Label="Uhrzeit" @bind-Time="_form.Time" Variant="Variant.Outlined" AmPm="false" Disabled="_busy" />
-                        </MudItem>
-                        <MudItem xs="12" sm="5">
-                            <MudSelect T="string" Label="Gesichert von" @bind-Value="_form.SecuredById" Variant="Variant.Outlined" Clearable="true"
-                                       Disabled="_busy">
-                                @foreach (var agent in _agents)
-                                {
-                                    <MudSelectItem T="string" @key="agent.Id" Value="@agent.Id">@agent.Name</MudSelectItem>
-                                }
-                            </MudSelect>
-                        </MudItem>
-                    </MudGrid>
+                    <h3 class="klein">Gesichert</h3>
+                    <div class="reihe">
+                        <MudDatePicker Label="Datum" @bind-Date="_form.Date" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Disabled="_busy" />
+                        <MudTimePicker Label="Uhrzeit" @bind-Time="_form.Time" Variant="Variant.Outlined" AmPm="false" Disabled="_busy" />
+                    </div>
+                    <label class="zeig" for="bp-von">Gesichert von</label>
+                    <select class="feld" id="bp-von" disabled="@_busy" value="@(_form.SecuredById ?? string.Empty)"
+                            @onchange="e => _form.SecuredById = e.Value is string { Length: > 0 } chosen ? chosen : null">
+                        <option value="">Niemand</option>
+                        @foreach (var agent in _agents)
+                        {
+                            <option @key="agent.Id" value="@agent.Id">@agent.Name</option>
+                        }
+                    </select>
 
                     <MentionInput @ref="_notes" Text="@(_form.Notes ?? string.Empty)" TextChanged="@(v => _form.Notes = v)" Label="Notiz (optional)"
                                   Lines="2" MaxLength="2000" Disabled="_busy" HelperText="@MentionInput.Hint" DraftKey="@_draftKey" />
 
                     @if (_form.OpenFailures(upload: true) is { Count: > 0 } missing)
                     {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                            Das Protokoll ist gespeichert, aber diese Bilder fehlen noch. Speicher noch einmal oder entfern sie.
+                        <div role="alert">
+                            <p class="lead">Das Protokoll ist gespeichert, aber diese Bilder fehlen noch. Speicher noch einmal oder entfern sie.</p>
                             @foreach (var failure in missing)
                             {
-                                <div>@failure.Text</div>
+                                <p class="muted">@failure.Text</p>
                             }
-                        </MudAlert>
+                        </div>
                     }
                     @if (_form.OpenFailures(upload: false) is { Count: > 0 } left)
                     {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
-                            Das Protokoll ist gespeichert, aber diese Bilder hängen noch daran.
+                        <div role="alert">
+                            <p class="lead">Das Protokoll ist gespeichert, aber diese Bilder hängen noch daran.</p>
                             @foreach (var failure in left)
                             {
-                                <div>@failure.Text</div>
+                                <p class="muted">@failure.Text</p>
                             }
-                        </MudAlert>
+                        </div>
                     }
                     @if (_error is not null)
                     {
-                        <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">
-                            @_error
-                            @if (_error == OperationEvidenceRules.Changed)
-                            {
-                                <div class="mt-2">
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReloadAsync" Disabled="_busy">Neu laden</MudButton>
-                                </div>
-                            }
-                        </MudAlert>
+                        <p class="lead" role="alert">@_error</p>
+                        @if (_error == OperationEvidenceRules.Changed)
+                        {
+                            <p class="weiter"><button type="button" class="leise" disabled="@_busy" @onclick="ReloadAsync">Neu laden</button></p>
+                        }
                     }
-                </MudStack>
+                </div>
+            }
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@(_busy || _form is null || _adding > 0)" @onclick="SaveAsync">
+                    @(_busy ? "Wird gespeichert…" : "Speichern")
+                </button>
+                <button type="button" class="leise" disabled="@_busy" @onclick="CloseAsync">@(_stored ? "Schließen" : "Abbrechen")</button>
             </div>
-        }
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="CloseAsync" Disabled="_busy">@(_stored ? "Schließen" : "Abbrechen")</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_busy || _form is null || _adding > 0)">
-            @(_busy ? "Wird gespeichert…" : "Speichern")
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -261,6 +222,17 @@
     [Parameter] public EvidenceProtocolView? Stored { get; set; }
 
     private sealed record AgentChoice(string Id, string Name);
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Origins =
+        [(nameof(EvidenceOrigin.Vehicle), "Fahrzeug"), (nameof(EvidenceOrigin.Person), "Person")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> NameChoices =
+        [(bool.FalseString, "Personenakte"), (bool.TrueString, "Name ohne Akte")];
+
+    // a number field keeps within its bounds
+    private static long Number(object? value, long min, long max)
+        => long.TryParse(value as string, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture,
+            out var number) ? Math.Clamp(number, min, max) : min;
 
     // cancelled, never disposed
     private readonly CancellationTokenSource _closed = new();
@@ -665,7 +637,8 @@
         };
         var reference = await dialogs.ShowAsync<OperationEvidenceDialog>(null, parameters, new DialogOptions
         {
-            MaxWidth = MaxWidth.Large,
+            NoHeader = true,
+            MaxWidth = MaxWidth.Medium,
             FullWidth = true,
             BackdropClick = false,
             CloseOnEscapeKey = false,

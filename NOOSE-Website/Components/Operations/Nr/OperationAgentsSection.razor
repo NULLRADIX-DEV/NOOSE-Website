@@ -1,0 +1,110 @@
+@* "Agenten": who takes part and who leads; leadership and leads manage. *@
+@inject IOperationService OperationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch niemand zugeteilt." Tools="@(_canManage || _isLeadership ? Tools : null)" />
+        @if (_canManage)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AllocateAsync">Agent hinzufügen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _isLeadership;
+    private bool _canManage;
+    private List<OperationAgent> _agents = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLeadership = User.IsLeadership();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _agents = await OperationService.GetAgentsAsync(OperationId);
+        _entries = OperationEntries.Agents(_agents);
+        // leadership or an investigation lead may manage
+        var myId = User.GetAgentId();
+        _canManage = _isLeadership || _agents.Any(a => a.AgentId == myId && a.IsInvestigationLead);
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var agent = _agents[index];
+        <MoreMenu Down="true">
+            @if (_isLeadership)
+            {
+                <button type="button" @onclick="() => ToggleLeadAsync(agent)">
+                    @(agent.IsInvestigationLead ? "Ermittlungsleiter-Markierung entfernen" : "Als Ermittlungsleiter markieren")
+                </button>
+            }
+            @if (_canManage)
+            {
+                <button type="button" @onclick="() => RemoveAsync(agent)">Zuteilung aufheben</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AllocateAsync()
+    {
+        var exclusion = _agents.Select(a => a.AgentId).ToList();
+        var choice = await AgentAllocateDialog.ShowAsync(DialogService, exclusion, RealNameScope.For(User), _isLeadership);
+        if (choice is null)
+        {
+            return;
+        }
+        await RunAsync(() => OperationService.AgentAllocateAsync(OperationId, choice.AgentId, choice.AsInvestigationLead, User),
+            "Agent zugeteilt.");
+    }
+
+    private Task ToggleLeadAsync(OperationAgent agent)
+        => RunAsync(() => OperationService.InvestigationLeadSetAsync(agent.Id, !agent.IsInvestigationLead, User),
+            agent.IsInvestigationLead ? "Ermittlungsleiter-Markierung entfernt." : "Als Ermittlungsleiter markiert.");
+
+    private async Task RemoveAsync(OperationAgent agent)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Zuteilung aufheben?",
+                $"„{agent.Agent?.Codename}“ wird der Operation nicht mehr zugeteilt.", "Entfernen"))
+        {
+            return;
+        }
+        await RunAsync(() => OperationService.AgentRemoveAsync(agent.Id, User), "Zuteilung aufgehoben.");
+    }
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

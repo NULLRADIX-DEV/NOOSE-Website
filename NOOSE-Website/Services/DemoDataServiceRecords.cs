@@ -155,7 +155,8 @@ public partial class DemoDataService
     private sealed record OperationSpec(
         string Title, string Type, OperationStatus Status, int StartOffsetDays, int? DurationHours, string Location,
         string? Legitimation, string? Agencies, string? Result, string? Evidence, (string Agent, bool Lead)[] Agents,
-        (OperationLogKind Kind, int MinutesAfterStart, string Author, string Text)[] Log, string? Case, string[] Factions);
+        (OperationLogKind Kind, int MinutesAfterStart, string Author, string Text)[] Log, string? Case, string[] Factions,
+        string? Course = null);
 
     private static readonly OperationSpec[] OperationSpecs =
     [
@@ -178,11 +179,11 @@ public partial class DemoDataService
                 (OperationLogKind.Situation, 0, "Fuchs", "Beobachtungsposten im Bürocontainer bezogen."),
                 (OperationLogKind.Situation, 1500, "Specht", "Weißer Lieferwagen ohne Kennzeichen fährt zweimal am Tor vorbei."),
                 (OperationLogKind.Request, 2900, "Fuchs", "Bitte um Ablösung für die Nacht, zwei Agenten."),
-            ], CaseHarbour, ["Los Santos Vagos"]),
+            ], CaseHarbour, ["Los Santos Vagos"], "Das Terminal wird rund um die Uhr beobachtet, um die Übergaben am Kran 4 zu belegen."),
         new("Durchsuchung Clubhaus The Lost MC", "Durchsuchung", OperationStatus.Planned, 4, null, "Clubhaus, Stab City",
             "Durchsuchungsbeschluss beantragt", "LSPD", null, null,
             [(Wolf, true), (Baer, false), (Dachs, false), (DemoIdentity.AgentId, false)],
-            [], null, ["The Lost MC"]),
+            [], null, ["The Lost MC"], "Zwei Teams durchsuchen das Clubhaus am frühen Morgen und sichern Waffen und Unterlagen."),
         new("Zugriff Autowerkstatt Strawberry", "Zugriff", OperationStatus.Completed, -12, 3, "Autowerkstatt, Strawberry Ave",
             "Haftbefehl gegen zwei Mitglieder der Ballas", "LSPD (Absperrung)",
             "Zwei Festnahmen, ein gestohlenes Fahrzeug sichergestellt. Ein Täter flüchtete zu Fuß und wurde zwei Straßen weiter gestellt.",
@@ -201,7 +202,7 @@ public partial class DemoDataService
                 (OperationLogKind.Situation, 0, "Luchs", "Eule ist als Gast im Club, Funkkontakt steht."),
                 (OperationLogKind.Situation, 1600, "Eule", "Der Geschäftsführer trifft sich jeden Abend mit zwei Männern aus dem Umfeld von Weston."),
                 (OperationLogKind.Request, 4400, "Luchs", "Bitte um Freigabe einer Kamera im Hinterzimmer."),
-            ], CaseLaundering, ["Vinewood Syndikat"]),
+            ], CaseLaundering, ["Vinewood Syndikat"], "Eine Agentin verkehrt als Gast im Club und hält fest, wer sich mit dem Geschäftsführer trifft."),
         new("Festnahme Joaquin Reyes", "Festnahme", OperationStatus.Aborted, -30, 2, "Lagerhaus, Paleto Bay",
             "Haftbefehl des Bezirksgerichts", "LSPD",
             "Abgebrochen, die Zielperson war nicht vor Ort. Vermutlich wurde sie gewarnt.", null,
@@ -213,7 +214,8 @@ public partial class DemoDataService
         new("Sicherung der Hauptverhandlung Moretti", "Objektschutz", OperationStatus.Planned, 6, null, "Bezirksgericht Los Santos",
             "Ersuchen des DoJ", "LSPD", null, null,
             [(Baer, true), (Dachs, false), (Reiher, false)],
-            [], "Überfall auf die Fleeca-Bank an der Route 68", ["The Lost MC"]),
+            [], "Überfall auf die Fleeca-Bank an der Route 68", ["The Lost MC"],
+            "Das FIB sichert Zugänge und Zeugen während der Verhandlung am Bezirksgericht."),
     ];
 
     private sealed record ProtocolSpec(
@@ -301,6 +303,7 @@ public partial class DemoDataService
                 InvolvedAgencies = spec.Agencies,
                 Result = spec.Result,
                 Evidence = spec.Evidence,
+                Expiry = spec.Course,
                 Classification = Classification.SuspicionCase,
             };
             foreach (var (agent, lead) in spec.Agents)

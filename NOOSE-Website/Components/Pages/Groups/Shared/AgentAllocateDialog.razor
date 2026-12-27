@@ -1,50 +1,45 @@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:360px;" Class="noose-min-breite-frei">
-            <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" AutoFocus="true"
-                             SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts"
-                             HelperText="Aktiven Agent der Gruppe zuteilen.">
-                <ItemTemplate Context="a">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudIcon Icon="@(a.PartnerAgency is null ? Icons.Material.Filled.Person : Icons.Material.Filled.Handshake)"
-                                 Size="Size.Small" Color="@(a.PartnerAgency is null ? Color.Primary : Color.Info)" />
-                        <MudText Typo="Typo.body2">@a.Codename</MudText>
-                        @if (RealNames.Of(a) is { } shownRealName)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(a.PartnerAgency is { } ag ? PartnerUnitDisplay.OfAccount(ag, a.PartnerUnitId) : DivisionRules.RankName(a))</MudText>
-                        @if (ReferenceDay is { } day && AbsenceHint.For(_absent, a.Id, day) is { Length: > 0 } hint)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @hint</MudText>
-                        }
-                    </MudStack>
-                </ItemTemplate>
-            </MudAutocomplete>
-            @* a hint you lose by picking the entry is a hint nobody acted on *@
-            @if (SelectedAbsenceNote() is { Length: > 0 } note)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@note</MudAlert>
-            }
+<FormSheet Title="Agent zuteilen" Verb="Zuteilen" Save="SaveAsync" Dirty="@(_agent is not null)">
+    <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" AutoFocus="true"
+                     SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
+                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
+        <ItemTemplate Context="a">
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@(a.PartnerAgency is null ? Icons.Material.Filled.Person : Icons.Material.Filled.Handshake)"
+                         Size="Size.Small" Color="@(a.PartnerAgency is null ? Color.Primary : Color.Info)" />
+                <MudText Typo="Typo.body2">@a.Codename</MudText>
+                @if (RealNames.Of(a) is { } shownRealName)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@(a.PartnerAgency is { } ag ? PartnerUnitDisplay.OfAccount(ag, a.PartnerUnitId) : DivisionRules.RankName(a))</MudText>
+                @if (ReferenceDay is { } day && AbsenceHint.For(_absent, a.Id, day) is { Length: > 0 } hint)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@hint</MudText>
+                }
+            </MudStack>
+        </ItemTemplate>
+    </MudAutocomplete>
+    @* a hint you lose by picking the entry is a hint nobody acted on *@
+    @if (SelectedAbsenceNote() is { Length: > 0 } note)
+    {
+        <p class="muted" role="alert">@note</p>
+    }
 
-            @if (MayInvestigationLeadSet)
-            {
-                <MudCheckBox @bind-Value="_asInvestigationLead" Color="Color.Primary" Dense="true"
-                             Label="@LeadLabel" />
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_agent is null)">Zuteilen</MudButton>
-    </DialogActions>
-</MudDialog>
+    @if (MayInvestigationLeadSet)
+    {
+        <ChoiceChips Label="Aufgabe" Multiple="true" Choices="@(new[] { ("lead", LeadLabel) })"
+                     Values="@(_asInvestigationLead ? new[] { "lead" } : Array.Empty<string>())"
+                     Toggled="v => _asInvestigationLead = v.On" />
+    }
+    @if (_missing)
+    {
+        <p class="muted" role="alert">Wähle zuerst einen Agenten.</p>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -71,6 +66,7 @@
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private Agent? _agent;
+    private bool _missing;
     private bool _asInvestigationLead;
     private List<Agent> _all = new();
     private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
@@ -111,16 +107,16 @@
         return Task.FromResult(hit);
     }
 
-    private void Save()
+    // closes itself to hand the choice back
+    private Task<bool> SaveAsync()
     {
-        if (_agent is null)
+        _missing = _agent is null;
+        if (_agent is not null)
         {
-            return;
+            MudDialog.Close(DialogResult.Ok(new Choice(_agent.Id, MayInvestigationLeadSet && _asInvestigationLead)));
         }
-        MudDialog.Close(DialogResult.Ok(new Choice(_agent.Id, MayInvestigationLeadSet && _asInvestigationLead)));
+        return Task.FromResult(false);
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     public record Choice(string AgentId, bool AsInvestigationLead);
 
@@ -139,7 +135,7 @@
         {
             parameters.Add(x => x.LeadLabel, leadLabel);
         }
-        var reference = await dialog.ShowAsync<AgentAllocateDialog>("Agent zuteilen", parameters);
+        var reference = await dialog.ShowAsync<AgentAllocateDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: Choice choice } ? choice : null;
     }

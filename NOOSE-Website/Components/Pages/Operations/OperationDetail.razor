@@ -1,7 +1,8 @@
 @page "/operationen/{Id}"
+@using NOOSE_Website.Components.Operations.Nr
 @using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Timeline
 @using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
 @inject IOperationService OperationService
 @inject IRecordOpenService OpenService
 @inject PrefetchCache Prefetch
@@ -10,265 +11,94 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ISystemSettingService Settings
 @inject ISapGrantService SapGrants
+@inject IRecordUrgencyService Urgency
+@inject IRecencyService Recency
+@inject ITagService TagService
+@inject ILinkService LinkService
+@inject IInvestigationLinkService InvestigationLinks
+@inject IOperationLogService LogService
+@inject IOperationEvidenceService Evidence
+@inject IMentionService MentionService
+@inject ICommentService CommentService
+@inject IFollowupService FollowupService
+@inject ISourceService SourceService
+@inject OperationLogBroadcaster LogBroadcaster
 @implements IDisposable
+
+@* the frame: loads the record, then shows the overview, the search inside it or one section *@
+@{
+    var view = Compose();
+}
 
 <PageTitle>@(_operation?.Title ?? "Operation") · FIB</PageTitle>
 
+<RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_operation is null)
+else if (_operation is null || view.Active is null || view.Context is null || view.Head is null || view.Picture is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Operation nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Operation nicht gefunden oder nicht zugänglich (vielleicht eingestuft).</p>
+    </section>
+}
+else if (view.Active.Slug == OperationSections.Overview)
+{
+    <OperationOverview @key="_operation.Id" Operation="_operation" Picture="view.Picture" Links="view.Links" Data="_data"
+                       BodyLoaded="_bodyLoaded" IsPartner="_isPartner" NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })"
+                       Tags="@(_isPartner ? [] : _header?.Tags ?? [])" Facts="view.Head.Facts" Notices="@Notices(view.Head)"
+                       Actions="Actions" />
+}
+else if (view.Active.Slug == OperationSections.Search)
+{
+    <RecordSearchView @key="@($"{_operation.Id}:inhalt")" Heading="@view.Active.Question" Sections="@(() => SearchEntries(view))"
+                      Loading="@(!RecordLoaded)" Scene="@view.Picture.Figure" Unsearched="@Unsearched(view.Links)" />
 }
 else
 {
-    @if (_operation.IsArchived)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                <div>
-                    <MudText Typo="Typo.body2">
-                        Archiviert am @(_operation.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—") —
-                        erscheint nicht in Listen, Auswahllisten und der Standardsuche.
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_operation.ArchiveReason))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Grund: @_operation.ArchiveReason</MudText>
-                    }
-                </div>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Unarchive"
-                               OnClick="UnarchiveAsync">Zurückholen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-        <OperationCard Operation="_operation" InvestigationLead="_investigationLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
-                       Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
-                       Footer="@(_isPartner ? null : Tags)">
-            <Actions>
-            @if (_header is not null)
-            {
-                <CompromisedBadge EntityType="@nameof(Operation)" EntityId="@_operation.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-            }
-            <ActionDrops>
-                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/operationen/{Id}/druck")" Target="_blank" />
-                <DossierExportButton AsDrop="true" EntityType="@nameof(Operation)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_operation)" Preloaded="_header" AsDrop="true" />
-                    }
-                    else if (_hasChannels)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_operation.IsArchived)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                </AuthorizeView>
-            </ActionDrops>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/operationen/{_operation.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            </Actions>
-        </OperationCard>
-
-    @if (_operation.SecrecyLevel == DocumentClassification.Sap)
-    {
-        <SapMembersPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Changed="NewLoadAsync" Version="_sapVersion" />
-    }
-
-    @if (_renderTabs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-        </MudAlert>
-    }
-    else
-    {
-    @if (TabOn("historie"))
-    {
-        <SinceLastVisitBar EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
-    }
-    <RecordSectionRail>
-        @if (TabOn("stammdaten"))
-        {
-        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            @if (!_bodyLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    <InlineField Label="Beteiligte Behörden" Icon="@Icons.Material.Filled.AccountBalance" Editable="_mayInline" Value="@_body.InvolvedAgencies" DraftKey="@(DraftKeys.In(EditorDraftScope, "behoerden"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.InvolvedAgencies))" />
-                    @* internal only *@
-                    @if (!_isPartner)
-                    {
-                        <InlineField Label="Legitimation" Icon="@Icons.Material.Filled.Gavel" Editable="_mayInline" Value="@_body.Legitimation" DraftKey="@(DraftKeys.In(EditorDraftScope, "legitimation"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Legitimation))" />
-                    }
-                    <InlineField Label="Ablauf" Icon="@Icons.Material.Filled.FormatListNumbered" Editable="_mayInline" Value="@_body.Expiry" DraftKey="@(DraftKeys.In(EditorDraftScope, "ablauf"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Expiry))" />
-                    <InlineField Label="Beweismittel" Icon="@Icons.Material.Filled.Inventory2" Editable="_mayInline" Value="@_body.Evidence" DraftKey="@(DraftKeys.In(EditorDraftScope, "beweismittel"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Evidence))" />
-                    <InlineField Label="Ergebnis" Icon="@Icons.Material.Filled.Flag" Editable="_mayInline" Value="@_body.Result" DraftKey="@(DraftKeys.In(EditorDraftScope, "ergebnis"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Result))" />
-                    <InlineField Label="Bemerkungen" Icon="@Icons.Material.Filled.StickyNote2" Editable="_mayInline" Value="@_body.Remarks" DraftKey="@(DraftKeys.In(EditorDraftScope, "bemerkungen"))" ImageOwnerType="@nameof(Operation)" ImageOwnerId="@_operation.Id" Save="@(SaveText(OperationField.Remarks))" />
-                    @if (!_mayInline && string.IsNullOrWhiteSpace(_body.Expiry) && string.IsNullOrWhiteSpace(_body.Result) && string.IsNullOrWhiteSpace(_body.Remarks)
-                         && string.IsNullOrWhiteSpace(_body.Evidence) && string.IsNullOrWhiteSpace(_body.InvolvedAgencies)
-                         && (_isPartner || string.IsNullOrWhiteSpace(_body.Legitimation)))
-                    {
-                        <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
-                    }
-                </MudStack>
-            }
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Akte" Slug="einsatztagebuch" Label="Einsatztagebuch" Icon="@Icons.Material.Filled.ListAlt">
-            @if (!_bodyLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="12rem" />
-            }
-            else
-            {
-                <OperationLogPanel OperationId="@_operation.Id" User="_user" Expiry="@_body.Expiry"
-                                   Status="_operation.Status" Applied="NewLoadAsync" />
-            }
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Akte" Slug="beweisprotokolle" Label="Beweismittelprotokolle" Icon="@Icons.Material.Filled.FactCheck">
-            <OperationEvidencePanel OperationId="@_operation.Id" User="_user" IsArchived="_operation.IsArchived" />
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Struktur" Slug="agents" Label="Beteiligte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-            <OperationAgentsPanel OperationId="@_operation.Id" User="_user" Changed="InvestigationLeadRefreshAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("beziehungen"))
-        {
-        <RecordSection Group="Struktur" Slug="beziehungen" Label="Beteiligte / Beziehungen" Icon="@Icons.Material.Filled.Hub">
-            <OperationInvolvedPanel OperationId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("einstufung"))
-        {
-        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-            <ClassificationPanel Current="_operation.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                             EntityType="@nameof(Operation)" EntityId="@_operation.Id" TargetDesignation="@($"{_operation.Title} ({_operation.CaseNumber})")" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("quellen"))
-        {
-        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("wiedervorlagen"))
-        {
-        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-            <FollowupPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("kommentare"))
-        {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("zusatzfelder"))
-        {
-        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-            <CustomFieldsPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-filtered timeline *@
-        @if (TabOn("historie"))
-        {
-        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" NewSince="_since" @key="_historyKey" />
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.SmartToy">
-            <KiBriefPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" />
-        </RecordSection>
-        }
-    </RecordSectionRail>
-    }
+    <OperationSectionView @key="@($"{_operation.Id}:{view.Active.Slug}")" Link="view.Active" Operation="_operation" Picture="view.Picture"
+                          User="_user" BodyLoaded="_bodyLoaded" MayInline="_mayInline" Patch="PatchAsync" Changed="NewLoadAsync"
+                          ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync" Since="_since"
+                          HistoryKey="_historyKey" Notices="@Notices(view.Head)" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
-
-    private RenderFragment Tags => __builder =>
-    {
-        if (_header is not null)
-        {
-            <TagChips EntityType="@nameof(Operation)" EntityId="@_operation!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-        }
-        else
-        {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
-        }
-    };
-
     private bool _isPartner;
     // slot reserved early
     private bool _hasChannels;
-    private bool _leadLoaded;
     private bool _mayInline;
+    // list panel reloads
     private int _sapVersion;
-    // editor's draft scope
-    private string EditorDraftScope => $"operation:{Id}";
     private Operation? _operation;
     private OperationBody _body = EmptyBody;
     private bool _bodyLoaded;
-    private List<string> _investigationLead = new();
     private List<ClassificationHistory> _classificationHistory = new();
+    private bool _historyLoaded;
     private RecordHeaderState? _header;
+    // what overview and search need beside the record
+    private OperationRecordData _data = new();
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
+    private bool _disposed;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    // section of the last load
+    private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
     // previous visit
@@ -277,21 +107,189 @@ else
 
     private static readonly OperationBody EmptyBody = new(null, null, null, null, null, null);
 
-    private static readonly string[] _tabs =
-    {
-        "stammdaten", "einsatztagebuch", "beweisprotokolle", "agents", "beziehungen", "einstufung",
-        "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie",
-    };
-
-    private static readonly HashSet<string> InternalOnly = new() { "einsatztagebuch", "beweisprotokolle", "agents" };
-
     // partner tab gating: null = no restriction (internal/unconfigured/individually released)
     private IReadOnlySet<string>? _visibleTabs;
-    private List<string> _renderTabs = new();
     private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
-    private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (!InternalOnly.Contains(s) || !_isPartner) && TabOn(s)).ToList();
 
-    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+    private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, OperationSectionContext? Context = null,
+        OperationHeadFacts? Head = null, IReadOnlyDictionary<string, int>? Counts = null, OperationPicture? Picture = null);
+
+    private OperationSectionContext ContextOf(Operation operation)
+        => new(operation.Id, operation.Title, _isPartner, _user.MayWrite(), _visibleTabs);
+
+    private string Section => _operation is { } operation ? OperationSections.Find(ContextOf(operation), Tab).Slug : string.Empty;
+
+    // overview and search read what only they load
+    private bool ShowsRecord => _operation is not null && Section is OperationSections.Overview or OperationSections.Search;
+
+    private bool RecordLoaded => _bodyLoaded && _data.Urgent is not null
+        && (_isPartner || (_data.Log is not null && _data.Agents is not null))
+        && (!TabOn("historie") || _data.TimelineComplete);
+
+    private PageView Compose()
+    {
+        if (_load || _operation is not { } operation)
+        {
+            return new PageView([]);
+        }
+        var context = ContextOf(operation);
+        var links = OperationSections.For(context);
+        var picture = OperationPicture.For(operation, _bodyLoaded ? _body : null, links, _isPartner);
+        var counts = OperationEntries.Counts(_data, _historyLoaded ? _classificationHistory : null, links);
+        return new PageView(links, OperationSections.Find(context, Tab), context,
+            OperationFacts.Choose(FactsOf(operation, picture), DateTime.UtcNow), counts, picture);
+    }
+
+    // leaves out what the viewer's sections hide
+    private OperationFactInput FactsOf(Operation operation, OperationPicture picture) => new()
+    {
+        Status = operation.Status,
+        Start = operation.Start,
+        End = operation.End,
+        Place = picture.Place,
+        Leads = _isPartner ? [] : OperationEntries.Leads(_data.Agents),
+        Secrecy = operation.SecrecyLevel,
+        Classification = operation.Classification,
+        IsPartner = _isPartner,
+        ChangedAt = operation.ModifiedAt ?? operation.CreatedAt,
+        Stale = _data.Recency == RecencyLevel.Stale && !RecencyAssessment.NeverAges(operation.AgingDisabled, operation.IsArchived),
+        Archived = operation.IsArchived,
+        ArchivedAt = operation.ArchivedAt,
+        ArchiveReason = operation.ArchiveReason,
+    };
+
+    // built only when the search asks
+    private IReadOnlyList<SectionEntries> SearchEntries(PageView view)
+        => _operation is { } operation && view.Picture is { } picture
+            ? OperationEntries.BySection(operation.Id, picture, _data, _historyLoaded ? _classificationHistory : null,
+                _isPartner ? [] : _header?.Tags ?? [], view.Links)
+            : [];
+
+    // never read for the search, or not read this time
+    private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => OperationSections.NeverSearched.Contains(l.Slug)
+                || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
+            .Select(l => l.Name)
+            .ToList();
+
+    // the load behind each section's entries
+    private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
+    {
+        ["einsatztagebuch"] = "log", ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups",
+        ["agents"] = "agents", ["beziehungen"] = "ties", ["beweisprotokolle"] = "protocols", ["quellen"] = "sources",
+    };
+
+    private RenderFragment Notices(OperationHeadFacts head) => __builder =>
+    {
+        if (_operation is null)
+        {
+            return;
+        }
+        @foreach (var notice in head.Notices)
+        {
+            <p class="lead">@notice.Text</p>
+        }
+        @if (_header is { Compromises.Count: > 0 })
+        {
+            var source = _header.Compromises[0];
+            <p class="lead">
+                <span class="alarm">Kompromittiert</span> durch
+                @if (_isPartner)
+                {
+                    @source.AbductionCaseNumber
+                }
+                else
+                {
+                    <a href="@($"/entfuehrungen/{source.AbductionId}")">@source.AbductionCaseNumber</a>
+                }
+            </p>
+        }
+        @if (_operation.SecrecyLevel == DocumentClassification.Sap)
+        {
+            <SapMembersPanel EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" AsPlain="true" />
+        }
+        @if (_operation.IsArchived)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="zurueck">
+                <p class="weiter"><button type="button" class="leise" @onclick="UnarchiveAsync">Zurückholen</button></p>
+            </AuthorizeView>
+        }
+    };
+
+    // every action of the old head, each behind the same check
+    private RenderFragment Actions => __builder =>
+    {
+        if (_operation is null)
+        {
+            return;
+        }
+        <div class="taten">
+            @if (_data.MayReport)
+            {
+                <button class="knopf" type="button" @onclick="WriteReportAsync">Meldung schreiben</button>
+            }
+            <MoreMenu>
+                <span>Aktenzeichen @_operation.CaseNumber</span>
+                <a href="@($"/operationen/{_operation.Id}/druck")" target="_blank">Drucken</a>
+                <DossierExportButton AsPlain="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                @if (!_isPartner)
+                {
+                    <FollowButton EntityType="@nameof(Operation)" EntityId="@_operation.Id" User="_user" Followed="_headFollowed"
+                                  Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                    <JobCreateButton AsPlain="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                    @if (_header is not null)
+                    {
+                        <ChannelShareButton EntityType="@nameof(Operation)" EntityId="@_operation.Id"
+                                            Restricted="@ChannelShareRules.IsRestricted(_operation)" Preloaded="_header" AsPlain="true" />
+                    }
+                    else if (_hasChannels)
+                    {
+                        <button type="button" disabled>In Discord teilen</button>
+                    }
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
+                    <PartnerShareButton AsPlain="true" EntityType="@nameof(Operation)" EntityId="@_operation.Id" />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
+                    <a href="@($"/operationen/{_operation.Id}/bearbeiten")">Bearbeiten</a>
+                </AuthorizeView>
+                @if (_mayInline)
+                {
+                    <button type="button" @onclick="EditStatusAsync">Status ändern</button>
+                    <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
+                }
+                @if (!_isPartner && _user.MayWrite() && _header is not null)
+                {
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                }
+                <AuthorizeView Policy="@Policies.Leadership" Context="alterung">
+                    <button type="button" @onclick="ToggleAgingAsync">@(_operation.AgingDisabled ? "Veralterung wieder aktivieren" : "Veralterung deaktivieren")</button>
+                </AuthorizeView>
+                @if (_header is not null)
+                {
+                    <CompromisedBadge EntityType="@nameof(Operation)" EntityId="@_operation.Id" Preloaded="_header" OnChanged="ReloadHeaderAsync" AsPlain="true" />
+                }
+                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
+                    @if (!_operation.IsArchived)
+                    {
+                        <button type="button" @onclick="ArchiveAsync">Archivieren</button>
+                    }
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </AuthorizeView>
+            </MoreMenu>
+        </div>
+    };
+
+    protected override void OnInitialized()
+    {
+        _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
+        if (RendererInfo.IsInteractive)
+        {
+            LogBroadcaster.Modified += OnLogChanged;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -305,6 +303,7 @@ else
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await EnterSectionAsync();
             return;
         }
         _loadedId = Id;
@@ -313,9 +312,9 @@ else
         _header = null;
         _body = EmptyBody;
         _bodyLoaded = false;
-        _investigationLead = new();
-        _leadLoaded = false;
         _classificationHistory = new();
+        _historyLoaded = false;
+        _data = new();
         _hasChannels = false;
         _headFollowed = false;
         _since = null;
@@ -359,10 +358,9 @@ else
         {
             return;
         }
-        RebuildRenderTabs();
         if (_operation is not null && TabOn("historie"))
         {
-            // bar loads early
+            // the news line needs them
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Operation), id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -375,11 +373,37 @@ else
         {
             return;
         }
+        _shownTab = Tab;
+        var parts = Parts(id, scope);
         StateHasChanged();
-        await _phases.RunAsync(run, Parts(id, scope));
+        await _phases.RunAsync(run, parts);
     }
 
-    // rail stays mounted
+    // entries may have changed in the section left behind
+    private async Task EnterSectionAsync()
+    {
+        if (_load || _operation is null || _shownTab == Tab)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        if (ShowsRecord)
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private Task ReloadRecordAsync()
+    {
+        if (_operation is not { } operation)
+        {
+            return Task.CompletedTask;
+        }
+        var parts = RecordExtras(operation.Id, ViewerScope.From(_user));
+        return Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
+    }
+
+    // head stays on screen meanwhile
     private async Task NewLoadAsync()
     {
         if (_operation is null)
@@ -412,7 +436,6 @@ else
         {
             return;
         }
-        RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
         if (fresh is null)
@@ -423,14 +446,8 @@ else
     }
 
     private async Task ApplyInlineModeAsync(InlineEditingMode mode)
-    {
-        // Id may switch
-        if (_operation is not { } operation)
-        {
-            return;
-        }
-        _mayInline = await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Operation), operation.Id, operation.SecrecyLevel);
-    }
+        => _mayInline = _operation is { } operation
+            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Operation), operation.Id, operation.SecrecyLevel);
 
     private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
         => _isPartner
@@ -447,15 +464,98 @@ else
         // known from head
         if (!_isPartner || TabOn("einstufung"))
         {
-            parts.Add(RecordPart.Of(c => OperationService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
+            parts.Add(RecordPart.Of(c => OperationService.GetClassificationHistoryAsync(id, scope, c), ApplyHistory));
         }
-        // no partner lead
-        if (!_isPartner)
+        if (ShowsRecord)
         {
-            parts.Add(LeadPart(id, scope).Keyed("lead"));
+            parts.AddRange(RecordExtras(id, scope));
         }
         return [.. parts];
     }
+
+    // only what the viewer's sections show is asked for
+    private List<RecordPart> RecordExtras(string id, ViewerScope scope)
+    {
+        var data = _data;
+        var user = _user;
+        var parts = new List<RecordPart>
+        {
+            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Operation), id, user, _sinceEntries, c),
+                urgent => data.Urgent = urgent, () => data.Urgent = []),
+            Extra("recency", c => Recency.AssessAsync(nameof(Operation), _operation?.ModifiedAt ?? _operation?.CreatedAt ?? DateTime.UtcNow, c),
+                level => data.Recency = level, () => { }),
+        };
+        if (TabOn("beziehungen"))
+        {
+            parts.Add(Extra<IReadOnlyList<LinkDisplay>>("ties",
+                async c => await LinkService.GetForRecordAsync(nameof(Operation), id, scope, LinkKind.Default, c),
+                links => data.Links = links, () => data.Links = []));
+            parts.Add(Extra<IReadOnlyList<InvestigationLinkView>>("investigations",
+                async c => await InvestigationLinks.GetForRecordAsync(nameof(Operation), id, user, c),
+                investigations => data.Investigations = investigations, () => data.Investigations = null));
+        }
+        // the overview shows the log; the timeline stands in where there is none
+        var search = Section == OperationSections.Search;
+        if (TabOn("historie") && (search || _isPartner))
+        {
+            parts.Add(Extra("timeline", c => search
+                    ? TimelineService.GetTimelineAsync(nameof(Operation), id, user, c)
+                    : TimelineService.GetNewestAsync(nameof(Operation), id, user, OperationOverview.RecentShown, c),
+                timeline =>
+                {
+                    data.Timeline = timeline;
+                    data.TimelineComplete = search;
+                },
+                () =>
+                {
+                    data.Timeline = [];
+                    data.TimelineComplete = search;
+                }));
+        }
+        if (TabOn("kommentare"))
+        {
+            parts.Add(Extra<IReadOnlyList<Comment>>("notes",
+                async c => await CommentService.GetForRecordAsync(nameof(Operation), id, scope, c),
+                notes => data.Comments = notes, () => data.Comments = null));
+        }
+        // a failed load leaves no count, never a false none
+        if (TabOn("wiedervorlagen"))
+        {
+            parts.Add(Extra<IReadOnlyList<FollowupItem>>("followups",
+                async c => await FollowupService.GetForRecordAsync(nameof(Operation), id, user, c),
+                followups => data.Followups = followups, () => data.Followups = null));
+        }
+        if (TabOn("quellen"))
+        {
+            parts.Add(Extra<IReadOnlyList<Source>>("sources",
+                async c => await SourceService.GetForRecordAsync(nameof(Operation), id, scope, c),
+                sources => data.Sources = sources, () => data.Sources = null));
+        }
+        if (_isPartner)
+        {
+            return parts;
+        }
+        parts.Add(LogPart(id, scope));
+        parts.Add(Extra("report", c => LogService.GetAccessAsync(id, user, c), access => data.MayReport = access.MayWrite,
+            () => data.MayReport = false));
+        parts.Add(Extra<IReadOnlyList<OperationAgent>>("agents", async c => await OperationService.GetAgentsAsync(id, c),
+            agents => data.Agents = agents, () => data.Agents = []));
+        parts.Add(Extra<IReadOnlyList<EvidenceProtocolView>>("protocols", async c => await Evidence.GetAsync(id, scope, user, c),
+            protocols => data.Protocols = protocols, () => data.Protocols = []));
+        return parts;
+    }
+
+    private RecordPart LogPart(string id, ViewerScope scope)
+        => Extra<IReadOnlyList<OperationLogLine>>("log", async c =>
+        {
+            var entries = await LogService.GetEntriesAsync(id, scope, c);
+            var segments = await MentionService.ResolveManyAsync(entries.Select(e => (string?)e.Text).ToList(), scope, c);
+            return entries.Select((e, i) => new OperationLogLine(e, segments[i])).ToList();
+        }, log => _data.Log = log, () => _data.Log = []);
+
+    // a failed list never takes the page down
+    private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
+        => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
     private void ApplyBody(OperationBody? body)
     {
@@ -463,13 +563,11 @@ else
         _bodyLoaded = true;
     }
 
-    private RecordPart LeadPart(string id, ViewerScope scope)
-        => RecordPart.Of(c => OperationService.GetInvestigationLeadAsync(id, scope, c),
-            lead =>
-            {
-                _investigationLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
-                _leadLoaded = true;
-            });
+    private void ApplyHistory(List<ClassificationHistory> history)
+    {
+        _classificationHistory = history;
+        _historyLoaded = true;
+    }
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Operation), id, _user, c), header => _header = header);
@@ -482,18 +580,37 @@ else
         }
     }
 
-    private async Task InvestigationLeadRefreshAsync()
+    // another circuit wrote into the log
+    private void OnLogChanged(string operationId)
     {
-        if (_operation is { } record)
+        if (!_disposed)
         {
-            await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
+            _ = InvokeAsync(() => RefreshLogAsync(operationId));
         }
     }
 
-    public void Dispose() => _phases.Dispose();
+    private async Task RefreshLogAsync(string operationId)
+    {
+        try
+        {
+            if (_disposed || _isPartner || _operation?.Id != operationId || !ShowsRecord)
+            {
+                return;
+            }
+            await _phases.RunLatestAsync("log", _run, LogPart(operationId, ViewerScope.From(_user)));
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
 
-    private Func<string?, string?, Task<InlineSaveOutcome>> SaveText(OperationField field)
-        => (expected, value) => PatchAsync(field, expected, value);
+    public void Dispose()
+    {
+        _disposed = true;
+        LogBroadcaster.Modified -= OnLogChanged;
+        _phases?.Dispose();
+    }
 
     private async Task<InlineSaveOutcome> PatchAsync(OperationField field, string? expected, string? value)
     {
@@ -507,19 +624,90 @@ else
         return InlineRecord.Outcome(result);
     }
 
-    private async Task EditClearanceAsync()
+    private async Task EditStatusAsync()
     {
-        if (_operation is not { } shown)
+        if (_operation is not { } operation)
         {
             return;
         }
-        if (!await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Operation), shown.Id, shown.SecrecyLevel,
-                OperationField.SecrecyLevel, _user, (patch, reason, list) => OperationService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
+        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => PatchAsync(OperationField.Status, expected, value);
+        IReadOnlyList<(string Key, string Label)> choices =
+            OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
+        var parameters = new DialogParameters<FieldSheet>
+        {
+            { x => x.Title, "Status ändern" },
+            { x => x.Label, OperationFieldDisplay.Label(OperationField.Status) },
+            { x => x.Current, operation.Status.ToString() },
+            { x => x.Choices, choices },
+            { x => x.Save, save },
+        };
+        await DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task EditClearanceAsync()
+    {
+        if (_operation is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Operation),
+                shown.Id, shown.SecrecyLevel, OperationField.SecrecyLevel, _user,
+                (patch, reason, list) => OperationService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
         {
             return;
         }
         _sapVersion++;
         await NewLoadAsync();
+    }
+
+    private async Task WriteReportAsync()
+    {
+        if (_operation is not { } operation)
+        {
+            return;
+        }
+        var addendum = OperationLogRules.IsAddendum(operation.Status);
+        if (await OperationLogSheet.ShowAsync(DialogService, operation.Id, addendum, null) is not null)
+        {
+            await ReloadRecordAsync();
+        }
+    }
+
+    private async Task EditTagsAsync()
+    {
+        if (_operation is not { } operation || _header is not { } header)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, header.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Operation), operation.Id, selected, _user);
+            await ReloadHeaderAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAgingAsync()
+    {
+        if (_operation is not { } operation)
+        {
+            return;
+        }
+        var disabled = !operation.AgingDisabled;
+        try
+        {
+            await Recency.SetRecordExemptionAsync(nameof(Operation), operation.Id, disabled, _user);
+            Snackbar.Add(disabled ? "Veralterung für diese Akte deaktiviert." : "Veralterung wieder aktiv.", Severity.Success);
+            await NewLoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     private async Task ClassificationSetAsync((Classification New, string? Justification) input)

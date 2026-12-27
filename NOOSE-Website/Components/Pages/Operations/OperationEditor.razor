@@ -6,6 +6,7 @@
 @inject IPersonGroupService GroupService
 @inject ISapGrantService SapGrants
 @inject IClearanceDefaults ClearanceDefaults
+@inject IProfileSuggestionService Suggestions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -13,47 +14,125 @@
 
 <PageTitle>@(IsEdit ? "Operation bearbeiten" : "Neue Operation") · FIB</PageTitle>
 
+<RecordSide Links="_links" Active="@(IsEdit ? OperationSections.Edit : string.Empty)" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_input is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Operation nicht gefunden oder nicht zugänglich.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Operation nicht gefunden oder nicht zugänglich.</p>
+    </section>
 }
 else
 {
-    @* the shared page header; no handbook link, as the hand-built title it replaces had none *@
-    <PageHeader Compact="true" BackTooltip="false" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Radar)" Title="@(IsEdit ? "Operation bearbeiten" : "Neue Operation anlegen")" BackHref="@BackHref" ShowHelp="false" />
+    <SectionPage Key="@(IsEdit ? "bearbeiten" : "neu")" Name="@(IsEdit ? "Bearbeiten" : "Neue Operation")"
+                 Heading="@(IsEdit ? "Was hat sich geändert?" : "Wie heißt der Einsatz?")"
+                 Lead="@(IsEdit ? null : "Mehr als den Titel brauchst du nicht zum Anfangen.")" Scene="_scene">
+        @if (!IsEdit && _prelinkName is not null)
+        {
+            <p class="lead muted">Wird nach dem Anlegen mit „@_prelinkName“ verknüpft.</p>
+        }
+        <FieldRow Index="0" Scene="_scene" Label="Titel" For="o-title" Error="@_titleProblem">
+            <input @ref="_titleField" class="feld" id="o-title" autocomplete="off" maxlength="200" @bind="_input.Title" @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="1" Scene="_scene">
+            <ChoiceChips Label="Status" Choices="StatusChoices" Value="@_input.Status.ToString()"
+                         ValueChanged="v => _input.Status = Enum.Parse<OperationStatus>(v)" />
+        </FieldRow>
+        <FieldRow Index="2" Scene="_scene" Label="Ort" For="o-place">
+            <input class="feld" id="o-place" autocomplete="off" maxlength="200" @bind="_input.Location" @bind:event="oninput" />
+        </FieldRow>
+        <FieldRow Index="3" Scene="_scene" Label="Wie ist der Einsatz ausgegangen?" For="o-result">
+            <MentionInput InputId="o-result" Text="@(_input.Result ?? string.Empty)" TextChanged="@(v => _input.Result = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" HelperText="@MentionInput.Hint"
+                          DraftKey='@DraftKeys.In(DraftScope, "result")' />
+        </FieldRow>
 
-    @if (!IsEdit && _prelinkName is not null)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Wird nach dem Anlegen mit „@_prelinkName“ verknüpft.
-        </MudAlert>
-    }
-    <MudForm @ref="_form">
-        <OperationForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                       IsLeadership="_isLeadership" Clearance="_clearance" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-        </MudText>
-    }
+        <h2 class="klein">Einsatz</h2>
+        <FieldRow Index="4" Scene="_scene" Label="Art, z. B. Razzia, Observation, Infiltration">
+            <SuggestInput Label="Art" Suggestions="_types" Value="@_input.Type" ValueChanged="v => _input.Type = v" />
+        </FieldRow>
+        <FieldRow Index="5" Scene="_scene" Label="Beginn">
+            <div class="reihe">
+                <MudDatePicker @bind-Date="StartDate" Variant="Variant.Outlined" Clearable="true" Editable="true"
+                               DateFormat="dd.MM.yyyy" Placeholder="Datum" aria-label="Beginn, Datum" />
+                <MudTimePicker @bind-Time="StartTime" Variant="Variant.Outlined" AmPm="false" Placeholder="Uhrzeit"
+                               Disabled="@(_input.Start is null)" aria-label="Beginn, Uhrzeit" />
+            </div>
+        </FieldRow>
+        <FieldRow Index="6" Scene="_scene" Label="Ende (freiwillig)">
+            <div class="reihe">
+                <MudDatePicker @bind-Date="EndDate" Variant="Variant.Outlined" Clearable="true" Editable="true"
+                               DateFormat="dd.MM.yyyy" Placeholder="Datum" aria-label="Ende, Datum" />
+                <MudTimePicker @bind-Time="EndTime" Variant="Variant.Outlined" AmPm="false" Placeholder="Uhrzeit"
+                               Disabled="@(_input.End is null)" aria-label="Ende, Uhrzeit" />
+            </div>
+        </FieldRow>
 
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
+        <h2 class="klein">Grundlage</h2>
+        <FieldRow Index="7" Scene="_scene" Label="Beteiligte Behörden" For="o-agencies">
+            <MentionInput InputId="o-agencies" Text="@(_input.InvolvedAgencies ?? string.Empty)" TextChanged="@(v => _input.InvolvedAgencies = v)"
+                          Lines="1" MaxLength="1000" HelperText="@($"z. B. LSPD, National Guard. {MentionInput.Hint}")"
+                          DraftKey='@DraftKeys.In(DraftScope, "agencies")' />
+        </FieldRow>
+        <FieldRow Index="8" Scene="_scene" Label="Legitimation" For="o-legitimation">
+            <MentionInput InputId="o-legitimation" Text="@(_input.Legitimation ?? string.Empty)" TextChanged="@(v => _input.Legitimation = v)"
+                          Lines="2" MaxLength="2000" DraftKey='@DraftKeys.In(DraftScope, "legitimation")'
+                          HelperText="Begründung zur Teilnahme an der Einsatzlage einer anderen Behörde. Wann sie Pflicht ist, regelt die Dienstverordnung." />
+        </FieldRow>
+
+        <h2 class="klein">Ablauf</h2>
+        <FieldRow Index="9" Scene="_scene" Label="Ablauf / Sachverhalt" For="o-expiry">
+            <MentionInput InputId="o-expiry" Text="@(_input.Expiry ?? string.Empty)" TextChanged="@(v => _input.Expiry = v)"
+                          Lines="4" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "expiry")'
+                          HelperText="@($"Was ist passiert? Läuft ein Einsatztagebuch, übernimmst du es in der Akte per Knopf. {MentionInput.Hint}")" />
+        </FieldRow>
+        <FieldRow Index="10" Scene="_scene" Label="Beweismittel" For="o-evidence">
+            <MentionInput InputId="o-evidence" Text="@(_input.Evidence ?? string.Empty)" TextChanged="@(v => _input.Evidence = v)"
+                          Lines="3" MaxLength="4000" DraftKey='@DraftKeys.In(DraftScope, "evidence")'
+                          HelperText="Sichergestellte Waffen, Munition, Gegenstände, am besten je Person." />
+        </FieldRow>
+        <FieldRow Index="11" Scene="_scene" Label="Bemerkungen" For="o-remarks">
+            <MentionInput InputId="o-remarks" Text="@(_input.Remarks ?? string.Empty)" TextChanged="@(v => _input.Remarks = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" DraftKey='@DraftKeys.In(DraftScope, "remarks")'
+                          HelperText="Fahrzeuge, Forderungen und alles, was sonst nirgends hingehört." />
+        </FieldRow>
+
+        <h2 class="klein">Gefahr</h2>
+        @if (IsEdit)
+        {
+            <p class="muted">Die Einstufung änderst du in der Akte unter <a href="@($"/operationen/{Id}?tab=einstufung")">Einstufung</a>, mit Verlauf und Rangprüfung.</p>
+        }
+        else
+        {
+            <FieldRow Index="12" Scene="_scene">
+                <ChoiceChips Label="Einstufung" Choices="ClassificationChoices" Value="@_input.Classification.ToString()"
+                             ValueChanged="v => _input.Classification = Enum.Parse<Classification>(v)" />
+            </FieldRow>
+        }
+
+        @if (_clearance.HasChoice)
+        {
+            <h2 class="klein">Verwaltung</h2>
+            <FieldRow Index="13" Scene="_scene">
+                <ClearancePicker @key="_clearance" @bind-Value="_input.SecrecyLevel" Draft="_clearance" />
+            </FieldRow>
+        }
+
+        @if (_conflict is not null || _error is not null)
+        {
+            <p class="lead" role="alert" tabindex="-1" @ref="_messageLine">@(_error ?? _conflict)</p>
+        }
+        <SaveBar Verb="@(IsEdit ? "Speichern" : "Operation anlegen")" Save="SaveAsync" Busy="_saves"
+                 MaySave="@(!IsEdit || _user.MayWrite())" CancelHref="@BackHref" />
+    </SectionPage>
 }
 
 @code {
@@ -64,34 +143,81 @@ else
     /// <summary>Person group to link on create.</summary>
     [SupplyParameterFromQuery(Name = "personengruppe")] public string? GroupId { get; set; }
 
+    private static readonly IReadOnlyList<(string Key, string Label)> StatusChoices =
+        OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
+
+    private static readonly IReadOnlyList<SectionLink> NewLinks =
+        [new SectionLink(OperationSections.AllOperations, "Alle Operationen", "", "", "/operationen")];
+
     private string? _prelinkName;
 
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
     private string BackHref => IsEdit ? $"/operationen/{Id}" : "/operationen";
 
-    private MudForm _form = default!;
     private OperationInput? _input;
     // state at load
-    private OperationInput? _loaded;
+    private OperationInput _loaded = new();
+    private string? _titleProblem;
     private string? _conflict;
+    private string? _error;
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
     private string DraftScope => IsEdit ? $"operation:{Id}" : "operation:neu";
     private bool _mayHighest;
-    private bool _isLeadership;
     private bool _load = true;
     private bool _saves;
     private string? _loadedId;
     // level and list
     private ClearanceDraft _clearance = default!;
 
+    private IReadOnlyList<SectionLink> _links = NewLinks;
+    private IReadOnlyList<string> _types = [];
+    private Scene _scene = Scenes.Figure("stift");
+    private ElementReference _titleField;
+    private ElementReference _messageLine;
+    private UnsavedGuard? _guard;
+    private Func<Task>? _focus;
+
+    private IReadOnlyList<(string Key, string Label)> ClassificationChoices => ClassificationDisplay.All
+        .Where(c => c != Classification.SecuredStateThreatening || _mayHighest)
+        .Select(c => (c.ToString(), ClassificationDisplay.Name(c)))
+        .ToList();
+
+    // date and time edit one value; picking a date keeps the time, clearing it clears both
+    private DateTime? StartDate
+    {
+        get => _input?.Start?.Date;
+        set => _input!.Start = value is { } d ? d.Date + (_input.Start?.TimeOfDay ?? TimeSpan.Zero) : null;
+    }
+
+    private TimeSpan? StartTime
+    {
+        get => _input?.Start?.TimeOfDay;
+        set => _input!.Start = _input.Start is { } d ? d.Date + (value ?? TimeSpan.Zero) : null;
+    }
+
+    private DateTime? EndDate
+    {
+        get => _input?.End?.Date;
+        set => _input!.End = value is { } d ? d.Date + (_input.End?.TimeOfDay ?? TimeSpan.Zero) : null;
+    }
+
+    private TimeSpan? EndTime
+    {
+        get => _input?.End?.TimeOfDay;
+        set => _input!.End = _input.End is { } d ? d.Date + (value ?? TimeSpan.Zero) : null;
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayHighest = _user.MayHighestClassification();
-        _isLeadership = _user.IsLeadership();
+        var types = await Suggestions.GetAsync(SuggestionType.OperationType);
+        // the kinds the activity reports used, so a deployment keeps its familiar name
+        var kinds = await Suggestions.GetActivityKindsAsync();
+        _types = OperationTypeSuggestions.Merge(types, kinds.Select(k => k.Value));
     }
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
@@ -107,29 +233,68 @@ else
         _loadedId = key;
         _load = true;
         _input = null;
+        _loaded = new OperationInput();
+        _titleProblem = null;
+        _conflict = null;
+        _error = null;
+        _saves = false;
+        _guard?.Arm();
+        _links = NewLinks;
 
         if (!IsEdit)
         {
             _clearance = await ClearanceDefaults.ForNewAsync(nameof(Operation), _user);
             _input = new OperationInput();
             _prelinkName = await PrelinkNameAsync();
-            _load = false;
+            _scene = Scenes.Figure("stift");
+            Show();
             return;
         }
 
         var o = await OperationService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (o is not null)
+        if (o is null)
         {
-            _input = OperationInput.From(o);
-            _loaded = OperationInput.From(o);
+            _load = false;
+            return;
         }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
-        _load = false;
+        var input = OperationInput.From(o);
+        _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, input.SecrecyLevel.GetValueOrDefault(), _user);
+        _loaded = OperationInput.From(o);
+        _loaded.SapAgentIds = _clearance.StoredIds;
+        // the open page is listed even for who only reads
+        _links = OperationSections.For(new OperationSectionContext(o.Id, o.Title, MayWrite: true));
+        _scene = OperationScenes.For(o.Type);
+        _input = input;
+        Show();
     }
+
+    // last step of a load, nothing awaits after it
+    private void Show()
+    {
+        _load = false;
+        _focus = () => _titleField.FocusAsync(preventScroll: true).AsTask();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } focus)
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            await focus();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            /* the words stay without focus */
+        }
+    }
+
+    private bool Dirty()
+        => !_load && _input is not null
+            && (OperationEditorRules.IsDirty(_input, _loaded) || _clearance.ListToSend(_input.SecrecyLevel) is not null);
 
     private (string Type, string Id)? Prelink => (FactionId, GroupId) switch
     {
@@ -175,15 +340,28 @@ else
         }
     }
 
+    private void Say(string message)
+    {
+        _error = message;
+        _focus = () => _messageLine.FocusAsync().AsTask();
+    }
+
     private async Task SaveAsync()
     {
-        if (_input is null)
+        if (_input is null || _saves)
         {
             return;
         }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _error = null;
+        _titleProblem = OperationEditorRules.TitleProblem(_input);
+        if (_titleProblem is not null)
         {
+            _focus = () => _titleField.FocusAsync().AsTask();
+            return;
+        }
+        if (_clearance.Problem(_input.SecrecyLevel) is { } problem)
+        {
+            Say(problem);
             return;
         }
 
@@ -200,7 +378,7 @@ else
         {
             if (IsEdit)
             {
-                var result = await OperationService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
+                var result = await OperationService.RefreshAsync(Id!, _input, _loaded, _user);
                 if (!result.Saved)
                 {
                     await ConflictAsync(result);
@@ -208,6 +386,7 @@ else
                 }
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/operationen" : $"/operationen/{Id}");
             }
             else
@@ -216,12 +395,13 @@ else
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 await PrelinkAsync(operation.Id);
                 Snackbar.Add($"Operation {operation.CaseNumber} angelegt.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo($"/operationen/{operation.Id}");
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            Say(ex.Message);
             _saves = false;
         }
     }
@@ -231,11 +411,12 @@ else
     {
         var fields = string.Join(", ", result.Conflicts.Select(c => OperationFieldDisplay.Label(c.Field)));
         _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
+        _focus = () => _messageLine.FocusAsync().AsTask();
         var fresh = await OperationService.GetDetailAsync(Id!, ViewerScope.From(_user));
         if (fresh is not null && _input is not null)
         {
             var now = OperationInput.From(fresh);
-            OperationFieldFormat.Rebase(_input, _loaded ?? now, now);
+            OperationFieldFormat.Rebase(_input, _loaded, now);
             _loaded = now;
             _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(Operation), Id!, fresh.SecrecyLevel, _user));
             _loaded.SapAgentIds = _clearance.StoredIds;

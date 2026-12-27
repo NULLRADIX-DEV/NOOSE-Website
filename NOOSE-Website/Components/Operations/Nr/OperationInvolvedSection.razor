@@ -1,0 +1,126 @@
+@* "Beziehungen": people and organisations of the operation and the files naming it; agents stand apart. *@
+@inject ILinkService LinkService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Web">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="@(_files == 0 ? "Noch niemand verknüpft." : null)" Tools="@(_mayWrite ? Tools : null)" />
+    }
+    @* files live apart from the link engine and are filtered by participation *@
+    <RecordInvestigationLinks AsNr="true" From="_entries.Count" EntityType="@nameof(Operation)" EntityId="@OperationId" User="User"
+                              MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Beteiligten hinzufügen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    // qualified: the injected property shadows the class name
+    private static readonly IReadOnlyList<string> OrgTypes = NOOSE_Website.Services.LinkService.InvolvedTypes;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private int _files;
+    private List<LinkDisplay> _links = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private Scene Web => _load
+        ? Scenes.Figure("frage")
+        : RecordEntries.Web(_links.Select(l => (l.OtherDesignation, Scene.LocalAddress(l.Href))).ToList(), -1);
+
+    // same order as the entries
+    private async Task LoadAsync()
+    {
+        _links = OperationEntries.Ordered(await LinkService.GetForRecordAsync(nameof(Operation), OperationId,
+            ViewerScope.From(User), LinkKind.Default));
+        _entries = OperationEntries.Involved(_links);
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var link = _links[index];
+        <MoreMenu Down="true">
+            <button type="button" @onclick="() => EditRoleAsync(link)">
+                @(link.OtherType == nameof(Person) ? "Rolle ändern" : "Notiz ändern")
+            </button>
+            <button type="button" @onclick="() => RemoveAsync(link)">Beteiligten entfernen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        // already involved targets and the record itself stay out
+        var choice = await LinkDialog.ShowAsync(DialogService, sourceType: nameof(Operation),
+            allowedTypes: OrgTypes,
+            excluded: LinkDialog.Exclusions(_links, nameof(Operation), OperationId),
+            designation: "Beteiligten",
+            labelCaption: "Notiz (optional)",
+            labelPlaceholder: "z. B. Hauptgruppierung, Unterstützer");
+        if (choice is null)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.CreateAsync(nameof(Operation), OperationId, choice.TargetType, choice.TargetId, choice.Label, User,
+                LinkKind.Default, allowedTargetTypes: OrgTypes);
+            Snackbar.Add("Beteiligter gespeichert.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EditRoleAsync(LinkDisplay link)
+    {
+        if (await LinkLabelEditDialog.ShowAsync(DialogService, link, link.OtherType == nameof(Person), nameof(Operation)))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task RemoveAsync(LinkDisplay link)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beteiligten entfernen?",
+                $"Die Beziehung zu „{link.OtherDesignation}“ wird entfernt."))
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add("Beteiligter entfernt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}
