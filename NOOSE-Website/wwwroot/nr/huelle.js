@@ -19,7 +19,7 @@
     // plain digits while the particle clock is off
     function tick() {
         var clock = document.getElementById('uhr');
-        if (!clock || clock.hasAttribute('data-partikel')) { return; }
+        if (!clock || document.hidden || clock.hasAttribute('data-partikel')) { return; }
         try { seconds = localStorage.getItem('uhr-sekunden') === 'ja'; } catch (e) { /* ignore */ }
         var now = new Date();
         var format = { hour: '2-digit', minute: '2-digit' };
